@@ -1,0 +1,27 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "create"
+      ]
+    }
+  ],
+  "type": "create:crushing",
+  "processing_time": 250,
+  "ingredients": [
+    {
+      "tag": "c:ores/lead"
+    }
+  ],
+  "results": [
+    {
+      "id": "modern_engineering:raw_lead",
+      "count": 2
+    },
+    {
+      "id": "modern_engineering:raw_lead",
+      "chance": 0.35
+    }
+  ]
+}

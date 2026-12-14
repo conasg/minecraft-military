@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "modern_engineering:block/substation_transformer" },
+    "facing=east":  { "model": "modern_engineering:block/substation_transformer", "y": 90 },
+    "facing=south": { "model": "modern_engineering:block/substation_transformer", "y": 180 },
+    "facing=west":  { "model": "modern_engineering:block/substation_transformer", "y": 270 }
+  }
+}

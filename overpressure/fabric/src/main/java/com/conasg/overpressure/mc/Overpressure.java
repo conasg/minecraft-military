@@ -1,0 +1,43 @@
+package com.conasg.overpressure.mc;
+
+import com.conasg.overpressure.mc.engine.OverpressureEngine;
+import com.conasg.overpressure.mc.network.OverpressureNetwork;
+import com.conasg.overpressure.mc.radiation.OverpressureEffects;
+import com.conasg.overpressure.mc.radiation.OverpressureItems;
+import com.conasg.overpressure.mc.radiation.OverpressureSounds;
+import com.conasg.overpressure.mc.radiation.RadiationManager;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class Overpressure implements ModInitializer {
+
+    public static final String MOD_ID = "overpressure";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    @Override
+    public void onInitialize() {
+        OverpressureSounds.register();
+        OverpressureEffects.register();
+        OverpressureItems.register();
+        OverpressureNetwork.registerPayloads();
+        RadiationManager.registerHooks();
+        OverpressureCommand.register();
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            OverpressureEngine.tickServer(server);
+            RadiationManager.tickServer(server);
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            OverpressureEngine.shutdown();
+            RadiationManager.clearSessionState();
+        });
+        LOGGER.info("Overpressure server engine initialized");
+    }
+}

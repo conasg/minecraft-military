@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:fused_radars_extend_the_batterys_eyes",
+  "environment": "modern_warfare:air_defense",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 200,
+  "sky_access": true
+}

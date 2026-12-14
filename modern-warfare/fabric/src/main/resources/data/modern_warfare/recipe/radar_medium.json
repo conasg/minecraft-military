@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "K K",
+    "ARA",
+    "PGP"
+  ],
+  "key": {
+    "K": "minecraft:copper_block",
+    "A": "modern_engineering:servo_actuator",
+    "R": "modern_warfare:radar",
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer"
+  },
+  "result": {
+    "id": "modern_warfare:radar_medium",
+    "count": 1
+  }
+}

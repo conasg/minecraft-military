@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "lit=false": { "model": "modern_warfare:block/siren" },
+    "lit=true": { "model": "modern_warfare:block/siren_lit" }
+  }
+}

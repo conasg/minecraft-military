@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:gunpowder",
+    "minecraft:gunpowder",
+    "#minecraft:coals",
+    "minecraft:sugar"
+  ],
+  "result": {
+    "id": "modern_warfare:solid_propellant",
+    "count": 2
+  }
+}

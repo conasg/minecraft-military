@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "modern_warfare",
+  "version": "${version}",
+  "name": "Modern Warfare",
+  "description": "Guided weapons, FPV drones, and layered air-defence systems for Minecraft 26.3.",
+  "authors": ["Conasg"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.conasg.modernwarfare.mc.ModernWarfare"
+    ],
+    "client": [
+      "com.conasg.modernwarfare.mc.client.ModernWarfareClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "modern_warfare.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.166.2",
+    "acoustics": ">=0.1.0",
+    "overpressure": ">=0.1.0",
+    "modern_engineering": ">=0.1.0"
+  }
+}

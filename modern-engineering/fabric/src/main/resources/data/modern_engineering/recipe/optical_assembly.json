@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "GAG",
+    "TBT",
+    " S "
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "A": "minecraft:amethyst_shard",
+    "T": "minecraft:tinted_glass",
+    "B": "modern_engineering:circuit_board",
+    "S": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_engineering:optical_assembly",
+    "count": 1
+  }
+}

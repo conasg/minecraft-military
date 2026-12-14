@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "acoustics:long_range_emission_does_not_load_chunks",
+  "environment": "acoustics:default",
+  "structure": "acoustics:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

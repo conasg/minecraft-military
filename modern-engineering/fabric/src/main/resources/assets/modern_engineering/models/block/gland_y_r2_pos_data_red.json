@@ -1,0 +1,73 @@
+{
+  "textures": {
+    "port": "modern_engineering:block/gland_port_data",
+    "led": "modern_engineering:block/led_red"
+  },
+  "elements": [
+    {
+      "from": [
+        2.3,
+        15.8,
+        6.3
+      ],
+      "to": [
+        5.7,
+        16.4,
+        9.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#port"
+        },
+        "south": {
+          "texture": "#port"
+        },
+        "east": {
+          "texture": "#port"
+        },
+        "west": {
+          "texture": "#port"
+        },
+        "up": {
+          "texture": "#port"
+        },
+        "down": {
+          "texture": "#port"
+        }
+      }
+    },
+    {
+      "from": [
+        3.1,
+        15.8,
+        3.6
+      ],
+      "to": [
+        4.9,
+        16.25,
+        5.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#led"
+        },
+        "south": {
+          "texture": "#led"
+        },
+        "east": {
+          "texture": "#led"
+        },
+        "west": {
+          "texture": "#led"
+        },
+        "up": {
+          "texture": "#led"
+        },
+        "down": {
+          "texture": "#led"
+        }
+      },
+      "shade": false
+    }
+  ]
+}

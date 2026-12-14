@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "modern_warfare:camo_cbrn_helmet",
+    "modern_warfare:camo_cbrn_chestplate",
+    "modern_warfare:camo_cbrn_leggings",
+    "modern_warfare:camo_cbrn_boots"
+  ]
+}

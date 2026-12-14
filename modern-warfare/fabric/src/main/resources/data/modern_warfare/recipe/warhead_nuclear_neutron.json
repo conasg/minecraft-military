@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:warhead_nuclear",
+    "modern_warfare:enriched_uranium_dust",
+    "minecraft:blaze_rod",
+    "modern_engineering:optical_assembly"
+  ],
+  "result": {
+    "id": "modern_warfare:warhead_nuclear_neutron",
+    "count": 1
+  }
+}

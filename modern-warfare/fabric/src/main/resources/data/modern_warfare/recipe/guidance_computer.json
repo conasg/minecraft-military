@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "RDR",
+    "BGB",
+    "RPR"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "D": "minecraft:diamond",
+    "B": "modern_engineering:circuit_board",
+    "G": "minecraft:gold_ingot",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:guidance_computer",
+    "count": 1
+  }
+}

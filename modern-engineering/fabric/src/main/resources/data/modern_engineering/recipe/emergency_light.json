@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "RGR",
+    "ICI",
+    "III"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "G": "minecraft:red_stained_glass",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "modern_engineering:emergency_light",
+    "count": 2
+  }
+}

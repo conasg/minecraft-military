@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "SAS",
+    " C "
+  ],
+  "key": {
+    "S": "#c:plates/steel",
+    "A": "modern_engineering:servo_actuator",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "modern_engineering:high_speed_rotor",
+    "count": 1
+  }
+}

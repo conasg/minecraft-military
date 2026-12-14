@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "H H",
+    "POP",
+    " B "
+  ],
+  "key": {
+    "H": "modern_engineering:high_speed_rotor",
+    "P": "#c:plates/steel",
+    "O": "modern_engineering:optical_assembly",
+    "B": "modern_engineering:circuit_board"
+  },
+  "result": {
+    "id": "modern_warfare:drone_surveillance",
+    "count": 1
+  }
+}

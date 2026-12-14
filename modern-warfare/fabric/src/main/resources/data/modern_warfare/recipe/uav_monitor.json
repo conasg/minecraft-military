@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "modern_warfare:panel",
+    "modern_engineering:optical_assembly"
+  ],
+  "result": {
+    "id": "modern_warfare:uav_monitor",
+    "count": 1
+  }
+}

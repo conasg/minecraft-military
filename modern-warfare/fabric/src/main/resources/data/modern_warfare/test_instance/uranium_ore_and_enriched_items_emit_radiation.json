@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:uranium_ore_and_enriched_items_emit_radiation",
+  "environment": "modern_warfare:warhead",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 40,
+  "sky_access": true
+}

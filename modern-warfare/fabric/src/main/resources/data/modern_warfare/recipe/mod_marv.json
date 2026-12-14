@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " A ",
+    "PGP",
+    " A "
+  ],
+  "key": {
+    "A": "modern_engineering:servo_actuator",
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer"
+  },
+  "result": {
+    "id": "modern_warfare:mod_marv",
+    "count": 1
+  }
+}

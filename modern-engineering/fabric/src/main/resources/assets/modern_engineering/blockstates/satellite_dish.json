@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modern_engineering:block/satellite_dish"
+    },
+    "facing=east": {
+      "model": "modern_engineering:block/satellite_dish",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modern_engineering:block/satellite_dish",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modern_engineering:block/satellite_dish",
+      "y": 270
+    }
+  }
+}

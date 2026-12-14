@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " I ",
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_shell",
+    "count": 1
+  }
+}

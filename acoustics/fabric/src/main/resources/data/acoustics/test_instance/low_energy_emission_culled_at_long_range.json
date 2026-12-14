@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "acoustics:low_energy_emission_culled_at_long_range",
+  "environment": "acoustics:default",
+  "structure": "acoustics:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

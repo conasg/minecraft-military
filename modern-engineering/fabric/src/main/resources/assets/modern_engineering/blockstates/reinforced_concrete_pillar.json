@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "axis=y,cap_bottom=true,cap_top=true": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar"
+    },
+    "axis=y,cap_bottom=false,cap_top=true": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_top"
+    },
+    "axis=y,cap_bottom=true,cap_top=false": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_bottom"
+    },
+    "axis=y,cap_bottom=false,cap_top=false": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_middle"
+    },
+    "axis=z,cap_bottom=true,cap_top=true": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar",
+      "x": 90
+    },
+    "axis=z,cap_bottom=false,cap_top=true": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_top",
+      "x": 90
+    },
+    "axis=z,cap_bottom=true,cap_top=false": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_bottom",
+      "x": 90
+    },
+    "axis=z,cap_bottom=false,cap_top=false": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_middle",
+      "x": 90
+    },
+    "axis=x,cap_bottom=true,cap_top=true": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,cap_bottom=false,cap_top=true": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_top",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,cap_bottom=true,cap_top=false": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_bottom",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,cap_bottom=false,cap_top=false": {
+      "model": "modern_engineering:block/reinforced_concrete_pillar_middle",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:radar_control_state_round_trips_across_disk_and_client_sync",
+  "environment": "modern_warfare:air_defense",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 20,
+  "sky_access": true
+}

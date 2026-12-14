@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "FFF",
+    "FGF",
+    " D "
+  ],
+  "key": {
+    "F": "modern_warfare:cbrn_fabric",
+    "G": "minecraft:tinted_glass",
+    "D": "minecraft:green_dye"
+  },
+  "result": {
+    "id": "modern_warfare:camo_cbrn_helmet",
+    "count": 1
+  }
+}

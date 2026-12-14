@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "acoustics",
+  "version": "${version}",
+  "name": "Acoustics",
+  "description": "Standalone long-range speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back reflections, and retarded-time acoustic engine for Minecraft 26.3.",
+  "authors": ["Conasg"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.conasg.acoustics.mc.Acoustics"
+    ],
+    "client": [
+      "com.conasg.acoustics.mc.client.AcousticsClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "acoustics.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.166.2"
+  }
+}

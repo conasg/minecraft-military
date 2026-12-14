@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=top": {
+      "model": "modern_engineering:block/steel_catwalk_top"
+    },
+    "half=bottom": {
+      "model": "modern_engineering:block/steel_catwalk_bottom"
+    }
+  }
+}

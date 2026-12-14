@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "modern_warfare:item/camo_cbrn_leggings"
+  }
+}

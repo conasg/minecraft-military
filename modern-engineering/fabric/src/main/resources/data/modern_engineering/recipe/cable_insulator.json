@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " Q ",
+    " Q ",
+    " I "
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "modern_engineering:cable_insulator",
+    "count": 4
+  }
+}

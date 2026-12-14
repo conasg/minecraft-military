@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "acoustics:lod_tier_assignment_across_distances",
+  "environment": "acoustics:default",
+  "structure": "acoustics:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

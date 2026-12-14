@@ -1,0 +1,544 @@
+{
+  "variants": {
+    "facing=north,locked=false,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom"
+    },
+    "facing=north,locked=true,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom"
+    },
+    "facing=north,locked=false,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left"
+    },
+    "facing=north,locked=true,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left"
+    },
+    "facing=north,locked=false,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom"
+    },
+    "facing=north,locked=true,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom"
+    },
+    "facing=north,locked=false,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold"
+    },
+    "facing=north,locked=true,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold"
+    },
+    "facing=north,locked=false,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom"
+    },
+    "facing=north,locked=true,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom"
+    },
+    "facing=north,locked=false,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right"
+    },
+    "facing=north,locked=true,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right"
+    },
+    "facing=north,locked=false,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked"
+    },
+    "facing=north,locked=true,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked"
+    },
+    "facing=north,locked=false,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left"
+    },
+    "facing=north,locked=true,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left"
+    },
+    "facing=north,locked=false,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=true,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=false,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty"
+    },
+    "facing=north,locked=true,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty"
+    },
+    "facing=north,locked=false,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked"
+    },
+    "facing=north,locked=true,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked"
+    },
+    "facing=north,locked=false,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right"
+    },
+    "facing=north,locked=true,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right"
+    },
+    "facing=north,locked=false,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=true,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=false,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl"
+    },
+    "facing=north,locked=true,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl"
+    },
+    "facing=north,locked=false,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=true,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=false,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel"
+    },
+    "facing=north,locked=true,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel"
+    },
+    "facing=north,locked=false,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=true,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body"
+    },
+    "facing=north,locked=false,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr"
+    },
+    "facing=north,locked=true,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr"
+    },
+    "facing=east,locked=false,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel",
+      "y": 90
+    },
+    "facing=east,locked=false,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=true,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 90
+    },
+    "facing=east,locked=false,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr",
+      "y": 90
+    },
+    "facing=east,locked=true,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr",
+      "y": 90
+    },
+    "facing=south,locked=false,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel",
+      "y": 180
+    },
+    "facing=south,locked=false,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=true,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 180
+    },
+    "facing=south,locked=false,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr",
+      "y": 180
+    },
+    "facing=south,locked=true,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr",
+      "y": 180
+    },
+    "facing=west,locked=false,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=bl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=bc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_threshold",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_bottom",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=br": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=ml": {
+      "model": "modern_engineering:block/heavy_blast_door_open_left",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=mc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_empty",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_unlocked",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_keypad_locked",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=mr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_right",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=tl": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tl",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=tc": {
+      "model": "modern_engineering:block/heavy_blast_door_open_lintel",
+      "y": 270
+    },
+    "facing=west,locked=false,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=true,open=false,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_closed_body",
+      "y": 270
+    },
+    "facing=west,locked=false,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr",
+      "y": 270
+    },
+    "facing=west,locked=true,open=true,part=tr": {
+      "model": "modern_engineering:block/heavy_blast_door_open_tr",
+      "y": 270
+    }
+  }
+}

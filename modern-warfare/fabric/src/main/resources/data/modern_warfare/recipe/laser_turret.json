@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " O ",
+    "RGR",
+    "ACA"
+  ],
+  "key": {
+    "O": "modern_engineering:optical_assembly",
+    "R": "minecraft:redstone_block",
+    "G": "modern_warfare:guidance_computer",
+    "A": "modern_engineering:servo_actuator",
+    "C": "modern_engineering:steel_casing"
+  },
+  "result": {
+    "id": "modern_warfare:laser_turret",
+    "count": 1
+  }
+}

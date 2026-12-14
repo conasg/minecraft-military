@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " D ",
+    "DSD",
+    "PTP"
+  ],
+  "key": {
+    "D": "modern_engineering:depleted_uranium_dust",
+    "S": "modern_warfare:warhead_shell",
+    "P": "#c:plates/steel",
+    "T": "minecraft:tnt"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_du_bunker_buster",
+    "count": 1
+  }
+}

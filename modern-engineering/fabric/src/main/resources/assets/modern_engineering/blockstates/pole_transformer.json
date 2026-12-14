@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,mount=floor": { "model": "modern_engineering:block/pole_transformer" },
+    "facing=east,mount=floor":  { "model": "modern_engineering:block/pole_transformer", "y": 90 },
+    "facing=south,mount=floor": { "model": "modern_engineering:block/pole_transformer", "y": 180 },
+    "facing=west,mount=floor":  { "model": "modern_engineering:block/pole_transformer", "y": 270 },
+    "facing=north,mount=wall":  { "model": "modern_engineering:block/pole_transformer_wall" },
+    "facing=east,mount=wall":   { "model": "modern_engineering:block/pole_transformer_wall", "y": 90 },
+    "facing=south,mount=wall":  { "model": "modern_engineering:block/pole_transformer_wall", "y": 180 },
+    "facing=west,mount=wall":   { "model": "modern_engineering:block/pole_transformer_wall", "y": 270 },
+    "facing=north,mount=pole":  { "model": "modern_engineering:block/pole_transformer_pole" },
+    "facing=east,mount=pole":   { "model": "modern_engineering:block/pole_transformer_pole", "y": 90 },
+    "facing=south,mount=pole":  { "model": "modern_engineering:block/pole_transformer_pole", "y": 180 },
+    "facing=west,mount=pole":   { "model": "modern_engineering:block/pole_transformer_pole", "y": 270 }
+  }
+}

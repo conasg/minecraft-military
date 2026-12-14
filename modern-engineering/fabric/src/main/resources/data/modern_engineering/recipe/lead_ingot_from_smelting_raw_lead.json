@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.7,
+  "ingredient": "modern_engineering:raw_lead",
+  "result": {
+    "id": "modern_engineering:lead_ingot"
+  }
+}

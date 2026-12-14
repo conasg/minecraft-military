@@ -1,0 +1,126 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_engineering:block/reinforced_concrete",
+    "conc": "modern_engineering:block/reinforced_concrete",
+    "hazard": "modern_engineering:block/hazard_casing_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        2
+      ],
+      "to": [
+        16,
+        4,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#conc"
+        },
+        "south": {
+          "texture": "#conc"
+        },
+        "east": {
+          "texture": "#conc"
+        },
+        "west": {
+          "texture": "#conc"
+        },
+        "up": {
+          "texture": "#conc"
+        },
+        "down": {
+          "texture": "#conc"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        4,
+        4
+      ],
+      "to": [
+        16,
+        10,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#conc"
+        },
+        "south": {
+          "texture": "#conc"
+        },
+        "east": {
+          "texture": "#conc"
+        },
+        "west": {
+          "texture": "#conc"
+        },
+        "up": {
+          "texture": "#conc"
+        },
+        "down": {
+          "texture": "#conc"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        10,
+        6
+      ],
+      "to": [
+        16,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#conc"
+        },
+        "south": {
+          "texture": "#conc"
+        },
+        "east": {
+          "texture": "#conc"
+        },
+        "west": {
+          "texture": "#conc"
+        },
+        "up": {
+          "texture": "#conc"
+        },
+        "down": {
+          "texture": "#conc"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        12.5,
+        5.7
+      ],
+      "to": [
+        14,
+        14.5,
+        10.3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hazard"
+        },
+        "south": {
+          "texture": "#hazard"
+        }
+      }
+    }
+  ]
+}

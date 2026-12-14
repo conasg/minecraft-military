@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "CCC",
+    "ABA",
+    "PCP"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "A": "modern_engineering:servo_actuator",
+    "B": "modern_engineering:circuit_board",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:radar",
+    "count": 1
+  }
+}

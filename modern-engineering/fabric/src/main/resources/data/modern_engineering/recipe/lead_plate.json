@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LSL"
+  ],
+  "key": {
+    "L": "#c:ingots/lead",
+    "S": "#c:ingots/steel"
+  },
+  "result": {
+    "id": "modern_engineering:lead_plate",
+    "count": 2
+  }
+}

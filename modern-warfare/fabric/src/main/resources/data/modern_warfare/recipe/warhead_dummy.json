@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:warhead_shell",
+    "minecraft:sand"
+  ],
+  "result": {
+    "id": "modern_warfare:warhead_dummy",
+    "count": 1
+  }
+}

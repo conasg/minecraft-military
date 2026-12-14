@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QJQ",
+    "ICI",
+    "BBB"
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "J": "modern_engineering:junction_hub",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_block",
+    "B": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "modern_engineering:substation_transformer",
+    "count": 1
+  }
+}

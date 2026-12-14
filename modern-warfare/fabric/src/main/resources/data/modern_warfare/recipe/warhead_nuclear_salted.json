@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:warhead_nuclear",
+    "modern_engineering:depleted_uranium_dust",
+    "modern_engineering:depleted_uranium_dust",
+    "#c:storage_blocks/lead"
+  ],
+  "result": {
+    "id": "modern_warfare:warhead_nuclear_salted",
+    "count": 1
+  }
+}

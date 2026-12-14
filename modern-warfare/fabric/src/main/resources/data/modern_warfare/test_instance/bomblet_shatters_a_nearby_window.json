@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:bomblet_shatters_a_nearby_window",
+  "environment": "modern_warfare:warhead",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 60,
+  "sky_access": true
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "QGQ",
+    "PRP",
+    "QGQ"
+  ],
+  "key": {
+    "Q": "minecraft:quartz_block",
+    "G": "modern_warfare:guidance_computer",
+    "P": "#c:plates/steel",
+    "R": "modern_warfare:radar_medium"
+  },
+  "result": {
+    "id": "modern_warfare:radar_array",
+    "count": 1
+  }
+}

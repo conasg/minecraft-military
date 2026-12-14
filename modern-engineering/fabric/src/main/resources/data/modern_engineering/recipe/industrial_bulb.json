@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " B ",
+    " G ",
+    "ICI"
+  ],
+  "key": {
+    "B": "minecraft:iron_bars",
+    "G": "minecraft:glowstone_dust",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "modern_engineering:industrial_bulb",
+    "count": 4
+  }
+}

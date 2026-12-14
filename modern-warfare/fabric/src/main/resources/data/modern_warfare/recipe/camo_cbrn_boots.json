@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "F F",
+    "FDF"
+  ],
+  "key": {
+    "F": "modern_warfare:cbrn_fabric",
+    "D": "minecraft:green_dye"
+  },
+  "result": {
+    "id": "modern_warfare:camo_cbrn_boots",
+    "count": 1
+  }
+}

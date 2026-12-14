@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "PMP",
+    " P "
+  ],
+  "key": {
+    "G": "modern_warfare:guidance_computer",
+    "P": "#c:plates/steel",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:interceptor_rocket",
+    "count": 2
+  }
+}

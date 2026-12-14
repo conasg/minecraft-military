@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " O ",
+    "PGP",
+    "CMC"
+  ],
+  "key": {
+    "O": "modern_engineering:optical_assembly",
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer",
+    "C": "modern_engineering:steel_casing",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:owa_drone",
+    "count": 1
+  }
+}

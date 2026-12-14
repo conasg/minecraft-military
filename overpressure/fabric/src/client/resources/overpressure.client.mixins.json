@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.conasg.overpressure.mc.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraMixin",
+    "FirstPersonHandsAndItemsRendererMixin",
+    "GameRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

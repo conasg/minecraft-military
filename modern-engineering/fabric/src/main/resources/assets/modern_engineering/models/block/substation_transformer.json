@@ -1,0 +1,108 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "body": "modern_engineering:block/transformer_body",
+    "fins": "modern_engineering:block/transformer_fins",
+    "bushing": "modern_engineering:block/transformer_bushing",
+    "particle": "modern_engineering:block/transformer_body"
+  },
+  "elements": [
+    {
+      "name": "base_plinth",
+      "from": [0.5, 0, 0.5],
+      "to": [15.5, 2.0, 15.5],
+      "faces": {
+        "north": {"texture": "#body"},
+        "south": {"texture": "#body"},
+        "east":  {"texture": "#body"},
+        "west":  {"texture": "#body"},
+        "up":    {"texture": "#body"},
+        "down":  {"texture": "#body"}
+      }
+    },
+    {
+      "name": "tank",
+      "from": [2.0, 2.0, 2.0],
+      "to": [14.0, 11.5, 14.0],
+      "faces": {
+        "north": {"texture": "#body"},
+        "south": {"texture": "#body"},
+        "east":  {"texture": "#body"},
+        "west":  {"texture": "#body"},
+        "up":    {"texture": "#body"}
+      }
+    },
+    {
+      "name": "radiator_west",
+      "from": [0.5, 2.5, 3.0],
+      "to": [2.0, 10.5, 13.0],
+      "faces": {
+        "north": {"texture": "#fins"},
+        "south": {"texture": "#fins"},
+        "west":  {"texture": "#fins"},
+        "up":    {"texture": "#fins"},
+        "down":  {"texture": "#fins"}
+      }
+    },
+    {
+      "name": "radiator_east",
+      "from": [14.0, 2.5, 3.0],
+      "to": [15.5, 10.5, 13.0],
+      "faces": {
+        "north": {"texture": "#fins"},
+        "south": {"texture": "#fins"},
+        "east":  {"texture": "#fins"},
+        "up":    {"texture": "#fins"},
+        "down":  {"texture": "#fins"}
+      }
+    },
+    {
+      "name": "bushing_nw",
+      "from": [3.0, 11.5, 3.5],
+      "to": [5.0, 16.0, 5.5],
+      "faces": {
+        "north": {"texture": "#bushing"},
+        "south": {"texture": "#bushing"},
+        "east":  {"texture": "#bushing"},
+        "west":  {"texture": "#bushing"},
+        "up":    {"texture": "#bushing"}
+      }
+    },
+    {
+      "name": "bushing_ne",
+      "from": [11.0, 11.5, 3.5],
+      "to": [13.0, 16.0, 5.5],
+      "faces": {
+        "north": {"texture": "#bushing"},
+        "south": {"texture": "#bushing"},
+        "east":  {"texture": "#bushing"},
+        "west":  {"texture": "#bushing"},
+        "up":    {"texture": "#bushing"}
+      }
+    },
+    {
+      "name": "bushing_sw",
+      "from": [3.0, 11.5, 10.5],
+      "to": [5.0, 16.0, 12.5],
+      "faces": {
+        "north": {"texture": "#bushing"},
+        "south": {"texture": "#bushing"},
+        "east":  {"texture": "#bushing"},
+        "west":  {"texture": "#bushing"},
+        "up":    {"texture": "#bushing"}
+      }
+    },
+    {
+      "name": "bushing_se",
+      "from": [11.0, 11.5, 10.5],
+      "to": [13.0, 16.0, 12.5],
+      "faces": {
+        "north": {"texture": "#bushing"},
+        "south": {"texture": "#bushing"},
+        "east":  {"texture": "#bushing"},
+        "west":  {"texture": "#bushing"},
+        "up":    {"texture": "#bushing"}
+      }
+    }
+  ]
+}

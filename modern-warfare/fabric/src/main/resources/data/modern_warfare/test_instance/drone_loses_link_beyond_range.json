@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:drone_loses_link_beyond_range",
+  "environment": "modern_warfare:drone",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

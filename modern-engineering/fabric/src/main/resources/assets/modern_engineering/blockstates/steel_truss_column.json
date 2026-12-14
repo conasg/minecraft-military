@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "axis=y,cap_bottom=true,cap_top=true": {
+      "model": "modern_engineering:block/steel_truss_column"
+    },
+    "axis=y,cap_bottom=false,cap_top=true": {
+      "model": "modern_engineering:block/steel_truss_column_top"
+    },
+    "axis=y,cap_bottom=true,cap_top=false": {
+      "model": "modern_engineering:block/steel_truss_column_bottom"
+    },
+    "axis=y,cap_bottom=false,cap_top=false": {
+      "model": "modern_engineering:block/steel_truss_column_middle"
+    },
+    "axis=z,cap_bottom=true,cap_top=true": {
+      "model": "modern_engineering:block/steel_truss_column",
+      "x": 90
+    },
+    "axis=z,cap_bottom=false,cap_top=true": {
+      "model": "modern_engineering:block/steel_truss_column_top",
+      "x": 90
+    },
+    "axis=z,cap_bottom=true,cap_top=false": {
+      "model": "modern_engineering:block/steel_truss_column_bottom",
+      "x": 90
+    },
+    "axis=z,cap_bottom=false,cap_top=false": {
+      "model": "modern_engineering:block/steel_truss_column_middle",
+      "x": 90
+    },
+    "axis=x,cap_bottom=true,cap_top=true": {
+      "model": "modern_engineering:block/steel_truss_column",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,cap_bottom=false,cap_top=true": {
+      "model": "modern_engineering:block/steel_truss_column_top",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,cap_bottom=true,cap_top=false": {
+      "model": "modern_engineering:block/steel_truss_column_bottom",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,cap_bottom=false,cap_top=false": {
+      "model": "modern_engineering:block/steel_truss_column_middle",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

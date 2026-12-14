@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "modern_engineering:block/industrial_drum"
+    },
+    "axis=z": {
+      "model": "modern_engineering:block/industrial_drum",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "modern_engineering:block/industrial_drum",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "chassis": "minecraft:block/polished_deepslate",
+    "frame": "minecraft:block/gray_concrete",
+    "particle": "minecraft:block/polished_deepslate"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 13],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": { "texture": "#frame" },
+        "south": { "texture": "#chassis", "cullface": "south" },
+        "east":  { "texture": "#chassis" },
+        "west":  { "texture": "#chassis" },
+        "up":    { "texture": "#chassis" },
+        "down":  { "texture": "#chassis" }
+      }
+    }
+  ]
+}

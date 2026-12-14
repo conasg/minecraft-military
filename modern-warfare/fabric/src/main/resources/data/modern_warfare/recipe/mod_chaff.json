@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " P ",
+    "CBC",
+    " P "
+  ],
+  "key": {
+    "P": "minecraft:iron_nugget",
+    "C": "modern_engineering:pressurized_canister",
+    "B": "modern_engineering:circuit_board"
+  },
+  "result": {
+    "id": "modern_warfare:mod_chaff",
+    "count": 1
+  }
+}

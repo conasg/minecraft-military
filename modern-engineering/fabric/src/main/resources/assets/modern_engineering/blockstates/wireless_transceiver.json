@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,linked=false,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_standby"
+    },
+    "facing=north,linked=true,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_linked"
+    },
+    "facing=north,linked=false,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed"
+    },
+    "facing=north,linked=true,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed"
+    },
+    "facing=east,linked=false,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_standby",
+      "y": 90
+    },
+    "facing=east,linked=true,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_linked",
+      "y": 90
+    },
+    "facing=east,linked=false,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed",
+      "y": 90
+    },
+    "facing=east,linked=true,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed",
+      "y": 90
+    },
+    "facing=south,linked=false,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_standby",
+      "y": 180
+    },
+    "facing=south,linked=true,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_linked",
+      "y": 180
+    },
+    "facing=south,linked=false,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed",
+      "y": 180
+    },
+    "facing=south,linked=true,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed",
+      "y": 180
+    },
+    "facing=west,linked=false,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_standby",
+      "y": 270
+    },
+    "facing=west,linked=true,jammed=false": {
+      "model": "modern_engineering:block/wireless_transceiver_linked",
+      "y": 270
+    },
+    "facing=west,linked=false,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed",
+      "y": 270
+    },
+    "facing=west,linked=true,jammed=true": {
+      "model": "modern_engineering:block/wireless_transceiver_jammed",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "S S",
+    " B ",
+    "S S"
+  ],
+  "key": {
+    "S": "modern_engineering:steel_ingot",
+    "B": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "modern_engineering:steel_truss",
+    "count": 8
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "effect.overpressure.irradiated": "Irradiated",
+  "effect.overpressure.radiation_resistance": "Radiation Resistance",
+  "block.overpressure.contaminated_rubble": "Contaminated Rubble",
+  "block.overpressure.fallout_ash": "Fallout Ash",
+  "item.overpressure.iodine_tablets": "Potassium Iodide Tablets",
+  "item.overpressure.geiger_counter": "Geiger Counter",
+  "item.overpressure.cbrn_helmet": "CBRN Respirator Hood",
+  "item.overpressure.cbrn_chestplate": "CBRN Hazmat Suit",
+  "item.overpressure.cbrn_leggings": "CBRN Hazmat Trousers",
+  "item.overpressure.cbrn_boots": "CBRN Hazmat Boots"
+}

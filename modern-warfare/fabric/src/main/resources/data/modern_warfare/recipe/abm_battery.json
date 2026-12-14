@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "S S",
+    "GBG",
+    "SCS"
+  ],
+  "key": {
+    "S": "#c:storage_blocks/steel",
+    "G": "modern_warfare:guidance_computer",
+    "B": "modern_warfare:battery",
+    "C": "modern_engineering:steel_casing"
+  },
+  "result": {
+    "id": "modern_warfare:abm_battery",
+    "count": 1
+  }
+}

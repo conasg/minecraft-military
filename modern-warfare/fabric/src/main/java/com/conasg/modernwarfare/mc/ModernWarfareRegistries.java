@@ -1,0 +1,395 @@
+package com.conasg.modernwarfare.mc;
+
+import com.conasg.modernwarfare.core.warhead.AirburstWarhead;
+import com.conasg.modernwarfare.core.warhead.BunkerBusterWarhead;
+import com.conasg.modernwarfare.core.warhead.ChemicalAgent;
+import com.conasg.modernwarfare.core.warhead.ChemicalWarhead;
+import com.conasg.modernwarfare.core.warhead.ClusterWarhead;
+import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.InertWarhead;
+import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
+import com.conasg.modernwarfare.core.warhead.NapalmWarhead;
+import com.conasg.modernwarfare.core.warhead.Warhead;
+import com.conasg.modernwarfare.mc.munition.AssemblyBenchBlock;
+import com.conasg.modernwarfare.mc.munition.AssemblyBenchMenu;
+import com.conasg.modernwarfare.mc.munition.MirvBallisticMissileItem;
+import com.conasg.modernwarfare.mc.munition.MunitionConfig;
+import com.conasg.modernwarfare.mc.munition.MunitionModuleItem;
+import com.conasg.modernwarfare.mc.munition.MunitionModuleKind;
+import com.conasg.modernwarfare.mc.munition.WarheadItem;
+import com.conasg.modernwarfare.mc.munition.WarheadKind;
+import com.conasg.modernwarfare.mc.registry.ModernWarfareCreativeTab;
+import com.conasg.modernwarfare.mc.registry.RadarRegistrations;
+import com.mojang.serialization.Codec;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/** All Fabric 26.3 registry entries for ModernWarfare. */
+public final class ModernWarfareRegistries {
+
+    private ModernWarfareRegistries() {
+    }
+
+    // --- Data Components ---
+
+    public static final DataComponentType<BlockPos> DESIGNATED_TARGET =
+            registerDataComponent("designated_target", BlockPos.CODEC, BlockPos.STREAM_CODEC);
+    public static final DataComponentType<UUID> PAIRED_DRONE =
+            registerDataComponent("paired_drone", UUIDUtil.CODEC, UUIDUtil.STREAM_CODEC);
+    public static final DataComponentType<MunitionConfig> MUNITION_CONFIG =
+            registerDataComponent("munition_config", MunitionConfig.CODEC, MunitionConfig.STREAM_CODEC);
+
+    // --- Entities ---
+
+    public static final EntityType<CruiseMissileEntity> CRUISE_MISSILE =
+            registerEntity("cruise_missile", CruiseMissileEntity::new, 2.4f, 0.7f, 24, 1);
+    public static final EntityType<BombletEntity> BOMBLET =
+            registerEntity("bomblet", BombletEntity::new, 0.25f, 0.25f, 8, 2);
+    public static final EntityType<DroneEntity> DRONE =
+            registerEntity("drone", DroneEntity::new, 0.6f, 0.3f);
+    public static final EntityType<OwaDroneEntity> OWA_DRONE =
+            registerEntity("owa_drone", OwaDroneEntity::new, 2.5f, 0.65f, 24, 1);
+    public static final EntityType<BallisticMissileEntity> BALLISTIC_MISSILE =
+            registerEntity("ballistic_missile", BallisticMissileEntity::new, 0.6f, 0.6f, 32, 1);
+
+    // --- Blocks, BlockEntities & BlockItems ---
+
+    private static final BlockEntityRegistration<LauncherBlock, LauncherBlockEntity> LAUNCHER_REG =
+            registerBlockEntity("launcher", LauncherBlock::new, 3.0f, 2.5f, true, LauncherBlockEntity::new);
+    public static final LauncherBlock LAUNCHER = LAUNCHER_REG.block();
+    public static final BlockEntityType<LauncherBlockEntity> LAUNCHER_BE = LAUNCHER_REG.blockEntity();
+    public static final BlockItem LAUNCHER_ITEM = LAUNCHER_REG.item();
+
+    private static final BlockEntityRegistration<BallisticLauncherBlock, BallisticLauncherBlockEntity> BALLISTIC_LAUNCHER_REG =
+            registerBlockEntity("ballistic_launcher", BallisticLauncherBlock::new, 3.5f, 3.0f, true, BallisticLauncherBlockEntity::new);
+    public static final BallisticLauncherBlock BALLISTIC_LAUNCHER = BALLISTIC_LAUNCHER_REG.block();
+    public static final BlockEntityType<BallisticLauncherBlockEntity> BALLISTIC_LAUNCHER_BE = BALLISTIC_LAUNCHER_REG.blockEntity();
+    public static final BlockItem BALLISTIC_LAUNCHER_ITEM = BALLISTIC_LAUNCHER_REG.item();
+
+    // Radar family facade aliases
+    public static final RadarBlock RADAR = RadarRegistrations.RADAR;
+    public static final BlockEntityType<RadarBlockEntity> RADAR_BE = RadarRegistrations.RADAR_BE;
+    public static final BlockItem RADAR_ITEM = RadarRegistrations.RADAR_ITEM;
+    public static final RadarBlock RADAR_MEDIUM = RadarRegistrations.RADAR_MEDIUM;
+    public static final BlockEntityType<RadarBlockEntity> RADAR_MEDIUM_BE = RadarRegistrations.RADAR_MEDIUM_BE;
+    public static final BlockItem RADAR_MEDIUM_ITEM = RadarRegistrations.RADAR_MEDIUM_ITEM;
+    public static final ArrayRadarBlock RADAR_ARRAY = RadarRegistrations.RADAR_ARRAY;
+    public static final BlockEntityType<RadarBlockEntity> RADAR_ARRAY_BE = RadarRegistrations.RADAR_ARRAY_BE;
+    public static final BlockItem RADAR_ARRAY_ITEM = RadarRegistrations.RADAR_ARRAY_ITEM;
+
+    public static final PanelBlock PANEL = registerBlock("panel",
+            props -> new PanelBlock(props.strength(2.5f, 1.0f).noOcclusion(),
+                    com.conasg.modernwarfare.mc.monitor.MonitorMode.RADAR));
+    public static final BlockItem PANEL_ITEM = registerBlockItem("panel", PANEL);
+
+    public static final PanelBlock STRIKE_MONITOR = registerBlock("strike_monitor",
+            props -> new PanelBlock(props.strength(2.5f, 1.0f).noOcclusion(),
+                    com.conasg.modernwarfare.mc.monitor.MonitorMode.STRIKE));
+    public static final BlockItem STRIKE_MONITOR_ITEM = registerBlockItem("strike_monitor", STRIKE_MONITOR);
+
+    public static final PanelBlock UAV_MONITOR = registerBlock("uav_monitor",
+            props -> new PanelBlock(props.strength(2.5f, 1.0f).noOcclusion(),
+                    com.conasg.modernwarfare.mc.monitor.MonitorMode.UAV));
+    public static final BlockItem UAV_MONITOR_ITEM = registerBlockItem("uav_monitor", UAV_MONITOR);
+
+    public static final BlockEntityType<PanelBlockEntity> PANEL_BE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            ModernWarfare.id("panel"),
+            FabricBlockEntityTypeBuilder.create(PanelBlockEntity::new, PANEL, STRIKE_MONITOR, UAV_MONITOR).build());
+
+    private static final BlockEntityRegistration<BatteryBlock, BatteryBlockEntity> BATTERY_REG =
+            registerBlockEntity("battery", BatteryBlock::new, 3.5f, 2.5f, true, BatteryBlockEntity::new);
+    public static final BatteryBlock BATTERY = BATTERY_REG.block();
+    public static final BlockEntityType<BatteryBlockEntity> BATTERY_BE = BATTERY_REG.blockEntity();
+    public static final BlockItem BATTERY_ITEM = BATTERY_REG.item();
+
+    private static final BlockEntityRegistration<MlrsBlock, MlrsBlockEntity> MLRS_REG =
+            registerBlockEntity("mlrs", MlrsBlock::new, 3.5f, 2.5f, false, MlrsBlockEntity::new);
+    public static final MlrsBlock MLRS = MLRS_REG.block();
+    public static final BlockEntityType<MlrsBlockEntity> MLRS_BE = MLRS_REG.blockEntity();
+    public static final BlockItem MLRS_ITEM = MLRS_REG.item();
+
+    private static final BlockEntityRegistration<AbmBatteryBlock, AbmBatteryBlockEntity> ABM_BATTERY_REG =
+            registerBlockEntity("abm_battery", AbmBatteryBlock::new, 3.5f, 2.5f, true, AbmBatteryBlockEntity::new);
+    public static final AbmBatteryBlock ABM_BATTERY = ABM_BATTERY_REG.block();
+    public static final BlockEntityType<AbmBatteryBlockEntity> ABM_BATTERY_BE = ABM_BATTERY_REG.blockEntity();
+    public static final BlockItem ABM_BATTERY_ITEM = ABM_BATTERY_REG.item();
+
+    private static final BlockEntityRegistration<LaserTurretBlock, LaserTurretBlockEntity> LASER_TURRET_REG =
+            registerBlockEntity("laser_turret", LaserTurretBlock::new, 3.5f, 2.5f, true, LaserTurretBlockEntity::new);
+    public static final LaserTurretBlock LASER_TURRET = LASER_TURRET_REG.block();
+    public static final BlockEntityType<LaserTurretBlockEntity> LASER_TURRET_BE = LASER_TURRET_REG.blockEntity();
+    public static final BlockItem LASER_TURRET_ITEM = LASER_TURRET_REG.item();
+
+    private static final BlockEntityRegistration<CiwsBlock, CiwsBlockEntity> CIWS_REG =
+            registerBlockEntity("ciws", CiwsBlock::new, 3.5f, 2.5f, true, CiwsBlockEntity::new);
+    public static final CiwsBlock CIWS = CIWS_REG.block();
+    public static final BlockEntityType<CiwsBlockEntity> CIWS_BE = CIWS_REG.blockEntity();
+    public static final BlockItem CIWS_ITEM = CIWS_REG.item();
+
+    private static final BlockEntityRegistration<JammerBlock, JammerBlockEntity> JAMMER_REG =
+            registerBlockEntity("jammer", JammerBlock::new, 3.5f, 2.5f, true, JammerBlockEntity::new);
+    public static final JammerBlock JAMMER = JAMMER_REG.block();
+    public static final BlockEntityType<JammerBlockEntity> JAMMER_BE = JAMMER_REG.blockEntity();
+    public static final BlockItem JAMMER_ITEM = JAMMER_REG.item();
+
+    private static final BlockEntityRegistration<SirenBlock, SirenBlockEntity> SIREN_REG =
+            registerBlockEntity("siren", SirenBlock::new, 2.5f, 1.0f, true, SirenBlockEntity::new);
+    public static final SirenBlock SIREN = SIREN_REG.block();
+    public static final BlockEntityType<SirenBlockEntity> SIREN_BE = SIREN_REG.blockEntity();
+    public static final BlockItem SIREN_ITEM = SIREN_REG.item();
+
+    private static final BlockEntityRegistration<ConsoleBlock, ConsoleBlockEntity> CONSOLE_REG =
+            registerBlockEntity("console", ConsoleBlock::new, 3.0f, 1.5f, true, ConsoleBlockEntity::new);
+    public static final ConsoleBlock CONSOLE = CONSOLE_REG.block();
+    public static final BlockEntityType<ConsoleBlockEntity> CONSOLE_BE = CONSOLE_REG.blockEntity();
+    public static final BlockItem CONSOLE_ITEM = CONSOLE_REG.item();
+
+    public static final AssemblyBenchBlock ASSEMBLY_BENCH = registerBlock("assembly_bench",
+            props -> new AssemblyBenchBlock(props.strength(3.0f, 3.0f).requiresCorrectToolForDrops()));
+    public static final BlockItem ASSEMBLY_BENCH_ITEM = registerBlockItem("assembly_bench", ASSEMBLY_BENCH);
+
+    // --- Items ---
+
+    public static final DroneItem DRONE_ITEM = registerDrone("drone_surveillance", DroneType.SURVEILLANCE);
+    public static final DroneItem DRONE_STRIKE_ITEM = registerDrone("drone_strike", DroneType.STRIKE);
+    public static final DroneItem DRONE_BOMBER_ITEM = registerDrone("drone_bomber", DroneType.BOMBER);
+    public static final DroneControllerItem DRONE_CONTROLLER =
+            registerItem("drone_controller", props -> new DroneControllerItem(props.stacksTo(1)));
+    public static final Item BOMBLET_ITEM = registerItem("bomblet", Item::new);
+    public static final OwaDroneItem OWA_DRONE_ITEM =
+            registerItem("owa_drone", props -> new OwaDroneItem(props, InertWarhead::new));
+
+    // Modular airframes (configured at the ModernWarfare Assembly Bench)
+    public static final BallisticMissileItem BALLISTIC_MISSILE_ITEM =
+            registerBallisticRound("ballistic_missile", InertWarhead::new);
+    public static final MirvBallisticMissileItem MIRV_BALLISTIC_MISSILE_ITEM =
+            registerItem("mirv_ballistic_missile", MirvBallisticMissileItem::new);
+
+    // Modular Warheads
+    public static final WarheadItem WARHEAD_DUMMY = registerWarhead("warhead_dummy", WarheadKind.DUMMY);
+    public static final WarheadItem WARHEAD_HE = registerWarhead("warhead_he", WarheadKind.HE);
+    public static final WarheadItem WARHEAD_HE_MEDIUM = registerWarhead("warhead_he_medium", WarheadKind.HE_MEDIUM);
+    public static final WarheadItem WARHEAD_HE_HEAVY = registerWarhead("warhead_he_heavy", WarheadKind.HE_HEAVY);
+    public static final WarheadItem WARHEAD_AIRBURST = registerWarhead("warhead_airburst", WarheadKind.AIRBURST);
+    public static final WarheadItem WARHEAD_CLUSTER = registerWarhead("warhead_cluster", WarheadKind.CLUSTER);
+    public static final WarheadItem WARHEAD_BUNKER_BUSTER = registerWarhead("warhead_bunker_buster", WarheadKind.BUNKER_BUSTER);
+    public static final WarheadItem WARHEAD_DU_BUNKER_BUSTER = registerWarhead("warhead_du_bunker_buster", WarheadKind.DU_BUNKER_BUSTER);
+    public static final WarheadItem WARHEAD_NAPALM = registerWarhead("warhead_napalm", WarheadKind.NAPALM);
+    public static final WarheadItem WARHEAD_BLISTER = registerWarhead("warhead_blister", WarheadKind.BLISTER);
+    public static final WarheadItem WARHEAD_NERVE = registerWarhead("warhead_nerve", WarheadKind.NERVE);
+    public static final WarheadItem WARHEAD_NUCLEAR = registerWarhead("warhead_nuclear", WarheadKind.NUCLEAR);
+    public static final WarheadItem WARHEAD_NUCLEAR_AIRBURST = registerWarhead("warhead_nuclear_airburst", WarheadKind.NUCLEAR_AIRBURST);
+    public static final WarheadItem WARHEAD_NUCLEAR_EMP = registerWarhead("warhead_nuclear_emp", WarheadKind.NUCLEAR_EMP);
+    public static final WarheadItem WARHEAD_NUCLEAR_SALTED = registerWarhead("warhead_nuclear_salted", WarheadKind.NUCLEAR_SALTED);
+    public static final WarheadItem WARHEAD_NUCLEAR_NEUTRON = registerWarhead("warhead_nuclear_neutron", WarheadKind.NUCLEAR_NEUTRON);
+
+    // Modular Upgrade / Countermeasure Modules
+    public static final MunitionModuleItem MOD_ECCM = registerModule("mod_eccm", MunitionModuleKind.ECCM);
+    public static final MunitionModuleItem MOD_STEALTH = registerModule("mod_stealth", MunitionModuleKind.STEALTH);
+    public static final MunitionModuleItem MOD_CHAFF = registerModule("mod_chaff", MunitionModuleKind.CHAFF);
+    public static final MunitionModuleItem MOD_MARV = registerModule("mod_marv", MunitionModuleKind.MARV);
+    public static final MunitionModuleItem MOD_RADIO_LINK = registerModule("mod_radio_link", MunitionModuleKind.RADIO_LINK);
+    public static final MunitionModuleItem MOD_SATCOM_LINK = registerModule("mod_satcom_link", MunitionModuleKind.SATCOM_LINK);
+
+    // Legacy pre-baked variants (kept registered for existing world save & test compatibility; hidden from Creative Tab)
+    public static final BallisticMissileItem BALLISTIC_HE =
+            registerBallisticRound("ballistic_missile_he", () -> new HighExplosiveWarhead(7.0, 10.0, true));
+    public static final BallisticMissileItem BALLISTIC_CLUSTER =
+            registerBallisticRound("ballistic_missile_cluster", ClusterWarhead::new);
+    public static final BallisticMissileItem BALLISTIC_BUNKER_BUSTER =
+            registerBallisticRound("ballistic_missile_bunker_buster", BunkerBusterWarhead::new);
+    public static final BallisticMissileItem BALLISTIC_BLISTER =
+            registerBallisticRound("ballistic_missile_blister", () -> new ChemicalWarhead(ChemicalAgent.BLISTER, 15.0, 10.0));
+    public static final BallisticMissileItem BALLISTIC_NERVE =
+            registerBallisticRound("ballistic_missile_nerve", () -> new ChemicalWarhead(ChemicalAgent.NERVE, 15.0, 10.0));
+    public static final BallisticMissileItem BALLISTIC_NAPALM =
+            registerBallisticRound("ballistic_missile_napalm", () -> new NapalmWarhead(16.0, 6.0));
+
+    public static final CruiseMissileItem MISSILE_ITEM =
+            registerCruiseRound("cruise_missile", MarkerWarhead::new);
+    public static final CruiseMissileItem MISSILE_HE =
+            registerCruiseRound("cruise_missile_he", HighExplosiveWarhead::new);
+    public static final CruiseMissileItem MISSILE_INERT =
+            registerCruiseRound("cruise_missile_inert", InertWarhead::new);
+    public static final CruiseMissileItem MISSILE_HE_MEDIUM =
+            registerCruiseRound("cruise_missile_he_medium", () -> new HighExplosiveWarhead(6.0, 9.0, true));
+    public static final CruiseMissileItem MISSILE_HE_HEAVY =
+            registerCruiseRound("cruise_missile_he_heavy", () -> new HighExplosiveWarhead(8.0, 11.0, true));
+    public static final CruiseMissileItem MISSILE_AIRBURST =
+            registerCruiseRound("cruise_missile_airburst", AirburstWarhead::new);
+    public static final CruiseMissileItem MISSILE_BLISTER =
+            registerCruiseRound("cruise_missile_blister", () -> new ChemicalWarhead(ChemicalAgent.BLISTER, 10.0, 10.0));
+    public static final CruiseMissileItem MISSILE_NERVE =
+            registerCruiseRound("cruise_missile_nerve", () -> new ChemicalWarhead(ChemicalAgent.NERVE, 10.0, 10.0));
+    public static final CruiseMissileItem MISSILE_BUNKER_BUSTER =
+            registerCruiseRound("cruise_missile_bunker_buster", BunkerBusterWarhead::new);
+    public static final CruiseMissileItem MISSILE_CLUSTER =
+            registerCruiseRound("cruise_missile_cluster", ClusterWarhead::new);
+    public static final CruiseMissileItem MISSILE_NAPALM =
+            registerCruiseRound("cruise_missile_napalm", () -> new NapalmWarhead(12.0, 6.0));
+
+    public static final Item INTERCEPTOR_ROCKET_ITEM = registerItem("interceptor_rocket", Item::new);
+    public static final Item ARTILLERY_ROCKET_ITEM = registerItem("artillery_rocket", Item::new);
+    public static final Item ABM_ROCKET_ITEM = registerItem("abm_rocket", Item::new);
+    public static final Item CIWS_AMMO_ITEM = registerItem("ciws_ammo", props -> new Item(props.stacksTo(16)));
+    public static final DesignatorItem DESIGNATOR =
+            registerItem("target_designator", props -> new DesignatorItem(props.stacksTo(1)));
+    public static final TransponderItem TRANSPONDER =
+            registerItem("iff_transponder", props -> new TransponderItem(props.stacksTo(1)));
+
+    // --- Menus ---
+
+    public static final MenuType<BatteryMenu> BATTERY_MENU =
+            registerBlockMenu("battery", BatteryMenu::new);
+    public static final MenuType<LauncherMenu> LAUNCHER_MENU =
+            registerBlockMenu("launcher", LauncherMenu::new);
+    public static final MenuType<AssemblyBenchMenu> ASSEMBLY_BENCH_MENU =
+            registerBlockMenu("assembly_bench", AssemblyBenchMenu::new);
+
+    // --- Creative Tab ---
+
+    public static final CreativeModeTab TAB = ModernWarfareCreativeTab.register();
+
+    public static void register() {
+        RadarRegistrations.register();
+    }
+
+    // --- Helpers ---
+
+    private static <T extends Entity> EntityType<T> registerEntity(
+            String name, EntityType.EntityFactory<T> factory, float width, float height) {
+        return registerEntity(name, factory, width, height, 12, 1);
+    }
+
+    private static <T extends Entity> EntityType<T> registerEntity(
+            String name, EntityType.EntityFactory<T> factory, float width, float height,
+            int trackingRange, int updateInterval) {
+        Identifier id = ModernWarfare.id(name);
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
+                EntityType.Builder.of(factory, MobCategory.MISC)
+                        .sized(width, height)
+                        .clientTrackingRange(trackingRange)
+                        .updateInterval(updateInterval)
+                        .build(key));
+    }
+
+    private static <T> DataComponentType<T> registerDataComponent(
+            String name, Codec<T> codec,
+            StreamCodec<? super RegistryFriendlyByteBuf, T> streamCodec) {
+        return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, ModernWarfare.id(name),
+                DataComponentType.<T>builder()
+                        .persistent(codec)
+                        .networkSynchronized(streamCodec)
+                        .build());
+    }
+
+    private static <I extends Item> I registerItem(String name, Function<Item.Properties, I> factory) {
+        Identifier id = ModernWarfare.id(name);
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id);
+        return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(new Item.Properties().setId(key)));
+    }
+
+    private static <B extends Block> B registerBlock(String name, Function<BlockBehaviour.Properties, B> factory) {
+        Identifier id = ModernWarfare.id(name);
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id);
+        return Registry.register(BuiltInRegistries.BLOCK, key, factory.apply(BlockBehaviour.Properties.of().setId(key)));
+    }
+
+    private static BlockItem registerBlockItem(String name, Block block) {
+        Identifier id = ModernWarfare.id(name);
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id);
+        return Registry.register(BuiltInRegistries.ITEM, key,
+                new BlockItem(block, new Item.Properties().setId(key).useBlockDescriptionPrefix()));
+    }
+
+    private static DroneItem registerDrone(String name, DroneType type) {
+        return registerItem(name, props -> new DroneItem(props, type));
+    }
+
+    private static CruiseMissileItem registerCruiseRound(String name, Supplier<Warhead> warheadFactory) {
+        return registerItem(name, props -> new CruiseMissileItem(props, warheadFactory));
+    }
+
+    private static BallisticMissileItem registerBallisticRound(String name, Supplier<Warhead> warheadFactory) {
+        return registerItem(name, props -> new BallisticMissileItem(props, warheadFactory));
+    }
+
+    private static WarheadItem registerWarhead(String name, WarheadKind kind) {
+        return registerItem(name, props -> new WarheadItem(props.stacksTo(16), kind));
+    }
+
+    private static MunitionModuleItem registerModule(String name, MunitionModuleKind kind) {
+        return registerItem(name, props -> new MunitionModuleItem(props.stacksTo(16), kind));
+    }
+
+    private static <M extends AbstractContainerMenu> MenuType<M> registerBlockMenu(
+            String name, BlockMenuFactory<M> factory) {
+        return Registry.register(BuiltInRegistries.MENU, ModernWarfare.id(name),
+                new ExtendedMenuType<>(factory::create, BlockPos.STREAM_CODEC));
+    }
+
+    private static <B extends Block, E extends BlockEntity> BlockEntityRegistration<B, E> registerBlockEntity(
+            String name,
+            Function<BlockBehaviour.Properties, ? extends B> blockFactory,
+            float destroyTime,
+            float explosionResistance,
+            boolean noOcclusion,
+            FabricBlockEntityTypeBuilder.Factory<E> blockEntityFactory) {
+        Identifier id = ModernWarfare.id(name);
+        ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
+        BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
+                .setId(blockKey)
+                .strength(destroyTime, explosionResistance);
+        if (noOcclusion) {
+            props = props.noOcclusion();
+        } else {
+            props = props.requiresCorrectToolForDrops();
+        }
+        B block = Registry.register(BuiltInRegistries.BLOCK, blockKey, blockFactory.apply(props));
+        BlockEntityType<E> blockEntity = Registry.register(
+                BuiltInRegistries.BLOCK_ENTITY_TYPE, id,
+                FabricBlockEntityTypeBuilder.create(blockEntityFactory, block).build());
+        BlockItem item = registerBlockItem(name, block);
+        return new BlockEntityRegistration<>(block, blockEntity, item);
+    }
+
+    private record BlockEntityRegistration<B extends Block, E extends BlockEntity>(
+            B block,
+            BlockEntityType<E> blockEntity,
+            BlockItem item) {
+    }
+
+    @FunctionalInterface
+    private interface BlockMenuFactory<M extends AbstractContainerMenu> {
+        M create(int windowId, Inventory inventory, BlockPos blockPos);
+    }
+}

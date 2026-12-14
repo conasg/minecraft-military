@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DSD"
+  ],
+  "key": {
+    "D": "modern_engineering:depleted_uranium_dust",
+    "S": "#c:ingots/steel"
+  },
+  "result": {
+    "id": "modern_engineering:lead_plate",
+    "count": 2
+  }
+}

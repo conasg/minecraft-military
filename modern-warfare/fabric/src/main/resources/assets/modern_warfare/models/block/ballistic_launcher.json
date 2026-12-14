@@ -1,0 +1,270 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_warfare:block/ballistic_launcher_side",
+    "side": "modern_warfare:block/ballistic_launcher_side",
+    "top": "modern_warfare:block/ballistic_launcher_top",
+    "bottom": "modern_warfare:block/ballistic_launcher_bottom",
+    "door": "modern_warfare:block/silo_blast_door",
+    "trim": "modern_warfare:block/armor_trim",
+    "bore": "modern_warfare:block/launch_bore"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        13.0,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "down": {
+          "texture": "#bottom"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        13.0,
+        0.5
+      ],
+      "to": [
+        15.5,
+        14.5,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#door"
+        },
+        "south": {
+          "texture": "#door"
+        },
+        "east": {
+          "texture": "#door"
+        },
+        "west": {
+          "texture": "#door"
+        },
+        "up": {
+          "texture": "#door"
+        },
+        "down": {
+          "texture": "#door"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        13.0,
+        13.5
+      ],
+      "to": [
+        15.5,
+        14.5,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#door"
+        },
+        "south": {
+          "texture": "#door"
+        },
+        "east": {
+          "texture": "#door"
+        },
+        "west": {
+          "texture": "#door"
+        },
+        "up": {
+          "texture": "#door"
+        },
+        "down": {
+          "texture": "#door"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        13.0,
+        2.5
+      ],
+      "to": [
+        2.5,
+        14.5,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#door"
+        },
+        "south": {
+          "texture": "#door"
+        },
+        "east": {
+          "texture": "#door"
+        },
+        "west": {
+          "texture": "#door"
+        },
+        "up": {
+          "texture": "#door"
+        },
+        "down": {
+          "texture": "#door"
+        }
+      }
+    },
+    {
+      "from": [
+        13.5,
+        13.0,
+        2.5
+      ],
+      "to": [
+        15.5,
+        14.5,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#door"
+        },
+        "south": {
+          "texture": "#door"
+        },
+        "east": {
+          "texture": "#door"
+        },
+        "west": {
+          "texture": "#door"
+        },
+        "up": {
+          "texture": "#door"
+        },
+        "down": {
+          "texture": "#door"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        14.5,
+        2.2
+      ],
+      "to": [
+        2.6,
+        16.0,
+        13.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trim"
+        },
+        "south": {
+          "texture": "#trim"
+        },
+        "east": {
+          "texture": "#trim"
+        },
+        "west": {
+          "texture": "#trim"
+        },
+        "up": {
+          "texture": "#trim"
+        },
+        "down": {
+          "texture": "#trim"
+        }
+      }
+    },
+    {
+      "from": [
+        13.4,
+        14.5,
+        2.2
+      ],
+      "to": [
+        15.5,
+        16.0,
+        13.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trim"
+        },
+        "south": {
+          "texture": "#trim"
+        },
+        "east": {
+          "texture": "#trim"
+        },
+        "west": {
+          "texture": "#trim"
+        },
+        "up": {
+          "texture": "#trim"
+        },
+        "down": {
+          "texture": "#trim"
+        }
+      }
+    },
+    {
+      "from": [
+        2.5,
+        13.0,
+        2.5
+      ],
+      "to": [
+        13.5,
+        13.3,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bore"
+        },
+        "south": {
+          "texture": "#bore"
+        },
+        "east": {
+          "texture": "#bore"
+        },
+        "west": {
+          "texture": "#bore"
+        },
+        "up": {
+          "texture": "#bore"
+        },
+        "down": {
+          "texture": "#bore"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:networked_batteries_fire_one_rocket_per_threat",
+  "environment": "modern_warfare:air_defense",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 200,
+  "sky_access": true
+}

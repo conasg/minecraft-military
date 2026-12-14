@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:radar_power_off_stops_tracking",
+  "environment": "modern_warfare:air_defense",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

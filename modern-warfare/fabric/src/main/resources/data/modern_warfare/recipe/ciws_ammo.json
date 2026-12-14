@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CLC",
+    "PSP",
+    "CLC"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "L": "#c:ingots/lead",
+    "P": "#c:plates/steel",
+    "S": "modern_warfare:solid_propellant"
+  },
+  "result": {
+    "id": "modern_warfare:ciws_ammo",
+    "count": 2
+  }
+}

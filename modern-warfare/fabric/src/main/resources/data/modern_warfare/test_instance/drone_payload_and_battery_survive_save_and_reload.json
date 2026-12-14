@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:drone_payload_and_battery_survive_save_and_reload",
+  "environment": "modern_warfare:drone",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 20,
+  "sky_access": true
+}

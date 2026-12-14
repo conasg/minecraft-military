@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "acoustics:multi_emission_burst_stress",
+  "environment": "acoustics:default",
+  "structure": "acoustics:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GYC",
+    "PBP",
+    "SRS"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "Y": "minecraft:yellow_dye",
+    "C": "minecraft:copper_ingot",
+    "P": "#c:plates/steel",
+    "B": "modern_engineering:circuit_board",
+    "S": "#c:ingots/steel",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "overpressure:geiger_counter",
+    "count": 1
+  }
+}

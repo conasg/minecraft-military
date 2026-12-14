@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "cookingtime": 160,
+  "experience": 1.0,
+  "ingredient": "modern_engineering:yellowcake_powder",
+  "result": {
+    "id": "modern_engineering:uranium_gas_canister"
+  }
+}

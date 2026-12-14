@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "CLC",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot",
+    "L": "minecraft:lever"
+  },
+  "result": {
+    "id": "modern_engineering:breaker_panel",
+    "count": 1
+  }
+}

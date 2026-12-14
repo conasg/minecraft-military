@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "modern_engineering:block/machine_top",
+    "front": "modern_engineering:block/induction_smelter_front_on",
+    "side": "modern_engineering:block/machine_side"
+  }
+}

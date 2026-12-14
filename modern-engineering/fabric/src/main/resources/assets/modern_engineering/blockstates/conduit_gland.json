@@ -1,0 +1,969 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "modern_engineering:block/conduit_gland_base"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "0",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r0_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "1",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r1_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "2",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r2_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "rotation": "3",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_x_r3_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "0",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r0_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "1",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r1_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "2",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r2_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "rotation": "3",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_y_r3_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "0",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r0_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "1",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r1_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "2",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r2_neg_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "pos_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_pos_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "pos_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_pos_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "pos_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_pos_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "pos_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_pos_data_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "neg_power_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_neg_power_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "neg_power_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_neg_power_red"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "neg_data_led": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_neg_data_green"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "rotation": "3",
+        "neg_data_led": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/gland_z_r3_neg_data_red"
+      }
+    }
+  ]
+}

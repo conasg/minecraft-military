@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "III",
+    " I "
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "modern_engineering:short_antenna",
+    "count": 1
+  }
+}

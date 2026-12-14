@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PGP",
+    "PCP",
+    "MPM"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer",
+    "C": "modern_engineering:steel_casing",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:ballistic_missile",
+    "count": 1
+  }
+}

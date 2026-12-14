@@ -1,0 +1,46 @@
+{
+  "textures": {
+    "particle": "modern_engineering:block/cable_insulator_base",
+    "steel": "modern_engineering:block/cable_insulator_base",
+    "power": "modern_engineering:block/gland_port_power",
+    "data": "modern_engineering:block/gland_port_data"
+  },
+  "elements": [
+    {
+      "from": [1.5, 5.5, 14.8],
+      "to": [14.5, 10.5, 16.0],
+      "faces": {
+        "north": { "texture": "#steel" },
+        "south": { "texture": "#steel" },
+        "east":  { "texture": "#steel" },
+        "west":  { "texture": "#steel" },
+        "up":    { "texture": "#steel" },
+        "down":  { "texture": "#steel" }
+      }
+    },
+    {
+      "from": [2.5, 6.2, 13.5],
+      "to": [5.5, 9.8, 14.8],
+      "faces": {
+        "north": { "texture": "#power" },
+        "south": { "texture": "#power" },
+        "east":  { "texture": "#power" },
+        "west":  { "texture": "#power" },
+        "up":    { "texture": "#power" },
+        "down":  { "texture": "#power" }
+      }
+    },
+    {
+      "from": [10.5, 6.2, 13.5],
+      "to": [13.5, 9.8, 14.8],
+      "faces": {
+        "north": { "texture": "#data" },
+        "south": { "texture": "#data" },
+        "east":  { "texture": "#data" },
+        "west":  { "texture": "#data" },
+        "up":    { "texture": "#data" },
+        "down":  { "texture": "#data" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "modern_engineering:coal_generator",
+    "modern_engineering:crusher",
+    "modern_engineering:mixer",
+    "modern_engineering:induction_smelter",
+    "modern_engineering:lead_ore",
+    "modern_engineering:deepslate_lead_ore",
+    "modern_engineering:uranium_ore",
+    "modern_engineering:deepslate_uranium_ore",
+    "modern_engineering:lead_block",
+    "modern_engineering:steel_block",
+    "modern_engineering:gas_centrifuge",
+    "modern_engineering:lead_chest",
+    "modern_engineering:waste_barrel"
+  ]
+}

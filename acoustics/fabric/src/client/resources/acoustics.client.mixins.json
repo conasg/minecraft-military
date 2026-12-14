@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.conasg.acoustics.mc.client.mixin",
+  "plugin": "com.conasg.acoustics.mc.client.mixin.AcousticsMixinPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "LibraryEfxMixin",
+    "ChannelEfxMixin",
+    "SoundBufferLibraryMixin",
+    "SoundEngineEfxMixin",
+    "HudDebugMixin",
+    "SprCoexistMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

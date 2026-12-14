@@ -1,0 +1,62 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_engineering:block/blast_door_armor",
+    "armor": "modern_engineering:block/blast_door_armor",
+    "hazard": "modern_engineering:block/hazard_casing_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        4.5
+      ],
+      "to": [
+        16,
+        16,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#armor"
+        },
+        "south": {
+          "texture": "#armor"
+        },
+        "east": {
+          "texture": "#armor"
+        },
+        "west": {
+          "texture": "#armor"
+        },
+        "up": {
+          "texture": "#armor"
+        },
+        "down": {
+          "texture": "#armor"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        4.2
+      ],
+      "to": [
+        16,
+        5,
+        11.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hazard"
+        },
+        "south": {
+          "texture": "#hazard"
+        }
+      }
+    }
+  ]
+}

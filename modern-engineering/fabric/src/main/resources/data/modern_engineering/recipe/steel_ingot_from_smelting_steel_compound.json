@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 300,
+  "experience": 0.8,
+  "ingredient": "modern_engineering:steel_compound",
+  "result": {
+    "id": "modern_engineering:steel_ingot"
+  }
+}

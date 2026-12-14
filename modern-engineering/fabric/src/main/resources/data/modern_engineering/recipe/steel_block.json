@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "#c:ingots/steel"
+  },
+  "result": {
+    "id": "modern_engineering:steel_block",
+    "count": 1
+  }
+}

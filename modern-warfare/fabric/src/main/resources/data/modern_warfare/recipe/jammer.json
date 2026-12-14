@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "KAK",
+    "GRG",
+    "PCP"
+  ],
+  "key": {
+    "K": "minecraft:copper_block",
+    "A": "minecraft:amethyst_block",
+    "G": "modern_warfare:guidance_computer",
+    "R": "minecraft:redstone_block",
+    "P": "#c:plates/steel",
+    "C": "modern_engineering:steel_casing"
+  },
+  "result": {
+    "id": "modern_warfare:jammer",
+    "count": 1
+  }
+}

@@ -1,0 +1,261 @@
+package com.conasg.modernwarfare.core.flight;
+
+import com.conasg.modernwarfare.core.FlightContext;
+import com.conasg.modernwarfare.core.FlightStatus;
+import com.conasg.modernwarfare.core.GuidanceCommand;
+import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.MissileState;
+import com.conasg.modernwarfare.core.guidance.GuidancePhase;
+import com.conasg.modernwarfare.core.math.Geometry;
+import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.motion.MotionModel;
+import com.conasg.modernwarfare.core.opening.OpeningPhase;
+import com.conasg.modernwarfare.core.warhead.ImpactContext;
+import com.conasg.modernwarfare.core.warhead.ImpactReport;
+import com.conasg.modernwarfare.core.warhead.Warhead;
+import com.conasg.modernwarfare.core.warhead.WarheadRegistry;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The missile's brain: a pure-Java perceive-decide-act loop and the launch/flight state
+ * machine. Runs the {@link OpeningPhase} until ignition, then walks the ordered list of
+ * {@link GuidancePhase}s, feeding each phase's command to the {@link MotionModel} and
+ * advancing one substep. After every substep it runs termination checks — a swept proximity
+ * test against the target (so fast movers can't tunnel through it), ground collision via the
+ * heightmap, world-floor, and flight-time expiry.
+ *
+ * <p>Each {@link #step(double)} is one integration substep. Callers run several per game tick
+ * (substepping), which is what keeps a fast missile from skipping over terrain or the target
+ * between 20-Hz ticks.
+ *
+ * <p>Not thread-safe; one controller drives one missile.
+ */
+public final class FlightController implements Flight {
+
+    private final MotionModel motion;
+    private final OpeningPhase opening; // null => start directly in guidance
+    private final List<GuidancePhase> phases;
+    private final FlightContext ctx;
+    private final Warhead warhead;
+    private final double launchY;
+
+    private MissileState state;
+    private int phaseIndex;       // -1 => running the opening phase
+    private double phaseTime;
+    private double totalTime;
+    private FlightStatus status = FlightStatus.FLYING;
+    private Vec3 impactPoint;     // set when terminal
+    private ImpactReport impactReport; // set when the missile strikes a surface
+    private double maxAltitude;
+    private String currentPhaseName;
+
+    /** Convenience constructor using the v1 default warhead (inert — no explosion). */
+    public FlightController(MotionModel motion, OpeningPhase opening, List<GuidancePhase> phases,
+                            FlightContext ctx, MissileState initial) {
+        this(motion, opening, phases, ctx, initial, WarheadRegistry.defaultWarhead());
+    }
+
+    public FlightController(MotionModel motion, OpeningPhase opening, List<GuidancePhase> phases,
+                            FlightContext ctx, MissileState initial, Warhead warhead) {
+        this.motion = Objects.requireNonNull(motion, "motion");
+        this.opening = opening;
+        this.phases = List.copyOf(Objects.requireNonNull(phases, "phases"));
+        if (this.phases.isEmpty()) {
+            throw new IllegalArgumentException("at least one guidance phase is required");
+        }
+        this.ctx = Objects.requireNonNull(ctx, "ctx");
+        this.warhead = Objects.requireNonNull(warhead, "warhead");
+        this.state = Objects.requireNonNull(initial, "initial");
+        this.launchY = initial.position().y();
+        this.maxAltitude = initial.position().y();
+        this.phaseIndex = opening != null ? -1 : 0;
+        this.currentPhaseName = opening != null ? opening.name() : this.phases.get(0).name();
+    }
+
+    /**
+     * Resume a controller mid-flight from a persisted snapshot: overwrite the running state and
+     * clocks so the state machine continues exactly where it left off, instead of restarting the
+     * opening/acquisition sequence. The controller must have been built with the same phase list
+     * (i.e. via the same {@link com.conasg.modernwarfare.core.sim.LaunchScenario} factory) the snapshot
+     * came from. Used by the integration layer to restore a missile after a save/reload.
+     */
+    public void restore(MissileState restored, int phaseIndex, double phaseTime,
+                        double totalTime, double maxAltitude) {
+        this.state = Objects.requireNonNull(restored, "restored");
+        this.phaseIndex = Math.max(-1, Math.min(phaseIndex, phases.size() - 1));
+        this.phaseTime = phaseTime;
+        this.totalTime = totalTime;
+        this.maxAltitude = maxAltitude;
+        this.currentPhaseName = this.phaseIndex < 0
+                ? (opening != null ? opening.name() : phases.get(0).name())
+                : phases.get(this.phaseIndex).name();
+    }
+
+    /** Advance one integration substep of duration {@code dt} seconds. No-op once terminal. */
+    public void step(double dt) {
+        if (status.isTerminal()) {
+            return;
+        }
+
+        GuidanceCommand cmd = decideAndMaybeAdvancePhase();
+        MissileState next = motion.integrate(state, cmd, ctx.config(), dt);
+
+        if (checkTermination(state, next, dt)) {
+            return;
+        }
+
+        // Survived the substep: commit and tick the clocks.
+        state = next;
+        maxAltitude = Math.max(maxAltitude, state.position().y());
+        totalTime += dt;
+        phaseTime += dt;
+
+        if (totalTime >= ctx.config().maxFlightTime()) {
+            status = FlightStatus.EXPIRED;
+            impactPoint = state.position();
+        }
+    }
+
+    /** Choose this substep's command and transition phases when conditions are met. */
+    private GuidanceCommand decideAndMaybeAdvancePhase() {
+        if (phaseIndex < 0) {
+            GuidanceCommand cmd = opening.update(state, ctx, phaseTime);
+            if (opening.ignitionReady(state, ctx, phaseTime, launchY)) {
+                phaseIndex = 0;
+                phaseTime = 0;
+                currentPhaseName = phases.get(0).name();
+            }
+            return cmd;
+        }
+        GuidancePhase phase = phases.get(phaseIndex);
+        GuidanceCommand cmd = phase.guide(state, ctx, phaseTime);
+        if (phase.isComplete(state, ctx, phaseTime) && phaseIndex < phases.size() - 1) {
+            phaseIndex++;
+            phaseTime = 0;
+            currentPhaseName = phases.get(phaseIndex).name();
+        }
+        return cmd;
+    }
+
+    /** Returns true (and sets a terminal status) if the missile's flight ends this substep. */
+    private boolean checkTermination(MissileState from, MissileState to, double dt) {
+        MissileConfig config = ctx.config();
+        Vec3 a = from.position();
+        Vec3 b = to.position();
+
+        // 0) Proximity fuze: a fuzed warhead (airburst, cluster, …) bursts at height above the
+        //    ground instead of striking the surface. Armed only in the final guidance phase and
+        //    only while descending near the target, so a terrain-hugging cruise leg (which flies
+        //    below fuze height by design) can never trigger it en route.
+        double fuze = warhead.fuzeHeight();
+        if (fuze > 0 && phaseIndex == phases.size() - 1) {
+            Vec3 target = ctx.targetPos();
+            double horizontalToTarget = Math.hypot(b.x() - target.x(), b.z() - target.z());
+            Vec3 vel = to.velocity();
+            if (vel.y() < 0 && horizontalToTarget <= config.commitRange() + fuze
+                    && b.y() - ctx.terrain().groundHeight(b.x(), b.z()) <= fuze) {
+                // The payload carries forward ballistically — judge the burst by where the
+                // footprint lands, not by where the airframe happened to be when the fuze fired.
+                double miss = Geometry.projectedHorizontalMiss(b, vel, target);
+                FlightStatus result = miss <= config.hitRadius() * 2 ? FlightStatus.HIT : FlightStatus.CRASHED;
+                finish(result, b, to, dt, true);
+                return true;
+            }
+        }
+
+        // 1) Swept proximity to the target — the long body is purely visual, so collision is
+        //    a distance test against the travel segment, not a rotated hitbox.
+        Geometry.Closest closest = Geometry.closestPointOnSegment(ctx.targetPos(), a, b);
+        if (closest.distance() <= config.hitRadius()) {
+            finish(FlightStatus.HIT, closest.point(), to, dt, true);
+            return true;
+        }
+
+        // 2) Ground collision (heightmap at the destination column).
+        double ground = ctx.terrain().groundHeight(b.x(), b.z());
+        if (b.y() <= ground) {
+            Vec3 impact = b.withY(ground);
+            FlightStatus result = impact.distance(ctx.targetPos()) <= config.hitRadius()
+                    ? FlightStatus.HIT : FlightStatus.CRASHED;
+            finish(result, impact, new MissileState(impact, to.velocity()), dt, true);
+            return true;
+        }
+
+        // 3) Below the world — lost, no surface to detonate against.
+        if (b.y() < config.minWorldY()) {
+            finish(FlightStatus.CRASHED, b, to, dt, false);
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Commit a terminal outcome. When {@code detonate} is true (a surface impact) the warhead
+     * is fired and its {@link ImpactReport} recorded; the warhead itself decides whether that
+     * produces any effect (the default inert one does not).
+     */
+    private void finish(FlightStatus result, Vec3 impact, MissileState finalState, double dt, boolean detonate) {
+        this.status = result;
+        this.impactPoint = impact;
+        this.state = finalState;
+        this.maxAltitude = Math.max(maxAltitude, finalState.position().y());
+        this.totalTime += dt;
+        this.phaseTime += dt;
+        if (detonate) {
+            this.impactReport = warhead.detonate(
+                    new ImpactContext(impact, finalState.velocity(), result == FlightStatus.HIT, ctx.config()));
+        }
+    }
+
+    // --- accessors (read-only view for the harness / integration layer) ---
+
+    public MissileState state() {
+        return state;
+    }
+
+    public FlightStatus status() {
+        return status;
+    }
+
+    public Vec3 impactPoint() {
+        return impactPoint;
+    }
+
+    /** The effect requested at impact, or {@code null} if the missile didn't strike a surface. */
+    public ImpactReport impactReport() {
+        return impactReport;
+    }
+
+    public double totalTime() {
+        return totalTime;
+    }
+
+    public double maxAltitude() {
+        return maxAltitude;
+    }
+
+    /** Current state-machine position: -1 = the opening phase, else an index into the guidance phases. */
+    public int phaseIndex() {
+        return phaseIndex;
+    }
+
+    /** Seconds elapsed within the current phase (for snapshot/restore). */
+    public double phaseTime() {
+        return phaseTime;
+    }
+
+    public String currentPhaseName() {
+        return currentPhaseName;
+    }
+
+    public Vec3 target() {
+        return ctx.targetPos();
+    }
+
+    public MissileConfig config() {
+        return ctx.config();
+    }
+}

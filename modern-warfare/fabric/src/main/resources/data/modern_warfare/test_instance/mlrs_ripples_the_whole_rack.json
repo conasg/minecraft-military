@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:mlrs_ripples_the_whole_rack",
+  "environment": "modern_warfare:ballistic",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

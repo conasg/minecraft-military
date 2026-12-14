@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "modern_warfare:block/radar_array" },
+    "facing=east": { "model": "modern_warfare:block/radar_array", "y": 90 },
+    "facing=south": { "model": "modern_warfare:block/radar_array", "y": 180 },
+    "facing=west": { "model": "modern_warfare:block/radar_array", "y": 270 }
+  }
+}

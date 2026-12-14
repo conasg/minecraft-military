@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:disconnected_pilot_releases_drone_ownership",
+  "environment": "modern_warfare:drone",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 20,
+  "sky_access": true
+}

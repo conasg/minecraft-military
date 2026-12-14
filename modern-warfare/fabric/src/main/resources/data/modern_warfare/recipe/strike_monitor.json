@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "modern_warfare:panel",
+    "modern_warfare:guidance_computer"
+  ],
+  "result": {
+    "id": "modern_warfare:strike_monitor",
+    "count": 1
+  }
+}

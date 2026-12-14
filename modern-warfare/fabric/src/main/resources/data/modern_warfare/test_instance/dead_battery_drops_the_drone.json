@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:dead_battery_drops_the_drone",
+  "environment": "modern_warfare:drone",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "STS",
+    "TWT",
+    "STS"
+  ],
+  "key": {
+    "S": "modern_warfare:solid_propellant",
+    "T": "minecraft:tnt",
+    "W": "modern_warfare:warhead_he"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_he_medium",
+    "count": 1
+  }
+}

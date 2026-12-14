@@ -1,0 +1,236 @@
+{
+  "textures": {
+    "particle": "modern_engineering:block/antenna_radome",
+    "mast": "modern_engineering:block/antenna_mast",
+    "rod": "modern_engineering:block/antenna_rod",
+    "radome": "modern_engineering:block/antenna_radome",
+    "beacon": "modern_engineering:block/led_red"
+  },
+  "elements": [
+    {
+      "from": [
+        7.0,
+        0.0,
+        7.0
+      ],
+      "to": [
+        9.0,
+        5.0,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mast"
+        },
+        "south": {
+          "texture": "#mast"
+        },
+        "east": {
+          "texture": "#mast"
+        },
+        "west": {
+          "texture": "#mast"
+        },
+        "up": {
+          "texture": "#mast"
+        },
+        "down": {
+          "texture": "#mast"
+        }
+      }
+    },
+    {
+      "from": [
+        6.8,
+        5.0,
+        6.8
+      ],
+      "to": [
+        9.2,
+        14.5,
+        9.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#radome"
+        },
+        "south": {
+          "texture": "#radome"
+        },
+        "east": {
+          "texture": "#radome"
+        },
+        "west": {
+          "texture": "#radome"
+        },
+        "up": {
+          "texture": "#radome"
+        },
+        "down": {
+          "texture": "#radome"
+        }
+      }
+    },
+    {
+      "from": [
+        2.0,
+        2.5,
+        7.5
+      ],
+      "to": [
+        14.0,
+        3.3,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rod"
+        },
+        "south": {
+          "texture": "#rod"
+        },
+        "east": {
+          "texture": "#rod"
+        },
+        "west": {
+          "texture": "#rod"
+        },
+        "up": {
+          "texture": "#rod"
+        },
+        "down": {
+          "texture": "#rod"
+        }
+      }
+    },
+    {
+      "from": [
+        7.5,
+        2.5,
+        2.0
+      ],
+      "to": [
+        8.5,
+        3.3,
+        14.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rod"
+        },
+        "south": {
+          "texture": "#rod"
+        },
+        "east": {
+          "texture": "#rod"
+        },
+        "west": {
+          "texture": "#rod"
+        },
+        "up": {
+          "texture": "#rod"
+        },
+        "down": {
+          "texture": "#rod"
+        }
+      }
+    },
+    {
+      "from": [
+        3.5,
+        8.0,
+        7.6
+      ],
+      "to": [
+        12.5,
+        8.7,
+        8.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rod"
+        },
+        "south": {
+          "texture": "#rod"
+        },
+        "east": {
+          "texture": "#rod"
+        },
+        "west": {
+          "texture": "#rod"
+        },
+        "up": {
+          "texture": "#rod"
+        },
+        "down": {
+          "texture": "#rod"
+        }
+      }
+    },
+    {
+      "from": [
+        7.6,
+        8.0,
+        3.5
+      ],
+      "to": [
+        8.4,
+        8.7,
+        12.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rod"
+        },
+        "south": {
+          "texture": "#rod"
+        },
+        "east": {
+          "texture": "#rod"
+        },
+        "west": {
+          "texture": "#rod"
+        },
+        "up": {
+          "texture": "#rod"
+        },
+        "down": {
+          "texture": "#rod"
+        }
+      }
+    },
+    {
+      "from": [
+        7.2,
+        14.5,
+        7.2
+      ],
+      "to": [
+        8.8,
+        16.0,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#beacon"
+        },
+        "south": {
+          "texture": "#beacon"
+        },
+        "east": {
+          "texture": "#beacon"
+        },
+        "west": {
+          "texture": "#beacon"
+        },
+        "up": {
+          "texture": "#beacon"
+        },
+        "down": {
+          "texture": "#beacon"
+        }
+      },
+      "shade": false
+    }
+  ]
+}

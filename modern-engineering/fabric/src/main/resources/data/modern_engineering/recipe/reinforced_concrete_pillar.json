@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "C",
+    "C"
+  ],
+  "key": {
+    "C": "modern_engineering:reinforced_concrete"
+  },
+  "result": {
+    "id": "modern_engineering:reinforced_concrete_pillar",
+    "count": 2
+  }
+}

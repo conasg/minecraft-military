@@ -1,0 +1,241 @@
+package com.conasg.overpressure.mc.world;
+
+import com.conasg.overpressure.core.world.VoxelMaterial;
+import com.conasg.overpressure.mc.radiation.OverpressureItems;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.MapColor;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Maps Minecraft 26.3 {@link BlockState} instances into pure-Java {@link VoxelMaterial} descriptors.
+ * Results are cached per {@link BlockState} so off-thread snapshot building runs at array speed.
+ */
+public final class BlockMaterialMapper {
+
+    private static final Map<BlockState, VoxelMaterial> CACHE = new ConcurrentHashMap<>(512);
+
+    private static final VoxelMaterial CANDLE_TORCH = new VoxelMaterial(
+            "candle_torch", 0.05f, 0.98f, 3.2f, false, 0.0f, false, false);
+    private static final VoxelMaterial CRYSTAL = new VoxelMaterial(
+            "crystal", 0.8f, 0.88f, 8.0f, false, 0.0f, false, true);
+    private static final VoxelMaterial WOOL_HAY = new VoxelMaterial(
+            "wool_hay", 0.8f, 0.45f, 22.0f, true, 12.0f, true, true);
+    private static final VoxelMaterial WOOD_DOOR_CLOSED = new VoxelMaterial(
+            "wood_door_closed", 2.0f, 0.05f, 24.0f, true, 20.0f, true, true);
+    private static final VoxelMaterial SNOW = new VoxelMaterial(
+            "snow", 0.25f, 0.40f, 12.0f, false, 0.0f, true, true);
+    private static final VoxelMaterial METAL_FORTIFIED = new VoxelMaterial(
+            "metal_fortified", 42.0f, 0.0f, 0.0f, false, 0.0f, true, true);
+
+    private BlockMaterialMapper() {}
+
+    public static VoxelMaterial classify(BlockState state) {
+        return CACHE.computeIfAbsent(state, BlockMaterialMapper::computeMaterial);
+    }
+
+    /** Fast predicate suitable for {@code LevelChunkSection.maybeHas(...)}. */
+    public static boolean isFragile(BlockState state) {
+        return classify(state).isFragile();
+    }
+
+    /** Fast predicate suitable for {@code LevelChunkSection.maybeHas(...)}. */
+    public static boolean isFlammable(BlockState state) {
+        return classify(state).flammable();
+    }
+
+    /**
+     * Samples the dominant ground map color around the detonation so client dust columns and
+     * base surges automatically match local biome terrain (dirt, sand, snow, stone, terracotta).
+     */
+    public static int sampleDominantDustRgb(ServerLevel level, BlockPos center) {
+        long rSum = 0, gSum = 0, bSum = 0;
+        int samples = 0;
+        for (int dx = -3; dx <= 3; dx += 2) {
+            for (int dz = -3; dz <= 3; dz += 2) {
+                for (int dy = 1; dy >= -3; dy--) {
+                    BlockPos p = center.offset(dx, dy, dz);
+                    if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) {
+                        continue;
+                    }
+                    BlockState state = level.getBlockState(p);
+                    if (state.isAir() || !state.getFluidState().isEmpty()) {
+                        continue;
+                    }
+                    MapColor mapColor = state.getMapColor(level, p);
+                    if (mapColor != MapColor.NONE) {
+                        int col = mapColor.col;
+                        rSum += (col >> 16) & 0xFF;
+                        gSum += (col >> 8) & 0xFF;
+                        bSum += col & 0xFF;
+                        samples++;
+                        break;
+                    }
+                }
+            }
+        }
+        if (samples == 0) {
+            return 0x8A7D6B; // warm dusty earth fallback
+        }
+        int r = (int) (rSum / samples);
+        int g = (int) (gSum / samples);
+        int b = (int) (bSum / samples);
+        // Slightly desaturate & brighten toward dusty earth tones so grass doesn't look neon green
+        int luma = (r * 77 + g * 150 + b * 29) >> 8;
+        r = (r * 55 + luma * 30 + 145 * 15) / 100;
+        g = (g * 50 + luma * 35 + 135 * 15) / 100;
+        b = (b * 45 + luma * 40 + 120 * 15) / 100;
+        return ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
+    }
+
+    private static VoxelMaterial computeMaterial(BlockState state) {
+        if (state.isAir()) {
+            return VoxelMaterial.AIR;
+        }
+        if (!state.getFluidState().isEmpty()) {
+            return VoxelMaterial.WATER;
+        }
+
+        Block block = state.getBlock();
+        float explosionRes = block.getExplosionResistance();
+
+        // Indestructible blocks (bedrock, barriers, end portal frames, command blocks)
+        if (explosionRes >= 1_000_000.0f) {
+            return VoxelMaterial.BEDROCK;
+        }
+
+        // Glass & pottery (high priority fragile classes)
+        if (state.is(ConventionalBlockTags.GLASS_PANES)) {
+            return VoxelMaterial.GLASS_PANE;
+        }
+        if (state.is(ConventionalBlockTags.GLASS_BLOCKS)) {
+            return VoxelMaterial.GLASS_BLOCK;
+        }
+        if (block == Blocks.DECORATED_POT || state.is(BlockTags.FLOWER_POTS)) {
+            return VoxelMaterial.POTTERY;
+        }
+        if (block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN || block == Blocks.SEA_LANTERN
+                || block == Blocks.GLOWSTONE || block == Blocks.REDSTONE_LAMP) {
+            return VoxelMaterial.LANTERN;
+        }
+        if (state.is(BlockTags.CANDLES) || block == Blocks.TORCH || block == Blocks.WALL_TORCH
+                || block == Blocks.SOUL_TORCH || block == Blocks.SOUL_WALL_TORCH
+                || block == Blocks.REDSTONE_TORCH || block == Blocks.REDSTONE_WALL_TORCH) {
+            return CANDLE_TORCH;
+        }
+        if (block == Blocks.ICE || block == Blocks.FROSTED_ICE) {
+            return VoxelMaterial.ICE;
+        }
+        if (state.is(BlockTags.ICE)) {
+            // Packed ice / blue ice (icebergs, ice spikes, glaciers): solid glacial rock, never melts into water
+            return VoxelMaterial.PACKED_ICE;
+        }
+        if (block == Blocks.AMETHYST_CLUSTER || block == Blocks.LARGE_AMETHYST_BUD
+                || block == Blocks.MEDIUM_AMETHYST_BUD || block == Blocks.SMALL_AMETHYST_BUD
+                || block == Blocks.POINTED_DRIPSTONE) {
+            return CRYSTAL;
+        }
+
+        // Vegetation & foliage
+        if (state.is(BlockTags.LEAVES)) {
+            return VoxelMaterial.LEAVES;
+        }
+        if (state.is(BlockTags.REPLACEABLE_BY_TREES) || state.is(BlockTags.FLOWERS)
+                || state.is(BlockTags.CROPS) || state.is(BlockTags.SAPLINGS)) {
+            return VoxelMaterial.TALL_GRASS;
+        }
+
+        // Soft flammable textiles/hay
+        if (state.is(BlockTags.WOOL) || state.is(BlockTags.WOOL_CARPETS) || block == Blocks.HAY_BLOCK) {
+            return WOOL_HAY;
+        }
+
+        // Open doors, trapdoors, and fence gates act as open air passages for gas, smoke, and shockwaves!
+        if (state.hasProperty(BlockStateProperties.OPEN) && state.getValue(BlockStateProperties.OPEN)) {
+            return VoxelMaterial.AIR;
+        }
+
+        // Wood structures (closed doors/fences/planks/logs/village furniture)
+        if (state.is(BlockTags.WOODEN_DOORS) || state.is(BlockTags.WOODEN_TRAPDOORS)
+                || state.is(BlockTags.FENCE_GATES)) {
+            return WOOD_DOOR_CLOSED;
+        }
+        if (state.is(BlockTags.ALL_SIGNS)) {
+            return VoxelMaterial.AIR;
+        }
+        if (state.is(BlockTags.WOODEN_FENCES)) {
+            return VoxelMaterial.FENCE;
+        }
+        if (state.is(BlockTags.LOGS)) {
+            return VoxelMaterial.WOOD_LOG;
+        }
+        if (state.is(BlockTags.PLANKS) || state.is(BlockTags.WOODEN_STAIRS)
+                || state.is(BlockTags.WOODEN_SLABS) || state.is(BlockTags.BEDS)
+                || block == Blocks.BOOKSHELF || block == Blocks.CRAFTING_TABLE
+                || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST
+                || block == Blocks.BARREL || block == Blocks.COMPOSTER
+                || block == Blocks.BEEHIVE || block == Blocks.SCAFFOLDING
+                || block == Blocks.CARTOGRAPHY_TABLE || block == Blocks.FLETCHING_TABLE
+                || block == Blocks.LECTERN || block == Blocks.LOOM) {
+            return VoxelMaterial.WOOD_PLANKS;
+        }
+
+        // Fortified bunker materials
+        if (block == Blocks.OBSIDIAN || block == Blocks.CRYING_OBSIDIAN || block == Blocks.NETHERITE_BLOCK
+                || block == Blocks.ANCIENT_DEBRIS || block == Blocks.REINFORCED_DEEPSLATE
+                || explosionRes >= 100.0f) {
+            return VoxelMaterial.OBSIDIAN;
+        }
+        if (explosionRes >= 25.0f) {
+            return VoxelMaterial.REINFORCED_CONCRETE;
+        }
+        if (block == Blocks.IRON_BLOCK || block == Blocks.IRON_DOOR || block == Blocks.IRON_TRAPDOOR
+                || block == Blocks.ANVIL || block == Blocks.CHIPPED_ANVIL || block == Blocks.DAMAGED_ANVIL) {
+            return METAL_FORTIFIED;
+        }
+
+        // Loose soils / sands / snow / fallout ash
+        if (block == OverpressureItems.FALLOUT_ASH) {
+            return VoxelMaterial.FALLOUT_ASH;
+        }
+        if (state.is(BlockTags.SNOW)) {
+            return SNOW;
+        }
+        if (state.is(BlockTags.SAND) || block == Blocks.GRAVEL) {
+            return VoxelMaterial.SAND;
+        }
+        if (state.is(BlockTags.DIRT) || block == Blocks.CLAY || block == Blocks.MUD || block == Blocks.FARMLAND) {
+            return VoxelMaterial.DIRT;
+        }
+
+        // Non-solid decorative blocks (rails, buttons, levers, vines, carpets)
+        if (!state.isSolid()) {
+            return VoxelMaterial.AIR;
+        }
+
+        // Concrete & masonry / stone
+        if (block.getDescriptionId().contains("concrete")) {
+            return new VoxelMaterial("concrete", Math.max(8.0f, explosionRes * 1.4f),
+                    0.01f, 0.0f, false, 0.0f, true, true);
+        }
+        if (explosionRes >= 5.0f) {
+            return VoxelMaterial.STONE;
+        }
+        if (explosionRes >= 2.5f) {
+            return VoxelMaterial.BRICK;
+        }
+
+        // Generic solid fallback mapped cleanly from Minecraft's own explosion resistance
+        float res = Math.max(0.4f, explosionRes);
+        float porosity = res < 1.5f ? 0.12f : 0.03f;
+        return new VoxelMaterial("generic_" + (int) (res * 10), res, porosity, 0.0f, false, 0.0f, true, true);
+    }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PBP",
+    "ATA",
+    "PCP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "B": "modern_engineering:circuit_board",
+    "A": "modern_engineering:servo_actuator",
+    "T": "minecraft:crafting_table",
+    "C": "modern_engineering:steel_casing"
+  },
+  "result": {
+    "id": "modern_warfare:assembly_bench",
+    "count": 1
+  }
+}

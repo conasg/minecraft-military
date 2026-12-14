@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modern_engineering:block/lead_chest"
+    },
+    "facing=east": {
+      "model": "modern_engineering:block/lead_chest",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modern_engineering:block/lead_chest",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modern_engineering:block/lead_chest",
+      "y": 270
+    }
+  }
+}

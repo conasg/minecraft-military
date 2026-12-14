@@ -1,0 +1,22 @@
+{
+  "geiger_click": {
+    "sounds": [
+      { "name": "overpressure:geiger_click_1", "weight": 3 },
+      { "name": "overpressure:geiger_click_2", "weight": 3 },
+      { "name": "overpressure:geiger_click_3", "weight": 3 },
+      { "name": "overpressure:geiger_click_4", "weight": 3 },
+      { "name": "overpressure:geiger_click_5", "weight": 3 },
+      { "name": "overpressure:geiger_click_6", "weight": 3 },
+      { "name": "overpressure:geiger_click_7", "weight": 2 },
+      { "name": "overpressure:geiger_click_8", "weight": 2 }
+    ]
+  },
+  "geiger_crackle": {
+    "sounds": [
+      { "name": "overpressure:geiger_crackle_1", "weight": 2 },
+      { "name": "overpressure:geiger_crackle_2", "weight": 2 },
+      { "name": "overpressure:geiger_crackle_3", "weight": 2 },
+      { "name": "overpressure:geiger_crackle_4", "weight": 2 }
+    ]
+  }
+}

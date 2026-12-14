@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "part=base": {
+      "model": "modern_engineering:block/long_antenna_base"
+    },
+    "part=mid": {
+      "model": "modern_engineering:block/long_antenna_mid"
+    },
+    "part=top": {
+      "model": "modern_engineering:block/long_antenna_top"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "modern_engineering:block/reinforced_concrete_slab"
+    },
+    "type=top": {
+      "model": "modern_engineering:block/reinforced_concrete_slab_top"
+    },
+    "type=double": {
+      "model": "modern_engineering:block/reinforced_concrete"
+    }
+  }
+}

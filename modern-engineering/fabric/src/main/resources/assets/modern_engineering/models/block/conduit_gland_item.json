@@ -1,0 +1,175 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_engineering:block/conduit_gland_casing",
+    "casing": "modern_engineering:block/conduit_gland_casing",
+    "pport": "modern_engineering:block/gland_port_power",
+    "dport": "modern_engineering:block/gland_port_data",
+    "green": "modern_engineering:block/led_green",
+    "red": "modern_engineering:block/led_red"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#casing"
+        },
+        "south": {
+          "texture": "#casing"
+        },
+        "east": {
+          "texture": "#casing"
+        },
+        "west": {
+          "texture": "#casing"
+        },
+        "up": {
+          "texture": "#casing"
+        },
+        "down": {
+          "texture": "#casing"
+        }
+      }
+    },
+    {
+      "from": [
+        2.3,
+        6.3,
+        15.8
+      ],
+      "to": [
+        5.7,
+        9.7,
+        16.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pport"
+        },
+        "south": {
+          "texture": "#pport"
+        },
+        "east": {
+          "texture": "#pport"
+        },
+        "west": {
+          "texture": "#pport"
+        },
+        "up": {
+          "texture": "#pport"
+        },
+        "down": {
+          "texture": "#pport"
+        }
+      }
+    },
+    {
+      "from": [
+        3.1,
+        10.6,
+        15.9
+      ],
+      "to": [
+        4.9,
+        12.4,
+        16.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#green"
+        },
+        "south": {
+          "texture": "#green"
+        },
+        "east": {
+          "texture": "#green"
+        },
+        "west": {
+          "texture": "#green"
+        },
+        "up": {
+          "texture": "#green"
+        },
+        "down": {
+          "texture": "#green"
+        }
+      },
+      "shade": false
+    },
+    {
+      "from": [
+        10.3,
+        6.3,
+        15.8
+      ],
+      "to": [
+        13.7,
+        9.7,
+        16.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#dport"
+        },
+        "south": {
+          "texture": "#dport"
+        },
+        "east": {
+          "texture": "#dport"
+        },
+        "west": {
+          "texture": "#dport"
+        },
+        "up": {
+          "texture": "#dport"
+        },
+        "down": {
+          "texture": "#dport"
+        }
+      }
+    },
+    {
+      "from": [
+        11.1,
+        10.6,
+        15.9
+      ],
+      "to": [
+        12.9,
+        12.4,
+        16.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#red"
+        },
+        "south": {
+          "texture": "#red"
+        },
+        "east": {
+          "texture": "#red"
+        },
+        "west": {
+          "texture": "#red"
+        },
+        "up": {
+          "texture": "#red"
+        },
+        "down": {
+          "texture": "#red"
+        }
+      },
+      "shade": false
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+package com.conasg.modernwarfare.mc;
+
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+
+/**
+ * Every mod sound event, plus the volume/pitch/timing constants that shape them.
+ */
+public final class ModernWarfareSounds {
+
+    public static final SoundEvent MISSILE_LAUNCH = registerSound("missile_launch");
+    public static final SoundEvent MISSILE_FLIGHT = registerSound("missile_flight");
+    public static final SoundEvent MISSILE_FLIGHT_DISTANT = registerSound("missile_flight_distant");
+    public static final SoundEvent INTERCEPTOR_LAUNCH = registerSound("interceptor_launch");
+    public static final SoundEvent INTERCEPTOR_FLIGHT = registerSound("interceptor_flight");
+    public static final SoundEvent RADAR_DETECT = registerSound("radar_detect");
+    public static final SoundEvent CONSOLE_CLICK = registerSound("console_click");
+    public static final SoundEvent CONSOLE_LAUNCH = registerSound("console_launch");
+    public static final SoundEvent SIREN = registerSound("siren");
+    public static final SoundEvent DRONE_ROTOR = registerSound("drone_rotor");
+    public static final SoundEvent OWA_FLIGHT = registerSound("owa_flight");
+    public static final SoundEvent OWA_DIVE = registerSound("owa_dive");
+    public static final SoundEvent OWA_LAUNCH = registerSound("owa_launch");
+    public static final SoundEvent BALLISTIC_FLIGHT = registerSound("ballistic_flight");
+    public static final SoundEvent BALLISTIC_INCOMING = registerSound("ballistic_incoming");
+    public static final SoundEvent IMPACT = registerSound("impact");
+    public static final SoundEvent IMPACT_BUNKER = registerSound("impact_bunker");
+    public static final SoundEvent IMPACT_CLUSTER = registerSound("impact_cluster");
+    public static final SoundEvent IMPACT_CHEMICAL = registerSound("impact_chemical");
+    public static final SoundEvent CIWS_FIRE = registerSound("ciws_fire");
+    public static final SoundEvent CIWS_TAIL = registerSound("ciws_tail");
+
+    // --- timing / level constants ---
+
+    public static final int SIREN_PERIOD_TICKS = 14;
+    public static final float SIREN_VOLUME = 0.34f;
+    public static final float SIREN_PITCH = 1.0f;
+
+    public static final float LAUNCH_VOLUME = 1.55f;
+    public static final float MISSILE_LAUNCH_PITCH = 1.0f;
+    public static final float INTERCEPTOR_LAUNCH_PITCH = 1.1f;
+
+    public static final float IMPACT_VOLUME_BASE = 2.6f;
+    public static final float IMPACT_VOLUME_PER_POWER = 1.0f;
+    public static final float IMPACT_VOLUME_MAX = 10.0f;
+    public static final float IMPACT_PITCH_BASE = 0.9f;
+    public static final float IMPACT_PITCH_PER_POWER = 0.045f;
+    public static final float IMPACT_BUNKER_VOLUME = 7.5f;
+    public static final float IMPACT_BUNKER_PITCH = 0.5f;
+    public static final float IMPACT_CLUSTER_VOLUME = 4.5f;
+    public static final float IMPACT_CLUSTER_PITCH = 0.9f;
+    public static final float IMPACT_CHEMICAL_VOLUME = 3.8f;
+    public static final float IMPACT_CHEMICAL_PITCH = 0.7f;
+
+    public static final float DRONE_ROTOR_VOLUME = 0.85f;
+    public static final double DRONE_SPOOL_UP_SECONDS = 1.3;
+    public static final double DRONE_SPOOL_DOWN_SECONDS = 1.7;
+    public static final float DRONE_ROTOR_IDLE_PITCH = 0.5f;
+    public static final float DRONE_ROTOR_PITCH_PER_SPEED = 0.02f;
+
+    public static final float DETECT_VOLUME = 0.75f;
+    public static final float DETECT_PITCH = 1.6f;
+
+    public static final float FLIGHT_VOLUME = 0.92f;
+    public static final float INCOMING_VOLUME = 2.1f;
+    public static final double INCOMING_DIVE_FRACTION = 0.5;
+    public static final double INCOMING_MIN_SPEED = 45.0;
+    public static final int FLIGHT_FADE_IN_TICKS = 42;
+    public static final double DOPPLER_SPEED_OF_SOUND = 110.0;
+
+    private ModernWarfareSounds() {
+    }
+
+    public static void register() {
+        // Static initializers perform registration.
+    }
+
+    private static SoundEvent registerSound(String name) {
+        Identifier id = ModernWarfare.id(name);
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:designator_locks_and_uploads_to_console",
+  "environment": "modern_warfare:infrastructure",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 20,
+  "sky_access": true
+}

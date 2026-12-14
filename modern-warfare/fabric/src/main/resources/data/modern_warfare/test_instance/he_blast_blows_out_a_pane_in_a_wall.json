@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:he_blast_blows_out_a_pane_in_a_wall",
+  "environment": "modern_warfare:warhead",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 60,
+  "sky_access": true
+}

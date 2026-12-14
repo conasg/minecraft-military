@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " P ",
+    "HNH",
+    "RCR"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "H": "modern_engineering:high_speed_rotor",
+    "N": "minecraft:note_block",
+    "R": "minecraft:redstone",
+    "C": "modern_engineering:steel_casing"
+  },
+  "result": {
+    "id": "modern_warfare:siren",
+    "count": 1
+  }
+}

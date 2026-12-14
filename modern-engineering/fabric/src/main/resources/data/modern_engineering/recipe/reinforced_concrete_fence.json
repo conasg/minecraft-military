@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "CBC",
+    "CBC"
+  ],
+  "key": {
+    "C": "modern_engineering:reinforced_concrete",
+    "B": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "modern_engineering:reinforced_concrete_fence",
+    "count": 6
+  }
+}

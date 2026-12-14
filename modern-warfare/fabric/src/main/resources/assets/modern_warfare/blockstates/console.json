@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "modern_warfare:block/console" },
+    "facing=east":  { "model": "modern_warfare:block/console", "y": 90 },
+    "facing=south": { "model": "modern_warfare:block/console", "y": 180 },
+    "facing=west":  { "model": "modern_warfare:block/console", "y": 270 }
+  }
+}

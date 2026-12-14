@@ -1,0 +1,33 @@
+{
+  "textures": {
+    "particle": "modern_engineering:block/solar_panel_top",
+    "top": "modern_engineering:block/solar_panel_top",
+    "base": "modern_engineering:block/cable_insulator_base"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [15, 1.0, 15],
+      "faces": {
+        "north": { "texture": "#base" },
+        "south": { "texture": "#base" },
+        "east":  { "texture": "#base" },
+        "west":  { "texture": "#base" },
+        "up":    { "texture": "#base" },
+        "down":  { "texture": "#base" }
+      }
+    },
+    {
+      "from": [0, 1.0, 0],
+      "to": [16, 2.5, 16],
+      "faces": {
+        "north": { "texture": "#base" },
+        "south": { "texture": "#base" },
+        "east":  { "texture": "#base" },
+        "west":  { "texture": "#base" },
+        "down":  { "texture": "#base" },
+        "up":    { "texture": "#top" }
+      }
+    }
+  ]
+}

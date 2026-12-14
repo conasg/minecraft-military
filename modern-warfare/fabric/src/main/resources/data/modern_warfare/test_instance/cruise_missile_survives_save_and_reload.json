@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:cruise_missile_survives_save_and_reload",
+  "environment": "modern_warfare:flight",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 80,
+  "sky_access": true
+}

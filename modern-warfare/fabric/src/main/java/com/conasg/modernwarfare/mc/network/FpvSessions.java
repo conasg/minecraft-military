@@ -1,0 +1,204 @@
+package com.conasg.modernwarfare.mc.network;
+
+import com.conasg.modernengineering.api.EngineeringNetworkApi;
+import com.conasg.modernengineering.core.RadioPropagation;
+import com.conasg.modernwarfare.core.drone.LinkQuality;
+import com.conasg.modernwarfare.mc.DroneControllerItem;
+import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/** Server-side FPV control sessions: one per operator. */
+public final class FpvSessions {
+
+    public static final String REASON_SIGNAL_LOST = "gui.modern_warfare.fpv.reason.signal_lost";
+    public static final String REASON_LINK_CLOSED = "gui.modern_warfare.fpv.reason.link_closed";
+    public static final String REASON_BATTERY_DEAD = "gui.modern_warfare.fpv.reason.battery_dead";
+    public static final String REASON_CONTROLLER_DOWN = "gui.modern_warfare.fpv.reason.controller_down";
+    public static final String REASON_OPERATOR_HIT = "gui.modern_warfare.fpv.reason.operator_hit";
+
+    private static final class Session {
+        final UUID droneUuid;
+        final LinkQuality.Tracker tracker = new LinkQuality.Tracker();
+
+        Session(UUID droneUuid) {
+            this.droneUuid = droneUuid;
+        }
+    }
+
+    private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+
+    private FpvSessions() {
+    }
+
+    public static void registerEvents() {
+        ServerTickEvents.END_SERVER_TICK.register(FpvSessions::onServerTick);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> disconnect(handler.player));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> SESSIONS.clear());
+    }
+
+    public static boolean start(ServerPlayer player, DroneEntity drone) {
+        if (drone.operator() != null && !player.getUUID().equals(drone.operator())) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.drone.in_use"));
+            return false;
+        }
+        drone.setOperator(player.getUUID());
+        drone.setSignal(1.0);
+        SESSIONS.put(player.getUUID(), new Session(drone.getUUID()));
+        ModernWarfareNetwork.sendToPlayer(player, new FpvStartPayload(drone.getId()));
+        return true;
+    }
+
+    public static boolean isActive(UUID playerId) {
+        return SESSIONS.containsKey(playerId);
+    }
+
+    public static void end(ServerPlayer player, String reasonKey) {
+        closeRemovedSession(player, SESSIONS.remove(player.getUUID()), reasonKey);
+    }
+
+    public static void disconnect(ServerPlayer player) {
+        Session session = SESSIONS.remove(player.getUUID());
+        if (session != null) {
+            releaseDrone(player.level().getServer(), player.getUUID(), session);
+        }
+    }
+
+    public static void onDroneDestroyed(DroneEntity drone) {
+        if (!(drone.level() instanceof ServerLevel server)) {
+            return;
+        }
+        SESSIONS.entrySet().removeIf(entry -> {
+            if (!entry.getValue().droneUuid.equals(drone.getUUID())) {
+                return false;
+            }
+            ServerPlayer player = server.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (player != null) {
+                notifyEnd(player, REASON_SIGNAL_LOST);
+            }
+            return true;
+        });
+    }
+
+    @Nullable
+    public static DroneEntity sessionDrone(ServerPlayer player) {
+        Session session = SESSIONS.get(player.getUUID());
+        if (session == null) {
+            return null;
+        }
+        return player.level() instanceof ServerLevel server
+                && server.getEntity(session.droneUuid) instanceof DroneEntity drone ? drone : null;
+    }
+
+    @Nullable
+    private static DroneEntity findDrone(MinecraftServer server, UUID droneUuid) {
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.getEntity(droneUuid) instanceof DroneEntity drone && !drone.isRemoved()) {
+                return drone;
+            }
+        }
+        return null;
+    }
+
+    private static void releaseDrone(MinecraftServer server, UUID playerId, Session session) {
+        DroneEntity drone = findDrone(server, session.droneUuid);
+        if (drone != null && playerId.equals(drone.operator())) {
+            drone.setOperator(null);
+        }
+    }
+
+    private static void onServerTick(MinecraftServer server) {
+        if (SESSIONS.isEmpty()) {
+            return;
+        }
+        SESSIONS.entrySet().removeIf(entry -> tickSession(server, entry.getKey(), entry.getValue()));
+    }
+
+    private static boolean tickSession(MinecraftServer server, UUID playerId, Session session) {
+        ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+        if (player == null || player.isRemoved() || !player.isAlive()) {
+            releaseDrone(server, playerId, session);
+            return true;
+        }
+        DroneEntity drone = findDrone(server, session.droneUuid);
+        if (drone == null) {
+            notifyEnd(player, REASON_SIGNAL_LOST);
+            return true;
+        }
+        if (drone.level() != player.level()) {
+            return closeActiveSession(player, session, REASON_LINK_CLOSED);
+        }
+        if (drone.hasLostLink()) {
+            return closeActiveSession(player, session, drone.batteryCharge() <= 0
+                    ? REASON_BATTERY_DEAD : REASON_SIGNAL_LOST);
+        }
+        boolean holding = player.getMainHandItem().getItem() instanceof DroneControllerItem
+                && drone.getUUID().equals(player.getMainHandItem().get(ModernWarfareRegistries.PAIRED_DRONE));
+        if (!holding) {
+            return closeActiveSession(player, session, REASON_CONTROLLER_DOWN);
+        }
+        if (player.hurtTime > 0) {
+            return closeActiveSession(player, session, REASON_OPERATOR_HIT);
+        }
+
+        drone.tickJamDecay();
+        ServerLevel serverLevel = (ServerLevel) drone.level();
+        EngineeringNetworkApi.UavLinkStatus status = EngineeringNetworkApi.evaluateUavLink(
+                serverLevel, player.blockPosition(), drone.blockPosition(),
+                drone.commsLink().antennaTier(), true);
+        String badge = switch (status.activeTier()) {
+            case SATELLITE -> "SATCOM";
+            case LONG -> "RF-L 850m";
+            case SHORT, NONE -> "RF-S 150m";
+        };
+        drone.setActiveLinkLabel(badge);
+
+        double quality;
+        if (!status.linked()) {
+            // Feed an out-of-envelope distance into the dwell tracker so link drops cleanly after dwell
+            quality = session.tracker.update(200.0, 100.0, 1.0 / 20);
+        } else if (status.activeTier() == RadioPropagation.AntennaTier.SATELLITE) {
+            quality = session.tracker.update(0.0, 1000.0, 1.0 / 20) * (status.signalPercent() / 100.0);
+        } else {
+            double distance = player.position().distanceTo(drone.position());
+            double effectiveRange = Math.max(RadioPropagation.SHORT_RANGE_MAX, status.effectiveMaxRange());
+            double distQuality = session.tracker.update(distance, effectiveRange, 1.0 / 20);
+            quality = Math.min(distQuality, status.signalPercent() / 100.0);
+        }
+        double jammedQuality = Math.max(0.0, quality * (1.0 - drone.jamInterference()));
+        drone.setSignal(jammedQuality);
+        if (!session.tracker.lost()) {
+            return false;
+        }
+        drone.loseLink();
+        return closeActiveSession(player, session, REASON_SIGNAL_LOST);
+    }
+
+    private static boolean closeActiveSession(ServerPlayer player, Session session, String reasonKey) {
+        releaseDrone(player.level().getServer(), player.getUUID(), session);
+        notifyEnd(player, reasonKey);
+        return true;
+    }
+
+    private static void closeRemovedSession(ServerPlayer player, @Nullable Session session, String reasonKey) {
+        if (session != null) {
+            releaseDrone(player.level().getServer(), player.getUUID(), session);
+        }
+        notifyEnd(player, reasonKey);
+    }
+
+    private static void notifyEnd(ServerPlayer player, String reasonKey) {
+        ModernWarfareNetwork.sendToPlayer(player, new FpvEndPayload(reasonKey));
+    }
+}

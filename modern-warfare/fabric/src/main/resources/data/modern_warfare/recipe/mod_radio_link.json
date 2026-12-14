@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "PBP",
+    " R "
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "modern_engineering:steel_plate",
+    "B": "modern_engineering:circuit_board",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "modern_warfare:mod_radio_link",
+    "count": 1
+  }
+}

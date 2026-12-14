@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PLP",
+    "LBL",
+    "PLP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "L": "#c:plates/lead",
+    "B": "minecraft:barrel"
+  },
+  "result": {
+    "id": "modern_engineering:waste_barrel",
+    "count": 1
+  }
+}

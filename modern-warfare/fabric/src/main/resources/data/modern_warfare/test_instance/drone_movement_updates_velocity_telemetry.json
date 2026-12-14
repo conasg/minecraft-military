@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:drone_movement_updates_velocity_telemetry",
+  "environment": "modern_warfare:drone",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 80,
+  "sky_access": true
+}

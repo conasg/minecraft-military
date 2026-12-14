@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_engineering:block/steel_truss_blender",
+    "steel": "modern_engineering:block/steel_truss_blender"
+  },
+  "elements": []
+}

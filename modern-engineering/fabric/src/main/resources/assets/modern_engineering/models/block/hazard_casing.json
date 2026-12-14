@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "modern_engineering:block/industrial_casing_top",
+    "side": "modern_engineering:block/hazard_casing_side"
+  }
+}

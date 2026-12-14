@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:drone_surveillance",
+    "modern_warfare:warhead_shell",
+    "modern_warfare:solid_propellant"
+  ],
+  "result": {
+    "id": "modern_warfare:drone_strike",
+    "count": 1
+  }
+}

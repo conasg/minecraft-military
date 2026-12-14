@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:radar_glow_is_shared_across_sensors",
+  "environment": "modern_warfare:air_defense",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 160,
+  "sky_access": true
+}

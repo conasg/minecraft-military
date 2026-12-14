@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "C  ",
+    "CC ",
+    "CCC"
+  ],
+  "key": {
+    "C": "modern_engineering:reinforced_concrete"
+  },
+  "result": {
+    "id": "modern_engineering:reinforced_concrete_stairs",
+    "count": 4
+  }
+}

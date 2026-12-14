@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "CSC",
+    "BDB",
+    "CSC"
+  ],
+  "key": {
+    "C": "modern_engineering:reinforced_concrete",
+    "S": "modern_engineering:steel_block",
+    "B": "modern_engineering:blast_door",
+    "D": "modern_engineering:circuit_board"
+  },
+  "result": {
+    "id": "modern_engineering:heavy_blast_door",
+    "count": 1
+  }
+}

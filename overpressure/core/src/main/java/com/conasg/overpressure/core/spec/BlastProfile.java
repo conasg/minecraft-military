@@ -1,0 +1,102 @@
+package com.conasg.overpressure.core.spec;
+
+/**
+ * Physical channel weights and visual/lingering behavior for a detonation family.
+ * Any warhead, munition, or industrial accident can select a preset or build a custom profile.
+ *
+ * @param id                     stable registry/wire identifier
+ * @param craterCoupling         multiplier on crater excavation energy (0 = no crater, >1 = tamped/deep)
+ * @param overpressureMultiplier multiplier on incident blast overpressure (e.g. thermobaric > 1)
+ * @param impulseMultiplier      multiplier on positive-phase duration / impulse (drives knockback & lung trauma)
+ * @param fragDensity            relative cased shrapnel flux (high for mines/bomblets/HE, 0 for pure nuclear/gas)
+ * @param thermalFraction        fraction of total yield radiated as prompt thermal/incendiary energy [0..1]
+ * @param flashLuminosity        relative prompt optical flash intensity (drives sky illumination & retinal blindness)
+ * @param doubleFlash            true for nuclear double-pulse optical signature
+ * @param fieldType              lingering secondary effect family
+ * @param plumeStyle             client visual plume personality
+ */
+public record BlastProfile(
+        String id,
+        double craterCoupling,
+        double overpressureMultiplier,
+        double impulseMultiplier,
+        double fragDensity,
+        double thermalFraction,
+        double flashLuminosity,
+        boolean doubleFlash,
+        FieldType fieldType,
+        PlumeStyle plumeStyle) {
+
+    public enum FieldType {
+        NONE,
+        NAPALM_FIRE,
+        WHITE_PHOSPHORUS,
+        TOXIC_GAS,
+        TACTICAL_SMOKE,
+        NUCLEAR_FALLOUT
+    }
+
+    public enum PlumeStyle {
+        CONVENTIONAL_HE,
+        KINETIC_DUST,
+        NAPALM_OILY,
+        WHITE_PHOSPHORUS_RAIN,
+        TOXIC_MIST,
+        TACTICAL_SMOKE,
+        NUCLEAR_MUSHROOM
+    }
+
+    /** Standard cased military high-explosive warhead (drones, cruise & ballistic missiles). */
+    public static final BlastProfile HIGH_EXPLOSIVE = new BlastProfile(
+            "high_explosive", 1.0, 1.0, 1.0, 1.0, 0.08, 1.0, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
+    /**
+     * Pure hypervelocity kinetic impact (dummy/inert ballistic RV, kinetic penetrator):
+     * punches a deep crater with upturned rubble/soil rim, heavy earth-shaking shock knockback,
+     * and a dense cold dust plume — zero fireball, zero flash blindness, zero thermal scorch/fire.
+     */
+    public static final BlastProfile KINETIC_IMPACT = new BlastProfile(
+            "kinetic_impact", 2.05, 0.42, 1.25, 0.30, 0.0, 0.0, false,
+            FieldType.NONE, PlumeStyle.KINETIC_DUST);
+
+    /** High-fragmentation anti-personnel mine or cluster bomblet. */
+    public static final BlastProfile FRAG_BOMBLET = new BlastProfile(
+            "frag_bomblet", 0.45, 0.90, 0.85, 2.6, 0.04, 0.7, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
+    /** Penetrating hardened-target charge (strong crater/internal blast, lower surface frag). */
+    public static final BlastProfile BUNKER_BUSTER = new BlastProfile(
+            "bunker_buster", 1.75, 1.15, 1.25, 0.4, 0.06, 0.6, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
+    /** Fuel-air / volumetric blast: long overpressure pulse, strong corner-wrap, intense flash heat. */
+    public static final BlastProfile THERMOBARIC = new BlastProfile(
+            "thermobaric", 0.45, 1.55, 1.85, 0.1, 0.30, 1.8, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
+    /** Incendiary gel canister rupture: zero crater, low-order flash-splash + dense black oily smoke. */
+    public static final BlastProfile NAPALM = new BlastProfile(
+            "napalm", 0.0, 0.18, 0.25, 0.0, 0.72, 1.5, false,
+            FieldType.NAPALM_FIRE, PlumeStyle.NAPALM_OILY);
+
+    /** High-altitude airburst white phosphorus canister: small burster pop (zero crater) + burning smoke-curtain rain. */
+    public static final BlastProfile WHITE_PHOSPHORUS = new BlastProfile(
+            "white_phosphorus", 0.0, 0.14, 0.15, 0.05, 0.45, 2.0, false,
+            FieldType.WHITE_PHOSPHORUS, PlumeStyle.WHITE_PHOSPHORUS_RAIN);
+
+    /** Non-explosive chemical burster dispersing a dense, gravity-hugging toxic gas cloud through doors & trenches. */
+    public static final BlastProfile TOXIC_GAS = new BlastProfile(
+            "toxic_gas", 0.0, 0.04, 0.04, 0.0, 0.0, 0.02, false,
+            FieldType.TOXIC_GAS, PlumeStyle.TOXIC_MIST);
+
+    /** Harmless tactical screening smoke canister: zero blast/damage, blocks visual & optical targeting. */
+    public static final BlastProfile TACTICAL_SMOKE = new BlastProfile(
+            "tactical_smoke", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false,
+            FieldType.TACTICAL_SMOKE, PlumeStyle.TACTICAL_SMOKE);
+
+    /** Sub-kiloton / tactical nuclear device: blinding double-flash, LOS thermal ignition, delayed lethal shockwave. */
+    public static final BlastProfile TACTICAL_NUCLEAR = new BlastProfile(
+            "tactical_nuclear", 1.15, 1.10, 1.50, 0.0, 0.35, 8.0, true,
+            FieldType.NUCLEAR_FALLOUT, PlumeStyle.NUCLEAR_MUSHROOM);
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " O ",
+    "PBP",
+    " R "
+  ],
+  "key": {
+    "O": "modern_engineering:optical_assembly",
+    "P": "#c:plates/steel",
+    "B": "modern_engineering:circuit_board",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "modern_warfare:target_designator",
+    "count": 1
+  }
+}

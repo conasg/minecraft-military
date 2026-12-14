@@ -1,0 +1,429 @@
+package com.conasg.overpressure.mc.client;
+
+import com.conasg.overpressure.mc.Overpressure;
+import com.conasg.overpressure.mc.network.GasVolumePayload;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Minecraft 26.3 RenderPearl depth-aware volumetric &amp; sensory post-process pass:
+ * <ul>
+ *   <li>Uses exact frame {@code levelProj * viewRot} captured from {@code GameRenderer.renderLevel}.</li>
+ *   <li>Renders terrain-hugging downhill mushroom/dust/napalm plumes via {@code TerrainSampler} (64×64 RGBA8).</li>
+ *   <li>Renders door-exact 3D voxel toxic gas &amp; tactical smoke plumes via {@code GasVolumeSampler} (288×24 RGBA8).</li>
+ *   <li>Renders ionizing radiation film speckles, flash blindness, shockwave distortion, and concussion blur.</li>
+ * </ul>
+ */
+public final class BlastPostEffect {
+
+    private static final int MAX_VOLUMETRIC_BLASTS = 4;
+    private static final int MAX_GAS_VOLUMES = 2;
+    // std140 layout:
+    //   mat4 InvViewProj           =  64 bytes (4 vec4)
+    //   vec4 ScreenAndTime         =  16 bytes
+    //   vec4 FlashAndBlur          =  16 bytes
+    //   vec4 ShockwaveAndCounts    =  16 bytes
+    //   vec4 SunAndRad             =  16 bytes (xyz = sunDir, w = radSpeckleIntensity)
+    //   vec4 TerrainSpans          =  16 bytes
+    //   vec4 TerrainDrops          =  16 bytes
+    //   vec4 Blasts[20]            = 320 bytes (4 blasts x 5 vec4)
+    //   vec4 GasVolumes[6]         =  96 bytes (2 gas volumes x 3 vec4)
+    // Total                        = 576 bytes
+    private static final int UNIFORM_BYTES = 576;
+
+    private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
+            .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("TerrainSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("GasVolumeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("BlastParams", UniformType.UNIFORM_BUFFER)
+            .build();
+
+    public static final RenderPipeline PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder()
+                    .withLocation(Overpressure.id("pipeline/blast_post"))
+                    .withVertexShader("core/screenquad")
+                    .withFragmentShader(Overpressure.id("post/blast"))
+                    .withBindGroupLayout(LAYOUT)
+                    .withCull(false)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .withDepthStencilState(Optional.empty())
+                    .build());
+
+    @Nullable
+    private static TextureTarget scratch;
+    @Nullable
+    private static GpuBuffer uniformBuffer;
+    @Nullable
+    private static DynamicTexture terrainHeightTex;
+    @Nullable
+    private static DynamicTexture gasVolumeTex;
+
+    private static final int[] LAST_TERRAIN_IDS = {-1, -1, -1, -1};
+    private static final long[] LAST_GAS_REVS = {-1L, -1L};
+
+    private static final ByteBuffer STAGING = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
+    private static final Matrix4f TMP_VIEW_PROJ = new Matrix4f();
+    private static final Matrix4f TMP_INV_VIEW_PROJ = new Matrix4f();
+    private static final float[] MAT_FLOATS = new float[16];
+
+    private BlastPostEffect() {}
+
+    public static void register() {
+        // Static initializer registers PIPELINE with RenderPipelines.
+    }
+
+    public static void apply(
+            RenderTarget mainTarget,
+            Matrix4f levelProj,
+            Matrix4f viewRot,
+            Vec3 camPos,
+            float partialTick) {
+
+        List<ClientBlastInstance> activeBlasts = ClientBlastManager.active();
+        boolean hasTrauma = ClientTraumaState.hasActivePostEffect();
+        boolean hasRad = ClientRadiationState.hasActiveEffect();
+        boolean hasGas = !ClientGasVolumeManager.isEmpty();
+        if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty()) {
+            return;
+        }
+
+        GpuTexture mainColor = mainTarget.getColorTexture();
+        GpuTextureView mainView = mainTarget.getColorTextureView();
+        GpuTextureView depthView = mainTarget.getDepthTextureView();
+        if (mainColor == null || mainView == null || depthView == null) {
+            return;
+        }
+
+        int width = mainTarget.width;
+        int height = mainTarget.height;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        if (scratch == null || scratch.width != width || scratch.height != height) {
+            if (scratch != null) {
+                scratch.destroyBuffers();
+            }
+            scratch = new TextureTarget("Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
+        }
+        GpuTexture scratchTex = scratch.getColorTexture();
+        GpuTextureView scratchView = scratch.getColorTextureView();
+        if (scratchTex == null || scratchView == null) {
+            return;
+        }
+
+        if (uniformBuffer == null) {
+            uniformBuffer = RenderSystem.getDevice().createBuffer(
+                    () -> "Overpressure Blast Params",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
+                    UNIFORM_BYTES);
+        }
+        ensureAuxTextures();
+
+        // Collect up to 4 visible blasts (far-to-near)
+        List<ClientBlastInstance> visible = new ArrayList<>(Math.min(MAX_VOLUMETRIC_BLASTS, activeBlasts.size()));
+        for (ClientBlastInstance b : activeBlasts) {
+            if (b.volumetricStyle() < 0) {
+                continue;
+            }
+            double maxR = b.radii.visualRange();
+            double dx = b.spec.origin().x() - camPos.x;
+            double dy = b.spec.origin().y() - camPos.y;
+            double dz = b.spec.origin().z() - camPos.z;
+            if (dx * dx + dy * dy + dz * dz <= maxR * maxR) {
+                visible.add(b);
+            }
+        }
+        List<ClientGasVolumeManager.ClientGasVolume> gasVolumes =
+                ClientGasVolumeManager.nearestVisible(camPos, MAX_GAS_VOLUMES);
+
+        if (!hasTrauma && !hasRad && visible.isEmpty() && gasVolumes.isEmpty()) {
+            return;
+        }
+        if (visible.size() > MAX_VOLUMETRIC_BLASTS) {
+            visible.sort(Comparator.comparingDouble(b -> distSq(b, camPos)));
+            visible = new ArrayList<>(visible.subList(0, MAX_VOLUMETRIC_BLASTS));
+        }
+        visible.sort(Comparator.comparingDouble((ClientBlastInstance b) -> -distSq(b, camPos)));
+
+        syncTerrainHeightTexture(visible);
+        syncGasVolumeTexture(gasVolumes);
+        GpuTextureView terrainView = terrainHeightTex.getTextureView();
+        GpuTextureView gasView = gasVolumeTex.getTextureView();
+        if (terrainView == null || gasView == null) {
+            return;
+        }
+
+        TMP_VIEW_PROJ.set(levelProj).mul(viewRot);
+        TMP_INV_VIEW_PROJ.set(TMP_VIEW_PROJ).invert();
+        TMP_INV_VIEW_PROJ.get(MAT_FLOATS);
+
+        boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+        float timeSec = (float) ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000.0f;
+
+        Minecraft mc = Minecraft.getInstance();
+        float dayLight = 1.0f;
+        float sunX = 0.45f, sunY = 0.80f, sunZ = 0.38f;
+        if (mc.level != null) {
+            float skyDark = mc.level.getSkyDarken();
+            dayLight = Math.max(0.24f, Math.min(1.0f, 1.0f - skyDark * 0.072f));
+        }
+
+        STAGING.clear();
+        // 1. InvViewProj (mat4)
+        for (int i = 0; i < 16; i++) {
+            STAGING.putFloat(MAT_FLOATS[i]);
+        }
+        // 2. ScreenAndTime
+        STAGING.putFloat((float) width);
+        STAGING.putFloat((float) height);
+        STAGING.putFloat(timeSec);
+        STAGING.putFloat(zZeroToOne ? 1.0f : 0.0f);
+        // 3. FlashAndBlur
+        STAGING.putFloat(ClientTraumaState.skyFlash());
+        STAGING.putFloat(ClientTraumaState.retinalWhiteout());
+        STAGING.putFloat(ClientTraumaState.concussionBlur());
+        STAGING.putFloat(ClientTraumaState.empFlashTint());
+        // 4. ShockwaveAndCounts
+        STAGING.putFloat(ClientTraumaState.shockwaveRippleStrength());
+        STAGING.putFloat(ClientTraumaState.shockwaveRippleProgress());
+        STAGING.putFloat((float) visible.size());
+        STAGING.putFloat(dayLight);
+        // 5. SunAndRad (xyz = sunDir, w = ionizing radiation speckle intensity [0..1])
+        STAGING.putFloat(sunX);
+        STAGING.putFloat(sunY);
+        STAGING.putFloat(sunZ);
+        STAGING.putFloat(ClientRadiationState.speckleIntensity());
+        // 6. TerrainSpans
+        for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
+            STAGING.putFloat(i < visible.size() ? visible.get(i).terrainHalfSpan : 32.0f);
+        }
+        // 7. TerrainDrops
+        for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
+            STAGING.putFloat(i < visible.size() ? visible.get(i).minTerrainDrop : 0.0f);
+        }
+        // 8. Blasts[20]
+        for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
+            if (i < visible.size()) {
+                ClientBlastInstance b = visible.get(i);
+                float rx = (float) (b.spec.origin().x() - camPos.x);
+                float ry = (float) (b.volumetricOriginY() - camPos.y);
+                float rz = (float) (b.spec.origin().z() - camPos.z);
+                int packedStyle = b.volumetricStyle()
+                        + (b.maritimeSteam ? 16 : 0)
+                        + (b.hasSurfaceContact() ? 32 : 0);
+
+                STAGING.putFloat(rx);
+                STAGING.putFloat(ry);
+                STAGING.putFloat(rz);
+                STAGING.putFloat((float) packedStyle);
+
+                STAGING.putFloat(b.interpTorusCenterY(partialTick));
+                STAGING.putFloat(b.interpTorusMajorR(partialTick));
+                STAGING.putFloat(b.interpTorusMinorR(partialTick));
+                STAGING.putFloat((float) b.currentFireballRadius(partialTick));
+
+                STAGING.putFloat(b.dustR);
+                STAGING.putFloat(b.dustG);
+                STAGING.putFloat(b.dustB);
+                STAGING.putFloat(b.interpCoreHeat(partialTick));
+
+                STAGING.putFloat((b.ageTicks + partialTick) / 20.0f);
+                STAGING.putFloat(Math.min(1.0f, (b.ageTicks + partialTick) / b.maxAgeTicks));
+                STAGING.putFloat(b.interpShockwaveRadius(partialTick));
+                STAGING.putFloat((float) b.shockwaveMaxRadius);
+
+                STAGING.putFloat((float) b.plumeScale);
+                STAGING.putFloat(b.globalFade(partialTick));
+                STAGING.putFloat(b.fireballStrength(partialTick));
+                STAGING.putFloat(b.skyGlowStrength(partialTick));
+            } else {
+                for (int k = 0; k < 20; k++) {
+                    STAGING.putFloat(0.0f);
+                }
+            }
+        }
+        // 9. GasVolumes[6] (2 active indoor door-seeping 3D voxel gas/smoke volumes x 3 vec4)
+        for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
+            if (i < gasVolumes.size()) {
+                ClientGasVolumeManager.ClientGasVolume gv = gasVolumes.get(i);
+                // g0: relMin.xyz, fade
+                STAGING.putFloat((float) (gv.minX - camPos.x));
+                STAGING.putFloat((float) (gv.minY - camPos.y));
+                STAGING.putFloat((float) (gv.minZ - camPos.z));
+                STAGING.putFloat(gv.fade);
+                // g1: worldSize.xyz, active (1.0)
+                STAGING.putFloat((float) gv.sizeX);
+                STAGING.putFloat((float) gv.sizeY);
+                STAGING.putFloat((float) gv.sizeZ);
+                STAGING.putFloat(1.0f);
+                // g2: colorR, colorG, colorB, slotIndex
+                STAGING.putFloat(gv.colorR);
+                STAGING.putFloat(gv.colorG);
+                STAGING.putFloat(gv.colorB);
+                STAGING.putFloat((float) i);
+            } else {
+                for (int k = 0; k < 12; k++) {
+                    STAGING.putFloat(0.0f);
+                }
+            }
+        }
+        STAGING.flip();
+
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
+        encoder.writeToBuffer(uniformBuffer.slice(), STAGING);
+
+        try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Blast PostFX", mainView, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+            pass.setUniform("InSampler", scratchView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("DepthSampler", depthView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("TerrainSampler", terrainView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("GasVolumeSampler", gasView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("BlastParams", uniformBuffer.slice());
+            pass.draw(3, 1, 0, 0);
+        }
+    }
+
+    private static void ensureAuxTextures() {
+        if (terrainHeightTex == null) {
+            int n = ClientBlastInstance.TERRAIN_GRID_SIZE;
+            NativeImage img = new NativeImage(NativeImage.Format.RGBA, n, n, false);
+            for (int y = 0; y < n; y++) {
+                for (int x = 0; x < n; x++) {
+                    img.setPixel(x, y, 0x80808080);
+                }
+            }
+            terrainHeightTex = new DynamicTexture(() -> "overpressure_terrain_heights", img);
+            terrainHeightTex.upload();
+            Arrays.fill(LAST_TERRAIN_IDS, -1);
+        }
+        if (gasVolumeTex == null) {
+            int atlasW = GasVolumePayload.VOL_X * GasVolumePayload.VOL_Y; // 24 * 12 = 288
+            int atlasH = GasVolumePayload.VOL_Z;                          // 24
+            NativeImage img = new NativeImage(NativeImage.Format.RGBA, atlasW, atlasH, false);
+            gasVolumeTex = new DynamicTexture(() -> "overpressure_gas_volumes", img);
+            gasVolumeTex.upload();
+            Arrays.fill(LAST_GAS_REVS, -1L);
+        }
+    }
+
+    private static void syncTerrainHeightTexture(List<ClientBlastInstance> visible) {
+        boolean dirty = false;
+        for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
+            int id = i < visible.size() ? visible.get(i).blastId : -1;
+            if (LAST_TERRAIN_IDS[i] != id) {
+                dirty = true;
+            }
+        }
+        if (!dirty) {
+            return;
+        }
+        int n = ClientBlastInstance.TERRAIN_GRID_SIZE;
+        NativeImage img = terrainHeightTex.getPixels();
+        if (img == null) {
+            return;
+        }
+        byte[] g0 = visible.size() > 0 ? visible.get(0).terrainHeightBytes : null;
+        byte[] g1 = visible.size() > 1 ? visible.get(1).terrainHeightBytes : null;
+        byte[] g2 = visible.size() > 2 ? visible.get(2).terrainHeightBytes : null;
+        byte[] g3 = visible.size() > 3 ? visible.get(3).terrainHeightBytes : null;
+
+        for (int z = 0; z < n; z++) {
+            int row = z * n;
+            for (int x = 0; x < n; x++) {
+                int idx = row + x;
+                int r = g0 != null ? (g0[idx] & 0xFF) : 128;
+                int g = g1 != null ? (g1[idx] & 0xFF) : 128;
+                int b = g2 != null ? (g2[idx] & 0xFF) : 128;
+                int a = g3 != null ? (g3[idx] & 0xFF) : 128;
+                img.setPixel(x, z, (a << 24) | (r << 16) | (g << 8) | b);
+            }
+        }
+        terrainHeightTex.upload();
+        for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
+            LAST_TERRAIN_IDS[i] = i < visible.size() ? visible.get(i).blastId : -1;
+        }
+    }
+
+    private static void syncGasVolumeTexture(List<ClientGasVolumeManager.ClientGasVolume> gasVolumes) {
+        boolean dirty = false;
+        for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
+            long rev = i < gasVolumes.size() ? gasVolumes.get(i).revision : -1L;
+            if (LAST_GAS_REVS[i] != rev) {
+                dirty = true;
+            }
+        }
+        if (!dirty) {
+            return;
+        }
+        NativeImage img = gasVolumeTex.getPixels();
+        if (img == null) {
+            return;
+        }
+        byte[] v0 = gasVolumes.size() > 0 ? gasVolumes.get(0).voxels : null;
+        byte[] v1 = gasVolumes.size() > 1 ? gasVolumes.get(1).voxels : null;
+
+        int vx = GasVolumePayload.VOL_X;
+        int vy = GasVolumePayload.VOL_Y;
+        int vz = GasVolumePayload.VOL_Z;
+        for (int y = 0; y < vy; y++) {
+            int sliceBase = y * vx * vz;
+            int uOffset = y * vx;
+            for (int z = 0; z < vz; z++) {
+                int rowBase = sliceBase + z * vx;
+                for (int x = 0; x < vx; x++) {
+                    int idx = rowBase + x;
+                    int r = v0 != null ? (v0[idx] & 0xFF) : 0;
+                    int g = v1 != null ? (v1[idx] & 0xFF) : 0;
+                    img.setPixel(uOffset + x, z, (255 << 24) | (r << 16) | (g << 8));
+                }
+            }
+        }
+        gasVolumeTex.upload();
+        for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
+            LAST_GAS_REVS[i] = i < gasVolumes.size() ? gasVolumes.get(i).revision : -1L;
+        }
+    }
+
+    private static double distSq(ClientBlastInstance b, Vec3 camPos) {
+        double dx = b.spec.origin().x() - camPos.x;
+        double dy = b.spec.origin().y() - camPos.y;
+        double dz = b.spec.origin().z() - camPos.z;
+        return dx * dx + dy * dy + dz * dz;
+    }
+}

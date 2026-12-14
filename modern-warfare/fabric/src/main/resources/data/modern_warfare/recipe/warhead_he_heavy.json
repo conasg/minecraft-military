@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "STS",
+    "PWP",
+    "STS"
+  ],
+  "key": {
+    "S": "modern_warfare:solid_propellant",
+    "T": "minecraft:tnt",
+    "P": "#c:plates/steel",
+    "W": "modern_warfare:warhead_he_medium"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_he_heavy",
+    "count": 1
+  }
+}

@@ -1,0 +1,298 @@
+package com.conasg.modernwarfare.mc;
+
+import com.conasg.modernwarfare.mc.flight.BallisticFlightSnapshot;
+import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
+import com.conasg.modernwarfare.mc.munition.MunitionConfig;
+import com.conasg.modernwarfare.mc.radar.Iff;
+import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
+import com.conasg.modernwarfare.core.ballistic.BallisticMissile;
+import com.conasg.modernwarfare.core.ballistic.BallisticSolver;
+import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.terrain.TerrainSampler;
+import com.conasg.modernwarfare.core.warhead.Warhead;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The visible phases of a ballistic missile: the boost climb out of the tube and the terminal
+ * reentry dive. In between, {@link #handOffMidcourse()} hands the core arc to the
+ * {@link BallisticFlightManager} and discards this entity — the long coast is pure math, loads no
+ * chunks, and survives save/reload. The mission id (negative, manager-issued) is the stable
+ * identity across both entity incarnations: the console's salvo board and the radar picture key
+ * on it, not on the entity id.
+ */
+public class BallisticMissileEntity extends CruiseMissileEntity {
+
+    /** Climb this far above the launch point (in midcourse, still ascending) → go virtual. */
+    private static final double VIRTUALIZE_CLIMB = 150.0;
+
+    private static final EntityDataAccessor<Byte> DATA_BALLISTIC_FLAGS =
+            SynchedEntityData.defineId(BallisticMissileEntity.class, EntityDataSerializers.BYTE);
+
+    private static final byte FLAG_HEAVY_BALLISTIC = 1;
+    private static final byte FLAG_REENTRY = 2;
+    private static final byte FLAG_MARV = 4;
+    private static final byte FLAG_BOOSTING = 8;
+    private static final byte FLAG_AIRBURST = 16;
+
+    @Nullable
+    private BallisticMissile ballistic;
+    private Item round = Items.AIR;
+    private int missionId;
+    private boolean handedOff;
+    private double launchY;
+
+    public BallisticMissileEntity(EntityType<? extends BallisticMissileEntity> type, Level level) {
+        super(type, level);
+    }
+
+    /** Begin a fresh boost from the tube (server-side, entity positioned at the muzzle). */
+    public void launchBallistic(int missionId, BallisticSolver.Solution solution, Vec3 target,
+                                BallisticConfig config, Item round, Warhead warhead, TerrainSampler terrain) {
+        this.missionId = missionId;
+        this.round = round;
+        this.warhead = warhead; // parent field: cookOff (an intercepted booster) fires this
+        this.launchY = getY();
+        this.ballistic = new BallisticMissile(config, warhead, terrain, target,
+                solution.loftRad(), solution.azimuthRad(), new Vec3(getX(), getY(), getZ()));
+        if (hasMarv()) {
+            this.ballistic.enableMarv(missionId != 0 ? missionId : getId());
+        }
+        beginFlight(ballistic);
+        syncBallisticFlags();
+        if (missionId != 0 && level() instanceof ServerLevel server) {
+            BallisticFlightManager.get(server).attachEntity(missionId, this);
+        }
+    }
+
+    /** Resume a manager mission for the terminal reentry leg (entity positioned at the arc's state). */
+    public void resumeBallistic(int missionId, BallisticMissile flight, Item round,
+                                @Nullable BlockPos originConsole, String iffCode) {
+        resumeBallistic(missionId, flight, round, originConsole, iffCode, MunitionConfig.EMPTY);
+    }
+
+    /** Resume a manager mission for the terminal reentry leg with modular payload/MaRV config. */
+    public void resumeBallistic(int missionId, BallisticMissile flight, Item round,
+                                @Nullable BlockPos originConsole, String iffCode,
+                                MunitionConfig cfg) {
+        this.missionId = missionId;
+        this.ballistic = flight;
+        this.round = round;
+        this.warhead = flight.warhead();
+        this.launchY = Double.MAX_VALUE; // a descending arc can never re-virtualize
+        setMunitionConfig(cfg);
+        if (originConsole != null) {
+            setOriginConsole(originConsole);
+        }
+        setIffCode(iffCode);
+        beginFlight(flight);
+        syncBallisticFlags();
+        if (level() instanceof ServerLevel server) {
+            BallisticFlightManager.get(server).attachEntity(missionId, this);
+        }
+    }
+
+    @Override
+    public void setMunitionConfig(MunitionConfig cfg) {
+        super.setMunitionConfig(cfg);
+        if (this.ballistic != null && hasMarv() && !this.ballistic.isMarvEnabled()) {
+            this.ballistic.enableMarv(missionId != 0 ? missionId : getId());
+        }
+        if (!level().isClientSide()) {
+            syncBallisticFlags();
+        }
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_BALLISTIC_FLAGS, (byte) 0);
+    }
+
+    @Override
+    protected net.minecraft.world.entity.InterpolationHandler createInterpolationHandler() {
+        // 1-tick interpolation keeps fast hypersonic & curving MaRV trajectories tightly locked to server ticks
+        return net.minecraft.world.entity.LinearInterpolationHandler.create(this, 1);
+    }
+
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distanceSq) {
+        // Keep descending hypersonic reentry vehicles & sky streaks visible across 520+ blocks
+        return distanceSq < 520.0 * 520.0;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide()) {
+            syncBallisticFlags();
+        }
+    }
+
+    private void syncBallisticFlags() {
+        byte flags = 0;
+        if (isHeavyBallistic()) {
+            flags |= FLAG_HEAVY_BALLISTIC;
+        }
+        if (ballistic != null && !ballistic.status().isTerminal()) {
+            if (ballistic.phase() == BallisticMissile.Phase.BOOST) {
+                flags |= FLAG_BOOSTING;
+            } else if (ballistic.state().velocity().y() < -4.0) {
+                flags |= FLAG_REENTRY;
+            }
+        }
+        if (hasMarv() || (ballistic != null && ballistic.isMarvEnabled())) {
+            flags |= FLAG_MARV;
+        }
+        if (ballistic != null && ballistic.warhead().fuzeHeight() > 0.0) {
+            flags |= FLAG_AIRBURST;
+        }
+        entityData.set(DATA_BALLISTIC_FLAGS, flags);
+    }
+
+    /** Client-synced flag: true for heavy ballistic missiles & MIRV RVs (false for MLRS rockets). */
+    public boolean isClientHeavyBallistic() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_HEAVY_BALLISTIC) != 0;
+    }
+
+    /** Client-synced flag: true during hypersonic atmospheric reentry descent. */
+    public boolean isClientReentry() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_REENTRY) != 0;
+    }
+
+    /** Client-synced flag: true when MaRV aerodynamic terminal evasion is active. */
+    public boolean isClientMarv() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_MARV) != 0;
+    }
+
+    /** Client-synced flag: true during powered boost climb out of the launch tube. */
+    public boolean isClientBoosting() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_BOOSTING) != 0;
+    }
+
+    /** Client-synced flag: true for proximity-fuzed airburst payloads (airburst nuke, EMP, cluster). */
+    public boolean isClientAirburst() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_AIRBURST) != 0;
+    }
+
+    @Override
+    protected boolean handOffMidcourse() {
+        if (ballistic == null || handedOff || ballistic.status().isTerminal()) {
+            return false;
+        }
+        boolean climbedOut = ballistic.phase() == BallisticMissile.Phase.MIDCOURSE
+                && ballistic.state().velocity().y() > 0
+                && getY() > launchY + VIRTUALIZE_CLIMB;
+        if (climbedOut && level() instanceof ServerLevel server) {
+            handedOff = true;
+            BallisticFlightManager.get(server)
+                    .adopt(missionId, ballistic, round, originConsole(), iffCode(), munitionConfig());
+            discard();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        // Any end of this entity that isn't the midcourse handoff ends the mission: impact (after
+        // the console report), interception cook-off, /kill. Keeps the salvo board honest.
+        if (!level().isClientSide() && missionId != 0 && level() instanceof ServerLevel server) {
+            BallisticFlightManager.get(server).detachEntity(missionId, this);
+            if (!handedOff) {
+                BallisticFlightManager.get(server).complete(missionId);
+            }
+        }
+        super.remove(reason);
+    }
+
+    /**
+     * Radar signature of a burning booster: the plume is seen at this multiple of a radar's
+     * nominal range — launch detection, the early-warning staple. (Midcourse/reentry are 1.0.)
+     */
+    public static final double BOOST_PLUME_SIGNATURE = 2.5;
+
+    /** True while the motor burns — the launch-flare phase. */
+    public boolean isBoosting() {
+        return ballistic != null && !ballistic.status().isTerminal()
+                && ballistic.phase() == BallisticMissile.Phase.BOOST;
+    }
+
+    /** True for full ballistic missiles & MIRV RVs (excludes lightweight rail-launched MLRS rockets). */
+    public boolean isHeavyBallistic() {
+        if (round == ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM) {
+            return false;
+        }
+        return ballistic == null || !ballistic.config().railLaunch();
+    }
+
+    /** Terminal speed in blocks/s for kinetic impact energy scaling on ground strike. */
+    public double impactSpeedBlocksPerSec() {
+        if (ballistic != null) {
+            return ballistic.state().velocity().length();
+        }
+        return getDeltaMovement().length() * 20.0;
+    }
+
+    /** The manager-issued mission id — stable across the despawn/respawn, negative by construction. */
+    public int missionId() {
+        return missionId;
+    }
+
+    @Override
+    public int reportId() {
+        return missionId != 0 ? missionId : getId();
+    }
+
+    @Override
+    protected String broadcastName() {
+        return "Ballistic missile";
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput out) {
+        super.addAdditionalSaveData(out);
+        if (ballistic == null || ballistic.status().isTerminal() || handedOff || missionId == 0) {
+            return;
+        }
+        CompoundTag tag = new CompoundTag();
+        BallisticFlightSnapshot.captureEntity(
+                missionId, ballistic, round, launchY, originConsole(), iffCode()).writeEntity(tag);
+        out.store("BallisticData", CompoundTag.CODEC, tag);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput in) {
+        super.readAdditionalSaveData(in);
+        if (!(level() instanceof ServerLevel server)) {
+            return;
+        }
+        in.read("BallisticData", CompoundTag.CODEC)
+                .flatMap(BallisticFlightSnapshot::readEntity)
+                .ifPresent(snapshot -> {
+                    this.missionId = snapshot.missionId();
+                    this.round = snapshot.round();
+                    this.launchY = snapshot.launchY();
+                    this.warhead = CruiseMissileItem.warheadOf(round.getDefaultInstance());
+                    this.ballistic = snapshot.restore(new LevelTerrainSampler(server), warhead);
+                    if (snapshot.originConsole() != null) {
+                        setOriginConsole(snapshot.originConsole());
+                    }
+                    setIffCode(snapshot.iffCode());
+                    beginFlight(ballistic);
+                    BallisticFlightManager.get(server).restoreEntityMission(
+                            missionId, this, round, snapshot.originConsole(), snapshot.iffCode());
+                });
+    }
+}

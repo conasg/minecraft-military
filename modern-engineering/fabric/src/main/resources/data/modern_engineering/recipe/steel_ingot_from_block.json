@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "modern_engineering:steel_block"
+  ],
+  "result": {
+    "id": "modern_engineering:steel_ingot",
+    "count": 9
+  }
+}

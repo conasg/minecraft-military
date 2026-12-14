@@ -1,0 +1,208 @@
+package com.conasg.modernwarfare.mc.network;
+
+import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
+import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.PanelBlockEntity;
+import com.conasg.modernwarfare.mc.RadarBlockEntity;
+import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
+import com.conasg.modernwarfare.mc.airdefense.LayerMode;
+import com.conasg.modernwarfare.mc.monitor.MonitorMode;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/** Custom payload registration and serverbound handlers (clientbound receivers live in {@code src/client}). */
+public final class ModernWarfareNetwork {
+
+    private static final double PRESENCE_BROADCAST_SQ = 48.0 * 48.0;
+
+    private ModernWarfareNetwork() {
+    }
+
+    public static void register() {
+        // S2C payload types
+        PayloadTypeRegistry.clientboundPlay().register(OpenRadarPayload.TYPE, OpenRadarPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OpenConsolePayload.TYPE, OpenConsolePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FpvStartPayload.TYPE, FpvStartPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FpvEndPayload.TYPE, FpvEndPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MonitorPresencePayload.TYPE, MonitorPresencePayload.CODEC);
+
+        // C2S payload types
+        PayloadTypeRegistry.serverboundPlay().register(ConsoleActionPayload.TYPE, ConsoleActionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DroneInputPayload.TYPE, DroneInputPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RadarConfigPayload.TYPE, RadarConfigPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(MonitorActionPayload.TYPE, MonitorActionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(MonitorCursorPayload.TYPE, MonitorCursorPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(AirDefenseCommandPayload.TYPE, AirDefenseCommandPayload.CODEC);
+
+        // Serverbound handlers
+        ServerPlayNetworking.registerGlobalReceiver(ConsoleActionPayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.CONSOLE)
+                    && player.level().getBlockEntity(payload.pos()) instanceof ConsoleBlockEntity console) {
+                console.setTarget(new BlockPos(payload.x(), payload.y(), payload.z()));
+                if (payload.launch() && player.level() instanceof ServerLevel server) {
+                    console.launchAll(server);
+                }
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(DroneInputPayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            DroneEntity drone = FpvSessions.sessionDrone(player);
+            if (drone != null && drone.getId() == payload.droneId()) {
+                if (payload.exit()) {
+                    FpvSessions.end(player, FpvSessions.REASON_LINK_CLOSED);
+                } else {
+                    // MC's view forward is (-sin, cos); core's is (+sin, cos) — negate yaw.
+                    drone.acceptInputs(payload.sticks(), -Math.toRadians(payload.yawDeg()));
+                    if (payload.drop()) {
+                        drone.dropPayload();
+                    }
+                }
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(RadarConfigPayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (!ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
+                return;
+            }
+            if (player.level().getBlockEntity(payload.pos()) instanceof PanelBlockEntity panel) {
+                PanelBlockEntity master = panel.master();
+                if (master != null) {
+                    master.applyConfigToAll(payload.active(), payload.categoryMask());
+                }
+            } else if (player.level().getBlockEntity(payload.pos()) instanceof RadarBlockEntity radar) {
+                radar.applyConfig(payload.active(), payload.categoryMask());
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(MonitorActionPayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (!ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
+                return;
+            }
+            if (!(player.level().getBlockEntity(payload.pos()) instanceof PanelBlockEntity panel)) {
+                return;
+            }
+            PanelBlockEntity master = panel.master();
+            if (master == null) {
+                return;
+            }
+            switch (payload.action()) {
+                case MonitorActionPayload.ACTION_SET_MODE ->
+                        master.setMode(MonitorMode.byOrdinal(payload.a()));
+                case MonitorActionPayload.ACTION_SET_STRIKE_TARGET ->
+                        master.setStrikeTarget(new BlockPos(payload.a(), payload.b(), payload.c()));
+                case MonitorActionPayload.ACTION_LAUNCH_STRIKE -> {
+                    master.setStrikeTarget(new BlockPos(payload.a(), payload.b(), payload.c()));
+                    if (player.level() instanceof ServerLevel server) {
+                        master.launchStrikeSalvo(server);
+                    }
+                }
+                case MonitorActionPayload.ACTION_CONNECT_FPV ->
+                        master.connectFpv(player, payload.a());
+                case MonitorActionPayload.ACTION_RELAY_TARGET -> {
+                    if (player.level() instanceof ServerLevel server) {
+                        master.relayTargetToStrikeMonitors(server, new BlockPos(payload.a(), payload.b(), payload.c()));
+                    }
+                }
+                default -> {
+                }
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(MonitorCursorPayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (!ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
+                return;
+            }
+            if (!(player.level() instanceof ServerLevel server)) {
+                return;
+            }
+            float nx = Math.max(0f, Math.min(1f, payload.nx()));
+            float ny = Math.max(0f, Math.min(1f, payload.ny()));
+            MonitorPresencePayload presence = new MonitorPresencePayload(
+                    payload.pos(), nx, ny, payload.active(), player.getName().getString());
+            Vec3 origin = Vec3.atCenterOf(payload.pos());
+            for (ServerPlayer watcher : server.players()) {
+                if (watcher.distanceToSqr(origin) <= PRESENCE_BROADCAST_SQ) {
+                    sendToPlayer(watcher, presence);
+                }
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(AirDefenseCommandPayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (!ControlSessions.allows(player, payload.monitorPos(), ControlSessions.ScreenKind.RADAR)) {
+                return;
+            }
+            if (!(player.level() instanceof ServerLevel server)
+                    || !(server.getBlockEntity(payload.monitorPos()) instanceof PanelBlockEntity panel)) {
+                return;
+            }
+            PanelBlockEntity master = panel.master();
+            if (master == null) {
+                return;
+            }
+            switch (payload.action()) {
+                case AirDefenseCommandPayload.ACTION_SET_DOCTRINE -> {
+                    String[] parts = payload.text().split(",", 3);
+                    LayerMode laserMode = LayerMode.byId(parts.length > 0 ? parts[0] : "");
+                    LayerMode ciwsMode = LayerMode.byId(parts.length > 1 ? parts[1] : "");
+                    boolean jammerEnabled = parts.length <= 2 || !"0".equals(parts[2]);
+                    master.applyDoctrineToAll(
+                            FireDoctrine.byOrdinal(payload.a()),
+                            LayerMode.byOrdinal(payload.b()),
+                            LayerMode.byOrdinal(payload.c()),
+                            laserMode,
+                            ciwsMode,
+                            jammerEnabled);
+                }
+                case AirDefenseCommandPayload.ACTION_ENGAGE_TRACK -> master.engageTrack(
+                        server, payload.a(), payload.b() != 0 ? payload.targetPos() : null);
+                case AirDefenseCommandPayload.ACTION_ENGAGE_ALL -> master.engageAllHostiles(server);
+                case AirDefenseCommandPayload.ACTION_RENAME_ASSET -> master.renameAsset(
+                        server, payload.targetPos(), payload.text());
+                case AirDefenseCommandPayload.ACTION_CYCLE_SITE_MODE -> master.cycleSiteMode(
+                        server, payload.targetPos());
+                default -> {
+                }
+            }
+        });
+    }
+
+    /** Send a clientbound payload if the player's connection supports it (safe for mock GameTest players). */
+    public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        if (player.connection != null && ServerPlayNetworking.canSend(player, payload.type())) {
+            ServerPlayNetworking.send(player, payload);
+        }
+    }
+
+    private static final double MONITOR_CONTROL_REACH_SQ = 16.0 * 16.0;
+
+    /** Server-side authority boundary for custom screens not backed by a container menu. */
+    static boolean canControl(ServerPlayer player, BlockPos pos) {
+        if (!player.level().getWorldBorder().isWithinBounds(pos)
+                || !player.level().mayInteract(player, pos)) {
+            return false;
+        }
+        if (player.distanceToSqr(Vec3.atCenterOf(pos)) <= MONITOR_CONTROL_REACH_SQ) {
+            return true;
+        }
+        // For multi-block wall monitors, allow control when standing near any tile of the screen.
+        if (player.level().getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.isMaster()) {
+            for (BlockPos tile : panel.tilePositions()) {
+                if (player.distanceToSqr(Vec3.atCenterOf(tile)) <= MONITOR_CONTROL_REACH_SQ) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}

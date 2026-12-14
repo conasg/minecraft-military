@@ -1,0 +1,41 @@
+# Ordnance — Next-Phase Design Roadmap
+
+Recorded design notes for upcoming command-center, electronic warfare, point-defence, and live-optics systems on Minecraft 26.3 / Fabric.
+
+## 1. Command-Post Monitor Separation (Implemented)
+Three dedicated wall-mounted, auto-merging (`1×1` up to `6×4`) console blocks that only merge with tiles of the same type so separate stations can sit flush side-by-side:
+- **Air Defence Monitor (`ordnance:panel`)** — Radar picture, EMCON, target categories, SAM/ABM readiness, IFF, and future EM Jamming + Laser Point-Defence controls.
+- **Strike Control Monitor (`ordnance:strike_monitor`)** — Offensive missile & OWA launcher targeting, firing solutions, ripple launch, and Salvo Board. Receives target handoffs relayed over the network from Air Defence & UAV monitors.
+- **UAV Operations Monitor (`ordnance:uav_monitor`)** — Fleet telemetry, sector map, FPV launch, and upcoming live optical downlinks.
+
+## 2. Electronic Warfare: EM Jamming & Hardening
+- **EM Jammer Block (Point-Defence EW):**
+  - Wired into the air-defence network and controlled directly from the **Air Defence Monitor** (enable/disable toggle, power draw).
+  - Targets **cruise missiles** and **all UAV types** (FPV surveillance, bomber, strike, OWA). Does **not** affect ballistic missiles.
+  - Deliberately **less reliable / probabilistic** than kinetic interceptors: degrades guidance accuracy, causes cruise missiles to drift/veer off-course or crash early, and degrades/severs UAV radio links (heavy datamosh/static leading to loss of link).
+- **Counter-EW / Jamming Tolerance Upgrades:**
+  - Upgrade path for cruise missiles and UAVs (e.g., hardened/INS/ECCM guidance module applied at crafting or via upgrade item) that substantially increases resistance or immunity to EM jamming.
+
+## 3. Directed-Energy Point Defence: High-Energy Laser (HEL)
+- **Physical Turret Model:** Realistic military optical-turret silhouette — armored cylindrical housing with a rounded dome top and a recessed black optical aperture face on the front where the beam emits, tracking smoothly in azimuth and elevation onto the locked target.
+- **Engagement Rules:**
+  - **Short-to-medium range** (inner point-defence layer, complementing SAMs).
+  - **Strict clear line-of-sight (LOS):** Continuously raycasts from aperture to target; only fires while unobstructed.
+  - **Continuous damage over time:** Rapidly drains target health while locked — especially effective against slower targets like **UAVs** (and inner-ring cruise missiles if they remain in LOS long enough).
+- **Visual Effects:**
+  - Transparent, glowing **red tracking beam** locked cleanly from the black aperture onto the incoming target.
+  - Visible **ablation / thermal damage effect** on the target being hit (glowing sparks, smoke/flame particles, crisp sizzle/hum audio) so defenders and attackers immediately see the laser burning through the airframe.
+
+## 4. Close-In Weapon System: CIWS Gatling Turret (Phalanx / C-RAM)
+- **Physical Turret & Audio/Visuals:** Rotating radar-guided multi-barrel rotary cannon turret with the unmistakable **BRRRRRRT** firing sound and luminous **tracer streaks arcing across the sky** (especially dramatic at night!) with lead prediction against incoming drones and cruise missiles.
+- **Role:** Short-to-medium range inner point-defence layer; high rate of fire, uses ammunition, excels against UAVs and subsonic cruise missiles.
+
+## 5. Realistic Shootdown Physics ("Wounded / Tumbling Airframes")
+- Not every interception — especially from **CIWS gunfire** and **Laser burn-through** — should cleanly vaporize the target in mid-air.
+- Instead, defeated missiles and UAVs roll between:
+  - **Mid-air cook-off / airburst**, OR
+  - **Guidance / propulsion kill ("tumble & crash"):** engine cuts out or control surfaces fail, trailing smoke/sparks as the crippled airframe arcs ballistically down and crashes into whatever lies ahead of it.
+
+## 6. Live Camera Feeds (UAV Downlink & Perimeter Security Cameras)
+- **RenderPearl Offscreen Camera Pipeline:** Render low-res secondary `TextureTarget` feeds (staggered ~10–15 FPS per active monitor), optionally passed through `uav.fsh` for authentic monochrome/grain downlink styling, directly onto **UAV Operations Monitors**.
+- **Perimeter Security Cameras:** Mountable on fences, watchtowers, and bunker gates with remote pan/tilt/zoom from wired monitors (and quad-split views on `2×2`+ walls).

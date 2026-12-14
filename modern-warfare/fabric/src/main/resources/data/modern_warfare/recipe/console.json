@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "TGT",
+    "BCB",
+    "PRP"
+  ],
+  "key": {
+    "T": "minecraft:tinted_glass",
+    "G": "minecraft:glowstone_dust",
+    "B": "modern_engineering:circuit_board",
+    "C": "modern_engineering:steel_casing",
+    "P": "#c:plates/steel",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "modern_warfare:console",
+    "count": 1
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "variants": {
+    "facing=up,lit=false": {
+      "model": "modern_engineering:block/panel_light_off"
+    },
+    "facing=up,lit=true": {
+      "model": "modern_engineering:block/panel_light_on"
+    },
+    "facing=down,lit=false": {
+      "model": "modern_engineering:block/panel_light_off",
+      "x": 180
+    },
+    "facing=down,lit=true": {
+      "model": "modern_engineering:block/panel_light_on",
+      "x": 180
+    },
+    "facing=north,lit=false": {
+      "model": "modern_engineering:block/panel_light_off",
+      "x": 90
+    },
+    "facing=north,lit=true": {
+      "model": "modern_engineering:block/panel_light_on",
+      "x": 90
+    },
+    "facing=south,lit=false": {
+      "model": "modern_engineering:block/panel_light_off",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,lit=true": {
+      "model": "modern_engineering:block/panel_light_on",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,lit=false": {
+      "model": "modern_engineering:block/panel_light_off",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,lit=true": {
+      "model": "modern_engineering:block/panel_light_on",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,lit=false": {
+      "model": "modern_engineering:block/panel_light_off",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "modern_engineering:block/panel_light_on",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

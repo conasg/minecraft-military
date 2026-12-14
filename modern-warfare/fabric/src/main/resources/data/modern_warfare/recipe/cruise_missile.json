@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "PCP",
+    " M "
+  ],
+  "key": {
+    "G": "modern_warfare:guidance_computer",
+    "P": "#c:plates/steel",
+    "C": "modern_engineering:steel_casing",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:cruise_missile",
+    "count": 1
+  }
+}

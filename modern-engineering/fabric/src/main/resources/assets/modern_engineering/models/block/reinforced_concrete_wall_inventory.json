@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/wall_inventory",
+  "textures": {
+    "wall": "modern_engineering:block/reinforced_concrete"
+  }
+}

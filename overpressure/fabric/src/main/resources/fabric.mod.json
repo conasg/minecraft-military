@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "overpressure",
+  "version": "${version}",
+  "name": "Overpressure",
+  "description": "Physically grounded, shader-compatible explosion, shockwave, thermal, and chemical plume library for Minecraft 26.3.",
+  "authors": ["Conasg"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.conasg.overpressure.mc.Overpressure"
+    ],
+    "client": [
+      "com.conasg.overpressure.mc.client.OverpressureClient"
+    ]
+  },
+  "mixins": [
+    "overpressure.mixins.json",
+    {
+      "config": "overpressure.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.166.2",
+    "acoustics": ">=0.1.0"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "C C",
+    "BOB",
+    "PPP"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "B": "modern_engineering:circuit_board",
+    "O": "modern_engineering:optical_assembly",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:drone_controller",
+    "count": 1
+  }
+}

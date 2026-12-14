@@ -1,0 +1,1883 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_face_open"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ft"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tt"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fft"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fft"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftf"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftt"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftf"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftt"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tff"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tft"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tff"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tft"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttt"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttt"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ft"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ft"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tt"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tt"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "east": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ft"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ft"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ff"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ft"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "east": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ft"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "east": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tt"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tt"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tf"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "west": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tt"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "east": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tt"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_face_open",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "south": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "south": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ff",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "south": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ft",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "south": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "south": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tf",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "south": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_face_open",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "west": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ff",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "east": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "west": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ft",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "west": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tf",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "east": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "west": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tt",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_face_open",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_ft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_post_tt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_fft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_fft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ftt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ftt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_tft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_tft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_top_ttt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_node_bot_ttt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_ft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_ft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_top_tt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_chord_bot_tt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "north": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_ft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_ft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "north": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ff",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_ft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "north": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_ft",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "north": "true",
+        "up": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_top_tt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_top_tt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "north": "true",
+        "down": "false"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tf",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "south": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_l_bot_tt",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "north": "true",
+        "down": "true"
+      },
+      "apply": {
+        "model": "modern_engineering:block/steel_truss_bridge_r_bot_tt",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modern_engineering:block/reinforced_concrete_barrier"
+    },
+    "facing=east": {
+      "model": "modern_engineering:block/reinforced_concrete_barrier",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modern_engineering:block/reinforced_concrete_barrier",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modern_engineering:block/reinforced_concrete_barrier",
+      "y": 270
+    }
+  }
+}

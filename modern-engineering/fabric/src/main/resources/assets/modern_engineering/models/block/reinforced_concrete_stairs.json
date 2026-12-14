@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "modern_engineering:block/reinforced_concrete",
+    "top": "modern_engineering:block/reinforced_concrete",
+    "side": "modern_engineering:block/reinforced_concrete"
+  }
+}

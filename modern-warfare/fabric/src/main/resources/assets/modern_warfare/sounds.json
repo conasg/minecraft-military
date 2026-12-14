@@ -1,0 +1,196 @@
+{
+  "missile_launch": {
+    "subtitle": "subtitles.modern_warfare.missile_launch",
+    "sounds": [
+      {
+        "name": "modern_warfare:missile_launch"
+      }
+    ]
+  },
+  "missile_flight": {
+    "subtitle": "subtitles.modern_warfare.missile_flight",
+    "sounds": [
+      {
+        "name": "modern_warfare:missile_flight",
+        "stream": false,
+        "attenuation_distance": 180
+      }
+    ]
+  },
+  "missile_flight_distant": {
+    "sounds": [
+      {
+        "name": "modern_warfare:missile_flight_distant",
+        "stream": false,
+        "attenuation_distance": 280
+      }
+    ]
+  },
+  "interceptor_launch": {
+    "subtitle": "subtitles.modern_warfare.interceptor_launch",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.launch",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 1.1
+      }
+    ]
+  },
+  "interceptor_flight": {
+    "subtitle": "subtitles.modern_warfare.interceptor_flight",
+    "sounds": [
+      {
+        "name": "minecraft:item.elytra.flying",
+        "type": "event",
+        "pitch": 1.4
+      }
+    ]
+  },
+  "radar_detect": {
+    "subtitle": "subtitles.modern_warfare.radar_detect",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bit",
+        "type": "event",
+        "pitch": 1.6
+      }
+    ]
+  },
+  "console_click": {
+    "subtitle": "subtitles.modern_warfare.console_click",
+    "sounds": [
+      {
+        "name": "minecraft:block.stone_button.click_on",
+        "type": "event",
+        "pitch": 1.3
+      }
+    ]
+  },
+  "console_launch": {
+    "subtitle": "subtitles.modern_warfare.console_launch",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.pling",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ]
+  },
+  "siren": {
+    "subtitle": "subtitles.modern_warfare.siren",
+    "sounds": [
+      {
+        "name": "modern_warfare:siren",
+        "attenuation_distance": 107
+      }
+    ]
+  },
+  "drone_rotor": {
+    "subtitle": "subtitles.modern_warfare.drone_rotor",
+    "sounds": [
+      {
+        "name": "modern_warfare:drone_rotor",
+        "stream": false
+      }
+    ]
+  },
+  "owa_flight": {
+    "subtitle": "subtitles.modern_warfare.owa_flight",
+    "sounds": [
+      {
+        "name": "modern_warfare:owa_flight",
+        "stream": false,
+        "attenuation_distance": 185
+      }
+    ]
+  },
+  "owa_dive": {
+    "sounds": [
+      {
+        "name": "modern_warfare:owa_dive",
+        "stream": false,
+        "attenuation_distance": 185
+      }
+    ]
+  },
+  "owa_launch": {
+    "subtitle": "subtitles.modern_warfare.owa_launch",
+    "sounds": [
+      {
+        "name": "modern_warfare:owa_launch"
+      }
+    ]
+  },
+  "ballistic_flight": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.blaze.burn",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "ballistic_incoming": {
+    "sounds": [
+      {
+        "name": "minecraft:item.elytra.flying",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 1.8
+      }
+    ]
+  },
+  "impact": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "impact_bunker": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "impact_cluster": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.blast",
+        "type": "event"
+      }
+    ]
+  },
+  "impact_chemical": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.splash_potion.break",
+        "type": "event"
+      }
+    ]
+  },
+  "ciws_fire": {
+    "subtitle": "subtitles.modern_warfare.ciws_fire",
+    "sounds": [
+      {
+        "name": "modern_warfare:ciws_fire",
+        "stream": false,
+        "attenuation_distance": 140
+      }
+    ]
+  },
+  "ciws_tail": {
+    "sounds": [
+      {
+        "name": "modern_warfare:ciws_tail",
+        "stream": false,
+        "attenuation_distance": 140
+      }
+    ]
+  }
+}

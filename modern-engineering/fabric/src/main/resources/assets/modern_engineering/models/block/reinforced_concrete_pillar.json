@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "modern_engineering:block/reinforced_concrete_pillar_end",
+    "side": "modern_engineering:block/reinforced_concrete_pillar_side"
+  }
+}

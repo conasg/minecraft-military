@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PDP",
+    "CSC",
+    "GAG"
+  ],
+  "key": {
+    "P": "modern_engineering:steel_plate",
+    "D": "minecraft:diamond",
+    "C": "modern_engineering:circuit_board",
+    "S": "modern_engineering:servo_actuator",
+    "G": "minecraft:gold_ingot",
+    "A": "modern_engineering:steel_casing"
+  },
+  "result": {
+    "id": "modern_engineering:satellite_dish",
+    "count": 1
+  }
+}

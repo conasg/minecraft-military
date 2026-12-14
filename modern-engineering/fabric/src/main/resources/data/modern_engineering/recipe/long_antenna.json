@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    " I ",
+    "IBI"
+  ],
+  "key": {
+    "C": "minecraft:lightning_rod",
+    "I": "minecraft:iron_bars",
+    "B": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "modern_engineering:long_antenna",
+    "count": 1
+  }
+}

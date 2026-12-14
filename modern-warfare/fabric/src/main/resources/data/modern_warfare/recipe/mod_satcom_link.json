@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GDG",
+    "BOB",
+    "PSP"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "D": "minecraft:diamond",
+    "B": "modern_engineering:circuit_board",
+    "O": "modern_engineering:optical_assembly",
+    "P": "modern_engineering:steel_plate",
+    "S": "modern_engineering:servo_actuator"
+  },
+  "result": {
+    "id": "modern_warfare:mod_satcom_link",
+    "count": 1
+  }
+}

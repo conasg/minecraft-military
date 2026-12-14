@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:warhead_nuclear",
+    "minecraft:copper_block",
+    "minecraft:amethyst_block",
+    "modern_warfare:guidance_computer"
+  ],
+  "result": {
+    "id": "modern_warfare:warhead_nuclear_emp",
+    "count": 1
+  }
+}

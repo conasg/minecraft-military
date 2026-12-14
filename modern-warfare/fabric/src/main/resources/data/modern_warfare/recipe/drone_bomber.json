@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:drone_surveillance",
+    "modern_engineering:servo_actuator",
+    "modern_warfare:bomblet"
+  ],
+  "result": {
+    "id": "modern_warfare:drone_bomber",
+    "count": 1
+  }
+}

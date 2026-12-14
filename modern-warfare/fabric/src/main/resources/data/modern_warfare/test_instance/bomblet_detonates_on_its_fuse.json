@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:bomblet_detonates_on_its_fuse",
+  "environment": "modern_warfare:warhead",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 60,
+  "sky_access": true
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GDG",
+    "HCH",
+    "LKL"
+  ],
+  "key": {
+    "G": "modern_engineering:circuit_board",
+    "D": "minecraft:diamond_block",
+    "H": "modern_engineering:high_speed_rotor",
+    "C": "modern_engineering:steel_casing",
+    "L": "#c:plates/lead",
+    "K": "modern_engineering:pressurized_canister"
+  },
+  "result": {
+    "id": "modern_engineering:gas_centrifuge",
+    "count": 1
+  }
+}

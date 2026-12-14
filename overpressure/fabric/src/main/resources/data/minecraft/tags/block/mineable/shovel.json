@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "overpressure:contaminated_rubble",
+    "overpressure:fallout_ash"
+  ]
+}

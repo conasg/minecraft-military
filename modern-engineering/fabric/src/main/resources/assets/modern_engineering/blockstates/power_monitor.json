@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "modern_engineering:block/power_monitor" },
+    "facing=east":  { "model": "modern_engineering:block/power_monitor", "y": 90 },
+    "facing=south": { "model": "modern_engineering:block/power_monitor", "y": 180 },
+    "facing=west":  { "model": "modern_engineering:block/power_monitor", "y": 270 }
+  }
+}

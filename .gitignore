@@ -1,0 +1,40 @@
+# Build output
+build/
+.gradle/
+out/
+bin/
+
+# Dev-run working directories (generated worlds, logs, crash reports, client test mods & shaders)
+run/
+run-server/
+run-gametest/
+
+# Third-party reference source (shallow clones for prior-art review; not ours to commit)
+reference/
+
+# Local-only design notes (not part of the public repo)
+docs/dev/
+
+# Generated Blender binary files & local preview renders
+# (Procedural build_*.py scripts are the source of truth; .blend files embed local machine paths)
+*.blend
+*.blend1
+**/blender/renders/
+**/blender/renders_*/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Crash reports shared into the repo root for debugging
+crash-*.txt
+
+# OS
+.DS_Store
+
+# Java
+*.class

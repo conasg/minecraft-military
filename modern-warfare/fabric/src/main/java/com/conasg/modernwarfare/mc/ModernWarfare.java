@@ -1,0 +1,47 @@
+package com.conasg.modernwarfare.mc;
+
+import com.conasg.modernwarfare.mc.effects.OverpressureEmpIntegration;
+import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
+import com.conasg.modernwarfare.mc.gametest.ModernWarfareGameTests;
+import com.conasg.modernwarfare.mc.network.ControlSessions;
+import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
+import com.conasg.modernwarfare.mc.network.FpvSessions;
+import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
+import com.conasg.modernwarfare.mc.registry.IndustrialMaterials;
+import com.conasg.modernwarfare.mc.wiring.EngineeringIntegration;
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.resources.Identifier;
+
+/**
+ * Fabric 26.3 entrypoint for ModernWarfare: wires registries, config, transfer/energy lookups,
+ * custom payloads, commands, and server lifecycle hooks.
+ */
+public final class ModernWarfare implements ModInitializer {
+
+    public static final String MOD_ID = "modern_warfare";
+
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    @Override
+    public void onInitialize() {
+        ModernWarfareConfig.load();
+        ModernWarfareSounds.register();
+        ModernWarfareRegistries.register();
+        IndustrialMaterials.register();
+        IndustrialMachines.register();
+        FlightChunkTickets.register();
+        ModernWarfareStorage.register();
+        ModernWarfareNetwork.register();
+        ModernWarfareCommand.register();
+        BallisticFlightManager.registerEvents();
+        com.conasg.modernwarfare.mc.munition.ChaffDecoyManager.registerEvents();
+        DelayedEffects.registerEvents();
+        ControlSessions.registerEvents();
+        FpvSessions.registerEvents();
+        EngineeringIntegration.register();
+        OverpressureEmpIntegration.register();
+        ModernWarfareGameTests.register();
+    }
+}

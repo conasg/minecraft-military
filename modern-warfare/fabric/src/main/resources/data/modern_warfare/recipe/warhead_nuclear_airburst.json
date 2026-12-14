@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:warhead_nuclear",
+    "modern_engineering:optical_assembly",
+    "modern_engineering:circuit_board"
+  ],
+  "result": {
+    "id": "modern_warfare:warhead_nuclear_airburst",
+    "count": 1
+  }
+}

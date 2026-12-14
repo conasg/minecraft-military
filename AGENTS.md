@@ -1,0 +1,64 @@
+# AGENTS.md — Minecraft Military Ecosystem
+
+Working guide for agents and developers on this repository.
+
+## Stack & Project Layout
+- **Minecraft:** `26.3` · **Fabric Loader:** `0.20.1` · **Fabric API:** `0.166.2+26.3` · **Java:** `25`
+- **3D Modeling:** Blender `5.2.1 LTS`
+- **Multi-project Gradle workspace (`settings.gradle.kts`):**
+  - `:acoustics` (`:core` + `:fabric`) — standalone opt-in long-range (`1,000–3,500+` blocks) speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back reflections, retarded-time moving-source tracking, and SPR-aware coexistence (`acoustics.jar`).
+  - `:overpressure` (`:core` + `:fabric`) — standalone blast, shockwave, volumetric plume, kinetic impact, tree damage/felling, EMP, radiation, and decaying fallout engine (Iris-shader compatible; `overpressure.jar`).
+  - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, industrial machines, wireless links, monitors, structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
+  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), OWA attack drones (Shahed-136), ballistic/MIRV/MaRV missiles, radars, SAM/ABM/CIWS/laser air defence, drones, and modular warheads (`modern_warfare.jar`).
+
+## Cardinal Architecture Rule
+All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, sensing, interception, acoustic propagation, energy/cable graphs) lives in each module's pure-Java **`:core`** project with **zero `net.minecraft.*` imports**, unit-tested via JUnit 5 without launching the game. The `:fabric` modules are thin Minecraft integration layers.
+
+## Common Commands
+- **All core unit tests:**
+  ```bash
+  ./gradlew :acoustics:core:test :overpressure:core:test :modern-engineering:core:test :modern-warfare:core:test --offline
+  ```
+- **Full build + in-engine Fabric GameTests:**
+  ```bash
+  ./gradlew :acoustics:fabric:build :overpressure:fabric:build :modern-engineering:fabric:build :modern-warfare:fabric:build --offline
+  ```
+- **Launch dev clients:**
+  ```bash
+  ./gradlew :modern-warfare:fabric:runClient --offline
+  ./gradlew :acoustics:fabric:runClient --offline
+  ```
+- **In-game test commands (`modern_warfare` & `acoustics`):**
+  - `/modern_warfare inspect <owa|cruise|ballistic> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
+  - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
+  - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [count] [marv]` — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
+  - `/acoustics emit <pos> [energyMJ]` — emit an energetic acoustic impulse at any coordinates (including `1,000+` blocks away in unloaded chunks) with zero chunk loading; defaults to `100.0` MJ.
+  - `/acoustics debug [on|off|rays|clear]` — toggle the live acoustics telemetry HUD (in-flight wavefront ETAs, arrived direct/slap-back voices, EFX LP cutoffs, reflector count, SPR coexistence status) and optional 3D terrain reflector & echo bounce rays.
+
+## Dev Client Test Mods & Shaders (Gitignored)
+Client-only mods live in `modern-warfare/fabric/run/mods/` and shaderpacks in `modern-warfare/fabric/run/shaderpacks/` (both are gitignored via `run/`).
+Headless GameTests (`:modern-warfare:fabric:runGameTest`) run in an isolated `modern-warfare/fabric/build/run/gameTest` directory (`clearRunDirectory = true`), so client-only mods in `run/mods/` never interfere with CI/GameTests.
+
+Keep these installed in `modern-warfare/fabric/run/` when visually or acoustically testing in-client:
+
+| Mod / Pack | Exact Fabric `26.3` File | Install Path | Purpose | Source |
+| :--- | :--- | :--- | :--- | :--- |
+| **Sound Physics Remastered** | `sound-physics-remastered-fabric-1.5.5+26.3.jar` | `modern-warfare/fabric/run/mods/` | Raytraced reverb, canyon/building echoes, wall/hill low-pass occlusion, and realistic inverse-distance attenuation (pairs with Acoustics & Overpressure) | [Modrinth](https://modrinth.com/mod/sound-physics-remastered) |
+| **Sodium** | `sodium-fabric-0.9.3+mc26.3.jar` | `modern-warfare/fabric/run/mods/` | Required renderer dependency for Iris `1.12.3+26.3` (must match `0.9.3` for Iris `1.12.3`) | [Modrinth](https://modrinth.com/mod/sodium) |
+| **Iris Shaders** | `iris-fabric-1.12.3+26.3.jar` | `modern-warfare/fabric/run/mods/` | Shader pipeline for verifying emissive light color/bloom, water reflections, and Overpressure's Iris-native fireball/mushroom-cloud passes | [Modrinth](https://modrinth.com/mod/iris) |
+| **Complementary Reimagined** | `ComplementaryReimagined_r5.10.1.zip` | `modern-warfare/fabric/run/shaderpacks/` | Reference shaderpack for verifying dynamic lighting, emissive color, HDR bloom, and volumetric explosions/mushroom clouds (enable under Video Settings -> Shader Packs) | [Modrinth](https://modrinth.com/shader/complementary-reimagined) |
+
+## Blender Model Pipeline Conventions
+- **Style:** Midpoint between realistic silhouette and Minecraft — faceted low-poly flat-shaded geometry, crisp `128×128` nearest-neighbor pixel-art textures, ~80% real-world scale with an easy `RENDER_SCALE` / `SCALE` knob.
+- **Materials & Normals:** Always set `mat.use_backface_culling = True` in Blender scripts, NEVER run `bmesh.ops.recalc_face_normals` on disconnected quads, author `sRGB` `Image.pixels` directly in sRGB `[0..1]`, and run an automated OBJ face-winding audit after export.
+- **Scripts & Source Control:** Procedural scripts live under `<module>/blender/build_*.py` and are the source of truth; exported `.obj` and `.png` assets go straight into `src/main/resources/assets/<modid>/`. Generated `.blend`, `.blend1`, and preview renders are gitignored (Blender binaries embed local filesystem paths).
+
+## Acoustic Design Notes
+- Vanilla Minecraft has no speed-of-sound delay and uses linear OpenAL rolloff (`1 - dist / (16 * volume)`).
+- `:acoustics` provides opt-in long-range speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back echoes, and SPR coexistence without loading chunks.
+- Overpressure (`BlastPhysics.shockwaveRadiusBlocks` / `shockwaveArrivalTicks`) and Modern Warfare (`BlastEffects.impactSound`) share one exact analytic shockwave front (`343 blocks/s` far-field, supersonic near the fireball).
+- All explosion sounds play at their **true world origin (`spec.origin()`)** on `SoundSource.BLOCKS` (except high-altitude EMP on `WEATHER`) so Sound Physics Remastered computes accurate occlusion and reflections from the real crater/detonation site.
+
+## Repository Hygiene
+- Commit author identity is `Conasg <hello@conasg.com>` with SSH signing enabled.
+- Never commit local absolute paths, personal machine info, `.blend` binaries, or `run/` directories.

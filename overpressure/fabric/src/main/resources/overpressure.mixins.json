@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.conasg.overpressure.mc.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "LivingEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

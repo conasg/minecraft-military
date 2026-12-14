@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LCL",
+    "CPC",
+    "LCL"
+  ],
+  "key": {
+    "L": "minecraft:leather",
+    "C": "minecraft:charcoal",
+    "P": "#c:plates/lead"
+  },
+  "result": {
+    "id": "modern_warfare:cbrn_fabric",
+    "count": 4
+  }
+}

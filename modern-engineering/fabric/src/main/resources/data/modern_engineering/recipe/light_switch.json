@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " I ",
+    "CLC",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot",
+    "L": "minecraft:lever"
+  },
+  "result": {
+    "id": "modern_engineering:light_switch",
+    "count": 4
+  }
+}

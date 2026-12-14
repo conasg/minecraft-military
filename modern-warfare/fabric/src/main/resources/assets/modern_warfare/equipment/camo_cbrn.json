@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "modern_warfare:camo_cbrn"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "modern_warfare:camo_cbrn"
+      }
+    ]
+  }
+}

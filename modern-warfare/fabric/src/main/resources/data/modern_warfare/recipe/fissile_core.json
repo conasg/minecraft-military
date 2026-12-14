@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "IEI",
+    "ELE",
+    "IEI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "E": "modern_warfare:enriched_uranium_ingot",
+    "L": "#c:plates/lead"
+  },
+  "result": {
+    "id": "modern_warfare:fissile_core",
+    "count": 1
+  }
+}

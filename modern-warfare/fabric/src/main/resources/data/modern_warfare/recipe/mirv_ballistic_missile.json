@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GCG",
+    "PBP",
+    "PCP"
+  ],
+  "key": {
+    "G": "modern_warfare:guidance_computer",
+    "C": "modern_engineering:steel_casing",
+    "P": "#c:plates/steel",
+    "B": "modern_warfare:ballistic_missile"
+  },
+  "result": {
+    "id": "modern_warfare:mirv_ballistic_missile",
+    "count": 1
+  }
+}

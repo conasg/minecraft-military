@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:unarmed_airframes_detonate_with_fuel_fire",
+  "environment": "modern_warfare:warhead",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 60,
+  "sky_access": true
+}

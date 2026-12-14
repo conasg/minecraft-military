@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " I ",
+    "ISI",
+    " G "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "S": "modern_warfare:solid_propellant",
+    "G": "minecraft:gunpowder"
+  },
+  "result": {
+    "id": "modern_warfare:bomblet",
+    "count": 4
+  }
+}

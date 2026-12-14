@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "overpressure:cbrn"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "overpressure:cbrn"
+      }
+    ]
+  }
+}

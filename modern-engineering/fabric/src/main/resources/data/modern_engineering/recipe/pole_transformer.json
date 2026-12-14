@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "Q Q",
+    "ICI",
+    "IRI"
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_block",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "modern_engineering:pole_transformer",
+    "count": 1
+  }
+}

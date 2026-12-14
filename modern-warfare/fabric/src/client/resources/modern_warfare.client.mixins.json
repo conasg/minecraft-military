@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.conasg.modernwarfare.mc.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraMixin",
+    "GameRendererMixin",
+    "HudMixin",
+    "KeyboardInputMixin",
+    "MinecraftMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LWL",
+    "GKG",
+    "LSL"
+  ],
+  "key": {
+    "L": "#c:plates/lead",
+    "W": "modern_warfare:warhead_shell",
+    "G": "modern_warfare:guidance_computer",
+    "K": "modern_warfare:fissile_core",
+    "S": "modern_warfare:solid_propellant"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_nuclear",
+    "count": 1
+  }
+}

@@ -1,0 +1,819 @@
+package com.conasg.modernwarfare.mc;
+
+import com.conasg.modernwarfare.core.FlightStatus;
+import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.flight.Flight;
+import com.conasg.modernwarfare.core.flight.FlightController;
+import com.conasg.modernwarfare.core.sim.LaunchScenario;
+import com.conasg.modernwarfare.core.warhead.ImpactContext;
+import com.conasg.modernwarfare.core.warhead.Warhead;
+import com.conasg.modernwarfare.core.warhead.WarheadRegistry;
+import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.flight.CruiseFlightPersistence;
+import com.conasg.modernwarfare.mc.flight.EntityTargetSource;
+import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
+import com.conasg.modernwarfare.mc.flight.FlightTickRunner;
+import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
+import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
+import com.conasg.modernwarfare.mc.munition.MunitionConfig;
+import com.conasg.modernwarfare.mc.radar.Iff;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LinearInterpolationHandler;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The flying cruise missile. A thin Minecraft adapter around the pure-Java
+ * {@link FlightController}: on the server it ticks the controller (substepped), copies the
+ * resulting position/orientation onto the entity, and fires the warhead at impact.
+ *
+ * <p>Client-side rendering uses 26.3's {@link LinearInterpolationHandler} and smooths yaw/pitch
+ * from the interpolated displacement so fast missiles glide smoothly instead of stepping at 20 Hz.
+ */
+public class CruiseMissileEntity extends Entity {
+
+    /**
+     * Self-expiring region-ticket radius. A ticket sets the center chunk's level to (33 - radius) and each ring
+     * out adds 1; a chunk is entity-ticking only at level <= 31, i.e. out to (radius - 2) chunks.
+     * So radius 4 gives a 5x5 entity-ticking region (the center stays solidly ticking as the
+     * missile crosses chunk boundaries), with loaded/full terrain out to ~64 blocks for sampling.
+     * (Radius 2 would entity-tick ONLY the exact center chunk — the missile froze on the first
+     * boundary crossing past a player's simulation bubble.)
+     */
+    private static final int TICKET_RADIUS = 4;
+
+    /** Synced so the client knows which flight-loop sound to attach (cruise roar vs interceptor scream). */
+    private static final EntityDataAccessor<Boolean> DATA_INTERCEPTOR =
+            SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Synced when control/propulsion is shot out and the missile is arcing down to crash. */
+    private static final EntityDataAccessor<Boolean> DATA_CRIPPLED =
+            SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
+
+    private static final double CRIPPLED_GRAVITY = 20.0;
+    private static final int MAX_CRIPPLED_TICKS = 200;
+
+    // Server-side flight authority (null until launched, and on the client). Either the guided
+    // FlightController (cruise / interceptor) or a ballistic arc — the entity doesn't care.
+    @Nullable
+    private Flight controller;
+    protected MissileConfig config = MissileConfig.defaults();
+    protected Warhead warhead = WarheadRegistry.defaultWarhead();
+    private float airframeHealth = maxAirframeHealth();
+    private boolean crippled;
+    private Vec3 crippledVelocity = Vec3.ZERO;
+    private int crippledTicks;
+
+    // Modular airframe configuration (Stealth, ECCM, Chaff, MaRV)
+    protected MunitionConfig munitionConfig = MunitionConfig.EMPTY;
+    private int chaffCharges;
+    private int chaffCooldownTicks;
+    private double midpointChaffTriggerDist = -1.0;
+    private int scheduledTestChaffBursts;
+    private int scheduledTestChaffDelay;
+    private boolean jamSpoofed;
+    private Vec3 spoofVelocity = Vec3.ZERO;
+    private int spoofTicks;
+
+    // Interceptor chaff-confusion state: when decoyed by a chaff cloud, the SAM breaks lock and veers downward
+    private final java.util.Set<Integer> rolledChaffClouds = new java.util.HashSet<>();
+    private boolean chaffDecoyed;
+    private Vec3 chaffChaseVelocity = Vec3.ZERO;
+    private int chaffDecoyTicks;
+
+    // Recorded outcome (read by GameTests and for telemetry).
+    private FlightStatus terminalStatus = FlightStatus.FLYING;
+    @Nullable
+    private Vec3 recordedImpact;
+    @Nullable
+    private Vec3 launchOrigin;
+
+    // Interceptor mode: one mutually exclusive target, either a live entity or a ballistic mission.
+    @Nullable
+    private InterceptionTarget interceptionTarget;
+
+    // The fire-control console that launched this missile (if any) — gets the outcome reported back.
+    @Nullable
+    private net.minecraft.core.BlockPos originConsole;
+
+    // IFF: the code this missile squawks (set at launch from the firing tube / battery's radar).
+    // A radar whose installation code matches reads it as friendly and won't engage it.
+    private String iffCode = "";
+
+    private final CruiseFlightPersistence persistence = new CruiseFlightPersistence();
+
+    public CruiseMissileEntity(EntityType<? extends CruiseMissileEntity> type, Level level) {
+        super(type, level);
+        this.noPhysics = true;      // we drive position ourselves; no vanilla collision response
+        this.setNoGravity(true);    // gravity is modelled in the core, not by the engine
+    }
+
+    /**
+     * Begin a cold-eject cruise flight toward {@code target}. Must be called server-side after
+     * the entity is positioned at the launch point.
+     */
+    public void launch(Vec3 target, MissileConfig config, Warhead warhead) {
+        // A point inside the ground can't be flown to — the missile would strike the surface above
+        // it and "miss" by the burial depth. Resolve a sub-surface target up to the ground column
+        // above it, so it cleanly strikes where you aimed (with the steep terminal dive intact).
+        LevelTerrainSampler sampler = new LevelTerrainSampler(level());
+        double surface = sampler.groundHeight(target.x, target.z);
+        Vec3 resolved = target.y < surface ? new Vec3(target.x, surface, target.z) : target;
+        launch(resolved, config, warhead, sampler);
+    }
+
+    /** Launch with an explicit terrain sampler — used by GameTests to fly over a synthetic, world-independent ground. */
+    public void launch(Vec3 target, MissileConfig config, Warhead warhead,
+                       com.conasg.modernwarfare.core.terrain.TerrainSampler terrain) {
+        var targetPoint = Conv.core(target);
+        persistence.setTarget(targetPoint);
+        beginConfiguredFlight(LaunchScenario.coldLaunch(
+                Conv.core(position()), targetPoint, terrain, config, warhead), config, warhead);
+    }
+
+    public void launch(Vec3 target) {
+        launch(target, MissileConfig.defaults(), WarheadRegistry.defaultWarhead());
+    }
+
+    /**
+     * Launch this missile as an interceptor: it homes (via {@code ProNav}) on a live threat entity
+     * and destroys it on contact. Launched already airborne with {@code boostVelocity} (the battery
+     * fires it toward the predicted intercept point); guidance re-solves the lead each tick from the
+     * threat's current motion. Must be called server-side after the entity is positioned at the muzzle.
+     */
+    public void launchInterceptor(Entity threat, Vec3 boostVelocity, MissileConfig config, Warhead warhead) {
+        launchInterceptor(threat, boostVelocity, config, warhead, new LevelTerrainSampler(level()));
+    }
+
+    /** As above, with an explicit terrain sampler — used by GameTests to fly over a synthetic ground. */
+    public void launchInterceptor(Entity threat, Vec3 boostVelocity, MissileConfig config, Warhead warhead,
+                                  com.conasg.modernwarfare.core.terrain.TerrainSampler terrain) {
+        beginInterceptorFlight(LaunchScenario.interceptor(
+                Conv.core(position()), Conv.core(boostVelocity), new EntityTargetSource(threat),
+                terrain, config, warhead), InterceptionTarget.entity(threat),
+                boostVelocity, config, warhead);
+    }
+
+    /**
+     * Launch as an ABM: home on a ballistic MISSION (which may be a virtual midcourse arc — no
+     * entity at all) via a {@link com.conasg.modernwarfare.core.TargetSource} that reads the flight
+     * manager. On HIT the airburst fires and the mission is closed as intercepted.
+     */
+    public void launchMissionInterceptor(int missionId, com.conasg.modernwarfare.core.TargetSource source,
+                                         Vec3 boostVelocity, MissileConfig config, Warhead warhead,
+                                         com.conasg.modernwarfare.core.terrain.TerrainSampler terrain) {
+        beginInterceptorFlight(LaunchScenario.interceptor(
+                Conv.core(position()), Conv.core(boostVelocity), source, terrain, config, warhead),
+                InterceptionTarget.mission(missionId), boostVelocity, config, warhead);
+    }
+
+    private void beginConfiguredFlight(Flight flight, MissileConfig config, Warhead warhead) {
+        this.config = config;
+        this.warhead = warhead;
+        beginFlight(flight);
+    }
+
+    private void beginInterceptorFlight(Flight flight, InterceptionTarget target, Vec3 boostVelocity,
+                                        MissileConfig config, Warhead warhead) {
+        this.interceptionTarget = target;
+        this.entityData.set(DATA_INTERCEPTOR, true);
+        beginConfiguredFlight(flight, config, warhead);
+        // Seed the entity transform so the first rendered frame already points along the boost.
+        setDeltaMovement(boostVelocity.scale(FlightTickRunner.TICK_SECONDS));
+        applyVelocityOrientation(boostVelocity.x, boostVelocity.y, boostVelocity.z);
+    }
+
+    @Override
+    protected InterpolationHandler createInterpolationHandler() {
+        return LinearInterpolationHandler.create(this, 2);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            double prevX = getX();
+            double prevY = getY();
+            double prevZ = getZ();
+            if (getInterpolation().hasActiveInterpolation()) {
+                getInterpolation().interpolate();
+            } else {
+                Vec3 v = getDeltaMovement();
+                if (v.lengthSqr() > 1.0E-8) {
+                    setPos(prevX + v.x, prevY + v.y, prevZ + v.z);
+                }
+            }
+            double dx = getX() - prevX;
+            double dy = getY() - prevY;
+            double dz = getZ() - prevZ;
+            if (dx * dx + dy * dy + dz * dz > 1.0E-6) {
+                applyVelocityOrientation(dx, dy, dz);
+            }
+            return;
+        }
+        if (crippled) {
+            if (level() instanceof ServerLevel server) {
+                tickCrippled(server);
+            }
+            return;
+        }
+        if (chaffDecoyed) {
+            if (level() instanceof ServerLevel server) {
+                tickChaffDecoyed(server);
+            }
+            return;
+        }
+        if (jamSpoofed) {
+            if (level() instanceof ServerLevel server) {
+                tickJamSpoofed(server);
+            }
+            return;
+        }
+        if (controller == null) {
+            // A reloaded cruise/OWA flight that couldn't resume (an interceptor, or a pre-feature
+            // save) shouldn't hang inert in the air — clean it up. Ballistic entities are left to
+            // the BallisticFlightManager, whose midcourse mission persists virtually.
+            if (persistence.wasLoadedFromDisk() && !(this instanceof BallisticMissileEntity)) {
+                discard();
+            }
+            return;
+        }
+        if (controller.status().isTerminal()) {
+            return; // already finished (awaiting removal next line below in normal flow)
+        }
+
+        FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+
+        FlightTickRunner.advance(controller);
+
+        var s = controller.state();
+        setPos(s.position().x(), s.position().y(), s.position().z());
+        // Per-tick delta (blocks/tick) so the entity tracker reports motion for client smoothing.
+        var v = s.velocity();
+        setDeltaMovement(v.x() * FlightTickRunner.TICK_SECONDS,
+                v.y() * FlightTickRunner.TICK_SECONDS,
+                v.z() * FlightTickRunner.TICK_SECONDS);
+        applyVelocityOrientation(v.x(), v.y(), v.z());
+
+        if (level() instanceof ServerLevel server) {
+            if (!isInterceptor()) {
+                tickChaffDispenser(server);
+            } else if (checkInterceptorChaffSpoof(server)) {
+                return;
+            }
+        }
+
+        if (handOffMidcourse()) {
+            return; // the flight continues virtually (ballistic midcourse) — this entity is done
+        }
+
+        if (controller.status().isTerminal()) {
+            onImpact();
+        }
+    }
+
+    /**
+     * Subclass hook: a flight that leaves entity airspace (the ballistic midcourse) may hand its
+     * state to a virtual flight manager and discard this entity. Returns true if it did.
+     */
+    protected boolean handOffMidcourse() {
+        return false;
+    }
+
+    /** Install the flight brain (server-side); records the launch origin and claims its chunk ticket immediately. */
+    protected void beginFlight(Flight flight) {
+        this.controller = flight;
+        this.launchOrigin = position();
+        FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+    }
+
+    /** The server-side flight brain, or null before launch / on the client. */
+    @Nullable
+    protected Flight flight() {
+        return controller;
+    }
+
+    /**
+     * The id this missile reports to its fire-control console. Cruise shots use the entity id;
+     * a ballistic shot uses its (negative) mission id, which survives the midcourse despawn.
+     */
+    public int reportId() {
+        return getId();
+    }
+
+    /** The console that launched this missile, or null (redstone/command shots). */
+    @Nullable
+    protected net.minecraft.core.BlockPos originConsole() {
+        return originConsole;
+    }
+
+    @Nullable
+    Entity interceptionThreat() {
+        return interceptionTarget != null ? interceptionTarget.entity() : null;
+    }
+
+    @Nullable
+    Vec3 launchOrigin() {
+        return launchOrigin;
+    }
+
+    /** Weapon name used in the impact broadcast. */
+    protected String broadcastName() {
+        return "Cruise missile";
+    }
+
+    /** Point the nose along the velocity vector (vanilla projectile convention). */
+    private void applyVelocityOrientation(double vx, double vy, double vz) {
+        double horiz = Math.sqrt(vx * vx + vz * vz);
+        if (horiz < 1e-4 && Math.abs(vy) < 1e-4) {
+            return;
+        }
+        this.yRotO = getYRot();
+        this.xRotO = getXRot();
+        setYRot((float) (Mth.atan2(vx, vz) * (180.0 / Math.PI)));
+        setXRot((float) (Mth.atan2(vy, horiz) * (180.0 / Math.PI)));
+    }
+
+    private void onImpact() {
+        this.terminalStatus = controller.status();
+        var ip = controller.impactPoint();
+        if (ip != null) {
+            this.recordedImpact = new Vec3(ip.x(), ip.y(), ip.z());
+        }
+        if (level() instanceof ServerLevel server) {
+            MissileOutcomeReporter.completeEntity(server, this, controller, terminalStatus, recordedImpact);
+        }
+        discard(); // stops refreshing FLIGHT_TICKET -> chunks release themselves ~2s later
+    }
+
+    /**
+     * Detonate this missile's loaded warhead in place — e.g. when an interceptor's blast cooks it off
+     * mid-air — then remove the missile. The warhead decides the effect (HE craters, marker flashes).
+     */
+    public void cookOff(ServerLevel server) {
+        ImpactContext ctx = new ImpactContext(
+                Conv.core(position()), Conv.core(getDeltaMovement().scale(20.0)), false, config);
+        ImpactEffects.apply(server, warhead.detonate(ctx), this);
+        discard();
+    }
+
+    /** Airframe structural health before point-defence (HEL / CIWS) brings it down. */
+    public float maxAirframeHealth() {
+        return 20.0f;
+    }
+
+    public float airframeHealth() {
+        return airframeHealth;
+    }
+
+    public boolean isCrippled() {
+        return level().isClientSide() ? entityData.get(DATA_CRIPPLED) : crippled;
+    }
+
+    /**
+     * Apply continuous/point-defence thermal or kinetic damage. Spawns visible ablation sparks/smoke
+     * and, upon lethal damage, rolls between a mid-air cook-off and a crippled ballistic crash.
+     */
+    public boolean applyPointDefenseDamage(ServerLevel server, float amount, double tumbleChance) {
+        if (isRemoved() || isInterceptor() || amount <= 0f) {
+            return false;
+        }
+        Vec3 pos = position();
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                pos.x, pos.y, pos.z, 2, 0.18, 0.18, 0.18, 0.03);
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                pos.x, pos.y, pos.z, 3, 0.2, 0.2, 0.2, 0.02);
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                pos.x, pos.y, pos.z, 2, 0.25, 0.25, 0.25, 0.08);
+
+        airframeHealth -= amount;
+        if (crippled) {
+            if (airframeHealth <= -6.0f) {
+                cookOff(server);
+            }
+            return true;
+        }
+        if (airframeHealth <= 0f) {
+            if (server.getRandom().nextDouble() < tumbleChance) {
+                cripple(server);
+            } else {
+                MissileOutcomeReporter.reportConsole(server, originConsole, reportId(), FlightStatus.CRASHED);
+                cookOff(server);
+            }
+        }
+        return true;
+    }
+
+    /** Kill propulsion/guidance so the crippled airframe arcs ballistically down and crashes ahead. */
+    public void cripple(ServerLevel server) {
+        if (crippled || isRemoved()) {
+            return;
+        }
+        this.crippled = true;
+        this.entityData.set(DATA_CRIPPLED, true);
+        this.controller = null;
+        this.terminalStatus = FlightStatus.CRASHED;
+        MissileOutcomeReporter.reportConsole(server, originConsole, reportId(), FlightStatus.CRASHED);
+
+        Vec3 currentVel = getDeltaMovement().scale(20.0);
+        double lurchX = (server.getRandom().nextDouble() - 0.5) * 4.5;
+        double lurchZ = (server.getRandom().nextDouble() - 0.5) * 4.5;
+        double dropY = Math.min(currentVel.y, -2.5) - server.getRandom().nextDouble() * 3.0;
+        this.crippledVelocity = new Vec3(currentVel.x + lurchX, dropY, currentVel.z + lurchZ);
+
+        Vec3 pos = position();
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
+                pos.x, pos.y, pos.z, 1, 0.1, 0.1, 0.1, 0.0);
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
+                pos.x, pos.y, pos.z, 10, 0.3, 0.3, 0.3, 0.05);
+        server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.IRON_GOLEM_DAMAGE,
+                net.minecraft.sounds.SoundSource.HOSTILE, 1.4f, 0.65f);
+    }
+
+    private void tickCrippled(ServerLevel server) {
+        FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+        crippledTicks++;
+
+        double dt = FlightTickRunner.TICK_SECONDS;
+        crippledVelocity = crippledVelocity.scale(0.992).add(0.0, -CRIPPLED_GRAVITY * dt, 0.0);
+        Vec3 from = position();
+        Vec3 step = crippledVelocity.scale(dt);
+        Vec3 to = from.add(step);
+
+        // Smoke & fire trail as the crippled missile plunges
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
+                from.x, from.y, from.z, 2, 0.18, 0.18, 0.18, 0.01);
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                from.x, from.y, from.z, 2, 0.14, 0.14, 0.14, 0.02);
+
+        net.minecraft.world.phys.BlockHitResult hit = server.clip(new net.minecraft.world.level.ClipContext(
+                from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                || to.y <= server.getMinY()
+                || crippledTicks >= MAX_CRIPPLED_TICKS) {
+            Vec3 crash = hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? hit.getLocation() : to;
+            setPos(crash.x, crash.y, crash.z);
+            this.recordedImpact = crash;
+            cookOff(server);
+            return;
+        }
+
+        setPos(to.x, to.y, to.z);
+        setDeltaMovement(step);
+        applyVelocityOrientation(crippledVelocity.x, crippledVelocity.y, crippledVelocity.z);
+    }
+
+    // --- telemetry / test hooks ---
+
+    public FlightStatus flightStatus() {
+        return controller != null ? controller.status() : terminalStatus;
+    }
+
+    @Nullable
+    public Vec3 recordedImpact() {
+        return recordedImpact;
+    }
+
+    public boolean isLaunched() {
+        return controller != null;
+    }
+
+    /** True if this missile was launched as an interceptor (homes on a threat) rather than a cruise strike.
+     * Valid on both sides — the flag is synced so the client can pick the right flight sound. */
+    public boolean isInterceptor() {
+        return level().isClientSide() ? entityData.get(DATA_INTERCEPTOR) : interceptionTarget != null;
+    }
+
+    /** The entity id of the threat this interceptor is engaging, or -1 if none. */
+    public int interceptTargetId() {
+        Entity target = interceptionTarget != null ? interceptionTarget.entity() : null;
+        return target != null ? target.getId() : -1;
+    }
+
+    /** The ballistic mission this ABM is engaging, or 0 if none. */
+    public int interceptMissionId() {
+        return interceptionTarget != null ? interceptionTarget.missionId() : 0;
+    }
+
+    /** Tag this missile with the fire-control console that launched it, so it reports its outcome back. */
+    public void setOriginConsole(net.minecraft.core.BlockPos console) {
+        this.originConsole = console;
+    }
+
+    /** The round this missile was fired from — persisted so a reloaded flight recovers its warhead. */
+    public void setRoundItem(Item round) {
+        persistence.setRound(round);
+    }
+
+    /** The IFF code this missile squawks ({@code ""} = nothing — reads as unknown to every radar). */
+    public String iffCode() {
+        return iffCode;
+    }
+
+    public void setIffCode(String code) {
+        this.iffCode = code == null ? "" : code;
+    }
+
+    public MunitionConfig munitionConfig() {
+        return munitionConfig;
+    }
+
+    public void setMunitionConfig(MunitionConfig cfg) {
+        this.munitionConfig = cfg != null ? cfg : MunitionConfig.EMPTY;
+        this.chaffCharges = Math.max(this.chaffCharges, this.munitionConfig.chaff() ? 6 : 0);
+    }
+
+    /** Enables built-in Storm Shadow countermeasure chaff dispensers (4 automatic defensive bursts). */
+    public void enableBuiltInChaff() {
+        this.chaffCharges = Math.max(this.chaffCharges, 4);
+    }
+
+    /**
+     * Schedules a test chaff cascade halfway through the flight (used by {@code /modern_warfare fire ... chaff})
+     * so you can visually inspect the chaff dump right overhead.
+     */
+    public void scheduleMidpointChaff(Vec3 launch, Vec3 target) {
+        double dx = target.x - launch.x;
+        double dz = target.z - launch.z;
+        this.midpointChaffTriggerDist = Math.max(12.0, Math.hypot(dx, dz) * 0.5);
+        this.scheduledTestChaffBursts = 3;
+        this.scheduledTestChaffDelay = 0;
+    }
+
+    public double stealthSignatureMultiplier() {
+        return munitionConfig.stealthSignatureMultiplier(this instanceof OwaDroneEntity);
+    }
+
+    public boolean isEccmHardened() {
+        return munitionConfig.eccm();
+    }
+
+    public boolean hasChaff() {
+        return munitionConfig.chaff() || chaffCharges > 0;
+    }
+
+    public boolean hasMarv() {
+        return munitionConfig.marv();
+    }
+
+    public boolean isJamSpoofed() {
+        return jamSpoofed;
+    }
+
+    /**
+     * Triggered by an active EM Jammer when this cruise missile or OWA drone fails its EW check:
+     * either spoofs guidance into a wild off-course veer or fries guidance into a tumbling crash.
+     */
+    public boolean applyJamDisruption(ServerLevel server, boolean hardKill) {
+        if (isRemoved() || isInterceptor() || crippled || jamSpoofed || this instanceof BallisticMissileEntity) {
+            return false;
+        }
+        Vec3 pos = position();
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH,
+                pos.x, pos.y, pos.z, 10, 0.4, 0.4, 0.4, 0.06);
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                pos.x, pos.y, pos.z, 12, 0.5, 0.5, 0.5, 0.12);
+        if (hardKill) {
+            cripple(server);
+            return true;
+        }
+        // Spoofed guidance: motor stays alive while heading veers 30-60 deg off-course into a shallow crash
+        this.jamSpoofed = true;
+        this.controller = null;
+        this.terminalStatus = FlightStatus.CRASHED;
+        MissileOutcomeReporter.reportConsole(server, originConsole, reportId(), FlightStatus.CRASHED);
+        Vec3 vel = getDeltaMovement().scale(20.0);
+        if (vel.lengthSqr() < 4.0) {
+            vel = new Vec3(22.0, -2.0, 0.0);
+        }
+        double yawOffset = (server.getRandom().nextBoolean() ? 1.0 : -1.0)
+                * Math.toRadians(32.0 + server.getRandom().nextDouble() * 28.0);
+        double cos = Math.cos(yawOffset);
+        double sin = Math.sin(yawOffset);
+        double nx = vel.x * cos - vel.z * sin;
+        double nz = vel.x * sin + vel.z * cos;
+        this.spoofVelocity = new Vec3(nx, Math.min(vel.y, -1.8), nz);
+        return true;
+    }
+
+    private void tickJamSpoofed(ServerLevel server) {
+        FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+        spoofTicks++;
+        double dt = FlightTickRunner.TICK_SECONDS;
+        // Wandering S-turn off course while losing altitude
+        double turn = Math.sin(spoofTicks * 0.25) * 0.06;
+        double c = Math.cos(turn), s = Math.sin(turn);
+        spoofVelocity = new Vec3(
+                spoofVelocity.x * c - spoofVelocity.z * s,
+                Math.max(-22.0, spoofVelocity.y - 3.5 * dt),
+                spoofVelocity.x * s + spoofVelocity.z * c);
+        Vec3 from = position();
+        Vec3 to = from.add(spoofVelocity.scale(dt));
+        if (spoofTicks % 2 == 0) {
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH,
+                    from.x, from.y, from.z, 2, 0.2, 0.2, 0.2, 0.02);
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                    from.x, from.y, from.z, 2, 0.15, 0.15, 0.15, 0.01);
+        }
+        var hit = server.clip(new net.minecraft.world.level.ClipContext(
+                from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                || to.y <= server.getMinY() || spoofTicks >= MAX_CRIPPLED_TICKS) {
+            Vec3 crashAt = hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? hit.getLocation() : to;
+            setPos(crashAt.x, crashAt.y, crashAt.z);
+            this.recordedImpact = crashAt;
+            cookOff(server);
+            return;
+        }
+        setPos(to.x, to.y, to.z);
+        setDeltaMovement(spoofVelocity.scale(dt));
+        applyVelocityOrientation(spoofVelocity.x, spoofVelocity.y, spoofVelocity.z);
+    }
+
+    private void tickChaffDispenser(ServerLevel server) {
+        // Optional test-command midpoint chaff cascade (drops 3 rapid puffs right around 50% range)
+        if (midpointChaffTriggerDist > 0.0 && launchOrigin != null) {
+            double traveled = Math.hypot(getX() - launchOrigin.x, getZ() - launchOrigin.z);
+            if (traveled >= midpointChaffTriggerDist) {
+                midpointChaffTriggerDist = -1.0;
+                scheduledTestChaffDelay = 0;
+            }
+        }
+        if (midpointChaffTriggerDist < 0.0 && scheduledTestChaffBursts > 0) {
+            if (scheduledTestChaffDelay <= 0) {
+                ChaffDecoyManager.deployBurst(server, position(), getDeltaMovement().scale(20.0));
+                scheduledTestChaffBursts--;
+                scheduledTestChaffDelay = 5;
+            } else {
+                scheduledTestChaffDelay--;
+            }
+        }
+
+        if (chaffCharges <= 0) {
+            return;
+        }
+        if (chaffCooldownTicks > 0) {
+            chaffCooldownTicks--;
+            return;
+        }
+        // Pop chaff when an enemy SAM interceptor closes within 48 blocks
+        var box = getBoundingBox().inflate(48.0);
+        boolean threatened = !server.getEntitiesOfClass(CruiseMissileEntity.class, box,
+                other -> other != this && other.isInterceptor() && !other.chaffDecoyed
+                        && other.interceptionThreat() == this).isEmpty();
+        if (threatened) {
+            chaffCharges--;
+            chaffCooldownTicks = 24;
+            ChaffDecoyManager.deployBurst(server, position(), getDeltaMovement().scale(20.0));
+        }
+    }
+
+    /**
+     * When an incoming SAM interceptor passes close to an active chaff cloud, it has a chance to
+     * lose lock on the cruise missile and veer downward chasing the falling chaff cloud instead.
+     */
+    private boolean checkInterceptorChaffSpoof(ServerLevel server) {
+        if (chaffDecoyed || interceptionTarget == null || interceptionTarget.entity() == null) {
+            return false;
+        }
+        var decoy = ChaffDecoyManager.rollInFlightDecoy(server, position(), rolledChaffClouds);
+        if (decoy.isEmpty()) {
+            return false;
+        }
+        Vec3 cloudPos = decoy.get();
+        Vec3 currentVel = getDeltaMovement().scale(20.0);
+        double speed = Math.max(35.0, currentVel.length());
+        Vec3 toCloud = cloudPos.subtract(position()).add(0.0, -4.5, 0.0);
+        Vec3 diveDir = toCloud.lengthSqr() > 1.0E-4 ? toCloud.normalize() : new Vec3(0.0, -1.0, 0.0);
+        // Blend into a sharp downward veer chasing the falling chaff cloud
+        Vec3 blended = currentVel.normalize().scale(0.35).add(diveDir.scale(0.65)).normalize();
+        this.chaffChaseVelocity = blended.scale(speed * 0.92);
+        this.chaffDecoyed = true;
+        this.chaffDecoyTicks = 0;
+        this.controller = null;
+        this.interceptionTarget = null;
+        this.terminalStatus = FlightStatus.CRASHED;
+
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                getX(), getY(), getZ(), 14, 0.9, 0.7, 0.9, 0.12);
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                getX(), getY(), getZ(), 8, 0.6, 0.5, 0.6, 0.05);
+        Broadcasts.nearby(server, net.minecraft.network.chat.Component.literal("SAM decoyed by hostile chaff cloud!"),
+                position(), launchOrigin != null ? launchOrigin : position());
+        return true;
+    }
+
+    private void tickChaffDecoyed(ServerLevel server) {
+        FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+        chaffDecoyTicks++;
+        double dt = FlightTickRunner.TICK_SECONDS;
+        chaffChaseVelocity = chaffChaseVelocity.scale(0.985).add(0.0, -18.0 * dt, 0.0);
+        Vec3 from = position();
+        Vec3 step = chaffChaseVelocity.scale(dt);
+        Vec3 to = from.add(step);
+
+        server.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                from.x, from.y, from.z, 2, 0.12, 0.12, 0.12, 0.01);
+
+        var hit = server.clip(new net.minecraft.world.level.ClipContext(
+                from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                || to.y <= server.getMinY()
+                || chaffDecoyTicks >= 45) {
+            Vec3 end = hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? hit.getLocation() : to;
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
+                    end.x, end.y, end.z, 1, 0.0, 0.0, 0.0, 0.0);
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                    end.x, end.y, end.z, 8, 0.6, 0.4, 0.6, 0.05);
+            discard();
+            return;
+        }
+        setPos(to.x, to.y, to.z);
+        setDeltaMovement(step);
+        applyVelocityOrientation(chaffChaseVelocity.x, chaffChaseVelocity.y, chaffChaseVelocity.z);
+    }
+
+    @Override
+    public boolean isPickable() {
+        return !isRemoved() && !isInterceptor();
+    }
+
+    @Override
+    public float getPickRadius() {
+        return 0.15f;
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (isInterceptor() || isInvulnerableToBase(source) || amount <= 0f) {
+            return false;
+        }
+        return applyPointDefenseDamage(level, amount, 0.45);
+    }
+
+    // --- Entity plumbing ---
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_INTERCEPTOR, false);
+        builder.define(DATA_CRIPPLED, false);
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput out) {
+        CompoundTag flightTag = new CompoundTag();
+        persistence.save(flightTag, controller, config, originConsole, iffCode, interceptionTarget != null);
+        if (!flightTag.isEmpty()) {
+            out.store("FlightData", CompoundTag.CODEC, flightTag);
+        }
+        if (!munitionConfig.isEmpty()) {
+            out.store("MunitionConfig", MunitionConfig.CODEC, munitionConfig);
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput in) {
+        persistence.markLoadedFromDisk();
+        if (!(level() instanceof ServerLevel server)) {
+            return;
+        }
+        in.read("MunitionConfig", MunitionConfig.CODEC).ifPresent(this::setMunitionConfig);
+        in.read("FlightData", CompoundTag.CODEC)
+                .flatMap(tag -> persistence.restore(tag, server))
+                .ifPresent(restored -> {
+                    this.config = restored.config();
+                    this.iffCode = restored.iffCode();
+                    this.originConsole = restored.originConsole();
+                    this.warhead = restored.warhead();
+                    this.controller = restored.controller();
+                    FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+                });
+    }
+
+    private record InterceptionTarget(@Nullable Entity entity, int missionId) {
+
+        private static InterceptionTarget entity(Entity entity) {
+            return new InterceptionTarget(entity, 0);
+        }
+
+        private static InterceptionTarget mission(int missionId) {
+            return new InterceptionTarget(null, missionId);
+        }
+    }
+
+}

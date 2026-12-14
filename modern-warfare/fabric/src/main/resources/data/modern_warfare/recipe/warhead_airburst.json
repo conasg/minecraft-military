@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " B ",
+    "SWS",
+    "III"
+  ],
+  "key": {
+    "B": "modern_engineering:circuit_board",
+    "S": "modern_warfare:solid_propellant",
+    "W": "modern_warfare:warhead_shell",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_airburst",
+    "count": 1
+  }
+}

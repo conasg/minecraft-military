@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " F ",
+    "CWC",
+    " B "
+  ],
+  "key": {
+    "F": "minecraft:fermented_spider_eye",
+    "C": "modern_engineering:pressurized_canister",
+    "W": "modern_warfare:warhead_shell",
+    "B": "minecraft:blaze_rod"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_nerve",
+    "count": 1
+  }
+}

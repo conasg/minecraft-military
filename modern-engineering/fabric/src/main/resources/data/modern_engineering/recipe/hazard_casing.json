@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " Y ",
+    "YCY",
+    " K "
+  ],
+  "key": {
+    "C": "modern_engineering:industrial_casing",
+    "Y": "minecraft:yellow_dye",
+    "K": "minecraft:black_dye"
+  },
+  "result": {
+    "id": "modern_engineering:hazard_casing",
+    "count": 4
+  }
+}

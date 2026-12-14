@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=up,rotated=false":    { "model": "modern_engineering:block/cable_rack" },
+    "facing=up,rotated=true":     { "model": "modern_engineering:block/cable_rack", "y": 90 },
+    "facing=down,rotated=false":  { "model": "modern_engineering:block/cable_rack", "x": 180 },
+    "facing=down,rotated=true":   { "model": "modern_engineering:block/cable_rack", "x": 180, "y": 90 },
+    "facing=north,rotated=false": { "model": "modern_engineering:block/cable_rack_wall" },
+    "facing=north,rotated=true":  { "model": "modern_engineering:block/cable_rack_wall_vertical" },
+    "facing=south,rotated=false": { "model": "modern_engineering:block/cable_rack_wall", "y": 180 },
+    "facing=south,rotated=true":  { "model": "modern_engineering:block/cable_rack_wall_vertical", "y": 180 },
+    "facing=east,rotated=false":  { "model": "modern_engineering:block/cable_rack_wall", "y": 90 },
+    "facing=east,rotated=true":   { "model": "modern_engineering:block/cable_rack_wall_vertical", "y": 90 },
+    "facing=west,rotated=false":  { "model": "modern_engineering:block/cable_rack_wall", "y": 270 },
+    "facing=west,rotated=true":   { "model": "modern_engineering:block/cable_rack_wall_vertical", "y": 270 }
+  }
+}

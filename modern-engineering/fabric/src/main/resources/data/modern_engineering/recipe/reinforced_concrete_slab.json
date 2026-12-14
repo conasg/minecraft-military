@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "CCC"
+  ],
+  "key": {
+    "C": "modern_engineering:reinforced_concrete"
+  },
+  "result": {
+    "id": "modern_engineering:reinforced_concrete_slab",
+    "count": 6
+  }
+}

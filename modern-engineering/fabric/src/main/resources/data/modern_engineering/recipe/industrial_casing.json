@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "SPS",
+    "P P",
+    "SPS"
+  ],
+  "key": {
+    "S": "modern_engineering:steel_ingot",
+    "P": "minecraft:smooth_stone"
+  },
+  "result": {
+    "id": "modern_engineering:industrial_casing",
+    "count": 6
+  }
+}

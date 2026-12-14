@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " C ",
+    " Q ",
+    "QIQ"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "Q": "minecraft:terracotta",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "modern_engineering:hv_bushing",
+    "count": 2
+  }
+}
