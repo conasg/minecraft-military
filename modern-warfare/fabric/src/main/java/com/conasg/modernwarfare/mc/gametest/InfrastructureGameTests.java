@@ -1645,4 +1645,108 @@ public class InfrastructureGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * End-to-end verification of the 5-phase Tactical Map, Team System, Unified Comms Mesh,
+     * Hardware-Required Anvil-Free IFF, and Self-Contained Comms Slot.
+     */
+    public void tacticalMapTeamsCommsAndHardwareIff(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        java.util.UUID aliceId = java.util.UUID.randomUUID();
+
+        // 1. Persistent team creation & silent vanilla PlayerTeam mirror (no sidebar objective)
+        var data = com.conasg.modernwarfare.mc.team.TeamSavedData.get(level);
+        var created = data.directory().createTeam(
+                aliceId, "Alice", "Alpha-" + aliceId.toString().substring(0, 6), "ALP",
+                com.conasg.modernwarfare.core.team.TeamColor.CYAN, level.getGameTime());
+        if (!created.ok()) {
+            throw assertFail("Team creation failed: " + created.error());
+        }
+        String teamId = created.value().id();
+        com.conasg.modernwarfare.mc.team.VanillaTeamMirror.syncAll(level.getServer(), data.directory());
+        if (level.getServer().getScoreboard().getPlayerTeam(created.value().vanillaScoreboardName()) == null) {
+            throw assertFail("Vanilla PlayerTeam mirror must exist silently");
+        }
+
+        // 2. Hardware-required anvil-free IFF: bare missile launched from team tube squawks "" (blind fire!)
+        BlockPos launcherRel = new BlockPos(4, 2, 4);
+        helper.setBlock(launcherRel, ModernWarfareRegistries.LAUNCHER);
+        LauncherBlockEntity tube = helper.getBlockEntity(launcherRel, LauncherBlockEntity.class);
+        tube.setTeamId(teamId);
+        tube.getItemHandler().insertItem(0, new ItemStack(ModernWarfareRegistries.MISSILE_ITEM), false);
+        CruiseMissileEntity bareMissile = tube.fireAt(helper.absolutePos(new BlockPos(4, 2, 60)));
+        if (bareMissile == null || !bareMissile.iffCode().isEmpty()) {
+            throw assertFail("Bare missile without IFF Transponder must blind-fire with empty IFF, got: "
+                    + (bareMissile != null ? bareMissile.iffCode() : "null"));
+        }
+        bareMissile.discard();
+
+        // Transponder-equipped missile (anvil-free!) squawks the launching team's ID
+        ItemStack equippedRound = new ItemStack(ModernWarfareRegistries.MISSILE_ITEM);
+        com.conasg.modernwarfare.mc.munition.MunitionConfig.write(equippedRound,
+                new com.conasg.modernwarfare.mc.munition.MunitionConfig(
+                        java.util.List.of(com.conasg.modernwarfare.mc.munition.WarheadKind.HE),
+                        false, false, false, false,
+                        com.conasg.modernwarfare.mc.munition.CommsLinkKind.SHORT,
+                        com.conasg.modernwarfare.mc.TransponderItem.TEAM_IFF_MARKER));
+        tube.getItemHandler().insertItem(0, equippedRound, false);
+        CruiseMissileEntity iffMissile = tube.fireAt(helper.absolutePos(new BlockPos(4, 2, 60)));
+        if (iffMissile == null || !teamId.equals(iffMissile.iffCode())) {
+            throw assertFail("Transponder-equipped missile must squawk team ID " + teamId + ", got: "
+                    + (iffMissile != null ? iffMissile.iffCode() : "null"));
+        }
+        iffMissile.discard();
+
+        // 3. Deployable Field Relay + CommsMesh live link
+        BlockPos relayRel = new BlockPos(6, 2, 4);
+        helper.setBlock(relayRel, ModernWarfareRegistries.FIELD_RELAY);
+        var relay = helper.getBlockEntity(relayRel, com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity.class);
+        relay.setTeamId(teamId);
+        var meshLink = com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.evaluateToMesh(
+                level, teamId, net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(10, 2, 4))),
+                280.0, 0.0);
+        if (!meshLink.connected() || meshLink.snr() < 0.85) {
+            throw assertFail("Field Relay must provide strong CommsMesh link, got snr=" + meshLink.snr());
+        }
+
+        // 4. Surface recon chunk sampling + TeamMapIndex + NATO POI + 2D surface-Y target lookup
+        BlockPos abs = helper.absolutePos(launcherRel);
+        var tile = com.conasg.modernwarfare.mc.map.LevelChunkSampler.sampleLoaded(
+                level, abs.getX() >> 4, abs.getZ() >> 4, level.getGameTime());
+        if (tile == null) {
+            throw assertFail("Loaded chunk must sample cleanly into ChunkTile");
+        }
+        var map = com.conasg.modernwarfare.mc.map.ReconServerManager.mapOf(level, teamId);
+        map.putTile(tile, true);
+        int resolvedY = com.conasg.modernwarfare.mc.map.ReconServerManager.resolveTargetY(
+                level, teamId, abs.getX(), abs.getZ(), -999);
+        if (resolvedY == -999) {
+            throw assertFail("2D resolveTargetY must recover surveyed surface height");
+        }
+        java.util.UUID poiId = java.util.UUID.randomUUID();
+        map.upsertPoi(new com.conasg.modernwarfare.core.map.TacticalPoi(
+                poiId, "SAM ALPHA", abs.getX(), abs.getZ(),
+                com.conasg.modernwarfare.core.map.TacticalPoi.Priority.HIGH_HOSTILE,
+                com.conasg.modernwarfare.core.map.TacticalPoi.Category.SAM,
+                "Alice", level.getGameTime(), ""), true);
+        if (map.getPoi(poiId) == null) {
+            throw assertFail("TeamMapIndex must store NATO POI");
+        }
+
+        // 5. Self-contained Comms Slot accepts Transponder & Tactical Radio, rejects non-comms items
+        net.minecraft.world.entity.player.Player mockPlayer = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var slotContainer = new com.conasg.modernwarfare.mc.comms.CommsSlotContainer(mockPlayer);
+        if (slotContainer.canPlaceItem(0, new ItemStack(net.minecraft.world.item.Items.STONE))) {
+            throw assertFail("Comms slot must reject non-comms items");
+        }
+        ItemStack radio = new ItemStack(ModernWarfareRegistries.TACTICAL_RADIO);
+        if (!slotContainer.canPlaceItem(0, radio)) {
+            throw assertFail("Comms slot must accept Tactical Radio");
+        }
+        slotContainer.setItem(0, radio);
+        if (!com.conasg.modernwarfare.mc.team.PlayerCommsAccess.hasActiveTransponder(mockPlayer)) {
+            throw assertFail("PlayerCommsAccess must detect Tactical Radio equipped in Comms slot");
+        }
+        helper.succeed();
+    }
 }

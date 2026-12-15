@@ -61,6 +61,7 @@ public final class WirelessTransceiverScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        CrtGuiPrimitives.syncTextInput(this, activeField != 0);
         g.fill(0, 0, width, height, 0xAA040806);
 
         int l = left();

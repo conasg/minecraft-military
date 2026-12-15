@@ -1,7 +1,10 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.team.TeamManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -13,50 +16,47 @@ import net.minecraft.world.level.Level;
 import java.util.function.Consumer;
 
 /**
- * An IFF transponder card — the mod's "crypto key fill device" (how Mode 4/5 IFF really works:
- * the same secret key is loaded into every friendly unit, and only a correct challenge-response
- * reads as friendly). The card's code is simply its <b>anvil name</b>: name two cards the same
- * and they answer each other's installations.
+ * Hardware IFF transponder shared by players, drones, and missiles:
  *
  * <ul>
- *   <li><b>Carry it</b> (anywhere in your inventory): radars with the same code read you as
- *       friendly — gliding past your own SAM site stops being suicide.</li>
- *   <li><b>Click it on a radar or its panel</b>: programmes that installation's interrogator.</li>
- *   <li><b>Click it on a launch tube</b>: outbound missiles from that tube squawk the code (so
- *       your own air defence ignores your own strikes). Clicking a fire-control console
- *       programmes every tube wired to it at once.</li>
+ *   <li><b>Equip in your Comms slot</b>: automatically squawks your current team — answers friendly
+ *       SAMs/radars, broadcasts your live marker on team maps/tablets, and surveys surface chunks.</li>
+ *   <li><b>Install in a missile or drone at the Assembly Bench</b>: squawks your team's IFF so
+ *       friendly air defenses hold fire. Bare missiles without a transponder do not squawk friendly
+ *       (requiring {@code WPN HOLD} / {@code EMCON} deconfliction).</li>
+ *   <li><b>Click on a radar, monitor, launcher, or console</b>: re-binds that installation to your
+ *       current team (no anvil naming required).</li>
  * </ul>
- *
- * <p>No reply (no card / wrong code) = unknown = engageable. The code is a secret you can lose:
- * if the enemy captures a named card, they can squawk your code — rotate it like a real one.
  */
 public class TransponderItem extends Item {
+
+    /** Marker stored in {@code MunitionConfig.iffCode} when installed without a player context. */
+    public static final String TEAM_IFF_MARKER = "TEAM_IFF";
 
     public TransponderItem(Properties properties) {
         super(properties);
     }
 
-    /** The IFF code this card carries: its anvil name, or {@code ""} if unprogrammed. */
+    /** Optional legacy custom anvil code if explicitly renamed, otherwise {@code ""}. */
     public static String codeOf(ItemStack stack) {
         return stack.has(DataComponents.CUSTOM_NAME) ? stack.getHoverName().getString().trim() : "";
     }
 
     /**
-     * Programme a code-bearing block from a card click: applies the card's code, or tells the
-     * player the card is blank. Shared by the radar/panel/tube/console click handlers.
+     * Re-binds a team-affiliated installation to the player's current team (or legacy custom code
+     * if explicitly anvil-named).
      */
     public static InteractionResult program(ItemStack stack, Player player, Level level,
-                                                Component what, Consumer<String> apply) {
-        if (!level.isClientSide()) {
-            String code = codeOf(stack);
-            if (code.isEmpty()) {
-                player.sendOverlayMessage(
-                        Component.translatable("message.modern_warfare.transponder.blank"));
-            } else {
-                apply.accept(code);
-                player.sendOverlayMessage(Component.translatable(
-                        "message.modern_warfare.transponder.programmed", what, code));
-            }
+                                            Component what, Consumer<String> apply) {
+        if (!level.isClientSide() && player instanceof ServerPlayer sp) {
+            String custom = codeOf(stack);
+            String targetCode = !custom.isEmpty() ? custom : TeamManager.teamIdOf(sp);
+            apply.accept(targetCode);
+            String label = !custom.isEmpty()
+                    ? custom
+                    : TeamManager.displayCallsign(sp.level(), targetCode);
+            player.sendOverlayMessage(Component.translatable(
+                    "message.modern_warfare.transponder.programmed", what, label));
         }
         return InteractionResult.SUCCESS;
     }
@@ -64,12 +64,9 @@ public class TransponderItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
-        String code = codeOf(stack);
-        if (code.isEmpty()) {
-            tooltip.accept(Component.translatable("tooltip.modern_warfare.transponder.unprogrammed"));
-        } else {
-            tooltip.accept(Component.translatable("tooltip.modern_warfare.transponder.squawking", code));
-            tooltip.accept(Component.translatable("tooltip.modern_warfare.transponder.instructions"));
-        }
+        tooltip.accept(Component.literal("Team IFF Transponder (auto-synced to your team)")
+                .withStyle(ChatFormatting.GREEN));
+        tooltip.accept(Component.literal("Equip in Comms slot or install in Assembly Bench IFF bay")
+                .withStyle(ChatFormatting.GRAY));
     }
 }

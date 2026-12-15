@@ -94,7 +94,11 @@ public final class CrtCanvas {
     }
 
     public void registerHit(String id, int x, int y, int w, int h) {
-        hitRegions.add(new HitRegion(id, x, y, w, h));
+        registerHit(id, x, y, w, h, null);
+    }
+
+    public void registerHit(String id, int x, int y, int w, int h, @Nullable String tooltip) {
+        hitRegions.add(new HitRegion(id, x, y, w, h, tooltip));
     }
 
     public int hitRegionCount() {
@@ -111,6 +115,27 @@ public final class CrtCanvas {
         }
         return null;
     }
+
+    @Nullable
+    public String tooltipAt(int x, int y) {
+        for (int i = hitRegions.size() - 1; i >= 0; i--) {
+            HitRegion r = hitRegions.get(i);
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) {
+                return r.tooltip;
+            }
+        }
+        return null;
+    }
+
+    /** Fast path for opaque clipped pixel blits (used by high-FPS terrain map rendering). */
+    public void setOpaquePixelUnchecked(int x, int y, int argb) {
+        pixels[y * width + x] = argb;
+    }
+
+    public int clipX0() { return clipX0; }
+    public int clipY0() { return clipY0; }
+    public int clipX1() { return clipX1; }
+    public int clipY1() { return clipY1; }
 
     // --- Pixel & geometry primitives ---
 
@@ -565,6 +590,12 @@ public final class CrtCanvas {
 
     public void button(String id, int x, int y, int w, int h, String label,
                        int accentArgb, boolean active, boolean hovered, int scale) {
+        button(id, x, y, w, h, label, accentArgb, active, hovered, scale, null);
+    }
+
+    public void button(String id, int x, int y, int w, int h, String label,
+                       int accentArgb, boolean active, boolean hovered, int scale,
+                       @Nullable String tooltip) {
         int rgb = accentArgb & 0xFFFFFF;
         int bg = hovered
                 ? (0x48000000 | rgb)
@@ -585,17 +616,22 @@ public final class CrtCanvas {
         int textY = y + (h - CrtPixelFont.GLYPH_H * scale) / 2;
         String fit = CrtPixelFont.truncate(label, w - (active ? 10 : 6), scale);
         drawCenteredText(x + w / 2 + (active && w >= 28 ? 2 : 0), textY, fit, textColor, scale);
-        registerHit(id, x, y, w, h);
+        registerHit(id, x, y, w, h, tooltip);
     }
 
     /** Convenience button with explicit colors & hit registration (for compact CRT toolbars). */
     public void drawButton(String id, int x, int y, int w, int h, String label,
                            int bg, int border, int textCol, boolean hovered) {
+        drawButton(id, x, y, w, h, label, bg, border, textCol, hovered, null);
+    }
+
+    public void drawButton(String id, int x, int y, int w, int h, String label,
+                           int bg, int border, int textCol, boolean hovered, @Nullable String tooltip) {
         fillRect(x, y, w, h, hovered ? blendBright(bg) : bg);
         drawRect(x, y, w, h, hovered ? WHITE : border);
         int textY = y + (h - CrtPixelFont.GLYPH_H) / 2;
         drawCenteredText(x + w / 2, textY, label, textCol, 1);
-        registerHit(id, x, y, w, h);
+        registerHit(id, x, y, w, h, tooltip);
     }
 
     public void drawButton(String id, int x, int y, int w, int h, String label,
@@ -717,6 +753,6 @@ public final class CrtCanvas {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    private record HitRegion(String id, int x, int y, int w, int h) {
+    private record HitRegion(String id, int x, int y, int w, int h, @Nullable String tooltip) {
     }
 }

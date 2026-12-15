@@ -532,7 +532,7 @@ public final class RadarMonitorApp {
         double pxPerBlock = (Math.min(mw, mh) * 0.5) / Math.max(4.0, state.mapHalfSpan);
         state.mapPixelsPerBlock = pxPerBlock;
 
-        // Tactical grid background
+        // Tactical recon map background (surface-only per-team tiles + fog-of-war + chunk grid/age + POIs + IFF players)
         c.fillRect(mx, my, mw, mh, 0xFF040A07);
         c.setClip(mx + 1, my + 1, mw - 2, mh - 2);
 
@@ -540,6 +540,29 @@ public final class RadarMonitorApp {
         int rot = state.mapRotQuarter();
         float rotDeg = rot * 90.0f;
         boolean swappedAxes = (rot & 1) != 0;
+
+        String mapTeam = !panel.teamId().isEmpty()
+                ? panel.teamId()
+                : com.conasg.modernwarfare.mc.client.ClientTeamState.teamId();
+        Minecraft mcInst = Minecraft.getInstance();
+        String dimId = (mcInst.level != null) ? mcInst.level.dimension().identifier().toString() : "minecraft:overworld";
+        long worldTick = (mcInst.level != null) ? mcInst.level.getGameTime() : 0L;
+        var mapView = new com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer.ViewParams(
+                mx, my, mw, mh,
+                origin.getX() + state.mapCenterX,
+                origin.getZ() + state.mapCenterZ,
+                pxPerBlock,
+                rot,
+                mapTeam,
+                dimId,
+                worldTick,
+                state.showChunkGrid,
+                state.showRelays,
+                true,
+                true,
+                state.selectedPoiId,
+                true);
+        com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer.renderBaseAndOverlays(c, mapView, gameTime);
 
         // 1. Adaptive world-aligned metric gridlines (respects 90-degree map rotation)
         double step = chooseGridStep(pxPerBlock);

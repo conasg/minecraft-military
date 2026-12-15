@@ -29,12 +29,121 @@ import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 /** Client-side entrypoint for ModernWarfare on Fabric 26.3. */
 public final class ModernWarfareClient implements ClientModInitializer {
 
+    public static final net.minecraft.client.KeyMapping TEAM_KEY = new net.minecraft.client.KeyMapping(
+            "key.modern_warfare.teams",
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+            com.mojang.blaze3d.platform.InputConstants.KEY_O,
+            FpvController.KEY_CATEGORY);
+    public static final net.minecraft.client.KeyMapping RADIO_PTT_KEY = new net.minecraft.client.KeyMapping(
+            "key.modern_warfare.radio_ptt",
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+            com.mojang.blaze3d.platform.InputConstants.KEY_V,
+            FpvController.KEY_CATEGORY);
+    public static final net.minecraft.client.KeyMapping TACTICAL_WORKSPACE_KEY = new net.minecraft.client.KeyMapping(
+            "key.modern_warfare.tactical_workspace",
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+            com.mojang.blaze3d.platform.InputConstants.KEY_TAB,
+            FpvController.KEY_CATEGORY);
+
+    private static boolean radioPttDown;
+
+    /**
+     * Suppresses vanilla's Tab player-list overlay when {@link #TACTICAL_WORKSPACE_KEY} shares the
+     * same key and the player is carrying an accessible Tactical Tablet or Radio (or while the
+     * Tactical Workspace screen is open).
+     */
+    public static boolean shouldSuppressVanillaTabList() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return false;
+        }
+        if (mc.gui.screen() instanceof com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen) {
+            return true;
+        }
+        if (!TACTICAL_WORKSPACE_KEY.same(mc.options.keyPlayerList)) {
+            return false;
+        }
+        return !com.conasg.modernwarfare.mc.map.TacticalTabletItem.findAccessibleTablet(mc.player).isEmpty()
+                || !com.conasg.modernwarfare.mc.comms.TacticalRadioItem.findAccessibleRadio(mc.player).isEmpty();
+    }
+
     @Override
     public void onInitializeClient() {
         ModernWarfareRenderTypes.register();
         UavPostEffect.register();
         ModernWarfareModelLayers.register();
         FpvController.register();
+        com.conasg.modernwarfare.mc.map.TacticalTabletItem.setClientScreenOpener(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null && !FpvController.active()) {
+                mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openTabletOnly(null));
+            }
+        });
+        com.conasg.modernwarfare.mc.comms.TacticalRadioItem.setClientScreenOpener(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null && !FpvController.active()) {
+                mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openRadioOnly());
+            }
+        });
+        com.conasg.modernwarfare.mc.client.map.TacticalTabletScreen.RadioChannelBridge.setLabelSupplier(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null) {
+                return "NO COMMS";
+            }
+            net.minecraft.world.item.ItemStack radio =
+                    com.conasg.modernwarfare.mc.comms.TacticalRadioItem.findAccessibleRadio(mc.player);
+            if (!radio.isEmpty()) {
+                var ch = com.conasg.modernwarfare.mc.comms.TacticalRadioItem.channelOf(radio);
+                if (!ch.poweredOn()) {
+                    return "RADIO OFF";
+                }
+                String lbl = ch.shortLabel();
+                return radioPttDown ? ("TX " + lbl) : lbl;
+            }
+            net.minecraft.world.item.ItemStack comms =
+                    com.conasg.modernwarfare.mc.comms.CommsSlotContainer.getCommsItem(mc.player);
+            if (!comms.isEmpty()) {
+                return "IFF ONLY";
+            }
+            return "DARK";
+        });
+        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(TEAM_KEY);
+        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(RADIO_PTT_KEY);
+        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(TACTICAL_WORKSPACE_KEY);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (TEAM_KEY.consumeClick()) {
+                if (mc.gui.screen() == null && mc.player != null && !FpvController.active()) {
+                    if (!com.conasg.modernwarfare.mc.map.TacticalTabletItem.findAccessibleTablet(mc.player).isEmpty()) {
+                        mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openTabletOnly("team"));
+                    } else {
+                        mc.gui.setScreen(new TeamScreen());
+                    }
+                }
+            }
+            while (TACTICAL_WORKSPACE_KEY.consumeClick()) {
+                if (mc.gui.screen() == null && mc.player != null && !FpvController.active()) {
+                    boolean hasTablet = !com.conasg.modernwarfare.mc.map.TacticalTabletItem.findAccessibleTablet(mc.player).isEmpty();
+                    boolean hasRadio = !com.conasg.modernwarfare.mc.comms.TacticalRadioItem.findAccessibleRadio(mc.player).isEmpty();
+                    if (hasTablet || hasRadio) {
+                        mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openUnified());
+                    } else if (!TACTICAL_WORKSPACE_KEY.same(mc.options.keyPlayerList)) {
+                        mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
+                                "Equip or carry a Tactical Tablet or Radio to open the Tactical Workspace"));
+                    }
+                }
+            }
+            if (mc.player != null) {
+                boolean nowDown = RADIO_PTT_KEY.isDown() && mc.gui.screen() == null;
+                if (nowDown != radioPttDown) {
+                    radioPttDown = nowDown;
+                    ClientPlayNetworking.send(new com.conasg.modernwarfare.mc.comms.RadioControlPayload(
+                            nowDown ? com.conasg.modernwarfare.mc.comms.RadioControlPayload.ACTION_PTT_START
+                                    : com.conasg.modernwarfare.mc.comms.RadioControlPayload.ACTION_PTT_STOP));
+                }
+            } else {
+                radioPttDown = false;
+            }
+        });
 
         registerEntityRenderers();
         registerBlockEntityRenderers();
@@ -98,13 +207,57 @@ public final class ModernWarfareClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(MonitorPresencePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> MonitorPresenceTracker.update(
                         payload.pos(), payload.nx(), payload.ny(), payload.active(), payload.operatorName())));
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.team.TeamSyncPayload.TYPE,
+                (payload, context) -> context.client().execute(() -> ClientTeamState.apply(payload)));
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.map.MapTilesPayload.TYPE,
+                (payload, context) -> context.client().execute(
+                        () -> com.conasg.modernwarfare.mc.client.map.ClientMapStore.applyTiles(payload)));
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.map.MapOverlayPayload.TYPE,
+                (payload, context) -> context.client().execute(
+                        () -> com.conasg.modernwarfare.mc.client.map.ClientMapStore.applyOverlay(payload)));
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.comms.CommsSlotSyncPayload.TYPE,
+                (payload, context) -> context.client().execute(() -> {
+                    Minecraft mc = context.client();
+                    if (mc.player instanceof com.conasg.modernwarfare.mc.comms.CommsSlotHolder holder) {
+                        holder.mw$setCommsItem(payload.commsStack());
+                        holder.mw$setTabletItem(payload.tabletStack());
+                    }
+                }));
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.comms.RadioMessagePayload.TYPE,
+                (payload, context) -> context.client().execute(() -> {
+                    ClientRadioInbox.add(payload);
+                    Minecraft mc = context.client();
+                    if (!payload.outgoing() && mc.player != null) {
+                        mc.player.playSound(com.conasg.modernwarfare.mc.ModernWarfareSounds.CONSOLE_CLICK, 0.22f, 1.45f);
+                    }
+                }));
     }
 
     private static void registerWorldEvents() {
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) ->
+                mc.execute(() -> ClientPlayNetworking.send(
+                        new com.conasg.modernwarfare.mc.team.TeamActionPayload(
+                                com.conasg.modernwarfare.mc.team.TeamActionPayload.ACTION_REQUEST_SYNC,
+                                "", "", "", false))));
+
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) ->
                 mc.execute(() -> {
                     MonitorAppRenderer.CACHE.clearAll();
                     MonitorPresenceTracker.clear();
+                    ClientTeamState.clear();
+                    ClientRadioInbox.clear();
+                    com.conasg.modernwarfare.mc.client.map.ClientMapStore.clear();
+                    com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.clear();
                     CiwsTracerRenderer.clear();
                     BallisticReentryRenderer.clear();
                     LaserTurretRenderer.clearSlewCache();

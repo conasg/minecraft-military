@@ -154,27 +154,49 @@ public final class FpvSessions {
 
         drone.tickJamDecay();
         ServerLevel serverLevel = (ServerLevel) drone.level();
+        String teamId = com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(player);
+        double directRange = drone.commsLink().antennaTier() == RadioPropagation.AntennaTier.LONG
+                ? RadioPropagation.LONG_RANGE_MAX
+                : Math.max(RadioPropagation.SHORT_RANGE_MAX, drone.config().linkRange());
+        double jamRes = drone.isEccmHardened() ? 0.85 : 0.0;
+        var meshLink = com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.evaluatePointToPoint(
+                serverLevel, teamId,
+                player.position(), directRange, jamRes,
+                drone.position(), directRange, jamRes);
+
         EngineeringNetworkApi.UavLinkStatus status = EngineeringNetworkApi.evaluateUavLink(
                 serverLevel, player.blockPosition(), drone.blockPosition(),
                 drone.commsLink().antennaTier(), true);
-        String badge = switch (status.activeTier()) {
-            case SATELLITE -> "SATCOM";
-            case LONG -> "RF-L 850m";
-            case SHORT, NONE -> "RF-S 150m";
-        };
+
+        double engQuality = 0.0;
+        if (status.linked()) {
+            if (status.activeTier() == RadioPropagation.AntennaTier.SATELLITE) {
+                engQuality = status.signalPercent() / 100.0;
+            } else {
+                double distance = player.position().distanceTo(drone.position());
+                double effectiveRange = Math.max(RadioPropagation.SHORT_RANGE_MAX, status.effectiveMaxRange());
+                engQuality = Math.min(LinkQuality.quality(distance, effectiveRange), status.signalPercent() / 100.0);
+            }
+        }
+
+        double bestRaw = Math.max(engQuality, meshLink.snr());
+        String badge;
+        if (meshLink.relayed() && meshLink.snr() >= engQuality) {
+            badge = "RELAY " + meshLink.hops() + "H";
+        } else {
+            badge = switch (status.activeTier()) {
+                case SATELLITE -> "SATCOM";
+                case LONG -> "RF-L 850m";
+                case SHORT, NONE -> "RF-S 150m";
+            };
+        }
         drone.setActiveLinkLabel(badge);
 
-        double quality;
-        if (!status.linked()) {
-            // Feed an out-of-envelope distance into the dwell tracker so link drops cleanly after dwell
-            quality = session.tracker.update(200.0, 100.0, 1.0 / 20);
-        } else if (status.activeTier() == RadioPropagation.AntennaTier.SATELLITE) {
-            quality = session.tracker.update(0.0, 1000.0, 1.0 / 20) * (status.signalPercent() / 100.0);
-        } else {
-            double distance = player.position().distanceTo(drone.position());
-            double effectiveRange = Math.max(RadioPropagation.SHORT_RANGE_MAX, status.effectiveMaxRange());
-            double distQuality = session.tracker.update(distance, effectiveRange, 1.0 / 20);
-            quality = Math.min(distQuality, status.signalPercent() / 100.0);
+        // Smooth through dwell tracker (0m = full quality, >100m = dead link)
+        double syntheticDist = bestRaw <= 0.01 ? 200.0 : (1.0 - bestRaw) * 100.0;
+        double quality = session.tracker.update(syntheticDist, 100.0, 1.0 / 20);
+        if (bestRaw > 0.01) {
+            quality = Math.min(quality, bestRaw);
         }
         double jammedQuality = Math.max(0.0, quality * (1.0 - drone.jamInterference()));
         drone.setSignal(jammedQuality);

@@ -20,7 +20,7 @@ public final class MonitorViewState {
 
     private static final int MAX_TRAIL = 18;
     private static final double MIN_HALF_SPAN = 6.0;
-    private static final double MAX_HALF_SPAN = 1400.0;
+    private static final double MAX_HALF_SPAN = 4000.0;
 
     private final Map<Long, Deque<TrailPoint>> trails = new HashMap<>();
 
@@ -44,6 +44,10 @@ public final class MonitorViewState {
     public double mapHalfSpan; // <= 0 triggers auto-init from displayRange
     public int mapRotQuarter = -1; // -1 = uninitialized, 0=N up, 1=E up, 2=S up, 3=W up
     public boolean showCoverage = true;
+    public boolean showChunkGrid = true;
+    public boolean showRelays = false;
+    @Nullable
+    public java.util.UUID selectedPoiId;
     public int mapX;
     public int mapY;
     public int mapW;
@@ -215,8 +219,8 @@ public final class MonitorViewState {
     }
 
     public void panMap(double deltaWorldX, double deltaWorldZ) {
-        mapCenterX = Math.max(-2000.0, Math.min(2000.0, mapCenterX + deltaWorldX));
-        mapCenterZ = Math.max(-2000.0, Math.min(2000.0, mapCenterZ + deltaWorldZ));
+        mapCenterX = Math.max(-16000.0, Math.min(16000.0, mapCenterX + deltaWorldX));
+        mapCenterZ = Math.max(-16000.0, Math.min(16000.0, mapCenterZ + deltaWorldZ));
     }
 
     public void fitMap(List<SiteAsset> assets, List<ScopeBlip> blips, List<CoastedBlip> coasted, double fallbackRange) {

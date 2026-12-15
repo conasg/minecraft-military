@@ -99,6 +99,7 @@ public final class NetworkConfiguratorScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        CrtGuiPrimitives.syncTextInput(this, activeField != 0);
         g.fill(0, 0, width, height, 0xAA040806);
 
         int l = left();
@@ -218,7 +219,7 @@ public final class NetworkConfiguratorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
         int mx = (int) event.x();

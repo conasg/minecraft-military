@@ -65,6 +65,27 @@ public final class ModernWarfareRegistries {
             registerDataComponent("paired_drone", UUIDUtil.CODEC, UUIDUtil.STREAM_CODEC);
     public static final DataComponentType<MunitionConfig> MUNITION_CONFIG =
             registerDataComponent("munition_config", MunitionConfig.CODEC, MunitionConfig.STREAM_CODEC);
+    public static final DataComponentType<Double> FIELD_BATTERY_CHARGE =
+            registerDataComponent("field_battery_charge", Codec.DOUBLE, net.minecraft.network.codec.ByteBufCodecs.DOUBLE);
+    public static final DataComponentType<com.conasg.modernwarfare.core.comms.RadioChannel> RADIO_CHANNEL =
+            registerDataComponent("radio_channel",
+                    com.mojang.serialization.codecs.RecordCodecBuilder.create(inst -> inst.group(
+                            Codec.INT.optionalFieldOf("active", 1).forGetter(com.conasg.modernwarfare.core.comms.RadioChannel::activeChannel),
+                            Codec.INT.optionalFieldOf("guard", 0).forGetter(com.conasg.modernwarfare.core.comms.RadioChannel::guardChannel),
+                            Codec.BOOL.optionalFieldOf("powered", true).forGetter(com.conasg.modernwarfare.core.comms.RadioChannel::poweredOn),
+                            Codec.INT.optionalFieldOf("volume", com.conasg.modernwarfare.core.comms.RadioChannel.DEFAULT_VOLUME)
+                                    .forGetter(com.conasg.modernwarfare.core.comms.RadioChannel::volumePercent)
+                    ).apply(inst, com.conasg.modernwarfare.core.comms.RadioChannel::new)),
+                    StreamCodec.composite(
+                            net.minecraft.network.codec.ByteBufCodecs.VAR_INT,
+                            com.conasg.modernwarfare.core.comms.RadioChannel::activeChannel,
+                            net.minecraft.network.codec.ByteBufCodecs.VAR_INT,
+                            com.conasg.modernwarfare.core.comms.RadioChannel::guardChannel,
+                            net.minecraft.network.codec.ByteBufCodecs.BOOL,
+                            com.conasg.modernwarfare.core.comms.RadioChannel::poweredOn,
+                            net.minecraft.network.codec.ByteBufCodecs.VAR_INT,
+                            com.conasg.modernwarfare.core.comms.RadioChannel::volumePercent,
+                            com.conasg.modernwarfare.core.comms.RadioChannel::new));
 
     // --- Entities ---
 
@@ -176,6 +197,17 @@ public final class ModernWarfareRegistries {
             props -> new AssemblyBenchBlock(props.strength(3.0f, 3.0f).requiresCorrectToolForDrops()));
     public static final BlockItem ASSEMBLY_BENCH_ITEM = registerBlockItem("assembly_bench", ASSEMBLY_BENCH);
 
+    private static final BlockEntityRegistration<com.conasg.modernwarfare.mc.comms.FieldRelayBlock,
+            com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity> FIELD_RELAY_REG =
+            registerBlockEntity("field_relay",
+                    com.conasg.modernwarfare.mc.comms.FieldRelayBlock::new,
+                    1.5f, 1.5f, true,
+                    com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity::new);
+    public static final com.conasg.modernwarfare.mc.comms.FieldRelayBlock FIELD_RELAY = FIELD_RELAY_REG.block();
+    public static final BlockEntityType<com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity> FIELD_RELAY_BE =
+            FIELD_RELAY_REG.blockEntity();
+    public static final BlockItem FIELD_RELAY_ITEM = FIELD_RELAY_REG.item();
+
     // --- Items ---
 
     public static final DroneItem DRONE_ITEM = registerDrone("drone_surveillance", DroneType.SURVEILLANCE);
@@ -183,6 +215,10 @@ public final class ModernWarfareRegistries {
     public static final DroneItem DRONE_BOMBER_ITEM = registerDrone("drone_bomber", DroneType.BOMBER);
     public static final DroneControllerItem DRONE_CONTROLLER =
             registerItem("drone_controller", props -> new DroneControllerItem(props.stacksTo(1)));
+    public static final com.conasg.modernwarfare.mc.map.TacticalTabletItem TACTICAL_TABLET =
+            registerItem("tactical_tablet", props -> new com.conasg.modernwarfare.mc.map.TacticalTabletItem(props.stacksTo(1)));
+    public static final com.conasg.modernwarfare.mc.comms.TacticalRadioItem TACTICAL_RADIO =
+            registerItem("tactical_radio", props -> new com.conasg.modernwarfare.mc.comms.TacticalRadioItem(props.stacksTo(1)));
     public static final Item BOMBLET_ITEM = registerItem("bomblet", Item::new);
     public static final OwaDroneItem OWA_DRONE_ITEM =
             registerItem("owa_drone", props -> new OwaDroneItem(props, InertWarhead::new));

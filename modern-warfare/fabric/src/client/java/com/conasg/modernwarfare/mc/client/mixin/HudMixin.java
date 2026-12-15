@@ -1,26 +1,48 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvHud;
+import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Replaces the vanilla HUD with the analog FPV goggles OSD while an FPV link is active
- * (or fading out with static after signal loss).
+ * Replaces the vanilla HUD with the analog FPV goggles OSD while an FPV link is active, renders
+ * the top-right tactical minimap when a Tablet is equipped, and suppresses the vanilla Tab player
+ * list when Tab opens the Tactical Workspace.
  */
 @Mixin(Hud.class)
 public abstract class HudMixin {
+
+    @Shadow
+    private boolean isHidden;
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void ordnance$extractFpvHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
                                         CallbackInfo ci) {
         if (FpvHud.extractIfActive(graphics)) {
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
+    private void mw$suppressTabListForWorkspace(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
+                                                CallbackInfo ci) {
+        if (ModernWarfareClient.shouldSuppressVanillaTabList()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void ordnance$extractHeldTabletMiniView(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
+                                                    CallbackInfo ci) {
+        if (!this.isHidden) {
+            com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.renderIfHeld(graphics);
         }
     }
 }

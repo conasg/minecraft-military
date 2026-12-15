@@ -42,6 +42,9 @@ public abstract class WiredDirectionalEntityBlock extends HorizontalDirectionalB
             if (custom != null) {
                 terminal.setCallsign(custom.getString());
             }
+            if (placer instanceof net.minecraft.server.level.ServerPlayer sp) {
+                terminal.setTeamId(com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(sp));
+            }
         }
     }
 }

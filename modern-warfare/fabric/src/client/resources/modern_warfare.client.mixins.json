@@ -3,9 +3,11 @@
   "package": "com.conasg.modernwarfare.mc.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "AbstractContainerScreenAccessor",
     "CameraMixin",
     "GameRendererMixin",
     "HudMixin",
+    "InventoryScreenCommsSlotMixin",
     "KeyboardInputMixin",
     "MinecraftMixin"
   ],

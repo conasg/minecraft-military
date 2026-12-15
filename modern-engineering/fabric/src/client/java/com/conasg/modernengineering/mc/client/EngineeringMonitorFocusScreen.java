@@ -91,6 +91,11 @@ public final class EngineeringMonitorFocusScreen
     }
 
     @Override
+    protected boolean isTextInputActive(WallDisplayCache.Surface<EngineeringMonitorApps.ViewState> surface) {
+        return surface.state.settingsOpen;
+    }
+
+    @Override
     public boolean charTyped(CharacterEvent event) {
         EngineeringMonitorBlockEntity master = resolveMaster();
         if (master != null) {

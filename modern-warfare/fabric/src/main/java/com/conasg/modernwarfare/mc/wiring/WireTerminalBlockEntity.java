@@ -25,9 +25,22 @@ public abstract class WireTerminalBlockEntity extends BlockEntity implements Net
     private static final int MAX_CALLSIGN_LEN = 16;
 
     private String callsign = "";
+    private String teamId = "";
 
     protected WireTerminalBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    public String teamId() {
+        return teamId;
+    }
+
+    public void setTeamId(String id) {
+        String cleaned = id == null ? "" : id.trim();
+        if (!cleaned.equals(this.teamId)) {
+            this.teamId = cleaned;
+            setChangedAndSync();
+        }
     }
 
     public String callsign() {
@@ -90,18 +103,25 @@ public abstract class WireTerminalBlockEntity extends BlockEntity implements Net
         if (!callsign.isEmpty()) {
             out.putString("Callsign", callsign);
         }
+        if (!teamId.isEmpty()) {
+            out.putString("TeamId", teamId);
+        }
     }
 
     @Override
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         callsign = in.getStringOr("Callsign", "");
+        teamId = in.getStringOr("TeamId", "");
     }
 
-    /** Writes data synced to clients (defaults to callsign; subclasses add live UI snapshots). */
+    /** Writes data synced to clients (defaults to callsign &amp; teamId; subclasses add live UI snapshots). */
     protected void writeClientData(ValueOutput out) {
         if (!callsign.isEmpty()) {
             out.putString("Callsign", callsign);
+        }
+        if (!teamId.isEmpty()) {
+            out.putString("TeamId", teamId);
         }
     }
 

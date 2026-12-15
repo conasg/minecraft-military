@@ -29,6 +29,11 @@ public final class MonitorFocusScreen
     private float lastSentNx = -1f;
     private float lastSentNy = -1f;
     private boolean panningMap;
+    private boolean draggingStrikeAim;
+    private double panStartCanvasX;
+    private double panStartCanvasY;
+    private double panStartCenterX;
+    private double panStartCenterZ;
 
     public MonitorFocusScreen(BlockPos masterPos) {
         super(Component.translatable("screen.modern_warfare.radar"), masterPos, MonitorAppRenderer.CACHE);
@@ -105,10 +110,30 @@ public final class MonitorFocusScreen
             }
             return true;
         }
-        if (panel.mode() == MonitorMode.RADAR && surface.state.isInMap(cx, cy)) {
-            if (isPanBtn || surface.canvas.hitTest(cx, cy) == null) {
+        if ((panel.mode() == MonitorMode.RADAR || panel.mode() == MonitorMode.STRIKE)
+                && surface.state.isInMap(cx, cy)) {
+            if (isPanBtn) {
                 panningMap = true;
+                panStartCanvasX = toCanvasExactX(event.x(), cw);
+                panStartCanvasY = toCanvasExactY(event.y(), ch);
+                panStartCenterX = surface.state.mapCenterX;
+                panStartCenterZ = surface.state.mapCenterZ;
                 surface.state.renamingAsset = false;
+                return true;
+            }
+            if (panel.mode() == MonitorMode.RADAR && surface.canvas.hitTest(cx, cy) == null) {
+                panningMap = true;
+                panStartCanvasX = toCanvasExactX(event.x(), cw);
+                panStartCanvasY = toCanvasExactY(event.y(), ch);
+                panStartCenterX = surface.state.mapCenterX;
+                panStartCenterZ = surface.state.mapCenterZ;
+                surface.state.renamingAsset = false;
+                return true;
+            }
+            if (panel.mode() == MonitorMode.STRIKE && surface.canvas.hitTest(cx, cy) == null) {
+                draggingStrikeAim = true;
+                StrikeMonitorApp.aimAtCanvasPoint(panel, surface.state, cx, cy);
+                cache.getOrRender(panel, gameTime, true);
                 return true;
             }
         }
@@ -127,25 +152,56 @@ public final class MonitorFocusScreen
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (!panningMap) {
+        if (!panningMap && !draggingStrikeAim) {
             return super.mouseDragged(event, dragX, dragY);
         }
         PanelBlockEntity panel = resolveMaster();
-        if (panel == null || panel.mode() != MonitorMode.RADAR || dispW <= 0 || dispH <= 0) {
+        if (panel == null || dispW <= 0 || dispH <= 0
+                || (panel.mode() != MonitorMode.RADAR && panel.mode() != MonitorMode.STRIKE)) {
             panningMap = false;
+            draggingStrikeAim = false;
             return false;
         }
         double gameTime = currentGameTime(0f);
         WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, gameTime, false);
-        double dCanvasX = dragX * surface.canvas.width() / dispW;
-        double dCanvasY = dragY * surface.canvas.height() / dispH;
-        surface.state.panByScreenPixels(dCanvasX, dCanvasY);
+        if (draggingStrikeAim && panel.mode() == MonitorMode.STRIKE) {
+            int cx = toCanvasX((int) Math.round(event.x()), surface.canvas.width());
+            int cy = toCanvasY((int) Math.round(event.y()), surface.canvas.height());
+            StrikeMonitorApp.aimAtCanvasPoint(panel, surface.state, cx, cy);
+            cache.getOrRender(panel, gameTime, true);
+            return true;
+        }
+        double curCanvasX = toCanvasExactX(event.x(), surface.canvas.width());
+        double curCanvasY = toCanvasExactY(event.y(), surface.canvas.height());
+        surface.state.mapCenterX = panStartCenterX;
+        surface.state.mapCenterZ = panStartCenterZ;
+        surface.state.panByScreenPixels(curCanvasX - panStartCanvasX, curCanvasY - panStartCanvasY);
         cache.getOrRender(panel, gameTime, true);
         return true;
     }
 
+    private double toCanvasExactX(double mouseX, int cw) {
+        return dispW <= 0 ? 0.0 : ((mouseX - dispX) / (double) dispW) * cw;
+    }
+
+    private double toCanvasExactY(double mouseY, int ch) {
+        return dispH <= 0 ? 0.0 : ((mouseY - dispY) / (double) dispH) * ch;
+    }
+
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingStrikeAim) {
+            draggingStrikeAim = false;
+            PanelBlockEntity panel = resolveMaster();
+            if (panel != null && panel.mode() == MonitorMode.STRIKE) {
+                WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, currentGameTime(0f), false);
+                int tx = surface.state.parseX(panel);
+                int tz = surface.state.parseZ(panel);
+                ClientPlayNetworking.send(com.conasg.modernwarfare.mc.network.MonitorActionPayload
+                        .setStrikeTarget(panel.getBlockPos(), tx, Integer.MIN_VALUE, tz));
+            }
+            return true;
+        }
         if (panningMap) {
             panningMap = false;
             return true;
@@ -156,7 +212,7 @@ public final class MonitorFocusScreen
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         PanelBlockEntity panel = resolveMaster();
-        if (panel != null && panel.mode() == MonitorMode.RADAR && scrollY != 0.0) {
+        if (panel != null && (panel.mode() == MonitorMode.RADAR || panel.mode() == MonitorMode.STRIKE) && scrollY != 0.0) {
             double gameTime = currentGameTime(0f);
             WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, gameTime, false);
             int cw = surface.canvas.width();
@@ -174,6 +230,11 @@ public final class MonitorFocusScreen
             }
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    protected boolean isTextInputActive(WallDisplayCache.Surface<MonitorViewState> surface) {
+        return surface.state.renamingAsset || surface.state.focusedCoord >= 0;
     }
 
     @Override

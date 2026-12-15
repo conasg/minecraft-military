@@ -58,8 +58,11 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.JAMMER_ITEM,
                 // Infrastructure & Tools
                 ModernWarfareRegistries.SIREN_ITEM,
+                ModernWarfareRegistries.FIELD_RELAY_ITEM,
+                ModernWarfareRegistries.TACTICAL_TABLET,
                 ModernWarfareRegistries.DESIGNATOR,
                 ModernWarfareRegistries.TRANSPONDER,
+                ModernWarfareRegistries.TACTICAL_RADIO,
                 // Modular Airframes & Drones
                 ModernWarfareRegistries.MISSILE_ITEM,
                 ModernWarfareRegistries.BALLISTIC_MISSILE_ITEM,

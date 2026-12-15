@@ -154,4 +154,56 @@ public final class CrtGuiPrimitives {
         int b = Math.min(255, (argb & 255) + 20);
         return (a << 24) | (r << 16) | (gr << 8) | b;
     }
+
+    /**
+     * Synchronizes MC 26.3 SDL3 text-input capture for custom CRT input fields so {@code charTyped}
+     * events are delivered whenever {@code active} is true and released immediately when unfocused.
+     */
+    public static void syncTextInput(Object owner, boolean active) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc != null && mc.textInputManager() != null) {
+            mc.textInputManager().onTextInputFocusChange(owner, active);
+        }
+    }
+
+    /**
+     * Draws a crisp, auto-clamped military CRT tooltip (supports newline-separated multi-line text)
+     * directly over the screen so buttons and controls across all tactical UIs share one tooltip look.
+     */
+    public static void drawTooltip(GuiGraphicsExtractor g, Font font,
+                                   int mouseX, int mouseY, int screenW, int screenH,
+                                   String tooltip) {
+        if (tooltip == null || tooltip.isBlank()) {
+            return;
+        }
+        String[] lines = tooltip.split("\n");
+        int maxW = 0;
+        for (String line : lines) {
+            maxW = Math.max(maxW, font.width(line));
+        }
+        int padX = 5;
+        int padY = 4;
+        int lineH = 10;
+        int boxW = maxW + padX * 2;
+        int boxH = lines.length * lineH + padY * 2 - 1;
+
+        int tx = mouseX + 10;
+        int ty = mouseY - boxH - 6;
+        if (tx + boxW > screenW - 4) {
+            tx = Math.max(4, mouseX - boxW - 8);
+        }
+        if (ty < 4) {
+            ty = Math.min(screenH - boxH - 4, mouseY + 14);
+        }
+        tx = Math.max(4, Math.min(screenW - boxW - 4, tx));
+        ty = Math.max(4, Math.min(screenH - boxH - 4, ty));
+
+        g.fill(tx - 1, ty - 1, tx + boxW + 1, ty + boxH + 1, 0xCC030705);
+        g.fill(tx, ty, tx + boxW, ty + boxH, 0xF208120D);
+        drawBorder(g, tx, ty, boxW, boxH, BORDER);
+        for (int i = 0; i < lines.length; i++) {
+            int col = i == 0 ? WHITE : DIM;
+            g.text(font, Component.literal(lines[i]), tx + padX, ty + padY + i * lineH, col, false);
+        }
+    }
 }

@@ -85,12 +85,31 @@ public class DroneEntity extends Entity {
     private boolean eccmHardened;
     private float jamInterference;
     private int jamDecayTicks;
-    /** IFF: the code this drone squawks (stamped with a transponder card; "" = unknown to all). */
+    /** IFF: the code this drone squawks (only set when an IFF Transponder is installed; "" = unknown). */
     private String iffCode = "";
+    /** Team that deployed/owns this drone (used for CommsMesh & map reconnaissance). */
+    private String ownerTeamId = "";
+
+    private static final java.util.Set<DroneEntity> ACTIVE =
+            java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+    public static java.util.List<DroneEntity> activeDrones() {
+        ACTIVE.removeIf(DroneEntity::isRemoved);
+        return java.util.List.copyOf(ACTIVE);
+    }
 
     public DroneEntity(EntityType<? extends DroneEntity> type, Level level) {
         super(type, level);
         this.setNoGravity(true); // gravity is the core model's job (altitude hold / fall)
+        if (!level.isClientSide()) {
+            ACTIVE.add(this);
+        }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        ACTIVE.remove(this);
+        super.remove(reason);
     }
 
     public DroneConfig config() {
@@ -272,6 +291,14 @@ public class DroneEntity extends Entity {
         this.iffCode = code == null ? "" : code;
     }
 
+    public String ownerTeamId() {
+        return ownerTeamId;
+    }
+
+    public void setOwnerTeamId(String teamId) {
+        this.ownerTeamId = teamId == null ? "" : teamId.trim();
+    }
+
     public boolean isEccmHardened() {
         return eccmHardened;
     }
@@ -438,6 +465,7 @@ public class DroneEntity extends Entity {
         payload.load(in);
         flight.restore(in.getDoubleOr("DroneYaw", 0.0), in.getBooleanOr("HoverHold", false));
         this.iffCode = in.getStringOr("IffCode", "");
+        this.ownerTeamId = in.getStringOr("OwnerTeamId", "");
         this.eccmHardened = in.getBooleanOr("EccmHardened", false);
         setCommsLink(CommsLinkKind.byId(in.getStringOr("CommsLink", "short")));
         power.load(in);
@@ -451,6 +479,9 @@ public class DroneEntity extends Entity {
         out.putBoolean("HoverHold", flight.hoverHold());
         if (!iffCode.isEmpty()) {
             out.putString("IffCode", iffCode);
+        }
+        if (!ownerTeamId.isEmpty()) {
+            out.putString("OwnerTeamId", ownerTeamId);
         }
         if (eccmHardened) {
             out.putBoolean("EccmHardened", true);

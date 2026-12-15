@@ -65,6 +65,7 @@ public final class BlastDoorKeypadScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        CrtGuiPrimitives.syncTextInput(this, true);
         int l = left();
         int t = top();
 

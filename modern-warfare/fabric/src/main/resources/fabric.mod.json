@@ -13,9 +13,13 @@
     ],
     "client": [
       "com.conasg.modernwarfare.mc.client.ModernWarfareClient"
+    ],
+    "voicechat": [
+      "com.conasg.modernwarfare.mc.comms.SvcRadioPlugin"
     ]
   },
   "mixins": [
+    "modern_warfare.mixins.json",
     {
       "config": "modern_warfare.client.mixins.json",
       "environment": "client"

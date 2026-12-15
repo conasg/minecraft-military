@@ -30,6 +30,21 @@ public final class ModernWarfareNetwork {
         PayloadTypeRegistry.clientboundPlay().register(FpvStartPayload.TYPE, FpvStartPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FpvEndPayload.TYPE, FpvEndPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MonitorPresencePayload.TYPE, MonitorPresencePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                com.conasg.modernwarfare.mc.team.TeamSyncPayload.TYPE,
+                com.conasg.modernwarfare.mc.team.TeamSyncPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                com.conasg.modernwarfare.mc.map.MapTilesPayload.TYPE,
+                com.conasg.modernwarfare.mc.map.MapTilesPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                com.conasg.modernwarfare.mc.map.MapOverlayPayload.TYPE,
+                com.conasg.modernwarfare.mc.map.MapOverlayPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                com.conasg.modernwarfare.mc.comms.CommsSlotSyncPayload.TYPE,
+                com.conasg.modernwarfare.mc.comms.CommsSlotSyncPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                com.conasg.modernwarfare.mc.comms.RadioMessagePayload.TYPE,
+                com.conasg.modernwarfare.mc.comms.RadioMessagePayload.CODEC);
 
         // C2S payload types
         PayloadTypeRegistry.serverboundPlay().register(ConsoleActionPayload.TYPE, ConsoleActionPayload.CODEC);
@@ -38,6 +53,18 @@ public final class ModernWarfareNetwork {
         PayloadTypeRegistry.serverboundPlay().register(MonitorActionPayload.TYPE, MonitorActionPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MonitorCursorPayload.TYPE, MonitorCursorPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AirDefenseCommandPayload.TYPE, AirDefenseCommandPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
+                com.conasg.modernwarfare.mc.team.TeamActionPayload.TYPE,
+                com.conasg.modernwarfare.mc.team.TeamActionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
+                com.conasg.modernwarfare.mc.map.MapViewportRequestPayload.TYPE,
+                com.conasg.modernwarfare.mc.map.MapViewportRequestPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
+                com.conasg.modernwarfare.mc.map.PoiActionPayload.TYPE,
+                com.conasg.modernwarfare.mc.map.PoiActionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(
+                com.conasg.modernwarfare.mc.comms.RadioControlPayload.TYPE,
+                com.conasg.modernwarfare.mc.comms.RadioControlPayload.CODEC);
 
         // Serverbound handlers
         ServerPlayNetworking.registerGlobalReceiver(ConsoleActionPayload.TYPE, (payload, ctx) -> {
@@ -97,10 +124,27 @@ public final class ModernWarfareNetwork {
             switch (payload.action()) {
                 case MonitorActionPayload.ACTION_SET_MODE ->
                         master.setMode(MonitorMode.byOrdinal(payload.a()));
-                case MonitorActionPayload.ACTION_SET_STRIKE_TARGET ->
-                        master.setStrikeTarget(new BlockPos(payload.a(), payload.b(), payload.c()));
+                case MonitorActionPayload.ACTION_SET_STRIKE_TARGET -> {
+                    int ty = payload.b();
+                    if (ty == Integer.MIN_VALUE && player.level() instanceof ServerLevel server) {
+                        String tid = !master.teamId().isEmpty()
+                                ? master.teamId()
+                                : com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(player);
+                        ty = com.conasg.modernwarfare.mc.map.ReconServerManager.resolveTargetY(
+                                server, tid, payload.a(), payload.c(), master.getBlockPos().getY());
+                    }
+                    master.setStrikeTarget(new BlockPos(payload.a(), ty, payload.c()));
+                }
                 case MonitorActionPayload.ACTION_LAUNCH_STRIKE -> {
-                    master.setStrikeTarget(new BlockPos(payload.a(), payload.b(), payload.c()));
+                    int ty = payload.b();
+                    if (ty == Integer.MIN_VALUE && player.level() instanceof ServerLevel server) {
+                        String tid = !master.teamId().isEmpty()
+                                ? master.teamId()
+                                : com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(player);
+                        ty = com.conasg.modernwarfare.mc.map.ReconServerManager.resolveTargetY(
+                                server, tid, payload.a(), payload.c(), master.getBlockPos().getY());
+                    }
+                    master.setStrikeTarget(new BlockPos(payload.a(), ty, payload.c()));
                     if (player.level() instanceof ServerLevel server) {
                         master.launchStrikeSalvo(server);
                     }
@@ -175,6 +219,22 @@ public final class ModernWarfareNetwork {
                 }
             }
         });
+
+        ServerPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.team.TeamActionPayload.TYPE,
+                (payload, ctx) -> com.conasg.modernwarfare.mc.team.TeamManager.handleAction(ctx.player(), payload));
+
+        ServerPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.map.MapViewportRequestPayload.TYPE,
+                (payload, ctx) -> com.conasg.modernwarfare.mc.map.ReconServerManager.handleViewportRequest(ctx.player(), payload));
+
+        ServerPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.map.PoiActionPayload.TYPE,
+                (payload, ctx) -> com.conasg.modernwarfare.mc.map.ReconServerManager.handlePoiAction(ctx.player(), payload));
+
+        ServerPlayNetworking.registerGlobalReceiver(
+                com.conasg.modernwarfare.mc.comms.RadioControlPayload.TYPE,
+                (payload, ctx) -> com.conasg.modernwarfare.mc.comms.RadioVoiceRouter.handleControl(ctx.player(), payload));
     }
 
     /** Send a clientbound payload if the player's connection supports it (safe for mock GameTest players). */

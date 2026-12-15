@@ -71,7 +71,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
                 case CHAFF -> MunitionModuleKind.fromStack(stack) == MunitionModuleKind.CHAFF;
                 case MARV -> MunitionModuleKind.fromStack(stack) == MunitionModuleKind.MARV;
                 case COMMS -> CommsLinkKind.fromModuleStack(stack) != null;
-                case IFF -> stack.getItem() instanceof TransponderItem && !TransponderItem.codeOf(stack).isEmpty();
+                case IFF -> stack.getItem() instanceof TransponderItem;
             };
         }
 
@@ -87,7 +87,9 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
                         yield ItemStack.EMPTY;
                     }
                     ItemStack card = new ItemStack(ModernWarfareRegistries.TRANSPONDER);
-                    card.set(DataComponents.CUSTOM_NAME, Component.literal(cfg.iffCode()));
+                    if (!TransponderItem.TEAM_IFF_MARKER.equals(cfg.iffCode()) && !cfg.iffCode().startsWith("t_")) {
+                        card.set(DataComponents.CUSTOM_NAME, Component.literal(cfg.iffCode()));
+                    }
                     yield card;
                 }
             };
@@ -112,12 +114,14 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
     public static final int MOD_STEP = 22;
 
     private final ContainerLevelAccess access;
+    private final Player ownerPlayer;
     private final BenchContainer bench = new BenchContainer();
     private boolean syncing;
 
     public AssemblyBenchMenu(int containerId, Inventory playerInventory, BlockPos pos) {
         super(ModernWarfareRegistries.ASSEMBLY_BENCH_MENU, containerId);
         this.access = ContainerLevelAccess.create(playerInventory.player.level(), pos);
+        this.ownerPlayer = playerInventory.player;
 
         // Slot 0: Airframe / UAV bay
         addSlot(new Slot(bench, SLOT_AIRFRAME, FRAME_X, FRAME_Y) {
@@ -330,7 +334,13 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
                     }
                     case IFF -> {
                         if (s.getItem() instanceof TransponderItem) {
-                            iffCode = TransponderItem.codeOf(s);
+                            String explicit = TransponderItem.codeOf(s);
+                            if (!explicit.isEmpty()) {
+                                iffCode = explicit;
+                            } else {
+                                String teamId = com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(ownerPlayer);
+                                iffCode = teamId.isEmpty() ? TransponderItem.TEAM_IFF_MARKER : teamId;
+                            }
                         }
                     }
                 }

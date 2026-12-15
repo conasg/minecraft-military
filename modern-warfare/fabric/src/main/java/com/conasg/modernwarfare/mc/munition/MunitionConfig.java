@@ -233,7 +233,9 @@ public record MunitionConfig(
             tooltip.accept(Component.literal("Comms: " + cfg.comms.displayName()).withStyle(linkColor));
         }
         if (cfg.hasIff()) {
-            tooltip.accept(Component.literal("IFF Squawk: " + cfg.iffCode).withStyle(ChatFormatting.GREEN));
+            String iffLabel = (com.conasg.modernwarfare.mc.TransponderItem.TEAM_IFF_MARKER.equals(cfg.iffCode)
+                    || cfg.iffCode.startsWith("t_")) ? "TEAM TRANSPONDER" : cfg.iffCode;
+            tooltip.accept(Component.literal("IFF: " + iffLabel).withStyle(ChatFormatting.GREEN));
         }
         if (!mods.isEmpty()) {
             tooltip.accept(Component.literal("Modules: " + String.join(" · ", mods))

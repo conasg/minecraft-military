@@ -1,0 +1,104 @@
+package com.conasg.modernwarfare.mc.team;
+
+import com.conasg.modernwarfare.core.team.TeamColor;
+import com.conasg.modernwarfare.core.team.TeamDirectory;
+import com.conasg.modernwarfare.core.team.TeamRecord;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.ServerScoreboard;
+import net.minecraft.world.scores.PlayerTeam;
+
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Silently mirrors {@link TeamDirectory} membership and colors one-way into vanilla Minecraft
+ * {@link PlayerTeam}s without touching any scoreboard display slot (so no scoreboard HUD appears).
+ * Provides free interoperability with {@code @a[team=...]}, nameplate colors, and friendly-fire flags.
+ */
+public final class VanillaTeamMirror {
+
+    private static final String PREFIX = "mw_";
+
+    private VanillaTeamMirror() {
+    }
+
+    public static void syncAll(MinecraftServer server, TeamDirectory directory) {
+        ServerScoreboard scoreboard = server.getScoreboard();
+        Set<String> activeVanillaNames = new HashSet<>();
+
+        for (TeamRecord rec : directory.allTeams()) {
+            String vanillaName = rec.vanillaScoreboardName();
+            activeVanillaNames.add(vanillaName);
+            PlayerTeam pt = scoreboard.getPlayerTeam(vanillaName);
+            if (pt == null) {
+                pt = scoreboard.addPlayerTeam(vanillaName);
+            }
+            pt.setDisplayName(Component.literal(rec.name()));
+            ChatFormatting fmt = chatColor(rec.color());
+            pt.setColor(Optional.of(vanillaTeamColor(rec.color())));
+            pt.setAllowFriendlyFire(rec.friendlyFire());
+            pt.setPlayerPrefix(rec.solo()
+                    ? Component.empty()
+                    : Component.literal("[" + rec.callsign() + "] ").withStyle(fmt));
+
+            Set<String> desiredNames = new HashSet<>();
+            for (UUID memberId : rec.members().keySet()) {
+                String playerName = rec.nameOf(memberId);
+                if (!playerName.isEmpty()) {
+                    desiredNames.add(playerName);
+                    if (!pt.getPlayers().contains(playerName)) {
+                        scoreboard.addPlayerToTeam(playerName, pt);
+                    }
+                }
+            }
+            for (String existing : Set.copyOf(pt.getPlayers())) {
+                if (!desiredNames.contains(existing)) {
+                    scoreboard.removePlayerFromTeam(existing, pt);
+                }
+            }
+        }
+
+        // Remove stale mw_* scoreboard teams that no longer exist in TeamDirectory.
+        for (PlayerTeam pt : Set.copyOf(scoreboard.getPlayerTeams())) {
+            if (pt.getName().startsWith(PREFIX) && !activeVanillaNames.contains(pt.getName())) {
+                scoreboard.removePlayerTeam(pt);
+            }
+        }
+    }
+
+    public static net.minecraft.world.scores.TeamColor vanillaTeamColor(TeamColor color) {
+        if (color == null) {
+            return net.minecraft.world.scores.TeamColor.AQUA;
+        }
+        return switch (color) {
+            case CYAN -> net.minecraft.world.scores.TeamColor.AQUA;
+            case GREEN -> net.minecraft.world.scores.TeamColor.GREEN;
+            case AMBER -> net.minecraft.world.scores.TeamColor.GOLD;
+            case RED -> net.minecraft.world.scores.TeamColor.RED;
+            case BLUE -> net.minecraft.world.scores.TeamColor.BLUE;
+            case PURPLE -> net.minecraft.world.scores.TeamColor.LIGHT_PURPLE;
+            case WHITE -> net.minecraft.world.scores.TeamColor.WHITE;
+            case YELLOW -> net.minecraft.world.scores.TeamColor.YELLOW;
+        };
+    }
+
+    public static ChatFormatting chatColor(TeamColor color) {
+        if (color == null) {
+            return ChatFormatting.AQUA;
+        }
+        return switch (color) {
+            case CYAN -> ChatFormatting.AQUA;
+            case GREEN -> ChatFormatting.GREEN;
+            case AMBER -> ChatFormatting.GOLD;
+            case RED -> ChatFormatting.RED;
+            case BLUE -> ChatFormatting.BLUE;
+            case PURPLE -> ChatFormatting.LIGHT_PURPLE;
+            case WHITE -> ChatFormatting.WHITE;
+            case YELLOW -> ChatFormatting.YELLOW;
+        };
+    }
+}

@@ -1,0 +1,61 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_warfare:block/siren_housing",
+    "steel": "modern_warfare:block/armor_trim",
+    "housing": "modern_warfare:block/siren_housing",
+    "beacon": "modern_warfare:block/siren_beacon",
+    "bore": "modern_warfare:block/launch_bore"
+  },
+  "elements": [
+    {
+      "from": [3, 0, 3],
+      "to": [13, 1.5, 13],
+      "faces": {
+        "north": { "texture": "#steel" },
+        "south": { "texture": "#steel" },
+        "east": { "texture": "#steel" },
+        "west": { "texture": "#steel" },
+        "up": { "texture": "#steel" },
+        "down": { "texture": "#steel" }
+      }
+    },
+    {
+      "from": [4.5, 1.5, 4.5],
+      "to": [11.5, 7, 11.5],
+      "faces": {
+        "north": { "texture": "#housing" },
+        "south": { "texture": "#housing" },
+        "east": { "texture": "#housing" },
+        "west": { "texture": "#housing" },
+        "up": { "texture": "#housing" },
+        "down": { "texture": "#steel" }
+      }
+    },
+    {
+      "from": [3.5, 7.5, 4],
+      "to": [12.5, 8.5, 10],
+      "rotation": { "origin": [8, 8, 7], "axis": "x", "angle": 22.5 },
+      "faces": {
+        "north": { "texture": "#steel" },
+        "south": { "texture": "#steel" },
+        "east": { "texture": "#steel" },
+        "west": { "texture": "#steel" },
+        "up": { "texture": "#bore" },
+        "down": { "texture": "#steel" }
+      }
+    },
+    {
+      "from": [7.25, 7, 7.25],
+      "to": [8.75, 22, 8.75],
+      "faces": {
+        "north": { "texture": "#steel" },
+        "south": { "texture": "#steel" },
+        "east": { "texture": "#steel" },
+        "west": { "texture": "#steel" },
+        "up": { "texture": "#beacon" },
+        "down": { "texture": "#steel" }
+      }
+    }
+  ]
+}

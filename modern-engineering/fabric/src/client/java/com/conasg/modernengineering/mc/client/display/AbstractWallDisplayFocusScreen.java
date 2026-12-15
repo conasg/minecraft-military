@@ -52,18 +52,24 @@ public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & Wal
                 ? minecraft.level.getGameTime() + partialTick : 0.0;
     }
 
+    protected boolean isTextInputActive(WallDisplayCache.Surface<S> surface) {
+        return false;
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, width, height, 0xAA040806);
 
         T master = resolveMaster();
         if (master == null) {
+            CrtGuiPrimitives.syncTextInput(this, false);
             onClose();
             return;
         }
 
         double gameTime = currentGameTime(partialTick);
         WallDisplayCache.Surface<S> surface = cache.getOrRender(master, gameTime, false);
+        CrtGuiPrimitives.syncTextInput(this, isTextInputActive(surface));
         int cw = surface.canvas.width();
         int ch = surface.canvas.height();
         computeDisplayRect(cw, ch);
@@ -78,6 +84,19 @@ public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & Wal
         drawIndustrialBezel(g, dispX, dispY, dispW, dispH);
         g.blit(RenderPipelines.GUI_TEXTURED, surface.textureId,
                 dispX, dispY, 0f, 0f, dispW, dispH, cw, ch, cw, ch);
+
+        if (inside) {
+            String tip = surface.canvas.tooltipAt(cx, cy);
+            if (tip != null && !tip.isBlank()) {
+                CrtGuiPrimitives.drawTooltip(g, font, mouseX, mouseY, width, height, tip);
+            }
+        }
+    }
+
+    @Override
+    public void removed() {
+        CrtGuiPrimitives.syncTextInput(this, false);
+        super.removed();
     }
 
     protected static void drawIndustrialBezel(GuiGraphicsExtractor g, int x, int y, int w, int h) {

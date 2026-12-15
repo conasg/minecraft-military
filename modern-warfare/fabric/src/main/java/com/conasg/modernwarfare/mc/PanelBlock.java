@@ -60,6 +60,14 @@ public class PanelBlock extends AbstractWallDisplayBlock {
         if (custom != null) {
             panel.setCallsign(custom.getString());
         }
+        if (placer instanceof ServerPlayer sp) {
+            String tid = com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(sp);
+            panel.setTeamId(tid);
+            PanelBlockEntity master = panel.master();
+            if (master != null && master.teamId().isEmpty()) {
+                master.setTeamId(tid);
+            }
+        }
         PanelBlockEntity master = panel.master();
         if (master != null) {
             master.relinkRadar();

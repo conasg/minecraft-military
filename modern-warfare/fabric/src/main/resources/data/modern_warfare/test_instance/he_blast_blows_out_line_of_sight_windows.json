@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "modern_warfare:he_blast_blows_out_line_of_sight_windows",
-  "environment": "modern_warfare:warhead",
+  "environment": "modern_warfare:warhead_los",
   "structure": "modern_warfare:test_arena",
   "max_ticks": 60,
   "sky_access": true

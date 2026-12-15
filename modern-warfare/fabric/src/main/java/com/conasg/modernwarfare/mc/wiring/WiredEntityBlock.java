@@ -41,6 +41,9 @@ public abstract class WiredEntityBlock extends Block implements EntityBlock, Cab
             if (custom != null) {
                 terminal.setCallsign(custom.getString());
             }
+            if (placer instanceof net.minecraft.server.level.ServerPlayer sp) {
+                terminal.setTeamId(com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(sp));
+            }
         }
     }
 }

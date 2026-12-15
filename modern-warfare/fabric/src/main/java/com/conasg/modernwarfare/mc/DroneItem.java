@@ -38,8 +38,19 @@ public class DroneItem extends Item {
         MunitionConfig cfg = MunitionConfig.of(context.getItemInHand());
         drone.setEccmHardened(cfg.eccm());
         drone.setCommsLink(cfg.comms());
+        String deployerTeam = context.getPlayer() != null
+                ? com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(context.getPlayer())
+                : "";
+        if (!deployerTeam.isEmpty()) {
+            drone.setOwnerTeamId(deployerTeam);
+        }
         if (cfg.hasIff()) {
-            drone.setIffCode(cfg.iffCode());
+            String code = cfg.iffCode();
+            if ((TransponderItem.TEAM_IFF_MARKER.equals(code) || code.startsWith("t_")) && !deployerTeam.isEmpty()) {
+                drone.setIffCode(deployerTeam);
+            } else {
+                drone.setIffCode(code);
+            }
         }
         Vec3 at = Vec3.atBottomCenterOf(above);
         drone.setPos(at.x, at.y, at.z);

@@ -78,7 +78,7 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
         radar.tick(com.conasg.modernwarfare.mc.flight.Conv.core(dish),
                 RadarWorldContacts.collect(level, getBlockPos(), spec, controls.categoryMask()),
                 new LevelLineOfSight(level), TICK_SECONDS);
-        picture.update(level, radar.tracks(), controls.iffCode());
+        picture.update(level, radar.tracks(), iffCode());
 
         if (++syncCounter % 5 == 0) {
             picture.snapshot(level, radar.tracks(), spec.range());
@@ -149,11 +149,17 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
     }
 
     public String iffCode() {
-        return controls.iffCode();
+        String explicit = controls.iffCode();
+        return !explicit.isEmpty() ? explicit : teamId();
     }
 
     public void setIffCode(String code) {
-        controls.setIffCode(code);
+        if (code != null && code.startsWith("t_")) {
+            setTeamId(code);
+            controls.setIffCode("");
+        } else {
+            controls.setIffCode(code);
+        }
         setChangedAndSync();
     }
 

@@ -107,12 +107,35 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
     }
 
     public String iffCode() {
-        return iffCode;
+        return !iffCode.isEmpty() ? iffCode : teamId();
     }
 
     public void setIffCode(String code) {
-        this.iffCode = code == null ? "" : code;
+        if (code != null && code.startsWith("t_")) {
+            setTeamId(code);
+            this.iffCode = "";
+        } else {
+            this.iffCode = code == null ? "" : code;
+        }
         setChanged();
+    }
+
+    /**
+     * Hardware-required IFF rule: bare munitions (no IFF Transponder installed in the Assembly
+     * Bench) squawk {@code ""} so friendly air defenses treat them as unknown tracks unless
+     * deconflicted via {@code WPN HOLD} / {@code EMCON}. Installed transponders squawk the
+     * launching team's ID (or legacy custom code).
+     */
+    protected String resolveOutboundIff(com.conasg.modernwarfare.mc.munition.MunitionConfig cfg) {
+        if (!cfg.hasIff()) {
+            return "";
+        }
+        String code = cfg.iffCode();
+        if (TransponderItem.TEAM_IFF_MARKER.equals(code) || code.startsWith("t_")) {
+            String effective = iffCode();
+            return !effective.isEmpty() ? effective : code;
+        }
+        return code;
     }
 
     public boolean isLoaded() {
@@ -148,7 +171,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
             missile.enableBuiltInChaff();
         }
         missile.setRoundItem(round.getItem()); // recovers the warhead if the flight is saved+reloaded
-        missile.setIffCode(cfg.hasIff() ? cfg.iffCode() : iffCode); // bench IFF card overrides tube IFF
+        missile.setIffCode(resolveOutboundIff(cfg)); // hardware-required IFF: bare rounds squawk ""
         server.addFreshEntity(missile);
         magazine.extractItem(0, 1, false);
         // The OWA attack drone has its own launch bark; cruise rounds get the missile bark.

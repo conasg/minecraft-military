@@ -20,9 +20,14 @@ java {
 
 // Compile the pure-Java :core source directly into this mod jar, keeping :core standalone
 // with its own fast JUnit 5 suite and zero Minecraft imports.
+val voicechatStub = sourceSets.create("voicechatStub") {
+    java.srcDir("src/voicechatStub/java")
+}
+
 sourceSets {
     named("main") {
         java.srcDir(project(":modern-warfare:core").file("src/main/java"))
+        compileClasspath += voicechatStub.output
     }
 }
 

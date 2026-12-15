@@ -85,7 +85,7 @@ public class BallisticLauncherBlockEntity extends LauncherBlockEntity {
             return null;
         }
 
-        String effectiveIff = cfg.hasIff() ? cfg.iffCode() : iffCode();
+        String effectiveIff = resolveOutboundIff(cfg);
         BallisticMissileEntity missile = BallisticLaunches.spawn(
                 server, muzzle, solution.get(), aim, config, round.getItem(),
                 CruiseMissileItem.warheadOf(round), sampler, effectiveIff);
