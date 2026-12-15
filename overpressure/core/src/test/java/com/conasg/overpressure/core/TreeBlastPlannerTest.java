@@ -25,13 +25,19 @@ class TreeBlastPlannerTest {
         world.fill(-20, 63, -20, 164, 63, 20, VoxelMaterial.DIRT);
 
         // Place identical branched oak trees along +X at increasing distances from a 500t tactical nuke:
-        //   r = 12             (ground zero / crater -> VAPORIZED)
-        //   r = 42             (inner blast wind     -> FELLED radially along +X)
-        //   r = 96..112 (x5)   (mid blast wind       -> mix of STRIPPED_TRUNK and probabilistic FELLED on flat ground)
-        //   r = 144            (outer shockwave      -> DEFOLIATED: leaves gone, trunk & branches intact)
+        //   r = 12             (excavated crater      -> VAPORIZED)
+        //   r = 42             (inner fireball wind   -> charred FELLED radially along +X)
+        //   r = 72..78         (fireball thermal edge -> CHARRED_TRUNK / charred FELLED)
+        //   r = 96..108        (mid blast wind        -> STRIPPED_TRUNK / stripped FELLED)
+        //   r = 144            (outer shockwave       -> DEFOLIATED: leaves gone, trunk & branches intact)
         placeBranchedTree(world, 12, 64, 0);
         placeBranchedTree(world, 42, 64, 0);
-        int[] midX = {88, 92, 96, 90, 94};
+        int[] charX = {78, 82, 86, 80, 84};
+        int[] charZ = {-12, -6, 0, 6, 12};
+        for (int i = 0; i < charX.length; i++) {
+            placeBranchedTree(world, charX[i], 64, charZ[i]);
+        }
+        int[] midX = {104, 108, 112, 106, 110};
         int[] midZ = {-12, -6, 0, 6, 12};
         for (int i = 0; i < midX.length; i++) {
             placeBranchedTree(world, midX[i], 64, midZ[i]);
@@ -46,29 +52,50 @@ class TreeBlastPlannerTest {
         Map<BlockCoord, TreeBlastPlanner.TreeAction> byRoot = plan.actions().stream()
                 .collect(Collectors.toMap(TreeBlastPlanner.TreeAction::rootPos, Function.identity()));
 
-        // 1. Close tree (r=12) is completely VAPORIZED
+        // 1. Close tree inside crater (r=12) is completely VAPORIZED
         TreeBlastPlanner.TreeAction close = byRoot.get(new BlockCoord(12, 64, 0));
         assertNotNull(close, "Close tree at r=12 must have a blast action");
         assertEquals(TreeBlastPlanner.TreeFate.VAPORIZED, close.fate());
         assertTrue(close.blocksToRemove().contains(new BlockCoord(12, 64, 0)), "Root log must be vaporized");
         assertTrue(close.logsToStrip().isEmpty(), "Vaporized tree leaves no logs to strip");
+        assertTrue(close.logsToChar().isEmpty(), "Vaporized tree leaves no logs to char");
         assertTrue(close.felledLogs().isEmpty(), "Vaporized tree leaves no felled trunk");
 
-        // 2. Mid-inner tree (r=42) is FELLED pointing radially away along +X
+        // 2. Inner fireball tree (r=42) is FELLED pointing radially away along +X with charred stump & trunk
         TreeBlastPlanner.TreeAction midInner = byRoot.get(new BlockCoord(42, 64, 0));
         assertNotNull(midInner, "Tree at r=42 must have a blast action");
         assertEquals(TreeBlastPlanner.TreeFate.FELLED, midInner.fate());
         assertFalse(midInner.blocksToRemove().contains(new BlockCoord(42, 64, 0)), "Base stump must remain standing");
-        assertTrue(midInner.logsToStrip().contains(new BlockCoord(42, 64, 0)), "Standing stump must be bark-stripped");
+        assertTrue(midInner.logsToChar().contains(new BlockCoord(42, 64, 0)), "Inner fireball stump must be charred");
         assertTrue(midInner.blocksToRemove().contains(new BlockCoord(42, 67, 0)), "Upper standing trunk must be cleared");
         assertFalse(midInner.felledLogs().isEmpty(), "Felled tree must place horizontal trunk logs on the ground");
         for (TreeBlastPlanner.FelledLogPlacement fell : midInner.felledLogs()) {
             assertEquals(TreeBlastPlanner.FallAxis.X, fell.axis(), "Tree east of blast must fall along X axis");
+            assertTrue(fell.charred(), "Inner fireball felled trunk must be charred");
             assertTrue(fell.targetPos().x() > 42, "Felled trunk must point radially AWAY from blast (+X), got " + fell.targetPos());
             assertEquals(64, fell.targetPos().y(), "Felled trunk must rest flush on terrain y=64");
         }
 
-        // 3. Mid-outer trees (r = 96..108) on flat ground produce bare STRIPPED_TRUNK (with probabilistic FELLED)
+        // 2b. Fireball thermal edge trees (r=70..78) produce standing CHARRED_TRUNK (or charred FELLED)
+        int charredTrunkCount = 0;
+        for (int i = 0; i < charX.length; i++) {
+            BlockCoord root = new BlockCoord(charX[i], 64, charZ[i]);
+            TreeBlastPlanner.TreeAction act = byRoot.get(root);
+            assertNotNull(act, "Fireball-edge tree at " + root + " must have a blast action");
+            assertTrue(act.fate() == TreeBlastPlanner.TreeFate.CHARRED_TRUNK
+                            || act.fate() == TreeBlastPlanner.TreeFate.FELLED
+                            || act.fate() == TreeBlastPlanner.TreeFate.STRIPPED_TRUNK,
+                    "Fireball-edge tree must be CHARRED_TRUNK, FELLED, or noisy-edge STRIPPED_TRUNK, got " + act.fate());
+            if (act.fate() == TreeBlastPlanner.TreeFate.CHARRED_TRUNK) {
+                charredTrunkCount++;
+                assertTrue(act.logsToChar().contains(root), "Charred trunk base must be charred");
+                assertTrue(act.logsToChar().contains(new BlockCoord(charX[i], 68, charZ[i])), "Charred trunk top must be charred");
+                assertTrue(act.blocksToRemove().contains(new BlockCoord(charX[i] + 1, 67, charZ[i])), "Side branch must be stripped");
+            }
+        }
+        assertTrue(charredTrunkCount >= 1, "At least one fireball-edge tree should stand as CHARRED_TRUNK");
+
+        // 3. Mid-outer trees (r = 96..104) on flat ground produce bare STRIPPED_TRUNK (with probabilistic FELLED)
         int strippedCount = 0;
         for (int i = 0; i < midX.length; i++) {
             BlockCoord root = new BlockCoord(midX[i], 64, midZ[i]);
@@ -149,11 +176,11 @@ class TreeBlastPlannerTest {
         TreeBlastPlanner.TreeAction cliffTree = plan.actions().stream()
                 .filter(a -> a.rootPos().equals(new BlockCoord(42, 64, 0)))
                 .findFirst().orElseThrow();
-        assertEquals(TreeBlastPlanner.TreeFate.STRIPPED_TRUNK, cliffTree.fate(),
-                "Tree with cliff drop-off behind it must stay a stripped standing trunk rather than tipping into air");
+        assertEquals(TreeBlastPlanner.TreeFate.CHARRED_TRUNK, cliffTree.fate(),
+                "Tree with cliff drop-off behind it in the inner fireball must stay a standing charred trunk rather than tipping into air");
         assertTrue(cliffTree.felledLogs().isEmpty(), "No felled logs should be placed over a cliff drop-off");
-        assertFalse(cliffTree.blocksToRemove().contains(new BlockCoord(42, 68, 0)),
-                "Standing vertical trunk should remain intact when falling back to STRIPPED_TRUNK");
+        assertTrue(cliffTree.logsToChar().contains(new BlockCoord(42, 68, 0)),
+                "Standing vertical trunk should be charred when falling back from inner fireball zone");
     }
 
     @Test
@@ -221,11 +248,46 @@ class TreeBlastPlannerTest {
         WavefrontSolver wf = WavefrontSolver.solve(world, nuke);
         TreeBlastPlanner.TreePlanResult plan = TreeBlastPlanner.plan(world, nuke, wf, null);
 
-        long strippedCount = plan.actions().stream()
-                .filter(a -> a.fate() == TreeBlastPlanner.TreeFate.STRIPPED_TRUNK)
+        long standingBareCount = plan.actions().stream()
+                .filter(a -> a.fate() == TreeBlastPlanner.TreeFate.STRIPPED_TRUNK
+                        || a.fate() == TreeBlastPlanner.TreeFate.CHARRED_TRUNK)
                 .count();
-        assertTrue(strippedCount >= 3,
-                "Rolling hilly terrain must produce multiple standing STRIPPED_TRUNK trees across mid-zone, got " + strippedCount);
+        assertTrue(standingBareCount >= 3,
+                "Rolling hilly terrain must produce multiple standing CHARRED_TRUNK/STRIPPED_TRUNK trees across mid-zone, got " + standingBareCount);
+    }
+
+    @Test
+    void airburstFireballTurnsGroundZeroTreesIntoCharredStumpsAndShockwaveScoursAsh() {
+        ArrayVoxelWorld world = new ArrayVoxelWorld(-20, 56, -20, 80, 48, 41);
+        world.fill(-20, 56, -20, 59, 62, 20, VoxelMaterial.STONE);
+        world.fill(-20, 63, -20, 59, 63, 20, VoxelMaterial.DIRT);
+
+        // Tree directly under airburst fireball (no crater!) -> must become CHARRED_STUMP, not vanished
+        placeBranchedTree(world, 6, 64, 0);
+        // Existing burned-area ash and radioactive fallout ash sitting in the blast path
+        world.set(18, 64, 0, VoxelMaterial.ASH);
+        world.set(22, 64, 0, VoxelMaterial.FALLOUT_ASH);
+
+        BlastSpec airburst = BlastSpec.tacticalNuke500t(
+                new Vec3(0.5, 84.5, 0.5), new BurstGeometry.Airburst(20.0), BlastSpec.DEFAULT_WORLD_SCALE);
+        WavefrontSolver wf = WavefrontSolver.solve(world, airburst);
+        TreeBlastPlanner.TreePlanResult plan = TreeBlastPlanner.plan(world, airburst, wf, null);
+
+        TreeBlastPlanner.TreeAction gzTree = plan.actions().stream()
+                .filter(a -> a.rootPos().equals(new BlockCoord(6, 64, 0)))
+                .findFirst().orElseThrow();
+        assertEquals(TreeBlastPlanner.TreeFate.CHARRED_STUMP, gzTree.fate(),
+                "Closest thermal-airburst tree must become a CHARRED_STUMP rather than vanishing completely");
+        assertTrue(gzTree.logsToChar().contains(new BlockCoord(6, 64, 0)), "Root stump must be charred");
+        assertTrue(gzTree.logsToChar().size() >= 1 && gzTree.logsToChar().size() <= 2,
+                "Charred stump should be 1-2 blocks tall");
+        assertTrue(gzTree.blocksToRemove().contains(new BlockCoord(6, 68, 0)), "Upper trunk must be sheared off");
+
+        var fragile = wf.findFragileBlocks(world, plan.claimedBlocks());
+        assertTrue(fragile.stream().anyMatch(h -> h.pos().equals(new BlockCoord(18, 64, 0))),
+                "Shockwave must blow away pre-existing non-radioactive ash");
+        assertTrue(fragile.stream().anyMatch(h -> h.pos().equals(new BlockCoord(22, 64, 0))),
+                "Shockwave must blow away pre-existing radioactive fallout ash");
     }
 
     /** Places a 6-block tall tree with 2 side branches and a full leaf crown rooted at (x, baseY, z). */

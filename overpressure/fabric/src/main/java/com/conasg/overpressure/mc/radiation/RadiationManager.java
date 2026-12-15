@@ -292,8 +292,9 @@ public final class RadiationManager {
                     continue;
                 }
 
-                // Determine target placement position: stack on existing Fallout Ash, otherwise place right above ground
-                BlockPos ashPos = ground.is(OverpressureItems.FALLOUT_ASH) ? groundPos : groundPos.above();
+                // Determine target placement position: stack on existing Ash/Fallout Ash, otherwise place right above ground
+                boolean groundIsAsh = ground.is(OverpressureItems.FALLOUT_ASH) || ground.is(OverpressureItems.ASH);
+                BlockPos ashPos = groundIsAsh ? groundPos : groundPos.above();
                 BlockPos supportPos = ashPos.below();
                 BlockState support = level.getBlockState(supportPos);
                 BlockState existing = level.getBlockState(ashPos);
@@ -303,6 +304,7 @@ public final class RadiationManager {
                 }
                 boolean canPlaceHere = existing.isAir()
                         || existing.is(OverpressureItems.FALLOUT_ASH)
+                        || existing.is(OverpressureItems.ASH)
                         || existing.is(Blocks.SNOW)
                         || (!existing.isSolid() && existing.canBeReplaced());
                 if (!canPlaceHere) {
@@ -321,7 +323,7 @@ public final class RadiationManager {
                 } else if (normDist < 0.55 && patchNoise > 0.76) {
                     addedLayers = 2;
                 }
-                int finalLayers = existing.is(OverpressureItems.FALLOUT_ASH)
+                int finalLayers = (existing.is(OverpressureItems.FALLOUT_ASH) || existing.is(OverpressureItems.ASH))
                         ? Math.min(8, existing.getValue(FalloutAshLayerBlock.LAYERS) + addedLayers)
                         : addedLayers;
 

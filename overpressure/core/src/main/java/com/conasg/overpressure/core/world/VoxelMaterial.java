@@ -87,6 +87,12 @@ public record VoxelMaterial(
     public static final VoxelMaterial WOOD_LOG = new VoxelMaterial(
             "wood_log", 2.0f, 0.25f, 0.0f, true, 20.0f, true, true);
 
+    public static final VoxelMaterial CHARRED_LOG = new VoxelMaterial(
+            "charred_log", 0.8f, 0.20f, 18.0f, false, 0.0f, true, true);
+
+    public static final VoxelMaterial ASH = new VoxelMaterial(
+            "ash", 0.1f, 0.90f, 6.0f, false, 0.0f, false, false);
+
     public static final VoxelMaterial FALLOUT_ASH = new VoxelMaterial(
             "fallout_ash", 0.1f, 0.90f, 6.0f, false, 0.0f, false, false);
 

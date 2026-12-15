@@ -2,6 +2,8 @@ package com.conasg.overpressure.mc.radiation;
 
 import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
+import com.conasg.overpressure.mc.burn.AshLayerBlock;
+import com.conasg.overpressure.mc.burn.CharredLogBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -74,6 +76,12 @@ public final class OverpressureItems {
     private static final ResourceKey<Block> FALLOUT_ASH_BLOCK_KEY =
             ResourceKey.create(Registries.BLOCK, Overpressure.id("fallout_ash"));
     private static final ResourceKey<Item> FALLOUT_ASH_ITEM_KEY = key("fallout_ash");
+    private static final ResourceKey<Block> ASH_BLOCK_KEY =
+            ResourceKey.create(Registries.BLOCK, Overpressure.id("ash"));
+    private static final ResourceKey<Item> ASH_ITEM_KEY = key("ash");
+    private static final ResourceKey<Block> CHARRED_LOG_BLOCK_KEY =
+            ResourceKey.create(Registries.BLOCK, Overpressure.id("charred_log"));
+    private static final ResourceKey<Item> CHARRED_LOG_ITEM_KEY = key("charred_log");
     private static final ResourceKey<Item> IODINE_KEY = key("iodine_tablets");
     private static final ResourceKey<Item> GEIGER_KEY = key("geiger_counter");
     private static final ResourceKey<Item> CBRN_HELMET_KEY = key("cbrn_helmet");
@@ -109,6 +117,37 @@ public final class OverpressureItems {
             BuiltInRegistries.ITEM, FALLOUT_ASH_ITEM_KEY,
             new BlockItem(FALLOUT_ASH,
                     new Item.Properties().setId(FALLOUT_ASH_ITEM_KEY).useBlockDescriptionPrefix()));
+
+    public static final Block ASH = Registry.register(
+            BuiltInRegistries.BLOCK, ASH_BLOCK_KEY,
+            new AshLayerBlock(BlockBehaviour.Properties.of()
+                    .setId(ASH_BLOCK_KEY)
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .replaceable()
+                    .forceSolidOff()
+                    .randomTicks()
+                    .strength(0.15f)
+                    .sound(SoundType.SAND)));
+
+    public static final Item ASH_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, ASH_ITEM_KEY,
+            new BlockItem(ASH,
+                    new Item.Properties().setId(ASH_ITEM_KEY).useBlockDescriptionPrefix()));
+
+    public static final Block CHARRED_LOG = Registry.register(
+            BuiltInRegistries.BLOCK, CHARRED_LOG_BLOCK_KEY,
+            new CharredLogBlock(BlockBehaviour.Properties.of()
+                    .setId(CHARRED_LOG_BLOCK_KEY)
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(0.8f, 0.8f)
+                    .sound(SoundType.WOOD)
+                    .lightLevel(state -> state.getValue(CharredLogBlock.SMOLDERING) ? 4 : 0)
+                    .randomTicks()));
+
+    public static final Item CHARRED_LOG_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, CHARRED_LOG_ITEM_KEY,
+            new BlockItem(CHARRED_LOG,
+                    new Item.Properties().setId(CHARRED_LOG_ITEM_KEY).useBlockDescriptionPrefix()));
 
     public static final Item IODINE_TABLETS = Registry.register(
             BuiltInRegistries.ITEM, IODINE_KEY,

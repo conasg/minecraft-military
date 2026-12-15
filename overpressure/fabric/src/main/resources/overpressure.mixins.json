@@ -3,6 +3,7 @@
   "package": "com.conasg.overpressure.mc.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "FireBlockMixin",
     "LivingEntityMixin"
   ],
   "injectors": {

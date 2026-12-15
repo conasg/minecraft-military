@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc;
 
+import com.conasg.overpressure.mc.burn.BurningTreeManager;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
 import com.conasg.overpressure.mc.radiation.OverpressureEffects;
@@ -33,10 +34,12 @@ public final class Overpressure implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             OverpressureEngine.tickServer(server);
             RadiationManager.tickServer(server);
+            BurningTreeManager.tickServer(server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             OverpressureEngine.shutdown();
             RadiationManager.clearSessionState();
+            BurningTreeManager.clear();
         });
         LOGGER.info("Overpressure server engine initialized");
     }

@@ -21,11 +21,15 @@ import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
+import com.conasg.overpressure.mc.burn.AshLayerBlock;
+import com.conasg.overpressure.mc.burn.CharredLogBlock;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import com.conasg.overpressure.mc.network.BlastTraumaPayload;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
 import com.conasg.overpressure.mc.radiation.OverpressureEffects;
+import com.conasg.overpressure.mc.radiation.OverpressureItems;
 import com.conasg.overpressure.mc.radiation.RadiationManager;
+import com.conasg.overpressure.mc.radiation.RadiationSavedData;
 import com.conasg.overpressure.mc.world.BlockMaterialMapper;
 import com.conasg.overpressure.mc.world.SubChunkSnapshotView;
 import net.minecraft.core.BlockPos;
@@ -395,8 +399,12 @@ final class ActiveBlastJob {
             }
             BlockState state = level.getBlockState(pos);
             if (!state.isAir() && !BlockMaterialMapper.classify(state).isIndestructible()) {
+                boolean wasFallout = state.is(OverpressureItems.FALLOUT_ASH);
                 boolean touchesFluid = hasAdjacentFluid(pos);
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid ? Block.UPDATE_ALL : setFlags);
+                if (wasFallout) {
+                    RadiationSavedData.get(level).clearBlock(pos);
+                }
                 if (touchesFluid) {
                     wakeAdjacentFluids(pos);
                 }
@@ -456,7 +464,22 @@ final class ActiveBlastJob {
                 continue;
             }
             BlockState state = level.getBlockState(pos);
-            if (BlockMaterialMapper.isFragile(state)) {
+            if (state.is(OverpressureItems.ASH) || state.is(OverpressureItems.FALLOUT_ASH)) {
+                boolean wasFallout = state.is(OverpressureItems.FALLOUT_ASH);
+                int curLayers = state.getValue(AshLayerBlock.LAYERS);
+                int stripped = hit.pressureKPa() >= 14.0f
+                        ? curLayers
+                        : Math.max(1, (int) Math.ceil((hit.pressureKPa() - 4.0f) * 0.5f));
+                int remaining = curLayers - stripped;
+                if (remaining <= 0) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                    if (wasFallout) {
+                        RadiationSavedData.get(level).clearBlock(pos);
+                    }
+                } else {
+                    level.setBlock(pos, state.setValue(AshLayerBlock.LAYERS, remaining), BULK_SET_FLAGS);
+                }
+            } else if (BlockMaterialMapper.isFragile(state)) {
                 if (hugeFragile) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
                 } else {
@@ -1041,26 +1064,33 @@ final class ActiveBlastJob {
 
     private void applyTreeAction(TreeBlastPlanner.TreeAction action) {
         // Sample original wood log species BEFORE clearing standing trunk so felled logs match exact species
-        // and convert to their bark-stripped variant (STRIPPED_*_LOG / STRIPPED_*_STEM / STRIPPED_*_WOOD)!
+        // and convert to either smoldering CharredLog (inner fireball) or bark-stripped variant (mid zone)!
         List<BlockState> sampledFelledStates = null;
         if (!action.felledLogs().isEmpty()) {
             sampledFelledStates = new ArrayList<>(action.felledLogs().size());
             for (TreeBlastPlanner.FelledLogPlacement fell : action.felledLogs()) {
-                BlockPos srcPos = new BlockPos(fell.sourceLogPos().x(), fell.sourceLogPos().y(), fell.sourceLogPos().z());
-                BlockState srcState = level.hasChunk(srcPos.getX() >> 4, srcPos.getZ() >> 4)
-                        ? level.getBlockState(srcPos)
-                        : Blocks.OAK_LOG.defaultBlockState();
-                if (!"wood_log".equals(BlockMaterialMapper.classify(srcState).id())) {
-                    srcState = Blocks.OAK_LOG.defaultBlockState();
-                }
-                srcState = stripBarkIfAvailable(srcState);
                 Direction.Axis axis = fell.axis() == TreeBlastPlanner.FallAxis.X
                         ? Direction.Axis.X
                         : Direction.Axis.Z;
-                if (srcState.hasProperty(RotatedPillarBlock.AXIS)) {
-                    srcState = srcState.setValue(RotatedPillarBlock.AXIS, axis);
+                BlockState placedState;
+                if (fell.charred()) {
+                    placedState = OverpressureItems.CHARRED_LOG.defaultBlockState()
+                            .setValue(CharredLogBlock.SMOLDERING, true)
+                            .setValue(RotatedPillarBlock.AXIS, axis);
+                } else {
+                    BlockPos srcPos = new BlockPos(fell.sourceLogPos().x(), fell.sourceLogPos().y(), fell.sourceLogPos().z());
+                    BlockState srcState = level.hasChunk(srcPos.getX() >> 4, srcPos.getZ() >> 4)
+                            ? level.getBlockState(srcPos)
+                            : Blocks.OAK_LOG.defaultBlockState();
+                    if (!"wood_log".equals(BlockMaterialMapper.classify(srcState).id())) {
+                        srcState = Blocks.OAK_LOG.defaultBlockState();
+                    }
+                    placedState = stripBarkIfAvailable(srcState);
+                    if (placedState.hasProperty(RotatedPillarBlock.AXIS)) {
+                        placedState = placedState.setValue(RotatedPillarBlock.AXIS, axis);
+                    }
                 }
-                sampledFelledStates.add(srcState);
+                sampledFelledStates.add(placedState);
             }
         }
 
@@ -1074,6 +1104,35 @@ final class ActiveBlastJob {
             String matId = BlockMaterialMapper.classify(cur).id();
             if ("wood_log".equals(matId) || "leaves".equals(matId)) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+            }
+        }
+
+        // Char inner-fireball standing trunks and ground-zero stumps (no ash deposited — scoured by shockwave!).
+        // Verify ground support at the root so a stump never floats over a freshly excavated crater bowl.
+        if (!action.logsToChar().isEmpty()) {
+            BlockPos rootPos = new BlockPos(action.rootPos().x(), action.rootPos().y(), action.rootPos().z());
+            boolean rootGrounded = level.hasChunk(rootPos.getX() >> 4, rootPos.getZ() >> 4)
+                    && level.getBlockState(rootPos.below()).isSolid();
+            for (BlockCoord c : action.logsToChar()) {
+                BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
+                if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+                    continue;
+                }
+                BlockState cur = level.getBlockState(pos);
+                if (!"wood_log".equals(BlockMaterialMapper.classify(cur).id())) {
+                    continue;
+                }
+                if (!rootGrounded) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                    continue;
+                }
+                BlockState charred = OverpressureItems.CHARRED_LOG.defaultBlockState()
+                        .setValue(CharredLogBlock.SMOLDERING, true);
+                if (cur.hasProperty(RotatedPillarBlock.AXIS)) {
+                    charred = charred.setValue(RotatedPillarBlock.AXIS, cur.getValue(RotatedPillarBlock.AXIS));
+                }
+                level.setBlock(pos, charred, BULK_SET_FLAGS);
+                extinguishAdjacentFire(pos);
             }
         }
 
@@ -1113,6 +1172,7 @@ final class ActiveBlastJob {
                         || "tall_grass".equals(curId)
                         || "leaves".equals(curId)
                         || "snow".equals(curId)
+                        || "ash".equals(curId)
                         || "fallout_ash".equals(curId);
                 if (!replaceable) {
                     continue;

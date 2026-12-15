@@ -451,7 +451,7 @@ public final class WaterEvaporationPlanner {
             }
             VoxelMaterial mat = world.get(x, y, z);
             String id = mat.id();
-            if ("snow".equals(id) || "fallout_ash".equals(id) || mat.isAir()) {
+            if ("snow".equals(id) || "ash".equals(id) || "fallout_ash".equals(id) || mat.isAir()) {
                 continue; // Snow resting on top of a frozen lake doesn't hide the ice sheet underneath!
             }
             if ("ice".equals(id)) {

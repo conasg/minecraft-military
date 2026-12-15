@@ -4,6 +4,7 @@ import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.physics.BlastRadii;
 import com.conasg.overpressure.core.spec.BlastSpec;
+import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.core.world.VoxelMaterial;
 import com.conasg.overpressure.core.world.VoxelWorldView;
 
@@ -24,9 +25,15 @@ import java.util.Set;
  * {@code leaves} canopies) and assigns each whole tree one coherent physical fate driven by local
  * diffracted overpressure and distance-increasing spatial noise:
  * <ol>
- *   <li>{@link TreeFate#VAPORIZED}: entire tree disappears near ground zero.</li>
- *   <li>{@link TreeFate#FELLED}: leaves/branches stripped, short bark-stripped stump left standing, and
- *       bark-stripped trunk logs laid horizontally along the terrain pointing radially away from ground zero.</li>
+ *   <li>{@link TreeFate#VAPORIZED}: entire tree disappears inside the excavated crater bowl (or inner
+ *       core of non-thermal kinetic blasts).</li>
+ *   <li>{@link TreeFate#CHARRED_STUMP}: closest surviving thermal-fireball trees sheared down to a
+ *       jagged 1–2 block smoldering charred stump (no ash, scoured away by the shockwave).</li>
+ *   <li>{@link TreeFate#CHARRED_TRUNK}: inner thermal-fireball zone — leaves &amp; branches blown off
+ *       and surviving vertical trunk charred black ("charred twigs").</li>
+ *   <li>{@link TreeFate#FELLED}: leaves/branches stripped, short stump left standing, and trunk logs
+ *       laid horizontally along the terrain pointing radially away from ground zero (charred in the
+ *       inner fireball zone, bark-stripped further out).</li>
  *   <li>{@link TreeFate#STRIPPED_TRUNK}: leaves and side branches removed and bark stripped off the
  *       surviving bare vertical trunk(s).</li>
  *   <li>{@link TreeFate#DEFOLIATED}: canopy leaves blown off cleanly, trunk and branches intact.</li>
@@ -37,6 +44,8 @@ public final class TreeBlastPlanner {
 
     public enum TreeFate {
         VAPORIZED,
+        CHARRED_STUMP,
+        CHARRED_TRUNK,
         FELLED,
         STRIPPED_TRUNK,
         DEFOLIATED,
@@ -49,7 +58,7 @@ public final class TreeBlastPlanner {
     }
 
     /** A horizontal log block placed on terrain as part of a radially felled tree trunk. */
-    public record FelledLogPlacement(BlockCoord targetPos, BlockCoord sourceLogPos, FallAxis axis) {}
+    public record FelledLogPlacement(BlockCoord targetPos, BlockCoord sourceLogPos, FallAxis axis, boolean charred) {}
 
     /** Complete scheduled blast transformation for one natural tree. */
     public record TreeAction(
@@ -58,6 +67,7 @@ public final class TreeBlastPlanner {
             int delayTicks,
             List<BlockCoord> blocksToRemove,
             List<BlockCoord> logsToStrip,
+            List<BlockCoord> logsToChar,
             List<FelledLogPlacement> felledLogs) {}
 
     /** Result of whole-tree blast planning, including all claimed voxel coordinates to exempt from noisy chipping. */
@@ -171,7 +181,14 @@ public final class TreeBlastPlanner {
         List<TreeAction> actions = new ArrayList<>(trees.size());
         long seed = spec.seed() ^ 0x712E_B1A5L;
         double craterR = Math.max(2.0, radii.craterRadiusSoil());
+        boolean hasSurfaceCrater = spec.profile().craterCoupling() > 0.0
+                && !(spec.burstGeometry() instanceof BurstGeometry.Airburst);
+        double craterCutR = hasSurfaceCrater ? radii.craterRadiusSoil() : 0.0;
+        boolean hasThermalFireball = spec.profile().thermalFraction() > 0.01 && radii.fireballRadius() >= 2.0;
         double innerVapR = Math.max(craterR * 1.12, radii.fireballRadius() * 1.02);
+        double stumpOuterR = hasThermalFireball
+                ? Math.max(craterCutR * 1.32, innerVapR * 1.18)
+                : innerVapR;
         double outerTreeR = Math.min(
                 spec.maxEffectRadiusBlocks() * 0.94,
                 Math.max(innerVapR * 2.8, radii.fragileGlassRadius() * 1.02));
@@ -197,6 +214,7 @@ public final class TreeBlastPlanner {
             double lobeNoise = CraterRaytracer.spatialNoise(ux * 2.2, 0.35, uz * 2.2, seed ^ 0x3311L) - 0.5;
             double treeRand = CraterRaytracer.hash3(tree.rootPos.x(), tree.rootPos.y(), tree.rootPos.z(), seed ^ 0x9922L) - 0.5;
             double tipRoll = CraterRaytracer.hash3(tree.rootPos.x(), tree.rootPos.y() + 17, tree.rootPos.z(), seed ^ 0xF311L);
+            double stumpRoll = CraterRaytracer.hash3(tree.rootPos.x(), tree.rootPos.y() + 31, tree.rootPos.z(), seed ^ 0x57A1L);
             double noiseAmp = 0.08 + 0.32 * Math.min(1.0, rawFrac);
             double noiseShift = noiseAmp * (lobeNoise * 1.05 + treeRand * 0.85);
 
@@ -208,23 +226,38 @@ public final class TreeBlastPlanner {
                     : 0.0;
             double zoneFrac = ((horizDist - innerVapR) / bandSpan) + noiseShift + shieldShift;
 
-            boolean baseInCrater = craterDestroyed != null && craterDestroyed.contains(tree.rootPos);
+            boolean baseInCrater = (craterDestroyed != null && craterDestroyed.contains(tree.rootPos))
+                    || (craterCutR > 0.0 && horizDist <= craterCutR * (0.92 + 0.08 * lobeNoise));
             TreeFate fate;
             boolean eligibleToTip = false;
+            boolean charIfStandingOrFelled = false;
             double tipChance = 0.0;
-            if (baseInCrater || horizDist <= innerVapR * (0.98 + 0.14 * lobeNoise)) {
+            if (baseInCrater) {
                 fate = TreeFate.VAPORIZED;
+            } else if (horizDist <= stumpOuterR * (0.98 + 0.14 * lobeNoise)) {
+                fate = hasThermalFireball ? TreeFate.CHARRED_STUMP : TreeFate.VAPORIZED;
             } else if (localP < 8.0 || zoneFrac > 1.0) {
                 fate = TreeFate.INTACT;
             } else if (zoneFrac <= 0.35 && localP >= 38.0) {
+                // Inner blowdown & fireball zone: tips radially on flat ground, otherwise charred/stripped snag
+                charIfStandingOrFelled = hasThermalFireball;
                 fate = TreeFate.FELLED;
                 eligibleToTip = true;
-                tipChance = 1.0; // Inner blowdown zone: always attempt to tip if flat ground is available
-            } else if (zoneFrac <= 0.68 && localP >= 18.0) {
+                tipChance = 1.0;
+            } else if (hasThermalFireball && zoneFrac <= 0.42 && localP >= 24.0) {
+                // Fireball thermal edge: bare standing charred trunks ("charred twigs") with tapering tip chance
+                charIfStandingOrFelled = true;
+                fate = TreeFate.CHARRED_TRUNK;
+                double innerProgress = Math.max(0.0, Math.min(1.0, (zoneFrac - 0.35) / 0.07));
+                tipChance = 0.42 * (1.0 - 0.40 * innerProgress);
+                eligibleToTip = tipRoll < tipChance;
+            } else if (zoneFrac <= 0.72 && localP >= 18.0) {
+                // Mid blast wind: bark-stripped trunks with tapering chance to tip over on flat ground
                 fate = TreeFate.STRIPPED_TRUNK;
-                // Mid-range stripped trunks also have a tapering chance (up to ~42%) to tip over if flat ground is clear
-                double midProgress = Math.max(0.0, Math.min(1.0, (zoneFrac - 0.35) / 0.33));
-                tipChance = 0.42 * (1.0 - 0.65 * midProgress);
+                double midStart = hasThermalFireball ? 0.42 : 0.35;
+                double midSpan = Math.max(0.10, 0.72 - midStart);
+                double midProgress = Math.max(0.0, Math.min(1.0, (zoneFrac - midStart) / midSpan));
+                tipChance = (hasThermalFireball ? 0.28 : 0.42) * (1.0 - 0.65 * midProgress);
                 eligibleToTip = tipRoll < tipChance;
             } else {
                 fate = TreeFate.DEFOLIATED;
@@ -237,12 +270,14 @@ public final class TreeBlastPlanner {
             int delayTicks = BlastPhysics.shockwaveArrivalTicks(spec, dist3D);
             List<BlockCoord> toRemove = new ArrayList<>();
             List<BlockCoord> logsToStrip = new ArrayList<>();
+            List<BlockCoord> logsToChar = new ArrayList<>();
             List<FelledLogPlacement> felled = List.of();
 
             if (eligibleToTip) {
                 int stumpHeight = 1;
                 List<FelledLogPlacement> candidateFell = planFelledTrunkOnFlatGround(
-                        world, tree, stumpHeight, ux, uz, craterDestroyed, claimed, occupiedLanding);
+                        world, tree, stumpHeight, ux, uz, charIfStandingOrFelled,
+                        craterDestroyed, claimed, occupiedLanding);
                 if (!candidateFell.isEmpty()) {
                     fate = TreeFate.FELLED;
                     felled = candidateFell;
@@ -254,15 +289,19 @@ public final class TreeBlastPlanner {
                     for (BlockCoord log : tree.logs) {
                         boolean isStump = log.y() <= stumpTopY && tree.trunkColumns.contains(packCol(log.x(), log.z()));
                         if (isStump) {
-                            logsToStrip.add(log);
+                            if (charIfStandingOrFelled) {
+                                logsToChar.add(log);
+                            } else {
+                                logsToStrip.add(log);
+                            }
                         } else {
                             toRemove.add(log);
                         }
                     }
                 } else {
                     // Not enough flat, clear ground to tip onto (steep slope, cliff, water, or blocked):
-                    // gracefully keep as a bare standing stripped trunk instead of a stump with no log!
-                    fate = TreeFate.STRIPPED_TRUNK;
+                    // gracefully keep as a bare standing charred or stripped trunk instead of a stump with no log!
+                    fate = charIfStandingOrFelled ? TreeFate.CHARRED_TRUNK : TreeFate.STRIPPED_TRUNK;
                 }
             }
 
@@ -271,6 +310,30 @@ public final class TreeBlastPlanner {
                     case VAPORIZED -> {
                         toRemove.addAll(tree.leaves);
                         toRemove.addAll(tree.logs);
+                    }
+                    case CHARRED_STUMP -> {
+                        toRemove.addAll(tree.leaves);
+                        int stumpHeight = stumpRoll < 0.45 ? 2 : 1;
+                        int stumpTopY = tree.minY + stumpHeight - 1;
+                        for (BlockCoord log : tree.logs) {
+                            boolean isStump = log.y() <= stumpTopY
+                                    && tree.trunkColumns.contains(packCol(log.x(), log.z()));
+                            if (isStump) {
+                                logsToChar.add(log);
+                            } else {
+                                toRemove.add(log);
+                            }
+                        }
+                    }
+                    case CHARRED_TRUNK -> {
+                        toRemove.addAll(tree.leaves);
+                        for (BlockCoord log : tree.logs) {
+                            if (tree.trunkColumns.contains(packCol(log.x(), log.z()))) {
+                                logsToChar.add(log);
+                            } else {
+                                toRemove.add(log);
+                            }
+                        }
                     }
                     case DEFOLIATED -> {
                         toRemove.addAll(tree.leaves);
@@ -289,8 +352,8 @@ public final class TreeBlastPlanner {
                 }
             }
 
-            if (!toRemove.isEmpty() || !logsToStrip.isEmpty() || !felled.isEmpty()) {
-                actions.add(new TreeAction(tree.rootPos, fate, delayTicks, toRemove, logsToStrip, felled));
+            if (!toRemove.isEmpty() || !logsToStrip.isEmpty() || !logsToChar.isEmpty() || !felled.isEmpty()) {
+                actions.add(new TreeAction(tree.rootPos, fate, delayTicks, toRemove, logsToStrip, logsToChar, felled));
             }
         }
 
@@ -312,6 +375,7 @@ public final class TreeBlastPlanner {
             int stumpHeight,
             double ux,
             double uz,
+            boolean charred,
             Set<BlockCoord> craterDestroyed,
             Set<BlockCoord> treeOwned,
             Set<BlockCoord> occupiedLanding) {
@@ -373,7 +437,7 @@ public final class TreeBlastPlanner {
                 if (occupiedLanding.contains(target) || !placedSet.add(target)) {
                     break;
                 }
-                colPlacements.add(new FelledLogPlacement(target, tree.sampleTrunkLog, axis));
+                colPlacements.add(new FelledLogPlacement(target, tree.sampleTrunkLog, axis, charred));
                 minRestY = nextMin;
                 maxRestY = nextMax;
                 prevY = restY;
@@ -476,6 +540,7 @@ public final class TreeBlastPlanner {
         return "tall_grass".equals(mat.id())
                 || "leaves".equals(mat.id())
                 || "snow".equals(mat.id())
+                || "ash".equals(mat.id())
                 || "fallout_ash".equals(mat.id());
     }
 

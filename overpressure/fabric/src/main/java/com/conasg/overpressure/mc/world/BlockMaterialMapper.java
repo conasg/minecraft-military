@@ -174,6 +174,9 @@ public final class BlockMaterialMapper {
         if (state.is(BlockTags.WOODEN_FENCES)) {
             return VoxelMaterial.FENCE;
         }
+        if (block == OverpressureItems.CHARRED_LOG) {
+            return VoxelMaterial.CHARRED_LOG;
+        }
         if (state.is(BlockTags.LOGS)) {
             return VoxelMaterial.WOOD_LOG;
         }
@@ -202,7 +205,10 @@ public final class BlockMaterialMapper {
             return METAL_FORTIFIED;
         }
 
-        // Loose soils / sands / snow / fallout ash
+        // Loose soils / sands / snow / ash / fallout ash
+        if (block == OverpressureItems.ASH) {
+            return VoxelMaterial.ASH;
+        }
         if (block == OverpressureItems.FALLOUT_ASH) {
             return VoxelMaterial.FALLOUT_ASH;
         }
