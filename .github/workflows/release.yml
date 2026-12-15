@@ -1,0 +1,215 @@
+name: Release & Prism Auto-Updater
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (e.g. 0.1.0-alpha.1)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark GitHub Release as a pre-release'
+        required: false
+        default: true
+        type: boolean
+      publish_pages:
+        description: 'Update the Prism Launcher Packwiz auto-updater on GitHub Pages'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build, Publish Release & Generate Packwiz Manifest
+    runs-on: ubuntu-latest
+    outputs:
+      publish_pages: ${{ steps.meta.outputs.publish_pages }}
+      tag: ${{ steps.meta.outputs.tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RAW_VERSION="${{ inputs.version }}"
+            MOD_VERSION="${RAW_VERSION#v}"
+            TAG="v${MOD_VERSION}"
+            IS_PRERELEASE="${{ inputs.prerelease }}"
+            PUBLISH_PAGES="${{ inputs.publish_pages }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            MOD_VERSION="${TAG#v}"
+            if [[ "${MOD_VERSION}" == *-* ]]; then
+              IS_PRERELEASE="true"
+            else
+              IS_PRERELEASE="false"
+            fi
+            PUBLISH_PAGES="true"
+          fi
+
+          if [[ ! "${MOD_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid SemVer version '${MOD_VERSION}'. Expected e.g. 0.1.0-alpha.1 or 0.1.0"
+            exit 1
+          fi
+
+          MC_VERSION="$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2)"
+          FABRIC_LOADER="$(grep -E '^fabric_loader_version=' gradle.properties | cut -d= -f2)"
+          FABRIC_API="$(grep -E '^fabric_api_version=' gradle.properties | cut -d= -f2)"
+          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+
+          {
+            echo "tag=${TAG}"
+            echo "mod_version=${MOD_VERSION}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "publish_pages=${PUBLISH_PAGES}"
+            echo "mc_version=${MC_VERSION}"
+            echo "fabric_loader=${FABRIC_LOADER}"
+            echo "fabric_api=${FABRIC_API}"
+            echo "pages_url=${PAGES_URL}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Releasing ${TAG} (mod_version=${MOD_VERSION}, mc=${MC_VERSION}, prerelease=${IS_PRERELEASE}, pages=${PUBLISH_PAGES})"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run pure-Java core unit tests
+        run: >
+          ./gradlew
+          :acoustics:core:test
+          :overpressure:core:test
+          :modern-engineering:core:test
+          :modern-warfare:core:test
+
+      - name: Build Fabric mods & run headless GameTests
+        run: >
+          ./gradlew
+          -Pmod_version="${{ steps.meta.outputs.mod_version }}"
+          :acoustics:fabric:build
+          :overpressure:fabric:build
+          :modern-engineering:fabric:build
+          :modern-warfare:fabric:build
+
+      - name: Stage release JARs & checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ steps.meta.outputs.mod_version }}"
+          MC="${{ steps.meta.outputs.mc_version }}"
+          mkdir -p dist
+
+          cp "acoustics/fabric/build/libs/acoustics-${VER}+${MC}.jar" "dist/acoustics-${VER}-mc${MC}.jar"
+          cp "overpressure/fabric/build/libs/overpressure-${VER}+${MC}.jar" "dist/overpressure-${VER}-mc${MC}.jar"
+          cp "modern-engineering/fabric/build/libs/modern_engineering-${VER}+${MC}.jar" "dist/modern_engineering-${VER}-mc${MC}.jar"
+          cp "modern-warfare/fabric/build/libs/modern_warfare-${VER}+${MC}.jar" "dist/modern_warfare-${VER}-mc${MC}.jar"
+
+          (cd dist && sha256sum *.jar > SHA256SUMS.txt)
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          VER="${{ steps.meta.outputs.mod_version }}"
+          MC="${{ steps.meta.outputs.mc_version }}"
+          LOADER="${{ steps.meta.outputs.fabric_loader }}"
+          FAPI="${{ steps.meta.outputs.fabric_api }}"
+          PAGES_URL="${{ steps.meta.outputs.pages_url }}"
+
+          NOTES_HEADER=$(cat <<EOF
+          **Minecraft:** \`${MC}\` · **Fabric Loader:** \`${LOADER}+\` · **Fabric API:** \`${FAPI}+\` · **Java:** \`25\`
+
+          ### Prism Launcher Auto-Update
+          If your Prism instance is already configured with \`packwiz-installer-bootstrap.jar\`, just click **Launch** to receive this build automatically.
+          First-time setup instructions: ${PAGES_URL}
+
+          ---
+          EOF
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; updating assets."
+            gh release upload "$TAG" dist/*.jar dist/SHA256SUMS.txt --clobber
+          else
+            CREATE_ARGS=(
+              "$TAG"
+              dist/*.jar
+              dist/SHA256SUMS.txt
+              --target "${{ github.sha }}"
+              --title "Minecraft Military ${TAG}"
+              --notes "$NOTES_HEADER"
+              --generate-notes
+            )
+            if [[ "${{ steps.meta.outputs.is_prerelease }}" == "true" ]]; then
+              CREATE_ARGS+=(--prerelease)
+            fi
+            gh release create "${CREATE_ARGS[@]}"
+          fi
+
+          gh release view "$TAG" --json assets > release-assets.json
+
+      - name: Generate Packwiz 1.1.0 manifest for GitHub Pages
+        if: steps.meta.outputs.publish_pages == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/generate_packwiz.py \
+            --jars-dir dist \
+            --out-dir pages-site \
+            --version "${{ steps.meta.outputs.mod_version }}" \
+            --tag "${{ steps.meta.outputs.tag }}" \
+            --minecraft-version "${{ steps.meta.outputs.mc_version }}" \
+            --fabric-loader "${{ steps.meta.outputs.fabric_loader }}" \
+            --fabric-api "${{ steps.meta.outputs.fabric_api }}" \
+            --repo "${{ github.repository }}" \
+            --pages-url "${{ steps.meta.outputs.pages_url }}" \
+            --assets-json release-assets.json
+
+      - name: Upload GitHub Pages artifact
+        if: steps.meta.outputs.publish_pages == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-site
+
+  deploy-pages:
+    name: Deploy Prism Packwiz Manifest (GitHub Pages)
+    needs: build-and-release
+    if: needs.build-and-release.outputs.publish_pages == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -28,6 +28,19 @@ Each module keeps all hard simulation logic in a pure-Java **`:core`** library w
 - [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered) — pairs cleanly with `:acoustics` for near-field raytraced reverb and wall/canyon occlusion.
 - [Sodium](https://modrinth.com/mod/sodium) + [Iris Shaders](https://modrinth.com/mod/iris) (e.g. [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined)) — `:overpressure`'s volumetric fireballs/mushroom clouds and `:modern-warfare`'s hypersonic reentry trails are built to composite cleanly in Iris shader pipelines.
 
+## Installing & Auto-Updating (Prism Launcher)
+
+Pre-alpha builds are published on [GitHub Releases](https://github.com/conasg/minecraft-military/releases) and exposed as a Packwiz manifest on GitHub Pages so Prism Launcher instances automatically pull new builds on launch (without touching your other mods or shaders).
+
+1. Create a **Minecraft 26.3 / Fabric 0.20.1+** instance in Prism Launcher (Java 25) and install **Fabric API**.
+2. Place [`packwiz-installer-bootstrap.jar`](https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest) in the instance's `.minecraft` folder.
+3. Under **Edit Instance → Settings → Custom commands**, set **Pre-launch command** to:
+   ```bash
+   "$INST_JAVA" -jar packwiz-installer-bootstrap.jar https://conasg.github.io/minecraft-military/pack.toml
+   ```
+
+See [docs/RELEASING.md](docs/RELEASING.md) for full release workflow instructions, sharing a pre-configured Prism `.zip`, and dedicated server auto-updating.
+
 ## Building & Testing
 
 Requires **JDK 25** (Gradle will auto-provision a toolchain if needed).

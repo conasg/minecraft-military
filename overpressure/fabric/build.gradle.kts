@@ -4,9 +4,13 @@ plugins {
 }
 
 val modId = "overpressure"
+val modVersion = providers.gradleProperty("mod_version").get()
+val minecraftVersion = providers.gradleProperty("minecraft_version").get()
+val fabricLoaderVersion = providers.gradleProperty("fabric_loader_version").get()
+val fabricApiVersion = providers.gradleProperty("fabric_api_version").get()
 
 group = "com.conasg.overpressure"
-version = "0.1.0+26.3"
+version = "$modVersion+$minecraftVersion"
 
 base {
     archivesName = modId
@@ -61,9 +65,9 @@ loom {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:26.3")
-    implementation("net.fabricmc:fabric-loader:0.20.1")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.166.2+26.3")
+    minecraft("com.mojang:minecraft:$minecraftVersion")
+    implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
+    implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
 
     // Acoustics: long-range speed-of-sound propagation, OpenAL Soft EFX, SPR-hybrid & directional slap-back echoes.
     implementation(project(":acoustics:fabric"))

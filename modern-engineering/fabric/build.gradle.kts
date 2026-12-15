@@ -4,9 +4,13 @@ plugins {
 }
 
 val modId = "modern_engineering"
+val modVersion = providers.gradleProperty("mod_version").get()
+val minecraftVersion = providers.gradleProperty("minecraft_version").get()
+val fabricLoaderVersion = providers.gradleProperty("fabric_loader_version").get()
+val fabricApiVersion = providers.gradleProperty("fabric_api_version").get()
 
 group = "com.conasg.modernengineering"
-version = "0.1.0+26.3"
+version = "$modVersion+$minecraftVersion"
 
 base {
     archivesName = modId
@@ -62,9 +66,9 @@ loom {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:26.3")
-    implementation("net.fabricmc:fabric-loader:0.20.1")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.166.2+26.3")
+    minecraft("com.mojang:minecraft:$minecraftVersion")
+    implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
+    implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
 
     // Team Reborn Energy API (native interop with Ordnance & Create: Crafts & Additions, JiJ'd standalone)
     implementation("teamreborn:energy:5.0.0")

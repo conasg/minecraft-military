@@ -30,8 +30,8 @@
     "minecraft": "26.3",
     "java": ">=25",
     "fabric-api": ">=0.166.2",
-    "acoustics": ">=0.1.0",
-    "overpressure": ">=0.1.0",
-    "modern_engineering": ">=0.1.0"
+    "acoustics": ">=0.1.0-",
+    "overpressure": ">=0.1.0-",
+    "modern_engineering": ">=0.1.0-"
   }
 }
