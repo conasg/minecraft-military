@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.map;
 
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
+import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
 import com.conasg.modernwarfare.core.map.ChunkTile;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
@@ -158,22 +159,8 @@ public class TacticalTabletScreen extends Screen {
         canvas.flushToImage();
         texture.upload();
 
-        // Ruggedized military EUD tablet outer housing
-        int bx = dispX - BEZEL;
-        int by = dispY - BEZEL;
-        int bw = dispW + BEZEL * 2;
-        int bh = dispH + BEZEL * 2;
-        g.fill(bx, by, bx + bw, by + bh, 0xFF1A221E);
-        // Corner bumper pads
-        g.fill(bx - 2, by - 2, bx + 16, by + 16, 0xFF0E1411);
-        g.fill(bx + bw - 14, by - 2, bx + bw + 2, by + 16, 0xFF0E1411);
-        g.fill(bx - 2, by + bh - 14, bx + 16, by + bh + 2, 0xFF0E1411);
-        g.fill(bx + bw - 14, by + bh - 14, bx + bw + 2, by + bh + 2, 0xFF0E1411);
-        // Outer metallic bevel
-        g.fill(bx, by, bx + bw, by + 1, 0xFF3E5246);
-        g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xFF0A0F0C);
-        g.fill(bx, by, bx + 1, by + bh, 0xFF3E5246);
-        g.fill(bx + bw - 1, by, bx + bw, by + bh, 0xFF0A0F0C);
+        // Canonical armored olive-drab Tablet bezel shared from Modern Engineering
+        CrtGuiPrimitives.drawTabletFrame(g, dispX, dispY, dispW, dispH);
 
         g.blit(RenderPipelines.GUI_TEXTURED, textureId,
                 dispX, dispY, 0f, 0f, dispW, dispH, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H);
@@ -202,20 +189,13 @@ public class TacticalTabletScreen extends Screen {
 
         int sig = ov != null ? ov.selfSignalPercent() : 0;
         boolean jam = ov != null && ov.selfJamDominated();
-        int buf = ov != null ? ov.selfBufferedTiles() : 0;
-        String sigLabel = jam ? ("JAMMED " + sig + "%")
-                : sig >= 8 ? ("SIG " + sig + "%")
-                : "OFFLINE CACHED";
-        int sigCol = jam ? RED : sig >= 45 ? GREEN : sig >= 8 ? AMBER : RED;
-        c.drawText(164, 5, sigLabel, sigCol, 1);
 
-        if (buf > 0) {
-            c.drawText(262, 5, "BUF:" + buf, AMBER, 1);
-        }
-
-        // Active radio channel readout (populated cleanly by Phase 5 RadioClientState)
+        // Active radio channel + classic mobile signal bars (or red offline icon)
+        int sigRightX = CANVAS_W - 84;
+        com.conasg.modernengineering.core.ui.TacticalChrome.drawSignalIcon(c, sigRightX, 13, 10, 5, sig, jam);
+        int sigW = com.conasg.modernengineering.core.ui.TacticalChrome.signalIconWidth(5);
         String chLabel = RadioChannelBridge.activeChannelLabel();
-        c.drawText(312, 5, chLabel, CYAN, 1);
+        c.drawRightText(sigRightX - sigW - 8, 5, chLabel, CYAN, 1);
 
         c.button(BTN_TEAM, CANVAS_W - 76, 3, 36, 12, "TEAM", CYAN, false, isHov(BTN_TEAM), 1);
         c.button(BTN_CLOSE, CANVAS_W - 36, 3, 32, 12, "EXIT", RED, false, isHov(BTN_CLOSE), 1);

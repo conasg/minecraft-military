@@ -10,8 +10,17 @@ package com.conasg.modernwarfare.core.ui;
  */
 public final class WorkspaceLayoutState {
 
-    public static final int RADIO_PREFERRED_W = 166;
-    public static final int RADIO_PREFERRED_H = 266;
+    public static final int RADIO_CANVAS_W = TacticalRadioView.CANVAS_W;
+    public static final int RADIO_CANVAS_H = TacticalRadioView.CANVAS_H;
+    public static final int TABLET_CANVAS_W = 485;
+    public static final int TABLET_CANVAS_H = 337;
+
+    public static final double RADIO_ASPECT = (double) RADIO_CANVAS_W / RADIO_CANVAS_H;
+    public static final double TABLET_ASPECT = (double) TABLET_CANVAS_W / TABLET_CANVAS_H;
+
+    public static final int RADIO_PREFERRED_W = RADIO_CANVAS_W;
+    public static final int RADIO_PREFERRED_H = RADIO_CANVAS_H;
+    public static final int MAX_SPLIT_H = 340;
     public static final int EDGE_TAB_W = 18;
     public static final int EDGE_TAB_H = 74;
     public static final int PANE_GAP = 10;
@@ -107,20 +116,23 @@ public final class WorkspaceLayoutState {
         int availH = Math.max(160, screenH - MARGIN_Y * 2);
 
         if (mode == WorkspaceLayoutMode.SPLIT) {
-            int radioW = Math.min(RADIO_PREFERRED_W, Math.max(132, (int) Math.round(screenW * 0.30)));
-            int radioH = Math.min(RADIO_PREFERRED_H, availH);
-            int maxTotalW = Math.max(280, screenW - MARGIN_X * 2);
-            int tabletW = Math.max(180, Math.min(520, maxTotalW - radioW - PANE_GAP));
-            int tabletH = Math.min(340, availH);
+            // Exact equal-height side-by-side solve:
+            //   W_total(H) = H * (RADIO_ASPECT + TABLET_ASPECT) + PANE_GAP
+            //   H = min(availH, (availW - PANE_GAP) / (RADIO_ASPECT + TABLET_ASPECT), MAX_SPLIT_H)
+            // Scaling both devices to the exact same shared height H aligns their top and bottom
+            // bezels flush while giving the wider Tablet maximum screen real estate.
+            int availW = Math.max(240, screenW - MARGIN_X * 2);
+            double hByWidth = (availW - PANE_GAP) / (RADIO_ASPECT + TABLET_ASPECT);
+            int sharedH = Math.max(120, (int) Math.floor(Math.min(Math.min(availH, MAX_SPLIT_H), hByWidth)));
+            int radioW = Math.max(76, (int) Math.round(sharedH * RADIO_ASPECT));
+            int tabletW = Math.max(160, (int) Math.round(sharedH * TABLET_ASPECT));
 
             int totalW = radioW + PANE_GAP + tabletW;
             int startX = Math.max(MARGIN_X, (screenW - totalW) / 2);
+            int sharedY = Math.max(MARGIN_Y, (screenH - sharedH) / 2);
 
-            int radioY = (screenH - radioH) / 2;
-            int tabletY = (screenH - tabletH) / 2;
-
-            Rect radioRect = new Rect(startX, radioY, radioW, radioH);
-            Rect tabletRect = new Rect(startX + radioW + PANE_GAP, tabletY, tabletW, tabletH);
+            Rect radioRect = new Rect(startX, sharedY, radioW, sharedH);
+            Rect tabletRect = new Rect(startX + radioW + PANE_GAP, sharedY, tabletW, sharedH);
             return new ComputedLayout(mode, dual, radioRect, tabletRect, empty, empty);
         }
 

@@ -136,25 +136,11 @@ public final class CoalGeneratorScreen extends AbstractContainerScreen<CoalGener
         @Override
         protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             boolean enabled = menu.isEnabled();
-            boolean hovered = isHoveredOrFocused();
-            int bx = getX();
-            int by = getY();
-            int bw = getWidth();
-            int bh = getHeight();
-
-            int bg = enabled
-                    ? (hovered ? 0xFF1A4E2F : 0xFF10321E)
-                    : (hovered ? 0xFF4A2515 : 0xFF2C150C);
-            int border = hovered ? CrtGuiPrimitives.WHITE : (enabled ? CrtGuiPrimitives.GREEN : CrtGuiPrimitives.AMBER);
-            int fg = enabled ? CrtGuiPrimitives.GREEN : CrtGuiPrimitives.AMBER;
-
-            g.fill(bx, by, bx + bw, by + bh, bg);
-            // Small status LED bar on left edge of toggle switch
-            g.fill(bx + 3, by + 4, bx + 6, by + bh - 4, fg);
-            CrtGuiPrimitives.drawBorder(g, bx, by, bw, bh, border);
-
-            String label = enabled ? "ON" : "OFF";
-            g.text(font, label, bx + 8 + (bw - 9 - font.width(label)) / 2, by + 5, fg, false);
+            com.conasg.modernengineering.core.ui.TacticalTheme.KeyStyle style = enabled
+                    ? com.conasg.modernengineering.core.ui.TacticalTheme.KeyStyle.GREEN_LIT
+                    : com.conasg.modernengineering.core.ui.TacticalTheme.KeyStyle.AMBER_LIT;
+            CrtGuiPrimitives.drawHardwareButton(g, font, getX(), getY(), getWidth(), getHeight(),
+                    enabled ? "ON" : "OFF", mouseX, mouseY, style, 0);
         }
 
         @Override

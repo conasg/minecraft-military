@@ -75,7 +75,7 @@ public class TeamScreen extends Screen {
         int t = top();
         boolean blink = ((System.currentTimeMillis() / 450L) & 1L) == 0L;
 
-        CrtGuiPrimitives.drawFrame(g, l, t, W, H);
+        CrtGuiPrimitives.drawTabletFrame(g, l, t, W, H);
         CrtGuiPrimitives.drawHeader(g, font, l, t, W, "TASK FORCE // TEAM COMMAND", mouseX, mouseY);
         addClick(l + W - 46, t + 4, 40, 15, this::onClose);
 

@@ -49,19 +49,28 @@ class WorkspaceLayoutStateTest {
     }
 
     @Test
-    void splitLayoutPlacesRadioOnLeftAndTabletOnRightWithoutOverlap() {
+    void splitLayoutPlacesRadioOnLeftAndTabletOnRightAtExactEqualHeightWithoutOverlap() {
         WorkspaceLayoutState state = new WorkspaceLayoutState(WorkspaceLayoutMode.SPLIT);
-        var layout = state.computeLayout(640, 360, true, true, null);
+        int[][] viewports = {{480, 270}, {640, 360}, {960, 540}, {1280, 720}};
+        for (int[] vp : viewports) {
+            int sw = vp[0], sh = vp[1];
+            var layout = state.computeLayout(sw, sh, true, true, null);
 
-        assertEquals(WorkspaceLayoutMode.SPLIT, layout.effectiveMode());
-        assertTrue(layout.dualCapable());
-        assertFalse(layout.radioPane().isEmpty());
-        assertFalse(layout.tabletPane().isEmpty());
-        assertTrue(layout.radioPane().x() + layout.radioPane().w() < layout.tabletPane().x(),
-                "Radio pane must be strictly left of Tablet pane");
-        assertTrue(layout.tabletPane().x() + layout.tabletPane().w() <= 640);
-        assertTrue(layout.leftEdgeTab().isEmpty());
-        assertTrue(layout.rightEdgeTab().isEmpty());
+            assertEquals(WorkspaceLayoutMode.SPLIT, layout.effectiveMode());
+            assertTrue(layout.dualCapable());
+            assertFalse(layout.radioPane().isEmpty());
+            assertFalse(layout.tabletPane().isEmpty());
+            assertEquals(layout.radioPane().h(), layout.tabletPane().h(),
+                    "Radio and Tablet must share exact equal height in SPLIT at " + sw + "x" + sh);
+            assertEquals(layout.radioPane().y(), layout.tabletPane().y(),
+                    "Radio and Tablet top/bottom edges must align flush in SPLIT at " + sw + "x" + sh);
+            assertTrue(layout.radioPane().x() + layout.radioPane().w() < layout.tabletPane().x(),
+                    "Radio pane must be strictly left of Tablet pane at " + sw + "x" + sh);
+            assertTrue(layout.tabletPane().x() + layout.tabletPane().w() <= sw,
+                    "Tablet must stay inside screen bounds at " + sw + "x" + sh);
+            assertTrue(layout.leftEdgeTab().isEmpty());
+            assertTrue(layout.rightEdgeTab().isEmpty());
+        }
     }
 
     @Test

@@ -141,7 +141,7 @@ public final class TacticalWorkspaceScreen extends Screen {
         // 1. Render Radio Pane (left in SPLIT, centered in RADIO_ONLY)
         var rRect = currentLayout.radioPane();
         if (!rRect.isEmpty()) {
-            String radioMinLabel = dual ? "<<" : null;
+            String radioMinLabel = dual ? "-" : null;
             radioPane.render(g, font,
                     rRect.x(), rRect.y(), rRect.w(), rRect.h(),
                     mouseX, mouseY, partialTick,
@@ -154,7 +154,7 @@ public final class TacticalWorkspaceScreen extends Screen {
         // 2. Render Tablet Pane (right in SPLIT, maximised in TABLET_ONLY)
         var tRect = currentLayout.tabletPane();
         if (!tRect.isEmpty()) {
-            String tabletMinLabel = dual ? ">>" : null;
+            String tabletMinLabel = dual ? "-" : null;
             tabletPane.render(g, font,
                     tRect.x(), tRect.y(), tRect.w(), tRect.h(),
                     mouseX, mouseY, partialTick,
@@ -198,23 +198,34 @@ public final class TacticalWorkspaceScreen extends Screen {
     private void drawEdgeTab(GuiGraphicsExtractor g, WorkspaceLayoutState.Rect rect,
                              boolean leftSide, String label, boolean alert, int mouseX, int mouseY) {
         boolean hov = rect.contains(mouseX, mouseY);
-        int bg = hov ? 0xEE1A3026 : 0xDD111C16;
-        int border = hov ? CrtGuiPrimitives.WHITE : alert ? CrtGuiPrimitives.CYAN : CrtGuiPrimitives.BORDER;
-        g.fill(rect.x(), rect.y(), rect.x() + rect.w(), rect.y() + rect.h(), bg);
-        CrtGuiPrimitives.drawBorder(g, rect.x(), rect.y(), rect.w(), rect.h(), border);
+        int x = rect.x(), y = rect.y(), w = rect.w(), h = rect.h();
+        // Rugged olive-drab bevelled hardware pull-tab matching the radio/tablet bezels
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF121614);
+        g.fill(x, y, x + w, y + h, hov ? 0xFF5F6C51 : 0xFF4B5640);
+        g.fill(x, y, x + w, y + 1, 0xFF7B8868);
+        g.fill(x, y + h - 1, x + w, y + h, 0xFF282E22);
+        if (leftSide) {
+            g.fill(x + w - 1, y, x + w, y + h, 0xFF282E22);
+        } else {
+            g.fill(x, y, x + 1, y + h, 0xFF7B8868);
+        }
+        // Dark recessed inset label well
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, hov ? 0xFF152922 : 0xFF0C1713);
+        CrtGuiPrimitives.drawBorder(g, x + 2, y + 2, w - 4, h - 4,
+                hov ? CrtGuiPrimitives.WHITE : alert ? CrtGuiPrimitives.CYAN : 0xFF22503D);
 
         // Arrow indicator at top
         String arrow = leftSide ? ">" : "<";
         int aw = font.width(arrow);
-        g.text(font, arrow, rect.x() + (rect.w() - aw) / 2, rect.y() + 5,
+        g.text(font, arrow, x + (w - aw) / 2, y + 5,
                 hov ? CrtGuiPrimitives.WHITE : CrtGuiPrimitives.CYAN, false);
 
         // Vertical stacked label characters
-        int sy = rect.y() + 18;
+        int sy = y + 18;
         for (int i = 0; i < label.length(); i++) {
             String ch = label.substring(i, i + 1);
             int cw = font.width(ch);
-            g.text(font, ch, rect.x() + (rect.w() - cw) / 2, sy + i * 9,
+            g.text(font, ch, x + (w - cw) / 2, sy + i * 9,
                     hov ? CrtGuiPrimitives.WHITE : CrtGuiPrimitives.GREEN, false);
         }
 
@@ -222,8 +233,8 @@ public final class TacticalWorkspaceScreen extends Screen {
         if (alert) {
             boolean pulse = ((System.currentTimeMillis() / 360L) & 1L) == 0L;
             if (pulse) {
-                g.fill(rect.x() + rect.w() / 2 - 2, rect.y() + rect.h() - 9,
-                        rect.x() + rect.w() / 2 + 2, rect.y() + rect.h() - 5, CrtGuiPrimitives.CYAN);
+                g.fill(x + w / 2 - 2, y + h - 9,
+                        x + w / 2 + 2, y + h - 5, CrtGuiPrimitives.CYAN);
             }
         }
     }

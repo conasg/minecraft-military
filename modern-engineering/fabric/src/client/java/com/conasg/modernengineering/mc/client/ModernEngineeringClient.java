@@ -81,6 +81,7 @@ public final class ModernEngineeringClient implements ClientModInitializer {
                     ClientCableStore.clear();
                     CableWorldRenderer.clearPreview();
                     EngineeringMonitorApps.CACHE.clearAll();
+                    com.conasg.modernengineering.mc.client.display.TacticalChromeCache.clearAll();
                     CoalGeneratorBlockRenderer.clearAll();
                     IndustrialMachineRenderer.clearAll();
                 }));

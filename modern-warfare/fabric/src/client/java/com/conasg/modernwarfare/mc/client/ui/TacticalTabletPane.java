@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.ui;
 
+import com.conasg.modernengineering.core.ui.TacticalChrome;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
 import com.conasg.modernwarfare.core.team.TeamRecord;
@@ -32,15 +33,16 @@ import java.util.List;
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /**
- * Reusable ruggedized military EUD Tablet pane built on a shared {@link CrtCanvas} with a
- * modular multi-level {@link TabletApp} switcher bar ({@code MAP}, {@code TEAM}, {@code NET},
- * {@code CFG}, and future apps). Embeddable inside {@link TacticalWorkspaceScreen} or standalone.
+ * Reusable ruggedized military EUD Tablet pane built on {@link CrtCanvas} + {@link TacticalChrome}:
+ * renders the olive-drab chamfered bezel, gunmetal corner bumpers with screws, side rubber grip
+ * pads, embedded top-right hardware buttons, classic mobile signal bars / red offline icon, and
+ * modular multi-level {@link TabletApp} switcher ({@code MAP}, {@code TEAM}, {@code NET}, {@code CFG}).
  */
 public final class TacticalTabletPane implements TacticalPane {
 
-    private static final int CANVAS_W = 456;
-    private static final int CANVAS_H = 304;
-    private static final int BEZEL = 7;
+    /** Total canvas size including the rugged olive-drab bezel &amp; corner bumpers (inner screen = 456x304). */
+    public static final int CANVAS_W = 485;
+    public static final int CANVAS_H = 337;
 
     private static final String BTN_HEADER_ACTION = "eud:hdr_act";
     private static final String BTN_CLOSE = "eud:close";
@@ -57,6 +59,8 @@ public final class TacticalTabletPane implements TacticalPane {
     private int hoverX = -1, hoverY = -1;
     @Nullable
     private String hoveredId;
+    @Nullable
+    private String pressedId;
     @Nullable
     private Runnable latestHeaderAction;
     @Nullable
@@ -107,6 +111,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public void dispose() {
+        pressedId = null;
         if (texture != null) {
             texture.close();
             texture = null;
@@ -158,11 +163,9 @@ public final class TacticalTabletPane implements TacticalPane {
         this.latestHeaderAction = onHeaderAction;
         this.latestCloseRequest = onCloseRequest;
 
-        int innerW = Math.max(180, w - BEZEL * 2);
-        int innerH = Math.max(130, h - BEZEL * 2);
-        double scale = Math.min((double) innerW / CANVAS_W, (double) innerH / CANVAS_H);
-        dispW = Math.max(160, (int) Math.round(CANVAS_W * scale));
-        dispH = Math.max(120, (int) Math.round(CANVAS_H * scale));
+        double scale = Math.min((double) w / CANVAS_W, (double) h / CANVAS_H);
+        dispW = Math.max(140, (int) Math.round(CANVAS_W * scale));
+        dispH = Math.max(100, (int) Math.round(CANVAS_H * scale));
         dispX = x + (w - dispW) / 2;
         dispY = y + (h - dispH) / 2;
 
@@ -172,41 +175,44 @@ public final class TacticalTabletPane implements TacticalPane {
         hoverY = (cy >= 0 && cy < CANVAS_H) ? cy : -1;
         hoveredId = (hoverX >= 0 && hoverY >= 0) ? canvas.hitTest(hoverX, hoverY) : null;
 
-        renderCanvas(partialTick, headerActionLabel, onHeaderAction != null, onCloseRequest != null);
+        renderCanvas(partialTick, focused, headerActionLabel, onHeaderAction != null, onCloseRequest != null);
         canvas.flushToImage();
         texture.upload();
-
-        // Ruggedized military EUD tablet housing
-        int bx = dispX - BEZEL;
-        int by = dispY - BEZEL;
-        int bw = dispW + BEZEL * 2;
-        int bh = dispH + BEZEL * 2;
-        g.fill(bx, by, bx + bw, by + bh, 0xFF1A221E);
-        g.fill(bx - 1, by - 1, bx + 12, by + 12, 0xFF0E1411);
-        g.fill(bx + bw - 11, by - 1, bx + bw + 1, by + 12, 0xFF0E1411);
-        g.fill(bx - 1, by + bh - 11, bx + 12, by + bh + 1, 0xFF0E1411);
-        g.fill(bx + bw - 11, by + bh - 11, bx + bw + 1, by + bh + 1, 0xFF0E1411);
-        int rimTop = focused ? 0xFF4C6C5A : 0xFF3E5246;
-        g.fill(bx, by, bx + bw, by + 1, rimTop);
-        g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xFF0A0F0C);
-        g.fill(bx, by, bx + 1, by + bh, rimTop);
-        g.fill(bx + bw - 1, by, bx + bw, by + bh, 0xFF0A0F0C);
 
         g.blit(RenderPipelines.GUI_TEXTURED, textureId,
                 dispX, dispY, 0f, 0f, dispW, dispH, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H);
     }
 
-    private void renderCanvas(float partialTick, @Nullable String headerActionLabel,
+    private void renderCanvas(float partialTick, boolean focused,
+                              @Nullable String headerActionLabel,
                               boolean showHeaderAction, boolean showClose) {
         CrtCanvas c = canvas;
-        c.beginFrame(BG_DARK);
-        c.drawRect(0, 0, CANVAS_W, CANVAS_H, BORDER_DIM);
+        c.beginFrame(0x00000000);
+
+        // 1. Ruggedized olive-drab tablet housing + corner bumpers + embedded bezel hardware buttons
+        TacticalChrome.Rect scr = TacticalChrome.drawTabletChassis(
+                c, 0, 0, CANVAS_W - 1, CANVAS_H - 1,
+                focused,
+                showHeaderAction ? BTN_HEADER_ACTION : null,
+                headerActionLabel,
+                "Shift Layout Right\nRestore Radio / Hide Tablet",
+                showClose ? BTN_CLOSE : null,
+                "Close Tactical Workspace",
+                hoveredId, pressedId);
+
+        int sx = scr.x();
+        int sy = scr.y();
+        int sw = scr.w();
+        int sh = scr.h();
+
+        c.fillRect(sx, sy, sw, sh, BG_DARK);
+        c.drawRect(sx, sy, sw, sh, BORDER_DIM);
 
         TabletApp.Context ctx = buildContext(partialTick);
 
-        // 1. Top EUD Hardware Status Strip (no [PLAYER] prefix on solo players!)
-        c.fillRect(1, 1, CANVAS_W - 2, 15, BG_HEADER);
-        c.drawHLine(1, 16, CANVAS_W - 2, BORDER_DIM);
+        // 2. Clean Phosphor Status Strip inside screen (callsign left, channel + mobile signal bars right)
+        c.fillRect(sx + 1, sy + 1, sw - 2, 15, BG_HEADER);
+        c.drawHLine(sx + 1, sy + 16, sw - 2, BORDER_DIM);
 
         TeamRecord team = ctx.team();
         String callsign;
@@ -218,55 +224,39 @@ public final class TacticalTabletPane implements TacticalPane {
         } else {
             callsign = "[" + team.callsign() + "] " + team.name();
         }
-        c.drawText(6, 5, CrtPixelFont.truncate(callsign, 150, 1),
+        c.drawText(sx + 6, sy + 5, CrtPixelFont.truncate(callsign, 190, 1),
                 team != null ? team.color().argb() : CYAN, 1);
 
         MapOverlayPayload ov = ctx.overlay();
         int sig = ov != null ? ov.selfSignalPercent() : 0;
         boolean jam = ov != null && ov.selfJamDominated();
-        int buf = ov != null ? ov.selfBufferedTiles() : 0;
-        String sigLabel = jam ? ("JAMMED " + sig + "%")
-                : sig >= 8 ? ("SIG " + sig + "%")
-                : "OFFLINE";
-        int sigCol = jam ? RED : sig >= 45 ? GREEN : sig >= 8 ? AMBER : RED;
-        c.drawText(164, 5, sigLabel, sigCol, 1);
-        if (buf > 0) {
-            c.drawText(246, 5, "BUF:" + buf, AMBER, 1);
-        }
+
+        // Classic 5-bar mobile signal icon (or red offline icon) off to the far right
+        int sigRightX = sx + sw - 6;
+        TacticalChrome.drawSignalIcon(c, sigRightX, sy + 13, 10, 5, sig, jam);
+        int sigW = TacticalChrome.signalIconWidth(5);
+        String sigTip = jam ? "RF Link Jammed" : sig >= 8 ? ("RF Link Active (" + sig + "%)") : "RF Link Offline (Local Cache)";
+        c.registerHit("eud:sig_icon", sigRightX - sigW - 1, sy + 2, sigW + 2, 12, sigTip);
 
         String chLabel = TacticalTabletScreen.RadioChannelBridge.activeChannelLabel();
-        c.drawText(298, 5, chLabel, CYAN, 1);
+        c.drawRightText(sigRightX - sigW - 10, sy + 5, chLabel, CYAN, 1);
 
-        int rx = CANVAS_W - 4;
-        if (showClose) {
-            rx -= 20;
-            c.button(BTN_CLOSE, rx, 2, 20, 12, "X", RED, false, BTN_CLOSE.equals(hoveredId), 1,
-                    "Close Tactical Workspace");
-            rx -= 3;
-        }
-        if (showHeaderAction && headerActionLabel != null) {
-            rx -= 26;
-            c.button(BTN_HEADER_ACTION, rx, 2, 26, 12, headerActionLabel,
-                    CYAN, false, BTN_HEADER_ACTION.equals(hoveredId), 1,
-                    "Shift Layout Right\nRestore Radio / Hide Tablet");
-        }
-
-        // 2. Multi-Level Modular App Navigation Bar (clean, no redundant "EUD OS //" text)
-        c.fillRect(1, 17, CANVAS_W - 2, 16, 0xFF09130E);
-        c.drawHLine(1, 33, CANVAS_W - 2, BORDER_DIM);
-        int tabX = 5;
+        // 3. Modular Multi-Level App Navigation Bar
+        c.fillRect(sx + 1, sy + 17, sw - 2, 16, 0xFF0A1612);
+        c.drawHLine(sx + 1, sy + 33, sw - 2, BORDER_DIM);
+        int tabX = sx + 5;
         for (TabletApp app : apps) {
             String tabId = PREFIX_APP + app.id();
             boolean selected = app == activeApp;
-            c.button(tabId, tabX, 19, 48, 12, app.label(),
+            c.button(tabId, tabX, sy + 19, 48, 12, app.label(),
                     app.accentColor(), selected, tabId.equals(hoveredId), 1,
                     app.tabTooltip());
             tabX += 52;
         }
 
-        // 3. Active App Viewport
-        activeApp.render(c, 1, 34, CANVAS_W - 2, CANVAS_H - 35, ctx);
-        c.applyScanlines();
+        // 4. Active App Viewport + scanlines restricted cleanly to the recessed screen glass
+        activeApp.render(c, sx + 1, sy + 34, sw - 2, sh - 35, ctx);
+        c.applyScanlines(sx, sy, sw, sh);
     }
 
     @Override
@@ -297,6 +287,7 @@ public final class TacticalTabletPane implements TacticalPane {
         }
         TabletApp.Context ctx = buildContext(0f);
         String hit = canvas.hitTest(cx, cy);
+        pressedId = hit;
 
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && hit != null) {
             if (BTN_CLOSE.equals(hit) && latestCloseRequest != null) {
@@ -337,6 +328,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        pressedId = null;
         return canvas != null && activeApp.onMouseReleased(buildContext(0f));
     }
 

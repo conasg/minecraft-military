@@ -15,6 +15,10 @@ public final class TacticalUiConfig {
     public static final double SCALE_STEP = 0.10;
     public static final int[] ZOOM_PRESETS = {64, 96, 128, 192, 256};
 
+    public static final int MINIMAP_BEZEL_PX = 5;
+    public static final int MINIMAP_TOP_BAR_H = 11;
+    public static final int MINIMAP_BOT_BAR_H = 11;
+
     public record MinimapMetrics(
             int canvasMapSize,
             int canvasTotalW,
@@ -154,10 +158,10 @@ public final class TacticalUiConfig {
         // Keep even size so center crosshair & borders align cleanly
         mapCanvas = (mapCanvas / 2) * 2;
 
-        int topBarH = 12;
-        int bottomBarH = minimapShowCoords ? 11 : 0;
-        int totalW = mapCanvas + 4;
-        int totalH = topBarH + mapCanvas + bottomBarH + 4;
+        int topBarH = MINIMAP_TOP_BAR_H + 1;
+        int bottomBarH = minimapShowCoords ? (MINIMAP_BOT_BAR_H + 1) : 0;
+        int totalW = mapCanvas + MINIMAP_BEZEL_PX * 2;
+        int totalH = topBarH + mapCanvas + bottomBarH + MINIMAP_BEZEL_PX * 2;
 
         double safeMcScale = Math.max(1.0, mcGuiScale);
         int guiW = Math.max(54, Math.min(guiScreenW / 2, (int) Math.round((totalW * pixelScale) / safeMcScale)));

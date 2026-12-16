@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & WallDisplayTile, S> extends Screen {
 
-    protected static final int BEZEL_PAD = 8;
+    protected static final int BEZEL_PAD = 12;
 
     protected final BlockPos masterPos;
     protected final WallDisplayCache<T, S> cache;
@@ -100,15 +100,7 @@ public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & Wal
     }
 
     protected static void drawIndustrialBezel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        int bx = x - BEZEL_PAD;
-        int by = y - BEZEL_PAD;
-        int bw = w + BEZEL_PAD * 2;
-        int bh = h + BEZEL_PAD * 2;
-        g.fill(bx, by, bx + bw, by + bh, 0xFF151C18);
-        g.fill(bx, by, bx + bw, by + 1, 0xFF3A4D42);
-        g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xFF0A0F0C);
-        g.fill(bx, by, bx + 1, by + bh, 0xFF3A4D42);
-        g.fill(bx + bw - 1, by, bx + bw, by + bh, 0xFF0A0F0C);
+        TacticalChromeCache.blitMonitorBezel(g, x, y, w, h, BEZEL_PAD, BEZEL_PAD + 2, BEZEL_PAD, true);
     }
 
     protected void computeDisplayRect(int cw, int ch) {

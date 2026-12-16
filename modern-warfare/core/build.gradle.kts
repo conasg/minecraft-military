@@ -16,8 +16,10 @@ repositories {
 }
 
 dependencies {
-    // The domain core has NO production dependencies — and must never gain a
-    // Minecraft one. Tests use JUnit 5 only.
+    // Shared pure-Java engineering & tactical UX framework (zero Minecraft imports).
+    implementation(project(":modern-engineering:core"))
+
+    // The domain core has NO Minecraft dependencies. Tests use JUnit 5 only.
     testImplementation(platform("org.junit:junit-bom:5.11.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -28,4 +30,11 @@ tasks.test {
     testLogging {
         events("passed", "skipped", "failed")
     }
+}
+
+tasks.register<JavaExec>("runUxSandbox") {
+    group = "verification"
+    description = "Launch the standalone non-Minecraft Tactical UX Sandbox (or export PNG previews with --args=\"--export <dir>\")."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.conasg.modernwarfare.core.ui.TacticalUxSandbox")
 }

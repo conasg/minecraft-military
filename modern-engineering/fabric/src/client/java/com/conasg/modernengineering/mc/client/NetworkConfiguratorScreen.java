@@ -106,8 +106,8 @@ public final class NetworkConfiguratorScreen extends Screen {
         int t = top();
         boolean blink = ((System.currentTimeMillis() / 450L) & 1L) == 0L;
 
-        // Outer rugged frame & header bar
-        CrtGuiPrimitives.drawFrame(g, l, t, W, H);
+        // Handheld field configurator uses the canonical armored olive-drab Tablet bezel
+        CrtGuiPrimitives.drawTabletFrame(g, l, t, W, H);
         CrtGuiPrimitives.drawHeader(g, font, l, t, W, "NET CONFIGURATOR", mouseX, mouseY);
 
         // Vertical divider between Left (Device/Fields) and Right (Profiles)

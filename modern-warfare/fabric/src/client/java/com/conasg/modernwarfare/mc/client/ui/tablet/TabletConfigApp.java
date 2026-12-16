@@ -75,7 +75,7 @@ public final class TabletConfigApp implements TabletApp {
         ry += 10;
 
         // 1. Minimap HUD Visibility
-        drawRowLabel(c, rx, ry, "MINIMAP HUD OVERLAY", "Show square tactical minimap when Tablet is equipped");
+        drawRowLabel(c, rx, ry, rw - 86, "MINIMAP HUD OVERLAY", "Show tactical minimap when Tablet is equipped");
         c.button(BTN_MM_VIS, rx + rw - 78, ry, 78, 15,
                 cfg.minimapVisible() ? "ENABLED" : "HIDDEN",
                 cfg.minimapVisible() ? GREEN : RED, cfg.minimapVisible(), ctx.isHovered(BTN_MM_VIS), 1,
@@ -83,7 +83,7 @@ public final class TabletConfigApp implements TabletApp {
         ry += 25;
 
         // 2. Minimap Scale (GUI-scale independent)
-        drawRowLabel(c, rx, ry, "MINIMAP SCALE", "Physical-pixel size independent of Minecraft GUI scale");
+        drawRowLabel(c, rx, ry, rw - 118, "MINIMAP SCALE", "Physical size independent of Minecraft GUI scale");
         int ctrlX = rx + rw - 110;
         c.button(BTN_SCALE_DOWN, ctrlX, ry, 22, 15, "-", CYAN, false, ctx.isHovered(BTN_SCALE_DOWN), 1,
                 "Decrease minimap scale (-10%)");
@@ -96,7 +96,7 @@ public final class TabletConfigApp implements TabletApp {
         ry += 25;
 
         // 3. Minimap Zoom (blocks across)
-        drawRowLabel(c, rx, ry, "MINIMAP ZOOM SPAN", "Terrain width visible across the minimap");
+        drawRowLabel(c, rx, ry, rw - 118, "MINIMAP ZOOM SPAN", "Terrain width visible across the minimap");
         c.button(BTN_ZOOM_DOWN, ctrlX, ry, 22, 15, "-", GREEN, false, ctx.isHovered(BTN_ZOOM_DOWN), 1,
                 "Zoom minimap in (fewer blocks across)");
         String zmLbl = cfg.minimapZoomBlocks() + "m";
@@ -108,14 +108,14 @@ public final class TabletConfigApp implements TabletApp {
         ry += 25;
 
         // 4. Screen Corner
-        drawRowLabel(c, rx, ry, "MINIMAP CORNER", "Screen anchor position for HUD minimap");
+        drawRowLabel(c, rx, ry, rw - 100, "MINIMAP CORNER", "Screen anchor position for HUD minimap");
         c.button(BTN_CORNER, rx + rw - 92, ry, 92, 15,
                 cfg.minimapCorner().label(), CYAN, false, ctx.isHovered(BTN_CORNER), 1,
                 "Cycle screen corner (Top-Right / Top-Left / Bot-Right / Bot-Left)");
         ry += 25;
 
         // 5. Chunk Grid toggle
-        drawRowLabel(c, rx, ry, "MINIMAP CHUNK GRID", "Draw 16x16 chunk boundaries on the HUD minimap");
+        drawRowLabel(c, rx, ry, rw - 86, "MINIMAP CHUNK GRID", "Draw 16x16 chunk boundaries on the HUD minimap");
         c.button(BTN_GRID, rx + rw - 78, ry, 78, 15,
                 cfg.minimapShowGrid() ? "ON" : "OFF",
                 cfg.minimapShowGrid() ? GREEN : MUTED, cfg.minimapShowGrid(), ctx.isHovered(BTN_GRID), 1,
@@ -123,7 +123,7 @@ public final class TabletConfigApp implements TabletApp {
         ry += 25;
 
         // 6. Coordinates readout toggle
-        drawRowLabel(c, rx, ry, "MINIMAP COORDINATES", "Show 2D X, Z coordinates strip inside the minimap bezel");
+        drawRowLabel(c, rx, ry, rw - 86, "MINIMAP COORDINATES", "Show 2D X, Z coordinates bar inside the minimap");
         c.button(BTN_COORDS, rx + rw - 78, ry, 78, 15,
                 cfg.minimapShowCoords() ? "ON" : "OFF",
                 cfg.minimapShowCoords() ? GREEN : MUTED, cfg.minimapShowCoords(), ctx.isHovered(BTN_COORDS), 1,
@@ -138,9 +138,9 @@ public final class TabletConfigApp implements TabletApp {
                 "Restore all minimap settings to defaults");
     }
 
-    private static void drawRowLabel(CrtCanvas c, int x, int y, String title, String desc) {
-        c.drawText(x, y + 1, title, WHITE, 1);
-        c.drawText(x, y + 10, desc, MUTED, 1);
+    private static void drawRowLabel(CrtCanvas c, int x, int y, int maxW, String title, String desc) {
+        c.drawText(x, y + 1, com.conasg.modernengineering.core.ui.PixelFont.truncate(title, maxW, 1), WHITE, 1);
+        c.drawText(x, y + 10, com.conasg.modernengineering.core.ui.PixelFont.truncate(desc, maxW, 1), MUTED, 1);
     }
 
     @Override

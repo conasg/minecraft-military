@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.client.map;
 
+import com.conasg.modernengineering.core.ui.PixelFont;
+import com.conasg.modernengineering.core.ui.TacticalChrome;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.core.ui.TacticalUiConfig;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -19,13 +21,14 @@ import net.minecraft.world.entity.player.Player;
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /**
- * Compact military CRT tactical minimap overlay rendered whenever the player has a
+ * Compact thin-bezel ruggedized military tablet HUD minimap rendered whenever the player has a
  * {@link TacticalTabletItem} equipped in their dedicated Tablet slot (or held in hand).
  *
- * <p>Uses framebuffer-proportional scaling ({@link TacticalUiConfig#computeMinimapMetrics}) so it
- * scales properly across 720p/1080p/1440p/Retina displays regardless of Minecraft's GUI scale,
- * resizes its internal {@link CrtCanvas} dynamically to lock 1 canvas pixel to an integer physical
- * pixel multiple (eliminating gridline shimmer), and uses the shared {@link TacticalMapRenderer}.
+ * <p>Uses {@link TacticalChrome#drawMiniTabletChassis} (slim olive-drab bezel + mini gunmetal
+ * corner bumpers + recessed screen well), framebuffer-proportional scaling via
+ * {@link TacticalUiConfig#computeMinimapMetrics}, classic stepped mobile signal bars / red offline
+ * icon on the top screen bar, 2D coordinates on the bottom screen bar, and exact integer pixel
+ * snapping to eliminate gridline shimmer.
  */
 public final class TacticalTabletHandOverlay {
 
@@ -90,8 +93,7 @@ public final class TacticalTabletHandOverlay {
 
         int drawW = m.guiW();
         int drawH = m.guiH();
-        int pad = 2;
-        int margin = 6;
+        int margin = 5;
         int x;
         int y;
         switch (cfg.minimapCorner()) {
@@ -100,13 +102,6 @@ public final class TacticalTabletHandOverlay {
             case BOTTOM_LEFT -> { x = margin; y = sh - drawH - margin; }
             default -> { x = sw - drawW - margin; y = margin; }
         }
-
-        // Cohesive dark military EUD minimap bezel (matching our original CRT look, properly scaled)
-        g.fill(x - pad, y - pad, x + drawW + pad, y + drawH + pad, 0xDD121A16);
-        g.fill(x - pad, y - pad, x + drawW + pad, y - pad + 1, 0xFF3A5244);
-        g.fill(x - pad, y + drawH + pad - 1, x + drawW + pad, y + drawH + pad, 0xFF0A0F0C);
-        g.fill(x - pad, y - pad, x - pad + 1, y + drawH + pad, 0xFF3A5244);
-        g.fill(x + drawW + pad - 1, y - pad, x + drawW + pad, y + drawH + pad, 0xFF0A0F0C);
 
         g.blit(RenderPipelines.GUI_TEXTURED, textureId,
                 x, y, 0f, 0f, drawW, drawH, texW, texH, texW, texH);
@@ -134,39 +129,49 @@ public final class TacticalTabletHandOverlay {
         CrtCanvas c = canvas;
         int w = m.canvasTotalW();
         int h = m.canvasTotalH();
-        c.beginFrame(BG_DARK);
-        c.drawRect(0, 0, w, h, BORDER_DIM);
+        c.beginFrame(0x00000000);
+
+        // 1. Compact thin-bezel rugged olive tablet chassis with mini corner bumpers
+        TacticalChrome.Rect scr = TacticalChrome.drawMiniTabletChassis(
+                c, 0, 0, w, h, TacticalUiConfig.MINIMAP_BEZEL_PX);
+        int sx = scr.x();
+        int sy = scr.y();
+        int sw = scr.w();
+        int sh = scr.h();
+
+        c.fillRect(sx, sy, sw, sh, BG_DARK);
 
         String teamId = ClientTeamState.teamId();
         String dimId = mc.level.dimension().identifier().toString();
         long gameTick = mc.level.getGameTime();
         MapOverlayPayload ov = ClientMapStore.overlay(teamId, dimId);
 
-        // Top slim CRT telemetry strip inside the bezel
-        c.fillRect(1, 1, w - 2, 11, BG_HEADER);
-        c.drawHLine(1, 12, w - 2, BORDER_DIM);
+        // 2. Top Screen Bar: Channel (left) + Classic Mobile Signal Bars / Red Offline Icon (right)
+        int topH = TacticalUiConfig.MINIMAP_TOP_BAR_H;
+        c.fillRect(sx, sy, sw, topH, BG_HEADER);
+        c.drawHLine(sx, sy + topH, sw, BORDER_DIM);
+
         int sig = ov != null ? ov.selfSignalPercent() : 0;
         boolean jam = ov != null && ov.selfJamDominated();
-        int buf = ov != null ? ov.selfBufferedTiles() : 0;
-        String sigText = jam ? "JAM"
-                : sig >= 8 ? ("SIG " + sig + "%")
-                : buf > 0 ? ("BUF " + buf) : "CACHE";
-        int sigCol = jam ? RED : sig >= 45 ? GREEN : sig >= 8 ? AMBER : (buf > 0 ? AMBER : RED);
-        c.drawText(3, 3, sigText, sigCol, 1);
-        c.drawRightText(w - 3, 3, TacticalTabletScreen.RadioChannelBridge.activeChannelLabel(), CYAN, 1);
+        int bars = sw >= 100 ? 5 : 4;
+        int sigW = TacticalChrome.signalIconWidth(bars);
+        TacticalChrome.drawSignalIcon(c, sx + sw - 3, sy + topH - 2, 8, bars, sig, jam);
 
-        // Square live recon map (pixel-snapped camera center & exact integer chunk stride -> zero shimmer!)
-        int mx = 2;
-        int my = 13;
+        String chLabel = TacticalTabletScreen.RadioChannelBridge.activeChannelLabel();
+        int maxChW = sw - sigW - 10;
+        c.drawText(sx + 3, sy + 2, PixelFont.truncate(chLabel, maxChW, 1), CYAN, 1);
+
+        // 3. Square Live Recon Map (pixel-snapped camera center & exact integer chunk stride -> zero shimmer!)
+        int mx = sx;
+        int my = sy + topH + 1;
         int mapSz = m.canvasMapSize();
-        // Snap pxPerBlock cleanly so chunk width is an exact integer pixel count (eliminates gridline shimmer!)
         double rawChunkPx = (mapSz * 16.0) / Math.max(32.0, cfg.minimapZoomBlocks());
         int snappedChunkPx = Math.max(6, (int) Math.round(rawChunkPx));
         double pxPerBlock = snappedChunkPx / 16.0;
         double snappedCenterX = Math.round(player.getX() * pxPerBlock) / pxPerBlock;
         double snappedCenterZ = Math.round(player.getZ() * pxPerBlock) / pxPerBlock;
 
-        c.setClip(mx + 1, my + 1, mapSz - 2, mapSz - 2);
+        c.setClip(mx, my, mapSz, mapSz);
         var view = new TacticalMapRenderer.ViewParams(
                 mx, my, mapSz, mapSz,
                 snappedCenterX, snappedCenterZ,
@@ -192,16 +197,20 @@ public final class TacticalTabletHandOverlay {
                 midX + (int) Math.round(-Math.sin(rad) * 6.0),
                 midY + (int) Math.round(Math.cos(rad) * 6.0), WHITE);
         c.clearClip();
-        c.drawRect(mx, my, mapSz, mapSz, BORDER_DIM);
 
-        // Bottom slim 2D coordinates strip inside the bezel (X, Z only — no Y altitude!)
+        // 4. Bottom Screen Bar: 2D Coordinates (left) + [TAB] hint (right)
         if (cfg.minimapShowCoords()) {
-            int fy = my + mapSz + 1;
-            c.fillRect(1, fy, w - 2, h - fy - 1, BG_HEADER);
-            c.drawText(3, fy + 2,
-                    (int) Math.floor(player.getX()) + ", " + (int) Math.floor(player.getZ()),
-                    GREEN_MID, 1);
-            c.drawRightText(w - 3, fy + 2, "[TAB]", MUTED, 1);
+            int fy = my + mapSz;
+            c.drawHLine(sx, fy, sw, BORDER_DIM);
+            c.fillRect(sx, fy + 1, sw, Math.max(0, sy + sh - (fy + 1)), BG_HEADER);
+            String coords = (int) Math.floor(player.getX()) + ", " + (int) Math.floor(player.getZ());
+            int tabW = PixelFont.measure("[TAB]", 1) + 6;
+            c.drawText(sx + 3, fy + 3, PixelFont.truncate(coords, sw - tabW - 4, 1), GREEN_MID, 1);
+            if (sw >= 90) {
+                c.drawRightText(sx + sw - 3, fy + 3, "[TAB]", MUTED, 1);
+            }
         }
+
+        c.applyScanlines(sx, sy, sw, sh);
     }
 }
