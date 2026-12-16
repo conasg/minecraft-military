@@ -5,6 +5,7 @@ import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.physics.BlastRadii;
+import com.conasg.overpressure.core.physics.BlastWindField;
 import com.conasg.overpressure.core.physics.PromptExposure;
 import com.conasg.overpressure.core.physics.ShockwaveExposure;
 import com.conasg.overpressure.core.physics.TraumaModel;
@@ -45,6 +46,9 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -85,13 +89,12 @@ final class ActiveBlastJob {
             List<IncendiaryPlanner.NapalmSplashHit> napalmHits,
             List<IncendiaryPlanner.WpStreamer> wpStreamers) {}
 
-    private record WavefrontSolveResult(
-            WavefrontSolver wavefront,
+    private record WavefrontEffectsResult(
             List<TreeBlastPlanner.TreeAction> treeActions,
             List<WavefrontSolver.FragileHit> fragileHits,
             GasPlumeSolver gasSolver) {}
 
-    private record ScheduledEntityHit(UUID entityId, int fireAtTick, ShockwaveExposure exposure) {}
+    private record PendingEntityHit(UUID entityId, int arrivalTick) {}
 
     private static final class ActiveWpStreamer {
         final IncendiaryPlanner.WpStreamer streamer;
@@ -107,16 +110,19 @@ final class ActiveBlastJob {
     private final BlastSpec spec;
     private final BlastHandle handle;
     private final BlastRadii radii;
+    private final BlastWindField windField;
     private final int dustRgb;
     private final boolean highAltEmp;
     private final boolean deferVisualBroadcast;
     private final SubChunkSnapshotView snapshot;
     private final CompletableFuture<PromptSolveResult> promptFuture;
-    private final CompletableFuture<WavefrontSolveResult> wavefrontFuture;
+    private final CompletableFuture<WavefrontSolver> wavefrontOnlyFuture;
+    private final CompletableFuture<WavefrontEffectsResult> wavefrontEffectsFuture;
 
     private int elapsedTicks = 0;
     private boolean promptUnpacked = false;
-    private boolean wavefrontUnpacked = false;
+    private boolean wavefrontSolved = false;
+    private boolean wavefrontEffectsUnpacked = false;
     private boolean visualBroadcastSent = false;
     private boolean promptBreachedSurface = true;
     private boolean falloutDeposited = false;
@@ -152,8 +158,9 @@ final class ActiveBlastJob {
     private List<IncendiaryPlanner.NapalmSplashHit> napalmQueue = List.of();
     private int napalmCursor = 0;
 
-    private List<ScheduledEntityHit> entityQueue = List.of();
+    private List<PendingEntityHit> entityQueue = List.of();
     private int entityCursor = 0;
+    private WavefrontSolver solvedWavefront;
 
     private List<ActiveWpStreamer> wpActive = List.of();
     private GasPlumeSolver gasSolver;
@@ -165,6 +172,7 @@ final class ActiveBlastJob {
         this.spec = spec;
         this.handle = handle;
         this.radii = BlastPhysics.characteristicRadii(spec);
+        this.windField = BlastWindField.of(spec, radii);
 
         BlockPos originPos = BlockPos.containing(spec.origin().x(), spec.origin().y(), spec.origin().z());
         this.dustRgb = BlockMaterialMapper.sampleDominantDustRgb(level, originPos);
@@ -189,7 +197,8 @@ final class ActiveBlastJob {
             OverpressureNetwork.broadcastDetonation(
                     level, blastId, spec, dustRgb, BlastDetonatePayload.FLAG_HIGH_ALT_EMP);
             this.promptFuture = CompletableFuture.completedFuture(null);
-            this.wavefrontFuture = CompletableFuture.completedFuture(null);
+            this.wavefrontOnlyFuture = CompletableFuture.completedFuture(null);
+            this.wavefrontEffectsFuture = CompletableFuture.completedFuture(null);
             return;
         }
 
@@ -211,21 +220,35 @@ final class ActiveBlastJob {
             emitStandardAcousticsIfApplicable(true);
         }
 
-        // 5. Stage 1 (t = 0, speed of light): prompt retinal flash blindness & thermal burn on exposed entities
+        // 5. Stage 1 (t = 0, speed of light): prompt retinal flash blindness & thermal burn on exposed entities,
+        //    AND schedule Stage 2 shockwave arrivals immediately so entity knockback/trauma ALWAYS lands
+        //    simultaneously with the acoustic boom and visual shockwave ring (never delayed by tree/glass solvers!).
         applyPromptEntityExposures();
+        scheduleInitialEntityShockwaves();
 
-        // 6. Launch TWO parallel async futures so crater + roaring fires + water steam appear IMMEDIATELY
-        //    at detonation without ever waiting for the wide wavefront/glass diffraction pass!
+        // 6. Launch parallel async futures:
+        //    - promptFuture: crater + geology + water evaporation (starts immediately)
+        //    - wavefrontOnlyFuture: 3D pressure diffraction field (feeds entities & blast wind ASAP)
+        //    - wavefrontEffectsFuture: tree felling + fragile glass + gas (chained after wavefront, never blocks entities)
         this.promptFuture = CompletableFuture.supplyAsync(this::solvePromptOffThread, workerPool)
                 .exceptionally(err -> {
                     Overpressure.LOGGER.error("Prompt crater/thermal solver failed for blast {}", blastId, err);
                     return null;
                 });
-        this.wavefrontFuture = CompletableFuture.supplyAsync(this::solveWavefrontOffThread, workerPool)
+        this.wavefrontOnlyFuture = CompletableFuture.supplyAsync(() -> WavefrontSolver.solve(snapshot, spec), workerPool)
                 .exceptionally(err -> {
                     Overpressure.LOGGER.error("Wavefront solver failed for blast {}", blastId, err);
                     return null;
                 });
+        this.wavefrontEffectsFuture = this.wavefrontOnlyFuture.thenApplyAsync(
+                        wf -> wf == null ? null : solveWavefrontEffectsOffThread(wf), workerPool)
+                .exceptionally(err -> {
+                    Overpressure.LOGGER.error("Wavefront effects solver failed for blast {}", blastId, err);
+                    return null;
+                });
+
+        // Deliver ground-zero (arrivalTick == 0) shockwaves right at detonation so close hits never lag 1 tick.
+        deliverDueEntityShockwaves();
     }
 
     /**
@@ -247,11 +270,18 @@ final class ActiveBlastJob {
                 || ft == BlastProfile.FieldType.TACTICAL_SMOKE) {
             return;
         }
+        // For ground-seated SURFACE bursts (origin sits 0.1 blocks above dirt), emit acoustics from the
+        // physical expanding fireball / Mach-stem center rather than inside the grass layer so 1-block
+        // ground bumps and the crater lip never falsely trigger 95% EFX low-pass occlusion!
+        double acousticY = spec.origin().y();
+        if (spec.burstGeometry() instanceof BurstGeometry.Surface) {
+            acousticY += Math.max(1.8, Math.min(10.0, radii.fireballRadius() * 0.40));
+        }
         if (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.KINETIC_DUST) {
             AcousticsServer.emitKineticSlam(
                     level,
                     spec.origin().x(),
-                    spec.origin().y(),
+                    acousticY,
                     spec.origin().z(),
                     spec.energyMJ(),
                     spec.seed());
@@ -260,7 +290,7 @@ final class ActiveBlastJob {
         AcousticsServer.emitExplosion(
                 level,
                 spec.origin().x(),
-                spec.origin().y(),
+                acousticY,
                 spec.origin().z(),
                 spec.energyMJ(),
                 spec.seed());
@@ -293,8 +323,7 @@ final class ActiveBlastJob {
         return new PromptSolveResult(crater, geology, water, napalm, wp);
     }
 
-    private WavefrontSolveResult solveWavefrontOffThread() {
-        WavefrontSolver wf = WavefrontSolver.solve(snapshot, spec);
+    private WavefrontEffectsResult solveWavefrontEffectsOffThread(WavefrontSolver wf) {
         TreeBlastPlanner.TreePlanResult treePlan = TreeBlastPlanner.plan(snapshot, spec, wf, null);
         List<WavefrontSolver.FragileHit> fragile = wf.findFragileBlocks(snapshot, treePlan.claimedBlocks());
         GasPlumeSolver gas = null;
@@ -303,7 +332,7 @@ final class ActiveBlastJob {
             BlockCoord oc = spec.origin().toBlockCoord();
             gas = new GasPlumeSolver(snapshot, oc.x(), oc.y(), oc.z(), gasR, 2, 1.0f);
         }
-        return new WavefrontSolveResult(wf, treePlan.actions(), fragile, gas);
+        return new WavefrontEffectsResult(treePlan.actions(), fragile, gas);
     }
 
     /**
@@ -321,14 +350,24 @@ final class ActiveBlastJob {
                 unpackPromptResult(res);
             }
         }
-        if (!wavefrontUnpacked && wavefrontFuture.isDone()) {
-            wavefrontUnpacked = true;
-            WavefrontSolveResult res = wavefrontFuture.join();
+        if (!wavefrontSolved && wavefrontOnlyFuture.isDone()) {
+            wavefrontSolved = true;
+            this.solvedWavefront = wavefrontOnlyFuture.join();
+        }
+        if (!wavefrontEffectsUnpacked && wavefrontEffectsFuture.isDone()) {
+            wavefrontEffectsUnpacked = true;
+            WavefrontEffectsResult res = wavefrontEffectsFuture.join();
             if (res != null) {
-                unpackWavefrontResult(res);
+                unpackWavefrontEffectsResult(res);
             }
         }
-        if (!promptUnpacked && !wavefrontUnpacked) {
+
+        // Deliver Stage 2 entity shockwaves & post-shock blast wind strictly on exact speed-of-sound
+        // arrival ticks — NEVER blocked behind crater excavation, tree felling, or glass diffraction!
+        deliverDueEntityShockwaves();
+        boolean windStillActive = tickBlastWind();
+
+        if (!promptUnpacked && !wavefrontEffectsUnpacked) {
             return false;
         }
 
@@ -498,26 +537,16 @@ final class ActiveBlastJob {
             tryPlaceFire(hit.fireAirPos());
         }
 
-        // 5. Stage 2 delayed shockwave entity exposures (damage, knockback, concussion, deafness, blur)
-        while (entityCursor < entityQueue.size()) {
-            ScheduledEntityHit scheduled = entityQueue.get(entityCursor);
-            if (scheduled.fireAtTick() > elapsedTicks) {
-                break;
-            }
-            entityCursor++;
-            deliverShockwaveToEntity(scheduled);
-        }
-
-        // 6. White Phosphorus slow-falling burning rain
+        // 5. White Phosphorus slow-falling burning rain
         boolean wpStillFalling = tickWhitePhosphorus();
 
-        // 7. Heavy sinking toxic gas plume
+        // 6. Heavy sinking toxic gas plume
         boolean gasStillActive = tickToxicGas();
 
-        // 8. Place nuclear surface radiation & Fallout Ash STRICTLY LAST after crater excavation,
+        // 7. Place nuclear surface radiation & Fallout Ash STRICTLY LAST after crater excavation,
         //    ice/snow melting, tree felling, and fragile debris clearing have all finished — so
         //    fallout settles onto the final post-blast terrain and NEVER floats over melted ice!
-        boolean terrainFinished = promptUnpacked && wavefrontUnpacked
+        boolean terrainFinished = promptUnpacked && wavefrontEffectsUnpacked
                 && thermalCursor >= thermalQueue.size()
                 && waterEvapCursor >= waterEvapQueue.size()
                 && meltedLakeIceCursor >= meltedLakeIceQueue.size()
@@ -538,7 +567,8 @@ final class ActiveBlastJob {
                 && napalmCursor >= napalmQueue.size()
                 && entityCursor >= entityQueue.size()
                 && !wpStillFalling
-                && !gasStillActive;
+                && !gasStillActive
+                && !windStillActive;
 
         if (done) {
             handle.markComplete();
@@ -719,12 +749,18 @@ final class ActiveBlastJob {
         return false;
     }
 
-    private void unpackWavefrontResult(WavefrontSolveResult result) {
+    private void unpackWavefrontEffectsResult(WavefrontEffectsResult result) {
         this.treeQueue = result.treeActions();
         this.fragileQueue = result.fragileHits();
         this.gasSolver = result.gasSolver();
+    }
 
-        // Schedule Stage 2 delayed shockwave hits for all living entities in range
+    /**
+     * Captures nearby living entities at detonation and sorts them by their exact speed-of-sound
+     * shockwave arrival tick so Stage 2 knockback & trauma ALWAYS land simultaneously with the
+     * acoustic boom and visual shockwave ring (never delayed behind tree or glass solvers).
+     */
+    private void scheduleInitialEntityShockwaves() {
         double entityRange = Math.min(
                 spec.maxEffectRadiusBlocks(),
                 Math.max(radii.lethalOpenRadius(), Math.max(radii.fragileGlassRadius(), 24.0))
@@ -733,23 +769,59 @@ final class ActiveBlastJob {
                 spec.origin().x() - entityRange, spec.origin().y() - entityRange, spec.origin().z() - entityRange,
                 spec.origin().x() + entityRange, spec.origin().y() + entityRange, spec.origin().z() + entityRange
         );
-        List<ScheduledEntityHit> scheduled = new ArrayList<>();
-        Vec3 probeOrigin = spec.origin().add(0.0, 0.8, 0.0);
-
+        List<PendingEntityHit> pending = new ArrayList<>();
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, box)) {
+            if (!entity.isAlive()) {
+                continue;
+            }
             Vec3 bodyPos = new Vec3(entity.getX(), entity.getY() + entity.getBbHeight() * 0.5, entity.getZ());
-            double localP = result.wavefront().sampleOverpressureKPa(bodyPos.x(), bodyPos.y(), bodyPos.z());
-            double localI = result.wavefront().sampleImpulseKPaMs(bodyPos.x(), bodyPos.y(), bodyPos.z());
-            double losFrac = measureEntityLosFraction(probeOrigin, entity);
+            double dist = spec.origin().distanceTo(bodyPos);
+            int arrival = BlastPhysics.shockwaveArrivalTicks(spec, dist);
+            pending.add(new PendingEntityHit(entity.getUUID(), arrival));
+        }
+        pending.sort(Comparator.comparingInt(PendingEntityHit::arrivalTick));
+        this.entityQueue = pending;
+    }
 
+    private void deliverDueEntityShockwaves() {
+        if (deferVisualBroadcast && !promptUnpacked) {
+            return;
+        }
+        if (!promptBreachedSurface) {
+            entityCursor = entityQueue.size();
+            return;
+        }
+        Vec3 probeOrigin = spec.origin().add(0.0, 0.8, 0.0);
+        while (entityCursor < entityQueue.size()) {
+            PendingEntityHit pending = entityQueue.get(entityCursor);
+            if (pending.arrivalTick() > elapsedTicks) {
+                break;
+            }
+            entityCursor++;
+            Entity raw = level.getEntity(pending.entityId());
+            if (!(raw instanceof LivingEntity entity) || !entity.isAlive()) {
+                continue;
+            }
+            Vec3 bodyPos = new Vec3(entity.getX(), entity.getY() + entity.getBbHeight() * 0.5, entity.getZ());
+            double losFrac = measureEntityLosFraction(probeOrigin, entity);
+            double localP;
+            double localI;
+            if (solvedWavefront != null) {
+                localP = solvedWavefront.sampleOverpressureKPa(bodyPos.x(), bodyPos.y(), bodyPos.z());
+                localI = solvedWavefront.sampleImpulseKPaMs(bodyPos.x(), bodyPos.y(), bodyPos.z());
+            } else {
+                // Close-range shockwave arrived before the 3D BFS finished: evaluate exact free-field
+                // Friedlander pressure attenuated by optical shelter so the hit is NEVER delayed!
+                double dist = spec.origin().distanceTo(bodyPos);
+                double shelter = 0.18 + 0.82 * losFrac;
+                localP = BlastPhysics.peakOverpressureKPa(spec, dist) * shelter;
+                localI = BlastPhysics.specificImpulseKPaMs(spec, dist) * shelter;
+            }
             ShockwaveExposure exp = TraumaModel.evaluateShockwave(spec, bodyPos, localP, localI, losFrac);
             if (exp.tier() != ShockwaveExposure.TraumaTier.NONE) {
-                int fireAt = Math.max(elapsedTicks, exp.arrivalTicks());
-                scheduled.add(new ScheduledEntityHit(entity.getUUID(), fireAt, exp));
+                deliverShockwaveToEntity(entity, exp);
             }
         }
-        scheduled.sort(Comparator.comparingInt(ScheduledEntityHit::fireAtTick));
-        this.entityQueue = scheduled;
     }
 
     private double measureEntityLosFraction(Vec3 blastOrigin, LivingEntity entity) {
@@ -770,12 +842,7 @@ final class ActiveBlastJob {
         return visible / (double) probes.length;
     }
 
-    private void deliverShockwaveToEntity(ScheduledEntityHit scheduled) {
-        Entity raw = level.getEntity(scheduled.entityId());
-        if (!(raw instanceof LivingEntity entity) || !entity.isAlive()) {
-            return;
-        }
-        ShockwaveExposure exp = scheduled.exposure();
+    private void deliverShockwaveToEntity(LivingEntity entity, ShockwaveExposure exp) {
 
         // 1. Directional blast knockback
         Vec3 kb = exp.knockbackVelocity();
@@ -812,6 +879,81 @@ final class ActiveBlastJob {
                     spec.origin().x(), spec.origin().y(), spec.origin().z()
             ));
         }
+    }
+
+    /**
+     * Applies bounded Friedlander positive/negative reversal wind and buoyant stem afterwind to
+     * server-authoritative entities (dropped items, projectiles, boats/minecarts, and mobs) on
+     * every other server tick for large detonations. Local players apply the exact same
+     * {@link BlastWindField} smoothly on the client so WASD movement is never overwritten.
+     */
+    private boolean tickBlastWind() {
+        if (!windField.active() || !promptBreachedSurface) {
+            return false;
+        }
+        int maxTicks = windField.durationTicks();
+        if (elapsedTicks > maxTicks) {
+            this.solvedWavefront = null;
+            return false;
+        }
+        if ((elapsedTicks & 1) != 0) {
+            return true;
+        }
+
+        double ageSec = elapsedTicks / BlastPhysics.TICKS_PER_SECOND;
+        double r = windField.maxRadiusBlocks();
+        double ox = spec.origin().x();
+        double oy = spec.origin().y();
+        double oz = spec.origin().z();
+        double maxY = oy + Math.min(80.0, radii.plumeHeight() * 0.72);
+        AABB box = new AABB(ox - r, oy - 16.0, oz - r, ox + r, maxY, oz + r);
+        Vec3 probeOrigin = spec.origin().add(0.0, 0.8, 0.0);
+
+        for (Entity entity : level.getEntitiesOfClass(Entity.class, box)) {
+            if (!entity.isAlive() || entity.isSpectator() || entity.isNoGravity() || entity.isPassenger()
+                    || entity instanceof ServerPlayer) {
+                continue;
+            }
+            BlastWindField.EntityClass windClass;
+            if (entity instanceof LivingEntity) {
+                windClass = BlastWindField.EntityClass.MOB;
+            } else if (entity instanceof VehicleEntity) {
+                windClass = BlastWindField.EntityClass.VEHICLE;
+            } else if (entity instanceof ItemEntity || entity instanceof Projectile) {
+                windClass = BlastWindField.EntityClass.ITEM_OR_PROJECTILE;
+            } else {
+                continue;
+            }
+
+            double ex = entity.getX();
+            double ey = entity.getY() + entity.getBbHeight() * 0.5;
+            double ez = entity.getZ();
+            Vec3 pos = new Vec3(ex, ey, ez);
+            double dist = pos.distanceTo(spec.origin());
+            if (dist > r) {
+                continue;
+            }
+
+            // Use solved 3D wavefront diffraction once ready; fall back to fast snapshot LOS on early ticks
+            double shelter;
+            if (solvedWavefront != null) {
+                double freeP = BlastPhysics.peakOverpressureKPa(spec, dist);
+                double localP = solvedWavefront.sampleOverpressureKPa(ex, ey, ez);
+                shelter = freeP > 1e-4 ? Math.max(0.0, Math.min(1.0, localP / freeP)) : 1.0;
+            } else {
+                shelter = CraterRaytracer.hasOpticalLineOfSight(snapshot, probeOrigin, pos) ? 1.0 : 0.15;
+            }
+            if (shelter <= 0.05) {
+                continue;
+            }
+
+            Vec3 dv = windField.velocityDelta(pos, ageSec, 2.0, shelter, windClass);
+            if (dv.lengthSquared() > 1e-8) {
+                entity.push(dv.x(), dv.y(), dv.z());
+                entity.syncVelocity = true;
+            }
+        }
+        return true;
     }
 
     private boolean tickWhitePhosphorus() {

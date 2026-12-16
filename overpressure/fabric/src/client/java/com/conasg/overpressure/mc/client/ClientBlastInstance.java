@@ -3,6 +3,7 @@ package com.conasg.overpressure.mc.client;
 import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.physics.BlastRadii;
+import com.conasg.overpressure.core.physics.BlastWindField;
 import com.conasg.overpressure.core.sim.IncendiaryPlanner;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
@@ -11,7 +12,10 @@ import com.conasg.overpressure.core.visual.FireballCloudModel;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.HitResult;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -103,6 +107,8 @@ final class ClientBlastInstance {
     final float minTerrainDrop;
     /** Pure-Java parametric fireball & cloud timeline (see {@link FireballCloudModel}). */
     final FireballCloudModel visualModel;
+    /** Pure-Java Friedlander reversal & buoyant stem afterwind field (large blasts only). */
+    final BlastWindField windField;
     /** Per-blast noise phase so no two clouds share the same billows. */
     final float noisePhase;
 
@@ -181,6 +187,7 @@ final class ClientBlastInstance {
 
         this.visualModel = FireballCloudModel.of(spec, radii, plumeScale, maxAgeTicks / 20.0,
                 isTinyBurst, isMushroomScale, hasSurfaceContact());
+        this.windField = BlastWindField.of(spec, radii);
         this.noisePhase = (float) ((spec.seed() & 0xFFFF) / 65535.0 * 97.0);
         FireballCloudModel.State s0 = visualModel.sample(0.0);
         this.torusCenterY = this.prevTorusCenterY = s0.capCenterY();
@@ -310,9 +317,39 @@ final class ClientBlastInstance {
         if (ageTicks <= maxAgeTicks * 0.55) {
             emitEmbersAndWpTrails(simRate);
         }
+        applyClientPlayerWind(level, ageSeconds);
         updatePuffs();
 
         return ageTicks > maxAgeTicks && puffs.isEmpty();
+    }
+
+    /**
+     * Applies the smooth 20 Hz negative-phase reversal &amp; buoyant stem afterwind directly to the
+     * authoritative local player so WASD movement is preserved cleanly without server packet resets.
+     */
+    private void applyClientPlayerWind(ClientLevel level, double ageSeconds) {
+        if (level == null || !windField.active() || ageSeconds > windField.durationSeconds()) {
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !player.isAlive() || player.isSpectator()
+                || player.getAbilities().flying || player.isPassenger()) {
+            return;
+        }
+        Vec3 bodyPos = new Vec3(player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ());
+        if (bodyPos.distanceTo(spec.origin()) > windField.maxRadiusBlocks()) {
+            return;
+        }
+        // Shelter check: indoor / behind-wall players feel at most a faint diffracted draft
+        var from = new net.minecraft.world.phys.Vec3(spec.origin().x(), spec.origin().y() + 1.0, spec.origin().z());
+        var to = new net.minecraft.world.phys.Vec3(player.getX(), player.getEyeY(), player.getZ());
+        HitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        double shelter = hit.getType() == HitResult.Type.MISS ? 1.0 : 0.12;
+
+        Vec3 dv = windField.velocityDelta(bodyPos, ageSeconds, 1.0, shelter, BlastWindField.EntityClass.PLAYER);
+        if (dv.lengthSquared() > 1e-8) {
+            player.push(dv.x(), dv.y(), dv.z());
+        }
     }
 
     float globalFade(float partialTick) {
@@ -537,6 +574,9 @@ final class ClientBlastInstance {
     }
 
     private void updatePuffs() {
+        double ageSec = ageTicks / BlastPhysics.TICKS_PER_SECOND;
+        boolean applyWind = windField.active() && !containedUnderground && !highAltEmp
+                && ageSec <= windField.durationSeconds();
         Iterator<CloudPuff> it = puffs.iterator();
         while (it.hasNext()) {
             CloudPuff p = it.next();
@@ -555,6 +595,13 @@ final class ClientBlastInstance {
                 p.vx = p.vx * 0.96 + (rng.nextDouble() - 0.5) * 0.015;
                 p.vz = p.vz * 0.96 + (rng.nextDouble() - 0.5) * 0.015;
                 p.vy = p.vy * 0.985 - 0.004;
+                if (applyWind) {
+                    Vec3 w = windField.velocityDelta(new Vec3(p.x, p.y, p.z), ageSec, 1.0, 1.0,
+                            BlastWindField.EntityClass.PARTICLE);
+                    p.vx += w.x();
+                    p.vy += w.y();
+                    p.vz += w.z();
+                }
             } else {
                 p.vx *= 0.96;
                 p.vz *= 0.96;
