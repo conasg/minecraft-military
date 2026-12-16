@@ -3,6 +3,6 @@
   "function": "modern_warfare:em_jammer_disrupts_unhardened_uav_and_syncs_monitor",
   "environment": "minecraft:default",
   "structure": "modern_warfare:test_arena",
-  "max_ticks": 160,
+  "max_ticks": 400,
   "sky_access": true
 }

@@ -989,6 +989,7 @@ public class InfrastructureGameTests {
             if (monitor.jammerEnabled()) {
                 throw assertFail("ECM OFF toggle did not propagate to monitor snapshot");
             }
+            helper.setBlock(jamRel, net.minecraft.world.level.block.Blocks.AIR);
         });
     }
 
@@ -1697,7 +1698,12 @@ public class InfrastructureGameTests {
         }
         iffMissile.discard();
 
-        // 3. Deployable Field Relay + CommsMesh live link
+        // 3. Deployable Field Relay + CommsMesh live link (clear any leftover EW jammers from sibling test arenas)
+        for (com.conasg.modernwarfare.mc.JammerBlockEntity leftover : com.conasg.modernwarfare.mc.JammerBlockEntity.activeJammers()) {
+            if (leftover.getLevel() == level && !leftover.isRemoved()) {
+                level.removeBlock(leftover.getBlockPos(), false);
+            }
+        }
         BlockPos relayRel = new BlockPos(6, 2, 4);
         helper.setBlock(relayRel, ModernWarfareRegistries.FIELD_RELAY);
         var relay = helper.getBlockEntity(relayRel, com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity.class);
