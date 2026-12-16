@@ -1,10 +1,13 @@
 package com.conasg.overpressure.mc.client;
 
+import com.conasg.overpressure.core.visual.CloudNoiseVolume;
 import com.conasg.overpressure.mc.Overpressure;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Generates crisp, stylized procedural textures on client startup so Overpressure renders organic,
@@ -21,9 +24,55 @@ public final class BlastTextures {
     public static final Identifier CLOUD_PUFF = Overpressure.id("dynamic/cloud_puff");
     public static final Identifier RADIAL_GLOW = Overpressure.id("dynamic/radial_glow");
 
+    /** Voxels per axis of the tileable cloud/fireball noise volume (see {@link CloudNoiseVolume}). */
+    public static final int NOISE_SIZE = 64;
+    /** Slice tile edge in the atlas: 64 voxels + 1-texel wrapped gutter each side for seamless bilinear. */
+    public static final int NOISE_TILE = NOISE_SIZE + 2;
+    /** Slices laid out as an 8x8 grid. */
+    public static final int NOISE_GRID = 8;
+    public static final int NOISE_ATLAS = NOISE_TILE * NOISE_GRID; // 528
+    private static final long NOISE_SEED = 0x0E9_C10D_5EEDL;
+
     private static boolean registered = false;
+    private static volatile CompletableFuture<byte[]> noiseBake;
 
     private BlastTextures() {}
+
+    /** Starts baking the 64^3 noise volume off-thread (~0.3 s) so the first blast never hitches. */
+    public static void prewarmNoise() {
+        if (noiseBake == null) {
+            noiseBake = CompletableFuture.supplyAsync(() -> CloudNoiseVolume.bake(NOISE_SIZE, NOISE_SEED));
+        }
+    }
+
+    /**
+     * Packs the baked RGBA noise volume into a 528x528 2D atlas of 8x8 slice tiles. Each 66x66 tile
+     * carries a wrapped 1-texel gutter so hardware bilinear filtering stays seamless at tile borders;
+     * {@code blast.fsh} reconstructs trilinear filtering by blending adjacent Z slices.
+     */
+    public static NativeImage buildNoiseAtlas() {
+        prewarmNoise();
+        byte[] vol = noiseBake.join();
+        int n = NOISE_SIZE;
+        NativeImage img = new NativeImage(NativeImage.Format.RGBA, NOISE_ATLAS, NOISE_ATLAS, false);
+        for (int z = 0; z < n; z++) {
+            int tileX = (z % NOISE_GRID) * NOISE_TILE;
+            int tileY = (z / NOISE_GRID) * NOISE_TILE;
+            for (int j = 0; j < NOISE_TILE; j++) {
+                int y = Math.floorMod(j - 1, n);
+                for (int i = 0; i < NOISE_TILE; i++) {
+                    int x = Math.floorMod(i - 1, n);
+                    int idx = ((z * n + y) * n + x) * CloudNoiseVolume.CHANNELS;
+                    int r = vol[idx] & 0xFF;
+                    int g = vol[idx + 1] & 0xFF;
+                    int b = vol[idx + 2] & 0xFF;
+                    int a = vol[idx + 3] & 0xFF;
+                    img.setPixel(tileX + i, tileY + j, packAbgr(a, r, g, b));
+                }
+            }
+        }
+        return img;
+    }
 
     public static void ensureRegistered() {
         if (registered) {

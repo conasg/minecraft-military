@@ -7,6 +7,7 @@ import com.conasg.overpressure.core.sim.IncendiaryPlanner;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.BurstGeometry;
+import com.conasg.overpressure.core.visual.FireballCloudModel;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -100,6 +101,10 @@ final class ClientBlastInstance {
     final float terrainHalfSpan;
     final byte[] terrainHeightBytes;
     final float minTerrainDrop;
+    /** Pure-Java parametric fireball & cloud timeline (see {@link FireballCloudModel}). */
+    final FireballCloudModel visualModel;
+    /** Per-blast noise phase so no two clouds share the same billows. */
+    final float noisePhase;
 
     // Smoothly interpolated volumetric torus/plume geometry
     double torusCenterY, prevTorusCenterY;
@@ -174,11 +179,14 @@ final class ClientBlastInstance {
         }
         this.maxAgeTicks = Math.min(1650, baseLife);
 
-        this.torusCenterY = this.prevTorusCenterY = Math.max(1.5, radii.fireballRadius() * 0.75);
-        this.torusMajorR = this.prevTorusMajorR = Math.max(1.2, radii.fireballRadius() * 0.65);
-        this.torusMinorR = this.prevTorusMinorR = torusMajorR * 0.48;
-        boolean coldDust = spec.profile().plumeStyle() == BlastProfile.PlumeStyle.KINETIC_DUST;
-        this.coreHeat = this.prevCoreHeat = coldDust ? 0.0 : 1.0;
+        this.visualModel = FireballCloudModel.of(spec, radii, plumeScale, maxAgeTicks / 20.0,
+                isTinyBurst, isMushroomScale, hasSurfaceContact());
+        this.noisePhase = (float) ((spec.seed() & 0xFFFF) / 65535.0 * 97.0);
+        FireballCloudModel.State s0 = visualModel.sample(0.0);
+        this.torusCenterY = this.prevTorusCenterY = s0.capCenterY();
+        this.torusMajorR = this.prevTorusMajorR = s0.capMajorRadius();
+        this.torusMinorR = this.prevTorusMinorR = s0.capMinorRadius();
+        this.coreHeat = this.prevCoreHeat = s0.coreHeat();
 
         this.shockwaveMaxRadius = highAltEmp
                 ? Math.max(180.0, Math.min(480.0, BlastPhysics.empRadiusBlocks(spec)))
@@ -293,19 +301,11 @@ final class ClientBlastInstance {
 
         double lifeFrac = Math.min(1.0, (double) ageTicks / maxAgeTicks);
         double simRate = lifeFrac < 0.45 ? 1.0 : Math.max(0.0, 1.0 - (lifeFrac - 0.45) / 0.45);
-        double targetHeight = Math.max(6.0, radii.plumeHeight() * 0.80);
-        double sqrtScale = Math.sqrt(plumeScale);
-
-        double maxRisePerTick = 0.16 + 0.13 * sqrtScale;
-        double desiredRise = (targetHeight - torusCenterY) * 0.0055 * (0.25 + 0.75 * simRate);
-        torusCenterY += Math.max(0.0, Math.min(maxRisePerTick, desiredRise));
-        torusMajorR += (0.016 * sqrtScale + 0.004 * Math.sqrt(torusCenterY)) * simRate;
-        torusMinorR = torusMajorR * 0.48;
-        if (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.KINETIC_DUST) {
-            coreHeat = 0.0;
-        } else {
-            coreHeat = Math.max(0.0, Math.pow(1.0 - Math.min(1.0, lifeFrac * 1.45), 1.6));
-        }
+        FireballCloudModel.State s = visualModel.sample(ageSeconds);
+        torusCenterY = s.capCenterY();
+        torusMajorR = s.capMajorRadius();
+        torusMinorR = s.capMinorRadius();
+        coreHeat = s.coreHeat();
 
         if (ageTicks <= maxAgeTicks * 0.55) {
             emitEmbersAndWpTrails(simRate);
@@ -362,19 +362,16 @@ final class ClientBlastInstance {
             float fade = (ageSec - 2.8f) / 5.7f;
             return fade >= 1.0f ? 0.0f : (1.0f - fade * fade);
         }
-        float durationSec = (float) (isNuclear ? 6.5 : (isTinyBurst ? 0.22 : (0.50 + 0.50 * plumeScale)));
-        if (ageSec >= durationSec) {
-            return 0.0f;
-        }
-        float t = ageSec / durationSec;
-        return (1.0f - t * t);
+        return (float) visualModel.sample(ageSec).fireballLuminosity();
     }
 
     double currentFireballRadius(float partialTick) {
-        float ageSec = (ageTicks + partialTick) / 20.0f;
-        double maxR = Math.max(1.2, radii.fireballRadius() * 1.15);
-        double growRate = isNuclear ? 2.4 : 6.5;
-        return maxR * (1.0 - Math.exp(-ageSec * growRate));
+        return visualModel.sample((ageTicks + partialTick) / 20.0).fireballRadius();
+    }
+
+    /** Full parametric visual state at render time (closed-form, so no tick interpolation needed). */
+    FireballCloudModel.State visualState(float partialTick) {
+        return visualModel.sample((ageTicks + partialTick) / 20.0);
     }
 
     private void triggerInitialAmbientFlash() {
@@ -639,22 +636,13 @@ final class ClientBlastInstance {
             case BlastDetonatePayload.BURST_SUBSURFACE -> BurstGeometry.subsurface(p.burstHeightOrDepth());
             default -> BurstGeometry.SURFACE;
         };
-        BlastProfile profile = switch (p.profileId()) {
-            case "frag_bomblet" -> BlastProfile.FRAG_BOMBLET;
-            case "bunker_buster" -> BlastProfile.BUNKER_BUSTER;
-            case "thermobaric" -> BlastProfile.THERMOBARIC;
-            case "kinetic_impact" -> BlastProfile.KINETIC_IMPACT;
-            case "napalm" -> BlastProfile.NAPALM;
-            case "white_phosphorus" -> BlastProfile.WHITE_PHOSPHORUS;
-            case "toxic_gas" -> BlastProfile.TOXIC_GAS;
-            case "tactical_nuclear" -> BlastProfile.TACTICAL_NUCLEAR;
-            default -> BlastProfile.HIGH_EXPLOSIVE;
-        };
+        BlastProfile profile = p.profile();
         return BlastSpec.builder(p.x(), p.y(), p.z())
                 .energyMJ(p.energyMJ())
                 .worldScale(p.worldScale())
                 .burstGeometry(geom)
                 .profile(profile)
+                .fuelMassKg(p.fuelMassKg())
                 .seed(p.seed())
                 .build();
     }

@@ -216,7 +216,8 @@ public final class ModernWarfareCommand {
         }
 
         Warhead warhead = switch (warheadId) {
-            case "he" -> new HighExplosiveWarhead();
+            // Match the airframe: Storm Shadow's ~450 kg BROACH warhead (≈1.8 GJ) vs the default medium HE
+            case "he" -> "owa".equals(airframe) ? new HighExplosiveWarhead() : new HighExplosiveWarhead(6.0, 9.0, true);
             case "inert" -> new InertWarhead();
             case "cluster" -> WarheadKind.CLUSTER.createWarhead(false);
             case "napalm" -> WarheadKind.NAPALM.createWarhead(false);

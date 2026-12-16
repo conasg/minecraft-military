@@ -161,15 +161,20 @@ public final class BlastWorldRenderer {
                                 0.88f, 0.96f, 1.0f, Math.min(1.0f, fbStrength * 1.1f), LightCoordsUtil.FULL_BRIGHT);
                     }
                 } else if (fbStrength > 0.01f && blast.volumetricStyle() != 3) {
-                    // Emissive outer fiery glow + incandescent heart so Iris shaderpacks capture vivid HDR bloom & water reflections
-                    float fbR = (float) blast.currentFireballRadius(partialTick);
-                    float riseY = (float) Math.min(blast.interpTorusCenterY(partialTick) * 0.55f, fbR * 0.75f);
-                    emitBillboard(vc, entry, pose, ox, oy + riseY, oz,
-                            camRight, camUp, fbR * 2.65f, 0.0f,
-                            1.0f, 0.56f, 0.16f, Math.min(0.65f, fbStrength * 0.55f), LightCoordsUtil.FULL_BRIGHT);
-                    emitBillboard(vc, entry, pose, ox, oy + riseY, oz,
-                            camRight, camUp, fbR * 1.15f, 0.0f,
-                            1.0f, 0.95f, 0.80f, Math.min(0.95f, fbStrength * 0.92f), LightCoordsUtil.FULL_BRIGHT);
+                    // Small emissive bloom/reflection hint only: the textured fireball itself is raymarched in
+                    // blast.fsh. Kept inside the fireball so Iris HDR bloom & water reflections still pick it up
+                    // without a smooth Gaussian blob washing out the turbulent surface.
+                    var vs = blast.visualState(partialTick);
+                    float fbR = (float) vs.fireballRadius();
+                    float cy = oy + (float) (blast.volumetricOriginY() - blast.spec.origin().y() + vs.fireballCenterY());
+                    float[] hot = blackbodyRgb(vs.fireballTemperatureK());
+                    emitBillboard(vc, entry, pose, ox, cy, oz,
+                            camRight, camUp, fbR * 1.25f, 0.0f,
+                            hot[0], hot[1], hot[2], Math.min(0.30f, fbStrength * 0.30f), LightCoordsUtil.FULL_BRIGHT);
+                    emitBillboard(vc, entry, pose, ox, cy, oz,
+                            camRight, camUp, fbR * 0.60f, 0.0f,
+                            Math.min(1.0f, hot[0] * 0.5f + 0.5f), Math.min(1.0f, hot[1] * 0.5f + 0.5f), Math.min(1.0f, hot[2] * 0.5f + 0.5f),
+                            Math.min(0.55f, fbStrength * 0.55f), LightCoordsUtil.FULL_BRIGHT);
                 }
 
                 // C. White Phosphorus incandescent falling burning streamer heads
@@ -258,6 +263,15 @@ public final class BlastWorldRenderer {
         float nz = len > 1e-5f ? dz / len : 0.0f;
         vc.addVertex(pose, x0, y0, z0).setColor(r, g, b, a).setNormal(entry, nx, ny, nz).setLineWidth(2.0f);
         vc.addVertex(pose, x1, y1, z1).setColor(r, g, b, a).setNormal(entry, nx, ny, nz).setLineWidth(2.0f);
+    }
+
+    /** Normalised blackbody RGB (same Tanner Helland fit as {@code blast.fsh}). */
+    static float[] blackbodyRgb(double kelvin) {
+        double t = Math.max(800.0, Math.min(12000.0, kelvin)) / 100.0;
+        double r = t <= 66.0 ? 1.0 : 1.292936 * Math.pow(t - 60.0, -0.1332047592);
+        double g = t <= 66.0 ? 0.3900815788 * Math.log(t) - 0.6318414438 : 1.129890861 * Math.pow(t - 60.0, -0.0755148492);
+        double b = t >= 66.0 ? 1.0 : (t <= 19.0 ? 0.0 : 0.5432067891 * Math.log(t - 10.0) - 1.19625408914);
+        return new float[] {(float) Mth.clamp(r, 0.0, 1.0), (float) Mth.clamp(g, 0.0, 1.0), (float) Mth.clamp(b, 0.0, 1.0)};
     }
 
     private static boolean withinVisualRange(ClientBlastInstance blast, Vec3 camPos) {

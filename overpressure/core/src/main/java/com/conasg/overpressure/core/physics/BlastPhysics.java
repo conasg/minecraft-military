@@ -272,11 +272,21 @@ public final class BlastPhysics {
     public static double fireballRadiusMeters(BlastSpec spec) {
         double wKg = spec.tntEquivalentKg();
         if (spec.profile().doubleFlash()) {
-            // Nuclear fireball scaling: R_max ~ 0.66 * W_kg^0.40 (gives ~55 m for 500t = 500,000 kg)
+            // Nuclear fireball scaling: R_max ~ 0.29 * W_kg^0.40 (gives ~55 m radius / 110 m diameter for 500 t)
             return 0.29 * Math.pow(wKg, 0.40);
         }
-        double thermalBoost = 0.75 + 1.4 * spec.profile().thermalFraction();
-        return 0.72 * Math.cbrt(wKg) * thermalBoost;
+        // Empirical HE fireball diameter D = 3.86 W^0.32 m (Gayle & Bransford), widened by fuel-rich
+        // / thermal fills (thermobaric, napalm).
+        double thermalBoost = Math.min(1.8, (0.75 + 1.4 * spec.profile().thermalFraction()) / 0.862);
+        double rHe = 1.93 * Math.pow(wKg, 0.32) * thermalBoost;
+        // Residual hydrocarbon fuel carried by the delivery airframe (Jet-A1 / petrol):
+        // CCPS / Roberts hydrocarbon fireball diameter D_fuel = 5.8 * M_fuel^(1/3) m -> R = 2.9 * M^(1/3) m.
+        // Combines volumetrically with the warhead detonation cloud.
+        if (spec.fuelMassKg() > 0.0) {
+            double rFuel = 2.9 * Math.cbrt(spec.fuelMassKg());
+            return Math.cbrt(rHe * rHe * rHe + rFuel * rFuel * rFuel);
+        }
+        return rHe;
     }
 
     /** Luminous fireball radius in Minecraft blocks. */

@@ -107,8 +107,14 @@ public final class ImpactEffects {
             }
             case HIGH_EXPLOSIVE -> {
                 if (report.destroysTerrain()) {
-                    // Overpressure synthesizes & plays the shockwave-delayed dynamic blast audio natively
-                    OverpressureBridge.detonateHighExplosive(level, report);
+                    // Overpressure synthesizes & plays the shockwave-delayed dynamic blast audio natively.
+                    // Air-breathing airframes carry unburnt hydrocarbon fuel on impact (Shahed ~45 kg petrol,
+                    // Storm Shadow ~240 kg Jet-A1), producing the huge buoyant orange fireball seen in real footage.
+                    double fuelKg = 0.0;
+                    if (airframe != null && !airframe.isInterceptor() && !(airframe instanceof BallisticMissileEntity)) {
+                        fuelKg = (airframe instanceof OwaDroneEntity) ? 45.0 : 240.0;
+                    }
+                    OverpressureBridge.detonateHighExplosive(level, report, fuelKg);
                 } else if (report.power() >= WINDOW_MIN_POWER) {
                     // Non-terrain-destructive HE: keep crisp optical LOS window sweep + Overpressure audio/visuals
                     OverpressureBridge.detonateAirburst(level, report);

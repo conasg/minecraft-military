@@ -145,14 +145,14 @@ public final class ClientTraumaState {
             empFlashTint = 0.0f;
         }
 
-        // Retinal whiteout holds near-blind then slowly recovers to normal vision
+        // Retinal whiteout: brief full-dazzle peak (~25% of hold) then rapid photobleach recovery so
+        // bright incandescent plasma burns through the afterimage as vision returns.
         if (blindHoldTicks > 0) {
             blindHoldTicks--;
             float frac = (float) blindHoldTicks / Math.max(1, blindTotalTicks);
-            // Smooth curve: stays blindingly bright for first ~45% of duration, then clears gradually
-            retinalWhiteout = Mth.clamp((float) Math.pow(frac, 0.65), 0.0f, 1.0f);
+            retinalWhiteout = Mth.clamp((float) Math.pow(frac, 1.35), 0.0f, 1.0f);
         } else {
-            retinalWhiteout = Math.max(0.0f, retinalWhiteout * 0.88f - 0.01f);
+            retinalWhiteout = Math.max(0.0f, retinalWhiteout * 0.86f - 0.012f);
         }
 
         // Concussion blur decay

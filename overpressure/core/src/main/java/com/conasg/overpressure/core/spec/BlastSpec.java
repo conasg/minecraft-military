@@ -22,7 +22,8 @@ public record BlastSpec(
         long seed,
         NuclearVariant nuclearVariant,
         int durationTicks,
-        int tintRgb) {
+        int tintRgb,
+        double fuelMassKg) {
 
     /** Specific detonation energy of 1 kg of TNT in megajoules. */
     public static final double TNT_MJ_PER_KG = 4.184;
@@ -50,6 +51,26 @@ public record BlastSpec(
         if (durationTicks < 0) {
             durationTicks = 0;
         }
+        if (!(fuelMassKg > 0.0) || !Double.isFinite(fuelMassKg)) {
+            fuelMassKg = 0.0;
+        }
+    }
+
+    /**
+     * Compatibility constructor without residual fuel (pure explosive charge).
+     */
+    public BlastSpec(
+            Vec3 origin, double energyMJ, BurstGeometry burstGeometry, BlastProfile profile, double worldScale,
+            boolean destroysTerrain, double maxEffectRadiusBlocks, long seed, NuclearVariant nuclearVariant,
+            int durationTicks, int tintRgb) {
+        this(origin, energyMJ, burstGeometry, profile, worldScale, destroysTerrain, maxEffectRadiusBlocks, seed,
+                nuclearVariant, durationTicks, tintRgb, 0.0);
+    }
+
+    /** Copy with a different origin (e.g. seated onto the ground for a contact-fuzed surface burst). */
+    public BlastSpec withOrigin(Vec3 newOrigin) {
+        return new BlastSpec(newOrigin, energyMJ, burstGeometry, profile, worldScale, destroysTerrain,
+                maxEffectRadiusBlocks, seed, nuclearVariant, durationTicks, tintRgb, fuelMassKg);
     }
 
     /** Convenience constructor preserving 8-arg compatibility. */
@@ -169,6 +190,7 @@ public record BlastSpec(
         private NuclearVariant nuclearVariant = NuclearVariant.STANDARD;
         private int durationTicks = 0;
         private int tintRgb = 0;
+        private double fuelMassKg = 0.0;
 
         private Builder(Vec3 origin) {
             this.origin = Objects.requireNonNull(origin, "origin");
@@ -229,9 +251,19 @@ public record BlastSpec(
             return this;
         }
 
+        /**
+         * Unburnt hydrocarbon fuel carried by the delivery vehicle (jet fuel / petrol, kg). It flashes into a
+         * large, long-burning fuel fireball (CCPS: D = 5.8 M^1/3 m, t = 0.45 M^1/3 s) around the charge's own
+         * short detonation fireball — the dominant fireball seen in cruise-missile / drone strike footage.
+         */
+        public Builder fuelMassKg(double fuelMassKg) {
+            this.fuelMassKg = Math.max(0.0, fuelMassKg);
+            return this;
+        }
+
         public BlastSpec build() {
             return new BlastSpec(origin, energyMJ, burstGeometry, profile, worldScale,
-                    destroysTerrain, maxEffectRadiusBlocks, seed, nuclearVariant, durationTicks, tintRgb);
+                    destroysTerrain, maxEffectRadiusBlocks, seed, nuclearVariant, durationTicks, tintRgb, fuelMassKg);
         }
     }
 }

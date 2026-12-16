@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.client;
 
+import com.conasg.overpressure.core.visual.FireballCloudModel;
 import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.network.GasVolumePayload;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -54,16 +55,18 @@ public final class BlastPostEffect {
     //   vec4 SunAndRad             =  16 bytes (xyz = sunDir, w = radSpeckleIntensity)
     //   vec4 TerrainSpans          =  16 bytes
     //   vec4 TerrainDrops          =  16 bytes
-    //   vec4 Blasts[20]            = 320 bytes (4 blasts x 5 vec4)
+    //   vec4 Blasts[28]            = 448 bytes (4 blasts x 7 vec4)
     //   vec4 GasVolumes[6]         =  96 bytes (2 gas volumes x 3 vec4)
-    // Total                        = 576 bytes
-    private static final int UNIFORM_BYTES = 576;
+    // Total                        = 704 bytes
+    private static final int UNIFORM_BYTES = 704;
+    private static final int VEC4_PER_BLAST = 7;
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
             .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("TerrainSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("GasVolumeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("NoiseSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("BlastParams", UniformType.UNIFORM_BUFFER)
             .build();
 
@@ -87,6 +90,8 @@ public final class BlastPostEffect {
     private static DynamicTexture terrainHeightTex;
     @Nullable
     private static DynamicTexture gasVolumeTex;
+    @Nullable
+    private static DynamicTexture noiseVolumeTex;
 
     private static final int[] LAST_TERRAIN_IDS = {-1, -1, -1, -1};
     private static final long[] LAST_GAS_REVS = {-1L, -1L};
@@ -180,7 +185,8 @@ public final class BlastPostEffect {
         syncGasVolumeTexture(gasVolumes);
         GpuTextureView terrainView = terrainHeightTex.getTextureView();
         GpuTextureView gasView = gasVolumeTex.getTextureView();
-        if (terrainView == null || gasView == null) {
+        GpuTextureView noiseView = noiseVolumeTex.getTextureView();
+        if (terrainView == null || gasView == null || noiseView == null) {
             return;
         }
 
@@ -232,7 +238,7 @@ public final class BlastPostEffect {
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             STAGING.putFloat(i < visible.size() ? visible.get(i).minTerrainDrop : 0.0f);
         }
-        // 8. Blasts[20]
+        // 8. Blasts[28]
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             if (i < visible.size()) {
                 ClientBlastInstance b = visible.get(i);
@@ -241,7 +247,9 @@ public final class BlastPostEffect {
                 float rz = (float) (b.spec.origin().z() - camPos.z);
                 int packedStyle = b.volumetricStyle()
                         + (b.maritimeSteam ? 16 : 0)
-                        + (b.hasSurfaceContact() ? 32 : 0);
+                        + (b.hasSurfaceContact() ? 32 : 0)
+                        + (b.isNuclear ? 64 : 0);
+                FireballCloudModel.State vs = b.visualState(partialTick);
 
                 STAGING.putFloat(rx);
                 STAGING.putFloat(ry);
@@ -267,8 +275,20 @@ public final class BlastPostEffect {
                 STAGING.putFloat(b.globalFade(partialTick));
                 STAGING.putFloat(b.fireballStrength(partialTick));
                 STAGING.putFloat(b.skyGlowStrength(partialTick));
+
+                // b5: fireball centre Y, blackbody temperature (K), soot veil, nuclear NO2 tint
+                STAGING.putFloat((float) vs.fireballCenterY());
+                STAGING.putFloat((float) vs.fireballTemperatureK());
+                STAGING.putFloat((float) vs.soot());
+                STAGING.putFloat((float) vs.no2Tint());
+
+                // b6: cumulative toroidal roll angle, cap flatten, per-blast noise phase, fireball turbulence
+                STAGING.putFloat((float) vs.rollAngleRad());
+                STAGING.putFloat((float) vs.capFlatten());
+                STAGING.putFloat(b.noisePhase);
+                STAGING.putFloat((float) vs.fireballTurbulence());
             } else {
-                for (int k = 0; k < 20; k++) {
+                for (int k = 0; k < VEC4_PER_BLAST * 4; k++) {
                     STAGING.putFloat(0.0f);
                 }
             }
@@ -314,6 +334,8 @@ public final class BlastPostEffect {
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("GasVolumeSampler", gasView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("NoiseSampler", noiseView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("BlastParams", uniformBuffer.slice());
             pass.draw(3, 1, 0, 0);
         }
@@ -339,6 +361,10 @@ public final class BlastPostEffect {
             gasVolumeTex = new DynamicTexture(() -> "overpressure_gas_volumes", img);
             gasVolumeTex.upload();
             Arrays.fill(LAST_GAS_REVS, -1L);
+        }
+        if (noiseVolumeTex == null) {
+            noiseVolumeTex = new DynamicTexture(() -> "overpressure_cloud_noise", BlastTextures.buildNoiseAtlas());
+            noiseVolumeTex.upload();
         }
     }
 

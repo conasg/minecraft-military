@@ -54,6 +54,7 @@ public final class OverpressureEngine {
             return releasePlume(level, pb.build());
         }
 
+        spec = seatSurfaceBurst(level, spec);
         int id = NEXT_BLAST_ID.getAndIncrement();
         BlastHandle handle = new BlastHandle(id, spec);
         ActiveBlastJob job = new ActiveBlastJob(level, id, spec, handle, ensureWorkerPool());
@@ -61,6 +62,44 @@ public final class OverpressureEngine {
         // rather than broadcasting an instant server-wide explosion sound at t = 0.
         ACTIVE_JOBS.add(job);
         return handle;
+    }
+
+    /** Max height above solid ground at which a SURFACE burst is treated as ground contact. */
+    private static final int SURFACE_SEAT_MAX_DROP = 4;
+
+    /**
+     * Contact/proximity-fuzed munitions (e.g. a diving cruise missile's swept HIT test) report their
+     * detonation point 1-2 blocks above the ground. For a {@code SURFACE} burst, seat the origin on the
+     * ground beneath (0.1 above the top face) so the crater, fireball dome, base surge and debris all
+     * couple to the terrain consistently. Water, plants and snow layers are not "ground" for this purpose.
+     */
+    static BlastSpec seatSurfaceBurst(ServerLevel level, BlastSpec spec) {
+        if (!(spec.burstGeometry() instanceof com.conasg.overpressure.core.spec.BurstGeometry.Surface)) {
+            return spec;
+        }
+        Vec3 o = spec.origin();
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos(
+                net.minecraft.util.Mth.floor(o.x()), net.minecraft.util.Mth.floor(o.y()), net.minecraft.util.Mth.floor(o.z()));
+        if (!level.hasChunkAt(pos)) {
+            return spec;
+        }
+        int startY = pos.getY();
+        for (int y = startY; y >= startY - SURFACE_SEAT_MAX_DROP && y >= level.getMinY(); y--) {
+            pos.setY(y);
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+            if (!state.getFluidState().isEmpty()) {
+                return spec;
+            }
+            if (state.isAir() || state.canBeReplaced()) {
+                continue;
+            }
+            double seatedY = y + 1.1;
+            if (seatedY >= o.y()) {
+                return spec;
+            }
+            return spec.withOrigin(new Vec3(o.x(), seatedY, o.z()));
+        }
+        return spec;
     }
 
     /**

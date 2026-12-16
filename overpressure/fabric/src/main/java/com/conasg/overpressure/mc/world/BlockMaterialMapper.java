@@ -70,7 +70,15 @@ public final class BlockMaterialMapper {
                     if (state.isAir() || !state.getFluidState().isEmpty()) {
                         continue;
                     }
-                    MapColor mapColor = state.getMapColor(level, p);
+                    // Blasts loft the soil, not the grass blades: skip vegetation, and treat grass/moss/
+                    // mycelium/podzol-topped earth as the dirt it actually excavates (no green "poison" dust).
+                    if (state.is(BlockTags.LEAVES) || state.canBeReplaced()) {
+                        continue;
+                    }
+                    MapColor mapColor = state.is(BlockTags.DIRT) ? MapColor.DIRT : state.getMapColor(level, p);
+                    if (mapColor == MapColor.PLANT || mapColor == MapColor.GRASS) {
+                        continue;
+                    }
                     if (mapColor != MapColor.NONE) {
                         int col = mapColor.col;
                         rSum += (col >> 16) & 0xFF;
@@ -88,11 +96,11 @@ public final class BlockMaterialMapper {
         int r = (int) (rSum / samples);
         int g = (int) (gSum / samples);
         int b = (int) (bSum / samples);
-        // Slightly desaturate & brighten toward dusty earth tones so grass doesn't look neon green
+        // Desaturate toward dusty earth tones: airborne dust is always greyer than the ground it came from
         int luma = (r * 77 + g * 150 + b * 29) >> 8;
-        r = (r * 55 + luma * 30 + 145 * 15) / 100;
-        g = (g * 50 + luma * 35 + 135 * 15) / 100;
-        b = (b * 45 + luma * 40 + 120 * 15) / 100;
+        r = (r * 50 + luma * 32 + 145 * 18) / 100;
+        g = (g * 45 + luma * 37 + 132 * 18) / 100;
+        b = (b * 40 + luma * 42 + 118 * 18) / 100;
         return ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
     }
 

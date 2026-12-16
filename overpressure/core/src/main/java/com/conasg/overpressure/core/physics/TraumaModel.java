@@ -44,8 +44,10 @@ public final class TraumaModel {
         int blindTicks = 0;
         double effectiveBlindIdx = flashIdx * gazeFactor;
         if (effectiveBlindIdx >= 0.45) {
-            // Smooth logarithmic curve: ~30 ticks (1.5s) at threshold up to ~240 ticks (12s) staring at a close nuke.
-            double seconds = Math.min(12.0, 1.4 + 2.3 * Math.log1p(effectiveBlindIdx * 1.8));
+            // Daylight constricted-pupil retinal flash blindness (Glasstone & Dolan §12.79):
+            // ~1.5 s near threshold up to ~6.5 s staring directly at a close nuclear detonation,
+            // so the player feels the blinding double flash and recovers in time to see the plasma fireball climb.
+            double seconds = Math.min(6.5, 1.2 + 1.35 * Math.log1p(effectiveBlindIdx * 1.6));
             blindTicks = (int) Math.round(seconds * BlastPhysics.TICKS_PER_SECOND);
         }
 

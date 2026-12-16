@@ -40,11 +40,21 @@ public final class OverpressureBridge {
     }
 
     public static BlastHandle detonateHighExplosive(ServerLevel level, ImpactReport report) {
+        return detonateHighExplosive(level, report, 0.0);
+    }
+
+    /**
+     * Detonates a high-explosive warhead, optionally accompanied by {@code fuelMassKg} of unburnt
+     * hydrocarbon fuel carried by the airframe (e.g. ~45 kg petrol on a Shahed OWA drone, ~240 kg
+     * Jet-A1 on a Storm Shadow cruise missile), which flashes into a buoyant CCPS fuel fireball.
+     */
+    public static BlastHandle detonateHighExplosive(ServerLevel level, ImpactReport report, double fuelMassKg) {
         Vec3 origin = new Vec3(report.center().x(), report.center().y(), report.center().z());
         BlastSpec spec = BlastSpec.builder(origin)
                 .energyMJ(powerToEnergyMJ(report.power()))
                 .burstGeometry(BurstGeometry.SURFACE)
                 .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .fuelMassKg(fuelMassKg)
                 .destroysTerrain(report.destroysTerrain())
                 .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
                 .seed(level.getRandom().nextLong())
@@ -148,10 +158,16 @@ public final class OverpressureBridge {
      */
     public static BlastHandle detonateFuelCrash(ServerLevel level, double x, double y, double z,
                                                 double tntEquivalentKg, double cableSeverRadius) {
+        return detonateFuelCrash(level, x, y, z, tntEquivalentKg, tntEquivalentKg * 2.5, cableSeverRadius);
+    }
+
+    public static BlastHandle detonateFuelCrash(ServerLevel level, double x, double y, double z,
+                                                double tntEquivalentKg, double fuelMassKg, double cableSeverRadius) {
         BlastSpec spec = BlastSpec.builder(new Vec3(x, y, z))
                 .tntEquivalentKg(tntEquivalentKg)
                 .burstGeometry(BurstGeometry.SURFACE)
                 .profile(BlastProfile.THERMOBARIC)
+                .fuelMassKg(fuelMassKg)
                 .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
                 .seed(level.getRandom().nextLong())
                 .build();

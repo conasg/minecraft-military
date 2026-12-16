@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.network;
 
+import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.mc.Overpressure;
@@ -21,10 +22,11 @@ public record BlastDetonatePayload(
         float worldScale,
         byte burstType,
         float burstHeightOrDepth,
-        String profileId,
+        BlastProfile profile,
         int dustColorRgb,
         byte visualFlags,
-        long seed) implements CustomPacketPayload {
+        long seed,
+        float fuelMassKg) implements CustomPacketPayload {
 
     public static final byte BURST_SURFACE = 0;
     public static final byte BURST_AIRBURST = 1;
@@ -63,10 +65,11 @@ public record BlastDetonatePayload(
                 (float) spec.worldScale(),
                 bType,
                 bParam,
-                spec.profile().id(),
+                spec.profile(),
                 dustColorRgb,
                 visualFlags,
-                spec.seed()
+                spec.seed(),
+                (float) spec.fuelMassKg()
         );
     }
 
@@ -79,10 +82,11 @@ public record BlastDetonatePayload(
         buf.writeFloat(p.worldScale);
         buf.writeByte(p.burstType);
         buf.writeFloat(p.burstHeightOrDepth);
-        buf.writeUtf(p.profileId, 64);
+        writeProfile(buf, p.profile);
         buf.writeInt(p.dustColorRgb);
         buf.writeByte(p.visualFlags);
         buf.writeLong(p.seed);
+        buf.writeFloat(p.fuelMassKg);
     }
 
     private static BlastDetonatePayload decode(RegistryFriendlyByteBuf buf) {
@@ -95,11 +99,45 @@ public record BlastDetonatePayload(
                 buf.readFloat(),
                 buf.readByte(),
                 buf.readFloat(),
-                buf.readUtf(64),
+                readProfile(buf),
                 buf.readInt(),
                 buf.readByte(),
-                buf.readLong()
+                buf.readLong(),
+                buf.readFloat()
         );
+    }
+
+    /**
+     * Full parametric profile on the wire (not just a preset id), so custom profiles built by any mod
+     * (e.g. fuel-laden cruise-missile HE) render with exactly the same fireball/cloud on every client.
+     */
+    private static void writeProfile(RegistryFriendlyByteBuf buf, BlastProfile pr) {
+        buf.writeUtf(pr.id(), 64);
+        buf.writeFloat((float) pr.craterCoupling());
+        buf.writeFloat((float) pr.overpressureMultiplier());
+        buf.writeFloat((float) pr.impulseMultiplier());
+        buf.writeFloat((float) pr.fragDensity());
+        buf.writeFloat((float) pr.thermalFraction());
+        buf.writeFloat((float) pr.flashLuminosity());
+        buf.writeBoolean(pr.doubleFlash());
+        buf.writeVarInt(pr.fieldType().ordinal());
+        buf.writeVarInt(pr.plumeStyle().ordinal());
+    }
+
+    private static BlastProfile readProfile(RegistryFriendlyByteBuf buf) {
+        String id = buf.readUtf(64);
+        double crater = buf.readFloat();
+        double op = buf.readFloat();
+        double impulse = buf.readFloat();
+        double frag = buf.readFloat();
+        double thermal = buf.readFloat();
+        double flash = buf.readFloat();
+        boolean doubleFlash = buf.readBoolean();
+        BlastProfile.FieldType[] fts = BlastProfile.FieldType.values();
+        BlastProfile.PlumeStyle[] pss = BlastProfile.PlumeStyle.values();
+        BlastProfile.FieldType ft = fts[Math.floorMod(buf.readVarInt(), fts.length)];
+        BlastProfile.PlumeStyle ps = pss[Math.floorMod(buf.readVarInt(), pss.length)];
+        return new BlastProfile(id, crater, op, impulse, frag, thermal, flash, doubleFlash, ft, ps);
     }
 
     @Override

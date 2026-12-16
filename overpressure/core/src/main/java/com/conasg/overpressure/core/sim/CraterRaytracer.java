@@ -74,6 +74,13 @@ public final class CraterRaytracer {
             int rayCount = computeDenseRayCount(maxCarveRadius);
             double baseEnergy = Math.max(0.28, bowlRadius * 1.28 * Math.pow(coupling, 0.18));
 
+            // Contact-fuzed SURFACE bursts often detonate a block or two above the ground (proximity hit on
+            // a diving airframe). The bowl envelope is measured from the burst point, so seat it on the
+            // actual ground beneath; otherwise a hovering origin carves nothing at all.
+            Vec3 burstOrigin = isSubsurface || !(spec.burstGeometry() instanceof com.conasg.overpressure.core.spec.BurstGeometry.Surface)
+                    ? spec.origin()
+                    : seatOnGround(world, spec.origin(), Math.max(3.0, maxCarveRadius));
+
             // Keep ray origin centered in the detonation voxel for subterranean charges (avoiding exact
             // integer-boundary DDA asymmetry where downward rays skip block y while upward rays pay full cost);
             // slightly lift surface charges so craters open widest at top.
@@ -82,10 +89,10 @@ public final class CraterRaytracer {
                             centerIfOnGridSeam(spec.origin().x()),
                             centerIfOnGridSeam(spec.origin().y()),
                             centerIfOnGridSeam(spec.origin().z()))
-                    : spec.origin();
+                    : burstOrigin;
             Vec3 rayOrigin = isSubsurface
                     ? effectiveCenter
-                    : spec.origin().add(0.0, Math.min(2.5, bowlRadius * 0.14), 0.0);
+                    : burstOrigin.add(0.0, Math.min(2.5, bowlRadius * 0.14), 0.0);
 
             for (int i = 0; i < rayCount; i++) {
                 Vec3 dir = fibonacciDirection(i, rayCount);
@@ -120,6 +127,32 @@ public final class CraterRaytracer {
                 ? tracePromptThermalIgnitions(world, spec, radii, destroyedMap.keySet())
                 : List.of();
         return new TraceResult(destroyedList, scorchedRim, ignitions, breachedSurface, raysCast);
+    }
+
+    /**
+     * Drops a surface-burst origin onto the first non-air, non-fluid voxel within {@code maxDrop}
+     * blocks below it (seated 0.1 above that block's top face). Leaves the origin untouched when it is
+     * already at/inside the ground, over water, or genuinely high in the air.
+     */
+    static Vec3 seatOnGround(VoxelWorldView world, Vec3 origin, double maxDrop) {
+        int bx = (int) Math.floor(origin.x());
+        int bz = (int) Math.floor(origin.z());
+        int startY = (int) Math.floor(origin.y());
+        int minY = Math.max(world.minY(), (int) Math.floor(origin.y() - maxDrop));
+        for (int y = startY; y >= minY; y--) {
+            if (!world.isLoaded(bx, y, bz)) {
+                return origin;
+            }
+            VoxelMaterial m = world.get(bx, y, bz);
+            if (m.isFluid()) {
+                return origin;
+            }
+            if (!m.isAir()) {
+                double seatedY = y + 1.1;
+                return seatedY < origin.y() ? new Vec3(origin.x(), seatedY, origin.z()) : origin;
+            }
+        }
+        return origin;
     }
 
     /**
