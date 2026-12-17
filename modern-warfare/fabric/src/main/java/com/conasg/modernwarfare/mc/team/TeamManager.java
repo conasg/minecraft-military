@@ -128,7 +128,9 @@ public final class TeamManager {
                     TeamInvite inv = res.value();
                     target.sendSystemMessage(Component.literal(
                             "[MW TEAM] " + inv.inviterName() + " invited you to [" + inv.teamCallsign() + "] "
-                                    + inv.teamName() + " — press [O] or run /mw team accept")
+                                    + inv.teamName() + " — press [")
+                            .append(Component.keybind("key.modern_warfare.tactical_workspace"))
+                            .append("] and open the TEAM tab, or run /mw team accept")
                             .withStyle(ChatFormatting.AQUA));
                     syncPlayer(server, target, "Invited to [" + inv.teamCallsign() + "] " + inv.teamName(), false);
                 }

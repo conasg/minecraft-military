@@ -350,6 +350,10 @@ public final class TabletTeamApp implements TabletApp {
             }
             return true;
         }
+        if (key == InputConstants.KEY_TAB) {
+            activeField = (activeField == 0) ? 1 : 0;
+            return true;
+        }
         if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             submitCreate();
             return true;

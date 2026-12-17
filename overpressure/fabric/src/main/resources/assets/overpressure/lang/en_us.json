@@ -1,4 +1,5 @@
 {
+  "itemGroup.overpressure": "Overpressure",
   "effect.overpressure.irradiated": "Irradiated",
   "effect.overpressure.radiation_resistance": "Radiation Resistance",
   "block.overpressure.contaminated_rubble": "Contaminated Rubble",

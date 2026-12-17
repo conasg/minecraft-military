@@ -3,7 +3,7 @@
   "id": "modern_engineering",
   "version": "${version}",
   "name": "Modern Engineering",
-  "description": "Physical power & data cables, coal/solar generation, battery banks, encrypted wireless radio bridges, and multi-block tactical monitors for Minecraft 26.3.",
+  "description": "Physical power & data cables, coal/solar generation, battery banks, industrial machines, Lead/Uranium ores, encrypted wireless radio & SATCOM bridges, PIN-locked blast doors, concrete, lighting, and multi-block tactical monitors for Minecraft 26.3.",
   "authors": ["Conasg"],
   "license": "MIT",
   "environment": "*",

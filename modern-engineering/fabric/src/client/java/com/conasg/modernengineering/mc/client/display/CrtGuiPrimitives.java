@@ -341,7 +341,10 @@ public final class CrtGuiPrimitives {
         String head = (headline == null || headline.isBlank()) ? "SIGNAL SCRAMBLED" : headline;
         String sub = (detail == null || detail.isBlank()) ? "DIMENSIONAL INTERFERENCE" : detail;
         boolean showSub = h >= 56 && w >= 120;
-        int tw = Math.max(font.width(head), showSub ? font.width(sub) : 0);
+        int maxTextW = Math.max(24, w - 24);
+        String headFit = font.plainSubstrByWidth(head, maxTextW);
+        String subFit = font.plainSubstrByWidth(sub, maxTextW);
+        int tw = Math.max(font.width(headFit), showSub ? font.width(subFit) : 0);
         int boxW = Math.min(w - 10, tw + 18);
         int boxH = showSub ? 32 : 18;
         int bx = x + (w - boxW) / 2;
@@ -350,10 +353,10 @@ public final class CrtGuiPrimitives {
         g.fill(bx, by, bx + boxW, by + boxH, 0xEC0A0505);
         drawBorder(g, bx, by, boxW, boxH, flash ? RED : RED_DIM);
         if (showSub) {
-            g.centeredText(font, Component.literal(head), x + w / 2, by + 6, flash ? RED : AMBER);
-            g.centeredText(font, Component.literal(sub), x + w / 2, by + 18, AMBER);
+            g.centeredText(font, Component.literal(headFit), x + w / 2, by + 6, flash ? RED : AMBER);
+            g.centeredText(font, Component.literal(subFit), x + w / 2, by + 18, AMBER);
         } else {
-            g.centeredText(font, Component.literal(head), x + w / 2, by + (boxH - 8) / 2, flash ? RED : AMBER);
+            g.centeredText(font, Component.literal(headFit), x + w / 2, by + (boxH - 8) / 2, flash ? RED : AMBER);
         }
         drawBorder(g, x, y, w, h, flash ? RED_DIM : 0xFF3A1414);
     }

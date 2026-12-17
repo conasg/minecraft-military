@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.comms;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.comms.SolarBatteryCell;
 import com.conasg.modernwarfare.mc.BlockEntityTickers;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -105,6 +106,10 @@ public class FieldRelayBlock extends WiredEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof FieldRelayBlockEntity relay) {
+            if (DimensionInterference.isScrambled(server)) {
+                player.sendOverlayMessage(DimensionInterference.scrambledMessage(server, "FIELD RELAY"));
+                return InteractionResult.SUCCESS;
+            }
             String teamLabel = TeamManager.displayCallsign(server, relay.teamId());
             String mode = !relay.isOperational() ? "OFFLINE (DEPLETED)"
                     : relay.isChargingSolar() ? "ONLINE · SOLAR CHG" : "ONLINE · BATTERY";

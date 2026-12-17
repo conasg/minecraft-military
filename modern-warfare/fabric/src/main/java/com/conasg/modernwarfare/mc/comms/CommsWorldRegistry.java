@@ -60,12 +60,12 @@ public final class CommsWorldRegistry {
         }
     }
 
-    /** Collects all currently operational relay nodes belonging to {@code teamId} in this level. */
-    public static List<CommsNode> teamRelays(ServerLevel level, String teamId) {
+    /** Collects all loaded Field Relay block entities belonging to {@code teamId} in this level. */
+    public static List<FieldRelayBlockEntity> teamRelayEntities(ServerLevel level, String teamId) {
         if (DimensionInterference.isScrambled(level)) {
             return List.of();
         }
-        List<CommsNode> out = new ArrayList<>();
+        List<FieldRelayBlockEntity> out = new ArrayList<>();
         Set<FieldRelayBlockEntity> local = RELAYS.get(level.dimension());
         if (local != null) {
             for (FieldRelayBlockEntity relay : local) {
@@ -73,20 +73,29 @@ public final class CommsWorldRegistry {
                     continue;
                 }
                 if (matchesTeam(teamId, relay.teamId())) {
-                    BlockPos p = relay.getBlockPos();
-                    out.add(new CommsNode(
-                            "fr:" + p.asLong(),
-                            relay.teamId(),
-                            Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(p).add(0, 1.0, 0)),
-                            CommsNode.NodeKind.FIELD_RELAY,
-                            FieldRelayBlockEntity.RELAY_RANGE,
-                            0.0,
-                            relay.isOperational(),
-                            sampleOverburden(level, p.above()),
-                            sampleJamming(level, p, teamId),
-                            Set.of()));
+                    out.add(relay);
                 }
             }
+        }
+        return out;
+    }
+
+    /** Collects all currently operational relay nodes belonging to {@code teamId} in this level. */
+    public static List<CommsNode> teamRelays(ServerLevel level, String teamId) {
+        List<CommsNode> out = new ArrayList<>();
+        for (FieldRelayBlockEntity relay : teamRelayEntities(level, teamId)) {
+            BlockPos p = relay.getBlockPos();
+            out.add(new CommsNode(
+                    "fr:" + p.asLong(),
+                    relay.teamId(),
+                    Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(p).add(0, 1.0, 0)),
+                    CommsNode.NodeKind.FIELD_RELAY,
+                    FieldRelayBlockEntity.RELAY_RANGE,
+                    0.0,
+                    relay.isOperational(),
+                    sampleOverburden(level, p.above()),
+                    sampleJamming(level, p, teamId),
+                    Set.of()));
         }
         return out;
     }

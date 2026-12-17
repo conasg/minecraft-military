@@ -169,7 +169,8 @@ public final class ModernWarfareNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(MonitorCursorPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
+            if (DimensionInterference.isScrambled(player.level())
+                    || !ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
                 return;
             }
             if (!(player.level() instanceof ServerLevel server)) {

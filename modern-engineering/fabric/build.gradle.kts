@@ -70,7 +70,7 @@ dependencies {
     implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
 
-    // Team Reborn Energy API (native interop with Ordnance & Create: Crafts & Additions, JiJ'd standalone)
+    // Team Reborn Energy API (native interop with Modern Warfare & Create: Crafts & Additions, JiJ'd standalone)
     implementation("teamreborn:energy:5.0.0")
     include("teamreborn:energy:5.0.0")
 

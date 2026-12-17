@@ -62,7 +62,7 @@ public abstract class WireTerminalBlockEntity extends BlockEntity implements Net
 
     @Override
     public String networkDeviceType() {
-        return "ORDNANCE UNIT";
+        return "TACTICAL UNIT";
     }
 
     @Override

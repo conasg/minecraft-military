@@ -143,7 +143,7 @@ public final class ConcealedWiringToolItem extends Item {
         tooltip.accept(Component.translatable("tooltip.modern_engineering.wiring_tool.line2").withStyle(ChatFormatting.DARK_AQUA));
         CableAnchorData anchor = stack.get(ModernEngineeringRegistries.CABLE_ANCHOR);
         if (anchor != null) {
-            tooltip.accept(Component.translatable("tooltip.modern_engineering.anchored", anchor.blockPos().toShortString())
+            tooltip.accept(Component.translatable("tooltip.modern_engineering.spool.anchored", anchor.blockPos().toShortString())
                     .withStyle(ChatFormatting.AQUA));
         }
     }

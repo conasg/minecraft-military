@@ -41,7 +41,7 @@ public final class OverpressureCommand {
     private static final List<String> PRESETS = List.of(
             "bomblet", "drone", "cruise_small", "mirv", "cruise_medium",
             "ballistic", "cruise_large", "airburst", "bunker_buster",
-            "thermobaric", "napalm", "white_phosphorus", "toxic_gas", "smoke",
+            "thermobaric", "napalm", "white_phosphorus", "toxic_gas", "tactical_smoke",
             "nuke_500t", "nuke_500t_airburst", "nuke_500t_emp", "nuke_500t_underground",
             "nuke_500t_salted", "nuke_500t_neutron", "nuke_500t_chernobyl"
     );
@@ -63,16 +63,18 @@ public final class OverpressureCommand {
                                 .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                                 // Quick CBRN test kit (Iodine + Geiger Counter + full CBRN Hazmat Suit)
                                 .then(Commands.literal("kit").executes(ctx -> {
-                                    if (ctx.getSource().getEntity() instanceof ServerPlayer player) {
-                                        player.getInventory().add(new ItemStack(OverpressureItems.GEIGER_COUNTER));
-                                        player.getInventory().add(new ItemStack(OverpressureItems.IODINE_TABLETS, 16));
-                                        player.getInventory().add(new ItemStack(OverpressureItems.CBRN_HELMET));
-                                        player.getInventory().add(new ItemStack(OverpressureItems.CBRN_CHESTPLATE));
-                                        player.getInventory().add(new ItemStack(OverpressureItems.CBRN_LEGGINGS));
-                                        player.getInventory().add(new ItemStack(OverpressureItems.CBRN_BOOTS));
-                                        ctx.getSource().sendSuccess(() -> Component.literal(
-                                                "[Overpressure] Granted Geiger Counter, Iodine Tablets, and full CBRN Suit."), false);
+                                    if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)) {
+                                        ctx.getSource().sendFailure(Component.literal("[Overpressure] This command must be run by a player."));
+                                        return 0;
                                     }
+                                    player.getInventory().add(new ItemStack(OverpressureItems.GEIGER_COUNTER));
+                                    player.getInventory().add(new ItemStack(OverpressureItems.IODINE_TABLETS, 16));
+                                    player.getInventory().add(new ItemStack(OverpressureItems.CBRN_HELMET));
+                                    player.getInventory().add(new ItemStack(OverpressureItems.CBRN_CHESTPLATE));
+                                    player.getInventory().add(new ItemStack(OverpressureItems.CBRN_LEGGINGS));
+                                    player.getInventory().add(new ItemStack(OverpressureItems.CBRN_BOOTS));
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            "[Overpressure] Granted Geiger Counter, Iodine Tablets, and full CBRN Suit."), false);
                                     return 1;
                                 }))
                                 // Non-explosive parametric gas & tactical smoke releases
@@ -98,15 +100,21 @@ public final class OverpressureCommand {
                                         .executes(ctx -> triggerPlume(ctx, PlumeSpec.Kind.TEAR_GAS, 30, 12))
                                         .then(Commands.argument("durationSec", IntegerArgumentType.integer(5, 300))
                                                 .executes(ctx -> triggerPlume(ctx, PlumeSpec.Kind.TEAR_GAS,
-                                                        IntegerArgumentType.getInteger(ctx, "durationSec"), 12))))
+                                                        IntegerArgumentType.getInteger(ctx, "durationSec"), 12))
+                                                .then(Commands.argument("radius", IntegerArgumentType.integer(4, 28))
+                                                        .executes(ctx -> triggerPlume(ctx, PlumeSpec.Kind.TEAR_GAS,
+                                                                IntegerArgumentType.getInteger(ctx, "durationSec"),
+                                                                IntegerArgumentType.getInteger(ctx, "radius"))))))
                                 // Radiation tools & debug outline overlay
                                 .then(Commands.literal("radiation")
                                         .then(Commands.literal("debug").executes(ctx -> {
-                                            if (ctx.getSource().getEntity() instanceof ServerPlayer sp) {
-                                                boolean on = RadiationManager.toggleDebugViewer(sp);
-                                                ctx.getSource().sendSuccess(() -> Component.literal(
-                                                        "[Overpressure] Radioactive block debug outlines: " + (on ? "ON" : "OFF")), false);
+                                            if (!(ctx.getSource().getEntity() instanceof ServerPlayer sp)) {
+                                                ctx.getSource().sendFailure(Component.literal("[Overpressure] This command must be run by a player."));
+                                                return 0;
                                             }
+                                            boolean on = RadiationManager.toggleDebugViewer(sp);
+                                            ctx.getSource().sendSuccess(() -> Component.literal(
+                                                    "[Overpressure] Radioactive block debug outlines: " + (on ? "ON" : "OFF")), false);
                                             return 1;
                                         }))
                                         .then(Commands.literal("clear").executes(ctx -> {
@@ -313,7 +321,7 @@ public final class OverpressureCommand {
                     .profile(BlastProfile.WHITE_PHOSPHORUS).worldScale(scale).seed(seed).build();
             case "toxic_gas" -> BlastSpec.builder(origin).energyMJ(50.0)
                     .profile(BlastProfile.TOXIC_GAS).worldScale(scale).seed(seed).build();
-            case "smoke" -> BlastSpec.builder(origin).energyMJ(20.0)
+            case "tactical_smoke", "smoke" -> BlastSpec.builder(origin).energyMJ(20.0)
                     .profile(BlastProfile.TACTICAL_SMOKE).worldScale(scale).seed(seed).build();
             case "nuke_500t" -> BlastSpec.builder(origin).tntEquivalentKg(500_000.0)
                     .burstGeometry(BurstGeometry.SURFACE)

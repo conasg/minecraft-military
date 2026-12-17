@@ -243,8 +243,8 @@ public final class NetworkConfiguratorScreen extends Screen {
         int rx = divX + 10;
         int rw = W - LEFT_W - 20;
 
-        // EXIT
-        if (inRect(mx, my, l + W - 46, t + 4, 40, 15)) {
+        // EXIT or click outside bezel
+        if (inRect(mx, my, l + W - 46, t + 4, 40, 15) || !inRect(mx, my, l, t, W, H)) {
             onClose();
             return true;
         }
@@ -470,7 +470,17 @@ public final class NetworkConfiguratorScreen extends Screen {
             }
             return true;
         }
+        if (minecraft != null && minecraft.options.keyInventory.matches(event)) {
+            onClose();
+            return true;
+        }
         return super.keyPressed(event);
+    }
+
+    @Override
+    public void removed() {
+        CrtGuiPrimitives.syncTextInput(this, false);
+        super.removed();
     }
 
     private void drawField(GuiGraphicsExtractor g, int x, int y, int w, int h,

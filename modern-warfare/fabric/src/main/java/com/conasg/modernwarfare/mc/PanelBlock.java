@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.display.AbstractWallDisplayBlock;
 import com.conasg.modernengineering.api.display.WallDisplayTile;
 import com.conasg.modernwarfare.mc.monitor.MonitorMode;
@@ -114,11 +115,17 @@ public class PanelBlock extends AbstractWallDisplayBlock {
 
         // Load a designated strike target directly into the monitor's Strike Fire-Control app.
         if (stack.getItem() instanceof DesignatorItem) {
+            if (DimensionInterference.isScrambled(level)) {
+                if (!level.isClientSide()) {
+                    player.sendOverlayMessage(DimensionInterference.scrambledMessage(level, "MONITOR"));
+                }
+                return InteractionResult.FAIL;
+            }
             BlockPos target = stack.get(ModernWarfareRegistries.DESIGNATED_TARGET);
             if (target != null) {
                 if (!level.isClientSide()) {
                     master.setStrikeTarget(target);
-                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.console.target_loaded",
+                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.console.target_uploaded",
                             target.getX(), target.getY(), target.getZ()));
                 }
                 return InteractionResult.SUCCESS;

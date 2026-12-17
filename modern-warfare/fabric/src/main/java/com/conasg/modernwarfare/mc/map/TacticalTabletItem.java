@@ -15,20 +15,14 @@ import net.minecraft.world.level.Level;
 import java.util.function.Consumer;
 
 /**
- * Ruggedized tactical EUD tablet: equip in the dedicated Tablet slot for an always-on top-right
- * tactical minimap, press {@code [Tab]} to open the Tactical Workspace, or right-click while held
- * in your hotbar to open the tablet standalone.
+ * Ruggedized tactical EUD tablet: equip in the dedicated Tablet slot (or right-click while held
+ * to equip) for an always-on tactical minimap, surface recon, Teams, POIs, and the Tactical
+ * Workspace.
  */
 public class TacticalTabletItem extends Item {
 
-    private static volatile Runnable clientScreenOpener = () -> {};
-
     public TacticalTabletItem(Properties properties) {
         super(properties);
-    }
-
-    public static void setClientScreenOpener(Runnable opener) {
-        clientScreenOpener = opener != null ? opener : () -> {};
     }
 
     /** True when the player has a Tactical Tablet equipped in the dedicated Tablet slot. */
@@ -36,35 +30,31 @@ public class TacticalTabletItem extends Item {
         return player != null && CommsSlotContainer.getTabletItem(player).getItem() instanceof TacticalTabletItem;
     }
 
-    /** Finds an accessible Tablet: prefers dedicated Tablet slot, then main/offhand, then hotbar. */
+    /** Returns the Tactical Tablet equipped in the player's dedicated Tablet slot, or {@link ItemStack#EMPTY}. */
     public static ItemStack findAccessibleTablet(Player player) {
         if (player == null) {
             return ItemStack.EMPTY;
         }
         ItemStack slotted = CommsSlotContainer.getTabletItem(player);
-        if (slotted.getItem() instanceof TacticalTabletItem) {
-            return slotted;
-        }
-        if (player.getMainHandItem().getItem() instanceof TacticalTabletItem) {
-            return player.getMainHandItem();
-        }
-        if (player.getOffhandItem().getItem() instanceof TacticalTabletItem) {
-            return player.getOffhandItem();
-        }
-        var inv = player.getInventory();
-        for (int i = 0; i < 9; i++) {
-            ItemStack s = inv.getItem(i);
-            if (s.getItem() instanceof TacticalTabletItem) {
-                return s;
-            }
-        }
-        return ItemStack.EMPTY;
+        return slotted.getItem() instanceof TacticalTabletItem ? slotted : ItemStack.EMPTY;
     }
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (level.isClientSide()) {
-            clientScreenOpener.run();
+        ItemStack held = player.getItemInHand(hand);
+        if (!level.isClientSide()) {
+            ItemStack prev = CommsSlotContainer.getTabletItem(player);
+            CommsSlotContainer.setTabletItem(player, held.copyWithCount(1));
+            if (held.getCount() <= 1) {
+                player.setItemInHand(hand, prev);
+            } else {
+                held.shrink(1);
+                if (!prev.isEmpty() && !player.getInventory().add(prev)) {
+                    net.minecraft.world.Containers.dropItemStack(level, player.getX(), player.getY(), player.getZ(), prev);
+                }
+            }
+            player.sendOverlayMessage(Component.literal("Equipped Tactical EUD Tablet in Tablet slot")
+                    .withStyle(ChatFormatting.GREEN));
         }
         return InteractionResult.SUCCESS;
     }
@@ -74,7 +64,9 @@ public class TacticalTabletItem extends Item {
                                 Consumer<Component> tooltip, TooltipFlag flag) {
         tooltip.accept(Component.literal("Live team surface recon map, NATO POIs, Teams & Comms")
                 .withStyle(ChatFormatting.GREEN));
-        tooltip.accept(Component.literal("Equip in Tablet slot for always-on minimap · [Tab] Tactical UI")
+        tooltip.accept(Component.literal("Equip in Tablet slot (or RMB) · [")
+                .append(Component.keybind("key.modern_warfare.tactical_workspace"))
+                .append("] Tactical Workspace")
                 .withStyle(ChatFormatting.GRAY));
     }
 }

@@ -294,4 +294,10 @@ public class ConsoleScreen extends Screen {
         }
         return super.keyPressed(event);
     }
+
+    @Override
+    public void removed() {
+        CrtGuiPrimitives.syncTextInput(this, false);
+        super.removed();
+    }
 }

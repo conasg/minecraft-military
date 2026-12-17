@@ -80,7 +80,8 @@ public final class RadioVoiceRouter {
     }
 
     public static void handleControl(ServerPlayer player, RadioControlPayload payload) {
-        if (DimensionInterference.isScrambled(player.level())) {
+        if (DimensionInterference.isScrambled(player.level())
+                && payload.action() != RadioControlPayload.ACTION_TOGGLE_POWER) {
             PTT_ACTIVE.remove(player.getUUID());
             if (payload.action() == RadioControlPayload.ACTION_PTT_START
                     || payload.action() == RadioControlPayload.ACTION_SEND_TEXT) {

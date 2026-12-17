@@ -561,7 +561,7 @@ public final class RadarMonitorApp {
                 true,
                 true,
                 state.selectedPoiId,
-                true);
+                false);
         com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer.renderBaseAndOverlays(c, mapView, gameTime);
 
         // 1. Adaptive world-aligned metric gridlines (respects 90-degree map rotation)

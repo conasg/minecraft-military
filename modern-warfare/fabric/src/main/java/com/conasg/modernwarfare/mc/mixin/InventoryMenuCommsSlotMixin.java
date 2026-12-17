@@ -94,7 +94,7 @@ public abstract class InventoryMenuCommsSlotMixin {
             return;
         }
 
-        if (index >= 9 && index < 45) {
+        if (index >= 9 && index <= 45) {
             if (mw$commsSlotIndex >= 0 && stack.getItem() instanceof TransponderItem) {
                 Slot commsSlot = self.slots.get(mw$commsSlotIndex);
                 if (!commsSlot.hasItem()) {

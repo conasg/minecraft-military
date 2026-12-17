@@ -6,10 +6,12 @@ Pre-alpha and release builds are built automatically by GitHub Actions (`.github
 
 ## One-Time GitHub Repository Setup
 
-Before publishing your first release, enable GitHub Pages via Actions:
+Before publishing your first release, enable GitHub Pages via Actions and allow release tags to deploy:
 
 1. Open **Repository Settings → Pages**.
 2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. Open **Repository Settings → Environments → `github-pages` → Deployment branches and tags**.
+4. Click **Add deployment branch or tag rule** → choose **Tag** → enter `v*` → **Add rule** (by default GitHub only allows `main`, which blocks tag-triggered releases).
 
 Once enabled, every release workflow publishes the auto-updater manifest to:
 `https://conasg.github.io/minecraft-military/pack.toml`

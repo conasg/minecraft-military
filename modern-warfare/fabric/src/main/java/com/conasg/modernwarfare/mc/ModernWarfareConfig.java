@@ -15,8 +15,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Operator config stored as {@code config/modern_warfare.json}. Two knobs: whether the air-defence
- * system requires Energy to operate, and which entity types count as trackable AIRCRAFT.
+ * Operator config stored as {@code config/modern_warfare.json}: power requirement, trackable
+ * aircraft entity patterns, SAM/Laser/CIWS tumble probabilities, and Gas Centrifuge cycle duration.
  */
 public final class ModernWarfareConfig {
 

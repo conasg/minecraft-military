@@ -25,14 +25,8 @@ import java.util.function.Consumer;
  */
 public class TacticalRadioItem extends TransponderItem {
 
-    private static volatile Runnable clientScreenOpener = () -> {};
-
     public TacticalRadioItem(Properties properties) {
         super(properties);
-    }
-
-    public static void setClientScreenOpener(Runnable opener) {
-        clientScreenOpener = opener != null ? opener : () -> {};
     }
 
     public static RadioChannel channelOf(ItemStack stack) {
@@ -49,35 +43,31 @@ public class TacticalRadioItem extends TransponderItem {
         }
     }
 
-    /** Finds the player's active radio: prefers Comms slot, falls back to held hand for pre-tuning. */
+    /** Returns the Tactical Radio equipped in the player's dedicated Comms slot, or {@link ItemStack#EMPTY}. */
     public static ItemStack findAccessibleRadio(Player player) {
         if (player == null) {
             return ItemStack.EMPTY;
         }
         ItemStack comms = CommsSlotContainer.getCommsItem(player);
-        if (comms.getItem() instanceof TacticalRadioItem) {
-            return comms;
-        }
-        if (player.getMainHandItem().getItem() instanceof TacticalRadioItem) {
-            return player.getMainHandItem();
-        }
-        if (player.getOffhandItem().getItem() instanceof TacticalRadioItem) {
-            return player.getOffhandItem();
-        }
-        var inv = player.getInventory();
-        for (int i = 0; i < 9; i++) {
-            ItemStack s = inv.getItem(i);
-            if (s.getItem() instanceof TacticalRadioItem) {
-                return s;
-            }
-        }
-        return ItemStack.EMPTY;
+        return comms.getItem() instanceof TacticalRadioItem ? comms : ItemStack.EMPTY;
     }
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (level.isClientSide()) {
-            clientScreenOpener.run();
+        ItemStack held = player.getItemInHand(hand);
+        if (!level.isClientSide()) {
+            ItemStack prev = CommsSlotContainer.getCommsItem(player);
+            CommsSlotContainer.setCommsItem(player, held.copyWithCount(1));
+            if (held.getCount() <= 1) {
+                player.setItemInHand(hand, prev);
+            } else {
+                held.shrink(1);
+                if (!prev.isEmpty() && !player.getInventory().add(prev)) {
+                    net.minecraft.world.Containers.dropItemStack(level, player.getX(), player.getY(), player.getZ(), prev);
+                }
+            }
+            player.sendOverlayMessage(Component.literal("Equipped Tactical Radio in Comms slot")
+                    .withStyle(ChatFormatting.AQUA));
         }
         return InteractionResult.SUCCESS;
     }
@@ -88,9 +78,13 @@ public class TacticalRadioItem extends TransponderItem {
         RadioChannel ch = channelOf(stack);
         tooltip.accept(Component.literal(ch.shortLabel() + " · " + ch.frequencyMhz() + " MHz · VOL " + ch.volumePercent() + "%")
                 .withStyle(ch.poweredOn() ? ChatFormatting.AQUA : ChatFormatting.RED));
-        tooltip.accept(Component.literal("Equip in Comms slot for Team IFF + Map + Voice/SMS")
+        tooltip.accept(Component.literal("Equip in Comms slot (or RMB) for Team IFF, Voice & SMS")
                 .withStyle(ChatFormatting.GREEN));
-        tooltip.accept(Component.literal("Press [Tab] or RMB to open handheld VHF radio · [V] PTT")
+        tooltip.accept(Component.literal("[")
+                .append(Component.keybind("key.modern_warfare.tactical_workspace"))
+                .append("] Tactical Workspace · [")
+                .append(Component.keybind("key.modern_warfare.radio_ptt"))
+                .append("] PTT")
                 .withStyle(ChatFormatting.GRAY));
     }
 }

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.drone;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.DroneControllerItem;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -27,6 +28,12 @@ public final class DroneInteractionHandler {
             return InteractionResult.SUCCESS;
         }
         if (held.getItem() instanceof DroneControllerItem) {
+            if (DimensionInterference.isScrambled(drone.level())) {
+                if (!drone.level().isClientSide()) {
+                    player.sendOverlayMessage(DimensionInterference.scrambledMessage(drone.level(), "UAV LINK"));
+                }
+                return InteractionResult.FAIL;
+            }
             if (!drone.level().isClientSide()) {
                 held.set(ModernWarfareRegistries.PAIRED_DRONE, drone.getUUID());
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.drone.paired"));

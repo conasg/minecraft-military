@@ -356,7 +356,7 @@ public final class ModernEngineeringRegistries {
                     () -> ModernEngineeringRegistries.CRUSHER_BE, CrusherBlockEntity::new));
     public static final BlockItem CRUSHER_ITEM = registerTooltipBlockItem("crusher", CRUSHER,
             "Doubles ores, mills stone/gravel/sand/bones/blaze rods & presses plates",
-            "Electric (20 E/t) · Hopper & Power/Combined Cable compatible");
+            "Electric (20 E/t) · Hopper & Cable compatible");
     public static final BlockEntityType<CrusherBlockEntity> CRUSHER_BE =
             registerBlockEntity("crusher", CrusherBlockEntity::new, CRUSHER);
 

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.network.ControlSessions;
 import com.conasg.modernwarfare.mc.network.OpenConsolePayload;
 import com.conasg.modernwarfare.mc.wiring.CableNetwork;
@@ -74,6 +75,12 @@ public class ConsoleBlock extends WiredDirectionalEntityBlock implements com.con
         }
         // Upload a designated target straight into the console.
         if (stack.getItem() instanceof DesignatorItem) {
+            if (DimensionInterference.isScrambled(level)) {
+                if (!level.isClientSide()) {
+                    player.sendOverlayMessage(DimensionInterference.scrambledMessage(level, "FIRE CONTROL"));
+                }
+                return InteractionResult.FAIL;
+            }
             BlockPos target = stack.get(ModernWarfareRegistries.DESIGNATED_TARGET);
             if (target != null && level.getBlockEntity(pos) instanceof ConsoleBlockEntity console) {
                 if (!level.isClientSide()) {

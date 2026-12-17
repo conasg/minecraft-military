@@ -38,3 +38,7 @@ crash-*.txt
 
 # Java
 *.class
+
+# Python
+__pycache__/
+*.pyc

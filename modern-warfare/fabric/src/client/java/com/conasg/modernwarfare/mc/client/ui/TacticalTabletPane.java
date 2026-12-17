@@ -9,7 +9,6 @@ import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
 import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
-import com.conasg.modernwarfare.mc.client.map.TacticalTabletScreen;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletCommsApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletConfigApp;
@@ -196,7 +195,7 @@ public final class TacticalTabletPane implements TacticalPane {
                 focused,
                 showHeaderAction ? BTN_HEADER_ACTION : null,
                 headerActionLabel,
-                "Shift Layout Right\nRestore Radio / Hide Tablet",
+                "+".equals(headerActionLabel) ? "Restore Radio Pane" : "Minimise EUD Tablet Pane",
                 showClose ? BTN_CLOSE : null,
                 "Close Tactical Workspace",
                 hoveredId, pressedId);
@@ -210,13 +209,8 @@ public final class TacticalTabletPane implements TacticalPane {
         c.drawRect(sx, sy, sw, sh, BORDER_DIM);
 
         Minecraft mcCheck = Minecraft.getInstance();
-        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
-            c.drawScrambledStatic(sx + 1, sy + 1, sw - 2, sh - 2,
-                    DimensionInterference.SHORT_TAG,
-                    DimensionInterference.detailWarning(mcCheck.level),
-                    System.currentTimeMillis());
-            return;
-        }
+        boolean dimScrambled = mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level);
+        boolean appScrambled = dimScrambled && isRfDependentApp(activeApp.id());
 
         TabletApp.Context ctx = buildContext(partialTick);
 
@@ -238,20 +232,22 @@ public final class TacticalTabletPane implements TacticalPane {
                 team != null ? team.color().argb() : CYAN, 1);
 
         MapOverlayPayload ov = ctx.overlay();
-        int sig = ov != null ? ov.selfSignalPercent() : 0;
-        boolean jam = ov != null && ov.selfJamDominated();
+        int sig = dimScrambled ? 0 : (ov != null ? ov.selfSignalPercent() : 0);
+        boolean jam = dimScrambled || (ov != null && ov.selfJamDominated());
 
         // Classic 5-bar mobile signal icon (or red offline icon) off to the far right
         int sigRightX = sx + sw - 6;
         TacticalChrome.drawSignalIcon(c, sigRightX, sy + 13, 10, 5, sig, jam);
         int sigW = TacticalChrome.signalIconWidth(5);
-        String sigTip = jam ? "RF Link Jammed" : sig >= 8 ? ("RF Link Active (" + sig + "%)") : "RF Link Offline (Local Cache)";
+        String sigTip = dimScrambled
+                ? "Signal Scrambled (" + DimensionInterference.detailWarning(mcCheck.level) + ")"
+                : (jam ? "RF Link Jammed" : sig >= 8 ? ("RF Link Active (" + sig + "%)") : "RF Link Offline (Local Cache)");
         c.registerHit("eud:sig_icon", sigRightX - sigW - 1, sy + 2, sigW + 2, 12, sigTip);
 
-        String chLabel = TacticalTabletScreen.RadioChannelBridge.activeChannelLabel();
-        c.drawRightText(sigRightX - sigW - 10, sy + 5, chLabel, CYAN, 1);
+        String chLabel = RadioChannelBridge.activeChannelLabel();
+        c.drawRightText(sigRightX - sigW - 10, sy + 5, chLabel, dimScrambled ? RED : CYAN, 1);
 
-        // 3. Modular Multi-Level App Navigation Bar
+        // 3. Modular Multi-Level App Navigation Bar (always accessible so TEAM & CFG stay usable)
         c.fillRect(sx + 1, sy + 17, sw - 2, 16, 0xFF0A1612);
         c.drawHLine(sx + 1, sy + 33, sw - 2, BORDER_DIM);
         int tabX = sx + 5;
@@ -265,8 +261,26 @@ public final class TacticalTabletPane implements TacticalPane {
         }
 
         // 4. Active App Viewport + scanlines restricted cleanly to the recessed screen glass
-        activeApp.render(c, sx + 1, sy + 34, sw - 2, sh - 35, ctx);
+        if (appScrambled) {
+            c.drawScrambledStatic(sx + 1, sy + 34, sw - 2, sh - 35,
+                    DimensionInterference.SHORT_TAG,
+                    DimensionInterference.detailWarning(mcCheck.level),
+                    System.currentTimeMillis());
+        } else {
+            activeApp.render(c, sx + 1, sy + 34, sw - 2, sh - 35, ctx);
+        }
         c.applyScanlines(sx, sy, sw, sh);
+    }
+
+    private static boolean isRfDependentApp(String appId) {
+        return !"team".equals(appId) && !"cfg".equals(appId);
+    }
+
+    private boolean isActiveAppScrambled() {
+        Minecraft mcCheck = Minecraft.getInstance();
+        return mcCheck.level != null
+                && DimensionInterference.isScrambled(mcCheck.level)
+                && isRfDependentApp(activeApp.id());
     }
 
     @Override
@@ -310,14 +324,13 @@ public final class TacticalTabletPane implements TacticalPane {
                 latestHeaderAction.run();
                 return true;
             }
-            Minecraft mcCheck = Minecraft.getInstance();
-            if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
-                return true;
-            }
             if (hit.startsWith(PREFIX_APP)) {
                 String id = hit.substring(PREFIX_APP.length());
                 selectApp(id);
                 playClick();
+                return true;
+            }
+            if (isActiveAppScrambled()) {
                 return true;
             }
             if (activeApp.handleHit(hit, ecx, ecy, ctx)) {
@@ -325,8 +338,7 @@ public final class TacticalTabletPane implements TacticalPane {
                 return true;
             }
         }
-        Minecraft mcCheck = Minecraft.getInstance();
-        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+        if (isActiveAppScrambled()) {
             return true;
         }
         return activeApp.onBodyClick(ecx, ecy, event.button(), ctx) || true;
@@ -334,9 +346,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        Minecraft mcCheck = Minecraft.getInstance();
-        if (canvas == null || dispW <= 0 || dispH <= 0
-                || (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level))) {
+        if (canvas == null || dispW <= 0 || dispH <= 0 || isActiveAppScrambled()) {
             return false;
         }
         double ecx = toCanvasExactX(event.x());
@@ -354,8 +364,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        Minecraft mcCheck = Minecraft.getInstance();
-        if (canvas == null || (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level))) {
+        if (canvas == null || isActiveAppScrambled()) {
             return false;
         }
         double ecx = toCanvasExactX(mouseX);
@@ -368,8 +377,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        Minecraft mcCheck = Minecraft.getInstance();
-        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+        if (isActiveAppScrambled()) {
             return false;
         }
         return canvas != null && activeApp.keyPressed(event, buildContext(0f));
@@ -377,8 +385,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        Minecraft mcCheck = Minecraft.getInstance();
-        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+        if (isActiveAppScrambled()) {
             return false;
         }
         return canvas != null && activeApp.charTyped(event, buildContext(0f));
@@ -386,8 +393,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean isCapturingTextInput() {
-        Minecraft mcCheck = Minecraft.getInstance();
-        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+        if (isActiveAppScrambled()) {
             return false;
         }
         return activeApp.isCapturingTextInput();

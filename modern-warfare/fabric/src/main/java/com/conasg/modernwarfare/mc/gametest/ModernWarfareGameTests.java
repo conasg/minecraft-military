@@ -7,7 +7,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.function.Consumer;
 
-/** Registers all 65 in-engine ModernWarfare GameTest functions in MC 26.3's {@link BuiltInRegistries#TEST_FUNCTION}. */
+/** Registers all in-engine Modern Warfare GameTest functions in MC 26.3's {@link BuiltInRegistries#TEST_FUNCTION}. */
 public final class ModernWarfareGameTests {
 
     private ModernWarfareGameTests() {

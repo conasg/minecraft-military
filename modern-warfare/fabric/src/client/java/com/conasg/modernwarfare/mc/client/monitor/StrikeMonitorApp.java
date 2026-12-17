@@ -101,7 +101,8 @@ public final class StrikeMonitorApp {
                 true,
                 true,
                 state.selectedPoiId,
-                true);
+                true,
+                false);
         TacticalMapRenderer.renderBaseAndOverlays(c, view, gameTime);
 
         // Launcher / command post origin marker

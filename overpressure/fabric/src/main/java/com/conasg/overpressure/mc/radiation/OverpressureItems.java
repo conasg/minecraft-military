@@ -4,6 +4,7 @@ import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
 import com.conasg.overpressure.mc.burn.AshLayerBlock;
 import com.conasg.overpressure.mc.burn.CharredLogBlock;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,6 +22,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.ArmorMaterial;
@@ -172,6 +174,26 @@ public final class OverpressureItems {
     public static final Item CBRN_BOOTS = Registry.register(
             BuiltInRegistries.ITEM, CBRN_BOOTS_KEY,
             new Item(new Item.Properties().setId(CBRN_BOOTS_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.BOOTS)));
+
+    public static final CreativeModeTab CREATIVE_TAB = Registry.register(
+            BuiltInRegistries.CREATIVE_MODE_TAB,
+            Overpressure.id("overpressure"),
+            FabricCreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.overpressure"))
+                    .icon(() -> new ItemStack(GEIGER_COUNTER))
+                    .displayItems((parameters, output) -> {
+                        output.accept(GEIGER_COUNTER);
+                        output.accept(IODINE_TABLETS);
+                        output.accept(CBRN_HELMET);
+                        output.accept(CBRN_CHESTPLATE);
+                        output.accept(CBRN_LEGGINGS);
+                        output.accept(CBRN_BOOTS);
+                        output.accept(CHARRED_LOG_ITEM);
+                        output.accept(ASH_ITEM);
+                        output.accept(FALLOUT_ASH_ITEM);
+                        output.accept(CONTAMINATED_RUBBLE_ITEM);
+                    })
+                    .build());
 
     private OverpressureItems() {}
 

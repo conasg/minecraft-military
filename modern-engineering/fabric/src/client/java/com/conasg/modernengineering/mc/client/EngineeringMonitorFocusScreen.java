@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.EngineeringMonitorBlockEntity;
 import com.conasg.modernengineering.mc.MonitorKind;
 import com.conasg.modernengineering.mc.client.display.AbstractWallDisplayFocusScreen;
@@ -78,7 +79,8 @@ public final class EngineeringMonitorFocusScreen
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         EngineeringMonitorBlockEntity master = resolveMaster();
-        if (master != null && master.kind() == MonitorKind.DATA && scrollY != 0.0) {
+        if (master != null && !DimensionInterference.isScrambled(master.getLevel())
+                && master.kind() == MonitorKind.DATA && scrollY != 0.0) {
             WallDisplayCache.Surface<EngineeringMonitorApps.ViewState> surface = cache.getOrRender(master, 0.0, false);
             if (!surface.state.settingsOpen) {
                 int delta = scrollY > 0.0 ? -1 : 1;
@@ -98,7 +100,7 @@ public final class EngineeringMonitorFocusScreen
     @Override
     public boolean charTyped(CharacterEvent event) {
         EngineeringMonitorBlockEntity master = resolveMaster();
-        if (master != null) {
+        if (master != null && !DimensionInterference.isScrambled(master.getLevel())) {
             WallDisplayCache.Surface<EngineeringMonitorApps.ViewState> surface = cache.getOrRender(master, 0.0, false);
             if (EngineeringMonitorApps.handleChar(surface.state, (char) event.codepoint())) {
                 cache.getOrRender(master, 0.0, true);
@@ -111,7 +113,7 @@ public final class EngineeringMonitorFocusScreen
     @Override
     public boolean keyPressed(KeyEvent event) {
         EngineeringMonitorBlockEntity master = resolveMaster();
-        if (master != null) {
+        if (master != null && !DimensionInterference.isScrambled(master.getLevel())) {
             WallDisplayCache.Surface<EngineeringMonitorApps.ViewState> surface = cache.getOrRender(master, 0.0, false);
             if (EngineeringMonitorApps.handleKey(master, surface.state, event.key())) {
                 cache.getOrRender(master, 0.0, true);

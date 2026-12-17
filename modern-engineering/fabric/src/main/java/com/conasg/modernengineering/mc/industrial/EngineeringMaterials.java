@@ -109,7 +109,7 @@ public final class EngineeringMaterials {
     public static final Item URANIUM_GAS_CANISTER = registerRadItem("uranium_gas_canister", UF6_CANISTER_USV_H,
             "Centrifuge Pass 1 (4x UF6) -> Low-Enriched Uranium (LEU) + DU", 16);
     public static final Item LOW_ENRICHED_URANIUM = registerRadItem("low_enriched_uranium", LEU_USV_H,
-            "Reactor-grade fuel (SMR) — or re-feed 4x into Centrifuge if Weapons mod is installed", 64);
+            "Reactor-grade fuel (SMR) — or re-feed 4x into Centrifuge if Modern Warfare is installed", 64);
     public static final Item DEPLETED_URANIUM_DUST = registerRadItem("depleted_uranium_dust", DEPLETED_URANIUM_USV_H,
             "Dense shielding & kinetic byproduct from uranium enrichment", 64);
 

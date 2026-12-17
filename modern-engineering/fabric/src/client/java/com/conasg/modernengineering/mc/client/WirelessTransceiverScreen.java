@@ -252,6 +252,12 @@ public final class WirelessTransceiverScreen extends Screen {
         return activeField != 0 || super.keyPressed(event);
     }
 
+    @Override
+    public void removed() {
+        CrtGuiPrimitives.syncTextInput(this, false);
+        super.removed();
+    }
+
     private void submitKey() {
         String raw = draftKey.trim();
         if (!raw.isEmpty()) {

@@ -3,7 +3,7 @@
   "id": "modern_warfare",
   "version": "${version}",
   "name": "Modern Warfare",
-  "description": "Guided weapons, FPV drones, and layered air-defence systems for Minecraft 26.3.",
+  "description": "Guided missiles, FPV/OWA drones, layered air-defence systems, Tactical EUD Tablet, multi-channel VHF radio, teams, and modular warheads for Minecraft 26.3.",
   "authors": ["Conasg"],
   "license": "MIT",
   "environment": "*",
@@ -33,5 +33,11 @@
     "acoustics": ">=0.1.0-",
     "overpressure": ">=0.1.0-",
     "modern_engineering": ">=0.1.0-"
+  },
+  "suggests": {
+    "voicechat": "*",
+    "sound_physics_remastered": "*",
+    "iris": "*",
+    "create": "*"
   }
 }

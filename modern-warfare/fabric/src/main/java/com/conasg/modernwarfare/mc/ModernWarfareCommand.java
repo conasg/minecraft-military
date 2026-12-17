@@ -175,7 +175,7 @@ public final class ModernWarfareCommand {
 
     private static int reloadConfig(CommandContext<CommandSourceStack> ctx) {
         ModernWarfareConfig.load();
-        ctx.getSource().sendSuccess(() -> Component.literal("Reloaded ModernWarfare config."), true);
+        ctx.getSource().sendSuccess(() -> Component.literal("Reloaded Modern Warfare config."), true);
         return 1;
     }
 

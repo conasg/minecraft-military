@@ -108,7 +108,7 @@ public final class TacticalRadioView {
                 st.pttHeld(), ID_PTT.equals(st.hoveredId()),
                 st.headerActionLabel() != null ? ID_MIN : null,
                 st.headerActionLabel(),
-                "Shift Layout Left\nHide Radio / Restore Tablet",
+                "+".equals(st.headerActionLabel()) ? "Restore EUD Tablet Pane" : "Minimise Radio Pane",
                 st.showClose() ? ID_CLOSE : null,
                 "Close Tactical Workspace",
                 st.hoveredId(), st.pressedId());
@@ -223,7 +223,7 @@ public final class TacticalRadioView {
 
         int row3Y = kpY + 3 * (kpH + kpGapY);
         TacticalChrome.drawHardwareKey(s, ID_STAR, lcdX, row3Y, kpW, kpH,
-                "*", st.msgMode() ? (st.uppercase() ? "ABC" : "abc") : "A/a",
+                "*", st.msgMode() ? (st.uppercase() ? "CAPS" : "LOW") : "GRD",
                 TacticalTheme.KeyStyle.DARK, TacticalTheme.AMBER,
                 ID_STAR.equals(st.hoveredId()), ID_STAR.equals(st.pressedId()),
                 st.msgMode() ? "Toggle Upper / Lower Case" : "Toggle Dual-Watch Guard");
@@ -339,7 +339,7 @@ public final class TacticalRadioView {
     private static void drawSmsLcdView(PixelSurface s, int x, int y, int w, int h,
                                        RadioChannel ch, State st) {
         s.drawText(x + 4, y + 1, "SMS CH" + ch.activeChannel(), TacticalTheme.CYAN, 1);
-        s.drawRightText(x + w - 4, y + 1, st.uppercase() ? "ABC" : "abc", TacticalTheme.AMBER, 1);
+        s.drawRightText(x + w - 4, y + 1, st.uppercase() ? "CAPS" : "LOW", TacticalTheme.AMBER, 1);
 
         int listH = h - 26;
         int maxLines = Math.max(1, listH / 9);

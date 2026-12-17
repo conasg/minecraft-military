@@ -180,12 +180,19 @@ public final class IndustrialMachineScreen extends AbstractContainerScreen<Indus
             timeStr = "OUT READY";
             timeColor = CrtGuiPrimitives.CYAN;
         } else {
-            timeStr = "FEED 4x UF6";
+            timeStr = "FEED 4x UF6/LEU";
             timeColor = CrtGuiPrimitives.MUTED;
         }
         g.text(font, timeStr, px + (pw - font.width(timeStr)) / 2, py + 30, timeColor, false);
 
-        String radStr = menu.isActive() ? "650 uSv/h" : "0.1 uSv/h";
+        String radStr = "0.1 uSv/h";
+        if (menu.isActive()) {
+            var recipe = com.conasg.modernengineering.api.industrial.IndustrialRecipes.matchCentrifuge(
+                    menu.slots.isEmpty() ? net.minecraft.world.item.ItemStack.EMPTY : menu.slots.get(0).getItem());
+            float rad = recipe != null ? recipe.radiationUSvH()
+                    : com.conasg.modernengineering.mc.industrial.GasCentrifugeBlockEntity.LEU_RADIATION_USV_H;
+            radStr = Math.round(rad) + " uSv/h";
+        }
         int radColor = menu.isActive() ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.MUTED;
         g.text(font, radStr, px + (pw - font.width(radStr)) / 2, py + 43, radColor, false);
 

@@ -356,7 +356,7 @@ public final class TacticalChrome {
                 s.drawHLine(pttX + 1, ry, Math.max(1, pttW - 1), 0x77000000);
             }
             s.registerHit("radio:ptt", pttX, pttY, pttW, pttH,
-                    "Push-To-Talk Paddle\nHold to transmit voice (or press [V])");
+                    "Push-To-Talk Paddle\nHold to transmit voice (or hold PTT key)");
         }
 
         // 2. Main olive-drab rugged polymer/metal handset shell

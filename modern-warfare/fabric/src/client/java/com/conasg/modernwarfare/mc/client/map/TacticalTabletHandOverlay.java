@@ -8,6 +8,8 @@ import com.conasg.modernwarfare.core.ui.TacticalUiConfig;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
+import com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge;
 import com.conasg.modernwarfare.mc.client.ui.WorkspaceLayoutPrefs;
 import com.conasg.modernwarfare.mc.map.MapOverlayPayload;
 import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
@@ -23,7 +25,7 @@ import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /**
  * Compact thin-bezel ruggedized military tablet HUD minimap rendered whenever the player has a
- * {@link TacticalTabletItem} equipped in their dedicated Tablet slot (or held in hand).
+ * {@link TacticalTabletItem} equipped in their dedicated Tablet slot.
  *
  * <p>Uses {@link TacticalChrome#drawMiniTabletChassis} (slim olive-drab bezel + mini gunmetal
  * corner bumpers + recessed screen well), framebuffer-proportional scaling via
@@ -68,10 +70,7 @@ public final class TacticalTabletHandOverlay {
         if (player == null || mc.level == null || mc.gui.screen() != null || FpvController.active()) {
             return;
         }
-        boolean slotted = TacticalTabletItem.hasEquippedTablet(player);
-        boolean held = !slotted && (player.getMainHandItem().getItem() instanceof TacticalTabletItem
-                || player.getOffhandItem().getItem() instanceof TacticalTabletItem);
-        if (!slotted && !held) {
+        if (!TacticalTabletItem.hasEquippedTablet(player)) {
             return;
         }
 
@@ -143,7 +142,10 @@ public final class TacticalTabletHandOverlay {
         c.fillRect(sx, sy, sw, sh, BG_DARK);
 
         if (DimensionInterference.isScrambled(mc.level)) {
-            c.drawScrambledStatic(sx, sy, sw, sh, "SCRAMBLED", "NO SIGNAL", System.currentTimeMillis());
+            c.drawScrambledStatic(sx, sy, sw, sh,
+                    DimensionInterference.SHORT_TAG,
+                    DimensionInterference.detailWarning(mc.level),
+                    System.currentTimeMillis());
             return;
         }
 
@@ -163,7 +165,7 @@ public final class TacticalTabletHandOverlay {
         int sigW = TacticalChrome.signalIconWidth(bars);
         TacticalChrome.drawSignalIcon(c, sx + sw - 3, sy + topH - 2, 8, bars, sig, jam);
 
-        String chLabel = TacticalTabletScreen.RadioChannelBridge.activeChannelLabel();
+        String chLabel = RadioChannelBridge.activeChannelLabel();
         int maxChW = sw - sigW - 10;
         c.drawText(sx + 3, sy + 2, PixelFont.truncate(chLabel, maxChW, 1), CYAN, 1);
 
@@ -210,10 +212,12 @@ public final class TacticalTabletHandOverlay {
             c.drawHLine(sx, fy, sw, BORDER_DIM);
             c.fillRect(sx, fy + 1, sw, Math.max(0, sy + sh - (fy + 1)), BG_HEADER);
             String coords = (int) Math.floor(player.getX()) + ", " + (int) Math.floor(player.getZ());
-            int tabW = PixelFont.measure("[TAB]", 1) + 6;
+            String keyTag = "[" + ModernWarfareClient.TACTICAL_WORKSPACE_KEY
+                    .getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT) + "]";
+            int tabW = PixelFont.measure(keyTag, 1) + 6;
             c.drawText(sx + 3, fy + 3, PixelFont.truncate(coords, sw - tabW - 4, 1), GREEN_MID, 1);
             if (sw >= 90) {
-                c.drawRightText(sx + sw - 3, fy + 3, "[TAB]", MUTED, 1);
+                c.drawRightText(sx + sw - 3, fy + 3, keyTag, MUTED, 1);
             }
         }
 

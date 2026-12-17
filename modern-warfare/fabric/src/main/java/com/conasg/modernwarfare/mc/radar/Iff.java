@@ -52,6 +52,9 @@ public final class Iff {
     private static final double CREW_RADIUS = 6.0;
 
     private static boolean answersPlayer(Player player, String installationCode) {
+        if (!PlayerCommsAccess.hasActiveTransponder(player)) {
+            return false;
+        }
         ItemStack comms = PlayerCommsAccess.activeCommsItem(player);
         if (comms.isEmpty()) {
             return false;

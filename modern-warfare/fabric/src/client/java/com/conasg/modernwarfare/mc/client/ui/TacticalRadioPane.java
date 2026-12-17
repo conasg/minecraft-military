@@ -155,7 +155,7 @@ public final class TacticalRadioPane implements TacticalPane {
         String teamId = ClientTeamState.teamId();
         String dimId = mc.level != null ? mc.level.dimension().identifier().toString() : "minecraft:overworld";
         MapOverlayPayload ov = ClientMapStore.overlay(teamId, dimId);
-        int sig = scrambled ? 0 : (ov != null ? ov.selfSignalPercent() : 100);
+        int sig = scrambled ? 0 : (ov != null ? ov.selfSignalPercent() : 0);
         boolean jam = scrambled || (ov != null && ov.selfJamDominated());
 
         TeamRecord team = ClientTeamState.team();
@@ -261,6 +261,11 @@ public final class TacticalRadioPane implements TacticalPane {
             latestHeaderAction.run();
             return true;
         }
+        if (TacticalRadioView.ID_PWR.equals(hit)) {
+            sendControl(RadioControlPayload.ACTION_TOGGLE_POWER, 0);
+            playClick(1.15f);
+            return true;
+        }
         if (isScrambled()) {
             playClick(0.55f);
             return true;
@@ -271,11 +276,6 @@ public final class TacticalRadioPane implements TacticalPane {
                 sendControl(RadioControlPayload.ACTION_PTT_START, 0);
                 playClick(1.4f);
             }
-            return true;
-        }
-        if (TacticalRadioView.ID_PWR.equals(hit)) {
-            sendControl(RadioControlPayload.ACTION_TOGGLE_POWER, 0);
-            playClick(1.15f);
             return true;
         }
         if (TacticalRadioView.ID_MSG.equals(hit)) {

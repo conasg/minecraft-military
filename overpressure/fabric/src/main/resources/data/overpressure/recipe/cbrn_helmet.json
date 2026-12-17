@@ -1,0 +1,30 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:not",
+      "value": {
+        "condition": "fabric:all_mods_loaded",
+        "values": [
+          "modern_warfare"
+        ]
+      }
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "WWW",
+    "LGL",
+    " I "
+  ],
+  "key": {
+    "W": "minecraft:yellow_wool",
+    "L": "minecraft:leather",
+    "G": "minecraft:tinted_glass",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "overpressure:cbrn_helmet",
+    "count": 1
+  }
+}

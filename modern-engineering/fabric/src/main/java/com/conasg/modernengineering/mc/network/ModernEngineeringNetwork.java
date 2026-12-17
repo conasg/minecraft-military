@@ -135,6 +135,9 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(SetConfiguratorProfilePayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
+            if (DimensionInterference.isScrambled(player.level())) {
+                return;
+            }
             ItemStack held = findHeldConfigurator(player);
             if (!held.isEmpty()) {
                 held.set(ModernEngineeringRegistries.CONFIGURATOR_PROFILE,

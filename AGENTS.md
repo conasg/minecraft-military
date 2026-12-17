@@ -8,8 +8,8 @@ Working guide for agents and developers on this repository.
 - **Multi-project Gradle workspace (`settings.gradle.kts`):**
   - `:acoustics` (`:core` + `:fabric`) — standalone opt-in long-range (`1,000–3,500+` blocks) speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back reflections, retarded-time moving-source tracking, and SPR-aware coexistence (`acoustics.jar`).
   - `:overpressure` (`:core` + `:fabric`) — standalone blast, shockwave, volumetric plume, kinetic impact, tree damage/felling, EMP, radiation, and decaying fallout engine (Iris-shader compatible; `overpressure.jar`).
-  - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, industrial machines, wireless links, monitors, structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
-  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), OWA attack drones (Shahed-136), ballistic/MIRV/MaRV missiles, radars, SAM/ABM/CIWS/laser air defence, drones, and modular warheads (`modern_warfare.jar`).
+  - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, concealed wiring tool, generators/battery banks, industrial machines (Crusher, Mixer, Induction Smelter, Gas Centrifuge), Lead/Uranium ores, wireless links & SATCOM dish, PIN-locked blast doors, reinforced concrete, lighting, monitors, and structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
+  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), OWA attack drones (Shahed-136), ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
 
 ## Cardinal Architecture Rule
 All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, sensing, interception, acoustic propagation, energy/cable graphs) lives in each module's pure-Java **`:core`** project with **zero `net.minecraft.*` imports**, unit-tested via JUnit 5 without launching the game. The `:fabric` modules are thin Minecraft integration layers.
@@ -19,7 +19,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   ```bash
   ./gradlew :acoustics:core:test :overpressure:core:test :modern-engineering:core:test :modern-warfare:core:test --offline
   ```
-- **Full build + in-engine Fabric GameTests:**
+- **Full build for all 4 mods (runs in-engine Fabric GameTests on `:acoustics:fabric` and `:modern-warfare:fabric`):**
   ```bash
   ./gradlew :acoustics:fabric:build :overpressure:fabric:build :modern-engineering:fabric:build :modern-warfare:fabric:build --offline
   ```
@@ -28,12 +28,20 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   ./gradlew :modern-warfare:fabric:runClient --offline
   ./gradlew :acoustics:fabric:runClient --offline
   ```
-- **In-game test commands (`modern_warfare` & `acoustics`):**
+- **In-game commands (`modern_warfare`, `overpressure` & `acoustics`):**
   - `/modern_warfare inspect <owa|cruise|ballistic> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
-  - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [count] [marv]` — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
+  - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
+  - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
+  - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
+  - `/r <message>` — transmit digital SMS over your equipped Tactical Radio's active channel.
+  - `/blast <preset|custom|info|kit|smoke|gas|tear_gas|radiation> ...` — Overpressure blast presets, non-explosive plumes, CBRN test kit, and radiation debug/inspection tools.
   - `/acoustics emit <pos> [energyMJ]` — emit an energetic acoustic impulse at any coordinates (including `1,000+` blocks away in unloaded chunks) with zero chunk loading; defaults to `100.0` MJ.
   - `/acoustics debug [on|off|rays|clear]` — toggle the live acoustics telemetry HUD (in-flight wavefront ETAs, arrived direct/slap-back voices, EFX LP cutoffs, reflector count, SPR coexistence status) and optional 3D terrain reflector & echo bounce rays.
+- **Default Keybinds (`modern_warfare`):**
+  - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
+  - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
+  - `X` / `C` — FPV Drone: Release Control / Toggle Belly Camera
 
 ## Dev Client Test Mods & Shaders (Gitignored)
 Client-only mods live in `modern-warfare/fabric/run/mods/` and shaderpacks in `modern-warfare/fabric/run/shaderpacks/` (both are gitignored via `run/`).

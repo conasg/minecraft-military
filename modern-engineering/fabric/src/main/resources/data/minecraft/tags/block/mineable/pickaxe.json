@@ -49,6 +49,7 @@
     "modern_engineering:gas_centrifuge",
     "modern_engineering:lead_chest",
     "modern_engineering:waste_barrel",
-    "modern_engineering:satellite_dish"
+    "modern_engineering:satellite_dish",
+    "modern_engineering:cable_insulator"
   ]
 }

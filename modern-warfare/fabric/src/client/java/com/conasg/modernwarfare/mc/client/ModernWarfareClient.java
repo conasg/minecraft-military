@@ -30,11 +30,6 @@ import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 /** Client-side entrypoint for ModernWarfare on Fabric 26.3. */
 public final class ModernWarfareClient implements ClientModInitializer {
 
-    public static final net.minecraft.client.KeyMapping TEAM_KEY = new net.minecraft.client.KeyMapping(
-            "key.modern_warfare.teams",
-            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
-            com.mojang.blaze3d.platform.InputConstants.KEY_O,
-            FpvController.KEY_CATEGORY);
     public static final net.minecraft.client.KeyMapping RADIO_PTT_KEY = new net.minecraft.client.KeyMapping(
             "key.modern_warfare.radio_ptt",
             com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
@@ -75,19 +70,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         UavPostEffect.register();
         ModernWarfareModelLayers.register();
         FpvController.register();
-        com.conasg.modernwarfare.mc.map.TacticalTabletItem.setClientScreenOpener(() -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && !FpvController.active()) {
-                mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openTabletOnly(null));
-            }
-        });
-        com.conasg.modernwarfare.mc.comms.TacticalRadioItem.setClientScreenOpener(() -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && !FpvController.active()) {
-                mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openRadioOnly());
-            }
-        });
-        com.conasg.modernwarfare.mc.client.map.TacticalTabletScreen.RadioChannelBridge.setLabelSupplier(() -> {
+        com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge.setLabelSupplier(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) {
                 return "NO COMMS";
@@ -112,19 +95,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
             }
             return "DARK";
         });
-        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(TEAM_KEY);
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(RADIO_PTT_KEY);
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(TACTICAL_WORKSPACE_KEY);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            while (TEAM_KEY.consumeClick()) {
-                if (mc.gui.screen() == null && mc.player != null && !FpvController.active()) {
-                    if (!com.conasg.modernwarfare.mc.map.TacticalTabletItem.findAccessibleTablet(mc.player).isEmpty()) {
-                        mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openTabletOnly("team"));
-                    } else {
-                        mc.gui.setScreen(new TeamScreen());
-                    }
-                }
-            }
             while (TACTICAL_WORKSPACE_KEY.consumeClick()) {
                 if (mc.gui.screen() == null && mc.player != null && !FpvController.active()) {
                     boolean hasTablet = !com.conasg.modernwarfare.mc.map.TacticalTabletItem.findAccessibleTablet(mc.player).isEmpty();
@@ -133,13 +106,14 @@ public final class ModernWarfareClient implements ClientModInitializer {
                         mc.gui.setScreen(com.conasg.modernwarfare.mc.client.ui.TacticalWorkspaceScreen.openUnified());
                     } else if (!TACTICAL_WORKSPACE_KEY.same(mc.options.keyPlayerList)) {
                         mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
-                                "Equip or carry a Tactical Tablet or Radio to open the Tactical Workspace"));
+                                "Equip a Tactical Tablet or Radio in your equipment slots to open the Tactical Workspace"));
                     }
                 }
             }
             if (mc.player != null) {
+                boolean hasRadio = !com.conasg.modernwarfare.mc.comms.TacticalRadioItem.findAccessibleRadio(mc.player).isEmpty();
                 boolean scrambled = DimensionInterference.isScrambled(mc.level);
-                boolean rawDown = RADIO_PTT_KEY.isDown() && mc.gui.screen() == null;
+                boolean rawDown = hasRadio && RADIO_PTT_KEY.isDown() && mc.gui.screen() == null;
                 boolean nowDown = !scrambled && rawDown;
                 if (scrambled && rawDown && !radioPttKeyWasDown) {
                     mc.player.sendOverlayMessage(DimensionInterference.scrambledMessage(mc.level, "RADIO"));
@@ -202,8 +176,6 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     if (mc.level != null && mc.level.getBlockEntity(payload.pos()) instanceof PanelBlockEntity panel) {
                         PanelBlockEntity master = panel.master();
                         mc.gui.setScreen(new MonitorFocusScreen(master != null ? master.getBlockPos() : payload.pos()));
-                    } else {
-                        mc.gui.setScreen(new RadarScreen(payload.pos()));
                     }
                 }));
 

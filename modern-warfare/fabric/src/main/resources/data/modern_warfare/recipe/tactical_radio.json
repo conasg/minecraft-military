@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " C ",
+    "PBP",
+    "PTP"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "#c:plates/steel",
+    "B": "modern_engineering:circuit_board",
+    "T": "modern_warfare:iff_transponder"
+  },
+  "result": {
+    "id": "modern_warfare:tactical_radio",
+    "count": 1
+  }
+}

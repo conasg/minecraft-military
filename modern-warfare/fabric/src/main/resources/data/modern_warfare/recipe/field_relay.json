@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "PBP",
+    "PSP"
+  ],
+  "key": {
+    "A": "modern_engineering:short_antenna",
+    "P": "#c:plates/steel",
+    "B": "modern_engineering:circuit_board",
+    "S": "modern_engineering:solar_panel"
+  },
+  "result": {
+    "id": "modern_warfare:field_relay",
+    "count": 1
+  }
+}

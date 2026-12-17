@@ -156,7 +156,9 @@ public final class TeamCommand {
         TeamInvite inv = res.value();
         target.sendSystemMessage(Component.literal(
                 "[MW TEAM] " + inv.inviterName() + " invited you to [" + inv.teamCallsign() + "] "
-                        + inv.teamName() + " — press [O] or run /mw team accept")
+                        + inv.teamName() + " — press [")
+                .append(Component.keybind("key.modern_warfare.tactical_workspace"))
+                .append("] and open the TEAM tab, or run /mw team accept")
                 .withStyle(ChatFormatting.AQUA));
         TeamManager.finishMutation(server, data, actor, true, "Invited " + target.getName().getString());
         ctx.getSource().sendSuccess(() -> Component.literal("Invited " + target.getName().getString()), false);

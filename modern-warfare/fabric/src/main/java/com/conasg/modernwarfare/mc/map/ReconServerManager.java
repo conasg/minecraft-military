@@ -13,6 +13,7 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.comms.CommsWorldRegistry;
+import com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
 import com.conasg.modernwarfare.mc.radar.ActiveRadars;
 import com.conasg.modernwarfare.mc.team.PlayerCommsAccess;
@@ -528,10 +529,11 @@ public final class ReconServerManager {
         if (DimensionInterference.isScrambled(level)) {
             return;
         }
-        String teamId = req.teamId().isEmpty() ? TeamManager.teamIdOf(player) : req.teamId();
-        if (teamId.isEmpty()) {
+        String playerTeam = TeamManager.teamIdOf(player);
+        if (playerTeam.isEmpty() || (!req.teamId().isEmpty() && !req.teamId().equals(playerTeam))) {
             return;
         }
+        String teamId = playerTeam;
         // Clamp viewport span so a malicious client cannot request an absurd region
         int minCx = req.minCx();
         int maxCx = Math.min(req.maxCx(), minCx + 128);
@@ -583,10 +585,11 @@ public final class ReconServerManager {
         if (DimensionInterference.isScrambled(level)) {
             return;
         }
-        String teamId = payload.teamId().isEmpty() ? TeamManager.teamIdOf(player) : payload.teamId();
-        if (teamId.isEmpty()) {
+        String playerTeam = TeamManager.teamIdOf(player);
+        if (playerTeam.isEmpty() || (!payload.teamId().isEmpty() && !payload.teamId().equals(playerTeam))) {
             return;
         }
+        String teamId = playerTeam;
         TeamMapIndex index = STORAGE.getOrLoad(level, teamId);
         long gameTick = level.getServer().overworld().getGameTime();
         if (payload.action() == PoiActionPayload.ACTION_DELETE) {
@@ -622,7 +625,11 @@ public final class ReconServerManager {
                             prev.uuid, prev.teamId, prev.dimensionId, prev.name,
                             prev.x, prev.z, prev.yawDeg, false, prev.lastSeenTick));
                 }
-                return;
+                String teamId = TeamManager.teamIdOf(player);
+                if (!teamId.isEmpty()) {
+                    sendOverlayToPlayer(player, level, teamId, gameTick);
+                }
+                continue;
             }
             String teamId = TeamManager.teamIdOf(player);
             if (!teamId.isEmpty()) {
@@ -661,13 +668,14 @@ public final class ReconServerManager {
         }
 
         List<MapOverlayPayload.RelayMarker> relays = new ArrayList<>();
-        for (CommsNode node : CommsWorldRegistry.teamRelays(level, teamId)) {
+        for (FieldRelayBlockEntity relay : CommsWorldRegistry.teamRelayEntities(level, teamId)) {
+            BlockPos rp = relay.getBlockPos();
             relays.add(new MapOverlayPayload.RelayMarker(
-                    (int) Math.round(node.pos().x()),
-                    (int) Math.round(node.pos().z()),
-                    Double.isInfinite(node.range()) ? 2000 : (int) Math.round(node.range()),
-                    node.operational(),
-                    100));
+                    rp.getX(),
+                    rp.getZ(),
+                    (int) Math.round(FieldRelayBlockEntity.RELAY_RANGE),
+                    relay.isOperational(),
+                    relay.batteryPercent()));
         }
 
         ReconBuffer buf = getOrLoadBuffer(level.getServer(), player.getUUID(), dimId);

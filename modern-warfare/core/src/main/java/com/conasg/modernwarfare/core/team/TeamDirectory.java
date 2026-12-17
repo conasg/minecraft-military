@@ -348,7 +348,7 @@ public final class TeamDirectory {
             return OpResult.failure("Player is not on your team");
         }
         if (actorId.equals(targetId)) {
-            return OpResult.failure("Transfer leadership to another member instead");
+            return OpResult.failure("Cannot change your own role");
         }
         if (newRole == TeamRole.LEADER) {
             team.members.put(actorId, TeamRole.OFFICER);

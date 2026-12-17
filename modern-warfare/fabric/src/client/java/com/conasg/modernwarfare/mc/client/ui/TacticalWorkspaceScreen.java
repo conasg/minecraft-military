@@ -141,7 +141,9 @@ public final class TacticalWorkspaceScreen extends Screen {
         // 1. Render Radio Pane (left in SPLIT, centered in RADIO_ONLY)
         var rRect = currentLayout.radioPane();
         if (!rRect.isEmpty()) {
-            String radioMinLabel = dual ? "-" : null;
+            String radioMinLabel = dual
+                    ? (currentLayout.effectiveMode() == WorkspaceLayoutMode.RADIO_ONLY ? "+" : "-")
+                    : null;
             radioPane.render(g, font,
                     rRect.x(), rRect.y(), rRect.w(), rRect.h(),
                     mouseX, mouseY, partialTick,
@@ -154,7 +156,9 @@ public final class TacticalWorkspaceScreen extends Screen {
         // 2. Render Tablet Pane (right in SPLIT, maximised in TABLET_ONLY)
         var tRect = currentLayout.tabletPane();
         if (!tRect.isEmpty()) {
-            String tabletMinLabel = dual ? "-" : null;
+            String tabletMinLabel = dual
+                    ? (currentLayout.effectiveMode() == WorkspaceLayoutMode.TABLET_ONLY ? "+" : "-")
+                    : null;
             tabletPane.render(g, font,
                     tRect.x(), tRect.y(), tRect.w(), tRect.h(),
                     mouseX, mouseY, partialTick,

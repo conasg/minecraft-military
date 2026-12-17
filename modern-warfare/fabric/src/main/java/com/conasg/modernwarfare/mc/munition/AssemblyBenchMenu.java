@@ -34,7 +34,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
         CHAFF("CHF", "Countermeasure Bay", "Install Chaff Dispenser Module", false),
         MARV("MRV", "Reentry Bay", "Install MaRV Evasion Module", false),
         COMMS("LNK", "Comms Link Bay", "Install Radio Datalink (850m) or SATCOM Uplink (Global)", true),
-        IFF("IFF", "IFF Transponder Bay", "Insert named IFF Card so friendly air defences ignore this unit", true);
+        IFF("IFF", "IFF Transponder Bay", "Insert IFF Transponder so friendly air defences ignore this unit", true);
 
         private final String shortLabel;
         private final String title;

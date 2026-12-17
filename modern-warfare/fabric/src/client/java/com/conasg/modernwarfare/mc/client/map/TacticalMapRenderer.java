@@ -14,7 +14,7 @@ import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /**
  * Unified military CRT tactical map renderer shared across {@code RadarMonitorApp},
- * {@code StrikeMonitorApp}, {@code TacticalTabletScreen}, and {@code TacticalTabletHandRenderer}.
+ * {@code StrikeMonitorApp}, {@code TabletMapApp}, and {@code TacticalTabletHandOverlay}.
  *
  * <p>Renders:
  * <ol>
@@ -53,8 +53,20 @@ public final class TacticalMapRenderer {
             boolean showPlayers,
             boolean showPois,
             @Nullable UUID selectedPoiId,
-            boolean registerPoiHits
+            boolean registerPoiHits,
+            boolean allowPoiDrag
     ) {
+        public ViewParams(int mx, int my, int mw, int mh,
+                          double centerWorldX, double centerWorldZ,
+                          double pxPerBlock, int rotQuarter,
+                          String teamId, String dimId, long gameTick,
+                          boolean showChunkGrid, boolean showRelays,
+                          boolean showPlayers, boolean showPois,
+                          @Nullable UUID selectedPoiId, boolean registerPoiHits) {
+            this(mx, my, mw, mh, centerWorldX, centerWorldZ, pxPerBlock, rotQuarter,
+                    teamId, dimId, gameTick, showChunkGrid, showRelays, showPlayers,
+                    showPois, selectedPoiId, registerPoiHits, registerPoiHits);
+        }
         public double worldToScreenX(double wx, double wz) {
             double dx = wx - centerWorldX;
             double dz = wz - centerWorldZ;
@@ -357,8 +369,9 @@ public final class TacticalMapRenderer {
                 boolean selected = poi.id().equals(v.selectedPoiId);
                 drawNatoPoiSymbol(c, px, py, poi.priority(), poi.category(), selected);
                 if (v.registerPoiHits) {
+                    String actionHint = v.allowPoiDrag ? "Click to inspect · Drag to move" : "Click to inspect";
                     String tip = poi.title() + "\n" + poi.priority().label() + " · " + poi.category().shortCode()
-                            + " · (" + poi.x() + ", " + poi.z() + ")\nClick to inspect · Drag to move";
+                            + " · (" + poi.x() + ", " + poi.z() + ")\n" + actionHint;
                     c.registerHit(POI_HIT_PREFIX + poi.id(), px - 6, py - 6, 13, 13, tip);
                 }
             }

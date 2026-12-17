@@ -39,11 +39,10 @@ public final class BlastDoorKeypadScreen extends Screen {
         this.data = data;
     }
 
-    public void refresh(OpenBlastDoorKeypadPayload next, String statusMsg, int color) {
-        this.data = next;
-        this.entered = "";
-        this.feedback = statusMsg;
-        this.feedbackColor = color;
+    @Override
+    public void removed() {
+        CrtGuiPrimitives.syncTextInput(this, false);
+        super.removed();
     }
 
     @Override
@@ -66,6 +65,7 @@ public final class BlastDoorKeypadScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         CrtGuiPrimitives.syncTextInput(this, true);
+        g.fill(0, 0, width, height, 0xAA040806);
         int l = left();
         int t = top();
 

@@ -72,7 +72,7 @@ loom {
 fabricApi {
     configureTests {
         createSourceSet = false
-        modId = modId
+        this.modId = "modern_warfare"
         eula = true
         enableGameTests = true
         enableClientGameTests = false
@@ -85,8 +85,7 @@ dependencies {
     implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
 
-    // Team Reborn Energy API (bundled by Create: Crafts & Additions on Hyperborea,
-    // and JiJ'd here so Ordnance also runs standalone).
+    // Team Reborn Energy API (bundled standalone via JiJ for cross-mod power interop).
     implementation("teamreborn:energy:5.0.0")
     include("teamreborn:energy:5.0.0")
 

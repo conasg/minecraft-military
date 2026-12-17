@@ -3,7 +3,7 @@
   "id": "overpressure",
   "version": "${version}",
   "name": "Overpressure",
-  "description": "Physically grounded, shader-compatible explosion, shockwave, thermal, and chemical plume library for Minecraft 26.3.",
+  "description": "Physically grounded, shader-compatible explosion, shockwave, thermal, chemical plume, tree-burn, EMP, radiation, and decaying fallout engine for Minecraft 26.3.",
   "authors": ["Conasg"],
   "license": "MIT",
   "environment": "*",
