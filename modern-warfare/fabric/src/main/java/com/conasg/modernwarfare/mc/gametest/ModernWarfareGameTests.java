@@ -107,6 +107,7 @@ public final class ModernWarfareGameTests {
         reg("satcom_dish_enforces_sky_clearance_and_global_uav_uplink", infrastructureGameTests::satcomDishEnforcesSkyClearanceAndGlobalUavUplink);
         reg("assembly_bench_loads_warhead_and_mutually_exclusive_comms_on_uav", infrastructureGameTests::assemblyBenchLoadsWarheadAndMutuallyExclusiveCommsOnUav);
         reg("tactical_map_teams_comms_and_hardware_iff", infrastructureGameTests::tacticalMapTeamsCommsAndHardwareIff);
+        reg("nether_and_end_scramble_all_systems", infrastructureGameTests::netherAndEndScrambleAllSystems);
         WarheadGameTests warheadGameTests = new WarheadGameTests();
         reg("cruise_rounds_carry_their_warhead", warheadGameTests::cruiseRoundsCarryTheirWarhead);
         reg("ballistic_rounds_carry_their_warhead", warheadGameTests::ballisticRoundsCarryTheirWarhead);

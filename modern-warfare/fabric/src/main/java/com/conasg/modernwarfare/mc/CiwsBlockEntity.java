@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.core.sensing.Track;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
@@ -150,6 +151,10 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
     }
 
     private void tickServer(ServerLevel level) {
+        if (DimensionInterference.isScrambled(level)) {
+            stopFiring(level);
+            return;
+        }
         if (empDisabledTicks > 0) {
             empDisabledTicks--;
             if (empDisabledTicks % 10 == 0) {

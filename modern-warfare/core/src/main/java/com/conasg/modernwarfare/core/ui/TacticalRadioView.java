@@ -65,8 +65,31 @@ public final class TacticalRadioView {
             String headerActionLabel,
             boolean showClose,
             String hoveredId,
-            String pressedId
+            String pressedId,
+            boolean scrambled
     ) {
+        public State(
+                boolean hasRadio,
+                RadioChannel channel,
+                String netCallsign,
+                int signalPercent,
+                boolean jammed,
+                boolean pttHeld,
+                boolean msgMode,
+                String smsDraft,
+                boolean uppercase,
+                List<SmsEntry> recentMessages,
+                boolean focused,
+                boolean blinkOn,
+                String headerActionLabel,
+                boolean showClose,
+                String hoveredId,
+                String pressedId
+        ) {
+            this(hasRadio, channel, netCallsign, signalPercent, jammed, pttHeld, msgMode,
+                    smsDraft, uppercase, recentMessages, focused, blinkOn, headerActionLabel,
+                    showClose, hoveredId, pressedId, false);
+        }
     }
 
     private TacticalRadioView() {
@@ -92,6 +115,7 @@ public final class TacticalRadioView {
 
         // Tiny subtle status LED beside top-left screw (no clutter)
         int ledCol = !on ? 0xFF202A23
+                : st.scrambled() ? (st.blinkOn() ? TacticalTheme.RED : 0xFF5A1616)
                 : st.pttHeld() ? (st.blinkOn() ? TacticalTheme.RED : 0xFF881E1E)
                 : TacticalTheme.GREEN;
         s.fillRect(BODY_X + 14, BODY_Y + 6, 4, 4, TacticalTheme.OUTLINE);
@@ -231,6 +255,10 @@ public final class TacticalRadioView {
             s.drawCenteredText(x + w / 2, y + h / 2 - 9, "POWER OFF", 0xFF3E5047, 1);
             s.drawCenteredText(x + w / 2, y + h / 2 + 2, "PRESS [PWR]", 0xFF2B3A33, 1);
             s.applyScanlines(x, y, w, h);
+            return;
+        }
+        if (st.scrambled()) {
+            s.drawScrambledStatic(x, y, w, h, "SCRAMBLED", "NO CARRIER", System.currentTimeMillis());
             return;
         }
 

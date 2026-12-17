@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernwarfare.core.comms.MultiTapKeypad;
 import com.conasg.modernwarfare.core.comms.RadioChannel;
@@ -71,6 +72,10 @@ public class TacticalRadioScreen extends Screen {
         }
         ItemStack radio = TacticalRadioItem.findAccessibleRadio(minecraft.player);
         return radio.isEmpty() ? RadioChannel.DEFAULT : TacticalRadioItem.channelOf(radio);
+    }
+
+    private boolean isScrambled() {
+        return minecraft != null && DimensionInterference.isScrambled(minecraft.level);
     }
 
     private boolean hasRadio() {
@@ -304,6 +309,12 @@ public class TacticalRadioScreen extends Screen {
             return;
         }
 
+        if (isScrambled()) {
+            CrtGuiPrimitives.drawScrambledOverlay(g, font, x, y, w, h,
+                    "SCRAMBLED", "NO CARRIER");
+            return;
+        }
+
         // Backlit military phosphor-olive digital LCD
         g.fill(x, y, x + w, y + h, 0xFF08140E);
         g.fill(x, y, x + w, y + 12, 0xFF0E2418);
@@ -482,6 +493,10 @@ public class TacticalRadioScreen extends Screen {
 
         // Check side PTT paddle press-and-hold
         if (CrtGuiPrimitives.inRect(mx, my, pttX, pttY, pttW, pttH) && currentChannel().poweredOn()) {
+            if (isScrambled()) {
+                playClick(0.55f);
+                return true;
+            }
             localPttHeld = true;
             sendControl(RadioControlPayload.ACTION_PTT_START, 0);
             playClick(1.4f);
@@ -489,6 +504,20 @@ public class TacticalRadioScreen extends Screen {
         }
 
         // Check clickable buttons/knobs/keypad
+        int bx = bodyLeft();
+        int by = bodyTop();
+        if (CrtGuiPrimitives.inRect(mx, my, bx + BODY_W - 24, by + 4, 16, 11)) {
+            onClose();
+            return true;
+        }
+        if (isScrambled()) {
+            if (!CrtGuiPrimitives.inRect(mx, my, bx - 10, by - ANTENNA_H, BODY_W + 20, BODY_H + ANTENNA_H + 6)) {
+                onClose();
+            } else {
+                playClick(0.55f);
+            }
+            return true;
+        }
         for (int i = clicks.size() - 1; i >= 0; i--) {
             ClickZone z = clicks.get(i);
             if (CrtGuiPrimitives.inRect(mx, my, z.x, z.y, z.w, z.h)) {
@@ -499,8 +528,6 @@ public class TacticalRadioScreen extends Screen {
         }
 
         // Clicking outside the radio body closes it cleanly
-        int bx = bodyLeft();
-        int by = bodyTop();
         if (!CrtGuiPrimitives.inRect(mx, my, bx - 10, by - ANTENNA_H, BODY_W + 20, BODY_H + ANTENNA_H + 6)) {
             onClose();
         }
@@ -520,7 +547,7 @@ public class TacticalRadioScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollY == 0.0) {
+        if (scrollY == 0.0 || isScrambled()) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
         int mx = (int) mouseX;
@@ -545,7 +572,7 @@ public class TacticalRadioScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (!currentChannel().poweredOn()) {
+        if (isScrambled() || !currentChannel().poweredOn()) {
             return false;
         }
         char ch = (char) event.codepoint();

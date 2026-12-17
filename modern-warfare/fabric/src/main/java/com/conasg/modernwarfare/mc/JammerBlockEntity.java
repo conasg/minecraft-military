@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
 import com.conasg.modernwarfare.mc.radar.Iff;
@@ -103,6 +104,13 @@ public class JammerBlockEntity extends WireTerminalBlockEntity {
     }
 
     private void tickServer(ServerLevel level) {
+        if (DimensionInterference.isScrambled(level)) {
+            if (emitting) {
+                emitting = false;
+                sendVisualUpdate(level);
+            }
+            return;
+        }
         if (empDisabledTicks > 0) {
             empDisabledTicks--;
             if (empDisabledTicks % 10 == 0) {

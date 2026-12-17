@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.MissileState;
 import com.conasg.modernwarfare.core.ballistic.BallisticMissile;
@@ -205,6 +206,14 @@ public final class BallisticFlightManager extends SavedData {
 
     private static void onServerTick(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
+            if (DimensionInterference.isScrambled(level)) {
+                BallisticFlightManager mgr = get(level);
+                if (!mgr.missions.isEmpty()) {
+                    mgr.missions.clear();
+                    mgr.setDirty();
+                }
+                continue;
+            }
             get(level).tick(level);
         }
     }

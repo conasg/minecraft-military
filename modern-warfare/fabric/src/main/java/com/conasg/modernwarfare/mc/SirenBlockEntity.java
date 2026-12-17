@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.wiring.RadarLinks;
 import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import com.conasg.modernwarfare.core.sensing.Track;
@@ -40,7 +41,8 @@ public class SirenBlockEntity extends WireTerminalBlockEntity {
     }
 
     private void tickServer(ServerLevel level, BlockState state) {
-        boolean shouldWail = armed && anyHostileTracked(level, radarLinks.tickAndResolve(level));
+        boolean shouldWail = !DimensionInterference.isScrambled(level)
+                && armed && anyHostileTracked(level, radarLinks.tickAndResolve(level));
         if (shouldWail != wailing) {
             this.wailing = shouldWail;
             this.wailTimer = 0; // a fresh contact wails immediately

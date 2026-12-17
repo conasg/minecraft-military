@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.mc.airdefense.AbmTargeting;
@@ -82,6 +83,9 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
     }
 
     private void tickAbm(ServerLevel level) {
+        if (DimensionInterference.isScrambled(level)) {
+            return;
+        }
         var radars = beginEngagementTick(level);
         if (radars.isEmpty() || !allowsAutoFire(radars)) {
             return;
@@ -134,7 +138,7 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
     @Override
     public boolean engageTrackManually(ServerLevel level, List<RadarBlockEntity> radars,
                                        int trackId, boolean explicitSingleSite) {
-        if (trackId >= 0 || !hasManualChannel() || !allowsManualFire(radars, explicitSingleSite)) {
+        if (DimensionInterference.isScrambled(level) || trackId >= 0 || !hasManualChannel() || !allowsManualFire(radars, explicitSingleSite)) {
             return false;
         }
         BallisticFlightManager manager = BallisticFlightManager.get(level);

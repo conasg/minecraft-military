@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.core.terrain.TerrainSampler;
@@ -209,6 +210,9 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     }
 
     private void tickServer(ServerLevel level) {
+        if (DimensionInterference.isScrambled(level)) {
+            return;
+        }
         List<RadarBlockEntity> radars = beginEngagementTick(level);
         if (radars.isEmpty() || !allowsAutoFire(radars)) {
             return;
@@ -256,7 +260,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     /** Immediately fire an interceptor at {@code trackId} on operator command. */
     public boolean engageTrackManually(ServerLevel level, List<RadarBlockEntity> radars,
                                        int trackId, boolean explicitSingleSite) {
-        if (trackId < 0 || !hasManualChannel() || !allowsManualFire(radars, explicitSingleSite)) {
+        if (DimensionInterference.isScrambled(level) || trackId < 0 || !hasManualChannel() || !allowsManualFire(radars, explicitSingleSite)) {
             return false;
         }
         Entity threat = level.getEntity(trackId);

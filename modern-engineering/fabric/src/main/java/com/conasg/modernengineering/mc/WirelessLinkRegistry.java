@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.BlockCoord;
 import com.conasg.modernengineering.core.RadioPropagation;
@@ -69,6 +70,9 @@ public final class WirelessLinkRegistry {
      * Full terrain-aware radio evaluation run periodically (~every 20 ticks) by each base unit.
      */
     public static PeerEvaluation evaluatePeers(ServerLevel level, WirelessTransceiverBlockEntity self) {
+        if (DimensionInterference.isScrambled(level)) {
+            return new PeerEvaluation(List.of(), 0, DimensionInterference.SHORT_TAG);
+        }
         RadioPropagation.AntennaTier myTier = self.antennaTier();
         BlockPos myTip = self.antennaTipPos();
         if (myTier == RadioPropagation.AntennaTier.NONE || myTip == null) {
@@ -167,6 +171,9 @@ public final class WirelessLinkRegistry {
     @org.jetbrains.annotations.Nullable
     public static WirelessTransceiverBlockEntity findBestGroundStation(
             ServerLevel level, BlockPos operatorPos, double radius) {
+        if (DimensionInterference.isScrambled(level)) {
+            return null;
+        }
         Set<WirelessTransceiverBlockEntity> candidates = BY_LEVEL.get(level.dimension());
         if (candidates == null || candidates.isEmpty()) {
             return null;

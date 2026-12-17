@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.network;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.RadioPropagation;
 import com.conasg.modernwarfare.core.drone.LinkQuality;
@@ -49,6 +50,10 @@ public final class FpvSessions {
     }
 
     public static boolean start(ServerPlayer player, DroneEntity drone) {
+        if (DimensionInterference.isScrambled(player.level()) || DimensionInterference.isScrambled(drone.level())) {
+            player.sendOverlayMessage(DimensionInterference.scrambledMessage(player.level(), "FPV"));
+            return false;
+        }
         if (drone.operator() != null && !player.getUUID().equals(drone.operator())) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.drone.in_use"));
             return false;
@@ -138,6 +143,11 @@ public final class FpvSessions {
         }
         if (drone.level() != player.level()) {
             return closeActiveSession(player, session, REASON_LINK_CLOSED);
+        }
+        if (DimensionInterference.isScrambled(player.level())) {
+            drone.setSignal(0.0);
+            drone.loseLink();
+            return closeActiveSession(player, session, REASON_SIGNAL_LOST);
         }
         if (drone.hasLostLink()) {
             return closeActiveSession(player, session, drone.batteryCharge() <= 0

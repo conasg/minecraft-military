@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernengineering.mc.network.ConfigureTransceiverPayload;
 import com.conasg.modernengineering.mc.network.OpenTransceiverPayload;
@@ -59,9 +60,14 @@ public final class WirelessTransceiverScreen extends Screen {
         return (height - H) / 2;
     }
 
+    private boolean isScrambled() {
+        return minecraft != null && DimensionInterference.isScrambled(minecraft.level);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        CrtGuiPrimitives.syncTextInput(this, activeField != 0);
+        boolean scrambled = isScrambled();
+        CrtGuiPrimitives.syncTextInput(this, !scrambled && activeField != 0);
         g.fill(0, 0, width, height, 0xAA040806);
 
         int l = left();
@@ -71,6 +77,11 @@ public final class WirelessTransceiverScreen extends Screen {
         // Industrial CRT frame & header
         CrtGuiPrimitives.drawFrame(g, l, t, W, H);
         CrtGuiPrimitives.drawHeader(g, font, l, t, W, "RF TRANSCEIVER", mouseX, mouseY);
+        if (scrambled) {
+            CrtGuiPrimitives.drawScrambledOverlay(g, font, l + 2, t + 25, W - 4, H - 27,
+                    DimensionInterference.SHORT_TAG, DimensionInterference.detailWarning(minecraft.level));
+            return;
+        }
 
         // Connected Antenna + Link telemetry
         boolean hasAnt = !data.antennaName().startsWith("NONE");
@@ -157,6 +168,10 @@ public final class WirelessTransceiverScreen extends Screen {
             onClose();
             return true;
         }
+        if (isScrambled()) {
+            activeField = 0;
+            return true;
+        }
         int f1x = l + 12, f1y = t + 100, fw = W - 92, fh = 18;
         int f2y = t + 139;
 
@@ -182,6 +197,9 @@ public final class WirelessTransceiverScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (isScrambled()) {
+            return false;
+        }
         char ch = (char) event.codepoint();
         if (ch < 32 || ch > 126) {
             return false;

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.team;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.TransponderItem;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +37,9 @@ public final class PlayerCommsAccess {
 
     /** True if the player currently has a powered-on IFF-squawking item equipped (Transponder or Radio). */
     public static boolean hasActiveTransponder(Player player) {
+        if (player == null || DimensionInterference.isScrambled(player.level())) {
+            return false;
+        }
         ItemStack comms = activeCommsItem(player);
         if (comms.isEmpty()) {
             return false;

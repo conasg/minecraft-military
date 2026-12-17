@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernwarfare.mc.LauncherMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -45,8 +46,9 @@ public class LauncherScreen extends AbstractContainerScreen<LauncherMenu> {
                     loaded ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.BORDER_DIM);
         }
 
-        String status = loaded ? "TUBE LOADED" : "TUBE EMPTY";
-        int col = loaded ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.MUTED;
+        boolean scrambled = minecraft != null && DimensionInterference.isScrambled(minecraft.level);
+        String status = scrambled ? "GUIDANCE SCRAMBLED" : (loaded ? "TUBE LOADED" : "TUBE EMPTY");
+        int col = scrambled ? CrtGuiPrimitives.RED : (loaded ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.MUTED);
         g.text(font, status, x + (imageWidth - font.width(status)) / 2, y + 48, col, false);
 
         for (int i = 1; i < menu.slots.size(); i++) {

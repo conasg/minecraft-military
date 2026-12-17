@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.map;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
@@ -170,6 +171,15 @@ public class TacticalTabletScreen extends Screen {
         CrtCanvas c = canvas;
         c.beginFrame(BG_DARK);
         c.drawRect(0, 0, CANVAS_W, CANVAS_H, BORDER_DIM);
+
+        if (minecraft != null && DimensionInterference.isScrambled(minecraft.level)) {
+            c.drawScrambledStatic(1, 1, CANVAS_W - 2, CANVAS_H - 2,
+                    DimensionInterference.SHORT_TAG,
+                    DimensionInterference.detailWarning(minecraft.level),
+                    System.currentTimeMillis());
+            c.button(BTN_CLOSE, CANVAS_W - 36, 3, 32, 12, "EXIT", RED, false, isHov(BTN_CLOSE), 1);
+            return;
+        }
 
         String teamId = ClientTeamState.teamId();
         TeamRecord team = ClientTeamState.team();
@@ -377,6 +387,9 @@ public class TacticalTabletScreen extends Screen {
                 playClick();
                 return true;
             }
+        }
+        if (minecraft != null && DimensionInterference.isScrambled(minecraft.level)) {
+            return true;
         }
 
         boolean inMap = cx >= mapX && cx < mapX + mapW && cy >= mapY && cy < mapY + mapH;

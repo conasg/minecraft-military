@@ -47,6 +47,9 @@ public final class EngineeringNetworkApi {
 
     /** True if any registered jamming source currently jams radio signals at {@code pos}. */
     public static boolean isPositionJammed(ServerLevel level, BlockPos pos) {
+        if (DimensionInterference.isScrambled(level)) {
+            return true;
+        }
         for (JammingSource source : JAMMING_SOURCES) {
             if (source.isJammed(level, pos)) {
                 return true;
@@ -57,6 +60,9 @@ public final class EngineeringNetworkApi {
 
     /** Continuous EW jamming intensity in {@code [0.0, 1.0]} at {@code pos} (0 = clear, 1 = point-blank). */
     public static double jammingIntensity(ServerLevel level, BlockPos pos) {
+        if (DimensionInterference.isScrambled(level)) {
+            return 1.0;
+        }
         double peak = 0.0;
         for (JammingSource source : JAMMING_SOURCES) {
             double v = source.jammingIntensity(level, pos);
@@ -94,6 +100,10 @@ public final class EngineeringNetworkApi {
         RadioPropagation.AntennaTier effectiveUav =
                 uavCommsTier == null || uavCommsTier == RadioPropagation.AntennaTier.NONE
                         ? RadioPropagation.AntennaTier.SHORT : uavCommsTier;
+
+        if (DimensionInterference.isScrambled(level)) {
+            return new UavLinkStatus(false, 0, effectiveUav, 0.0, DimensionInterference.SHORT_TAG);
+        }
 
         WirelessTransceiverBlockEntity station =
                 WirelessLinkRegistry.findBestGroundStation(level, operatorPos, GROUND_STATION_RADIUS);

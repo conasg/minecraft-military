@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.sensing.Radar;
 import com.conasg.modernwarfare.core.sensing.RadarSensor;
 import com.conasg.modernwarfare.core.sensing.Track;
@@ -59,6 +60,10 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
     }
 
     private void tickServer(ServerLevel level) {
+        if (DimensionInterference.isScrambled(level)) {
+            goDark(level);
+            return;
+        }
         if (empDisabledTicks > 0) {
             empDisabledTicks--;
             if (empDisabledTicks % 10 == 0) {
@@ -97,7 +102,7 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
 
     @Override
     public com.conasg.modernengineering.api.DeviceStatus networkStatus() {
-        if (isEmpDisabled()) {
+        if (DimensionInterference.isScrambled(level) || isEmpDisabled()) {
             return com.conasg.modernengineering.api.DeviceStatus.JAMMED;
         }
         if (!isActive()) {
@@ -111,6 +116,9 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
 
     @Override
     public String networkStatusDetail() {
+        if (DimensionInterference.isScrambled(level)) {
+            return "SCRAMBLED";
+        }
         if (isEmpDisabled()) {
             return "EMP DISABLED";
         }
@@ -184,7 +192,7 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
     }
 
     public boolean operational() {
-        return empDisabledTicks <= 0 && controls.operational();
+        return !DimensionInterference.isScrambled(level) && empDisabledTicks <= 0 && controls.operational();
     }
 
     /** Temporarily knocks this radar offline due to an Overpressure EMP pulse. */

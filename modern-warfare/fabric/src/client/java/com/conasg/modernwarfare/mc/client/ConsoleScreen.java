@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
 import com.conasg.modernwarfare.mc.ShotStatus;
@@ -92,9 +93,14 @@ public class ConsoleScreen extends Screen {
         };
     }
 
+    private boolean isScrambled() {
+        return minecraft != null && DimensionInterference.isScrambled(minecraft.level);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        CrtGuiPrimitives.syncTextInput(this, activeField >= 0);
+        boolean scrambled = isScrambled();
+        CrtGuiPrimitives.syncTextInput(this, !scrambled && activeField >= 0);
         g.fill(0, 0, width, height, 0xAA040806);
 
         int l = left();
@@ -104,6 +110,11 @@ public class ConsoleScreen extends Screen {
 
         CrtGuiPrimitives.drawFrame(g, l, t, W, H);
         CrtGuiPrimitives.drawHeader(g, font, l, t, W, "FIRE CONTROL", mouseX, mouseY);
+        if (scrambled) {
+            CrtGuiPrimitives.drawScrambledOverlay(g, font, l + 2, t + 25, W - 4, H - 27,
+                    DimensionInterference.SHORT_TAG, DimensionInterference.detailWarning(minecraft.level));
+            return;
+        }
 
         ConsoleBlockEntity console = console();
         int wired = console != null ? console.tubesWired() : 0;
@@ -200,6 +211,10 @@ public class ConsoleScreen extends Screen {
             onClose();
             return true;
         }
+        if (isScrambled()) {
+            activeField = -1;
+            return true;
+        }
 
         int fw = 62;
         int gap = 9;
@@ -231,7 +246,7 @@ public class ConsoleScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (activeField < 0) {
+        if (isScrambled() || activeField < 0) {
             return super.charTyped(event);
         }
         char ch = (char) event.codepoint();

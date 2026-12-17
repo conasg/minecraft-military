@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.BlockFaceLcdCache;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
@@ -58,6 +59,11 @@ public final class ConsoleBlockRenderer
         boolean powered = console.isScreenPowered();
         if (!powered) {
             state.textureId = LCD_CACHE.getOrUpdate(console.getBlockPos(), -99999, false, CrtCanvas::drawPowerBlackout);
+            return;
+        }
+        if (DimensionInterference.isScrambled(console.getLevel())) {
+            state.textureId = LCD_CACHE.getOrUpdate(console.getBlockPos(), -88888, true,
+                    c -> c.drawScrambledStatic("SCRAMBLED", "NO SIGNAL"));
             return;
         }
         BlockPos target = console.target();

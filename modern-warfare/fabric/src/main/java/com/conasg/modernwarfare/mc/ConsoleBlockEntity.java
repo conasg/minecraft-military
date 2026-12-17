@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.firecontrol.ConsoleShot;
 import com.conasg.modernwarfare.mc.firecontrol.ConsoleShotTracker;
 import com.conasg.modernwarfare.mc.wiring.CableNetwork;
@@ -149,6 +150,11 @@ public class ConsoleBlockEntity extends WireTerminalBlockEntity {
 
     /** Store a new aim-point (server-side) and sync it to the face display. */
     public void setTarget(BlockPos target) {
+        if (DimensionInterference.isScrambled(level)) {
+            this.status = "SCRAMBLED";
+            sync();
+            return;
+        }
         this.target = target;
         this.status = "READY";
         if (level != null && !level.isClientSide()) {
@@ -164,6 +170,13 @@ public class ConsoleBlockEntity extends WireTerminalBlockEntity {
      * scheduled into the salvo (each registers its shot on the board as it actually fires).
      */
     public int launchAll(ServerLevel server) {
+        if (DimensionInterference.isScrambled(server)) {
+            this.status = "SCRAMBLED";
+            server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 0.55f);
+            sync();
+            return 0;
+        }
         if (target == null) {
             this.status = "NO TARGET";
             sync();
@@ -239,6 +252,15 @@ public class ConsoleBlockEntity extends WireTerminalBlockEntity {
         }
         if (!screenPowered) {
             if (changed) sync();
+            return;
+        }
+        if (DimensionInterference.isScrambled(level)) {
+            if (tubesWired != 0 || tubesReady != 0 || !"SCRAMBLED".equals(status)) {
+                tubesWired = 0;
+                tubesReady = 0;
+                status = "SCRAMBLED";
+                sync();
+            }
             return;
         }
         if (--tubeScanTimer <= 0) {

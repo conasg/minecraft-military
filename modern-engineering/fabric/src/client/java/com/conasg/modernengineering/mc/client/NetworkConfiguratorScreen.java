@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernengineering.mc.network.ConfigureDevicePayload;
 import com.conasg.modernengineering.mc.network.OpenConfiguratorPayload;
@@ -97,9 +98,14 @@ public final class NetworkConfiguratorScreen extends Screen {
         this.feedbackUntilMs = System.currentTimeMillis() + 3000L;
     }
 
+    private boolean isScrambled() {
+        return minecraft != null && DimensionInterference.isScrambled(minecraft.level);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        CrtGuiPrimitives.syncTextInput(this, activeField != 0);
+        boolean scrambled = isScrambled();
+        CrtGuiPrimitives.syncTextInput(this, !scrambled && activeField != 0);
         g.fill(0, 0, width, height, 0xAA040806);
 
         int l = left();
@@ -109,6 +115,11 @@ public final class NetworkConfiguratorScreen extends Screen {
         // Handheld field configurator uses the canonical armored olive-drab Tablet bezel
         CrtGuiPrimitives.drawTabletFrame(g, l, t, W, H);
         CrtGuiPrimitives.drawHeader(g, font, l, t, W, "NET CONFIGURATOR", mouseX, mouseY);
+        if (scrambled) {
+            CrtGuiPrimitives.drawScrambledOverlay(g, font, l + 2, t + 25, W - 4, H - 27,
+                    DimensionInterference.SHORT_TAG, DimensionInterference.detailWarning(minecraft.level));
+            return;
+        }
 
         // Vertical divider between Left (Device/Fields) and Right (Profiles)
         int divX = l + LEFT_W;
@@ -235,6 +246,10 @@ public final class NetworkConfiguratorScreen extends Screen {
         // EXIT
         if (inRect(mx, my, l + W - 46, t + 4, 40, 15)) {
             onClose();
+            return true;
+        }
+        if (isScrambled()) {
+            activeField = 0;
             return true;
         }
 
@@ -383,6 +398,9 @@ public final class NetworkConfiguratorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (isScrambled()) {
+            return false;
+        }
         int maxScroll = Math.max(0, presets.size() - VISIBLE_PRESETS);
         if (scrollY < 0 && scrollOffset < maxScroll) {
             scrollOffset++;
@@ -396,6 +414,9 @@ public final class NetworkConfiguratorScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (isScrambled()) {
+            return false;
+        }
         if (activeField == 0) {
             return super.charTyped(event);
         }

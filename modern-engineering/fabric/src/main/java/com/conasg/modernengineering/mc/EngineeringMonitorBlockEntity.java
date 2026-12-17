@@ -1,6 +1,7 @@
 package com.conasg.modernengineering.mc;
 
 import com.conasg.modernengineering.api.DeviceStatus;
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.NetworkDeviceSnapshot;
@@ -228,6 +229,7 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
 
     @Override
     public DeviceStatus networkStatus() {
+        if (DimensionInterference.isScrambled(level)) return DeviceStatus.JAMMED;
         if (isEmpDisabled()) return DeviceStatus.JAMMED;
         if (!isPowered()) return DeviceStatus.OFFLINE;
         return DeviceStatus.ONLINE;
@@ -235,6 +237,7 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
 
     @Override
     public String networkStatusDetail() {
+        if (DimensionInterference.isScrambled(level)) return "SCRAMBLED";
         if (isEmpDisabled()) return "EMP BLACKOUT";
         if (!isPowered()) return "NO POWER";
         EngineeringMonitorBlockEntity m = master();
@@ -466,6 +469,15 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
             be.syncToClient();
         }
         if (!be.powered) {
+            return;
+        }
+        if (DimensionInterference.isScrambled(serverLevel)) {
+            if (!be.syncedDataRows.isEmpty() || !be.syncedPowerNodes.isEmpty()) {
+                be.syncedDataRows = List.of();
+                be.syncedPowerNodes = List.of();
+                be.latestOnline.clear();
+                be.syncToClient();
+            }
             return;
         }
         if (++be.scanTick >= SCAN_INTERVAL_TICKS) {

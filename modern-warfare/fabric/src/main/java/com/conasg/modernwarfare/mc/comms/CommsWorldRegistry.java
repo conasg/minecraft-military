@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.comms;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.RadioPropagation;
 import com.conasg.modernwarfare.core.comms.CommsMesh;
@@ -61,6 +62,9 @@ public final class CommsWorldRegistry {
 
     /** Collects all currently operational relay nodes belonging to {@code teamId} in this level. */
     public static List<CommsNode> teamRelays(ServerLevel level, String teamId) {
+        if (DimensionInterference.isScrambled(level)) {
+            return List.of();
+        }
         List<CommsNode> out = new ArrayList<>();
         Set<FieldRelayBlockEntity> local = RELAYS.get(level.dimension());
         if (local != null) {
@@ -94,6 +98,9 @@ public final class CommsWorldRegistry {
     public static CommsMesh.MeshLink evaluateToMesh(ServerLevel level, String teamId,
                                                     net.minecraft.world.phys.Vec3 pos,
                                                     double directRange, double jamResistance) {
+        if (DimensionInterference.isScrambled(level)) {
+            return scrambledLink();
+        }
         BlockPos bp = BlockPos.containing(pos);
         double overburden = sampleOverburden(level, bp);
         double jam = sampleJamming(level, bp, teamId);
@@ -125,6 +132,9 @@ public final class CommsWorldRegistry {
     public static CommsMesh.MeshLink evaluatePointToPoint(ServerLevel level, String teamId,
                                                           net.minecraft.world.phys.Vec3 aPos, double aRange, double aJamRes,
                                                           net.minecraft.world.phys.Vec3 bPos, double bRange, double bJamRes) {
+        if (DimensionInterference.isScrambled(level)) {
+            return scrambledLink();
+        }
         BlockPos aBlock = BlockPos.containing(aPos);
         BlockPos bBlock = BlockPos.containing(bPos);
         CommsMesh.Endpoint a = new CommsMesh.Endpoint(
@@ -172,6 +182,9 @@ public final class CommsWorldRegistry {
 
     /** Samples enemy EW jamming intensity in {@code [0, 1]} at {@code pos}. */
     public static double sampleJamming(ServerLevel level, BlockPos pos, String friendlyTeamId) {
+        if (DimensionInterference.isScrambled(level)) {
+            return 1.0;
+        }
         double maxJam = 0.0;
         for (JammerBlockEntity jammer : JammerBlockEntity.activeJammers()) {
             if (jammer.isRemoved() || jammer.getLevel() != level || !jammer.isEmitting()) {
@@ -188,6 +201,11 @@ public final class CommsWorldRegistry {
             }
         }
         return maxJam;
+    }
+
+    private static CommsMesh.MeshLink scrambledLink() {
+        var sig = new com.conasg.modernwarfare.core.comms.RfAttenuation.RfSignal(0.0, 0.0, 0.0, 1.0, true);
+        return new CommsMesh.MeshLink(sig, false, 0, "");
     }
 
     private static boolean matchesTeam(String queryTeam, String nodeTeam) {

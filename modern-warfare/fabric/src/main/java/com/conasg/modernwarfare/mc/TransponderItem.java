@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.team.TeamManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -48,6 +49,12 @@ public class TransponderItem extends Item {
      */
     public static InteractionResult program(ItemStack stack, Player player, Level level,
                                             Component what, Consumer<String> apply) {
+        if (DimensionInterference.isScrambled(level)) {
+            if (!level.isClientSide()) {
+                player.sendOverlayMessage(DimensionInterference.scrambledMessage(level, "IFF"));
+            }
+            return InteractionResult.FAIL;
+        }
         if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             String custom = codeOf(stack);
             String targetCode = !custom.isEmpty() ? custom : TeamManager.teamIdOf(sp);

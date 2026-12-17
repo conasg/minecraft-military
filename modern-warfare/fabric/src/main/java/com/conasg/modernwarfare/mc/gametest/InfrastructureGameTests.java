@@ -1755,4 +1755,78 @@ public class InfrastructureGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * Nether and The End must scramble all RF/radio links, radar tracking, UAV datalinks, and
+     * missile launchers while leaving Overworld operation unaffected.
+     */
+    public void netherAndEndScrambleAllSystems(GameTestHelper helper) {
+        ServerLevel overworld = helper.getLevel();
+        if (com.conasg.modernengineering.api.DimensionInterference.isScrambled(overworld)) {
+            throw assertFail("Overworld must NOT be scrambled");
+        }
+
+        net.minecraft.server.MinecraftServer server = overworld.getServer();
+        ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
+        ServerLevel end = server.getLevel(net.minecraft.world.level.Level.END);
+        if (nether == null || end == null) {
+            throw assertFail("Expected Nether and End ServerLevels to be loaded");
+        }
+
+        for (ServerLevel dim : new ServerLevel[]{nether, end}) {
+            String dimName = dim.dimension().identifier().toString();
+            if (!com.conasg.modernengineering.api.DimensionInterference.isScrambled(dim)) {
+                throw assertFail("Dimension must be scrambled: " + dimName);
+            }
+            BlockPos testPos = new BlockPos(0, 80, 0);
+            if (!com.conasg.modernengineering.api.EngineeringNetworkApi.isPositionJammed(dim, testPos)
+                    || com.conasg.modernengineering.api.EngineeringNetworkApi.jammingIntensity(dim, testPos) < 0.99) {
+                throw assertFail("EngineeringNetworkApi must report full jamming in " + dimName);
+            }
+            var uavLink = com.conasg.modernengineering.api.EngineeringNetworkApi.evaluateUavLink(
+                    dim, testPos, testPos.offset(5, 5, 0),
+                    com.conasg.modernengineering.core.RadioPropagation.AntennaTier.SATELLITE, false);
+            if (uavLink.linked() || uavLink.signalPercent() != 0) {
+                throw assertFail("UAV datalink must fail in " + dimName);
+            }
+
+            var p2p = com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.evaluatePointToPoint(
+                    dim, "t_test",
+                    net.minecraft.world.phys.Vec3.atCenterOf(testPos), 280.0, 0.0,
+                    net.minecraft.world.phys.Vec3.atCenterOf(testPos.offset(4, 0, 0)), 280.0, 0.0);
+            if (p2p.connected() || !p2p.signal().jamDominated()) {
+                throw assertFail("Radio point-to-point comms must be scrambled in " + dimName);
+            }
+            var mesh = com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.evaluateToMesh(
+                    dim, "t_test", net.minecraft.world.phys.Vec3.atCenterOf(testPos), 280.0, 0.0);
+            if (mesh.connected() || !mesh.signal().jamDominated()) {
+                throw assertFail("Radio mesh link must be scrambled in " + dimName);
+            }
+
+            // Radar contact collection must return empty in Nether/End
+            var contacts = com.conasg.modernwarfare.mc.radar.RadarWorldContacts.collect(
+                    dim, testPos, com.conasg.modernwarfare.mc.radar.RadarSpec.SHORT,
+                    com.conasg.modernwarfare.mc.radar.TargetCategory.defaultMask());
+            if (!contacts.isEmpty()) {
+                throw assertFail("RadarWorldContacts must return zero contacts in " + dimName);
+            }
+
+            // Loaded launcher must refuse to fire and retain its round
+            net.minecraft.world.level.block.state.BlockState prevState = dim.getBlockState(testPos);
+            dim.setBlock(testPos, ModernWarfareRegistries.LAUNCHER.defaultBlockState(), 3);
+            try {
+                if (!(dim.getBlockEntity(testPos) instanceof LauncherBlockEntity tube)) {
+                    throw assertFail("LauncherBlockEntity missing in " + dimName);
+                }
+                tube.magazine().setItem(0, new ItemStack(ModernWarfareRegistries.MISSILE_ITEM));
+                CruiseMissileEntity shot = tube.fireAt(testPos.offset(60, 0, 0));
+                if (shot != null || !tube.isLoaded()) {
+                    throw assertFail("Launcher must refuse fire and keep round in " + dimName);
+                }
+            } finally {
+                dim.setBlock(testPos, prevState, 3);
+            }
+        }
+        helper.succeed();
+    }
 }

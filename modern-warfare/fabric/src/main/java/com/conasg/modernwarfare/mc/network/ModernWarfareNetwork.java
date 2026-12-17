@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.network;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
@@ -69,6 +70,9 @@ public final class ModernWarfareNetwork {
         // Serverbound handlers
         ServerPlayNetworking.registerGlobalReceiver(ConsoleActionPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
+            if (DimensionInterference.isScrambled(player.level())) {
+                return;
+            }
             if (ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.CONSOLE)
                     && player.level().getBlockEntity(payload.pos()) instanceof ConsoleBlockEntity console) {
                 console.setTarget(new BlockPos(payload.x(), payload.y(), payload.z()));
@@ -96,7 +100,8 @@ public final class ModernWarfareNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(RadarConfigPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
+            if (DimensionInterference.isScrambled(player.level())
+                    || !ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
                 return;
             }
             if (player.level().getBlockEntity(payload.pos()) instanceof PanelBlockEntity panel) {
@@ -111,7 +116,8 @@ public final class ModernWarfareNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(MonitorActionPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
+            if (DimensionInterference.isScrambled(player.level())
+                    || !ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
                 return;
             }
             if (!(player.level().getBlockEntity(payload.pos()) instanceof PanelBlockEntity panel)) {
@@ -183,7 +189,8 @@ public final class ModernWarfareNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(AirDefenseCommandPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!ControlSessions.allows(player, payload.monitorPos(), ControlSessions.ScreenKind.RADAR)) {
+            if (DimensionInterference.isScrambled(player.level())
+                    || !ControlSessions.allows(player, payload.monitorPos(), ControlSessions.ScreenKind.RADAR)) {
                 return;
             }
             if (!(player.level() instanceof ServerLevel server)

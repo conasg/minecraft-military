@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.comms;
 
 import com.conasg.modernengineering.api.DeviceStatus;
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.comms.CommsNode;
 import com.conasg.modernwarfare.core.comms.SolarBatteryCell;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -77,6 +78,9 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
     }
 
     public boolean isOperational() {
+        if (DimensionInterference.isScrambled(level)) {
+            return false;
+        }
         return level != null && level.isClientSide()
                 ? clientOperational
                 : empDisabledTicks <= 0 && battery.isPowered();
@@ -112,7 +116,7 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
 
     @Override
     public DeviceStatus networkStatus() {
-        if (empDisabledTicks > 0) {
+        if (DimensionInterference.isScrambled(level) || empDisabledTicks > 0) {
             return DeviceStatus.JAMMED;
         }
         return isOperational() ? DeviceStatus.ONLINE : DeviceStatus.LOW_POWER;
@@ -120,6 +124,9 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
 
     @Override
     public String networkStatusDetail() {
+        if (DimensionInterference.isScrambled(level)) {
+            return "SCRAMBLED";
+        }
         return batteryPercent() + "%" + (chargingSolar ? " SOL" : " BAT");
     }
 

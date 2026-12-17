@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import net.minecraft.network.chat.Component;
@@ -32,6 +33,10 @@ public class DroneControllerItem extends Item {
         }
         if (hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
+        }
+        if (DimensionInterference.isScrambled(server)) {
+            player.sendOverlayMessage(DimensionInterference.scrambledMessage(server, "FPV"));
+            return InteractionResult.FAIL;
         }
         UUID paired = stack.get(ModernWarfareRegistries.PAIRED_DRONE);
         if (paired == null) {

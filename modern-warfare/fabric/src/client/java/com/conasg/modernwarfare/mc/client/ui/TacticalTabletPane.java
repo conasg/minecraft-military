@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.ui;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.core.ui.TacticalChrome;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
@@ -208,6 +209,15 @@ public final class TacticalTabletPane implements TacticalPane {
         c.fillRect(sx, sy, sw, sh, BG_DARK);
         c.drawRect(sx, sy, sw, sh, BORDER_DIM);
 
+        Minecraft mcCheck = Minecraft.getInstance();
+        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+            c.drawScrambledStatic(sx + 1, sy + 1, sw - 2, sh - 2,
+                    DimensionInterference.SHORT_TAG,
+                    DimensionInterference.detailWarning(mcCheck.level),
+                    System.currentTimeMillis());
+            return;
+        }
+
         TabletApp.Context ctx = buildContext(partialTick);
 
         // 2. Clean Phosphor Status Strip inside screen (callsign left, channel + mobile signal bars right)
@@ -300,6 +310,10 @@ public final class TacticalTabletPane implements TacticalPane {
                 latestHeaderAction.run();
                 return true;
             }
+            Minecraft mcCheck = Minecraft.getInstance();
+            if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+                return true;
+            }
             if (hit.startsWith(PREFIX_APP)) {
                 String id = hit.substring(PREFIX_APP.length());
                 selectApp(id);
@@ -311,12 +325,18 @@ public final class TacticalTabletPane implements TacticalPane {
                 return true;
             }
         }
+        Minecraft mcCheck = Minecraft.getInstance();
+        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+            return true;
+        }
         return activeApp.onBodyClick(ecx, ecy, event.button(), ctx) || true;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (canvas == null || dispW <= 0 || dispH <= 0) {
+        Minecraft mcCheck = Minecraft.getInstance();
+        if (canvas == null || dispW <= 0 || dispH <= 0
+                || (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level))) {
             return false;
         }
         double ecx = toCanvasExactX(event.x());
@@ -334,7 +354,8 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (canvas == null) {
+        Minecraft mcCheck = Minecraft.getInstance();
+        if (canvas == null || (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level))) {
             return false;
         }
         double ecx = toCanvasExactX(mouseX);
@@ -347,16 +368,28 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        Minecraft mcCheck = Minecraft.getInstance();
+        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+            return false;
+        }
         return canvas != null && activeApp.keyPressed(event, buildContext(0f));
     }
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        Minecraft mcCheck = Minecraft.getInstance();
+        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+            return false;
+        }
         return canvas != null && activeApp.charTyped(event, buildContext(0f));
     }
 
     @Override
     public boolean isCapturingTextInput() {
+        Minecraft mcCheck = Minecraft.getInstance();
+        if (mcCheck.level != null && DimensionInterference.isScrambled(mcCheck.level)) {
+            return false;
+        }
         return activeApp.isCapturingTextInput();
     }
 

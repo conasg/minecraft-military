@@ -60,6 +60,19 @@ final class TacticalUiFrameworkTest {
     }
 
     @Test
+    void scrambledRadioRendersStaticWarningWithoutChannelPills() {
+        PixelSurface s = new PixelSurface(TacticalRadioView.CANVAS_W, TacticalRadioView.CANVAS_H);
+        TacticalRadioView.State st = new TacticalRadioView.State(
+                true, new RadioChannel(5, 0, true, 80), "ALPHA", 0, true,
+                false, false, "", true, List.of(), true, true, "-", true, null, null, true);
+        TacticalRadioView.render(s, st);
+
+        // Channel pills inside the LCD should not be registered when scrambled
+        assertNull(s.hitTest(30, 72));
+        assertTrue(containsColor(s, TacticalTheme.RED) || containsColor(s, TacticalTheme.AMBER));
+    }
+
+    @Test
     void monitorAndContainerBezelsRenderCleanly() {
         PixelSurface mon = new PixelSurface(320, 240);
         mon.beginFrame(0x00000000);

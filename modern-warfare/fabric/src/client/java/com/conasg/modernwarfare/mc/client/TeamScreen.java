@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.core.team.TeamInvite;
@@ -65,9 +66,14 @@ public class TeamScreen extends Screen {
         clicks.add(new ClickArea(x, y, w, h, action));
     }
 
+    private boolean isScrambled() {
+        return minecraft != null && DimensionInterference.isScrambled(minecraft.level);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        CrtGuiPrimitives.syncTextInput(this, activeField >= 0);
+        boolean scrambled = isScrambled();
+        CrtGuiPrimitives.syncTextInput(this, !scrambled && activeField >= 0);
         clicks.clear();
         g.fill(0, 0, width, height, 0xAA040806);
 
@@ -78,6 +84,11 @@ public class TeamScreen extends Screen {
         CrtGuiPrimitives.drawTabletFrame(g, l, t, W, H);
         CrtGuiPrimitives.drawHeader(g, font, l, t, W, "TASK FORCE // TEAM COMMAND", mouseX, mouseY);
         addClick(l + W - 46, t + 4, 40, 15, this::onClose);
+        if (scrambled) {
+            CrtGuiPrimitives.drawScrambledOverlay(g, font, l + 2, t + 25, W - 4, H - 27,
+                    DimensionInterference.SHORT_TAG, DimensionInterference.detailWarning(minecraft.level));
+            return;
+        }
 
         TeamRecord team = ClientTeamState.team();
         if (team == null) {
@@ -314,7 +325,7 @@ public class TeamScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (activeField < 0) {
+        if (isScrambled() || activeField < 0) {
             return super.charTyped(event);
         }
         char ch = (char) event.codepoint();

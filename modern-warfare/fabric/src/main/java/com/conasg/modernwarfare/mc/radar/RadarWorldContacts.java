@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.radar;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.sensing.DetectableTarget;
 import com.conasg.modernwarfare.mc.BallisticFlightManager;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
@@ -24,6 +25,9 @@ public final class RadarWorldContacts {
 
     public static List<DetectableTarget> collect(ServerLevel level, BlockPos radarPos,
                                                   RadarSpec spec, int categoryMask) {
+        if (DimensionInterference.isScrambled(level)) {
+            return List.of();
+        }
         AABB area = new AABB(radarPos).inflate(spec.range() * BallisticMissileEntity.BOOST_PLUME_SIGNATURE);
         List<DetectableTarget> targets = new ArrayList<>();
         for (Entity entity : level.getEntities((Entity) null, area,

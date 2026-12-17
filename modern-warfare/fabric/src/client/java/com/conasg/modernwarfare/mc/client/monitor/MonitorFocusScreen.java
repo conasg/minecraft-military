@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.monitor;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.AbstractWallDisplayFocusScreen;
 import com.conasg.modernengineering.mc.client.display.WallDisplayCache;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
@@ -110,6 +111,9 @@ public final class MonitorFocusScreen
             }
             return true;
         }
+        if (DimensionInterference.isScrambled(panel.getLevel())) {
+            return true;
+        }
         if ((panel.mode() == MonitorMode.RADAR || panel.mode() == MonitorMode.STRIKE)
                 && surface.state.isInMap(cx, cy)) {
             if (isPanBtn) {
@@ -212,7 +216,8 @@ public final class MonitorFocusScreen
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         PanelBlockEntity panel = resolveMaster();
-        if (panel != null && (panel.mode() == MonitorMode.RADAR || panel.mode() == MonitorMode.STRIKE) && scrollY != 0.0) {
+        if (panel != null && !DimensionInterference.isScrambled(panel.getLevel())
+                && (panel.mode() == MonitorMode.RADAR || panel.mode() == MonitorMode.STRIKE) && scrollY != 0.0) {
             double gameTime = currentGameTime(0f);
             WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, gameTime, false);
             int cw = surface.canvas.width();
@@ -240,7 +245,7 @@ public final class MonitorFocusScreen
     @Override
     public boolean charTyped(CharacterEvent event) {
         PanelBlockEntity panel = resolveMaster();
-        if (panel != null) {
+        if (panel != null && !DimensionInterference.isScrambled(panel.getLevel())) {
             double gameTime = currentGameTime(0f);
             WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, gameTime, false);
             if (panel.mode() == MonitorMode.STRIKE
@@ -260,7 +265,7 @@ public final class MonitorFocusScreen
     @Override
     public boolean keyPressed(KeyEvent event) {
         PanelBlockEntity panel = resolveMaster();
-        if (panel != null) {
+        if (panel != null && !DimensionInterference.isScrambled(panel.getLevel())) {
             double gameTime = currentGameTime(0f);
             WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, gameTime, false);
             if (panel.mode() == MonitorMode.STRIKE

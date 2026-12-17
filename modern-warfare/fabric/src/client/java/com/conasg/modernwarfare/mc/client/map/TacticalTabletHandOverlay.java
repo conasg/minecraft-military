@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.map;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.core.ui.PixelFont;
 import com.conasg.modernengineering.core.ui.TacticalChrome;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
@@ -140,6 +141,11 @@ public final class TacticalTabletHandOverlay {
         int sh = scr.h();
 
         c.fillRect(sx, sy, sw, sh, BG_DARK);
+
+        if (DimensionInterference.isScrambled(mc.level)) {
+            c.drawScrambledStatic(sx, sy, sw, sh, "SCRAMBLED", "NO SIGNAL", System.currentTimeMillis());
+            return;
+        }
 
         String teamId = ClientTeamState.teamId();
         String dimId = mc.level.dimension().identifier().toString();

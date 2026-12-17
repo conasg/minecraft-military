@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.ui;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.core.comms.MultiTapKeypad;
 import com.conasg.modernwarfare.core.comms.RadioChannel;
@@ -97,6 +98,11 @@ public final class TacticalRadioPane implements TacticalPane {
         return radio.isEmpty() ? RadioChannel.DEFAULT : TacticalRadioItem.channelOf(radio);
     }
 
+    private boolean isScrambled() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && DimensionInterference.isScrambled(mc.level);
+    }
+
     private boolean hasRadio() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && !TacticalRadioItem.findAccessibleRadio(mc.player).isEmpty();
@@ -138,17 +144,25 @@ public final class TacticalRadioPane implements TacticalPane {
                 ? canvas.hitTest(cx, cy) : null;
 
         Minecraft mc = Minecraft.getInstance();
+        boolean scrambled = isScrambled();
+        if (scrambled) {
+            msgMode = false;
+            if (localPttHeld) {
+                localPttHeld = false;
+                sendControl(RadioControlPayload.ACTION_PTT_STOP, 0);
+            }
+        }
         String teamId = ClientTeamState.teamId();
         String dimId = mc.level != null ? mc.level.dimension().identifier().toString() : "minecraft:overworld";
         MapOverlayPayload ov = ClientMapStore.overlay(teamId, dimId);
-        int sig = ov != null ? ov.selfSignalPercent() : 100;
-        boolean jam = ov != null && ov.selfJamDominated();
+        int sig = scrambled ? 0 : (ov != null ? ov.selfSignalPercent() : 100);
+        boolean jam = scrambled || (ov != null && ov.selfJamDominated());
 
         TeamRecord team = ClientTeamState.team();
         String callsign = (team != null && !team.solo()) ? team.callsign() : null;
 
         List<TacticalRadioView.SmsEntry> smsList = List.of();
-        if (msgMode) {
+        if (!scrambled && msgMode) {
             List<ClientRadioInbox.Entry> recent = ClientRadioInbox.recent(5);
             smsList = new ArrayList<>(recent.size());
             for (ClientRadioInbox.Entry e : recent) {
@@ -174,7 +188,8 @@ public final class TacticalRadioPane implements TacticalPane {
                 onHeaderAction != null ? headerActionLabel : null,
                 onCloseRequest != null,
                 hoveredId,
-                pressedId
+                pressedId,
+                scrambled
         );
 
         TacticalRadioView.render(canvas, st);
@@ -236,14 +251,6 @@ public final class TacticalRadioPane implements TacticalPane {
         }
         pressedId = hit;
 
-        if (TacticalRadioView.ID_PTT.equals(hit)) {
-            if (currentChannel().poweredOn()) {
-                localPttHeld = true;
-                sendControl(RadioControlPayload.ACTION_PTT_START, 0);
-                playClick(1.4f);
-            }
-            return true;
-        }
         if (TacticalRadioView.ID_CLOSE.equals(hit) && latestCloseRequest != null) {
             playClick(1.1f);
             latestCloseRequest.run();
@@ -252,6 +259,18 @@ public final class TacticalRadioPane implements TacticalPane {
         if (TacticalRadioView.ID_MIN.equals(hit) && latestHeaderAction != null) {
             playClick(1.05f);
             latestHeaderAction.run();
+            return true;
+        }
+        if (isScrambled()) {
+            playClick(0.55f);
+            return true;
+        }
+        if (TacticalRadioView.ID_PTT.equals(hit)) {
+            if (currentChannel().poweredOn()) {
+                localPttHeld = true;
+                sendControl(RadioControlPayload.ACTION_PTT_START, 0);
+                playClick(1.4f);
+            }
             return true;
         }
         if (TacticalRadioView.ID_PWR.equals(hit)) {
@@ -355,7 +374,7 @@ public final class TacticalRadioPane implements TacticalPane {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollY == 0.0) {
+        if (scrollY == 0.0 || isScrambled()) {
             return false;
         }
         int cx = toCanvasX(mouseX);
@@ -372,7 +391,7 @@ public final class TacticalRadioPane implements TacticalPane {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (!currentChannel().poweredOn()) {
+        if (isScrambled() || !currentChannel().poweredOn()) {
             return false;
         }
         char ch = (char) event.codepoint();

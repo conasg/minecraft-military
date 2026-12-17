@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.display.WallDisplayMultiblock;
 import com.conasg.modernengineering.api.display.WallDisplayTile;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
@@ -205,6 +206,15 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         if (!panel.screenPowered) {
             return;
         }
+        if (DimensionInterference.isScrambled(server)) {
+            if (!panel.drones.isEmpty() || !panel.coastMemory.isEmpty() || !panel.snapshot.blips().isEmpty()) {
+                panel.drones = List.of();
+                panel.coastMemory.clear();
+                panel.snapshot = RadarInstallationSnapshot.empty();
+                panel.syncNow();
+            }
+            return;
+        }
         if (++panel.relinkTimer >= RELINK_INTERVAL) {
             panel.relinkTimer = 0;
             panel.refreshNetwork(server);
@@ -351,7 +361,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
     }
 
     public void setMode(MonitorMode newMode) {
-        if (newMode == null || this.mode == newMode) {
+        if (newMode == null || this.mode == newMode || DimensionInterference.isScrambled(level)) {
             return;
         }
         this.mode = newMode;
@@ -424,7 +434,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     /** Apply EMCON + target category filter switches to every radar on the installation. */
     public void applyConfigToAll(boolean active, int mask) {
-        if (!(level instanceof ServerLevel server)) {
+        if (!(level instanceof ServerLevel server) || DimensionInterference.isScrambled(server)) {
             return;
         }
         this.standbyActive = active;
@@ -448,7 +458,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
     /** Apply NATO Weapons Control Status and per-weapon-layer modes to every wired radar. */
     public void applyDoctrineToAll(FireDoctrine doctrine, LayerMode samMode, LayerMode abmMode,
                                    LayerMode laserMode, LayerMode ciwsMode, boolean jammerEnabled) {
-        if (!(level instanceof ServerLevel server)) {
+        if (!(level instanceof ServerLevel server) || DimensionInterference.isScrambled(server)) {
             return;
         }
         this.standbyDoctrine = doctrine != null ? doctrine : FireDoctrine.FREE;
@@ -471,6 +481,9 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     /** Manually engage a single tracked contact, optionally forcing a specifically chosen battery, CIWS, or laser turret. */
     public boolean engageTrack(ServerLevel server, int trackId, @Nullable BlockPos preferredSite) {
+        if (DimensionInterference.isScrambled(server)) {
+            return false;
+        }
         if (wiredRadars.isEmpty()) {
             wiredRadars = findAllWiredRadars(server);
         }
@@ -536,6 +549,9 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
      * and spread available batteries, CIWS, and laser turrets across them without double-targeting.
      */
     public int engageAllHostiles(ServerLevel server) {
+        if (DimensionInterference.isScrambled(server)) {
+            return 0;
+        }
         if (wiredRadars.isEmpty()) {
             wiredRadars = findAllWiredRadars(server);
         }
@@ -789,6 +805,9 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     /** Program the Strike app's target coordinates from a Focus Mode click or Target Designator. */
     public void setStrikeTarget(BlockPos target) {
+        if (DimensionInterference.isScrambled(level)) {
+            return;
+        }
         strikeState.setTarget(target);
         if (level != null && !level.isClientSide()) {
             level.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 1.0f, 1.0f);
@@ -813,6 +832,9 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     /** Launch a staggered ripple salvo from every wired launcher on the monitor's cable network. */
     public int launchStrikeSalvo(ServerLevel server) {
+        if (DimensionInterference.isScrambled(server)) {
+            return 0;
+        }
         List<BlockPos> launchers = findAllWiredLaunchers(server);
         int scheduled = strikeState.launchAll(server, getBlockPos(), launchers);
         strikeState.refreshTubes(server, launchers);
@@ -829,7 +851,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     /** Link a command-post operator straight into a live drone's FPV camera from the UAV monitor app. */
     public boolean connectFpv(ServerPlayer player, int droneEntityId) {
-        if (!(level instanceof ServerLevel server)) {
+        if (!(level instanceof ServerLevel server) || DimensionInterference.isScrambled(server)) {
             return false;
         }
         if (!(server.getEntity(droneEntityId) instanceof DroneEntity drone) || drone.isRemoved()) {

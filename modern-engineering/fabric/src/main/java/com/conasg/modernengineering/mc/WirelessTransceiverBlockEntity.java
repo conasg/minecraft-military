@@ -1,6 +1,7 @@
 package com.conasg.modernengineering.mc;
 
 import com.conasg.modernengineering.api.DeviceStatus;
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.PowerTelemetry;
@@ -303,6 +304,13 @@ public final class WirelessTransceiverBlockEntity extends BlockEntity implements
 
         this.antennaTier = bestTier;
         this.antennaTipPos = bestTip;
+        if (DimensionInterference.isScrambled(level)) {
+            this.jammed = true;
+            this.cachedPeers = List.of();
+            this.bestSignalPercent = 0;
+            this.signalReason = DimensionInterference.SHORT_TAG;
+            return;
+        }
         double jamStrength = Math.max(
                 EngineeringNetworkApi.jammingIntensity(level, worldPosition),
                 bestTip != null ? EngineeringNetworkApi.jammingIntensity(level, bestTip) : 0.0);

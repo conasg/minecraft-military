@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticSolver;
 import com.conasg.modernwarfare.mc.flight.BallisticLaunches;
@@ -49,6 +50,12 @@ public class BallisticLauncherBlockEntity extends LauncherBlockEntity {
     @Override
     public CruiseMissileEntity fireAt(@Nullable BlockPos target) {
         if (target == null || !(getLevel() instanceof ServerLevel server) || !isLoaded()) {
+            return null;
+        }
+        if (DimensionInterference.isScrambled(server)) {
+            Broadcasts.nearby(server, DimensionInterference.scrambledMessage(server, "BALLISTIC SILO"),
+                    Vec3.atCenterOf(getBlockPos()));
+            server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 1.0f, 0.55f);
             return null;
         }
         Vec3 muzzle = Vec3.atCenterOf(getBlockPos().above());

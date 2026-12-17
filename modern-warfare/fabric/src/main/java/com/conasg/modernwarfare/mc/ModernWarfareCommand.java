@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticSolver;
@@ -180,6 +181,10 @@ public final class ModernWarfareCommand {
 
     private static int reportRadar(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack src = ctx.getSource();
+        if (DimensionInterference.isScrambled(src.getLevel())) {
+            src.sendFailure(DimensionInterference.scrambledMessage(src.getLevel(), "RADAR"));
+            return 0;
+        }
         Vec3 from = src.getPosition();
 
         RadarBlockEntity radar = ActiveRadars.nearest(src.getLevel(), from).orElse(null);
@@ -203,6 +208,10 @@ public final class ModernWarfareCommand {
                             Vec3 fromOverride, Vec3 target, String warheadId, boolean testMidpointChaff) {
         CommandSourceStack src = ctx.getSource();
         ServerLevel level = src.getLevel();
+        if (DimensionInterference.isScrambled(level)) {
+            src.sendFailure(DimensionInterference.scrambledMessage(level, "GUIDANCE"));
+            return 0;
+        }
         Vec3 launch = fromOverride != null
                 ? fromOverride.add(0.0, 1.0, 0.0)
                 : src.getPosition().add(0.0, 1.0, 0.0);
@@ -254,6 +263,10 @@ public final class ModernWarfareCommand {
                                      Vec3 fromOverride, Vec3 target, String warheadId, int rvCount, boolean marv) {
         CommandSourceStack src = ctx.getSource();
         ServerLevel level = src.getLevel();
+        if (DimensionInterference.isScrambled(level)) {
+            src.sendFailure(DimensionInterference.scrambledMessage(level, "GUIDANCE"));
+            return 0;
+        }
         BallisticConfig config = BallisticLauncherBlockEntity.ballisticConfig();
 
         Vec3 launch;

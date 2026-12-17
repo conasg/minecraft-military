@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.monitor;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernengineering.mc.client.display.WallDisplayCache;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -46,6 +47,11 @@ public final class MonitorAppRenderer {
             c.drawPowerBlackout();
             return;
         }
+        if (DimensionInterference.isScrambled(panel.getLevel())) {
+            c.drawScrambledStatic(DimensionInterference.SHORT_TAG,
+                    DimensionInterference.detailWarning(panel.getLevel()));
+            return;
+        }
         c.beginFrame(BG_DARK);
 
         // Clean outer CRT frame with full-bleed tactical workspace
@@ -81,7 +87,8 @@ public final class MonitorAppRenderer {
     public static boolean handleClick(PanelBlockEntity panel, MonitorViewState state,
                                       int canvasX, int canvasY, CrtCanvas canvas,
                                       Runnable closeFocusScreen) {
-        if (panel.isEmpDisabled() || !panel.isScreenPowered()) {
+        if (panel.isEmpDisabled() || !panel.isScreenPowered()
+                || DimensionInterference.isScrambled(panel.getLevel())) {
             return false;
         }
         String hitId = canvas.hitTest(canvasX, canvasY);

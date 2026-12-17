@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.core.NetworkIdentity;
@@ -73,6 +74,10 @@ public final class NetworkConfiguratorItem extends Item {
             ItemStack stack = context.getItemInHand();
 
             if (player.isShiftKeyDown()) {
+                if (DimensionInterference.isScrambled(serverLevel)) {
+                    sp.sendOverlayMessage(DimensionInterference.scrambledMessage(serverLevel, "CONFIGURATOR"));
+                    return InteractionResult.FAIL;
+                }
                 // Instant-stamp armed preset onto target device!
                 ConfiguratorProfile profile = profileOf(stack);
                 EngineeringNetworkApi.setDeviceIdentity(serverLevel, canonical, profile.toIdentity());

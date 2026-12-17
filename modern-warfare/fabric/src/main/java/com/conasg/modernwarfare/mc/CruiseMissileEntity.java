@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.flight.Flight;
@@ -252,6 +253,12 @@ public class CruiseMissileEntity extends Entity {
         }
         if (controller.status().isTerminal()) {
             return; // already finished (awaiting removal next line below in normal flow)
+        }
+        if (level() instanceof ServerLevel server && DimensionInterference.isScrambled(server)) {
+            if (!applyJamDisruption(server, true)) {
+                discard();
+            }
+            return;
         }
 
         FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);

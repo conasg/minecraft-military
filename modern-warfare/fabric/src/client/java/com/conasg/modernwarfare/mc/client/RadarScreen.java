@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.network.RadarConfigPayload;
@@ -8,6 +10,7 @@ import com.conasg.modernwarfare.mc.radar.TargetCategory;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -61,6 +64,9 @@ public class RadarScreen extends Screen {
 
     @Override
     protected void init() {
+        if (minecraft != null && DimensionInterference.isScrambled(minecraft.level)) {
+            return;
+        }
         PanelBlockEntity panel = panel();
         this.active = panel == null || panel.primaryActive();
         this.mask = panel != null ? panel.categoryMask() : TargetCategory.defaultMask();
@@ -99,6 +105,16 @@ public class RadarScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        if (minecraft != null && DimensionInterference.isScrambled(minecraft.level)) {
+            g.fill(0, 0, width, height, 0xAA040806);
+            int l = (width - 280) / 2;
+            int t = (height - 180) / 2;
+            CrtGuiPrimitives.drawFrame(g, l, t, 280, 180);
+            CrtGuiPrimitives.drawHeader(g, font, l, t, 280, "AIR DEFENCE RADAR", mouseX, mouseY);
+            CrtGuiPrimitives.drawScrambledOverlay(g, font, l + 2, t + 25, 276, 153,
+                    DimensionInterference.SHORT_TAG, DimensionInterference.detailWarning(minecraft.level));
+            return;
+        }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
 
         PanelBlockEntity panel = panel();
@@ -227,6 +243,22 @@ public class RadarScreen extends Screen {
                     ? "gui.modern_warfare.radar.no_contacts" : "gui.modern_warfare.radar.contacts_offline"),
                     x, y, 0xFF808080, false);
         }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        if (minecraft != null && DimensionInterference.isScrambled(minecraft.level)) {
+            int l = (width - 280) / 2;
+            int t = (height - 180) / 2;
+            int mx = (int) Math.round(event.x());
+            int my = (int) Math.round(event.y());
+            if (CrtGuiPrimitives.inRect(mx, my, l + 280 - 46, t + 4, 40, 15)
+                    || !CrtGuiPrimitives.inRect(mx, my, l - 6, t - 6, 292, 192)) {
+                onClose();
+            }
+            return true;
+        }
+        return super.mouseClicked(event, doubled);
     }
 
     private PanelBlockEntity panel() {

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.comms;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.comms.CommsMesh;
 import com.conasg.modernwarfare.core.comms.RadioChannel;
 import com.conasg.modernwarfare.core.comms.RadioDsp;
@@ -79,6 +80,14 @@ public final class RadioVoiceRouter {
     }
 
     public static void handleControl(ServerPlayer player, RadioControlPayload payload) {
+        if (DimensionInterference.isScrambled(player.level())) {
+            PTT_ACTIVE.remove(player.getUUID());
+            if (payload.action() == RadioControlPayload.ACTION_PTT_START
+                    || payload.action() == RadioControlPayload.ACTION_SEND_TEXT) {
+                player.sendOverlayMessage(DimensionInterference.scrambledMessage(player.level(), "RADIO"));
+            }
+            return;
+        }
         ItemStack radio = TacticalRadioItem.findAccessibleRadio(player);
         boolean inCommsSlot = radio == CommsSlotContainer.getCommsItem(player) && !radio.isEmpty();
         boolean hasRadio = !radio.isEmpty();
@@ -146,6 +155,10 @@ public final class RadioVoiceRouter {
      * with live {@link CommsMesh} SNR, jamming state, and receiver volume gain.
      */
     public static List<RecipientLink> resolveListeners(ServerPlayer speaker) {
+        if (DimensionInterference.isScrambled(speaker.level())) {
+            PTT_ACTIVE.remove(speaker.getUUID());
+            return List.of();
+        }
         ItemStack speakerItem = TacticalRadioItem.findAccessibleRadio(speaker);
         if (!(speakerItem.getItem() instanceof TacticalRadioItem)) {
             return List.of();
@@ -208,6 +221,10 @@ public final class RadioVoiceRouter {
     }
 
     public static int sendRadioText(ServerPlayer sender, String rawMessage) {
+        if (DimensionInterference.isScrambled(sender.level())) {
+            sender.sendOverlayMessage(DimensionInterference.scrambledMessage(sender.level(), "RADIO"));
+            return 0;
+        }
         String message = rawMessage == null ? "" : rawMessage.trim();
         if (message.isEmpty()) {
             return 0;

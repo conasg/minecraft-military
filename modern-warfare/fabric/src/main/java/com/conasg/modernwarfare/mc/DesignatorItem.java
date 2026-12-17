@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,12 @@ public class DesignatorItem extends Item {
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (DimensionInterference.isScrambled(level)) {
+            if (!level.isClientSide()) {
+                player.sendOverlayMessage(DimensionInterference.scrambledMessage(level, "DESIGNATOR"));
+            }
+            return InteractionResult.FAIL;
+        }
         ItemStack stack = player.getItemInHand(hand);
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(player.getLookAngle().scale(RANGE));
@@ -49,6 +56,13 @@ public class DesignatorItem extends Item {
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
+        if (DimensionInterference.isScrambled(context.getLevel())) {
+            if (!context.getLevel().isClientSide() && context.getPlayer() != null) {
+                context.getPlayer().sendOverlayMessage(
+                        DimensionInterference.scrambledMessage(context.getLevel(), "DESIGNATOR"));
+            }
+            return InteractionResult.FAIL;
+        }
         if (context.getPlayer() != null) {
             designate(context.getLevel(), context.getPlayer(), context.getItemInHand(), context.getClickedPos());
         }

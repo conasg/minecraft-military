@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.WallDisplayRenderer;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
@@ -46,6 +47,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             FpvController.KEY_CATEGORY);
 
     private static boolean radioPttDown;
+    private static boolean radioPttKeyWasDown;
 
     /**
      * Suppresses vanilla's Tab player-list overlay when {@link #TACTICAL_WORKSPACE_KEY} shares the
@@ -90,6 +92,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
             if (mc.player == null) {
                 return "NO COMMS";
             }
+            if (DimensionInterference.isScrambled(mc.level)) {
+                return "SCRAMBLED";
+            }
             net.minecraft.world.item.ItemStack radio =
                     com.conasg.modernwarfare.mc.comms.TacticalRadioItem.findAccessibleRadio(mc.player);
             if (!radio.isEmpty()) {
@@ -133,7 +138,13 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 }
             }
             if (mc.player != null) {
-                boolean nowDown = RADIO_PTT_KEY.isDown() && mc.gui.screen() == null;
+                boolean scrambled = DimensionInterference.isScrambled(mc.level);
+                boolean rawDown = RADIO_PTT_KEY.isDown() && mc.gui.screen() == null;
+                boolean nowDown = !scrambled && rawDown;
+                if (scrambled && rawDown && !radioPttKeyWasDown) {
+                    mc.player.sendOverlayMessage(DimensionInterference.scrambledMessage(mc.level, "RADIO"));
+                }
+                radioPttKeyWasDown = rawDown;
                 if (nowDown != radioPttDown) {
                     radioPttDown = nowDown;
                     ClientPlayNetworking.send(new com.conasg.modernwarfare.mc.comms.RadioControlPayload(
@@ -142,6 +153,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 }
             } else {
                 radioPttDown = false;
+                radioPttKeyWasDown = false;
             }
         });
 

@@ -751,6 +751,119 @@ public class PixelSurface {
         drawRect(0, 0, width, height, 0xFF281212);
     }
 
+    /**
+     * Fills the entire surface with animated scrambled CRT static snow, horizontal sync tear bars,
+     * and a flickering red interference warning banner (for Nether / End dimensional scrambling).
+     */
+    public void drawScrambledStatic(String headline, String subline) {
+        beginFrame(0xFF060807);
+        drawScrambledStatic(0, 0, width, height, headline, subline, System.currentTimeMillis());
+    }
+
+    /**
+     * Renders animated scrambled CRT/LCD static inside {@code (x, y, w, h)} without disturbing
+     * surrounding hardware bezels or registered frame buttons.
+     */
+    public void drawScrambledStatic(int x, int y, int w, int h,
+                                    String headline, String subline, long timeMs) {
+        int x0 = Math.max(0, x);
+        int y0 = Math.max(0, y);
+        int x1 = Math.min(width, x + w);
+        int y1 = Math.min(height, y + h);
+        int rw = x1 - x0;
+        int rh = y1 - y0;
+        if (rw <= 2 || rh <= 2) {
+            return;
+        }
+
+        long frame = timeMs / 65L;
+        int grain = (rw >= 200 || rh >= 180) ? 2 : 1;
+
+        // 1. Animated television snow + phosphor static grain
+        for (int py = y0; py < y1; py += grain) {
+            long rowSeed = (py * 0x9E3779B97F4A7C15L) ^ (frame * 0xBF58476D1CE4E5B9L);
+            for (int px = x0; px < x1; px += grain) {
+                long h1 = rowSeed ^ (px * 0x94D049BB133111EBL);
+                h1 ^= (h1 >>> 30);
+                h1 *= 0xBF58476D1CE4E5B9L;
+                h1 ^= (h1 >>> 27);
+                int v = (int) (h1 & 0xFF);
+                int r;
+                int g;
+                int b;
+                if (v < 155) {
+                    int base = 8 + (v >> 3);
+                    r = base;
+                    g = base + 3;
+                    b = base + 1;
+                } else if (v < 235) {
+                    int lit = 40 + ((v - 155) * 2);
+                    r = (lit * 7) >> 3;
+                    g = lit;
+                    b = (lit * 7) >> 3;
+                } else if ((h1 & 0x100L) != 0L) {
+                    // Occasional red/amber interference spark pixel
+                    r = 165 + ((v - 235) * 4);
+                    g = 38;
+                    b = 30;
+                } else {
+                    int bright = 175 + ((v - 235) * 4);
+                    r = bright;
+                    g = Math.min(255, bright + 12);
+                    b = bright;
+                }
+                int argb = 0xFF000000 | (r << 16) | (g << 8) | b;
+                for (int dy = 0; dy < grain && py + dy < y1; dy++) {
+                    int rowOff = (py + dy) * width;
+                    for (int dx = 0; dx < grain && px + dx < x1; dx++) {
+                        pixels[rowOff + px + dx] = argb;
+                    }
+                }
+            }
+        }
+
+        // 2. Horizontal sync-loss tear bands rolling across the tube
+        int bandCount = Math.max(3, rh / 22);
+        for (int i = 0; i < bandCount; i++) {
+            long bh = (i * 0x517CC1B727220A95L + frame * 0x2545F4914F6CDD1DL) >>> 16;
+            int by = y0 + (int) (Math.abs(bh) % Math.max(1, rh - 2));
+            int bhPx = 1 + (int) ((bh >>> 8) % Math.max(1, Math.min(5, rh / 16 + 1)));
+            int bxOff = (int) ((bh >>> 12) % Math.max(1, rw / 3));
+            int bwPx = Math.min(rw - bxOff, rw / 3 + (int) ((bh >>> 18) % Math.max(1, rw / 2)));
+            int col = (bh & 3L) == 0L ? 0xCC7A1C1C
+                    : (bh & 3L) == 1L ? 0xBB1C4A32
+                    : 0xCC9A8428;
+            fillRect(x0 + bxOff, by, bwPx, Math.min(bhPx, y1 - by), col);
+        }
+
+        // 3. Flickering center interference warning box
+        String head = (headline == null || headline.isBlank()) ? "SCRAMBLED" : headline;
+        String sub = subline == null ? "" : subline;
+        int maxTextW = Math.max(20, rw - 14);
+        String fitHead = PixelFont.truncate(head, maxTextW, 1);
+        boolean showSub = !sub.isEmpty() && rh >= 42 && rw >= 72;
+        String fitSub = showSub ? PixelFont.truncate(sub, maxTextW, 1) : "";
+
+        int textW = Math.max(PixelFont.measure(fitHead, 1), showSub ? PixelFont.measure(fitSub, 1) : 0);
+        int boxW = Math.min(rw - 6, textW + 12);
+        int boxH = showSub ? 26 : 15;
+        int bx = x0 + (rw - boxW) / 2;
+        int by = y0 + (rh - boxH) / 2;
+
+        boolean flash = ((timeMs / 280L) & 1L) == 0L;
+        fillRect(bx, by, boxW, boxH, 0xE60B0606);
+        drawRect(bx, by, boxW, boxH, flash ? RED : RED_DIM);
+        if (showSub) {
+            drawCenteredText(x0 + rw / 2, by + 4, fitHead, flash ? RED : AMBER, 1);
+            drawCenteredText(x0 + rw / 2, by + 15, fitSub, AMBER, 1);
+        } else {
+            drawCenteredText(x0 + rw / 2, by + (boxH - PixelFont.GLYPH_H) / 2, fitHead, flash ? RED : AMBER, 1);
+        }
+
+        applyScanlines(x0, y0, rw, rh);
+        drawRect(x0, y0, rw, rh, flash ? RED_DIM : 0xFF3A1414);
+    }
+
     public void applyScanlines() {
         applyScanlines(0, 0, width, height);
     }

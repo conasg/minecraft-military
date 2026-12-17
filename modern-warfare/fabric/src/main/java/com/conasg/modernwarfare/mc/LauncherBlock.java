@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.mc.wiring.WiredEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -45,6 +46,12 @@ public class LauncherBlock extends WiredEntityBlock {
         // Upload a designated target to this tube (for standalone redstone firing without a console).
         if (stack.getItem() instanceof DesignatorItem
                 && level.getBlockEntity(pos) instanceof LauncherBlockEntity tube) {
+            if (DimensionInterference.isScrambled(level)) {
+                if (!level.isClientSide()) {
+                    player.sendOverlayMessage(DimensionInterference.scrambledMessage(level, "LAUNCHER"));
+                }
+                return InteractionResult.FAIL;
+            }
             BlockPos target = stack.get(ModernWarfareRegistries.DESIGNATED_TARGET);
             if (target != null) {
                 if (!level.isClientSide()) {
@@ -84,6 +91,10 @@ public class LauncherBlock extends WiredEntityBlock {
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof LauncherBlockEntity be) {
             if (player.isShiftKeyDown()) {
+                if (DimensionInterference.isScrambled(level)) {
+                    player.sendOverlayMessage(DimensionInterference.scrambledMessage(level, "LAUNCHER"));
+                    return InteractionResult.FAIL;
+                }
                 // Sneak: standalone designate-by-looking (for redstone firing without a console).
                 BlockHitResult look = raytraceFromEyes(level, player, 256.0);
                 if (look.getType() == HitResult.Type.BLOCK) {

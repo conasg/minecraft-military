@@ -1,6 +1,7 @@
 package com.conasg.modernengineering.mc.client;
 
 import com.conasg.modernengineering.api.DeviceStatus;
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.ModernEngineering;
 import com.conasg.modernengineering.mc.EngineeringMonitorBlockEntity;
 import com.conasg.modernengineering.mc.MonitorKind;
@@ -70,6 +71,11 @@ public final class EngineeringMonitorApps {
             c.drawPowerBlackout();
             return;
         }
+        if (DimensionInterference.isScrambled(master.getLevel())) {
+            c.drawScrambledStatic(DimensionInterference.SHORT_TAG,
+                    DimensionInterference.detailWarning(master.getLevel()));
+            return;
+        }
         if (master.kind() == MonitorKind.POWER) {
             renderPowerMonitor(c, master, state);
         } else {
@@ -78,7 +84,7 @@ public final class EngineeringMonitorApps {
     }
 
     public static boolean handleClick(EngineeringMonitorBlockEntity master, ViewState state, int cx, int cy, CrtCanvas canvas) {
-        if (master.isEmpDisabled() || !master.isPowered()) {
+        if (master.isEmpDisabled() || !master.isPowered() || DimensionInterference.isScrambled(master.getLevel())) {
             return false;
         }
         String id = canvas.hitTest(cx, cy);
@@ -196,7 +202,7 @@ public final class EngineeringMonitorApps {
     }
 
     public static boolean handleKey(EngineeringMonitorBlockEntity master, ViewState state, int key) {
-        if (!state.settingsOpen) {
+        if (!state.settingsOpen || DimensionInterference.isScrambled(master.getLevel())) {
             return false;
         }
         if (key == InputConstants.KEY_TAB) {

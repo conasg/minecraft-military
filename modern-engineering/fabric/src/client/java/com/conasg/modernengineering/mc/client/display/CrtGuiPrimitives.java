@@ -274,4 +274,87 @@ public final class CrtGuiPrimitives {
             g.text(font, Component.literal(lines[i]), tx + padX, ty + padY + i * lineH, col, false);
         }
     }
+
+    /**
+     * Renders an animated scrambled-CRT static snow &amp; sync-tear interference screen inside
+     * {@code (x, y, w, h)} for modal screens operating in scrambled dimensions (Nether / The End).
+     */
+    public static void drawScrambledOverlay(GuiGraphicsExtractor g, Font font,
+                                            int x, int y, int w, int h,
+                                            String headline, String detail) {
+        if (w <= 4 || h <= 4) {
+            return;
+        }
+        g.fill(x, y, x + w, y + h, 0xFF070A09);
+
+        long now = System.currentTimeMillis();
+        long frame = now / 65L;
+        int cell = (w >= 160 && h >= 100) ? 4 : 3;
+
+        // Animated television snow blocks
+        for (int py = y; py < y + h; py += cell) {
+            int cellH = Math.min(cell, y + h - py);
+            long rowSeed = (py * 0x9E3779B97F4A7C15L) ^ (frame * 0xBF58476D1CE4E5B9L);
+            for (int px = x; px < x + w; px += cell) {
+                long hash = rowSeed ^ (px * 0x94D049BB133111EBL);
+                hash ^= (hash >>> 29);
+                int v = (int) (hash & 0xFF);
+                if (v < 115) {
+                    continue;
+                }
+                int cellW = Math.min(cell, x + w - px);
+                int argb;
+                if (v < 200) {
+                    int lit = 24 + ((v - 115) * 3) / 2;
+                    argb = 0xFF000000 | ((lit - 4) << 16) | (lit << 8) | (lit - 2);
+                } else if ((hash & 0x100L) != 0L) {
+                    argb = 0xFF9C2622;
+                } else {
+                    int lit = 135 + ((v - 200) * 2);
+                    argb = 0xFF000000 | (lit << 16) | (Math.min(255, lit + 10) << 8) | lit;
+                }
+                g.fill(px, py, px + cellW, py + cellH, argb);
+            }
+        }
+
+        // Horizontal sync-tear bars
+        int bars = Math.max(4, h / 20);
+        for (int i = 0; i < bars; i++) {
+            long bh = (i * 0x517CC1B727220A95L + frame * 0x2545F4914F6CDD1DL) >>> 16;
+            int by = y + (int) (Math.abs(bh) % Math.max(1, h - 2));
+            int bhPx = 1 + (int) ((bh >>> 8) % 3);
+            int bxOff = (int) ((bh >>> 12) % Math.max(1, w / 3));
+            int bwPx = Math.min(w - bxOff, w / 3 + (int) ((bh >>> 18) % Math.max(1, w / 2)));
+            int col = (bh & 3L) == 0L ? 0xCC7C1C1C
+                    : (bh & 3L) == 1L ? 0xBB1E4D36
+                    : 0xCC987C24;
+            g.fill(x + bxOff, by, x + bxOff + bwPx, Math.min(y + h, by + bhPx), col);
+        }
+
+        // Subtle dark CRT scanlines
+        for (int sy = y + 1; sy < y + h; sy += 2) {
+            g.fill(x, sy, x + w, sy + 1, 0x38000000);
+        }
+
+        // Flickering warning plaque
+        boolean flash = ((now / 280L) & 1L) == 0L;
+        String head = (headline == null || headline.isBlank()) ? "SIGNAL SCRAMBLED" : headline;
+        String sub = (detail == null || detail.isBlank()) ? "DIMENSIONAL INTERFERENCE" : detail;
+        boolean showSub = h >= 56 && w >= 120;
+        int tw = Math.max(font.width(head), showSub ? font.width(sub) : 0);
+        int boxW = Math.min(w - 10, tw + 18);
+        int boxH = showSub ? 32 : 18;
+        int bx = x + (w - boxW) / 2;
+        int by = y + (h - boxH) / 2;
+
+        g.fill(bx, by, bx + boxW, by + boxH, 0xEC0A0505);
+        drawBorder(g, bx, by, boxW, boxH, flash ? RED : RED_DIM);
+        if (showSub) {
+            g.centeredText(font, Component.literal(head), x + w / 2, by + 6, flash ? RED : AMBER);
+            g.centeredText(font, Component.literal(sub), x + w / 2, by + 18, AMBER);
+        } else {
+            g.centeredText(font, Component.literal(head), x + w / 2, by + (boxH - 8) / 2, flash ? RED : AMBER);
+        }
+        drawBorder(g, x, y, w, h, flash ? RED_DIM : 0xFF3A1414);
+    }
 }

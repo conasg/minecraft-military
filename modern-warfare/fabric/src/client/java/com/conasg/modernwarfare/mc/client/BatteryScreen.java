@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.BatteryMenu;
@@ -50,8 +51,11 @@ public class BatteryScreen extends AbstractContainerScreen<BatteryMenu> {
                     hasRound ? CrtGuiPrimitives.GREEN : CrtGuiPrimitives.BORDER_DIM);
         }
 
-        String status = loaded > 0 ? ("CELLS " + loaded + "/" + BatteryBlockEntity.CAPACITY) : "EMPTY";
-        int col = loaded == 0 ? CrtGuiPrimitives.RED
+        boolean scrambled = minecraft != null && DimensionInterference.isScrambled(minecraft.level);
+        String status = scrambled
+                ? "GUIDANCE SCRAMBLED"
+                : (loaded > 0 ? ("CELLS " + loaded + "/" + BatteryBlockEntity.CAPACITY) : "EMPTY");
+        int col = scrambled || loaded == 0 ? CrtGuiPrimitives.RED
                 : (loaded * 2 >= BatteryBlockEntity.CAPACITY ? CrtGuiPrimitives.GREEN : CrtGuiPrimitives.AMBER);
         g.text(font, status, x + (imageWidth - font.width(status)) / 2, y + 48, col, false);
 

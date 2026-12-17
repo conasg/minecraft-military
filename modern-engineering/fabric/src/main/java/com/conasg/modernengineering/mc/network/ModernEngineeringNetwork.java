@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc.network;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.core.NetworkIdentity;
@@ -62,7 +63,7 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(ConfigureTransceiverPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level)) {
+            if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
                 return;
             }
             if (player.distanceToSqr(payload.pos().getX() + 0.5, payload.pos().getY() + 0.5, payload.pos().getZ() + 0.5) > INTERACT_REACH_SQ) {
@@ -76,7 +77,7 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(MonitorActionPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level)) {
+            if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
                 return;
             }
             if (player.distanceToSqr(payload.masterPos().getX() + 0.5, payload.masterPos().getY() + 0.5, payload.masterPos().getZ() + 0.5) > INTERACT_REACH_SQ * 4.0) {
@@ -107,7 +108,7 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(ConfigureDevicePayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level)) {
+            if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
                 return;
             }
             BlockPos pos = payload.pos();

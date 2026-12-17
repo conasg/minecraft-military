@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.map;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.comms.CommsMesh;
 import com.conasg.modernwarfare.core.comms.CommsNode;
 import com.conasg.modernwarfare.core.comms.RfAttenuation;
@@ -132,10 +133,12 @@ public final class ReconServerManager {
                     long tick = server.overworld().getGameTime();
                     String tid = TeamManager.teamIdOf(player);
                     String dimId = player.level().dimension().identifier().toString();
-                    // Restore persisted offline recon buffer to the returning player's client!
-                    ReconBuffer restored = getOrLoadBuffer(server, player.getUUID(), dimId);
-                    if (!restored.isEmpty() && !tid.isEmpty()) {
-                        sendBufferedTilesChunked(player, tid, dimId, restored, tick);
+                    // Restore persisted offline recon buffer to the returning player's client (Overworld only)!
+                    if (!DimensionInterference.isScrambled(player.level())) {
+                        ReconBuffer restored = getOrLoadBuffer(server, player.getUUID(), dimId);
+                        if (!restored.isEmpty() && !tid.isEmpty()) {
+                            sendBufferedTilesChunked(player, tid, dimId, restored, tick);
+                        }
                     }
                     tickSinglePlayerRecon(server, player, tick);
                     if (!tid.isEmpty()) {
@@ -256,6 +259,17 @@ public final class ReconServerManager {
                 return;
             }
             ServerLevel level = player.level();
+            if (DimensionInterference.isScrambled(level)) {
+                LAST_SIGNAL_PCT.put(player.getUUID(), 0);
+                LAST_JAM_DOM.put(player.getUUID(), true);
+                TrackedPlayer prev = PLAYER_TRACKS.get(player.getUUID());
+                if (prev != null && prev.live) {
+                    PLAYER_TRACKS.put(player.getUUID(), new TrackedPlayer(
+                            prev.uuid, prev.teamId, prev.dimensionId, prev.name,
+                            prev.x, prev.z, prev.yawDeg, false, prev.lastSeenTick));
+                }
+                return;
+            }
             String teamId = TeamManager.teamIdOf(player);
             if (teamId.isEmpty()) {
                 return;
@@ -397,7 +411,8 @@ public final class ReconServerManager {
 
     private static void tickDroneRecon(MinecraftServer server, long gameTick) {
         for (DroneEntity drone : DroneEntity.activeDrones()) {
-            if (drone.isRemoved() || !(drone.level() instanceof ServerLevel level)) {
+            if (drone.isRemoved() || !(drone.level() instanceof ServerLevel level)
+                    || DimensionInterference.isScrambled(level)) {
                 continue;
             }
             String teamId = drone.ownerTeamId();
@@ -425,6 +440,9 @@ public final class ReconServerManager {
     private static void tickStationarySites(MinecraftServer server, long gameTick) {
         int r = ReconBuffer.stationarySiteRadius();
         for (ServerLevel level : server.getAllLevels()) {
+            if (DimensionInterference.isScrambled(level)) {
+                continue;
+            }
             for (RadarBlockEntity radar : ActiveRadars.allIn(level)) {
                 if (radar.isRemoved() || !radar.operational() || radar.teamId().isEmpty()) {
                     continue;
@@ -507,6 +525,9 @@ public final class ReconServerManager {
     /** Handles C2S viewport delta requests from wall monitors or handheld tablets. */
     public static void handleViewportRequest(ServerPlayer player, MapViewportRequestPayload req) {
         ServerLevel level = player.level();
+        if (DimensionInterference.isScrambled(level)) {
+            return;
+        }
         String teamId = req.teamId().isEmpty() ? TeamManager.teamIdOf(player) : req.teamId();
         if (teamId.isEmpty()) {
             return;
@@ -559,6 +580,9 @@ public final class ReconServerManager {
     /** Handles C2S NATO POI create / edit / delete actions. */
     public static void handlePoiAction(ServerPlayer player, PoiActionPayload payload) {
         ServerLevel level = player.level();
+        if (DimensionInterference.isScrambled(level)) {
+            return;
+        }
         String teamId = payload.teamId().isEmpty() ? TeamManager.teamIdOf(player) : payload.teamId();
         if (teamId.isEmpty()) {
             return;
@@ -589,6 +613,17 @@ public final class ReconServerManager {
     private static void broadcastOverlays(MinecraftServer server, long gameTick) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ServerLevel level = player.level();
+            if (DimensionInterference.isScrambled(level)) {
+                LAST_SIGNAL_PCT.put(player.getUUID(), 0);
+                LAST_JAM_DOM.put(player.getUUID(), true);
+                TrackedPlayer prev = PLAYER_TRACKS.get(player.getUUID());
+                if (prev != null && prev.live) {
+                    PLAYER_TRACKS.put(player.getUUID(), new TrackedPlayer(
+                            prev.uuid, prev.teamId, prev.dimensionId, prev.name,
+                            prev.x, prev.z, prev.yawDeg, false, prev.lastSeenTick));
+                }
+                return;
+            }
             String teamId = TeamManager.teamIdOf(player);
             if (!teamId.isEmpty()) {
                 sendOverlayToPlayer(player, level, teamId, gameTick);
@@ -608,6 +643,11 @@ public final class ReconServerManager {
     private static void sendOverlayToPlayer(ServerPlayer player, ServerLevel level,
                                             String teamId, long gameTick) {
         String dimId = level.dimension().identifier().toString();
+        if (DimensionInterference.isScrambled(level)) {
+            ModernWarfareNetwork.sendToPlayer(player, new MapOverlayPayload(
+                    teamId, dimId, gameTick, 0, true, 0, List.of(), List.of(), List.of()));
+            return;
+        }
         TeamMapIndex index = STORAGE.getOrLoad(level, teamId);
         List<TacticalPoi> pois = List.copyOf(index.allPois());
 

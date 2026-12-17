@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.drone.DroneConfig;
 import com.conasg.modernwarfare.core.drone.DroneInputs;
 import com.conasg.modernwarfare.core.drone.DroneState;
@@ -228,6 +229,13 @@ public class DroneEntity extends Entity {
         if (level().isClientSide()) {
             getInterpolation().interpolate();
             return;
+        }
+
+        if (DimensionInterference.isScrambled(level())) {
+            setSignal(0.0);
+            if (flight.powered() && !flight.lostLink()) {
+                loseLink();
+            }
         }
 
         boolean powered = flight.powered();
