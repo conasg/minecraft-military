@@ -280,6 +280,7 @@ public class CruiseMissileEntity extends Entity {
 
         if (level() instanceof ServerLevel server) {
             if (!isInterceptor()) {
+                prewarmTargetIfImminent(server, activeController, false);
                 tickChaffDispenser(server);
             } else if (checkInterceptorChaffSpoof(server)) {
                 return;
@@ -296,6 +297,34 @@ public class CruiseMissileEntity extends Entity {
     }
 
     /**
+     * Asynchronously pre-warms the target blast footprint ~5 seconds ahead of impact for heavy-HE
+     * and nuclear warheads (covering both cruise missiles and descending ballistic RVs) so distant
+     * detonations arrive to already-loaded terrain with zero main-thread stall.
+     */
+    private void prewarmTargetIfImminent(ServerLevel server, Flight activeController, boolean immediate) {
+        if (!immediate && (server.getGameTime() % 10L) != 0L) {
+            return;
+        }
+        if (FlightChunkTickets.expectedBlastRadiusBlocks(warhead) <= 48.0) {
+            return;
+        }
+        com.conasg.modernwarfare.core.math.Vec3 target;
+        if (activeController instanceof FlightController fc) {
+            target = fc.target();
+        } else if (activeController instanceof com.conasg.modernwarfare.core.ballistic.BallisticMissile bm) {
+            target = bm.target();
+        } else {
+            return;
+        }
+        var state = activeController.state();
+        double dist = state.position().distance(target);
+        double speed = Math.max(10.0, state.velocity().length());
+        if (dist / speed <= 5.0) {
+            FlightChunkTickets.prewarmTargetForWarhead(server, target, warhead);
+        }
+    }
+
+    /**
      * Subclass hook: a flight that leaves entity airspace (the ballistic midcourse) may hand its
      * state to a virtual flight manager and discard this entity. Returns true if it did.
      */
@@ -308,6 +337,9 @@ public class CruiseMissileEntity extends Entity {
         this.controller = flight;
         this.launchOrigin = position();
         FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+        if (!isInterceptor() && level() instanceof ServerLevel server) {
+            prewarmTargetIfImminent(server, flight, true);
+        }
     }
 
     /** The server-side flight brain, or null before launch / on the client. */

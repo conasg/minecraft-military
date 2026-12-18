@@ -1,12 +1,23 @@
 package com.conasg.modernwarfare.mc.flight;
 
+import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.warhead.BunkerBusterWarhead;
+import com.conasg.modernwarfare.core.warhead.ClusterWarhead;
+import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.NapalmWarhead;
+import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
+import com.conasg.modernwarfare.core.warhead.NuclearWarhead;
+import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.overpressure.mc.engine.BlastChunkTickets;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import org.jetbrains.annotations.Nullable;
 
 /** Shared self-expiring chunk-ticket policy for long-range flying entities and ballistic reentry. */
 public final class FlightChunkTickets {
@@ -38,6 +49,51 @@ public final class FlightChunkTickets {
 
     public static void prewarmReentry(ServerLevel level, ChunkPos chunk, int radius) {
         level.getChunkSource().addTicketWithRadius(REENTRY, chunk, radius);
+    }
+
+    /**
+     * Estimates the Overpressure blast radius (blocks) that should be asynchronously pre-warmed
+     * ahead of impact for {@code warhead}, or {@code 0} when the missile's normal flight ticket
+     * already covers the detonation footprint (or the warhead is a high-altitude EMP burst).
+     */
+    public static double expectedBlastRadiusBlocks(@Nullable Warhead warhead) {
+        if (warhead == null) {
+            return 0.0;
+        }
+        if (warhead instanceof NuclearWarhead nw) {
+            return nw.subtype() == NuclearSubtype.EMP ? 0.0 : 180.0;
+        }
+        if (warhead instanceof HighExplosiveWarhead he) {
+            double p = he.power();
+            if (p >= 7.0) {
+                return 90.0;
+            }
+            if (p >= 5.5) {
+                return 72.0;
+            }
+            return 56.0;
+        }
+        if (warhead instanceof BunkerBusterWarhead
+                || warhead instanceof ClusterWarhead
+                || warhead instanceof NapalmWarhead) {
+            return 64.0;
+        }
+        return 0.0;
+    }
+
+    /**
+     * Asynchronously pre-warms the full blast footprint around {@code target} via Overpressure's
+     * self-expiring {@link BlastChunkTickets#BLAST} ticket so distant nuclear and heavy-HE strikes
+     * arrive to already-loaded chunks with zero {@code t = 0} main-thread stall.
+     */
+    public static void prewarmTargetForWarhead(ServerLevel level, Vec3 target, @Nullable Warhead warhead) {
+        double blastRadius = expectedBlastRadiusBlocks(warhead);
+        if (blastRadius > 48.0) {
+            BlastChunkTickets.prewarm(
+                    level,
+                    BlockPos.containing(target.x(), target.y(), target.z()),
+                    blastRadius);
+        }
     }
 
     /**

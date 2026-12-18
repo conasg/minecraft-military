@@ -43,6 +43,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -68,6 +69,8 @@ final class ActiveBlastJob {
 
     private static final int GAS_STEP_INTERVAL_TICKS = 6;
     private static final int GAS_MAX_STEPS = 85; // ~25 seconds of lingering gas cloud
+    /** Max server ticks (2.0s) to wait for async BLAST chunk-ticket loading on un-prewarmed distant detonations. */
+    private static final int MAX_CHUNK_WAIT_TICKS = 40;
 
     private record PromptSolveResult(
             CraterRaytracer.TraceResult crater,
@@ -94,18 +97,25 @@ final class ActiveBlastJob {
 
     private final ServerLevel level;
     private final int blastId;
-    private final BlastSpec spec;
+    private BlastSpec spec;
     private final BlastHandle handle;
     private final BlastRadii radii;
-    private final BlastWindField windField;
-    private final BlastTerrainMutator mutator;
-    private final int dustRgb;
+    private BlastWindField windField;
+    private BlastTerrainMutator mutator;
+    private int dustRgb;
     private final boolean highAltEmp;
     private final boolean deferVisualBroadcast;
-    private final SubChunkSnapshotView snapshot;
-    private final CompletableFuture<PromptSolveResult> promptFuture;
-    private final CompletableFuture<WavefrontSolver> wavefrontOnlyFuture;
-    private final CompletableFuture<WavefrontEffectsResult> wavefrontEffectsFuture;
+    private final Executor workerPool;
+    private final ChunkPos originChunk;
+    private final int snapRadius;
+    private final int chunkTicketRadius;
+    private final int readyCheckRadiusBlocks;
+    private boolean awaitingChunks = false;
+    private int chunkWaitTicks = 0;
+    private SubChunkSnapshotView snapshot;
+    private CompletableFuture<PromptSolveResult> promptFuture;
+    private CompletableFuture<WavefrontSolver> wavefrontOnlyFuture;
+    private CompletableFuture<WavefrontEffectsResult> wavefrontEffectsFuture;
 
     private int elapsedTicks = 0;
     private volatile boolean cancelled = false;
@@ -163,9 +173,10 @@ final class ActiveBlastJob {
         this.radii = BlastPhysics.characteristicRadii(spec);
         this.windField = BlastWindField.of(spec, radii);
         this.mutator = new BlastTerrainMutator(level, spec);
+        this.workerPool = workerPool;
 
         BlockPos originPos = BlockPos.containing(spec.origin().x(), spec.origin().y(), spec.origin().z());
-        this.dustRgb = BlockMaterialMapper.sampleDominantDustRgb(level, originPos);
+        this.originChunk = ChunkPos.containing(originPos);
 
         double empRadius = BlastPhysics.empRadiusBlocks(spec);
         this.highAltEmp = spec.burstGeometry() instanceof BurstGeometry.Airburst(double h)
@@ -182,6 +193,10 @@ final class ActiveBlastJob {
 
         // 2. High-altitude EMP-only detonation: broadcast upper-atmosphere blue-violet EMP visual & finish cleanly!
         if (highAltEmp) {
+            this.snapRadius = 0;
+            this.chunkTicketRadius = 0;
+            this.readyCheckRadiusBlocks = 0;
+            this.dustRgb = BlockMaterialMapper.sampleDominantDustRgb(level, originPos);
             this.snapshot = null;
             this.visualBroadcastSent = true;
             OverpressureNetwork.broadcastDetonation(
@@ -192,15 +207,57 @@ final class ActiveBlastJob {
             return;
         }
 
-        // 3. Capture read-only chunk-section snapshot on main thread (O(1) skip for empty sections)
-        int snapRadius = (int) Math.ceil(Math.min(
+        // 3. Post a self-expiring async BLAST chunk ticket covering the detonation footprint (bounded by
+        //    OverpressureConfig.maxBlastChunkLoadRadius) so distant strikes cannot lose chunks mid-blast
+        //    and un-prewarmed distant detonations can asynchronously load terrain with zero server stall.
+        this.snapRadius = (int) Math.ceil(Math.min(
                 spec.maxEffectRadiusBlocks(),
                 Math.max(20.0, Math.max(radii.fragileGlassRadius() * 1.15, radii.craterRadiusSoil() * 2.4))
         ));
-        this.snapshot = SubChunkSnapshotView.capture(level, originPos.getX(), originPos.getY(), originPos.getZ(), snapRadius);
+        this.chunkTicketRadius = BlastChunkTickets.chunkRadiusForBlocks(snapRadius);
+        this.readyCheckRadiusBlocks = chunkTicketRadius > 0
+                ? Math.min(snapRadius, chunkTicketRadius * 16)
+                : 0;
 
-        // 4. Broadcast compact visual packet immediately for Surface/Airburst (Subsurface waits ~1 tick so
-        //    FLAG_CONTAINED_UNDERGROUND matches exact rock-roof containment vs. surface blowout!).
+        if (chunkTicketRadius > 0) {
+            BlastChunkTickets.keepLoaded(level, originChunk, chunkTicketRadius);
+            boolean originLoaded = level.getChunkSource().getChunkNow(originChunk.x(), originChunk.z()) != null;
+            if (!originLoaded) {
+                // Un-prewarmed distant detonation: background async chunk load is now in flight via
+                // the BLAST ticket. Defer snapshot & solvers until the blast footprint loads (or
+                // MAX_CHUNK_WAIT_TICKS elapses), keeping the main server thread stall-free.
+                this.awaitingChunks = true;
+                return;
+            }
+        }
+
+        beginDetonation();
+    }
+
+    /**
+     * Captures the read-only terrain snapshot, broadcasts visuals/acoustics, applies prompt entity
+     * exposures, and dispatches the off-thread crater + wavefront solvers. Invoked immediately at
+     * {@code t = 0} whenever the blast chunks are already loaded, or on the first tick they finish
+     * loading asynchronously.
+     */
+    private void beginDetonation() {
+        // Re-seat surface burst in case the origin chunk was unloaded when detonate() was invoked
+        BlastSpec seated = OverpressureEngine.seatSurfaceBurst(level, this.spec);
+        if (seated != this.spec) {
+            this.spec = seated;
+            this.windField = BlastWindField.of(seated, radii);
+            this.mutator = new BlastTerrainMutator(level, seated);
+        }
+
+        BlockPos originPos = BlockPos.containing(spec.origin().x(), spec.origin().y(), spec.origin().z());
+        this.dustRgb = BlockMaterialMapper.sampleDominantDustRgb(level, originPos);
+
+        // Capture read-only chunk-section snapshot on main thread (O(1) skip for empty sections)
+        this.snapshot = SubChunkSnapshotView.capture(
+                level, originPos.getX(), originPos.getY(), originPos.getZ(), snapRadius);
+
+        // Broadcast compact visual packet immediately for Surface/Airburst (Subsurface waits ~1 tick so
+        // FLAG_CONTAINED_UNDERGROUND matches exact rock-roof containment vs. surface blowout!).
         if (!deferVisualBroadcast) {
             byte flags = WaterEvaporationPlanner.isMaritimeDetonation(snapshot, spec.origin())
                     ? BlastDetonatePayload.FLAG_MARITIME_STEAM
@@ -210,16 +267,16 @@ final class ActiveBlastJob {
             emitStandardAcousticsIfApplicable(true);
         }
 
-        // 5. Stage 1 (t = 0, speed of light): prompt retinal flash blindness & thermal burn on exposed entities,
-        //    AND schedule Stage 2 shockwave arrivals immediately so entity knockback/trauma ALWAYS lands
-        //    simultaneously with the acoustic boom and visual shockwave ring (never delayed by tree/glass solvers!).
+        // Stage 1 (t = 0, speed of light): prompt retinal flash blindness & thermal burn on exposed entities,
+        // AND schedule Stage 2 shockwave arrivals immediately so entity knockback/trauma ALWAYS lands
+        // simultaneously with the acoustic boom and visual shockwave ring (never delayed by tree/glass solvers!).
         applyPromptEntityExposures();
         scheduleInitialEntityShockwaves();
 
-        // 6. Launch parallel async futures:
-        //    - promptFuture: crater + geology + water evaporation (starts immediately)
-        //    - wavefrontOnlyFuture: 3D pressure diffraction field (feeds entities & blast wind ASAP)
-        //    - wavefrontEffectsFuture: tree felling + fragile glass + gas (chained after wavefront, never blocks entities)
+        // Launch parallel async futures:
+        // - promptFuture: crater + geology + water evaporation (starts immediately)
+        // - wavefrontOnlyFuture: 3D pressure diffraction field (feeds entities & blast wind ASAP)
+        // - wavefrontEffectsFuture: tree felling + fragile glass + gas (chained after wavefront, never blocks entities)
         this.promptFuture = CompletableFuture.supplyAsync(this::solvePromptOffThread, workerPool)
                 .exceptionally(err -> {
                     if (!cancelled && !isShutdownInterruption(err)) {
@@ -340,13 +397,22 @@ final class ActiveBlastJob {
     /** Cancels any in-flight off-thread solver futures cleanly (called during server stop). */
     void cancel() {
         this.cancelled = true;
-        this.promptFuture.cancel(true);
-        this.wavefrontOnlyFuture.cancel(true);
-        this.wavefrontEffectsFuture.cancel(true);
+        if (this.promptFuture != null) {
+            this.promptFuture.cancel(true);
+        }
+        if (this.wavefrontOnlyFuture != null) {
+            this.wavefrontOnlyFuture.cancel(true);
+        }
+        if (this.wavefrontEffectsFuture != null) {
+            this.wavefrontEffectsFuture.cancel(true);
+        }
     }
 
     /** Blocks up to {@code timeoutMs} for off-thread solvers to finish (intended for headless GameTests). */
     void awaitSolvers(long timeoutMs) {
+        if (awaitingChunks || promptFuture == null || wavefrontOnlyFuture == null || wavefrontEffectsFuture == null) {
+            return;
+        }
         try {
             CompletableFuture.allOf(promptFuture, wavefrontOnlyFuture, wavefrontEffectsFuture)
                     .get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -377,7 +443,24 @@ final class ActiveBlastJob {
         if (cancelled) {
             return true;
         }
+        if (awaitingChunks) {
+            chunkWaitTicks++;
+            if (chunkTicketRadius > 0 && (chunkWaitTicks % BlastChunkTickets.REFRESH_INTERVAL_TICKS) == 0) {
+                BlastChunkTickets.keepLoaded(level, originChunk, chunkTicketRadius);
+            }
+            int ox = (int) Math.floor(spec.origin().x());
+            int oz = (int) Math.floor(spec.origin().z());
+            if (chunkWaitTicks >= MAX_CHUNK_WAIT_TICKS
+                    || BlastChunkTickets.areBlastChunksLoaded(level, ox, oz, readyCheckRadiusBlocks)) {
+                awaitingChunks = false;
+                beginDetonation();
+            }
+            return false;
+        }
         elapsedTicks++;
+        if (chunkTicketRadius > 0 && (elapsedTicks % BlastChunkTickets.REFRESH_INTERVAL_TICKS) == 0) {
+            BlastChunkTickets.keepLoaded(level, originChunk, chunkTicketRadius);
+        }
 
         if (!promptUnpacked && promptFuture.isDone()) {
             promptUnpacked = true;

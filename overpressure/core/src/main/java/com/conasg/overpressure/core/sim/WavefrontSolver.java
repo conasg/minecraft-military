@@ -372,7 +372,9 @@ public final class WavefrontSolver {
                                 double pressure = sampleSurfaceOverpressureKPa(world, x, y, z);
                                 double threshold = mat.fragileThresholdKPa();
                                 double dist = Math.sqrt(dSq);
-                                double chunkFeather = world.loadedBoundaryFeather(x, z);
+                                // Keep immediate ground-zero (<= 20 blocks) deterministic even in tiny test arenas;
+                                // taper outer unloaded-chunk edges smoothly beyond 20 blocks.
+                                double chunkFeather = dist <= 20.0 ? 1.0 : world.loadedBoundaryFeather(x, z);
                                 if (chunkFeather <= 0.01) {
                                     continue;
                                 }

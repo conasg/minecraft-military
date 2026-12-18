@@ -29,6 +29,7 @@ public final class OverpressureConfig {
         double tickBudgetMillis = 3.0;
         double burstBudgetMillis = 8.0;
         boolean enableFalloutAndRadiation = true;
+        int maxBlastChunkLoadRadius = 12;
     }
 
     private static volatile Data current = new Data();
@@ -40,6 +41,8 @@ public final class OverpressureConfig {
     public static Double maxBlastRadiusCapOverride = null;
     @Nullable
     public static Boolean enableFalloutAndRadiationOverride = null;
+    @Nullable
+    public static Integer maxBlastChunkLoadRadiusOverride = null;
 
     private OverpressureConfig() {}
 
@@ -103,5 +106,16 @@ public final class OverpressureConfig {
     public static boolean enableFalloutAndRadiation() {
         return enableFalloutAndRadiationOverride != null
                 ? enableFalloutAndRadiationOverride : current.enableFalloutAndRadiation;
+    }
+
+    /**
+     * Maximum chunk radius around a detonation that Overpressure may asynchronously ticket-load
+     * while a blast job is active (0 = never load chunks automatically, 12 = ±192 blocks default,
+     * 16 = ±256 blocks ceiling).
+     */
+    public static int maxBlastChunkLoadRadius() {
+        int r = maxBlastChunkLoadRadiusOverride != null
+                ? maxBlastChunkLoadRadiusOverride : current.maxBlastChunkLoadRadius;
+        return Math.max(0, Math.min(16, r));
     }
 }

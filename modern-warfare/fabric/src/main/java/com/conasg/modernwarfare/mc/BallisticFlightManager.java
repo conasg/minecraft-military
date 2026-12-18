@@ -44,6 +44,8 @@ public final class BallisticFlightManager extends SavedData {
     private static final Logger LOGGER = LoggerFactory.getLogger(BallisticFlightManager.class);
     public static final int SCHEMA_VERSION = 1;
     private static final double PREWARM_BAND = 60.0;
+    /** Altitude band above reentry handoff where nuclear/heavy-HE RVs begin async target blast pre-warming. */
+    private static final double BLAST_PREWARM_BAND = 200.0;
 
     private static final Codec<BallisticFlightManager> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
@@ -263,11 +265,16 @@ public final class BallisticFlightManager extends SavedData {
                 continue;
             }
             double handoffY = flight.target().y() + flight.config().reentryHandoff();
+            if (descending && pos.y() <= handoffY + BLAST_PREWARM_BAND
+                    && (level.getGameTime() % 10L) == 0L) {
+                FlightChunkTickets.prewarmTargetForWarhead(level, flight.target(), flight.warhead());
+            }
             if (descending && pos.y() <= handoffY + PREWARM_BAND) {
                 ChunkPos chunk = ChunkPos.containing(BlockPos.containing(pos.x(), pos.y(), pos.z()));
                 FlightChunkTickets.prewarmReentry(level, chunk, 4);
             }
             if (flight.inTerminalAirspace()) {
+                FlightChunkTickets.prewarmTargetForWarhead(level, flight.target(), flight.warhead());
                 spawnReentry(level, mission);
             }
         }

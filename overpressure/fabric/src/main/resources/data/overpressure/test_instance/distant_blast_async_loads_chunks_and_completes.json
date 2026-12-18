@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "overpressure:distant_blast_async_loads_chunks_and_completes",
+  "environment": "overpressure:default",
+  "structure": "overpressure:test_arena",
+  "max_ticks": 160,
+  "sky_access": true
+}

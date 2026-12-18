@@ -1,6 +1,7 @@
 package com.conasg.overpressure.mc;
 
 import com.conasg.overpressure.mc.burn.BurningTreeManager;
+import com.conasg.overpressure.mc.engine.BlastChunkTickets;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import com.conasg.overpressure.mc.gametest.OverpressureGameTests;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
@@ -29,6 +30,7 @@ public final class Overpressure implements ModInitializer {
     @Override
     public void onInitialize() {
         OverpressureConfig.load();
+        BlastChunkTickets.register();
         OverpressureSounds.register();
         OverpressureEffects.register();
         OverpressureItems.register();

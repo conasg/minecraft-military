@@ -22,6 +22,10 @@ public final class HighExplosiveWarhead implements Warhead {
         this(4.0, 6.0, true);
     }
 
+    public double power() {
+        return power;
+    }
+
     @Override
     public String id() {
         return "high_explosive";

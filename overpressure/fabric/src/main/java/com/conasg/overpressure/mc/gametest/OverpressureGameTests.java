@@ -7,9 +7,12 @@ import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.core.spec.NuclearVariant;
 import com.conasg.overpressure.core.spec.PlumeSpec;
 import com.conasg.overpressure.mc.Overpressure;
+import com.conasg.overpressure.mc.OverpressureConfig;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
+import com.conasg.overpressure.mc.engine.BlastChunkTickets;
+import com.conasg.overpressure.mc.engine.BlastHandle;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import com.conasg.overpressure.mc.radiation.OverpressureItems;
 import net.minecraft.core.BlockPos;
@@ -59,6 +62,7 @@ public final class OverpressureGameTests {
         reg("emp_pulse_spares_terrain_and_notifies_listeners", OverpressureGameTests::empPulseSparesTerrainAndNotifiesListeners);
         reg("smoke_plume_occludes_los_without_crater", OverpressureGameTests::smokePlumeOccludesLosWithoutCrater);
         reg("protected_region_vetoes_blast_block_changes", OverpressureGameTests::protectedRegionVetoesBlastBlockChanges);
+        reg("distant_blast_async_loads_chunks_and_completes", OverpressureGameTests::distantBlastAsyncLoadsChunksAndCompletes);
     }
 
     private static void reg(String name, Consumer<GameTestHelper> test) {
@@ -414,6 +418,59 @@ public final class OverpressureGameTests {
                 throw fail("Expected unprotected glass at " + unprotectedGlass + " to shatter");
             }
             protectedAnchor = null;
+        });
+    }
+
+    /**
+     * Verifies that detonating far outside loaded chunks asynchronously loads the bounded blast
+     * footprint via {@link BlastChunkTickets#BLAST}, respects the server config cap, and completes
+     * the blast job cleanly without main-thread stalling.
+     */
+    private static void distantBlastAsyncLoadsChunksAndCompletes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int farX = 4096;
+        int farZ = 4096;
+        int farCX = farX >> 4;
+        int farCZ = farZ >> 4;
+
+        // Verify config cap behavior directly
+        Integer prevCap = OverpressureConfig.maxBlastChunkLoadRadiusOverride;
+        try {
+            OverpressureConfig.maxBlastChunkLoadRadiusOverride = 0;
+            if (BlastChunkTickets.chunkRadiusForBlocks(180.0) != 0) {
+                throw fail("Expected chunkRadiusForBlocks=0 when maxBlastChunkLoadRadius=0");
+            }
+            OverpressureConfig.maxBlastChunkLoadRadiusOverride = 6;
+            if (BlastChunkTickets.chunkRadiusForBlocks(180.0) != 6) {
+                throw fail("Expected chunkRadiusForBlocks to clamp to config cap 6");
+            }
+        } finally {
+            OverpressureConfig.maxBlastChunkLoadRadiusOverride = prevCap;
+        }
+
+        if (level.getChunkSource().getChunkNow(farCX, farCZ) != null) {
+            throw fail("Expected distant test chunk (" + farCX + "," + farCZ + ") to start unloaded");
+        }
+
+        BlastSpec spec = BlastSpec.builder(farX + 0.5, 64.0, farZ + 0.5)
+                .energyMJ(150.0)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .worldScale(0.6)
+                .seed(808L)
+                .build();
+        BlastHandle handle = OverpressureEngine.detonate(level, spec);
+
+        helper.succeedWhen(() -> {
+            if (level.getChunkSource().getChunkNow(farCX, farCZ) == null) {
+                throw fail("Expected BLAST ticket to asynchronously load distant origin chunk");
+            }
+            if (!BlastChunkTickets.areBlastChunksLoaded(level, farX, farZ, 24)) {
+                throw fail("Expected BLAST ticket to load chunks across the distant blast radius");
+            }
+            OverpressureEngine.awaitPendingSolvers(5_000L);
+            if (!handle.isComplete()) {
+                throw fail("Waiting for distant blast job to finish after async chunk load");
+            }
         });
     }
 

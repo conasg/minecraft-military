@@ -66,9 +66,10 @@ public final class OverpressureCommand {
                                     OverpressureConfig.load();
                                     ctx.getSource().sendSuccess(() -> Component.literal(String.format(
                                             Locale.ROOT,
-                                            "[Overpressure] Reloaded config/overpressure.json (terrain=%s, maxRadius=%.0fm, radiation=%s)",
+                                            "[Overpressure] Reloaded config/overpressure.json (terrain=%s, maxRadius=%.0fm, chunkLoadRadius=%d, radiation=%s)",
                                             OverpressureConfig.allowTerrainDestruction(),
                                             OverpressureConfig.maxBlastRadiusCapBlocks(),
+                                            OverpressureConfig.maxBlastChunkLoadRadius(),
                                             OverpressureConfig.enableFalloutAndRadiation())), true);
                                     return 1;
                                 }))
