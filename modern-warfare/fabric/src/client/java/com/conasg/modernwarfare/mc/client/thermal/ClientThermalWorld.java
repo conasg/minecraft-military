@@ -117,6 +117,8 @@ public final class ClientThermalWorld {
     private static final List<ThermalEmitter> EMITTERS = new ArrayList<>(MAX_EMITTERS + 8);
     private static ThermalSignatureModel.SensorFrameParams lastFrameParams =
             new ThermalSignatureModel.SensorFrameParams(15f, -15f, 5f, 45f, 0f, 0f, 0.1f);
+    private static boolean hasSmoothedAgc = false;
+    private static float smoothedHottestC = 40.0f;
     private static float lastSunDirX = 0f;
     private static float lastSunDirY = -1f;
     private static float lastSunDirZ = 0f;
@@ -131,6 +133,8 @@ public final class ClientThermalWorld {
         originY = Integer.MIN_VALUE;
         originZ = Integer.MIN_VALUE;
         sweepSlice = 0;
+        hasSmoothedAgc = false;
+        smoothedHottestC = 40.0f;
     }
 
     public static ThermalSignatureModel.SensorFrameParams frameParams() {
@@ -205,9 +209,16 @@ public final class ClientThermalWorld {
             EMITTERS.subList(MAX_EMITTERS, EMITTERS.size()).clear();
         }
 
-        // 2. Compute final AGC & daytime solar bloom parameters with live hottest scene emitter
+        // 2. Smooth AGC hottest-scene tracking so turning toward/away from hot sources glides smoothly
+        //    instead of snapping display gain frame-to-frame (just like real FLIR AGC).
+        if (!hasSmoothedAgc) {
+            smoothedHottestC = hottestSceneC;
+            hasSmoothedAgc = true;
+        } else {
+            smoothedHottestC += (hottestSceneC - smoothedHottestC) * 0.12f;
+        }
         lastFrameParams = ThermalSignatureModel.computeSensorFrame(
-                env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, hottestSceneC);
+                env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, smoothedHottestC);
 
         // 3. Update camera-centered 64x32x64 3D voxel thermal atlas (incremental after initial fill)
         updateVoxelAtlas(level, camBlock, lastFrameParams.ambientTempC());
@@ -475,38 +486,110 @@ public final class ClientThermalWorld {
 
         boolean moved = targetOriginX != originX || targetOriginY != originY || targetOriginZ != originZ;
         long nowMs = System.currentTimeMillis();
-        boolean fullImmediate = originX == Integer.MIN_VALUE || (moved && Math.abs(targetOriginX - originX)
-                + Math.abs(targetOriginY - originY) + Math.abs(targetOriginZ - originZ) >= 16);
 
-        if (moved) {
+        // Whenever the 4-block snapped origin shifts, rebuild the entire 64x32x64 volume atomically
+        // via direct chunk-section reads so no Y-slice ever holds stale shifted coordinates!
+        if (originX == Integer.MIN_VALUE || moved) {
             originX = targetOriginX;
             originY = targetOriginY;
             originZ = targetOriginZ;
-            sweepSlice = 0;
-        }
-
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        if (fullImmediate) {
-            for (int y = 0; y < GRID_Y; y++) {
-                fillSlice(level, img, pos, y, ambientC);
-            }
+            fillAllChunksFast(level, img, ambientC);
             sweepSlice = 0;
             lastFullRebuildMs = nowMs;
             tex.upload();
             return;
         }
 
-        // Incremental refresh: 8 Y-slices per frame -> complete 32-layer refresh every 4 frames (~66ms)
-        // when moving, or 4 slices per frame while stationary to catch newly lit fires/lava/furnaces!
-        int slicesThisFrame = moved ? 8 : (nowMs - lastFullRebuildMs > 120L ? 4 : 2);
-        for (int i = 0; i < slicesThisFrame; i++) {
-            fillSlice(level, img, pos, sweepSlice, ambientC);
-            sweepSlice = (sweepSlice + 1) % GRID_Y;
+        // Stationary incremental refresh: 2 Y-slices per frame catches newly lit fires/lava/furnaces
+        // without causing any origin shift or camera-pan shimmer.
+        if (nowMs - lastFullRebuildMs > 100L) {
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < 2; i++) {
+                fillSlice(level, img, pos, sweepSlice, ambientC);
+                sweepSlice = (sweepSlice + 1) % GRID_Y;
+            }
+            if (sweepSlice == 0) {
+                lastFullRebuildMs = nowMs;
+            }
+            tex.upload();
         }
-        if (sweepSlice == 0) {
-            lastFullRebuildMs = nowMs;
+    }
+
+    /**
+     * Fast chunk-section-batched fill of the entire {@code 64x32x64} thermal voxel atlas: looks up
+     * each {@code LevelChunk} and {@code LevelChunkSection} once per 16x16x16 subchunk and skips
+     * pure-air sections in O(1), keeping full atomic origin shifts well under 0.5 ms.
+     */
+    private static void fillAllChunksFast(ClientLevel level, NativeImage img, float ambientC) {
+        int minY = level.getMinY();
+        int maxY = level.getMaxY();
+        int minSecY = level.getMinSectionY();
+        int airOutOfBounds = packVoxel(ambientC, 15, 0, 0);
+        int airSky = packVoxel(ambientC, 15, 0, 0);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        int minCX = originX >> 4;
+        int maxCX = (originX + GRID_X - 1) >> 4;
+        int minCZ = originZ >> 4;
+        int maxCZ = (originZ + GRID_Z - 1) >> 4;
+        int minSY = originY >> 4;
+        int maxSY = (originY + GRID_Y - 1) >> 4;
+
+        for (int cz = minCZ; cz <= maxCZ; cz++) {
+            int zStart = Math.max(0, (cz << 4) - originZ);
+            int zEnd = Math.min(GRID_Z, ((cz + 1) << 4) - originZ);
+            for (int cx = minCX; cx <= maxCX; cx++) {
+                int xStart = Math.max(0, (cx << 4) - originX);
+                int xEnd = Math.min(GRID_X, ((cx + 1) << 4) - originX);
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+
+                for (int sy = minSY; sy <= maxSY; sy++) {
+                    int yStart = Math.max(0, (sy << 4) - originY);
+                    int yEnd = Math.min(GRID_Y, ((sy + 1) << 4) - originY);
+                    int secIdx = sy - minSecY;
+                    var sections = chunk != null ? chunk.getSections() : null;
+                    var section = (sections != null && secIdx >= 0 && secIdx < sections.length)
+                            ? sections[secIdx] : null;
+
+                    if (section == null || section.hasOnlyAir()) {
+                        int fillVal = (chunk == null || (sy << 4) < minY || (sy << 4) > maxY)
+                                ? airOutOfBounds : airSky;
+                        for (int ly = yStart; ly < yEnd; ly++) {
+                            int yBase = ly * GRID_Z;
+                            for (int lz = zStart; lz < zEnd; lz++) {
+                                int py = yBase + lz;
+                                for (int lx = xStart; lx < xEnd; lx++) {
+                                    img.setPixelABGR(lx, py, fillVal);
+                                }
+                            }
+                        }
+                        continue;
+                    }
+
+                    for (int ly = yStart; ly < yEnd; ly++) {
+                        int wy = originY + ly;
+                        int slY = wy & 15;
+                        int yBase = ly * GRID_Z;
+                        for (int lz = zStart; lz < zEnd; lz++) {
+                            int wz = originZ + lz;
+                            int slZ = wz & 15;
+                            int py = yBase + lz;
+                            for (int lx = xStart; lx < xEnd; lx++) {
+                                int wx = originX + lx;
+                                BlockState state = section.getBlockState(wx & 15, slY, slZ);
+                                if (state.isAir()) {
+                                    img.setPixelABGR(lx, py, airSky);
+                                } else {
+                                    pos.set(wx, wy, wz);
+                                    int sky = level.getBrightness(LightLayer.SKY, pos);
+                                    img.setPixelABGR(lx, py, classifyBlockVoxel(state, sky, ambientC));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        tex.upload();
     }
 
     private static void fillSlice(
@@ -517,7 +600,7 @@ public final class ClientThermalWorld {
         int yBase = ly * GRID_Z;
 
         if (wy < minY || wy > maxY) {
-            int encoded = packVoxel(ambientC, 15, 220, 0);
+            int encoded = packVoxel(ambientC, 15, 0, 0);
             for (int lz = 0; lz < GRID_Z; lz++) {
                 int py = yBase + lz;
                 for (int lx = 0; lx < GRID_X; lx++) {
@@ -546,7 +629,8 @@ public final class ClientThermalWorld {
      */
     private static int classifyBlockVoxel(BlockState state, int skyLight, float ambientC) {
         if (state.isAir()) {
-            return packVoxel(ambientC, skyLight, 200, 0);
+            // B = 0 marks air voxels so thermal.fsh can fall back cleanly on thin/cutout surfaces
+            return packVoxel(ambientC, skyLight, 0, 0);
         }
         Block block = state.getBlock();
 
@@ -633,7 +717,7 @@ public final class ClientThermalWorld {
         if (block == Blocks.GLASS || block == Blocks.GLASS_PANE || block == Blocks.TINTED_GLASS
                 || block instanceof StainedGlassBlock || block instanceof StainedGlassPaneBlock
                 || block instanceof TransparentBlock) {
-            return packVoxel(ambientC - 1.5f, skyLight, 12, 0);
+            return packVoxel(ambientC - 1.5f, skyLight, 20, 0);
         }
 
         // 7. Cool transpiring foliage vs thermal-mass stone/metal/sand

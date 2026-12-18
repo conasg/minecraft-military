@@ -155,31 +155,32 @@ void main() {
     vec3 hitRel = hasSceneHit ? reconstructRelWorldPos(sampleUv, rawDepth) : (rd * 900.0);
     float sceneDist = hasSceneHit ? length(hitRel) : 900.0;
 
-    // Exact screen-space geometric normal for solar surface heating & FLIR DDE micro-contrast
+    // Exact screen-space geometric normal with smooth confidence weighting so alpha-cutout tree leaves
+    // and sub-pixel silhouette edges NEVER snap or flicker between valid/invalid normals when panning!
     vec3 surfN = vec3(0.0, 1.0, 0.0);
-    bool hasValidNormal = false;
+    float normalConf = 0.0;
     if (hasSceneHit) {
         vec3 dpx = dFdx(hitRel);
         vec3 dpy = dFdy(hitRel);
         float maxEdge = max(length(dpx), length(dpy));
-        if (maxEdge < max(1.8, sceneDist * 0.045)) {
-            vec3 nCross = cross(dpx, dpy);
-            float nLen = length(nCross);
-            if (nLen > 1e-5) {
-                surfN = nCross / nLen;
-                if (dot(surfN, rd) > 0.0) {
-                    surfN = -surfN;
-                }
-                hasValidNormal = true;
+        float edgeLimit = max(0.35, sceneDist * 0.022);
+        float rawConf = 1.0 - smoothstep(edgeLimit * 0.45, edgeLimit * 1.45, maxEdge);
+        vec3 nCross = cross(dpx, dpy);
+        float nLen = length(nCross);
+        if (nLen > 1e-5 && rawConf > 0.001) {
+            surfN = nCross / nLen;
+            if (dot(surfN, rd) > 0.0) {
+                surfN = -surfN;
             }
+            normalConf = rawConf;
         }
     }
 
     vec3 sceneRgb = texture(InSampler, sampleUv).rgb;
     float sceneLum = dot(sceneRgb, LUMA);
     vec2 pxStep = 1.0 / max(ScreenTimeZ.xy, vec2(1.0));
-    float lumR = dot(texture(InSampler, clamp(sampleUv + vec2(pxStep.x * 1.5, 0.0), 0.0, 1.0)).rgb, LUMA);
-    float lumU = dot(texture(InSampler, clamp(sampleUv + vec2(0.0, pxStep.y * 1.5), 0.0, 1.0)).rgb, LUMA);
+    float lumR = dot(texture(InSampler, clamp(sampleUv + vec2(pxStep.x, 0.0), 0.0, 1.0)).rgb, LUMA);
+    float lumU = dot(texture(InSampler, clamp(sampleUv + vec2(0.0, pxStep.y), 0.0, 1.0)).rgb, LUMA);
     float edgeDetail = (sceneLum - 0.5 * (lumR + lumU));
 
     vec3 sunDir = normalize(SunAndSolar.xyz);
@@ -210,22 +211,30 @@ void main() {
         }
     } else {
         vec3 worldPos = CamPosAndPad.xyz + hitRel;
-        // Nudge slightly inward along -surfN so block faces sample the solid block, not adjacent air
-        vec3 samplePos = hasValidNormal ? (worldPos - surfN * 0.08) : (worldPos + rd * 0.06);
+        // Always step slightly inward along the stable camera ray +rd (NEVER noisy dFdx/dFdy surfN!)
+        // so leaf cutouts and block corners never flicker across voxel boundaries when looking around.
+        vec3 samplePos = worldPos + rd * 0.06;
         vec4 vox;
         bool inGrid = sampleVoxelThermal(samplePos, vox);
+        // If a thin/cutout surface (leaf corner, pane, torch) poked into an air voxel (B == 0), step back slightly
+        if (inGrid && vox.b < 0.01) {
+            vec4 voxBack;
+            if (sampleVoxelThermal(worldPos - rd * 0.05, voxBack) && voxBack.b >= 0.01) {
+                vox = voxBack;
+            }
+        }
 
         // Edge blend out cleanly across the outer 4 blocks of the 64x32x64 grid
         float gridWeight = 0.0;
-        if (inGrid) {
+        if (inGrid && vox.b >= 0.01) {
             vec3 relGrid = (samplePos - GridOriginAndSize.xyz) / vec3(GRID_X, GRID_Y, GRID_Z);
             vec3 edgeDist = min(relGrid, 1.0 - relGrid) * vec3(GRID_X, GRID_Y, GRID_Z);
             float minEdge = min(edgeDist.x, min(edgeDist.y, edgeDist.z));
             gridWeight = smoothstep(0.0, 4.0, minEdge);
         }
 
-        // Far-field passive terrain model (used outside 32m grid & blended smoothly at boundary)
-        float ndl = hasValidNormal ? max(0.0, dot(surfN, sunDir)) : 0.45;
+        // Smooth normal-weighted sun incidence: crisp on flat walls/roofs, flicker-free on alpha-cutout leaves
+        float ndl = mix(0.45, max(0.0, dot(surfN, sunDir)), normalConf);
         float farTempC = ambientC + solarHeatBoostC * (0.22 + 0.72 * ndl) * 0.85;
         // Detect blazing far-field fire/lava/explosion pixels from warm high-luminance orange-red emission
         float warmEmit = max(0.0, sceneRgb.r - max(sceneRgb.g * 0.55, sceneRgb.b * 1.45));
@@ -246,12 +255,11 @@ void main() {
                 float solarScale = (0.30 + 0.70 * ndl) * mix(0.45, 1.15, emissivity);
                 voxTempC += solarHeatBoostC * skyLight * solarScale;
             }
-            // LWIR-opaque glass reflects ambient/sky temperature instead of transmitting heat
-            if (emissivity < 0.12) {
-                float fresnel = pow(1.0 - max(0.0, dot(surfN, -rd)), 2.0);
+            // LWIR-opaque glass (B = 20/255 ~ 0.078) reflects ambient/sky temp instead of transmitting heat
+            if (emissivity > 0.01 && emissivity < 0.14) {
+                float fresnel = pow(1.0 - max(0.0, dot(surfN, -rd)), 2.0) * normalConf;
                 voxTempC = mix(ambientC - 1.5, skyTempC + 14.0, 0.35 + 0.45 * fresnel);
             }
-            // Check small 1-block neighbor halo for superheated block emitters (lava/fire/furnaces)
             if (activeGlow > 0.5) {
                 hotHalo += activeGlow * 0.45;
             }
@@ -260,9 +268,11 @@ void main() {
             tempC = farTempC;
         }
 
-        // Digital Detail Enhancement (DDE): crisp FLIR structural readability from normals & luminance
-        float normalShade = hasValidNormal ? (surfN.y * 1.4 + dot(surfN, vec3(0.4, 0.7, -0.5)) * 1.1) : 0.0;
-        tempC += normalShade + clamp(edgeDetail * 14.0, -3.5, 3.5) + (sceneLum - 0.4) * 1.6;
+        // Digital Detail Enhancement (DDE): weighted by normalConf so foliage cutouts stay silky-smooth
+        // while solid walls, roofs, cliffs, and buildings retain sharp FLIR micro-contrast
+        float normalShade = (surfN.y * 1.2 + dot(surfN, vec3(0.4, 0.7, -0.5)) * 0.9) * normalConf;
+        float dde = clamp(edgeDetail * 5.0, -1.6, 1.6) * normalConf;
+        tempC += normalShade + dde + (sceneLum - 0.4) * 1.1;
     }
 
     // 4. Dynamic World-Space Thermal Emitters: Players, Animals, Drones, Rocket Motors, Explosions!
@@ -387,8 +397,8 @@ void main() {
         return;
     }
 
-    // Color FLIR Ironbow Goggles (high-resolution uncooled microbolometer)
-    float netd = (hash21(floor(gl_FragCoord.xy * 0.5) + floor(timeSec * 30.0) * 17.3) - 0.5) * 0.024;
+    // Color FLIR Ironbow Goggles (high-resolution uncooled microbolometer — fine subtle NETD grain)
+    float netd = (hash21(gl_FragCoord.xy + floor(timeSec * 24.0) * 17.3) - 0.5) * 0.012;
     sig = clamp(sig + netd, 0.0, 1.0);
 
     vec3 outCol = sampleIronbow(sig);
