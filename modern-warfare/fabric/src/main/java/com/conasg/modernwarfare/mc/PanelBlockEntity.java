@@ -496,51 +496,8 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         if (radars.isEmpty()) {
             return false;
         }
-        List<BatteryBlockEntity> batteries = linkedBatteries(server);
-        List<CiwsBlockEntity> ciwsList = linkedCiws(server);
-        List<LaserTurretBlockEntity> lasers = linkedLasers(server);
-        boolean launched = false;
-        if (preferredSite != null) {
-            for (BatteryBlockEntity battery : batteries) {
-                if (battery.getBlockPos().equals(preferredSite)) {
-                    launched = battery.engageTrackManually(server, radars, trackId, true);
-                    break;
-                }
-            }
-            if (!launched) {
-                for (CiwsBlockEntity ciws : ciwsList) {
-                    if (ciws.getBlockPos().equals(preferredSite)) {
-                        launched = ciws.engageTrackManually(server, radars, trackId, true);
-                        break;
-                    }
-                }
-            }
-            if (!launched) {
-                for (LaserTurretBlockEntity laser : lasers) {
-                    if (laser.getBlockPos().equals(preferredSite)) {
-                        launched = laser.engageTrackManually(server, radars, trackId, true);
-                        break;
-                    }
-                }
-            }
-        } else {
-            BatteryBlockEntity best = pickBestBattery(server, radars, batteries, trackId);
-            if (best != null) {
-                launched = best.engageTrackManually(server, radars, trackId, false);
-            }
-            if (!launched) {
-                CiwsBlockEntity bestCiws = pickBestCiws(server, radars, ciwsList, trackId);
-                if (bestCiws != null) {
-                    launched = bestCiws.engageTrackManually(server, radars, trackId, false);
-                }
-            }
-            if (!launched) {
-                LaserTurretBlockEntity bestLaser = pickBestLaser(server, radars, lasers, trackId);
-                if (bestLaser != null) {
-                    launched = bestLaser.engageTrackManually(server, radars, trackId, false);
-                }
-            }
-        }
+        boolean launched = PanelAirDefenseCoordinator.engageTrack(
+                server, wiredRadars, radars, trackId, preferredSite);
         if (launched) {
             server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 0.9f, 1.35f);
             buildFusedSnapshot(server);
@@ -565,47 +522,8 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
             return 0;
         }
         buildFusedSnapshot(server);
-        List<BatteryBlockEntity> batteries = linkedBatteries(server);
-        List<CiwsBlockEntity> ciwsList = linkedCiws(server);
-        List<LaserTurretBlockEntity> lasers = linkedLasers(server);
-        Set<Integer> engaged = new java.util.HashSet<>();
-        for (BatteryBlockEntity battery : batteries) {
-            engaged.addAll(battery.engagedTargetIds());
-        }
-
-        List<ScopeBlip> hostiles = new ArrayList<>();
-        for (ScopeBlip blip : snapshot.blips()) {
-            int id = (int) blip.id();
-            if (!blip.friendly() && !blip.interceptor() && !blip.engaged() && !engaged.contains(id)) {
-                hostiles.add(blip);
-            }
-        }
-        hostiles.sort(java.util.Comparator.comparingDouble(PanelBlockEntity::threatUrgencyScore));
-
-        int launched = 0;
-        for (ScopeBlip blip : hostiles) {
-            int trackId = (int) blip.id();
-            if (engaged.contains(trackId)) {
-                continue;
-            }
-            BatteryBlockEntity best = pickBestBattery(server, radars, batteries, trackId);
-            if (best != null && best.engageTrackManually(server, radars, trackId, false)) {
-                engaged.add(trackId);
-                launched++;
-                continue;
-            }
-            CiwsBlockEntity bestCiws = pickBestCiws(server, radars, ciwsList, trackId);
-            if (bestCiws != null && bestCiws.engageTrackManually(server, radars, trackId, false)) {
-                engaged.add(trackId);
-                launched++;
-                continue;
-            }
-            LaserTurretBlockEntity bestLaser = pickBestLaser(server, radars, lasers, trackId);
-            if (bestLaser != null && bestLaser.engageTrackManually(server, radars, trackId, false)) {
-                engaged.add(trackId);
-                launched++;
-            }
-        }
+        int launched = PanelAirDefenseCoordinator.engageAllHostiles(
+                server, wiredRadars, radars, snapshot.blips());
         if (launched > 0) {
             server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 1.0f, 1.45f);
             buildFusedSnapshot(server);
@@ -622,43 +540,10 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         if (wiredRadars.isEmpty()) {
             wiredRadars = findAllWiredRadars(server);
         }
-        if (wiredRadars.contains(assetPos) && server.getBlockEntity(assetPos) instanceof RadarBlockEntity radar) {
-            radar.setCallsign(callsign);
+        if (PanelAirDefenseCoordinator.renameAsset(server, wiredRadars, assetPos, callsign)) {
             buildFusedSnapshot(server);
             syncNow();
             return true;
-        }
-        for (BatteryBlockEntity battery : linkedBatteries(server)) {
-            if (battery.getBlockPos().equals(assetPos)) {
-                battery.setCallsign(callsign);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
-        }
-        for (CiwsBlockEntity ciws : linkedCiws(server)) {
-            if (ciws.getBlockPos().equals(assetPos)) {
-                ciws.setCallsign(callsign);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
-        }
-        for (LaserTurretBlockEntity laser : linkedLasers(server)) {
-            if (laser.getBlockPos().equals(assetPos)) {
-                laser.setCallsign(callsign);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
-        }
-        for (JammerBlockEntity jammer : linkedJammers(server)) {
-            if (jammer.getBlockPos().equals(assetPos)) {
-                jammer.setCallsign(callsign);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
         }
         return false;
     }
@@ -671,141 +556,29 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         if (wiredRadars.isEmpty()) {
             wiredRadars = findAllWiredRadars(server);
         }
-        for (BatteryBlockEntity battery : linkedBatteries(server)) {
-            if (battery.getBlockPos().equals(assetPos)) {
-                battery.setSiteMode(battery.siteMode().next());
-                server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 0.8f, 1.1f);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
-        }
-        for (CiwsBlockEntity ciws : linkedCiws(server)) {
-            if (ciws.getBlockPos().equals(assetPos)) {
-                ciws.setSiteMode(ciws.siteMode().next());
-                server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 0.8f, 1.1f);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
-        }
-        for (LaserTurretBlockEntity laser : linkedLasers(server)) {
-            if (laser.getBlockPos().equals(assetPos)) {
-                laser.setSiteMode(laser.siteMode().next());
-                server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 0.8f, 1.1f);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
-        }
-        for (JammerBlockEntity jammer : linkedJammers(server)) {
-            if (jammer.getBlockPos().equals(assetPos)) {
-                jammer.setSiteMode(jammer.siteMode().next());
-                server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 0.8f, 1.1f);
-                buildFusedSnapshot(server);
-                syncNow();
-                return true;
-            }
+        if (PanelAirDefenseCoordinator.cycleSiteMode(server, wiredRadars, assetPos)) {
+            server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 0.8f, 1.1f);
+            buildFusedSnapshot(server);
+            syncNow();
+            return true;
         }
         return false;
     }
 
     private List<BatteryBlockEntity> linkedBatteries(ServerLevel server) {
-        List<BatteryBlockEntity> linked = new ArrayList<>();
-        for (BatteryBlockEntity battery : BatteryBlockEntity.activeBatteries()) {
-            if (battery.getLevel() == server && wiredRadars.stream().anyMatch(battery::isLinkedTo)) {
-                linked.add(battery);
-            }
-        }
-        return linked;
+        return PanelAirDefenseCoordinator.linkedBatteries(server, wiredRadars);
     }
 
     private List<CiwsBlockEntity> linkedCiws(ServerLevel server) {
-        List<CiwsBlockEntity> linked = new ArrayList<>();
-        for (CiwsBlockEntity ciws : CiwsBlockEntity.activeCiws()) {
-            if (ciws.getLevel() == server && wiredRadars.stream().anyMatch(ciws::isLinkedTo)) {
-                linked.add(ciws);
-            }
-        }
-        return linked;
+        return PanelAirDefenseCoordinator.linkedCiws(server, wiredRadars);
     }
 
     private List<LaserTurretBlockEntity> linkedLasers(ServerLevel server) {
-        List<LaserTurretBlockEntity> linked = new ArrayList<>();
-        for (LaserTurretBlockEntity laser : LaserTurretBlockEntity.activeLasers()) {
-            if (laser.getLevel() == server && wiredRadars.stream().anyMatch(laser::isLinkedTo)) {
-                linked.add(laser);
-            }
-        }
-        return linked;
+        return PanelAirDefenseCoordinator.linkedLasers(server, wiredRadars);
     }
 
     private List<JammerBlockEntity> linkedJammers(ServerLevel server) {
-        List<JammerBlockEntity> linked = new ArrayList<>();
-        for (JammerBlockEntity jammer : JammerBlockEntity.activeJammers()) {
-            if (jammer.getLevel() == server && wiredRadars.stream().anyMatch(jammer::isLinkedTo)) {
-                linked.add(jammer);
-            }
-        }
-        return linked;
-    }
-
-    @Nullable
-    private static CiwsBlockEntity pickBestCiws(ServerLevel server, List<RadarBlockEntity> radars,
-                                                List<CiwsBlockEntity> ciwsList, int trackId) {
-        CiwsBlockEntity best = null;
-        double bestDist = Double.POSITIVE_INFINITY;
-        for (CiwsBlockEntity ciws : ciwsList) {
-            double d = ciws.manualEngagementScore(server, radars, trackId, false);
-            if (d < bestDist) {
-                bestDist = d;
-                best = ciws;
-            }
-        }
-        return best;
-    }
-
-    @Nullable
-    private static LaserTurretBlockEntity pickBestLaser(ServerLevel server, List<RadarBlockEntity> radars,
-                                                        List<LaserTurretBlockEntity> lasers, int trackId) {
-        LaserTurretBlockEntity best = null;
-        double bestDist = Double.POSITIVE_INFINITY;
-        for (LaserTurretBlockEntity laser : lasers) {
-            double d = laser.manualEngagementScore(server, radars, trackId, false);
-            if (d < bestDist) {
-                bestDist = d;
-                best = laser;
-            }
-        }
-        return best;
-    }
-
-    @Nullable
-    private static BatteryBlockEntity pickBestBattery(ServerLevel server, List<RadarBlockEntity> radars,
-                                                      List<BatteryBlockEntity> batteries, int trackId) {
-        BatteryBlockEntity best = null;
-        double bestScore = Double.POSITIVE_INFINITY;
-        for (BatteryBlockEntity battery : batteries) {
-            double t = battery.manualInterceptTime(server, radars, trackId, false);
-            if (!Double.isFinite(t)) {
-                continue;
-            }
-            // Prefer batteries not currently on reload cooldown so ENGAGE ALL spreads evenly across sites.
-            double score = t + (battery.readyToEngage() ? 0.0 : 12.0);
-            if (score < bestScore) {
-                bestScore = score;
-                best = battery;
-            }
-        }
-        return best;
-    }
-
-    /** Lower score = higher priority: closing speed / TTI first, with ballistic tracks weighted urgently. */
-    private static double threatUrgencyScore(ScopeBlip blip) {
-        double dist = Math.hypot(blip.dx(), blip.dz());
-        double closing = dist > 1.0 ? -(blip.dx() * blip.vx() + blip.dz() * blip.vz()) / dist : 0.0;
-        double base = closing > 2.0 ? (dist / closing) : (1000.0 + dist);
-        return blip.id() < 0 ? base * 0.75 : base;
+        return PanelAirDefenseCoordinator.linkedJammers(server, wiredRadars);
     }
 
     /** Program the Strike app's target coordinates from a Focus Mode click or Target Designator. */

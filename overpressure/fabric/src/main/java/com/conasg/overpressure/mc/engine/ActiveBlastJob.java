@@ -23,23 +23,15 @@ import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.OverpressureConfig;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
-import com.conasg.overpressure.mc.api.OverpressureEvents.BlastModificationKind;
-import com.conasg.overpressure.mc.burn.AshLayerBlock;
-import com.conasg.overpressure.mc.burn.CharredLogBlock;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import com.conasg.overpressure.mc.network.BlastTraumaPayload;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
 import com.conasg.overpressure.mc.radiation.OverpressureEffects;
-import com.conasg.overpressure.mc.radiation.OverpressureItems;
 import com.conasg.overpressure.mc.radiation.RadiationManager;
-import com.conasg.overpressure.mc.radiation.RadiationSavedData;
 import com.conasg.overpressure.mc.world.BlockMaterialMapper;
 import com.conasg.overpressure.mc.world.SubChunkSnapshotView;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -51,12 +43,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
-import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
@@ -78,9 +66,6 @@ import java.util.concurrent.Executor;
  */
 final class ActiveBlastJob {
 
-    private static final long DETONATION_BURST_BUDGET_NANOS = 8_000_000L; // 8 ms/tick for first 6 ticks so crater opens at detonation
-    private static final long TICK_BUDGET_NANOS = 3_000_000L;             // 3 ms/tick steady-state budget
-    private static final int BULK_SET_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final int GAS_STEP_INTERVAL_TICKS = 6;
     private static final int GAS_MAX_STEPS = 85; // ~25 seconds of lingering gas cloud
 
@@ -113,6 +98,7 @@ final class ActiveBlastJob {
     private final BlastHandle handle;
     private final BlastRadii radii;
     private final BlastWindField windField;
+    private final BlastTerrainMutator mutator;
     private final int dustRgb;
     private final boolean highAltEmp;
     private final boolean deferVisualBroadcast;
@@ -176,6 +162,7 @@ final class ActiveBlastJob {
         this.handle = handle;
         this.radii = BlastPhysics.characteristicRadii(spec);
         this.windField = BlastWindField.of(spec, radii);
+        this.mutator = new BlastTerrainMutator(level, spec);
 
         BlockPos originPos = BlockPos.containing(spec.origin().x(), spec.origin().y(), spec.origin().z());
         this.dustRgb = BlockMaterialMapper.sampleDominantDustRgb(level, originPos);
@@ -428,80 +415,31 @@ final class ActiveBlastJob {
         // 1. Prompt thermal fire placement (highest priority right after flash)
         while (thermalCursor < thermalQueue.size() && System.nanoTime() < deadline) {
             CraterRaytracer.ThermalIgnition ig = thermalQueue.get(thermalCursor++);
-            tryPlaceFire(ig.igniteAirPos());
+            mutator.tryPlaceFire(ig.igniteAirPos());
         }
 
         // 1b. Thermal water evaporation FIRST (clears fountains, boiled ponds, and unsupported crater water
         //     before riverbed carving so detached floating water sheets/columns never appear!)
         while (waterEvapCursor < waterEvapQueue.size() && System.nanoTime() < deadline) {
-            BlockCoord wc = waterEvapQueue.get(waterEvapCursor++);
-            BlockPos pos = new BlockPos(wc.x(), wc.y(), wc.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    || !canModify(pos, BlastModificationKind.WATER_EVAPORATE)) {
-                continue;
-            }
-            BlockState st = level.getBlockState(pos);
-            if (st.is(Blocks.WATER)) {
-                boolean touchesFluid = hasAdjacentFluid(pos);
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid ? Block.UPDATE_ALL : BULK_SET_FLAGS);
-                if (touchesFluid) {
-                    wakeAdjacentFluids(pos);
-                }
-            }
+            mutator.evaporateWater(waterEvapQueue.get(waterEvapCursor++));
         }
         // 1c. Thaw frozen lake/river/ocean surface ice cleanly into flush water source blocks
         //     (strict live water-level verification guarantees zero mid-air waterfall streams!).
         while (meltedLakeIceCursor < meltedLakeIceQueue.size() && System.nanoTime() < deadline) {
-            BlockCoord ic = meltedLakeIceQueue.get(meltedLakeIceCursor++);
-            BlockPos pos = new BlockPos(ic.x(), ic.y(), ic.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    || !canModify(pos, BlastModificationKind.WATER_EVAPORATE)) {
-                continue;
-            }
-            BlockState st = level.getBlockState(pos);
-            if (st.is(Blocks.ICE) || st.is(Blocks.FROSTED_ICE)) {
-                if (isLiveWaterLevelIce(pos)) {
-                    // Flush water source at lake/sea level; clear any thin snow layer sitting on top so it never floats!
-                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), BULK_SET_FLAGS);
-                    BlockPos abovePos = pos.above();
-                    BlockState above = level.getBlockState(abovePos);
-                    if (above.is(Blocks.SNOW)) {
-                        level.setBlock(abovePos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-                    }
-                } else {
-                    // Safety fallback: if terrain beneath shifted to air, sublimate to air instead of spawning a stream
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-                }
-            }
+            mutator.thawLakeIce(meltedLakeIceQueue.get(meltedLakeIceCursor++));
         }
         boolean steamStillEmitting = tickWaterSteam();
 
         // 2. Crater excavation shells synced to blast-front arrival tick
         boolean largeCrater = craterQueue.size() > 180;
-        int setFlags = largeCrater ? BULK_SET_FLAGS : Block.UPDATE_ALL;
+        int setFlags = largeCrater ? BlastTerrainMutator.BULK_SET_FLAGS : Block.UPDATE_ALL;
         while (craterCursor < craterQueue.size() && System.nanoTime() < deadline) {
             CraterRaytracer.DestroyedBlock hit = craterQueue.get(craterCursor);
             if (hit.delayTicks() > elapsedTicks) {
                 break;
             }
             craterCursor++;
-            BlockPos pos = new BlockPos(hit.pos().x(), hit.pos().y(), hit.pos().z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    || !canModify(pos, BlastModificationKind.CRATER_EXCAVATE)) {
-                continue;
-            }
-            BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && !BlockMaterialMapper.classify(state).isIndestructible()) {
-                boolean wasFallout = state.is(OverpressureItems.FALLOUT_ASH);
-                boolean touchesFluid = hasAdjacentFluid(pos);
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid ? Block.UPDATE_ALL : setFlags);
-                if (wasFallout) {
-                    RadiationSavedData.get(level).clearBlock(pos);
-                }
-                if (touchesFluid) {
-                    wakeAdjacentFluids(pos);
-                }
-            }
+            mutator.excavateCraterBlock(hit.pos(), setFlags);
         }
 
         // 2b. Crater floor vitrification / obsidian / magma / lava / scorched lining (after excavation opens the floor)
@@ -511,7 +449,7 @@ final class ActiveBlastJob {
                 break;
             }
             floorCursor++;
-            applyFloorAlteration(alt);
+            mutator.applyFloorAlteration(alt);
         }
 
         // 2c. Raised upturned ejecta rim (material-matched soil/rubble/sand piled around perimeter)
@@ -521,7 +459,7 @@ final class ActiveBlastJob {
                 break;
             }
             rimCursor++;
-            applyRimPlacement(rim);
+            mutator.applyRimPlacement(rim);
         }
 
         // 2d. Patchy LOS-shadowed dead grass & thermal scorch ring
@@ -531,7 +469,7 @@ final class ActiveBlastJob {
                 break;
             }
             scorchCursor++;
-            applySurfaceScorch(sc);
+            mutator.applySurfaceScorch(sc);
         }
 
         // 2e. Whole-tree radial blast physics (vaporize, fell radially outward, strip branches, or defoliate)
@@ -541,7 +479,7 @@ final class ActiveBlastJob {
                 break;
             }
             treeCursor++;
-            applyTreeAction(action);
+            mutator.applyTreeAction(action);
         }
 
         // 3. Fragile block shattering (glass, pottery, lanterns, tall grass) synced to shockwave arrival
@@ -552,34 +490,7 @@ final class ActiveBlastJob {
                 break;
             }
             fragileCursor++;
-            BlockPos pos = new BlockPos(hit.pos().x(), hit.pos().y(), hit.pos().z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    || !canModify(pos, BlastModificationKind.FRAGILE_SHATTER)) {
-                continue;
-            }
-            BlockState state = level.getBlockState(pos);
-            if (state.is(OverpressureItems.ASH) || state.is(OverpressureItems.FALLOUT_ASH)) {
-                boolean wasFallout = state.is(OverpressureItems.FALLOUT_ASH);
-                int curLayers = state.getValue(AshLayerBlock.LAYERS);
-                int stripped = hit.pressureKPa() >= 14.0f
-                        ? curLayers
-                        : Math.max(1, (int) Math.ceil((hit.pressureKPa() - 4.0f) * 0.5f));
-                int remaining = curLayers - stripped;
-                if (remaining <= 0) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-                    if (wasFallout) {
-                        RadiationSavedData.get(level).clearBlock(pos);
-                    }
-                } else {
-                    level.setBlock(pos, state.setValue(AshLayerBlock.LAYERS, remaining), BULK_SET_FLAGS);
-                }
-            } else if (BlockMaterialMapper.isFragile(state)) {
-                if (hugeFragile) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-                } else {
-                    level.destroyBlock(pos, false);
-                }
-            }
+            mutator.shatterFragileBlock(hit, hugeFragile);
         }
 
         // 4. Napalm simultaneous flash-splash fire coating
@@ -589,7 +500,7 @@ final class ActiveBlastJob {
                 break;
             }
             napalmCursor++;
-            tryPlaceFire(hit.fireAirPos());
+            mutator.tryPlaceFire(hit.fireAirPos());
         }
 
         // 5. White Phosphorus slow-falling burning rain
@@ -771,37 +682,6 @@ final class ActiveBlastJob {
                     Math.min(88.0, radR * 1.32),
                     peakRate, halfLife, spec.seed());
         }
-    }
-
-    /**
-     * Live-world check matching {@link WaterEvaporationPlanner#isWaterLevelIce}: returns {@code true}
-     * only if {@code pos} rests on water (frozen lake/river/sea) or rests on solid seabed/shore
-     * horizontally adjacent to water/lake-ice — NEVER when suspended over air.
-     */
-    private boolean isLiveWaterLevelIce(BlockPos pos) {
-        BlockPos belowPos = pos.below();
-        BlockState below = level.getBlockState(belowPos);
-        if (below.is(Blocks.WATER)) {
-            return true;
-        }
-        if (!below.isSolid() || below.isAir()) {
-            return false;
-        }
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            BlockPos nPos = pos.relative(dir);
-            if (!level.hasChunk(nPos.getX() >> 4, nPos.getZ() >> 4)) {
-                continue;
-            }
-            BlockState nState = level.getBlockState(nPos);
-            if (nState.is(Blocks.WATER)) {
-                return true;
-            }
-            if ((nState.is(Blocks.ICE) || nState.is(Blocks.FROSTED_ICE))
-                    && level.getBlockState(nPos.below()).is(Blocks.WATER)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void unpackWavefrontEffectsResult(WavefrontEffectsResult result) {
@@ -1041,7 +921,7 @@ final class ActiveBlastJob {
             BlockState hitState = level.getBlockState(bp);
             if (!hitState.isAir() && hitState.isSolid()) {
                 active.landed = true;
-                tryPlaceFire(new BlockCoord(bp.getX(), bp.getY() + 1, bp.getZ()));
+                mutator.tryPlaceFire(new BlockCoord(bp.getX(), bp.getY() + 1, bp.getZ()));
                 level.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
                         pos.x(), bp.getY() + 1.2, pos.z(), 6, 0.6, 0.3, 0.6, 0.02);
                 AABB burnBox = new AABB(bp).inflate(2.2);
@@ -1097,361 +977,5 @@ final class ActiveBlastJob {
                     1, 0.8, 0.4, 0.8, 0.005);
         }
         return true;
-    }
-
-    private void applyFloorAlteration(CraterGeologyPlanner.FloorAlteration alt) {
-        BlockPos pos = new BlockPos(alt.pos().x(), alt.pos().y(), alt.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                || !canModify(pos, BlastModificationKind.CRATER_FLOOR_ALTER)) {
-            return;
-        }
-        BlockState cur = level.getBlockState(pos);
-        if (cur.isAir() || BlockMaterialMapper.classify(cur).isIndestructible()) {
-            return;
-        }
-        int h = Math.floorMod(pos.getX() * 31 + pos.getY() * 17 + pos.getZ() * 13, 100);
-        BlockState next = switch (alt.kind()) {
-            case MOLTEN_LAVA -> Blocks.LAVA.defaultBlockState();
-            case MAGMA_CRUST -> Blocks.MAGMA_BLOCK.defaultBlockState();
-            case VITRIFIED_OBSIDIAN -> h < 82 ? Blocks.OBSIDIAN.defaultBlockState()
-                    : (h < 94 ? Blocks.BLACKSTONE.defaultBlockState() : Blocks.CRYING_OBSIDIAN.defaultBlockState());
-            case TRINITITE_GLASS -> h < 70 ? Blocks.TINTED_GLASS.defaultBlockState()
-                    : Blocks.GLASS.defaultBlockState();
-            case CHARRED_ROCK -> h < 45 ? Blocks.BASALT.defaultBlockState()
-                    : (h < 80 ? Blocks.BLACKSTONE.defaultBlockState() : Blocks.TUFF.defaultBlockState());
-            case CRACKED_RUBBLE -> h < 55 ? Blocks.COBBLESTONE.defaultBlockState()
-                    : (h < 85 ? Blocks.GRAVEL.defaultBlockState() : Blocks.ANDESITE.defaultBlockState());
-            case SCORCHED_SOIL -> h < 55 ? Blocks.COARSE_DIRT.defaultBlockState()
-                    : (h < 85 ? Blocks.PODZOL.defaultBlockState() : Blocks.ROOTED_DIRT.defaultBlockState());
-        };
-        int flags = alt.kind() == CraterGeologyPlanner.FloorKind.MOLTEN_LAVA ? Block.UPDATE_ALL : BULK_SET_FLAGS;
-        level.setBlock(pos, next, flags);
-    }
-
-    private void applyRimPlacement(CraterGeologyPlanner.RimPlacement rim) {
-        BlockPos pos = new BlockPos(rim.pos().x(), rim.pos().y(), rim.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
-            return;
-        }
-        // Settle rim block downward onto real solid terrain if anything underneath was cleared
-        // (guarantees zero floating rim blocks over cleared trees, caves, or riverbanks!)
-        for (int drop = 0; drop < 6; drop++) {
-            BlockState below = level.getBlockState(pos.below());
-            if (!below.getFluidState().isEmpty()) {
-                return; // Never drop rim debris into open water
-            }
-            var belowMat = BlockMaterialMapper.classify(below);
-            if (belowMat.solid() && !belowMat.isFragile() && !belowMat.flammable()) {
-                break; // Firmly resting on solid non-foliage terrain (or an earlier rim layer)
-            }
-            pos = pos.below();
-            if (pos.getY() <= level.getMinY() + 1) {
-                return;
-            }
-        }
-        // Final strict ground-support verification
-        BlockState finalBelow = level.getBlockState(pos.below());
-        var finalBelowMat = BlockMaterialMapper.classify(finalBelow);
-        if (!finalBelow.getFluidState().isEmpty()
-                || !finalBelowMat.solid() || finalBelowMat.isFragile() || finalBelowMat.flammable()) {
-            return;
-        }
-
-        BlockState cur = level.getBlockState(pos);
-        if (!cur.getFluidState().isEmpty()) {
-            return;
-        }
-        var curMat = BlockMaterialMapper.classify(cur);
-        if (!cur.isAir() && curMat.solid() && !curMat.isFragile()) {
-            return;
-        }
-        if (!canModify(pos, BlastModificationKind.CRATER_RIM_PLACE)) {
-            return;
-        }
-        int h = Math.floorMod(pos.getX() * 37 + pos.getY() * 19 + pos.getZ() * 23, 100);
-        BlockState placed = switch (rim.kind()) {
-            case SOIL -> h < 60 ? Blocks.COARSE_DIRT.defaultBlockState()
-                    : (h < 85 ? Blocks.DIRT.defaultBlockState() : Blocks.GRAVEL.defaultBlockState());
-            case RUBBLE -> h < 50 ? Blocks.COBBLESTONE.defaultBlockState()
-                    : (h < 80 ? Blocks.GRAVEL.defaultBlockState() : Blocks.ANDESITE.defaultBlockState());
-            case SAND -> h < 70 ? Blocks.SAND.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState();
-            case SCORCHED_RUBBLE -> h < 40 ? Blocks.BASALT.defaultBlockState()
-                    : (h < 75 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState());
-        };
-        level.setBlock(pos, placed, BULK_SET_FLAGS);
-    }
-
-    private boolean hasAdjacentFluid(BlockPos pos) {
-        if (!level.getFluidState(pos.above()).isEmpty()) {
-            return true;
-        }
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            if (!level.getFluidState(pos.relative(dir)).isEmpty()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void wakeAdjacentFluids(BlockPos pos) {
-        BlockPos above = pos.above();
-        var aboveFluid = level.getFluidState(above);
-        if (!aboveFluid.isEmpty()) {
-            level.scheduleTick(above, aboveFluid.getType(), 1);
-        }
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            BlockPos n = pos.relative(dir);
-            var f = level.getFluidState(n);
-            if (!f.isEmpty()) {
-                level.scheduleTick(n, f.getType(), 1);
-            }
-        }
-    }
-
-    private void applySurfaceScorch(CraterGeologyPlanner.SurfaceScorch sc) {
-        BlockPos pos = new BlockPos(sc.pos().x(), sc.pos().y(), sc.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                || !canModify(pos, BlastModificationKind.SURFACE_SCORCH)) {
-            return;
-        }
-        BlockState cur = level.getBlockState(pos);
-        if (cur.isAir()) {
-            return;
-        }
-        int h = Math.floorMod(pos.getX() * 41 + pos.getZ() * 29, 100);
-        switch (sc.kind()) {
-            case MELT_SNOW -> {
-                if (cur.is(Blocks.SNOW) || cur.is(Blocks.SNOW_BLOCK)) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-                    BlockPos belowPos = pos.below();
-                    BlockState below = level.getBlockState(belowPos);
-                    if (below.hasProperty(BlockStateProperties.SNOWY) && below.getValue(BlockStateProperties.SNOWY)) {
-                        level.setBlock(belowPos, below.setValue(BlockStateProperties.SNOWY, false), BULK_SET_FLAGS);
-                    }
-                } else if (cur.is(Blocks.ICE) || cur.is(Blocks.FROSTED_ICE)) {
-                    if (isLiveWaterLevelIce(pos)) {
-                        level.setBlock(pos, Blocks.WATER.defaultBlockState(), BULK_SET_FLAGS);
-                    } else {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-                    }
-                }
-            }
-            case VITRIFY_SAND -> {
-                if (cur.is(Blocks.SAND) || cur.is(Blocks.RED_SAND)) {
-                    level.setBlock(pos, h < 65 ? Blocks.TINTED_GLASS.defaultBlockState()
-                            : Blocks.GLASS.defaultBlockState(), BULK_SET_FLAGS);
-                }
-            }
-            case HEAVY_SCORCH -> {
-                if (cur.is(Blocks.GRASS_BLOCK) || cur.is(Blocks.MOSS_BLOCK) || cur.is(Blocks.MYCELIUM)) {
-                    BlockState dead = h < 55 ? Blocks.COARSE_DIRT.defaultBlockState()
-                            : (h < 85 ? Blocks.PODZOL.defaultBlockState() : Blocks.DIRT.defaultBlockState());
-                    level.setBlock(pos, dead, BULK_SET_FLAGS);
-                } else if (cur.is(Blocks.DIRT)) {
-                    level.setBlock(pos, Blocks.COARSE_DIRT.defaultBlockState(), BULK_SET_FLAGS);
-                }
-            }
-            case DEAD_GRASS -> {
-                if (cur.is(Blocks.GRASS_BLOCK) || cur.is(Blocks.MOSS_BLOCK) || cur.is(Blocks.MYCELIUM)) {
-                    BlockState dead = h < 55 ? Blocks.DIRT.defaultBlockState()
-                            : (h < 90 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.PODZOL.defaultBlockState());
-                    level.setBlock(pos, dead, BULK_SET_FLAGS);
-                }
-            }
-        }
-        if (sc.igniteGround()) {
-            tryPlaceFire(sc.pos().offset(0, 1, 0));
-        }
-    }
-
-    private void applyTreeAction(TreeBlastPlanner.TreeAction action) {
-        // Sample original wood log species BEFORE clearing standing trunk so felled logs match exact species
-        // and convert to either smoldering CharredLog (inner fireball) or bark-stripped variant (mid zone)!
-        List<BlockState> sampledFelledStates = null;
-        if (!action.felledLogs().isEmpty()) {
-            sampledFelledStates = new ArrayList<>(action.felledLogs().size());
-            for (TreeBlastPlanner.FelledLogPlacement fell : action.felledLogs()) {
-                Direction.Axis axis = fell.axis() == TreeBlastPlanner.FallAxis.X
-                        ? Direction.Axis.X
-                        : Direction.Axis.Z;
-                BlockState placedState;
-                if (fell.charred()) {
-                    placedState = OverpressureItems.CHARRED_LOG.defaultBlockState()
-                            .setValue(CharredLogBlock.SMOLDERING, true)
-                            .setValue(RotatedPillarBlock.AXIS, axis);
-                } else {
-                    BlockPos srcPos = new BlockPos(fell.sourceLogPos().x(), fell.sourceLogPos().y(), fell.sourceLogPos().z());
-                    BlockState srcState = level.hasChunk(srcPos.getX() >> 4, srcPos.getZ() >> 4)
-                            ? level.getBlockState(srcPos)
-                            : Blocks.OAK_LOG.defaultBlockState();
-                    if (!"wood_log".equals(BlockMaterialMapper.classify(srcState).id())) {
-                        srcState = Blocks.OAK_LOG.defaultBlockState();
-                    }
-                    placedState = stripBarkIfAvailable(srcState);
-                    if (placedState.hasProperty(RotatedPillarBlock.AXIS)) {
-                        placedState = placedState.setValue(RotatedPillarBlock.AXIS, axis);
-                    }
-                }
-                sampledFelledStates.add(placedState);
-            }
-        }
-
-        // Remove leaves, branches, or standing upper trunk cleanly
-        for (BlockCoord c : action.blocksToRemove()) {
-            BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
-                continue;
-            }
-            BlockState cur = level.getBlockState(pos);
-            String matId = BlockMaterialMapper.classify(cur).id();
-            if ("wood_log".equals(matId) || "leaves".equals(matId)) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-            }
-        }
-
-        // Char inner-fireball standing trunks and ground-zero stumps (no ash deposited — scoured by shockwave!).
-        // Verify ground support at the root so a stump never floats over a freshly excavated crater bowl.
-        if (!action.logsToChar().isEmpty()) {
-            BlockPos rootPos = new BlockPos(action.rootPos().x(), action.rootPos().y(), action.rootPos().z());
-            boolean rootGrounded = level.hasChunk(rootPos.getX() >> 4, rootPos.getZ() >> 4)
-                    && level.getBlockState(rootPos.below()).isSolid();
-            for (BlockCoord c : action.logsToChar()) {
-                BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-                if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                        || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
-                    continue;
-                }
-                BlockState cur = level.getBlockState(pos);
-                if (!"wood_log".equals(BlockMaterialMapper.classify(cur).id())) {
-                    continue;
-                }
-                if (!rootGrounded) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-                    continue;
-                }
-                BlockState charred = OverpressureItems.CHARRED_LOG.defaultBlockState()
-                        .setValue(CharredLogBlock.SMOLDERING, true);
-                if (cur.hasProperty(RotatedPillarBlock.AXIS)) {
-                    charred = charred.setValue(RotatedPillarBlock.AXIS, cur.getValue(RotatedPillarBlock.AXIS));
-                }
-                level.setBlock(pos, charred, BULK_SET_FLAGS);
-                extinguishAdjacentFire(pos);
-            }
-        }
-
-        // Strip bark off surviving standing vertical trunks and felled stumps (every vanilla & modded stripped_* log)
-        for (BlockCoord c : action.logsToStrip()) {
-            BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
-                continue;
-            }
-            BlockState cur = level.getBlockState(pos);
-            if ("wood_log".equals(BlockMaterialMapper.classify(cur).id())) {
-                BlockState stripped = stripBarkIfAvailable(cur);
-                if (stripped != cur) {
-                    level.setBlock(pos, stripped, BULK_SET_FLAGS);
-                }
-                extinguishAdjacentFire(pos);
-            }
-        }
-
-        // Lay felled horizontal trunk logs pointing radially away from the detonation
-        if (sampledFelledStates != null) {
-            for (int i = 0; i < action.felledLogs().size(); i++) {
-                TreeBlastPlanner.FelledLogPlacement fell = action.felledLogs().get(i);
-                BlockPos target = new BlockPos(fell.targetPos().x(), fell.targetPos().y(), fell.targetPos().z());
-                if (!level.hasChunk(target.getX() >> 4, target.getZ() >> 4)
-                        || !canModify(target, BlastModificationKind.TREE_DAMAGE)) {
-                    continue;
-                }
-                BlockState cur = level.getBlockState(target);
-                if (!cur.getFluidState().isEmpty()) {
-                    continue;
-                }
-                String curId = BlockMaterialMapper.classify(cur).id();
-                boolean replaceable = cur.isAir()
-                        || cur.canBeReplaced()
-                        || cur.is(Blocks.FIRE)
-                        || cur.is(Blocks.SOUL_FIRE)
-                        || "tall_grass".equals(curId)
-                        || "leaves".equals(curId)
-                        || "snow".equals(curId)
-                        || "ash".equals(curId)
-                        || "fallout_ash".equals(curId);
-                if (!replaceable) {
-                    continue;
-                }
-                // Verify real solid ground underneath so a felled trunk never floats over a freshly carved crater
-                BlockPos belowPos = target.below();
-                BlockState below = level.getBlockState(belowPos);
-                if (below.isAir() || !below.getFluidState().isEmpty() || !below.isSolid()) {
-                    continue;
-                }
-                if (below.hasProperty(BlockStateProperties.SNOWY) && below.getValue(BlockStateProperties.SNOWY)) {
-                    level.setBlock(belowPos, below.setValue(BlockStateProperties.SNOWY, false), BULK_SET_FLAGS);
-                }
-                level.setBlock(target, sampledFelledStates.get(i), BULK_SET_FLAGS);
-                extinguishAdjacentFire(target);
-            }
-        }
-    }
-
-    /**
-     * Resolves any vanilla or modded log/wood/stem/hyphae/bamboo block to its {@code stripped_*}
-     * barkless variant via the block registry while preserving {@link RotatedPillarBlock#AXIS}.
-     */
-    private static BlockState stripBarkIfAvailable(BlockState state) {
-        Identifier key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        String path = key.getPath();
-        if (path.startsWith("stripped_")) {
-            return state;
-        }
-        Identifier strippedId = Identifier.fromNamespaceAndPath(key.getNamespace(), "stripped_" + path);
-        if (!BuiltInRegistries.BLOCK.containsKey(strippedId)) {
-            return state;
-        }
-        BlockState stripped = BuiltInRegistries.BLOCK.getValue(strippedId).defaultBlockState();
-        if (state.hasProperty(RotatedPillarBlock.AXIS) && stripped.hasProperty(RotatedPillarBlock.AXIS)) {
-            stripped = stripped.setValue(RotatedPillarBlock.AXIS, state.getValue(RotatedPillarBlock.AXIS));
-        }
-        return stripped;
-    }
-
-    private void extinguishAdjacentFire(BlockPos center) {
-        if (!level.hasChunk(center.getX() >> 4, center.getZ() >> 4)) {
-            return;
-        }
-        for (Direction dir : Direction.values()) {
-            BlockPos n = center.relative(dir);
-            if (!level.hasChunk(n.getX() >> 4, n.getZ() >> 4)) {
-                continue;
-            }
-            BlockState st = level.getBlockState(n);
-            if (st.is(Blocks.FIRE) || st.is(Blocks.SOUL_FIRE)) {
-                level.setBlock(n, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
-            }
-        }
-    }
-
-    private void tryPlaceFire(BlockCoord coord) {
-        BlockPos pos = new BlockPos(coord.x(), coord.y(), coord.z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                || !canModify(pos, BlastModificationKind.FIRE_IGNITE)) {
-            return;
-        }
-        if (!level.isEmptyBlock(pos)) {
-            return;
-        }
-        // BaseFireBlock.getState attaches cleanly to BOTH rooftops and vertical wooden village walls!
-        BlockState fire = BaseFireBlock.getState(level, pos);
-        if (fire.canSurvive(level, pos)) {
-            level.setBlock(pos, fire, Block.UPDATE_ALL);
-        }
-    }
-
-    private boolean canModify(BlockPos pos, BlastModificationKind kind) {
-        return OverpressureEvents.canModifyBlock(level, pos, spec, kind);
     }
 }
