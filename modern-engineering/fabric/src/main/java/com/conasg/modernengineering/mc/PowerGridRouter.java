@@ -33,9 +33,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PowerGridRouter {
 
     private static final long MAX_TRANSFER_PER_PAIR_PER_TICK = 512L;
+    private static final long CIRCUIT_CACHE_TTL_TICKS = 40L;
 
     private static final Map<ResourceKey<Level>, Map<BlockPos, Long>> LAST_EXTRACTED = new ConcurrentHashMap<>();
     private static final Map<ResourceKey<Level>, Map<BlockPos, Long>> LAST_INSERTED = new ConcurrentHashMap<>();
+    private static final Map<ResourceKey<Level>, CachedCircuits> CIRCUIT_CACHE = new ConcurrentHashMap<>();
+
+    private record CachedCircuits(List<List<BlockPos>> circuits, long expiresAtTick) {
+    }
 
     private record NodeStorage(BlockPos pos, EnergyStorage storage) {
     }
@@ -53,9 +58,14 @@ public final class PowerGridRouter {
         return map != null ? map.getOrDefault(pos, 0L) : 0L;
     }
 
+    public static void invalidate(ResourceKey<Level> dimension) {
+        CIRCUIT_CACHE.remove(dimension);
+    }
+
     public static void clearAll() {
         LAST_EXTRACTED.clear();
         LAST_INSERTED.clear();
+        CIRCUIT_CACHE.clear();
     }
 
     /**
@@ -99,19 +109,18 @@ public final class PowerGridRouter {
         Map<BlockPos, Long> insertedThisTick = new HashMap<>();
 
         if (!cables.isEmpty()) {
-            LevelTopologyContext topo = new LevelTopologyContext(level);
-            Set<UUID> visitedCables = new HashSet<>();
-
-            for (CableState cable : cables) {
-                if (!cable.isIntactLink() || !cable.type().carries(CableDomain.POWER)) {
-                    continue;
-                }
-                if (visitedCables.contains(cable.id())) {
-                    continue;
-                }
-                CircuitGraph.TraceResult circuit = CircuitGraph.traceFromCable(cable, CableDomain.POWER, cables, topo);
-                visitedCables.addAll(circuit.cableIds());
-                routeCircuit(level, circuit.anchorBlocks(), extractedThisTick, insertedThisTick);
+            ResourceKey<Level> dim = level.dimension();
+            long now = level.getGameTime();
+            CachedCircuits cached = CIRCUIT_CACHE.get(dim);
+            List<List<BlockPos>> circuits;
+            if (cached != null && now < cached.expiresAtTick()) {
+                circuits = cached.circuits();
+            } else {
+                circuits = compileCircuits(level, cables);
+                CIRCUIT_CACHE.put(dim, new CachedCircuits(circuits, now + CIRCUIT_CACHE_TTL_TICKS));
+            }
+            for (List<BlockPos> anchors : circuits) {
+                routeCircuit(level, anchors, extractedThisTick, insertedThisTick);
             }
         }
 
@@ -119,7 +128,32 @@ public final class PowerGridRouter {
         LAST_INSERTED.put(level.dimension(), insertedThisTick);
     }
 
-    private static void routeCircuit(ServerLevel level, Set<BlockCoord> anchorBlocks,
+    private static List<List<BlockPos>> compileCircuits(ServerLevel level, Collection<CableState> cables) {
+        LevelTopologyContext topo = new LevelTopologyContext(level);
+        Set<UUID> visitedCables = new HashSet<>();
+        List<List<BlockPos>> compiled = new ArrayList<>();
+
+        for (CableState cable : cables) {
+            if (!cable.isIntactLink() || !cable.type().carries(CableDomain.POWER)) {
+                continue;
+            }
+            if (visitedCables.contains(cable.id())) {
+                continue;
+            }
+            CircuitGraph.TraceResult circuit = CircuitGraph.traceFromCable(cable, CableDomain.POWER, cables, topo);
+            visitedCables.addAll(circuit.cableIds());
+            if (circuit.anchorBlocks().size() >= 2) {
+                List<BlockPos> anchors = new ArrayList<>(circuit.anchorBlocks().size());
+                for (BlockCoord c : circuit.anchorBlocks()) {
+                    anchors.add(new BlockPos(c.x(), c.y(), c.z()));
+                }
+                compiled.add(anchors);
+            }
+        }
+        return compiled;
+    }
+
+    private static void routeCircuit(ServerLevel level, List<BlockPos> anchorBlocks,
                                      Map<BlockPos, Long> extractedMap, Map<BlockPos, Long> insertedMap) {
         if (anchorBlocks.size() < 2) {
             return;
@@ -128,8 +162,7 @@ public final class PowerGridRouter {
         List<NodeStorage> batteries = new ArrayList<>();
         List<NodeStorage> consumers = new ArrayList<>();
 
-        for (BlockCoord c : anchorBlocks) {
-            BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
+        for (BlockPos pos : anchorBlocks) {
             if (!level.hasChunkAt(pos)) {
                 continue;
             }
@@ -138,7 +171,7 @@ public final class PowerGridRouter {
                 continue;
             }
             BlockEntity be = level.getBlockEntity(pos);
-            NodeStorage node = new NodeStorage(pos.immutable(), storage);
+            NodeStorage node = new NodeStorage(pos, storage);
             boolean isBattery = be instanceof BatteryBankBlockEntity;
             if (isBattery) {
                 batteries.add(node);

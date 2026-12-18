@@ -25,12 +25,8 @@ public final class LightFixtureBlockEntity extends BlockEntity implements PowerT
     private static final long BUFFER_CAPACITY = 6L;
     private static final long DRAW_PER_TICK = 1L;
 
-    private final SimpleEnergyStorage buffer = new SimpleEnergyStorage(BUFFER_CAPACITY, 8L, 0L) {
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
-        }
-    };
+    // 6 E smoothing capacitor is refilled in 1 tick on reload; no need to dirty chunks 20x/sec on 1 E/t trickle.
+    private final SimpleEnergyStorage buffer = new SimpleEnergyStorage(BUFFER_CAPACITY, 8L, 0L);
     private int empDisabledTicks;
 
     public LightFixtureBlockEntity(BlockPos pos, BlockState state) {

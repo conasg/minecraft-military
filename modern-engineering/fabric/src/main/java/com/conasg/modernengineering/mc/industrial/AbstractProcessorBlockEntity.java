@@ -3,6 +3,7 @@ package com.conasg.modernengineering.mc.industrial;
 import com.conasg.modernengineering.api.DeviceStatus;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.PowerTelemetry;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -46,14 +47,9 @@ import java.util.Locale;
 public abstract class AbstractProcessorBlockEntity extends BlockEntity
         implements WorldlyContainer, ExtendedMenuProvider<BlockPos>, NetworkDevice, PowerTelemetry {
 
-    protected final class MachineEnergy extends SimpleEnergyStorage {
+    protected final class MachineEnergy extends ThrottledEnergyStorage {
         MachineEnergy(long capacity, long maxInsert) {
-            super(capacity, maxInsert, 0L);
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
+            super(AbstractProcessorBlockEntity.this, capacity, maxInsert, 0L);
         }
 
         boolean consume(long delta) {
@@ -61,12 +57,8 @@ public abstract class AbstractProcessorBlockEntity extends BlockEntity
                 return false;
             }
             amount -= delta;
-            setChanged();
+            markEnergyChanged();
             return true;
-        }
-
-        void setStored(long v) {
-            this.amount = Math.max(0L, Math.min(capacity, v));
         }
     }
 

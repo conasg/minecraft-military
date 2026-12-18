@@ -3,6 +3,7 @@ package com.conasg.modernengineering.mc;
 import com.conasg.modernengineering.api.DeviceStatus;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.PowerTelemetry;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -27,14 +28,9 @@ public final class SolarPanelBlockEntity extends BlockEntity implements NetworkD
     public static final long MAX_EXTRACT = 256L;
     public static final long PEAK_GENERATION = 24L;
 
-    private final class SolarBuffer extends SimpleEnergyStorage {
+    private final class SolarBuffer extends ThrottledEnergyStorage {
         SolarBuffer() {
-            super(CAPACITY, 0L, MAX_EXTRACT);
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
+            super(SolarPanelBlockEntity.this, CAPACITY, 0L, MAX_EXTRACT);
         }
 
         void generate(long delta) {
@@ -44,12 +40,8 @@ public final class SolarPanelBlockEntity extends BlockEntity implements NetworkD
             long added = Math.min(delta, capacity - amount);
             if (added > 0L) {
                 amount += added;
-                setChanged();
+                markEnergyChanged();
             }
-        }
-
-        void setStored(long val) {
-            this.amount = Math.max(0L, Math.min(capacity, val));
         }
     }
 

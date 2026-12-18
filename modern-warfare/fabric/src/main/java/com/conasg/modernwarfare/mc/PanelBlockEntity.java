@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import com.conasg.modernengineering.api.display.WallDisplayMultiblock;
 import com.conasg.modernengineering.api.display.WallDisplayTile;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
@@ -58,14 +59,9 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
     public static final long POWER_MAX_INSERT = 256L;
     public static final long POWER_DRAW_PER_TICK = 4L;
 
-    private final class ScreenEnergy extends SimpleEnergyStorage {
+    private final class ScreenEnergy extends ThrottledEnergyStorage {
         ScreenEnergy() {
-            super(POWER_CAPACITY, POWER_MAX_INSERT, 0L);
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
+            super(PanelBlockEntity.this, POWER_CAPACITY, POWER_MAX_INSERT, 0L);
         }
 
         boolean consume(long delta) {
@@ -73,12 +69,8 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
                 return false;
             }
             amount -= delta;
-            setChanged();
+            markEnergyChanged();
             return true;
-        }
-
-        void setStored(long v) {
-            this.amount = Math.max(0L, Math.min(capacity, v));
         }
     }
 

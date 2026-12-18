@@ -5,6 +5,7 @@ import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.PowerTelemetry;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import com.conasg.modernengineering.core.BlockCoord;
 import com.conasg.modernengineering.core.CableDomain;
 import com.conasg.modernengineering.core.CircuitGraph;
@@ -40,14 +41,9 @@ public final class WirelessTransceiverBlockEntity extends BlockEntity implements
     public static final long CAPACITY = 12_000L;
     public static final long MAX_INSERT = 256L;
 
-    private final class RadioBuffer extends SimpleEnergyStorage {
+    private final class RadioBuffer extends ThrottledEnergyStorage {
         RadioBuffer() {
-            super(CAPACITY, MAX_INSERT, 0L);
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
+            super(WirelessTransceiverBlockEntity.this, CAPACITY, MAX_INSERT, 0L);
         }
 
         boolean consume(long cost) {
@@ -56,14 +52,10 @@ public final class WirelessTransceiverBlockEntity extends BlockEntity implements
             }
             if (amount >= cost) {
                 amount -= cost;
-                setChanged();
+                markEnergyChanged();
                 return true;
             }
             return false;
-        }
-
-        void setStored(long val) {
-            this.amount = Math.max(0L, Math.min(capacity, val));
         }
     }
 

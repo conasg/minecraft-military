@@ -87,7 +87,10 @@ public final class RadiationManager {
                     || blockEntity instanceof Container) {
                 return true;
             }
-            RadiationSavedData data = RadiationSavedData.get(serverLevel);
+            RadiationSavedData data = RadiationSavedData.getIfPresent(serverLevel);
+            if (data == null) {
+                return true;
+            }
             RadiationSavedData.Entry entry = data.getBlock(pos);
             if (entry == null || entry.rateUSvPerHour() < CONTAMINATED_DROP_THRESHOLD_USV_H) {
                 return true;
@@ -109,7 +112,10 @@ public final class RadiationManager {
         // Creative breaks, low-level remnants, and container breaks still clean the block position immediately.
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerLevel serverLevel) {
-                RadiationSavedData.get(serverLevel).clearBlock(pos);
+                RadiationSavedData data = RadiationSavedData.getIfPresent(serverLevel);
+                if (data != null) {
+                    data.clearBlock(pos);
+                }
             }
         });
     }
@@ -389,7 +395,8 @@ public final class RadiationManager {
 
     public static float getBlockEmissionUSvH(ServerLevel level, BlockPos pos) {
         float total = 0.0f;
-        RadiationSavedData.Entry dyn = RadiationSavedData.get(level).getBlock(pos);
+        RadiationSavedData data = RadiationSavedData.getIfPresent(level);
+        RadiationSavedData.Entry dyn = data != null ? data.getBlock(pos) : null;
         if (dyn != null) {
             total += dyn.rateUSvPerHour();
         }
@@ -468,7 +475,10 @@ public final class RadiationManager {
 
         for (ServerLevel level : server.getAllLevels()) {
             if (doDecay) {
-                RadiationSavedData.get(level).tickDecay(level, DECAY_INTERVAL_TICKS / 20.0f);
+                RadiationSavedData data = RadiationSavedData.getIfPresent(level);
+                if (data != null && data.size() > 0) {
+                    data.tickDecay(level, DECAY_INTERVAL_TICKS / 20.0f);
+                }
             }
             if (doExposure) {
                 for (ServerPlayer player : level.players()) {
@@ -492,7 +502,7 @@ public final class RadiationManager {
             int exposedBlockCount) {}
 
     public static ExposureSample samplePlayerExposure(ServerLevel level, ServerPlayer player, boolean includeProspecting) {
-        RadiationSavedData data = RadiationSavedData.get(level);
+        RadiationSavedData data = RadiationSavedData.getIfPresent(level);
         double px = player.getX();
         double py = player.getY() + player.getBbHeight() * 0.55;
         double pz = player.getZ();
@@ -505,7 +515,7 @@ public final class RadiationManager {
         int exposedCount = 0;
 
         // 1. Dynamic irradiated world blocks (strict LOS shielding — any solid block in the way blocks it!)
-        if (data.size() > 0) {
+        if (data != null && data.size() > 0) {
             int maxRSq = EXPOSURE_RADIUS * EXPOSURE_RADIUS;
             BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
             for (RadiationSavedData.Entry e : data.entries().values()) {
@@ -701,7 +711,7 @@ public final class RadiationManager {
 
     private static void syncDebugOutlines(ServerPlayer player) {
         ServerLevel level = (ServerLevel) player.level();
-        RadiationSavedData data = RadiationSavedData.get(level);
+        RadiationSavedData data = RadiationSavedData.getIfPresent(level);
         List<Long> near = new ArrayList<>();
         double px = player.getX();
         double py = player.getY();
@@ -709,15 +719,17 @@ public final class RadiationManager {
         double maxSq = DEBUG_SYNC_RADIUS * DEBUG_SYNC_RADIUS;
         BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
 
-        for (Long posLong : data.entries().keySet()) {
-            bp.set(posLong);
-            double dx = bp.getX() - px;
-            double dy = bp.getY() - py;
-            double dz = bp.getZ() - pz;
-            if (dx * dx + dy * dy + dz * dz <= maxSq) {
-                near.add(posLong);
-                if (near.size() >= 1500) {
-                    break;
+        if (data != null && data.size() > 0) {
+            for (Long posLong : data.entries().keySet()) {
+                bp.set(posLong);
+                double dx = bp.getX() - px;
+                double dy = bp.getY() - py;
+                double dz = bp.getZ() - pz;
+                if (dx * dx + dy * dy + dz * dz <= maxSq) {
+                    near.add(posLong);
+                    if (near.size() >= 1500) {
+                        break;
+                    }
                 }
             }
         }

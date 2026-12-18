@@ -3,6 +3,7 @@ package com.conasg.modernengineering.mc;
 import com.conasg.modernengineering.api.DeviceStatus;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.PowerTelemetry;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -25,18 +26,9 @@ public final class BatteryBankBlockEntity extends BlockEntity implements Network
     public static final long CAPACITY = 100_000L;
     public static final long MAX_IO = 256L;
 
-    private final class BatteryBuffer extends SimpleEnergyStorage {
+    private final class BatteryBuffer extends ThrottledEnergyStorage {
         BatteryBuffer() {
-            super(CAPACITY, MAX_IO, MAX_IO);
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
-        }
-
-        void setStored(long val) {
-            this.amount = Math.max(0L, Math.min(capacity, val));
+            super(BatteryBankBlockEntity.this, CAPACITY, MAX_IO, MAX_IO);
         }
     }
 

@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -72,6 +73,12 @@ public final class RadiationSavedData extends SavedData {
 
     public static RadiationSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(TYPE);
+    }
+
+    /** Returns existing radiation data without allocating/creating an empty SavedData file on clean dimensions. */
+    @Nullable
+    public static RadiationSavedData getIfPresent(ServerLevel level) {
+        return level.getDataStorage().get(TYPE);
     }
 
     public void setBlock(BlockPos pos, float rateUSvPerHour, float halfLifeSeconds) {

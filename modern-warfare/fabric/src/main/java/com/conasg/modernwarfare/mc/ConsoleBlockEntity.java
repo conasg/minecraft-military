@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import com.conasg.modernwarfare.mc.firecontrol.ConsoleShot;
 import com.conasg.modernwarfare.mc.firecontrol.ConsoleShotTracker;
 import com.conasg.modernwarfare.mc.wiring.CableNetwork;
@@ -50,25 +51,16 @@ public class ConsoleBlockEntity extends WireTerminalBlockEntity {
     public static final long POWER_CAPACITY = 2_000L;
     public static final long POWER_DRAW_PER_TICK = 4L;
 
-    private final class ConsoleEnergy extends SimpleEnergyStorage {
+    private final class ConsoleEnergy extends ThrottledEnergyStorage {
         ConsoleEnergy() {
-            super(POWER_CAPACITY, 256L, 0L);
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
+            super(ConsoleBlockEntity.this, POWER_CAPACITY, 256L, 0L);
         }
 
         boolean consume(long delta) {
             if (amount < delta) return false;
             amount -= delta;
-            setChanged();
+            markEnergyChanged();
             return true;
-        }
-
-        void setStored(long v) {
-            this.amount = Math.max(0L, Math.min(capacity, v));
         }
     }
 

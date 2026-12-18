@@ -4,6 +4,7 @@ import com.conasg.modernengineering.api.DeviceStatus;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.PowerTelemetry;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.core.BlockPos;
@@ -51,11 +52,11 @@ public final class CoalGeneratorBlockEntity extends BlockEntity
     public static final long PUSH_RATE = 256L;
     private static final int RELINK_INTERVAL = 20;
 
-    private final class GeneratorBuffer extends SimpleEnergyStorage {
+    private final class GeneratorBuffer extends ThrottledEnergyStorage {
         private long extractedAccumulated;
 
         GeneratorBuffer() {
-            super(CAPACITY, 0L, PUSH_RATE);
+            super(CoalGeneratorBlockEntity.this, CAPACITY, 0L, PUSH_RATE);
         }
 
         @Override
@@ -81,21 +82,12 @@ public final class CoalGeneratorBlockEntity extends BlockEntity
             return val;
         }
 
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
-        }
-
         void fill(long delta) {
             long filled = Math.min(delta, capacity - amount);
             if (filled > 0L) {
                 amount += filled;
-                setChanged();
+                markEnergyChanged();
             }
-        }
-
-        void setStored(long value) {
-            this.amount = Math.max(0L, Math.min(capacity, value));
         }
     }
 

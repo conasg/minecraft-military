@@ -6,6 +6,7 @@ import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.NetworkDeviceSnapshot;
 import com.conasg.modernengineering.api.PowerTelemetry;
+import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import com.conasg.modernengineering.api.display.WallDisplayMultiblock;
 import com.conasg.modernengineering.api.display.WallDisplayTile;
 import com.conasg.modernengineering.core.BlockCoord;
@@ -54,14 +55,9 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
     public static final long POWER_DRAW_PER_TICK = 4L;
     private static final int SCAN_INTERVAL_TICKS = 20;
 
-    private final class MonitorEnergy extends SimpleEnergyStorage {
+    private final class MonitorEnergy extends ThrottledEnergyStorage {
         MonitorEnergy() {
-            super(POWER_CAPACITY, POWER_MAX_INSERT, 0L);
-        }
-
-        @Override
-        protected void onFinalCommit() {
-            setChanged();
+            super(EngineeringMonitorBlockEntity.this, POWER_CAPACITY, POWER_MAX_INSERT, 0L);
         }
 
         boolean consume(long delta) {
@@ -69,12 +65,8 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
                 return false;
             }
             amount -= delta;
-            setChanged();
+            markEnergyChanged();
             return true;
-        }
-
-        void setStored(long v) {
-            this.amount = Math.max(0L, Math.min(capacity, v));
         }
     }
 

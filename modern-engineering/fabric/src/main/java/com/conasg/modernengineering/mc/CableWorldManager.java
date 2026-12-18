@@ -253,20 +253,31 @@ public final class CableWorldManager extends SavedData {
             return;
         }
         long packed = pos.asLong();
+        boolean topologyChanged = false;
         if (!manager.watchIndex.isEmpty() && manager.watchIndex.containsKey(packed)) {
             manager.dirtyBlocks.add(packed);
+            topologyChanged = true;
         }
-        // If a Conduit Gland (or its immediate axial neighbor) changed, refresh its chain LEDs
-        if (level.getBlockState(pos).getBlock() instanceof ConduitGlandBlock) {
+        // If a Conduit Gland, Breaker Panel, or Light Switch changed, refresh LEDs and invalidate power cache
+        var block = level.getBlockState(pos).getBlock();
+        if (block instanceof ConduitGlandBlock) {
             manager.dirtyGlands.add(packed);
+            topologyChanged = true;
         } else {
+            if (block instanceof BreakerPanelBlock || block instanceof LightSwitchBlock) {
+                topologyChanged = true;
+            }
             BlockPos.MutableBlockPos adj = new BlockPos.MutableBlockPos();
             for (Direction dir : Direction.values()) {
                 adj.setWithOffset(pos, dir);
                 if (level.hasChunkAt(adj) && level.getBlockState(adj).getBlock() instanceof ConduitGlandBlock) {
                     manager.dirtyGlands.add(adj.asLong());
+                    topologyChanged = true;
                 }
             }
+        }
+        if (topologyChanged) {
+            PowerGridRouter.invalidate(level.dimension());
         }
     }
 
@@ -481,6 +492,7 @@ public final class CableWorldManager extends SavedData {
         cables.put(created.id(), created);
         rebuildWatchEntry(created);
         markEndpointGlandsDirty(created);
+        PowerGridRouter.invalidate(level.dimension());
         broadcastUpsert(level, created);
         setDirty();
         return created;
@@ -523,6 +535,7 @@ public final class CableWorldManager extends SavedData {
         cables.put(state.id(), state);
         rebuildWatchEntry(state);
         markEndpointGlandsDirty(state);
+        PowerGridRouter.invalidate(level.dimension());
         setDirty();
         broadcastUpsert(level, state);
         return state;
@@ -833,6 +846,7 @@ public final class CableWorldManager extends SavedData {
         CableState removed = cables.remove(cableId);
         if (removed != null) {
             markEndpointGlandsDirty(removed);
+            PowerGridRouter.invalidate(level.dimension());
         }
         activeCables.remove(cableId);
         looseDespawnTimers.remove(cableId);
