@@ -90,6 +90,7 @@ public final class ModernWarfareNetwork {
         PayloadTypeRegistry.serverboundPlay().register(
                 com.conasg.modernwarfare.mc.comms.RadioControlPayload.TYPE,
                 com.conasg.modernwarfare.mc.comms.RadioControlPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ThermalTogglePayload.TYPE, ThermalTogglePayload.CODEC);
 
         // Serverbound handlers
         ServerPlayNetworking.registerGlobalReceiver(ConsoleActionPayload.TYPE, (payload, ctx) -> {
@@ -120,6 +121,37 @@ public final class ModernWarfareNetwork {
                         drone.dropPayload();
                     }
                 }
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(ThermalTogglePayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            DroneEntity fpvDrone = FpvSessions.sessionDrone(player);
+            if (fpvDrone != null) {
+                if (!fpvDrone.hasThermalOptics()) {
+                    player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
+                            "message.modern_warfare.thermal.fpv_missing_module"));
+                    return;
+                }
+                boolean next = !fpvDrone.isThermalEnabled();
+                fpvDrone.setThermalEnabled(next);
+                player.level().playSound(null, player.blockPosition(),
+                        net.minecraft.sounds.SoundEvents.LEVER_CLICK,
+                        net.minecraft.sounds.SoundSource.PLAYERS,
+                        0.35f, next ? 1.55f : 1.15f);
+                return;
+            }
+            net.minecraft.world.item.ItemStack head =
+                    player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+            if (com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.isThermalHelmet(head)) {
+                boolean down = com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.toggleFlippedDown(head);
+                player.level().playSound(null, player.blockPosition(),
+                        net.minecraft.sounds.SoundEvents.LEVER_CLICK,
+                        net.minecraft.sounds.SoundSource.PLAYERS,
+                        0.45f, down ? 1.40f : 1.75f);
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
+                        down ? "message.modern_warfare.thermal.goggles_down"
+                                : "message.modern_warfare.thermal.goggles_up"));
             }
         });
 

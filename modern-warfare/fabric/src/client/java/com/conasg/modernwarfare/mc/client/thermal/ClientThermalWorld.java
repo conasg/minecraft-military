@@ -1,0 +1,719 @@
+package com.conasg.modernwarfare.mc.client.thermal;
+
+import com.conasg.modernengineering.mc.CoalGeneratorBlock;
+import com.conasg.modernengineering.mc.LightFixtureBlock;
+import com.conasg.modernengineering.mc.industrial.IndustrialMachineBlock;
+import com.conasg.modernwarfare.core.thermal.ThermalPalette;
+import com.conasg.modernwarfare.core.thermal.ThermalSignatureModel;
+import com.conasg.modernwarfare.mc.BallisticMissileEntity;
+import com.conasg.modernwarfare.mc.CiwsBlock;
+import com.conasg.modernwarfare.mc.CruiseMissileEntity;
+import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.JammerBlock;
+import com.conasg.modernwarfare.mc.LaserTurretBlock;
+import com.conasg.modernwarfare.mc.OwaDroneEntity;
+import com.conasg.modernwarfare.mc.RadarBlock;
+import com.conasg.overpressure.mc.client.ClientBlastManager;
+import com.conasg.overpressure.mc.radiation.OverpressureItems;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ambient.AmbientCreature;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.golem.SnowGolem;
+import net.minecraft.world.entity.animal.squid.Squid;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.monster.Guardian;
+import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Strider;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
+import net.minecraft.world.entity.monster.cubemob.Slime;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
+import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.StainedGlassBlock;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
+import net.minecraft.world.level.block.TransparentBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Client-side physical thermal scene scanner that feeds {@link ThermalPostEffect}:
+ * <ul>
+ *   <li>Maintains a camera-centered {@code 64 x 32 x 64} 1-block-exact 3D voxel thermal atlas
+ *       (packed into a {@code 64 x 2048} RGBA8 {@link DynamicTexture}) classifying lava, fire,
+ *       campfires, lit furnaces, torches, running industrial engines/generators/radars, cold water
+ *       &amp; ice, foliage, and LWIR-opaque glass.</li>
+ *   <li>Collects up to {@link #MAX_EMITTERS} live interpolated world-space thermal volumes every
+ *       frame (players, warm-blooded animals, undead, creepers, fiery mobs, FPV drones, OWA engines,
+ *       missile rocket exhaust plumes, and active Overpressure explosion fireballs).</li>
+ *   <li>Computes per-frame environmental AGC, daytime solar heating/washout, and center-reticle
+ *       spot pyrometer temperature for {@code ThermalHud}.</li>
+ * </ul>
+ */
+public final class ClientThermalWorld {
+
+    public static final int GRID_X = 64;
+    public static final int GRID_Y = 32;
+    public static final int GRID_Z = 64;
+    public static final int MAX_EMITTERS = 48;
+
+    private static final double ENTITY_SCAN_RADIUS = 152.0;
+    private static final double SPOT_RAY_MAX = 96.0;
+
+    /**
+     * One world-space dynamic thermal volume packed into 3 {@code vec4}s for {@code thermal.fsh}:
+     * {@code (relX, relY, relZ, tempC)}, {@code (p1x, p1y, p1z, shapeCode)},
+     * {@code (p2x, p2y, p2z, extra)}.
+     */
+    public record ThermalEmitter(
+            float relX, float relY, float relZ, float tempC,
+            float p1x, float p1y, float p1z, float shapeAndGlow,
+            float p2x, float p2y, float p2z, float extra,
+            float priority) {
+    }
+
+    @Nullable
+    private static DynamicTexture voxelTex;
+    private static int originX = Integer.MIN_VALUE;
+    private static int originY = Integer.MIN_VALUE;
+    private static int originZ = Integer.MIN_VALUE;
+    private static int sweepSlice = 0;
+    private static long lastFullRebuildMs = 0L;
+
+    private static final List<ThermalEmitter> EMITTERS = new ArrayList<>(MAX_EMITTERS + 8);
+    private static ThermalSignatureModel.SensorFrameParams lastFrameParams =
+            new ThermalSignatureModel.SensorFrameParams(15f, -15f, 5f, 45f, 0f, 0f, 0.1f);
+    private static float lastSunDirX = 0f;
+    private static float lastSunDirY = -1f;
+    private static float lastSunDirZ = 0f;
+    private static float lastSpotTempC = 15.0f;
+
+    private ClientThermalWorld() {
+    }
+
+    public static void clear() {
+        EMITTERS.clear();
+        originX = Integer.MIN_VALUE;
+        originY = Integer.MIN_VALUE;
+        originZ = Integer.MIN_VALUE;
+        sweepSlice = 0;
+    }
+
+    public static ThermalSignatureModel.SensorFrameParams frameParams() {
+        return lastFrameParams;
+    }
+
+    public static float sunDirX() {
+        return lastSunDirX;
+    }
+
+    public static float sunDirY() {
+        return lastSunDirY;
+    }
+
+    public static float sunDirZ() {
+        return lastSunDirZ;
+    }
+
+    public static int gridOriginX() {
+        return originX;
+    }
+
+    public static int gridOriginY() {
+        return originY;
+    }
+
+    public static int gridOriginZ() {
+        return originZ;
+    }
+
+    public static float spotTempC() {
+        return lastSpotTempC;
+    }
+
+    public static List<ThermalEmitter> emitters() {
+        return EMITTERS;
+    }
+
+    @Nullable
+    public static DynamicTexture voxelTexture() {
+        return voxelTex;
+    }
+
+    /**
+     * Updates the local 3D voxel thermal volume, collects live dynamic entity/motor/explosion
+     * emitters, computes daytime solar bloom &amp; AGC parameters, and evaluates reticle spot temp.
+     * Invoked only when thermal vision is actually active (zero overhead when off).
+     */
+    public static void updateFrame(Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick) {
+        updateSunVector(level, camPos);
+
+        // 1. Collect live dynamic entities, rocket exhaust plumes, and Overpressure fireballs
+        EMITTERS.clear();
+        float hottestSceneC = 20.0f;
+
+        ThermalSignatureModel.EnvironmentKind env = environmentOf(level);
+        BlockPos camBlock = BlockPos.containing(camPos.x, camPos.y, camPos.z);
+        float biomeTemp = level.getBiome(camBlock).value().getBaseTemperature();
+        float rain = level.getRainLevel(partialTick);
+        float skyExposure = level.getBrightness(LightLayer.SKY, camBlock) / 15.0f;
+
+        // Preliminary ambient estimate for entity classification
+        ThermalSignatureModel.SensorFrameParams prelim = ThermalSignatureModel.computeSensorFrame(
+                env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, 40.0f);
+        float ambientC = prelim.ambientTempC();
+
+        hottestSceneC = Math.max(hottestSceneC, collectBlastEmitters(camPos, partialTick));
+        hottestSceneC = Math.max(hottestSceneC, collectEntityEmitters(mc, level, camPos, partialTick, ambientC));
+
+        if (EMITTERS.size() > MAX_EMITTERS) {
+            EMITTERS.sort(Comparator.comparingDouble((ThermalEmitter e) -> -e.priority()));
+            EMITTERS.subList(MAX_EMITTERS, EMITTERS.size()).clear();
+        }
+
+        // 2. Compute final AGC & daytime solar bloom parameters with live hottest scene emitter
+        lastFrameParams = ThermalSignatureModel.computeSensorFrame(
+                env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, hottestSceneC);
+
+        // 3. Update camera-centered 64x32x64 3D voxel thermal atlas (incremental after initial fill)
+        updateVoxelAtlas(level, camBlock, lastFrameParams.ambientTempC());
+
+        // 4. Update center-reticle spot temperature readout for HUD
+        updateSpotPyrometer(mc, level, camPos, lastFrameParams);
+    }
+
+    private static void updateSunVector(ClientLevel level, Vec3 camPos) {
+        try {
+            float sunAngleRad = level.environmentAttributes()
+                    .getValue(EnvironmentAttributes.SUN_ANGLE, camPos) * ((float) Math.PI / 180.0f);
+            lastSunDirX = -Mth.sin(sunAngleRad);
+            lastSunDirY = Mth.cos(sunAngleRad);
+            lastSunDirZ = 0.22f;
+            float inv = 1.0f / (float) Math.sqrt(
+                    lastSunDirX * lastSunDirX + lastSunDirY * lastSunDirY + lastSunDirZ * lastSunDirZ);
+            lastSunDirX *= inv;
+            lastSunDirY *= inv;
+            lastSunDirZ *= inv;
+        } catch (Exception ignored) {
+            lastSunDirX = 0.2f;
+            lastSunDirY = 0.8f;
+            lastSunDirZ = 0.2f;
+        }
+    }
+
+    private static ThermalSignatureModel.EnvironmentKind environmentOf(ClientLevel level) {
+        if (level.dimension() == Level.NETHER) {
+            return ThermalSignatureModel.EnvironmentKind.NETHER;
+        }
+        if (level.dimension() == Level.END) {
+            return ThermalSignatureModel.EnvironmentKind.END;
+        }
+        return ThermalSignatureModel.EnvironmentKind.OVERWORLD;
+    }
+
+    private static float collectBlastEmitters(Vec3 camPos, float partialTick) {
+        float hottest = 0.0f;
+        List<ClientBlastManager.ActiveBlastThermal> blasts = ClientBlastManager.activeThermalSources(partialTick);
+        for (ClientBlastManager.ActiveBlastThermal b : blasts) {
+            double rx = b.x() - camPos.x;
+            double ry = b.y() - camPos.y;
+            double rz = b.z() - camPos.z;
+            double distSq = rx * rx + ry * ry + rz * rz;
+            if (distSq > 420.0 * 420.0) {
+                continue;
+            }
+            float tempC = ThermalSignatureModel.blastTemperatureC(
+                    b.energyMJ(), b.ageSec(), b.durationSec(), b.nuclear());
+            if (tempC < 60.0f) {
+                continue;
+            }
+            float r = (float) Math.max(2.0, b.fireballRadius());
+            hottest = Math.max(hottest, tempC);
+            EMITTERS.add(new ThermalEmitter(
+                    (float) rx, (float) ry, (float) rz, tempC,
+                    r, r * (b.nuclear() ? 1.15f : 0.95f), r,
+                    ThermalSignatureModel.SHAPE_SPHERE + 0.95f,
+                    0f, 0f, 0f, r,
+                    5000.0f + tempC
+            ));
+        }
+        return hottest;
+    }
+
+    private static float collectEntityEmitters(
+            Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick, float ambientC) {
+        float hottest = 0.0f;
+        Entity camEntity = mc.getCameraEntity();
+        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+        AABB box = new AABB(
+                camPos.x - ENTITY_SCAN_RADIUS, camPos.y - 96.0, camPos.z - ENTITY_SCAN_RADIUS,
+                camPos.x + ENTITY_SCAN_RADIUS, camPos.y + 128.0, camPos.z + ENTITY_SCAN_RADIUS
+        );
+
+        for (Entity entity : level.getEntities((Entity) null, box, Entity::isAlive)) {
+            if (firstPerson && entity == camEntity) {
+                continue;
+            }
+            double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
+            double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
+            double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
+            double distSq = (ex - camPos.x) * (ex - camPos.x)
+                    + (ey - camPos.y) * (ey - camPos.y)
+                    + (ez - camPos.z) * (ez - camPos.z);
+            if (distSq > ENTITY_SCAN_RADIUS * ENTITY_SCAN_RADIUS) {
+                continue;
+            }
+            float dist = (float) Math.sqrt(distSq);
+
+            // 1. Missiles & OWA drones: hot airframe + blazing volumetric exhaust plume!
+            if (entity instanceof CruiseMissileEntity missile) {
+                boolean isOwa = missile instanceof OwaDroneEntity;
+                boolean isBallistic = missile instanceof BallisticMissileEntity;
+                Vec3 vel = missile.getDeltaMovement();
+                double speed = vel.length();
+                float act = (float) Mth.clamp(speed * 2.5, 0.25, 1.0);
+                var cls = isOwa
+                        ? ThermalSignatureModel.EntityThermalClass.OWA_DRONE
+                        : ThermalSignatureModel.EntityThermalClass.ROCKET_MISSILE;
+                float bodyTemp = isOwa ? 160.0f : (isBallistic ? 520.0f : 240.0f);
+                float exhaustTemp = ThermalSignatureModel.entityTemperatureC(cls, ambientC, false, act, 0.0f);
+                hottest = Math.max(hottest, exhaustTemp);
+
+                float hw = Math.max(0.45f, entity.getBbWidth() * 0.6f);
+                float hh = Math.max(0.35f, entity.getBbHeight() * 0.6f);
+                EMITTERS.add(new ThermalEmitter(
+                        (float) (ex - camPos.x), (float) (ey + hh - camPos.y), (float) (ez - camPos.z),
+                        bodyTemp,
+                        hw, hh, hw,
+                        ThermalSignatureModel.SHAPE_CAPSULE + 0.45f,
+                        0.15f, 0.0f, 0.0f, 0.0f,
+                        2500.0f - dist
+                ));
+
+                // Trailing rocket / jet / piston exhaust plume along -velocity
+                if (speed > 0.04) {
+                    Vec3 trailDir = vel.normalize().scale(-1.0);
+                    float plumeLen = isBallistic ? 18.0f : (isOwa ? 4.5f : 11.0f);
+                    float nozzleR = isBallistic ? 1.15f : (isOwa ? 0.35f : 0.72f);
+                    EMITTERS.add(new ThermalEmitter(
+                            (float) (ex - camPos.x), (float) (ey + hh * 0.5 - camPos.y), (float) (ez - camPos.z),
+                            exhaustTemp,
+                            (float) trailDir.x, (float) trailDir.y, (float) trailDir.z,
+                            ThermalSignatureModel.SHAPE_EXHAUST_PLUME + 0.85f,
+                            nozzleR, plumeLen, 0.0f, plumeLen,
+                            3200.0f - dist
+                    ));
+                }
+                continue;
+            }
+
+            // 2. FPV Quadcopter drones: warm brushless motors + LiPo battery (blazing if burning!)
+            if (entity instanceof DroneEntity drone) {
+                float spool = drone.spool();
+                boolean burning = drone.isBurning() || drone.isOnFire();
+                float tempC = ThermalSignatureModel.entityTemperatureC(
+                        ThermalSignatureModel.EntityThermalClass.FPV_DRONE, ambientC, burning, spool, 0.0f);
+                hottest = Math.max(hottest, tempC);
+                EMITTERS.add(new ThermalEmitter(
+                        (float) (ex - camPos.x), (float) (ey + 0.16 - camPos.y), (float) (ez - camPos.z),
+                        tempC,
+                        0.38f, 0.22f, 0.38f,
+                        ThermalSignatureModel.SHAPE_CAPSULE + (burning ? 0.8f : 0.2f),
+                        0.12f, 0.0f, 0.0f, 0.0f,
+                        1600.0f - dist
+                ));
+                continue;
+            }
+
+            // 3. Fireballs / flaming projectiles
+            if (entity instanceof Fireball || (entity.isOnFire() && !(entity instanceof LivingEntity))) {
+                float tempC = 820.0f;
+                hottest = Math.max(hottest, tempC);
+                EMITTERS.add(new ThermalEmitter(
+                        (float) (ex - camPos.x), (float) (ey + 0.25 - camPos.y), (float) (ez - camPos.z),
+                        tempC,
+                        0.55f, 0.55f, 0.55f,
+                        ThermalSignatureModel.SHAPE_SPHERE + 0.75f,
+                        0f, 0f, 0f, 0.55f,
+                        1900.0f - dist
+                ));
+                continue;
+            }
+
+            // 4. Living entities: players, warm-blooded animals, creepers, undead, fiery mobs
+            if (entity instanceof LivingEntity living) {
+                ThermalSignatureModel.EntityThermalClass cls = classifyLiving(living);
+                float act = livingActivity(living, partialTick);
+                float ins = livingInsulation(living);
+                float tempC = ThermalSignatureModel.entityTemperatureC(
+                        cls, ambientC, living.isOnFire(), act, ins);
+                hottest = Math.max(hottest, tempC);
+
+                float halfW = Math.max(0.28f, living.getBbWidth() * 0.56f);
+                // Inset bottom by +0.06 blocks so ground directly under boots doesn't bleed warm
+                float fullH = Math.max(0.35f, living.getBbHeight() - 0.06f);
+                float halfH = fullH * 0.5f;
+                float centerY = (float) (ey + 0.06 + halfH - camPos.y);
+                float glow = tempC > 200.0f ? 0.65f : 0.08f;
+                // Players & warm-blooded mobs get top priority so they're never bumped by distant fish
+                float priority = (cls == ThermalSignatureModel.EntityThermalClass.PLAYER ? 2200.0f
+                        : cls == ThermalSignatureModel.EntityThermalClass.FIERY_ENTITY ? 2000.0f
+                        : cls == ThermalSignatureModel.EntityThermalClass.WARM_BLOODED ? 1200.0f
+                        : cls == ThermalSignatureModel.EntityThermalClass.CREEPER ? 1100.0f
+                        : 400.0f) - dist;
+
+                EMITTERS.add(new ThermalEmitter(
+                        (float) (ex - camPos.x), centerY, (float) (ez - camPos.z),
+                        tempC,
+                        halfW, halfH, halfW,
+                        ThermalSignatureModel.SHAPE_CAPSULE + glow,
+                        cls == ThermalSignatureModel.EntityThermalClass.PLAYER ? 1.0f : 0.0f,
+                        0f, 0f, 0f,
+                        priority
+                ));
+            }
+        }
+        return hottest;
+    }
+
+    private static ThermalSignatureModel.EntityThermalClass classifyLiving(LivingEntity e) {
+        if (e instanceof Player) {
+            return ThermalSignatureModel.EntityThermalClass.PLAYER;
+        }
+        if (e instanceof Blaze || e instanceof MagmaCube || e instanceof Strider
+                || e instanceof Ghast || e instanceof WitherBoss || e instanceof EnderDragon) {
+            return ThermalSignatureModel.EntityThermalClass.FIERY_ENTITY;
+        }
+        if (e instanceof Creeper) {
+            return ThermalSignatureModel.EntityThermalClass.CREEPER;
+        }
+        if (e instanceof Zombie || e instanceof AbstractSkeleton || e instanceof Phantom) {
+            return ThermalSignatureModel.EntityThermalClass.UNDEAD;
+        }
+        if (e instanceof Slime || e instanceof IronGolem || e instanceof SnowGolem
+                || e instanceof Guardian || e instanceof Squid || e instanceof AbstractFish
+                || e instanceof Spider || e instanceof AmbientCreature) {
+            return ThermalSignatureModel.EntityThermalClass.COLD_BLOODED;
+        }
+        return ThermalSignatureModel.EntityThermalClass.WARM_BLOODED;
+    }
+
+    private static float livingActivity(LivingEntity e, float partialTick) {
+        if (e instanceof Creeper creeper) {
+            return Mth.clamp(creeper.getSwelling(partialTick), 0.0f, 1.0f);
+        }
+        if (e.isSprinting()) {
+            return 1.0f;
+        }
+        double horiz = e.getDeltaMovement().horizontalDistance();
+        return (float) Mth.clamp(horiz * 4.0, 0.0, 0.8);
+    }
+
+    private static float livingInsulation(LivingEntity e) {
+        if (!(e instanceof Player)) {
+            return 0.0f;
+        }
+        int covered = 0;
+        for (EquipmentSlot slot : new EquipmentSlot[] {
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack s = e.getItemBySlot(slot);
+            if (!s.isEmpty()) {
+                covered++;
+            }
+        }
+        return covered * 0.25f;
+    }
+
+    private static void updateVoxelAtlas(ClientLevel level, BlockPos camBlock, float ambientC) {
+        DynamicTexture tex = voxelTex;
+        if (tex == null) {
+            tex = new DynamicTexture(() -> "ModernWarfare Thermal Voxel Atlas", GRID_X, GRID_Y * GRID_Z, false);
+            voxelTex = tex;
+        }
+        NativeImage img = tex.getPixels();
+        if (img == null) {
+            return;
+        }
+
+        int targetOriginX = ((camBlock.getX() >> 2) << 2) - (GRID_X >> 1);
+        int targetOriginY = ((camBlock.getY() >> 2) << 2) - (GRID_Y >> 1);
+        int targetOriginZ = ((camBlock.getZ() >> 2) << 2) - (GRID_Z >> 1);
+
+        boolean moved = targetOriginX != originX || targetOriginY != originY || targetOriginZ != originZ;
+        long nowMs = System.currentTimeMillis();
+        boolean fullImmediate = originX == Integer.MIN_VALUE || (moved && Math.abs(targetOriginX - originX)
+                + Math.abs(targetOriginY - originY) + Math.abs(targetOriginZ - originZ) >= 16);
+
+        if (moved) {
+            originX = targetOriginX;
+            originY = targetOriginY;
+            originZ = targetOriginZ;
+            sweepSlice = 0;
+        }
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        if (fullImmediate) {
+            for (int y = 0; y < GRID_Y; y++) {
+                fillSlice(level, img, pos, y, ambientC);
+            }
+            sweepSlice = 0;
+            lastFullRebuildMs = nowMs;
+            tex.upload();
+            return;
+        }
+
+        // Incremental refresh: 8 Y-slices per frame -> complete 32-layer refresh every 4 frames (~66ms)
+        // when moving, or 4 slices per frame while stationary to catch newly lit fires/lava/furnaces!
+        int slicesThisFrame = moved ? 8 : (nowMs - lastFullRebuildMs > 120L ? 4 : 2);
+        for (int i = 0; i < slicesThisFrame; i++) {
+            fillSlice(level, img, pos, sweepSlice, ambientC);
+            sweepSlice = (sweepSlice + 1) % GRID_Y;
+        }
+        if (sweepSlice == 0) {
+            lastFullRebuildMs = nowMs;
+        }
+        tex.upload();
+    }
+
+    private static void fillSlice(
+            ClientLevel level, NativeImage img, BlockPos.MutableBlockPos pos, int ly, float ambientC) {
+        int wy = originY + ly;
+        int minY = level.getMinY();
+        int maxY = level.getMaxY();
+        int yBase = ly * GRID_Z;
+
+        if (wy < minY || wy > maxY) {
+            int encoded = packVoxel(ambientC, 15, 220, 0);
+            for (int lz = 0; lz < GRID_Z; lz++) {
+                int py = yBase + lz;
+                for (int lx = 0; lx < GRID_X; lx++) {
+                    img.setPixelABGR(lx, py, encoded);
+                }
+            }
+            return;
+        }
+
+        for (int lz = 0; lz < GRID_Z; lz++) {
+            int wz = originZ + lz;
+            int py = yBase + lz;
+            for (int lx = 0; lx < GRID_X; lx++) {
+                int wx = originX + lx;
+                pos.set(wx, wy, wz);
+                BlockState state = level.getBlockState(pos);
+                int sky = level.getBrightness(LightLayer.SKY, pos);
+                img.setPixelABGR(lx, py, classifyBlockVoxel(state, sky, ambientC));
+            }
+        }
+    }
+
+    /**
+     * Packs block thermal properties into ABGR for {@link NativeImage#setPixelABGR(int, int, int)}:
+     * {@code R = encodedTemp}, {@code G = skyExposure}, {@code B = emissivity}, {@code A = activeHeatGlow}.
+     */
+    private static int classifyBlockVoxel(BlockState state, int skyLight, float ambientC) {
+        if (state.isAir()) {
+            return packVoxel(ambientC, skyLight, 200, 0);
+        }
+        Block block = state.getBlock();
+
+        // 1. Blazing heat emitters (lava, fire, magma, campfires)
+        if (block == Blocks.LAVA || block == Blocks.LAVA_CAULDRON) {
+            return packVoxel(1050.0f, skyLight, 255, 255);
+        }
+        if (block == Blocks.FIRE || block == Blocks.SOUL_FIRE) {
+            return packVoxel(720.0f, skyLight, 255, 255);
+        }
+        if (block == Blocks.MAGMA_BLOCK) {
+            return packVoxel(470.0f, skyLight, 250, 220);
+        }
+        if (block instanceof CampfireBlock) {
+            boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+            return lit ? packVoxel(540.0f, skyLight, 255, 240) : packVoxel(ambientC, skyLight, 230, 0);
+        }
+
+        // 2. Running furnaces, generators, industrial engines & lit machines (via BlockStateProperties.LIT)
+        if (block instanceof CoalGeneratorBlock) {
+            boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+            return lit ? packVoxel(260.0f, skyLight, 245, 200) : packVoxel(ambientC + 2.0f, skyLight, 235, 0);
+        }
+        if (block instanceof IndustrialMachineBlock) {
+            boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+            return lit ? packVoxel(185.0f, skyLight, 240, 175) : packVoxel(ambientC + 1.5f, skyLight, 235, 0);
+        }
+        if (block instanceof AbstractFurnaceBlock) {
+            boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+            float t = block == Blocks.BLAST_FURNACE ? 480.0f : 360.0f;
+            return lit ? packVoxel(t, skyLight, 245, 215) : packVoxel(ambientC + 1.5f, skyLight, 235, 0);
+        }
+
+        // 3. Military powered electronics / active weapons (radars, jammers, lasers, CIWS)
+        if (block instanceof LaserTurretBlock) {
+            return packVoxel(130.0f, skyLight, 235, 140);
+        }
+        if (block instanceof RadarBlock || block instanceof JammerBlock || block instanceof CiwsBlock) {
+            return packVoxel(74.0f, skyLight, 235, 95);
+        }
+
+        // 4. Flames, torches, lanterns, candles, lamps, charred burning timber
+        if (block == Blocks.TORCH || block == Blocks.WALL_TORCH
+                || block == Blocks.SOUL_TORCH || block == Blocks.SOUL_WALL_TORCH
+                || block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN
+                || block == Blocks.JACK_O_LANTERN) {
+            return packVoxel(290.0f, skyLight, 245, 190);
+        }
+        if (block instanceof CandleBlock) {
+            boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+            return lit ? packVoxel(240.0f, skyLight, 240, 165) : packVoxel(ambientC, skyLight, 220, 0);
+        }
+        if (block == OverpressureItems.CHARRED_LOG) {
+            return packVoxel(145.0f, skyLight, 245, 145);
+        }
+        if (block instanceof LightFixtureBlock || block == Blocks.REDSTONE_LAMP) {
+            boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+            return lit ? packVoxel(68.0f, skyLight, 230, 85) : packVoxel(ambientC, skyLight, 225, 0);
+        }
+        if (block == Blocks.GLOWSTONE || block == Blocks.SHROOMLIGHT) {
+            return packVoxel(85.0f, skyLight, 235, 95);
+        }
+        if (block == Blocks.SEA_LANTERN) {
+            return packVoxel(Math.max(ambientC + 4.0f, 26.0f), skyLight, 210, 35);
+        }
+        if (block == Blocks.REDSTONE_TORCH || block == Blocks.REDSTONE_WALL_TORCH) {
+            boolean lit = !state.hasProperty(BlockStateProperties.LIT) || state.getValue(BlockStateProperties.LIT);
+            return lit ? packVoxel(62.0f, skyLight, 225, 75) : packVoxel(ambientC, skyLight, 220, 0);
+        }
+
+        // 5. Cold thermal sinks (water, ice, snow)
+        if (block == Blocks.WATER || block == Blocks.BUBBLE_COLUMN) {
+            return packVoxel(Math.min(ambientC - 5.5f, 11.0f), skyLight, 115, 0);
+        }
+        if (block == Blocks.ICE || block == Blocks.PACKED_ICE || block == Blocks.BLUE_ICE
+                || block == Blocks.FROSTED_ICE) {
+            return packVoxel(-9.0f, skyLight, 155, 0);
+        }
+        if (block == Blocks.SNOW || block == Blocks.SNOW_BLOCK || block == Blocks.POWDER_SNOW) {
+            return packVoxel(-5.5f, skyLight, 170, 0);
+        }
+
+        // 6. LWIR-opaque glass (real thermal cameras cannot see through glass!)
+        if (block == Blocks.GLASS || block == Blocks.GLASS_PANE || block == Blocks.TINTED_GLASS
+                || block instanceof StainedGlassBlock || block instanceof StainedGlassPaneBlock
+                || block instanceof TransparentBlock) {
+            return packVoxel(ambientC - 1.5f, skyLight, 12, 0);
+        }
+
+        // 7. Cool transpiring foliage vs thermal-mass stone/metal/sand
+        if (block instanceof LeavesBlock || block == Blocks.SHORT_GRASS || block == Blocks.TALL_GRASS
+                || block == Blocks.FERN || block == Blocks.LARGE_FERN || block == Blocks.VINE) {
+            return packVoxel(ambientC - 3.2f, skyLight, 190, 0);
+        }
+        if (block == Blocks.SAND || block == Blocks.RED_SAND || block == Blocks.SANDSTONE
+                || block == Blocks.TERRACOTTA) {
+            return packVoxel(ambientC + 2.8f, skyLight, 245, 0);
+        }
+        return packVoxel(ambientC + 0.8f, skyLight, 235, 0);
+    }
+
+    private static int packVoxel(float tempC, int skyLight, int emissivity, int activeGlow) {
+        int r = Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
+        int g = Mth.clamp(Math.round((skyLight / 15.0f) * 255.0f), 0, 255);
+        int b = Mth.clamp(emissivity, 0, 255);
+        int a = Mth.clamp(activeGlow, 0, 255);
+        return (a << 24) | (b << 16) | (g << 8) | r;
+    }
+
+    private static void updateSpotPyrometer(
+            Minecraft mc, ClientLevel level, Vec3 camPos, ThermalSignatureModel.SensorFrameParams frame) {
+        Entity camEntity = mc.getCameraEntity();
+        if (camEntity == null) {
+            lastSpotTempC = frame.ambientTempC();
+            return;
+        }
+        Vec3 look = camEntity.getViewVector(1.0f);
+        Vec3 end = camPos.add(look.scale(SPOT_RAY_MAX));
+
+        // Check block hit first
+        BlockHitResult blockHit = level.clip(new ClipContext(
+                camPos, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, camEntity));
+        double maxDist = blockHit.getType() == HitResult.Type.MISS
+                ? SPOT_RAY_MAX
+                : blockHit.getLocation().distanceTo(camPos);
+
+        // Check if our ray intersects any closer dynamic thermal emitter (player, animal, motor, blast)
+        float bestTemp = Float.NaN;
+        double bestDist = maxDist;
+        for (ThermalEmitter e : EMITTERS) {
+            double rx = e.relX();
+            double ry = e.relY();
+            double rz = e.relZ();
+            double proj = rx * look.x + ry * look.y + rz * look.z;
+            if (proj <= 0.2 || proj >= bestDist) {
+                continue;
+            }
+            double px = look.x * proj - rx;
+            double py = look.y * proj - ry;
+            double pz = look.z * proj - rz;
+            double hitR = Math.max(0.45, Math.max(e.p1x(), Math.max(e.p1y(), e.p1z())));
+            if (px * px + py * py + pz * pz <= hitR * hitR) {
+                bestDist = proj;
+                bestTemp = e.tempC();
+            }
+        }
+        if (!Float.isNaN(bestTemp)) {
+            lastSpotTempC = bestTemp;
+            return;
+        }
+        if (blockHit.getType() == HitResult.Type.MISS) {
+            float sunDot = (float) Math.max(0.0, look.x * lastSunDirX + look.y * lastSunDirY + look.z * lastSunDirZ);
+            float sunSpike = lastSunDirY > -0.05f ? (float) Math.pow(sunDot, 16.0) * 600.0f : 0.0f;
+            lastSpotTempC = frame.skyTempC() + sunSpike;
+            return;
+        }
+        BlockPos hitPos = blockHit.getBlockPos();
+        BlockState st = level.getBlockState(hitPos);
+        int sky = level.getBrightness(LightLayer.SKY, hitPos.relative(blockHit.getDirection()));
+        int packed = classifyBlockVoxel(st, sky, frame.ambientTempC());
+        float baseC = ThermalPalette.decodeVoxelTemp((packed & 0xFF) / 255.0f);
+        int activeGlow = (packed >>> 24) & 0xFF;
+        if (activeGlow < 128) {
+            Vec3 n = Vec3.atLowerCornerOf(blockHit.getDirection().getUnitVec3i());
+            float ndl = (float) Math.max(0.0, n.x * lastSunDirX + n.y * lastSunDirY + n.z * lastSunDirZ);
+            baseC += frame.solarHeatBoostC() * (sky / 15.0f) * (0.28f + 0.72f * ndl);
+        }
+        lastSpotTempC = baseC;
+    }
+}

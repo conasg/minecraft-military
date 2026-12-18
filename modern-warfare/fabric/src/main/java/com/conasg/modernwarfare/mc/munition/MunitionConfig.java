@@ -30,20 +30,26 @@ public record MunitionConfig(
         boolean chaff,
         boolean marv,
         CommsLinkKind comms,
-        String iffCode
+        String iffCode,
+        boolean thermal
 ) {
     public static final int MAX_MIRV_SLOTS = 6;
 
     public static final MunitionConfig EMPTY =
-            new MunitionConfig(List.of(), false, false, false, false, CommsLinkKind.SHORT, "");
+            new MunitionConfig(List.of(), false, false, false, false, CommsLinkKind.SHORT, "", false);
 
     public MunitionConfig(List<WarheadKind> warheads, boolean eccm, boolean stealth, boolean chaff, boolean marv) {
-        this(warheads, eccm, stealth, chaff, marv, CommsLinkKind.SHORT, "");
+        this(warheads, eccm, stealth, chaff, marv, CommsLinkKind.SHORT, "", false);
     }
 
     public MunitionConfig(List<WarheadKind> warheads, boolean eccm, boolean stealth, boolean chaff, boolean marv,
                           CommsLinkKind comms) {
-        this(warheads, eccm, stealth, chaff, marv, comms, "");
+        this(warheads, eccm, stealth, chaff, marv, comms, "", false);
+    }
+
+    public MunitionConfig(List<WarheadKind> warheads, boolean eccm, boolean stealth, boolean chaff, boolean marv,
+                          CommsLinkKind comms, String iffCode) {
+        this(warheads, eccm, stealth, chaff, marv, comms, iffCode, false);
     }
 
     public static final Codec<MunitionConfig> CODEC = RecordCodecBuilder.create(instance ->
@@ -54,7 +60,8 @@ public record MunitionConfig(
                     Codec.BOOL.optionalFieldOf("chaff", false).forGetter(MunitionConfig::chaff),
                     Codec.BOOL.optionalFieldOf("marv", false).forGetter(MunitionConfig::marv),
                     CommsLinkKind.CODEC.optionalFieldOf("comms", CommsLinkKind.SHORT).forGetter(MunitionConfig::comms),
-                    Codec.STRING.optionalFieldOf("iff_code", "").forGetter(MunitionConfig::iffCode)
+                    Codec.STRING.optionalFieldOf("iff_code", "").forGetter(MunitionConfig::iffCode),
+                    Codec.BOOL.optionalFieldOf("thermal", false).forGetter(MunitionConfig::thermal)
             ).apply(instance, MunitionConfig::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MunitionConfig> STREAM_CODEC =
@@ -72,7 +79,8 @@ public record MunitionConfig(
                     boolean marv = buf.readBoolean();
                     CommsLinkKind comms = CommsLinkKind.byId(buf.readUtf());
                     String iff = buf.readUtf();
-                    return new MunitionConfig(list, eccm, stealth, chaff, marv, comms, iff);
+                    boolean thermal = buf.readBoolean();
+                    return new MunitionConfig(list, eccm, stealth, chaff, marv, comms, iff, thermal);
                 }
 
                 @Override
@@ -87,6 +95,7 @@ public record MunitionConfig(
                     buf.writeBoolean(cfg.marv);
                     buf.writeUtf(cfg.comms.id());
                     buf.writeUtf(cfg.iffCode);
+                    buf.writeBoolean(cfg.thermal);
                 }
             };
 
@@ -97,7 +106,7 @@ public record MunitionConfig(
     }
 
     public boolean isEmpty() {
-        return warheads.isEmpty() && !eccm && !stealth && !chaff && !marv
+        return warheads.isEmpty() && !eccm && !stealth && !chaff && !marv && !thermal
                 && comms == CommsLinkKind.SHORT && iffCode.isEmpty();
     }
 
@@ -223,6 +232,9 @@ public record MunitionConfig(
         }
         if (cfg.marv) {
             mods.add("MaRV");
+        }
+        if (cfg.thermal) {
+            mods.add("FLIR");
         }
         if (CommsLinkKind.fitsAirframe(airframe)) {
             ChatFormatting linkColor = switch (cfg.comms) {

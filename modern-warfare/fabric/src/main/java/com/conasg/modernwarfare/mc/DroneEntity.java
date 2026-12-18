@@ -69,6 +69,10 @@ public class DroneEntity extends Entity {
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<String> DATA_ACTIVE_LINK =
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> DATA_HAS_THERMAL =
+            SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_THERMAL_ON =
+            SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
 
     /** Radar signature: small, low, slow — seen at well under nominal radar range. */
     public static final double DRONE_SIGNATURE = 0.4;
@@ -143,6 +147,32 @@ public class DroneEntity extends Entity {
      */
     public boolean isExplosive() {
         return combat.isExplosive();
+    }
+
+    /** Whether a Thermal Optics Module (FLIR) is installed on this drone airframe. */
+    public boolean hasThermalOptics() {
+        return entityData.get(DATA_HAS_THERMAL);
+    }
+
+    public void setHasThermalOptics(boolean installed) {
+        entityData.set(DATA_HAS_THERMAL, installed);
+        if (!installed) {
+            entityData.set(DATA_THERMAL_ON, false);
+        }
+    }
+
+    /** Whether the drone's monochrome FLIR thermal camera mode is currently toggled ON. */
+    public boolean isThermalEnabled() {
+        return hasThermalOptics() && entityData.get(DATA_THERMAL_ON);
+    }
+
+    public void setThermalEnabled(boolean enabled) {
+        entityData.set(DATA_THERMAL_ON, hasThermalOptics() && enabled);
+    }
+
+    /** True when the drone has been crippled/shot and is trailing smoke and fire. */
+    public boolean isBurning() {
+        return entityData.get(DATA_BURNING);
     }
 
     /** Release the belly payload: one impact-fuzed bomblet, inheriting the drone's (damped) motion. */
@@ -465,6 +495,8 @@ public class DroneEntity extends Entity {
         builder.define(DATA_BURNING, false);
         builder.define(DATA_COMMS, (byte) 0);
         builder.define(DATA_ACTIVE_LINK, "RF-S");
+        builder.define(DATA_HAS_THERMAL, false);
+        builder.define(DATA_THERMAL_ON, false);
     }
 
     @Override
@@ -476,6 +508,9 @@ public class DroneEntity extends Entity {
         this.ownerTeamId = in.getStringOr("OwnerTeamId", "");
         this.eccmHardened = in.getBooleanOr("EccmHardened", false);
         setCommsLink(CommsLinkKind.byId(in.getStringOr("CommsLink", "short")));
+        boolean hasTherm = in.getBooleanOr("HasThermalOptics", false);
+        setHasThermalOptics(hasTherm);
+        setThermalEnabled(hasTherm && in.getBooleanOr("ThermalEnabled", false));
         power.load(in);
     }
 
@@ -496,6 +531,12 @@ public class DroneEntity extends Entity {
         }
         if (commsLink() != CommsLinkKind.SHORT) {
             out.putString("CommsLink", commsLink().id());
+        }
+        if (hasThermalOptics()) {
+            out.putBoolean("HasThermalOptics", true);
+            if (isThermalEnabled()) {
+                out.putBoolean("ThermalEnabled", true);
+            }
         }
         power.save(out);
     }

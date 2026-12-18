@@ -38,6 +38,7 @@ public class DroneItem extends Item {
         MunitionConfig cfg = MunitionConfig.of(context.getItemInHand());
         drone.setEccmHardened(cfg.eccm());
         drone.setCommsLink(cfg.comms());
+        drone.setHasThermalOptics(cfg.thermal());
         String deployerTeam = context.getPlayer() != null
                 ? com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(context.getPlayer())
                 : "";

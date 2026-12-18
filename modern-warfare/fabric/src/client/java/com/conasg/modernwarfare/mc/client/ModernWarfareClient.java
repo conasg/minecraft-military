@@ -40,6 +40,11 @@ public final class ModernWarfareClient implements ClientModInitializer {
             com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
             com.mojang.blaze3d.platform.InputConstants.KEY_TAB,
             FpvController.KEY_CATEGORY);
+    public static final net.minecraft.client.KeyMapping THERMAL_TOGGLE_KEY = new net.minecraft.client.KeyMapping(
+            "key.modern_warfare.thermal_toggle",
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+            com.mojang.blaze3d.platform.InputConstants.KEY_N,
+            FpvController.KEY_CATEGORY);
 
     private static boolean radioPttDown;
     private static boolean radioPttKeyWasDown;
@@ -68,7 +73,11 @@ public final class ModernWarfareClient implements ClientModInitializer {
     public void onInitializeClient() {
         ModernWarfareRenderTypes.register();
         UavPostEffect.register();
+        com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.register();
         ModernWarfareModelLayers.register();
+        net.fabricmc.fabric.api.client.rendering.v1.ArmorRenderer.register(
+                new com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetArmorRenderer(),
+                ModernWarfareRegistries.THERMAL_HELMET);
         FpvController.register();
         com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge.setLabelSupplier(() -> {
             Minecraft mc = Minecraft.getInstance();
@@ -97,7 +106,19 @@ public final class ModernWarfareClient implements ClientModInitializer {
         });
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(RADIO_PTT_KEY);
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(TACTICAL_WORKSPACE_KEY);
+        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(THERMAL_TOGGLE_KEY);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (THERMAL_TOGGLE_KEY.consumeClick()) {
+                if (mc.gui.screen() == null && mc.player != null) {
+                    boolean inFpv = FpvController.active();
+                    boolean hasHelmet = com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem
+                            .isWearingThermalHelmet(mc.player);
+                    if (inFpv || hasHelmet) {
+                        ClientPlayNetworking.send(
+                                com.conasg.modernwarfare.mc.network.ThermalTogglePayload.INSTANCE);
+                    }
+                }
+            }
             while (TACTICAL_WORKSPACE_KEY.consumeClick()) {
                 if (mc.gui.screen() == null && mc.player != null && !FpvController.active()) {
                     boolean hasTablet = !com.conasg.modernwarfare.mc.map.TacticalTabletItem.findAccessibleTablet(mc.player).isEmpty();
@@ -246,6 +267,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     BallisticReentryRenderer.clear();
                     LaserTurretRenderer.clearSlewCache();
                     ConsoleBlockRenderer.clearAll();
+                    com.conasg.modernwarfare.mc.client.thermal.ClientThermalWorld.clear();
                 }));
 
         ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {

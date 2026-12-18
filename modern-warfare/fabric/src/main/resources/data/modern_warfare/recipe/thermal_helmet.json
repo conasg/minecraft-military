@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PPP",
+    "PHP",
+    "TBT"
+  ],
+  "key": {
+    "P": "modern_engineering:steel_plate",
+    "H": "minecraft:iron_helmet",
+    "T": "modern_warfare:mod_thermal_optics",
+    "B": "modern_engineering:circuit_board"
+  },
+  "result": {
+    "id": "modern_warfare:thermal_helmet",
+    "count": 1
+  }
+}

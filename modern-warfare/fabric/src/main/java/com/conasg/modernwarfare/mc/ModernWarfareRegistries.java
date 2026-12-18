@@ -87,6 +87,9 @@ public final class ModernWarfareRegistries {
                             com.conasg.modernwarfare.core.comms.RadioChannel::volumePercent,
                             com.conasg.modernwarfare.core.comms.RadioChannel::new));
 
+    public static final DataComponentType<Boolean> THERMAL_ACTIVE =
+            registerDataComponent("thermal_active", Codec.BOOL, net.minecraft.network.codec.ByteBufCodecs.BOOL);
+
     // --- Entities ---
 
     public static final EntityType<CruiseMissileEntity> CRUISE_MISSILE =
@@ -254,6 +257,11 @@ public final class ModernWarfareRegistries {
     public static final MunitionModuleItem MOD_MARV = registerModule("mod_marv", MunitionModuleKind.MARV);
     public static final MunitionModuleItem MOD_RADIO_LINK = registerModule("mod_radio_link", MunitionModuleKind.RADIO_LINK);
     public static final MunitionModuleItem MOD_SATCOM_LINK = registerModule("mod_satcom_link", MunitionModuleKind.SATCOM_LINK);
+    public static final MunitionModuleItem MOD_THERMAL_OPTICS = registerModule("mod_thermal_optics", MunitionModuleKind.THERMAL);
+
+    // Tactical Optics & Headgear
+    public static final com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem THERMAL_HELMET =
+            registerItem("thermal_helmet", com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem::new);
 
     // Legacy pre-baked variants (kept registered for existing world save & test compatibility; hidden from Creative Tab)
     public static final BallisticMissileItem BALLISTIC_HE =

@@ -97,7 +97,9 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.MOD_MARV,
                 ModernWarfareRegistries.MOD_RADIO_LINK,
                 ModernWarfareRegistries.MOD_SATCOM_LINK,
-                // Military Camo CBRN Suit
+                ModernWarfareRegistries.MOD_THERMAL_OPTICS,
+                // Tactical Headgear & Military Camo CBRN Suit
+                ModernWarfareRegistries.THERMAL_HELMET,
                 IndustrialMachines.CAMO_CBRN_HELMET,
                 IndustrialMachines.CAMO_CBRN_CHESTPLATE,
                 IndustrialMachines.CAMO_CBRN_LEGGINGS,

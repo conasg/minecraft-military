@@ -62,7 +62,8 @@ public final class UavPostEffect {
     }
 
     public static void apply(RenderTarget mainTarget) {
-        if (!FpvController.active()) {
+        if (!FpvController.active()
+                || com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isFpvThermalActive()) {
             return;
         }
         GpuTexture mainColor = mainTarget.getColorTexture();

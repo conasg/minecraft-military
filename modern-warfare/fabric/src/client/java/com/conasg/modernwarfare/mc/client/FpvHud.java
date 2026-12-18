@@ -115,6 +115,24 @@ public final class FpvHud {
                 : (activeMode.startsWith("RF-L") ? 0xFF70F090 : OSD_DIM);
         g.text(mc.font, activeMode, w - 8 - mc.font.width(activeMode), 33, modeColor, true);
 
+        if (drone.hasThermalOptics()) {
+            boolean flirOn = drone.isThermalEnabled();
+            String thermalKey = ModernWarfareClient.THERMAL_TOGGLE_KEY.getTranslatedKeyMessage().getString();
+            Component flirLabel = flirOn
+                    ? Component.translatable("gui.modern_warfare.fpv.flir_on")
+                    : Component.translatable("gui.modern_warfare.fpv.flir_off", thermalKey);
+            g.text(mc.font, flirLabel, w - 8 - mc.font.width(flirLabel), 45, flirOn ? OSD_WHITE : OSD_DIM, true);
+            if (flirOn) {
+                float spotC = com.conasg.modernwarfare.mc.client.thermal.ClientThermalWorld.spotTempC();
+                String spotStr = String.format(java.util.Locale.ROOT, "%+.0f°C", spotC);
+                g.centeredText(mc.font, Component.literal(spotStr), cx, cy + 16, OSD_WHITE);
+                if (com.conasg.modernwarfare.mc.client.thermal.ClientThermalWorld.frameParams().solarWashout() >= 0.45f) {
+                    Component wash = Component.translatable("gui.modern_warfare.fpv.flir_solar_wash");
+                    g.text(mc.font, wash, w - 8 - mc.font.width(wash), 56, OSD_WHITE, true);
+                }
+            }
+        }
+
         int yaw = (((int) drone.getYRot()) % 360 + 360) % 360;
         Component hdg = Component.translatable("gui.modern_warfare.fpv.telemetry",
                 (int) drone.getY(), String.format("%03d", yaw), Component.translatable(cardinalKey(yaw)));

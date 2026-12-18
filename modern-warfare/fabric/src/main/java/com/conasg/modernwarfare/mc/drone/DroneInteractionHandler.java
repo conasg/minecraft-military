@@ -71,6 +71,20 @@ public final class DroneInteractionHandler {
             }
             return InteractionResult.SUCCESS;
         }
+        if (held.is(ModernWarfareRegistries.MOD_THERMAL_OPTICS) && drone.operator() == null) {
+            if (!drone.level().isClientSide()) {
+                if (!drone.hasThermalOptics()) {
+                    drone.setHasThermalOptics(true);
+                    if (!player.getAbilities().instabuild) {
+                        held.shrink(1);
+                    }
+                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.drone.thermal_installed"));
+                } else {
+                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.drone.thermal_already_installed"));
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
         com.conasg.modernwarfare.mc.munition.CommsLinkKind heldComms =
                 com.conasg.modernwarfare.mc.munition.CommsLinkKind.fromModuleStack(held);
         if (heldComms != null && drone.operator() == null) {
@@ -95,12 +109,13 @@ public final class DroneInteractionHandler {
             if (drone.level() instanceof net.minecraft.server.level.ServerLevel server) {
                 ItemStack repacked = new ItemStack(repackItem(drone));
                 if (drone.isEccmHardened()
+                        || drone.hasThermalOptics()
                         || drone.commsLink() != com.conasg.modernwarfare.mc.munition.CommsLinkKind.SHORT
                         || !drone.iffCode().isEmpty()) {
                     com.conasg.modernwarfare.mc.munition.MunitionConfig.write(repacked,
                             new com.conasg.modernwarfare.mc.munition.MunitionConfig(
                                     java.util.List.of(), drone.isEccmHardened(), false, false, false,
-                                    drone.commsLink(), drone.iffCode()));
+                                    drone.commsLink(), drone.iffCode(), drone.hasThermalOptics()));
                 }
                 drone.spawnAtLocation(server, repacked);
                 if (drone.hasPayload()) {

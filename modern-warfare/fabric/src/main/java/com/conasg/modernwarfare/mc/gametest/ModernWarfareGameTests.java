@@ -60,6 +60,7 @@ public final class ModernWarfareGameTests {
         reg("bomber_drop_fragments_but_spares_terrain", droneGameTests::bomberDropFragmentsButSparesTerrain);
         reg("drone_payload_and_battery_survive_save_and_reload", droneGameTests::dronePayloadAndBatterySurviveSaveAndReload);
         reg("dead_battery_drops_the_drone", droneGameTests::deadBatteryDropsTheDrone);
+        reg("thermal_helmet_and_fpv_thermal_module_round_trip", droneGameTests::thermalHelmetAndFpvThermalModuleRoundTrip);
         FlightGameTests flightGameTests = new FlightGameTests();
         reg("cruise_missile_strikes_target", flightGameTests::cruiseMissileStrikesTarget);
         reg("cruise_missile_survives_save_and_reload", flightGameTests::cruiseMissileSurvivesSaveAndReload);

@@ -26,7 +26,10 @@ public enum MunitionModuleKind {
             false, false, false, true, true),
     SATCOM_LINK("satcom_link", "SATCOM Orbital Uplink Module", "SAT",
             "Global unlimited UAV range via a ground Satellite Dish + ~70% EW jam resistance",
-            false, false, false, true, true);
+            false, false, false, true, true),
+    THERMAL("thermal_optics", "Thermal Optics Module", "FLIR",
+            "LWIR microbolometer camera — adds toggleable B&W thermal vision to FPV drones (also crafts Thermal Helmet)",
+            false, false, false, false, true);
 
     private final String id;
     private final String displayName;
@@ -86,6 +89,7 @@ public enum MunitionModuleKind {
             case MARV -> ModernWarfareRegistries.MOD_MARV;
             case RADIO_LINK -> ModernWarfareRegistries.MOD_RADIO_LINK;
             case SATCOM_LINK -> ModernWarfareRegistries.MOD_SATCOM_LINK;
+            case THERMAL -> ModernWarfareRegistries.MOD_THERMAL_OPTICS;
         };
     }
 

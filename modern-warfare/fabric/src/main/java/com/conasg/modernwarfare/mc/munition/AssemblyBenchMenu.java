@@ -34,6 +34,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
         CHAFF("CHF", "Countermeasure Bay", "Install Chaff Dispenser Module", false),
         MARV("MRV", "Reentry Bay", "Install MaRV Evasion Module", false),
         COMMS("LNK", "Comms Link Bay", "Install Radio Datalink (850m) or SATCOM Uplink (Global)", true),
+        THERMAL("FLR", "Thermal Optics Bay", "Install Thermal Optics Module (toggleable B&W FLIR camera)", true),
         IFF("IFF", "IFF Transponder Bay", "Insert IFF Transponder so friendly air defences ignore this unit", true);
 
         private final String shortLabel;
@@ -71,6 +72,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
                 case CHAFF -> MunitionModuleKind.fromStack(stack) == MunitionModuleKind.CHAFF;
                 case MARV -> MunitionModuleKind.fromStack(stack) == MunitionModuleKind.MARV;
                 case COMMS -> CommsLinkKind.fromModuleStack(stack) != null;
+                case THERMAL -> MunitionModuleKind.fromStack(stack) == MunitionModuleKind.THERMAL;
                 case IFF -> stack.getItem() instanceof TransponderItem;
             };
         }
@@ -82,6 +84,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
                 case CHAFF -> cfg.chaff() ? new ItemStack(ModernWarfareRegistries.MOD_CHAFF) : ItemStack.EMPTY;
                 case MARV -> cfg.marv() ? new ItemStack(ModernWarfareRegistries.MOD_MARV) : ItemStack.EMPTY;
                 case COMMS -> cfg.comms().item() != null ? new ItemStack(cfg.comms().item()) : ItemStack.EMPTY;
+                case THERMAL -> cfg.thermal() ? new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS) : ItemStack.EMPTY;
                 case IFF -> {
                     if (!cfg.hasIff()) {
                         yield ItemStack.EMPTY;
@@ -209,7 +212,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
             case CRUISE -> List.of(ModuleBay.ECCM, ModuleBay.STEALTH, ModuleBay.CHAFF, ModuleBay.IFF);
             case BALLISTIC, MIRV -> List.of(ModuleBay.MARV, ModuleBay.IFF);
             case OWA -> List.of(ModuleBay.ECCM, ModuleBay.STEALTH, ModuleBay.COMMS, ModuleBay.IFF);
-            case FPV_DRONE -> List.of(ModuleBay.ECCM, ModuleBay.COMMS, ModuleBay.IFF);
+            case FPV_DRONE -> List.of(ModuleBay.ECCM, ModuleBay.COMMS, ModuleBay.THERMAL, ModuleBay.IFF);
         };
     }
 
@@ -312,6 +315,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
             boolean stealth = false;
             boolean chaff = false;
             boolean marv = false;
+            boolean thermal = false;
             CommsLinkKind comms = CommsLinkKind.SHORT;
             String iffCode = "";
 
@@ -332,6 +336,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
                             comms = parsed;
                         }
                     }
+                    case THERMAL -> thermal = MunitionModuleKind.fromStack(s) == MunitionModuleKind.THERMAL;
                     case IFF -> {
                         if (s.getItem() instanceof TransponderItem) {
                             String explicit = TransponderItem.codeOf(s);
@@ -346,7 +351,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
                 }
             }
 
-            MunitionConfig.write(airframe, new MunitionConfig(warheads, eccm, stealth, chaff, marv, comms, iffCode));
+            MunitionConfig.write(airframe, new MunitionConfig(warheads, eccm, stealth, chaff, marv, comms, iffCode, thermal));
         } finally {
             syncing = false;
         }

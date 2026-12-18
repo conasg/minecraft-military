@@ -2,20 +2,27 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.UavPostEffect;
+import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Suppresses first-person hand rendering while flying a drone and runs the RenderPearl
- * UAV downlink post-process over the main colour buffer once level rendering finishes.
+ * Suppresses first-person hand rendering while flying a drone, captures the level projection matrix
+ * for depth-aware LWIR thermal vision (both Vanilla and Iris-compatible), and runs the RenderPearl
+ * thermal &amp; UAV downlink post-process passes.
  */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
@@ -23,12 +30,59 @@ public abstract class GameRendererMixin {
     @Shadow
     public abstract RenderTarget mainRenderTarget();
 
+    @Shadow
+    public abstract GameRenderState gameRenderState();
+
+    @Unique
+    private final Matrix4f modernWarfare$capturedLevelProj = new Matrix4f();
+
+    @ModifyArg(
+            method = "renderLevel",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"
+            ),
+            index = 0
+    )
+    private Matrix4f modernWarfare$captureLevelProjection(Matrix4f projMatrix) {
+        this.modernWarfare$capturedLevelProj.set(projMatrix);
+        return projMatrix;
+    }
+
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void ordnance$hideHandInFpv(CameraRenderState camera, PlayerRenderState player,
                                         GpuTextureView depthTexture, CallbackInfo ci) {
         if (FpvController.active()) {
             ci.cancel();
         }
+    }
+
+    /**
+     * Runs the depth-aware Thermal FLIR post-process immediately BEFORE {@code render3dHud} clears
+     * the reversed-Z depth buffer (and after Overpressure's volumetric blast pass has drawn into
+     * the color buffer), guaranteeing exact world + entity silhouettes in both Vanilla and Iris.
+     */
+    @Inject(
+            method = "renderLevel",
+            order = 1100,
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;render3dHud(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/OptionsRenderState;Z)V"
+            )
+    )
+    private void modernWarfare$applyThermalPostEffect(CallbackInfo ci) {
+        if (!ThermalPostEffect.isAnyThermalActive()) {
+            return;
+        }
+        LevelRenderState levelState = gameRenderState().levelRenderState;
+        CameraRenderState camState = levelState.cameraRenderState;
+        ThermalPostEffect.apply(
+                mainRenderTarget(),
+                this.modernWarfare$capturedLevelProj,
+                camState.viewRotationMatrix,
+                camState.pos,
+                levelState.worldPartialTicks
+        );
     }
 
     @Inject(method = "renderLevel", at = @At("TAIL"))

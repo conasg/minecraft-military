@@ -42,6 +42,7 @@ public abstract class HudMixin {
     private void ordnance$extractHeldTabletMiniView(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
                                                     CallbackInfo ci) {
         if (!this.isHidden) {
+            com.conasg.modernwarfare.mc.client.thermal.ThermalHud.renderIfActive(graphics);
             com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.renderIfHeld(graphics);
         }
     }

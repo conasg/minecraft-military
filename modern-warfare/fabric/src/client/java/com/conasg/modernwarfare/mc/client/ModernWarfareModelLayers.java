@@ -16,6 +16,7 @@ public final class ModernWarfareModelLayers {
     public static final ModelLayerLocation LASER_TURRET = layer("laser_turret");
     public static final ModelLayerLocation CIWS = layer("ciws");
     public static final ModelLayerLocation JAMMER = layer("jammer");
+    public static final ModelLayerLocation THERMAL_HELMET = layer("thermal_helmet");
 
     private ModernWarfareModelLayers() {
     }
@@ -34,5 +35,7 @@ public final class ModernWarfareModelLayers {
         ModelLayerRegistry.registerModelLayer(LASER_TURRET, LaserTurretModel::createLayer);
         ModelLayerRegistry.registerModelLayer(CIWS, CiwsModel::createLayer);
         ModelLayerRegistry.registerModelLayer(JAMMER, JammerModel::createLayer);
+        ModelLayerRegistry.registerModelLayer(THERMAL_HELMET,
+                com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetModel::createLayer);
     }
 }

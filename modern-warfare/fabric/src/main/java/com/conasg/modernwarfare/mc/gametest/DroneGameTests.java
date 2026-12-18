@@ -361,4 +361,74 @@ public class DroneGameTests {
             }
         });
     }
+
+    /**
+     * Verifies both halves of the thermal vision equipment pipeline:
+     * <ol>
+     *   <li>Installing {@code mod_thermal_optics} into an FPV drone via the Assembly Bench persists
+     *       in {@code MunitionConfig}, deploys onto {@link DroneEntity}, toggles ON/OFF cleanly,
+     *       and survives save/reload.</li>
+     *   <li>{@link com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem} toggles its flip-down
+     *       goggle state cleanly on the worn helmet stack.</li>
+     * </ol>
+     */
+    public void thermalHelmetAndFpvThermalModuleRoundTrip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+
+        // 1. Thermal Helmet flip-up / flip-down state on worn head stack
+        net.minecraft.world.item.ItemStack helmet =
+                new net.minecraft.world.item.ItemStack(ModernWarfareRegistries.THERMAL_HELMET);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, helmet);
+        if (com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.isThermalGogglesActive(player)) {
+            throw assertFail("thermal helmet should default to stowed (up)");
+        }
+        boolean deployed = com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.toggleFlippedDown(
+                player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+        if (!deployed || !com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.isThermalGogglesActive(player)) {
+            throw assertFail("thermal helmet should deploy goggles down when toggled");
+        }
+        boolean stowed = com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.toggleFlippedDown(
+                player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+        if (stowed || com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.isThermalGogglesActive(player)) {
+            throw assertFail("thermal helmet should stow goggles back up when toggled again");
+        }
+
+        // 2. FPV drone Thermal Optics Module via Assembly Bench + entity toggle + persistence
+        BlockPos benchPos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var menu = new com.conasg.modernwarfare.mc.munition.AssemblyBenchMenu(0, player.getInventory(), benchPos);
+        menu.setAirframeForTest(new net.minecraft.world.item.ItemStack(ModernWarfareRegistries.DRONE_ITEM));
+        menu.setBayForTest(com.conasg.modernwarfare.mc.munition.AssemblyBenchMenu.ModuleBay.THERMAL,
+                new net.minecraft.world.item.ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS));
+        var cfg = com.conasg.modernwarfare.mc.munition.MunitionConfig.of(menu.airframeStack());
+        if (!cfg.thermal()) {
+            throw assertFail("Assembly Bench THERMAL bay must write MunitionConfig.thermal=true");
+        }
+
+        DroneEntity drone = new DroneEntity(ModernWarfareRegistries.DRONE, level);
+        drone.setHasThermalOptics(cfg.thermal());
+        if (!drone.hasThermalOptics() || drone.isThermalEnabled()) {
+            throw assertFail("freshly deployed thermal drone should have optics installed and start OFF");
+        }
+        drone.setThermalEnabled(true);
+        if (!drone.isThermalEnabled()) {
+            throw assertFail("thermal drone must allow toggling FLIR mode ON");
+        }
+
+        CompoundTag tag = saveEntity(drone);
+        DroneEntity reloaded = new DroneEntity(ModernWarfareRegistries.DRONE, level);
+        loadEntity(reloaded, tag);
+        if (!reloaded.hasThermalOptics() || !reloaded.isThermalEnabled()) {
+            throw assertFail("drone thermal module & enabled state must survive save/reload");
+        }
+
+        // Without the module, thermal mode must remain locked OFF
+        DroneEntity plain = new DroneEntity(ModernWarfareRegistries.DRONE, level);
+        plain.setThermalEnabled(true);
+        if (plain.isThermalEnabled()) {
+            throw assertFail("drone without Thermal Optics module must not enable thermal mode");
+        }
+
+        helper.succeed();
+    }
 }
