@@ -260,10 +260,12 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
         return MonitorKind.DATA;
     }
 
+    @Override
     public boolean isMaster() {
         return worldPosition.equals(masterPos);
     }
 
+    @Override
     public BlockPos masterPos() {
         return masterPos;
     }
@@ -279,24 +281,29 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
         return null;
     }
 
+    @Override
     public int displayWidth() {
         return displayWidth;
     }
 
+    @Override
     public int displayHeight() {
         return displayHeight;
     }
 
+    @Override
     public boolean isIsolated() {
         return isolated;
     }
 
+    @Override
     public void setIsolated(boolean isolated) {
         this.isolated = isolated;
         setChanged();
         syncToClient();
     }
 
+    @Override
     public void assignMultiblock(BlockPos masterPos, int w, int h) {
         this.masterPos = masterPos.immutable();
         this.displayWidth = Math.max(1, w);
@@ -336,7 +343,7 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
     }
 
     public boolean hasKey() {
-        return level != null && level.isClientSide() ? clientHasKey : !networkKey.isEmpty();
+        return (level != null && level.isClientSide()) ? clientHasKey : !networkKey.isEmpty();
     }
 
     public NetworkIdentity identity() {
@@ -685,7 +692,7 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
     private static void appendHistory(List<Integer> list, int value) {
         list.add(value);
         while (list.size() > MAX_HISTORY) {
-            list.remove(0);
+            list.removeFirst();
         }
     }
 

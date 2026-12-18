@@ -190,7 +190,7 @@ public final class TacticalTabletHandOverlay {
                 teamId, dimId, gameTick,
                 cfg.minimapShowGrid(), false, true, true,
                 null, false);
-        TacticalMapRenderer.renderBaseAndOverlays(c, view, gameTick);
+        TacticalMapRenderer.renderBaseAndOverlays(c, view, (double) gameTick);
 
         // Subtle cardinal N/S/E/W ticks
         int midX = mx + mapSz / 2;

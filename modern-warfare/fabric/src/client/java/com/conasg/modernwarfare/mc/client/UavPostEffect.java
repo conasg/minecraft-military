@@ -77,23 +77,27 @@ public final class UavPostEffect {
             return;
         }
 
-        if (scratch == null || scratch.width != width || scratch.height != height) {
-            if (scratch != null) {
-                scratch.destroyBuffers();
+        TextureTarget localScratch = scratch;
+        if (localScratch == null || localScratch.width != width || localScratch.height != height) {
+            if (localScratch != null) {
+                localScratch.destroyBuffers();
             }
-            scratch = new TextureTarget("ModernWarfare UAV Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
+            localScratch = new TextureTarget("ModernWarfare UAV Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
+            scratch = localScratch;
         }
-        GpuTexture scratchTex = scratch.getColorTexture();
-        GpuTextureView scratchView = scratch.getColorTextureView();
+        GpuTexture scratchTex = localScratch.getColorTexture();
+        GpuTextureView scratchView = localScratch.getColorTextureView();
         if (scratchTex == null || scratchView == null) {
             return;
         }
 
-        if (uniformBuffer == null) {
-            uniformBuffer = RenderSystem.getDevice().createBuffer(
+        GpuBuffer localUniformBuffer = uniformBuffer;
+        if (localUniformBuffer == null) {
+            localUniformBuffer = RenderSystem.getDevice().createBuffer(
                     () -> "ModernWarfare UAV Params",
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
                     16L);
+            uniformBuffer = localUniformBuffer;
         }
 
         DroneEntity drone = FpvController.drone();
@@ -109,13 +113,13 @@ public final class UavPostEffect {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
-        encoder.writeToBuffer(uniformBuffer.slice(), STAGING);
+        encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
 
         try (RenderPass pass = encoder.createRenderPass(() -> "ModernWarfare UAV Downlink", mainView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
             pass.setUniform("InSampler", scratchView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setUniform("UavParams", uniformBuffer.slice());
+            pass.setUniform("UavParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);
         }
     }

@@ -100,8 +100,8 @@ public final class ModernWarfareNetwork {
             if (ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.CONSOLE)
                     && player.level().getBlockEntity(payload.pos()) instanceof ConsoleBlockEntity console) {
                 console.setTarget(clampTargetPos(player.level(), payload.x(), payload.y(), payload.z()));
-                if (payload.launch() && player.level() instanceof ServerLevel server) {
-                    console.launchAll(server);
+                if (payload.launch()) {
+                    console.launchAll(player.level());
                 }
             }
         });
@@ -159,7 +159,8 @@ public final class ModernWarfareNetwork {
                     int tx = clampCoord(payload.a());
                     int tz = clampCoord(payload.c());
                     int ty = payload.b();
-                    if (ty == Integer.MIN_VALUE && player.level() instanceof ServerLevel server) {
+                    if (ty == Integer.MIN_VALUE) {
+                        ServerLevel server = player.level();
                         String tid = !master.teamId().isEmpty()
                                 ? master.teamId()
                                 : com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(player);
@@ -172,25 +173,23 @@ public final class ModernWarfareNetwork {
                     int tx = clampCoord(payload.a());
                     int tz = clampCoord(payload.c());
                     int ty = payload.b();
-                    if (ty == Integer.MIN_VALUE && player.level() instanceof ServerLevel server) {
+                    ServerLevel server = player.level();
+                    if (ty == Integer.MIN_VALUE) {
                         String tid = !master.teamId().isEmpty()
                                 ? master.teamId()
                                 : com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(player);
                         ty = com.conasg.modernwarfare.mc.map.ReconServerManager.resolveTargetY(
                                 server, tid, tx, tz, master.getBlockPos().getY());
                     }
-                    master.setStrikeTarget(clampTargetPos(player.level(), tx, ty, tz));
-                    if (player.level() instanceof ServerLevel server) {
-                        master.launchStrikeSalvo(server);
-                    }
+                    master.setStrikeTarget(clampTargetPos(server, tx, ty, tz));
+                    master.launchStrikeSalvo(server);
                 }
                 case MonitorActionPayload.ACTION_CONNECT_FPV ->
                         master.connectFpv(player, payload.a());
                 case MonitorActionPayload.ACTION_RELAY_TARGET -> {
-                    if (player.level() instanceof ServerLevel server) {
-                        master.relayTargetToStrikeMonitors(server,
-                                clampTargetPos(server, payload.a(), payload.b(), payload.c()));
-                    }
+                    ServerLevel server = player.level();
+                    master.relayTargetToStrikeMonitors(server,
+                            clampTargetPos(server, payload.a(), payload.b(), payload.c()));
                 }
                 default -> {
                 }
@@ -203,9 +202,7 @@ public final class ModernWarfareNetwork {
                     || !ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)) {
                 return;
             }
-            if (!(player.level() instanceof ServerLevel server)) {
-                return;
-            }
+            ServerLevel server = player.level();
             if (!Float.isFinite(payload.nx()) || !Float.isFinite(payload.ny())) {
                 return;
             }
@@ -230,8 +227,8 @@ public final class ModernWarfareNetwork {
                     || !ControlSessions.allows(player, payload.monitorPos(), ControlSessions.ScreenKind.RADAR)) {
                 return;
             }
-            if (!(player.level() instanceof ServerLevel server)
-                    || !(server.getBlockEntity(payload.monitorPos()) instanceof PanelBlockEntity panel)) {
+            ServerLevel server = player.level();
+            if (!(server.getBlockEntity(payload.monitorPos()) instanceof PanelBlockEntity panel)) {
                 return;
             }
             PanelBlockEntity master = panel.master();

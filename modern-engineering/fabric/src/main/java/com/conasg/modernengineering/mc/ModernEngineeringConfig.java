@@ -46,6 +46,9 @@ public final class ModernEngineeringConfig {
             try (Reader reader = Files.newBufferedReader(file)) {
                 Data parsed = GSON.fromJson(reader, Data.class);
                 if (parsed != null) {
+                    if (parsed.configVersion > 1) {
+                        LOGGER.warn("Loading {} configVersion {} with v1 reader", file, parsed.configVersion);
+                    }
                     current = parsed;
                     return;
                 }
@@ -59,7 +62,10 @@ public final class ModernEngineeringConfig {
 
     private static void save(Path file, Data data) {
         try {
-            Files.createDirectories(file.getParent());
+            Path parent = file.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
             try (Writer writer = Files.newBufferedWriter(file)) {
                 GSON.toJson(data, writer);
             }

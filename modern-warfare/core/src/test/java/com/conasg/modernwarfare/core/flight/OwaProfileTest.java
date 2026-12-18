@@ -49,7 +49,7 @@ class OwaProfileTest {
         while (!controller.status().isTerminal()) {
             controller.step(DT);
             if ("cruise".equalsIgnoreCase(controller.currentPhaseName())
-                    || controller.currentPhaseName().toLowerCase().contains("cruise")) {
+                    || controller.currentPhaseName().toLowerCase(java.util.Locale.ROOT).contains("cruise")) {
                 maxCruiseSpeed = Math.max(maxCruiseSpeed, controller.state().speed());
             }
         }

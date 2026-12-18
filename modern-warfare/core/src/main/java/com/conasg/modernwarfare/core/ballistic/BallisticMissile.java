@@ -47,7 +47,6 @@ public final class BallisticMissile implements Flight {
     private double maxAltitude;
     private boolean marvEnabled;
     private double marvSign = 1.0;
-    private double marvCycles = 1.20;
     private double marvStartAlt = -1.0;
 
     /** Fresh launch: vertical tube eject, or along the rail for {@code railLaunch} artillery. */
@@ -96,7 +95,6 @@ public final class BallisticMissile implements Flight {
         this.marvEnabled = true;
         long h = seed * 6364136223846793005L + 1442695040888963407L;
         this.marvSign = ((h >>> 32) & 1L) == 0L ? 1.0 : -1.0;
-        this.marvCycles = 1.15 + (((h >>> 16) & 0xFF) / 255.0) * 0.25;
     }
 
     public boolean isMarvEnabled() {
@@ -115,7 +113,7 @@ public final class BallisticMissile implements Flight {
                 : Vec3.ZERO;
         MissileState next = integrate(state, attitude, thrusting, extraAccel, cfg, dt);
 
-        if (checkTermination(state, next, dt)) {
+        if (checkTermination(next, dt)) {
             return;
         }
 
@@ -265,8 +263,7 @@ public final class BallisticMissile implements Flight {
         return new Vec3(fwdX * aFwd + latX * aLat, ay, fwdZ * aFwd + latZ * aLat);
     }
 
-    private boolean checkTermination(MissileState from, MissileState to, double dt) {
-        Vec3 a = from.position();
+    private boolean checkTermination(MissileState to, double dt) {
         Vec3 b = to.position();
         Vec3 vel = to.velocity();
 

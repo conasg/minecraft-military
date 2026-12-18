@@ -388,16 +388,16 @@ public class PixelSurface {
             double by = -Math.cos(boreRad);
             double cosHalf = Math.cos(Math.toRadians(halfArcDeg));
             for (int py = minY; py <= maxY; py++) {
-                long dy = py - cy;
+                long dy = (long) py - cy;
                 long dy2 = dy * dy;
                 for (int px = minX; px <= maxX; px++) {
-                    long dx = px - cx;
+                    long dx = (long) px - cx;
                     long d2 = dx * dx + dy2;
                     if (d2 == 0 || d2 > r2) {
                         continue;
                     }
                     double dot = dx * bx + dy * by;
-                    if (dot >= 0 && dot * dot >= cosHalf * cosHalf * d2 * (cosHalf < 0 ? -1 : 1)
+                    if ((dot >= 0 && dot * dot >= cosHalf * cosHalf * d2 * (cosHalf < 0 ? -1 : 1))
                             || (cosHalf < 0 && (dot >= 0 || dot * dot <= cosHalf * cosHalf * d2))) {
                         setPixel(px, py, fillArgb);
                     }

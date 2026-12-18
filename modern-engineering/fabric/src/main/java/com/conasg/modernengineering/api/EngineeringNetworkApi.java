@@ -110,10 +110,11 @@ public final class EngineeringNetworkApi {
 
         RadioPropagation.AntennaTier groundTier = RadioPropagation.AntennaTier.NONE;
         BlockPos groundTip = operatorPos;
-        if (station != null && station.antennaTipPos() != null) {
+        BlockPos stationTip = station != null ? station.antennaTipPos() : null;
+        if (station != null && stationTip != null) {
             if (!consumeGroundPower || station.consumeUavUplinkPower()) {
                 groundTier = station.antennaTier();
-                groundTip = station.antennaTipPos();
+                groundTip = stationTip;
             }
         }
 

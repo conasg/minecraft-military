@@ -94,6 +94,7 @@ public final class FlightController implements Flight {
     }
 
     /** Advance one integration substep of duration {@code dt} seconds. No-op once terminal. */
+    @Override
     public void step(double dt) {
         if (status.isTerminal()) {
             return;
@@ -212,27 +213,33 @@ public final class FlightController implements Flight {
 
     // --- accessors (read-only view for the harness / integration layer) ---
 
+    @Override
     public MissileState state() {
         return state;
     }
 
+    @Override
     public FlightStatus status() {
         return status;
     }
 
+    @Override
     public Vec3 impactPoint() {
         return impactPoint;
     }
 
     /** The effect requested at impact, or {@code null} if the missile didn't strike a surface. */
+    @Override
     public ImpactReport impactReport() {
         return impactReport;
     }
 
+    @Override
     public double totalTime() {
         return totalTime;
     }
 
+    @Override
     public double maxAltitude() {
         return maxAltitude;
     }
@@ -247,6 +254,7 @@ public final class FlightController implements Flight {
         return phaseTime;
     }
 
+    @Override
     public String currentPhaseName() {
         return currentPhaseName;
     }

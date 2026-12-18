@@ -823,25 +823,4 @@ public final class RadiationManager {
         }
         return Math.min(0.86f, shield);
     }
-
-    private static String computeRelativeArrow(float playerYawDeg, double dx, double dz, double dy) {
-        double horiz = Math.hypot(dx, dz);
-        if (horiz < 1.2) {
-            return dy > 0.6 ? "▲ ABOVE" : (dy < -0.6 ? "▼ BELOW" : "● HERE");
-        }
-        double targetAngle = Math.toDegrees(Math.atan2(-dx, dz));
-        double rel = ((targetAngle - playerYawDeg) % 360.0 + 540.0) % 360.0 - 180.0;
-        String hArrow;
-        if (Math.abs(rel) <= 22.5) hArrow = "↑";
-        else if (rel > 22.5 && rel <= 67.5) hArrow = "↗";
-        else if (rel > 67.5 && rel <= 112.5) hArrow = "→";
-        else if (rel > 112.5 && rel <= 157.5) hArrow = "↘";
-        else if (rel < -22.5 && rel >= -67.5) hArrow = "↖";
-        else if (rel < -67.5 && rel >= -112.5) hArrow = "←";
-        else if (rel < -112.5 && rel >= -157.5) hArrow = "↙";
-        else hArrow = "↓";
-
-        String vHint = dy > 2.2 ? " ▲" : (dy < -2.2 ? " ▼" : "");
-        return hArrow + vHint;
-    }
 }

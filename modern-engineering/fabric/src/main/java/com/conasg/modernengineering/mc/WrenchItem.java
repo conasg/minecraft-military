@@ -169,28 +169,28 @@ public final class WrenchItem extends Item {
 
     private static String describeOrientation(BlockState state) {
         if (state.getBlock() instanceof CableRackBlock) {
-            return state.getValue(CableRackBlock.FACING).getSerializedName().toUpperCase()
+            return state.getValue(CableRackBlock.FACING).getSerializedName().toUpperCase(java.util.Locale.ROOT)
                     + (state.getValue(CableRackBlock.ROTATED) ? " (90°)" : "");
         }
         if (state.getBlock() instanceof ConduitGlandBlock) {
-            return "Axis " + state.getValue(ConduitGlandBlock.AXIS).getSerializedName().toUpperCase()
+            return "Axis " + state.getValue(ConduitGlandBlock.AXIS).getSerializedName().toUpperCase(java.util.Locale.ROOT)
                     + " / " + (state.getValue(ConduitGlandBlock.ROTATION) * 90) + "°";
         }
         if (state.hasProperty(BlockStateProperties.AXIS)) {
-            return state.getValue(BlockStateProperties.AXIS).getSerializedName().toUpperCase();
+            return state.getValue(BlockStateProperties.AXIS).getSerializedName().toUpperCase(java.util.Locale.ROOT);
         }
         if (state.hasProperty(BlockStateProperties.FACING)) {
-            return state.getValue(BlockStateProperties.FACING).getSerializedName().toUpperCase();
+            return state.getValue(BlockStateProperties.FACING).getSerializedName().toUpperCase(java.util.Locale.ROOT);
         }
         if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
-            String dir = state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName().toUpperCase();
+            String dir = state.getValue(BlockStateProperties.HORIZONTAL_FACING).getSerializedName().toUpperCase(java.util.Locale.ROOT);
             if (state.hasProperty(BlockStateProperties.HALF)) {
-                dir += " / " + state.getValue(BlockStateProperties.HALF).getSerializedName().toUpperCase();
+                dir += " / " + state.getValue(BlockStateProperties.HALF).getSerializedName().toUpperCase(java.util.Locale.ROOT);
             }
             return dir;
         }
         if (state.hasProperty(BlockStateProperties.SLAB_TYPE)) {
-            return state.getValue(BlockStateProperties.SLAB_TYPE).getSerializedName().toUpperCase();
+            return state.getValue(BlockStateProperties.SLAB_TYPE).getSerializedName().toUpperCase(java.util.Locale.ROOT);
         }
         return "rotated";
     }

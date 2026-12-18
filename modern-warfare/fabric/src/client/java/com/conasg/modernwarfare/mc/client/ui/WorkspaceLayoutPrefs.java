@@ -71,11 +71,15 @@ public final class WorkspaceLayoutPrefs {
         props.setProperty(KEY_MM_GRID, Boolean.toString(CONFIG.minimapShowGrid()));
         props.setProperty(KEY_MM_COORDS, Boolean.toString(CONFIG.minimapShowCoords()));
         try {
-            Files.createDirectories(path.getParent());
+            Path parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
             try (OutputStream out = Files.newOutputStream(path)) {
                 props.store(out, "Modern Warfare Tactical Workspace & Minimap preferences");
             }
         } catch (IOException ignored) {
+            // Non-fatal client layout preference save failure
         }
     }
 
@@ -103,12 +107,14 @@ public final class WorkspaceLayoutPrefs {
                 try {
                     CONFIG.setMinimapScale(Double.parseDouble(props.getProperty(KEY_MM_SCALE)));
                 } catch (NumberFormatException ignored) {
+                    // Keep default minimap scale on malformed property
                 }
             }
             if (props.containsKey(KEY_MM_ZOOM)) {
                 try {
                     CONFIG.setMinimapZoomBlocks(Integer.parseInt(props.getProperty(KEY_MM_ZOOM)));
                 } catch (NumberFormatException ignored) {
+                    // Keep default minimap zoom on malformed property
                 }
             }
             if (props.containsKey(KEY_MM_CORNER)) {
@@ -121,6 +127,7 @@ public final class WorkspaceLayoutPrefs {
                 CONFIG.setMinimapShowCoords(Boolean.parseBoolean(props.getProperty(KEY_MM_COORDS)));
             }
         } catch (IOException ignored) {
+            // Fall back to default workspace layout on IO error
         }
     }
 

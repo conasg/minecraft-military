@@ -102,6 +102,7 @@ public final class TeamSavedData extends SavedData {
                         members.put(pid, role);
                         names.put(pid, pname);
                     } catch (IllegalArgumentException ignored) {
+                        // Skip malformed member UUID entry
                     }
                 }
             }
@@ -125,6 +126,7 @@ public final class TeamSavedData extends SavedData {
                     invites.add(new TeamInvite(teamId, teamName, teamCallsign, target, inviter, inviterName, created, expires));
                 }
             } catch (IllegalArgumentException ignored) {
+                // Skip malformed invite UUID entry
             }
         }
         data.directory.loadAll(records, invites);

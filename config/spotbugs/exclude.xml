@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+    <!-- Sponge Mixin classes use synthetic @Shadow/@Inject fields and methods rewritten at runtime -->
+    <Match>
+        <Package name="~.*\.mixin(\..*)?"/>
+    </Match>
+
+    <!-- Defensive copying of internal arrays/collections is intentionally avoided on hot 20Hz/60FPS paths -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+
+    <!-- SpotBugs 4.9 atomicity heuristic flags every primitive in a game-thread class with a single volatile flag.
+         Real non-atomic volatile updates are caught cleanly at compile time by Error Prone NonAtomicVolatileUpdate. -->
+    <Match>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE,AT_NONATOMIC_64BIT_PRIMITIVE,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+    </Match>
+
+    <!-- Fabric/Minecraft public registry fields, config test overrides, and render-state structs -->
+    <Match>
+        <Bug pattern="MS_SHOULD_BE_FINAL,MS_EXPOSE_REP,MS_PKGPROTECT,MS_CANNOT_BE_FINAL,PA_PUBLIC_PRIMITIVE_ATTRIBUTE"/>
+    </Match>
+
+    <!-- Netty/Minecraft FriendlyByteBuf fluent write* methods return `this` and are intentionally ignored -->
+    <Match>
+        <Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"/>
+        <Or>
+            <Class name="~.*Payload(\$.*)?"/>
+            <Class name="~.*Snapshot(\$.*)?"/>
+            <Class name="~.*AnchorData(\$.*)?"/>
+        </Or>
+    </Match>
+
+    <!-- Broad defensive catch-alls around world/config IO -->
+    <Match>
+        <Bug pattern="REC_CATCH_EXCEPTION,DE_MIGHT_IGNORE"/>
+    </Match>
+
+    <!-- SpotBugs 4.9.8 emits false-positive DLS_DEAD_LOCAL_STORE on Java 21+ record deconstruction patterns;
+         Error Prone UnusedVariable enforces zero dead locals cleanly at compile time. -->
+    <Match>
+        <Bug pattern="DLS_DEAD_LOCAL_STORE"/>
+    </Match>
+
+    <!-- Headless GameTests legitimately set static test-only config overrides -->
+    <Match>
+        <Package name="~.*\.gametest(\..*)?"/>
+        <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
+    </Match>
+</FindBugsFilter>

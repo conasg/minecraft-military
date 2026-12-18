@@ -215,7 +215,7 @@ public final class TacticalUxSandbox {
                 exportAllSnapshots(out);
                 frame.setTitle("Modern Warfare — UX Sandbox (Exported to " + out.getPath() + ")");
             } catch (IOException ex) {
-                ex.printStackTrace();
+                throw new java.io.UncheckedIOException("Failed to export UX preview PNGs", ex);
             }
         });
 

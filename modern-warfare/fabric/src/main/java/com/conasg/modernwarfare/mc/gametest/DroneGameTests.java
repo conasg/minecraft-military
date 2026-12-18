@@ -298,7 +298,6 @@ public class DroneGameTests {
 
     /** The bomber's drop: one impact-fuzed bomblet — lethal beside the burst, gentle on terrain. */
     public void bomberDropFragmentsButSparesTerrain(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
         DroneEntity bomber = pilotedDrone(helper, new BlockPos(4, 10, 6),
                 com.conasg.modernwarfare.mc.DroneType.BOMBER);
         bomber.loadPayload();

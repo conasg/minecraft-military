@@ -104,7 +104,7 @@ public final class IndustrialMachineRenderer
         if (emp) {
             long seed = now / 90L;
             for (int row = 6; row < TEX_H - 6; row += 4) {
-                if (((row * 31 + seed) & 7L) == 0L) {
+                if (((row * 31L + seed) & 7L) == 0L) {
                     c.fillRect(6, row, TEX_W - 12, 1, 0xFF281212);
                 }
             }

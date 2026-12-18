@@ -181,12 +181,12 @@ public final class CrtGuiPrimitives {
      */
     public static void drawButton(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String text,
                                   int mouseX, int mouseY, int bg, int border, int textCol) {
-        TacticalTheme.KeyStyle style = classifyKeyStyle(bg, border, textCol);
+        TacticalTheme.KeyStyle style = classifyKeyStyle(bg, border);
         int fgOverride = (style == TacticalTheme.KeyStyle.DARK) ? textCol : 0;
         drawHardwareButton(g, font, x, y, w, h, text, mouseX, mouseY, style, fgOverride);
     }
 
-    private static TacticalTheme.KeyStyle classifyKeyStyle(int bg, int border, int textCol) {
+    private static TacticalTheme.KeyStyle classifyKeyStyle(int bg, int border) {
         int br = (bg >> 16) & 0xFF, bgc = (bg >> 8) & 0xFF, bb = bg & 0xFF;
         int cr = (border >> 16) & 0xFF, cg = (border >> 8) & 0xFF, cb = border & 0xFF;
         // Detect crimson/red destructive or exit keys

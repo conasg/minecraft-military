@@ -292,6 +292,7 @@ public final class StrikeMonitorApp {
                 state.selectedPoiId = UUID.fromString(hitId.substring(TacticalMapRenderer.POI_HIT_PREFIX.length()));
                 return true;
             } catch (IllegalArgumentException ignored) {
+                // Ignore malformed POI hit ID
             }
         }
         if (FIELD_X.equals(hitId)) {

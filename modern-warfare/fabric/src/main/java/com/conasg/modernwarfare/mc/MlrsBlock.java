@@ -67,8 +67,9 @@ public class MlrsBlock extends LauncherBlock {
         }
         // No GUI: an empty hand reads the rack status instead.
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof MlrsBlockEntity rack) {
-            Object target = rack.getTarget() != null
-                    ? rack.getTarget().toShortString()
+            BlockPos rackTarget = rack.getTarget();
+            Object target = rackTarget != null
+                    ? rackTarget.toShortString()
                     : Component.translatable("status.modern_warfare.no_target");
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.mlrs.status",
                     rack.rocketsLoaded(), MlrsBlockEntity.RACK_SIZE, target));

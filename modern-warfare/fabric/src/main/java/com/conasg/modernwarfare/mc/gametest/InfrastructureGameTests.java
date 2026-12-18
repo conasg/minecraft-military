@@ -1088,7 +1088,6 @@ public class InfrastructureGameTests {
 
     /** Power Monitor listens over Data/Combined cables and reads real Coal Generator +40 E/t without duplicates. */
     public void powerMonitorReadsRealGeneratorOverData(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
         BlockPos genRel = new BlockPos(4, 1, 4);
         BlockPos batRel = new BlockPos(6, 1, 4);
         BlockPos monRel = new BlockPos(8, 1, 4);

@@ -352,14 +352,16 @@ public final class TacticalTabletPane implements TacticalPane {
         dirty = true;
 
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && hit != null) {
-            if (BTN_CLOSE.equals(hit) && latestCloseRequest != null) {
+            Runnable closeAction = latestCloseRequest;
+            if (BTN_CLOSE.equals(hit) && closeAction != null) {
                 playClick();
-                latestCloseRequest.run();
+                closeAction.run();
                 return true;
             }
-            if (BTN_HEADER_ACTION.equals(hit) && latestHeaderAction != null) {
+            Runnable headerAction = latestHeaderAction;
+            if (BTN_HEADER_ACTION.equals(hit) && headerAction != null) {
                 playClick();
-                latestHeaderAction.run();
+                headerAction.run();
                 return true;
             }
             if (hit.startsWith(PREFIX_APP)) {
@@ -379,7 +381,8 @@ public final class TacticalTabletPane implements TacticalPane {
         if (isActiveAppScrambled()) {
             return true;
         }
-        return activeApp.onBodyClick(ecx, ecy, event.button(), ctx) || true;
+        activeApp.onBodyClick(ecx, ecy, event.button(), ctx);
+        return true;
     }
 
     @Override

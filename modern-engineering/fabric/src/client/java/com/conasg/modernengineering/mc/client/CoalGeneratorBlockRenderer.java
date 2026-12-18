@@ -78,7 +78,7 @@ public final class CoalGeneratorBlockRenderer
         state.textureId = LCD_CACHE.getOrUpdate(gen.getBlockPos(), hash, animate, c -> {
             long now = System.currentTimeMillis();
             boolean pulse = ((now / ACTIVE_REDRAW_MS) & 1L) == 0L;
-            renderDisplay(c, emp, enabled, burning, energyPct, burnPct, burnSec, drawRate, fuelCount, consumers, pulse, now);
+            renderDisplay(c, emp, enabled, burning, energyPct, burnPct, burnSec, drawRate, fuelCount, pulse, now);
         });
     }
 
@@ -93,7 +93,7 @@ public final class CoalGeneratorBlockRenderer
     }
 
     private static void renderDisplay(CrtCanvas c, boolean emp, boolean enabled, boolean burning, int energyPct, int burnPct,
-                                      int burnSec, int drawRate, int fuelCount, int consumers, boolean pulse, long now) {
+                                      int burnSec, int drawRate, int fuelCount, boolean pulse, long now) {
         c.clear(0xFF151C18);
         c.drawRect(0, 0, TEX_W, TEX_H, 0xFF33473C);
         c.fillRect(3, 3, TEX_W - 6, TEX_H - 6, CrtCanvas.BG_DARK);
@@ -101,7 +101,7 @@ public final class CoalGeneratorBlockRenderer
         if (emp) {
             long seed = now / 90L;
             for (int row = 6; row < TEX_H - 6; row += 4) {
-                if (((row * 31 + seed) & 7L) == 0L) {
+                if (((row * 31L + seed) & 7L) == 0L) {
                     c.fillRect(6, row, TEX_W - 12, 1, 0xFF281212);
                 }
             }

@@ -58,9 +58,7 @@ import java.util.UUID;
 public final class CableWorldManager extends SavedData {
 
     public static final int SCHEMA_VERSION = 1;
-    private static final double BROADCAST_RANGE = 160.0;
     private static final double MAX_CUT_REACH = 7.5;
-    private static final int LOOSE_DESPAWN_TICKS = 300; // 15 seconds after settling
 
     private record IdentityEntry(BlockPos pos, String vlan, String key) {
         static final Codec<IdentityEntry> CODEC = RecordCodecBuilder.create(instance ->
@@ -135,6 +133,7 @@ public final class CableWorldManager extends SavedData {
                 long packed = Long.parseLong(e.getKey());
                 manager.customLabels.put(BlockPos.of(packed).immutable(), e.getValue());
             } catch (NumberFormatException ignored) {
+                // Skip malformed legacy label key
             }
         }
         for (IdentityEntry entry : identities) {
@@ -238,9 +237,7 @@ public final class CableWorldManager extends SavedData {
         ServerTickEvents.END_SERVER_TICK.register(CableWorldManager::onServerTick);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
-            if (player.level() instanceof ServerLevel level) {
-                get(level).syncAllTo(player);
-            }
+            get(player.level()).syncAllTo(player);
         });
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) ->
                 get(destination).syncAllTo(player));
@@ -413,7 +410,6 @@ public final class CableWorldManager extends SavedData {
                 || blockState.getBlock() instanceof HvBushingBlock;
         boolean isInsulator = blockState.getBlock() instanceof InsulatorBlock;
         boolean isGland = blockState.getBlock() instanceof ConduitGlandBlock;
-        boolean isRack = blockState.getBlock() instanceof CableRackBlock;
         boolean isDeviceBlock = blockState.getBlock() instanceof com.conasg.modernengineering.api.CablePortProvider
                 || blockState.getBlock() instanceof BreakerPanelBlock
                 || blockState.getBlock() instanceof CoalGeneratorBlock

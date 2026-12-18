@@ -261,6 +261,7 @@ public final class BlastDoorBlockEntity extends BlockEntity {
                 try {
                     authorizedSwitches.add(BlockPos.of(Long.parseLong(token.trim())));
                 } catch (NumberFormatException ignored) {
+                    // Skip malformed switch position token
                 }
             }
         }

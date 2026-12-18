@@ -16,7 +16,6 @@ import net.minecraft.world.level.Level;
 /** Owns strike-fuze contact checks and the drone's destructive lifecycle. */
 public final class DroneCombatController {
 
-    private static final float STRIKE_BLAST = 2.8f;
     private static final double ARM_SPEED = 6.0;
     private static final double FORWARD_CONTACT_DOT = 0.3;
     private static final double FRONTAL_SPEED_RATIO = 0.7;

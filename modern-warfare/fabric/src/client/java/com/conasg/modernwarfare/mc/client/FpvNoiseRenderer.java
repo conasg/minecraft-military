@@ -32,11 +32,12 @@ final class FpvNoiseRenderer {
     }
 
     private static Identifier[] frames() {
-        if (frames != null) {
-            return frames;
+        Identifier[] cached = frames;
+        if (cached != null) {
+            return cached;
         }
         Random random = new Random(0x5747A71C);
-        frames = new Identifier[FRAME_COUNT];
+        Identifier[] built = new Identifier[FRAME_COUNT];
         for (int frame = 0; frame < FRAME_COUNT; frame++) {
             NativeImage image = new NativeImage(FRAME_SIZE, FRAME_SIZE, false);
             for (int y = 0; y < FRAME_SIZE; y++) {
@@ -48,8 +49,9 @@ final class FpvNoiseRenderer {
             String name = "fpv_noise_" + frame;
             Identifier id = ModernWarfare.id(name);
             Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> name, image));
-            frames[frame] = id;
+            built[frame] = id;
         }
-        return frames;
+        frames = built;
+        return built;
     }
 }

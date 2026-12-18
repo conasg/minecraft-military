@@ -63,6 +63,7 @@ public final class ConfiguratorPresetStore {
                     return new ArrayList<>(cached);
                 }
             } catch (Exception ignored) {
+                // Corrupt or missing preset file; fall back to defaults
             }
         }
         cached = new ArrayList<>();
@@ -99,9 +100,13 @@ public final class ConfiguratorPresetStore {
     private static void saveInternal() {
         Path path = filePath();
         try {
-            Files.createDirectories(path.getParent());
+            Path parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
             Files.writeString(path, GSON.toJson(cached, LIST_TYPE), StandardCharsets.UTF_8);
         } catch (IOException ignored) {
+            // Non-fatal client preset persistence failure
         }
     }
 }

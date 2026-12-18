@@ -49,7 +49,6 @@ public final class LaserTurretRenderer
     public void extractRenderState(LaserTurretBlockEntity laser, LaserRenderState state, float partialTick,
                                    Vec3 cameraPos, @Nullable ModelFeatureRenderer.CrumblingOverlay crumbling) {
         BlockEntityRenderState.extractBase(laser, state, crumbling);
-        state.firing = laser.isFiring();
 
         float desiredYaw;
         float desiredPitch;
@@ -144,7 +143,6 @@ public final class LaserTurretRenderer
     }
 
     public static final class LaserRenderState extends BlockEntityRenderState {
-        public boolean firing;
         public float yawRad;
         public float pitchRad;
     }

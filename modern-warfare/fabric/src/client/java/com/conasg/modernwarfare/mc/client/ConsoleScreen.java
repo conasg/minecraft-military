@@ -144,10 +144,10 @@ public class ConsoleScreen extends Screen {
                 ready > 0 ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.MUTED);
 
         // Tube readiness + ballistic solution row
-        long dx = parse(0) - consolePos.getX();
-        long dz = parse(2) - consolePos.getZ();
-        int rng = (int) Math.round(Math.hypot(dx, dz));
-        int brg = (((int) Math.round(Math.toDegrees(Math.atan2(dx, -dz)))) + 360) % 360;
+        long dx = (long) parse(0) - consolePos.getX();
+        long dz = (long) parse(2) - consolePos.getZ();
+        int rng = (int) Math.round(Math.hypot((double) dx, (double) dz));
+        int brg = (((int) Math.round(Math.toDegrees(Math.atan2((double) dx, (double) -dz)))) + 360) % 360;
         String solution = String.format("RNG %dM  BRG %03d", rng, brg);
         g.text(font, solution, r - 10 - font.width(solution), t + 86, CrtGuiPrimitives.CYAN, false);
 

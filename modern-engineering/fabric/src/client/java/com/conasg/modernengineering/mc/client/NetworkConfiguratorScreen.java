@@ -129,7 +129,7 @@ public final class NetworkConfiguratorScreen extends Screen {
         int lx = l + 10;
         int fw = LEFT_W - 20;
         if (data.hasTarget()) {
-            g.text(font, Component.literal(data.deviceType().toUpperCase()), lx, t + 31, CYAN, false);
+            g.text(font, Component.literal(data.deviceType().toUpperCase(java.util.Locale.ROOT)), lx, t + 31, CYAN, false);
             g.text(font, Component.literal(data.pos().toShortString()
                     + "  " + (data.currentHasKey() ? "[KEY]" : "[OPEN]")),
                     lx, t + 42, data.currentHasKey() ? GREEN : AMBER, false);

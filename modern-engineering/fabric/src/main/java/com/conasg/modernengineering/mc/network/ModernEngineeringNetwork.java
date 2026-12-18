@@ -56,9 +56,7 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(CableCutPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level)) {
-                return;
-            }
+            ServerLevel level = player.level();
             CableWorldManager manager = CableWorldManager.get(level);
             if (payload.removeWhole()) {
                 manager.removeCable(level, player, payload.cableId());
@@ -69,7 +67,8 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(ConfigureTransceiverPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
+            ServerLevel level = player.level();
+            if (DimensionInterference.isScrambled(level)) {
                 return;
             }
             if (!canInteractBlock(level, player, payload.pos(), INTERACT_REACH_SQ)) {
@@ -83,7 +82,8 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(MonitorActionPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
+            ServerLevel level = player.level();
+            if (DimensionInterference.isScrambled(level)) {
                 return;
             }
             if (!canInteractBlock(level, player, payload.masterPos(), MONITOR_REACH_SQ)) {
@@ -114,7 +114,8 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(ConfigureDevicePayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
+            ServerLevel level = player.level();
+            if (DimensionInterference.isScrambled(level)) {
                 return;
             }
             ItemStack held = findHeldConfigurator(player);
@@ -156,9 +157,7 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(ToggleGeneratorPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level)) {
-                return;
-            }
+            ServerLevel level = player.level();
             BlockPos pos = payload.pos();
             if (!canInteractBlock(level, player, pos, INTERACT_REACH_SQ)) {
                 return;
@@ -173,9 +172,7 @@ public final class ModernEngineeringNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(BlastDoorActionPayload.TYPE, (payload, ctx) -> {
             ServerPlayer player = ctx.player();
-            if (!(player.level() instanceof ServerLevel level)) {
-                return;
-            }
+            ServerLevel level = player.level();
             BlockPos pos = payload.masterPos();
             if (!canInteractBlock(level, player, pos, INTERACT_REACH_SQ)) {
                 return;

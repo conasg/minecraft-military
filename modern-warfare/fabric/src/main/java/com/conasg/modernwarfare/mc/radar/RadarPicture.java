@@ -134,27 +134,6 @@ public final class RadarPicture {
         }
     }
 
-    private void updateGlow(ServerLevel level, Collection<Track> tracks) {
-        Set<Integer> current = new HashSet<>();
-        for (Track track : tracks) {
-            if (!friendlyIds.contains((int) track.id())) {
-                current.add((int) track.id());
-            }
-        }
-        for (int id : current) {
-            if (glowing.add(id)) {
-                RadarGlowRegistry.claim(level, id, owner);
-            }
-        }
-        glowing.removeIf(id -> {
-            if (!current.contains(id)) {
-                RadarGlowRegistry.release(level, id, owner);
-                return true;
-            }
-            return false;
-        });
-    }
-
     private void blipNewContacts(ServerLevel level, Collection<Track> tracks) {
         boolean fresh = false;
         Set<Long> current = new HashSet<>();

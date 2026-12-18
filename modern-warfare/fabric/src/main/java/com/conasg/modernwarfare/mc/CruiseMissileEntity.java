@@ -263,9 +263,13 @@ public class CruiseMissileEntity extends Entity {
 
         FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
 
-        FlightTickRunner.advance(controller);
+        Flight activeController = this.controller;
+        if (activeController == null) {
+            return;
+        }
+        FlightTickRunner.advance(activeController);
 
-        var s = controller.state();
+        var s = activeController.state();
         setPos(s.position().x(), s.position().y(), s.position().z());
         // Per-tick delta (blocks/tick) so the entity tracker reports motion for client smoothing.
         var v = s.velocity();
@@ -286,8 +290,8 @@ public class CruiseMissileEntity extends Entity {
             return; // the flight continues virtually (ballistic midcourse) — this entity is done
         }
 
-        if (controller.status().isTerminal()) {
-            onImpact();
+        if (activeController.status().isTerminal()) {
+            onImpact(activeController);
         }
     }
 
@@ -353,14 +357,14 @@ public class CruiseMissileEntity extends Entity {
         setXRot((float) (Mth.atan2(vy, horiz) * (180.0 / Math.PI)));
     }
 
-    private void onImpact() {
-        this.terminalStatus = controller.status();
-        var ip = controller.impactPoint();
+    private void onImpact(Flight activeController) {
+        this.terminalStatus = activeController.status();
+        var ip = activeController.impactPoint();
         if (ip != null) {
             this.recordedImpact = new Vec3(ip.x(), ip.y(), ip.z());
         }
         if (level() instanceof ServerLevel server) {
-            MissileOutcomeReporter.completeEntity(server, this, controller, terminalStatus, recordedImpact);
+            MissileOutcomeReporter.completeEntity(server, this, activeController, terminalStatus, recordedImpact);
         }
         discard(); // stops refreshing FLIGHT_TICKET -> chunks release themselves ~2s later
     }
@@ -653,8 +657,9 @@ public class CruiseMissileEntity extends Entity {
 
     private void tickChaffDispenser(ServerLevel server) {
         // Optional test-command midpoint chaff cascade (drops 3 rapid puffs right around 50% range)
-        if (midpointChaffTriggerDist > 0.0 && launchOrigin != null) {
-            double traveled = Math.hypot(getX() - launchOrigin.x, getZ() - launchOrigin.z);
+        Vec3 origin = this.launchOrigin;
+        if (midpointChaffTriggerDist > 0.0 && origin != null) {
+            double traveled = Math.hypot(getX() - origin.x, getZ() - origin.z);
             if (traveled >= midpointChaffTriggerDist) {
                 midpointChaffTriggerDist = -1.0;
                 scheduledTestChaffDelay = 0;

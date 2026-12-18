@@ -51,7 +51,6 @@ public final class CiwsRenderer
     public void extractRenderState(CiwsBlockEntity ciws, CiwsRenderState state, float partialTick,
                                    Vec3 cameraPos, @Nullable ModelFeatureRenderer.CrumblingOverlay crumbling) {
         BlockEntityRenderState.extractBase(ciws, state, crumbling);
-        state.firing = ciws.isFiring();
         double ticks = ciws.getLevel() != null ? ciws.getLevel().getGameTime() + partialTick : 0.0;
 
         AimVector aim = resolveSlewedAim(ciws, partialTick);
@@ -172,7 +171,6 @@ public final class CiwsRenderer
     }
 
     public static final class CiwsRenderState extends BlockEntityRenderState {
-        public boolean firing;
         public float yawRad;
         public float pitchRad;
         public float barrelRollRad;

@@ -105,9 +105,11 @@ public final class TeamMapStorage {
                 try {
                     Files.deleteIfExists(p);
                 } catch (IOException ignored) {
+                    // Best-effort buffer file cleanup
                 }
             });
         } catch (IOException ignored) {
+            // Best-effort buffer directory cleanup
         }
     }
 

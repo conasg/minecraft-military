@@ -60,7 +60,8 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
             if (u != null) {
                 return u;
             }
-            return cells[(ly << 8) | (lz << 4) | lx];
+            arr = cells;
+            return arr != null ? arr[(ly << 8) | (lz << 4) | lx] : VoxelMaterial.AIR;
         }
 
         private synchronized void unpack() {

@@ -281,7 +281,7 @@ public final class EngineeringMonitorApps {
                 "Configure VLAN and network key");
 
         if (w >= 360 && !state.settingsOpen) {
-            String vl = "VL:" + master.vlan().toUpperCase() + (master.hasKey() ? " [KEY]" : " [OPN]");
+            String vl = "VL:" + master.vlan().toUpperCase(java.util.Locale.ROOT) + (master.hasKey() ? " [KEY]" : " [OPN]");
             c.drawText(vl, 114, 9, CrtCanvas.CYAN);
         }
 
@@ -315,7 +315,7 @@ public final class EngineeringMonitorApps {
         boolean vlanFocused = state.activeField == 1;
         c.fillRect(pad, y, fieldW, 18, vlanFocused ? 0xFF102A1C : 0xFF091610);
         c.drawRect(pad, y, fieldW, 18, vlanFocused ? CrtCanvas.GREEN : CrtCanvas.BORDER_DIM);
-        String vlanDisp = "> " + state.draftVlan.toUpperCase() + (vlanFocused && blink ? "_" : "");
+        String vlanDisp = "> " + state.draftVlan.toUpperCase(java.util.Locale.ROOT) + (vlanFocused && blink ? "_" : "");
         c.drawText(vlanDisp, pad + 5, y + 5, CrtCanvas.GREEN);
         c.registerHit("cfg:vlan", pad, y, fieldW, 18);
         y += 26;
@@ -482,7 +482,7 @@ public final class EngineeringMonitorApps {
         c.fillRect(monX, monY, monW, monH, 0xFF10261A);
         c.drawRect(monX, monY, monW, monH, CrtCanvas.GREEN);
         c.drawTextCentered("MONITOR", monX + monW / 2, monY + 7, CrtCanvas.GREEN);
-        String vl = master.vlan().toUpperCase();
+        String vl = master.vlan().toUpperCase(java.util.Locale.ROOT);
         if (vl.length() > 9) vl = vl.substring(0, 9);
         c.drawTextCentered(vl, monX + monW / 2, monY + 19, CrtCanvas.CYAN);
 

@@ -191,11 +191,11 @@ public final class CoalGeneratorBlockEntity extends BlockEntity
     }
 
     public boolean isEmpDisabled() {
-        return level != null && level.isClientSide() ? clientEmpDisabled : empDisabledTicks > 0;
+        return (level != null && level.isClientSide()) ? clientEmpDisabled : empDisabledTicks > 0;
     }
 
     public boolean isEnabled() {
-        return level != null && level.isClientSide() ? clientEnabled : enabled;
+        return (level != null && level.isClientSide()) ? clientEnabled : enabled;
     }
 
     public void setEnabled(boolean enabled) {

@@ -81,13 +81,13 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
         if (DimensionInterference.isScrambled(level)) {
             return false;
         }
-        return level != null && level.isClientSide()
+        return (level != null && level.isClientSide())
                 ? clientOperational
-                : empDisabledTicks <= 0 && battery.isPowered();
+                : (empDisabledTicks <= 0 && battery.isPowered());
     }
 
     public int batteryPercent() {
-        return level != null && level.isClientSide() ? clientPercent : battery.percent();
+        return (level != null && level.isClientSide()) ? clientPercent : battery.percent();
     }
 
     public double batteryCharge() {

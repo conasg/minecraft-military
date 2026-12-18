@@ -729,6 +729,7 @@ public final class ReconServerManager {
             ModernWarfareNetwork.sendToPlayer(player,
                     new MapTilesPayload(teamId, dimId, gameTick, localUnsynced, compressed));
         } catch (IOException ignored) {
+            // Best-effort tile batch compression
         }
     }
 }

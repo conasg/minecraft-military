@@ -49,7 +49,7 @@ final class ClientBlastInstance {
         final PuffKind kind;
         int age;
         final int maxAge;
-        float r, g, b, emissive;
+        float r, g, b;
 
         CloudPuff(double x, double y, double z,
                   float startSize, float maxSize, int maxAge, PuffKind kind, Random rng) {
@@ -227,7 +227,7 @@ final class ClientBlastInstance {
             spawnInitialEmbers();
         }
         if (clientLevel != null) {
-            checkDelayedAcousticArrival(clientLevel);
+            checkDelayedAcousticArrival();
         }
     }
 
@@ -300,7 +300,7 @@ final class ClientBlastInstance {
             // Exact closed-form match to BlastPhysics.shockwaveArrivalTicks on the server!
             shockwaveRadius = BlastPhysics.shockwaveRadiusBlocks(spec, ageSeconds);
         }
-        checkDelayedAcousticArrival(level);
+        checkDelayedAcousticArrival();
 
         if (containedUnderground || highAltEmp) {
             return ageTicks > maxAgeTicks;
@@ -433,7 +433,7 @@ final class ClientBlastInstance {
         }
     }
 
-    private void checkDelayedAcousticArrival(ClientLevel level) {
+    private void checkDelayedAcousticArrival() {
         if (playedDelayedAudio) {
             return;
         }
@@ -516,7 +516,6 @@ final class ClientBlastInstance {
             e.r = 1.0f;
             e.g = 0.62f + rng.nextFloat() * 0.34f;
             e.b = 0.14f + rng.nextFloat() * 0.16f;
-            e.emissive = 1.0f;
             puffs.add(e);
         }
     }
@@ -541,7 +540,6 @@ final class ClientBlastInstance {
                 p.r = 0.94f * p.shadeVariation;
                 p.g = 0.96f * p.shadeVariation;
                 p.b = 0.98f * p.shadeVariation;
-                p.emissive = 0.0f;
                 puffs.add(p);
             }
             return;
@@ -553,7 +551,7 @@ final class ClientBlastInstance {
             int spawn = Math.max(1, (int) Math.round((isNuclear ? 3.5 : 2.0) * simRate));
             double stemR = Math.max(1.5, torusMajorR * 0.55);
             for (int i = 0; i < spawn; i++) {
-                float az = rng.nextFloat() * 6.283f;
+                float az = (float) (rng.nextDouble() * Math.PI * 2.0);
                 double r = rng.nextDouble() * stemR;
                 float sz = (float) (0.16 + rng.nextDouble() * 0.22 * Math.sqrt(plumeScale));
                 CloudPuff e = new CloudPuff(
@@ -567,7 +565,6 @@ final class ClientBlastInstance {
                 e.r = 1.0f;
                 e.g = 0.45f + rng.nextFloat() * 0.45f;
                 e.b = 0.08f + rng.nextFloat() * 0.14f;
-                e.emissive = 1.0f;
                 puffs.add(e);
             }
         }

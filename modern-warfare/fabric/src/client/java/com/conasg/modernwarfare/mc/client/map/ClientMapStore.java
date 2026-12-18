@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Client-side mipmapped tile cache, live tactical overlay cache, and throttled viewport delta
@@ -30,7 +31,7 @@ public final class ClientMapStore {
     private static final Map<String, Long> LAST_REQ_MS = new ConcurrentHashMap<>();
 
     private static volatile long latestServerTick;
-    private static volatile int revision;
+    private static final AtomicInteger REVISION = new AtomicInteger();
 
     private ClientMapStore() {
     }
@@ -40,11 +41,11 @@ public final class ClientMapStore {
         OVERLAYS.clear();
         LAST_REQ_MS.clear();
         latestServerTick = 0L;
-        revision++;
+        REVISION.incrementAndGet();
     }
 
     public static int revision() {
-        return revision;
+        return REVISION.get();
     }
 
     public static long latestServerTick() {
@@ -74,14 +75,14 @@ public final class ClientMapStore {
             }
             map.put(tile.chunkKey(), MapColorGrade.buildMips(tile, payload.localUnsynced()));
         }
-        revision++;
+        REVISION.incrementAndGet();
     }
 
     public static void applyOverlay(MapOverlayPayload payload) {
         com.conasg.modernwarfare.mc.client.ClientTeamState.observeTeamId(payload.teamId());
         latestServerTick = Math.max(latestServerTick, payload.serverGameTick());
         OVERLAYS.put(storeKey(payload.teamId(), payload.dimensionId()), payload);
-        revision++;
+        REVISION.incrementAndGet();
     }
 
     @Nullable

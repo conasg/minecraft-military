@@ -78,7 +78,7 @@ public final class DynamicAcousticAudio {
                 WeighedSoundEvents resolved = soundManager.getSoundEvent(customId);
                 if (resolved != null) {
                     Sound picked = resolved.getSound(SoundInstance.createUnseededRandom());
-                    if (picked != SoundManager.EMPTY_SOUND) {
+                    if (!java.util.Objects.equals(picked, SoundManager.EMPTY_SOUND)) {
                         Sound wideSound = new Sound(
                                 picked.getLocation(),
                                 ConstantFloat.of(1.0f),

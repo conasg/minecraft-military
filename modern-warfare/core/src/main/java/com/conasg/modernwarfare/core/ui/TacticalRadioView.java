@@ -276,14 +276,14 @@ public final class TacticalRadioView {
         if (st.msgMode()) {
             drawSmsLcdView(s, x, y + 15, w, h - 15, ch, st);
         } else {
-            drawHomeLcdView(s, x, y + 15, w, h - 15, ch, st);
+            drawHomeLcdView(s, x, y + 15, w, ch, st);
         }
 
         // Subtle phosphor scanlines only across the glass LCD
         s.applyScanlines(x, y, w, h);
     }
 
-    private static void drawHomeLcdView(PixelSurface s, int x, int y, int w, int h,
+    private static void drawHomeLcdView(PixelSurface s, int x, int y, int w,
                                         RadioChannel ch, State st) {
         String netTag = (st.netCallsign() != null && !st.netCallsign().isBlank())
                 ? ("NET: " + st.netCallsign())

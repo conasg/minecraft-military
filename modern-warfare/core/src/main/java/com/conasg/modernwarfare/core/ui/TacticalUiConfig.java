@@ -13,7 +13,7 @@ public final class TacticalUiConfig {
     public static final double MIN_SCALE = 0.50;
     public static final double MAX_SCALE = 2.00;
     public static final double SCALE_STEP = 0.10;
-    public static final int[] ZOOM_PRESETS = {64, 96, 128, 192, 256};
+    private static final int[] ZOOM_PRESETS = {64, 96, 128, 192, 256};
 
     public static final int MINIMAP_BEZEL_PX = 5;
     public static final int MINIMAP_TOP_BAR_H = 11;

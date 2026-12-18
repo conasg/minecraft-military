@@ -64,12 +64,13 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
         this.round = round;
         this.warhead = warhead; // parent field: cookOff (an intercepted booster) fires this
         this.launchY = getY();
-        this.ballistic = new BallisticMissile(config, warhead, terrain, target,
+        BallisticMissile missile = new BallisticMissile(config, warhead, terrain, target,
                 solution.loftRad(), solution.azimuthRad(), new Vec3(getX(), getY(), getZ()));
         if (hasMarv()) {
-            this.ballistic.enableMarv(missionId != 0 ? missionId : getId());
+            missile.enableMarv(missionId != 0 ? missionId : getId());
         }
-        beginFlight(ballistic);
+        this.ballistic = missile;
+        beginFlight(missile);
         syncBallisticFlags();
         if (missionId != 0 && level() instanceof ServerLevel server) {
             BallisticFlightManager.get(server).attachEntity(missionId, this);
@@ -106,8 +107,9 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
     @Override
     public void setMunitionConfig(MunitionConfig cfg) {
         super.setMunitionConfig(cfg);
-        if (this.ballistic != null && hasMarv() && !this.ballistic.isMarvEnabled()) {
-            this.ballistic.enableMarv(missionId != 0 ? missionId : getId());
+        BallisticMissile missile = this.ballistic;
+        if (missile != null && hasMarv() && !missile.isMarvEnabled()) {
+            missile.enableMarv(missionId != 0 ? missionId : getId());
         }
         if (!level().isClientSide()) {
             syncBallisticFlags();

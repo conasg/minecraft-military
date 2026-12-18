@@ -299,7 +299,7 @@ class EcosystemInvariantsTest {
             Path fabricGradle = root.resolve(mod.dir()).resolve("fabric/build.gradle.kts");
             String fabricText = Files.readString(fabricGradle, StandardCharsets.UTF_8);
             for (String legacy : List.of("ordnance", "flexcables", "Hyperborea")) {
-                if (fabricText.toLowerCase().contains(legacy.toLowerCase())) {
+                if (fabricText.toLowerCase(java.util.Locale.ROOT).contains(legacy.toLowerCase(java.util.Locale.ROOT))) {
                     failures.add(root.relativize(fabricGradle) + " contains legacy reference \"" + legacy + "\"");
                 }
             }
@@ -472,8 +472,8 @@ class EcosystemInvariantsTest {
                 case '{' -> parseObject();
                 case '[' -> parseArray();
                 case '"' -> parseString();
-                case 't' -> parseLiteral("true", Boolean.TRUE);
-                case 'f' -> parseLiteral("false", Boolean.FALSE);
+                case 't' -> parseLiteral("true", true);
+                case 'f' -> parseLiteral("false", false);
                 case 'n' -> parseLiteral("null", null);
                 default -> parseNumber();
             };

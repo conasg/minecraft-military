@@ -102,8 +102,7 @@ public final class FpvSessions {
         if (session == null) {
             return null;
         }
-        return player.level() instanceof ServerLevel server
-                && server.getEntity(session.droneUuid) instanceof DroneEntity drone ? drone : null;
+        return player.level().getEntity(session.droneUuid) instanceof DroneEntity drone ? drone : null;
     }
 
     @Nullable

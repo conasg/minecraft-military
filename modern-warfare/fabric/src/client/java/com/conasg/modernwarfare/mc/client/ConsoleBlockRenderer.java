@@ -75,7 +75,7 @@ public final class ConsoleBlockRenderer
         int hash = (target != null ? target.hashCode() : 0) * 31
                 + inFlight * 17 + ready * 7 + wired * 3 + status.hashCode();
         state.textureId = LCD_CACHE.getOrUpdate(console.getBlockPos(), hash, inFlight > 0, c ->
-                renderDisplay(c, target, status, ready, wired, inFlight));
+                renderDisplay(c, target, ready, wired, inFlight));
     }
 
     @Override
@@ -88,7 +88,7 @@ public final class ConsoleBlockRenderer
                 -0.36f, -0.26f, 0.36f, 0.30f, FRONT_Z);
     }
 
-    private static void renderDisplay(CrtCanvas c, @Nullable BlockPos target, String status,
+    private static void renderDisplay(CrtCanvas c, @Nullable BlockPos target,
                                       int ready, int wired, int inFlight) {
         c.beginFrame(0xFF151C18);
         c.drawRect(0, 0, TEX_W, TEX_H, 0xFF33473C);

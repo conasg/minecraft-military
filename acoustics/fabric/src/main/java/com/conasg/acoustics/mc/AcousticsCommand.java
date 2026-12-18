@@ -99,8 +99,8 @@ public final class AcousticsCommand {
                 break;
             }
             double etaSec = AcousticPhysics.propagationTimeSeconds(summary.spec(), r.distanceBlocks());
-            sb.append(String.format(Locale.ROOT,
-                    "\n  -> %s: %.0fm, %.1f dB, LOD=%s, ETA=%.2fs",
+            sb.append('\n').append(String.format(Locale.ROOT,
+                    "  -> %s: %.0fm, %.1f dB, LOD=%s, ETA=%.2fs",
                     r.playerName(), r.distanceBlocks(), r.receivedSplDb(), r.lod().name(), etaSec));
             shown++;
         }

@@ -404,6 +404,7 @@ public final class TabletMapApp implements TabletApp {
                     return true;
                 }
             } catch (IllegalArgumentException ignored) {
+                // Ignore malformed POI hit ID
             }
         }
         return false;

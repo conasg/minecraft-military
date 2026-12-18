@@ -130,7 +130,7 @@ public class BallisticGameTests {
         }
         if (entityCopy.missionId() != -17 || missionCopy.missionId() != -17
                 || entityCopy.round() != ModernWarfareRegistries.BALLISTIC_HE
-                || !entityCopy.originConsole().equals(console)
+                || !console.equals(entityCopy.originConsole())
                 || !"BLUFOR".equals(missionCopy.iffCode())
                 || entityCopy.launchY() != start.y()
                 || !missionCopy.state().equals(snapshot.state())
@@ -187,7 +187,6 @@ public class BallisticGameTests {
      * rocket leaves over the following ticks, each on its own scattered trajectory.
      */
     public void mlrsRipplesTheWholeRack(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
         BlockPos rackRel = new BlockPos(4, 1, 6);
         helper.setBlock(rackRel, ModernWarfareRegistries.MLRS);
         if (!(blockEntity(helper, rackRel) instanceof MlrsBlockEntity rack)) {

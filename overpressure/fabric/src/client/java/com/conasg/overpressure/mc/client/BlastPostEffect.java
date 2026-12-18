@@ -136,23 +136,27 @@ public final class BlastPostEffect {
             return;
         }
 
-        if (scratch == null || scratch.width != width || scratch.height != height) {
-            if (scratch != null) {
-                scratch.destroyBuffers();
+        TextureTarget localScratch = scratch;
+        if (localScratch == null || localScratch.width != width || localScratch.height != height) {
+            if (localScratch != null) {
+                localScratch.destroyBuffers();
             }
-            scratch = new TextureTarget("Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
+            localScratch = new TextureTarget("Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
+            scratch = localScratch;
         }
-        GpuTexture scratchTex = scratch.getColorTexture();
-        GpuTextureView scratchView = scratch.getColorTextureView();
+        GpuTexture scratchTex = localScratch.getColorTexture();
+        GpuTextureView scratchView = localScratch.getColorTextureView();
         if (scratchTex == null || scratchView == null) {
             return;
         }
 
-        if (uniformBuffer == null) {
-            uniformBuffer = RenderSystem.getDevice().createBuffer(
+        GpuBuffer localUniformBuffer = uniformBuffer;
+        if (localUniformBuffer == null) {
+            localUniformBuffer = RenderSystem.getDevice().createBuffer(
                     () -> "Overpressure Blast Params",
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
                     UNIFORM_BYTES);
+            uniformBuffer = localUniformBuffer;
         }
         ensureAuxTextures();
 
@@ -182,11 +186,17 @@ public final class BlastPostEffect {
         }
         visible.sort(Comparator.comparingDouble((ClientBlastInstance b) -> -distSq(b, camPos)));
 
-        syncTerrainHeightTexture(visible);
-        syncGasVolumeTexture(gasVolumes);
-        GpuTextureView terrainView = terrainHeightTex.getTextureView();
-        GpuTextureView gasView = gasVolumeTex.getTextureView();
-        GpuTextureView noiseView = noiseVolumeTex.getTextureView();
+        DynamicTexture localTerrainTex = terrainHeightTex;
+        DynamicTexture localGasTex = gasVolumeTex;
+        DynamicTexture localNoiseTex = noiseVolumeTex;
+        if (localTerrainTex == null || localGasTex == null || localNoiseTex == null) {
+            return;
+        }
+        syncTerrainHeightTexture(localTerrainTex, visible);
+        syncGasVolumeTexture(localGasTex, gasVolumes);
+        GpuTextureView terrainView = localTerrainTex.getTextureView();
+        GpuTextureView gasView = localGasTex.getTextureView();
+        GpuTextureView noiseView = localNoiseTex.getTextureView();
         if (terrainView == null || gasView == null || noiseView == null) {
             return;
         }
@@ -343,7 +353,7 @@ public final class BlastPostEffect {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
-        encoder.writeToBuffer(uniformBuffer.slice(), STAGING);
+        encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
 
         try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Blast PostFX", mainView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
@@ -357,7 +367,7 @@ public final class BlastPostEffect {
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("NoiseSampler", noiseView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setUniform("BlastParams", uniformBuffer.slice());
+            pass.setUniform("BlastParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);
         }
     }
@@ -371,25 +381,28 @@ public final class BlastPostEffect {
                     img.setPixel(x, y, 0x80808080);
                 }
             }
-            terrainHeightTex = new DynamicTexture(() -> "overpressure_terrain_heights", img);
-            terrainHeightTex.upload();
+            DynamicTexture tex = new DynamicTexture(() -> "overpressure_terrain_heights", img);
+            tex.upload();
+            terrainHeightTex = tex;
             Arrays.fill(LAST_TERRAIN_IDS, -1);
         }
         if (gasVolumeTex == null) {
             int atlasW = GasVolumePayload.VOL_X * GasVolumePayload.VOL_Y; // 24 * 12 = 288
             int atlasH = GasVolumePayload.VOL_Z;                          // 24
             NativeImage img = new NativeImage(NativeImage.Format.RGBA, atlasW, atlasH, false);
-            gasVolumeTex = new DynamicTexture(() -> "overpressure_gas_volumes", img);
-            gasVolumeTex.upload();
+            DynamicTexture tex = new DynamicTexture(() -> "overpressure_gas_volumes", img);
+            tex.upload();
+            gasVolumeTex = tex;
             Arrays.fill(LAST_GAS_REVS, -1L);
         }
         if (noiseVolumeTex == null) {
-            noiseVolumeTex = new DynamicTexture(() -> "overpressure_cloud_noise", BlastTextures.buildNoiseAtlas());
-            noiseVolumeTex.upload();
+            DynamicTexture tex = new DynamicTexture(() -> "overpressure_cloud_noise", BlastTextures.buildNoiseAtlas());
+            tex.upload();
+            noiseVolumeTex = tex;
         }
     }
 
-    private static void syncTerrainHeightTexture(List<ClientBlastInstance> visible) {
+    private static void syncTerrainHeightTexture(DynamicTexture tex, List<ClientBlastInstance> visible) {
         boolean dirty = false;
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             int id = i < visible.size() ? visible.get(i).blastId : -1;
@@ -401,7 +414,7 @@ public final class BlastPostEffect {
             return;
         }
         int n = ClientBlastInstance.TERRAIN_GRID_SIZE;
-        NativeImage img = terrainHeightTex.getPixels();
+        NativeImage img = tex.getPixels();
         if (img == null) {
             return;
         }
@@ -421,13 +434,13 @@ public final class BlastPostEffect {
                 img.setPixel(x, z, (a << 24) | (r << 16) | (g << 8) | b);
             }
         }
-        terrainHeightTex.upload();
+        tex.upload();
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             LAST_TERRAIN_IDS[i] = i < visible.size() ? visible.get(i).blastId : -1;
         }
     }
 
-    private static void syncGasVolumeTexture(List<ClientGasVolumeManager.ClientGasVolume> gasVolumes) {
+    private static void syncGasVolumeTexture(DynamicTexture tex, List<ClientGasVolumeManager.ClientGasVolume> gasVolumes) {
         boolean dirty = false;
         for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
             long rev = i < gasVolumes.size() ? gasVolumes.get(i).revision : -1L;
@@ -438,7 +451,7 @@ public final class BlastPostEffect {
         if (!dirty) {
             return;
         }
-        NativeImage img = gasVolumeTex.getPixels();
+        NativeImage img = tex.getPixels();
         if (img == null) {
             return;
         }
@@ -461,7 +474,7 @@ public final class BlastPostEffect {
                 }
             }
         }
-        gasVolumeTex.upload();
+        tex.upload();
         for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
             LAST_GAS_REVS[i] = i < gasVolumes.size() ? gasVolumes.get(i).revision : -1L;
         }

@@ -3,12 +3,6 @@ package com.conasg.overpressure.core.spec;
 /**
  * Radiological profile variants for nuclear detonations, allowing downstream mods (such as Ordnance)
  * to tune prompt vs. residual radiation and half-life parametrically.
- *
- * @param id                       stable wire/command identifier
- * @param promptRadiationMult      multiplier on prompt LOS {@code Irradiated} radius (high for neutron)
- * @param residualRadiusMult       multiplier on surface radioactive-block radius (high for salted)
- * @param residualRateMult         multiplier on peak block radiation rate (µSv/h)
- * @param blockHalfLifeSeconds     radioactive decay half-life in seconds ({@code <= 0} = non-decaying until cleaned)
  */
 public enum NuclearVariant {
     /** Balanced fission/tactical device: ~45 min half-life on crater/surface blocks. */

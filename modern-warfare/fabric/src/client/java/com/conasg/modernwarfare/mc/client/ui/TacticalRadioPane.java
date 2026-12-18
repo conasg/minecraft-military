@@ -266,14 +266,16 @@ public final class TacticalRadioPane implements TacticalPane {
         }
         pressedId = hit;
 
-        if (TacticalRadioView.ID_CLOSE.equals(hit) && latestCloseRequest != null) {
+        Runnable closeAction = latestCloseRequest;
+        if (TacticalRadioView.ID_CLOSE.equals(hit) && closeAction != null) {
             playClick(1.1f);
-            latestCloseRequest.run();
+            closeAction.run();
             return true;
         }
-        if (TacticalRadioView.ID_MIN.equals(hit) && latestHeaderAction != null) {
+        Runnable headerAction = latestHeaderAction;
+        if (TacticalRadioView.ID_MIN.equals(hit) && headerAction != null) {
             playClick(1.05f);
-            latestHeaderAction.run();
+            headerAction.run();
             return true;
         }
         if (TacticalRadioView.ID_PWR.equals(hit)) {

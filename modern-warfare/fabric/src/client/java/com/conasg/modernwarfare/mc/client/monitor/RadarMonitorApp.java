@@ -83,14 +83,14 @@ public final class RadarMonitorApp {
         checkNewHostileAlert(state, blips, coasted);
 
         if (w < 360) {
-            renderCompact(c, panel, state, x, y, w, h, op, range, blips, coasted, assets, gameTime);
+            renderCompact(c, panel, state, x, y, w, h, op, blips, coasted, assets, gameTime);
         } else {
-            renderWide(c, panel, state, x, y, w, h, op, range, blips, coasted, assets, gameTime);
+            renderWide(c, panel, state, x, y, w, h, op, blips, coasted, assets, gameTime);
         }
     }
 
     private static void renderCompact(CrtCanvas c, PanelBlockEntity panel, MonitorViewState state,
-                                      int x, int y, int w, int h, boolean op, double range,
+                                      int x, int y, int w, int h, boolean op,
                                       List<ScopeBlip> blips, List<CoastedBlip> coasted,
                                       List<SiteAsset> assets, double gameTime) {
         int deckH = 66;
@@ -174,7 +174,7 @@ public final class RadarMonitorApp {
     }
 
     private static void renderWide(CrtCanvas c, PanelBlockEntity panel, MonitorViewState state,
-                                   int x, int y, int w, int h, boolean op, double range,
+                                   int x, int y, int w, int h, boolean op,
                                    List<ScopeBlip> blips, List<CoastedBlip> coasted,
                                    List<SiteAsset> assets, double gameTime) {
         int sidebarW = Math.max(176, Math.min(252, (int) (w * 0.37)));
@@ -640,14 +640,14 @@ public final class RadarMonitorApp {
 
         // 2. Merged Radar Coverage Envelope (boolean union of all operational wired radars)
         if (state.showCoverage) {
-            List<CrtCanvas.CoverageVolume> opVolumes = new ArrayList<>();
+            List<com.conasg.modernengineering.core.ui.PixelSurface.CoverageVolume> opVolumes = new ArrayList<>();
             for (SiteAsset asset : assets) {
                 if (asset.kind().isRadar() && asset.operational()) {
                     double ax = state.worldToScreenX(asset.dx(), asset.dz());
                     double ay = state.worldToScreenY(asset.dx(), asset.dz());
                     double radPx = asset.range() * pxPerBlock;
                     float bore = (asset.boresightDeg() - rotDeg + 360.0f) % 360.0f;
-                    opVolumes.add(new CrtCanvas.CoverageVolume(
+                    opVolumes.add(new com.conasg.modernengineering.core.ui.PixelSurface.CoverageVolume(
                             ax, ay, radPx, asset.isDirectional(), bore, asset.halfArcDeg()));
                 }
             }

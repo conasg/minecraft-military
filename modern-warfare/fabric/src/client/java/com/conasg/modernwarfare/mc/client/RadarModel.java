@@ -32,7 +32,7 @@ public final class RadarModel extends Model<RadarBlockRenderer.RadarRenderState>
         PartDefinition root = mesh.getRoot();
 
         // --- Stationary armored pedestal (y = 0 at ground, negative Y is UP) ---
-        PartDefinition base = root.addOrReplaceChild("base", CubeListBuilder.create()
+        root.addOrReplaceChild("base", CubeListBuilder.create()
                 // Heavy base plinth
                 .texOffs(0, 0).addBox(-7f, -2.5f, -7f, 14f, 2.5f, 14f)
                 // 4 bolted stabilizer foot pads

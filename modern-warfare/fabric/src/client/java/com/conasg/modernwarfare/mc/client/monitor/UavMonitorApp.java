@@ -35,16 +35,16 @@ public final class UavMonitorApp {
         boolean wide = w >= 380;
         if (wide) {
             int leftW = Math.max(190, (int) (w * 0.50));
-            renderTacticalMapAndFeed(c, panel, state, drones, selected, x, y, leftW, h, gameTime);
+            renderTacticalMapAndFeed(c, panel, drones, selected, x, y, leftW, h);
             renderFleetAndInspector(c, panel, state, drones, selected, x + leftW + 6, y, w - leftW - 6, h);
         } else {
             renderFleetAndInspector(c, panel, state, drones, selected, x, y, w, h);
         }
     }
 
-    private static void renderTacticalMapAndFeed(CrtCanvas c, PanelBlockEntity panel, MonitorViewState state,
+    private static void renderTacticalMapAndFeed(CrtCanvas c, PanelBlockEntity panel,
                                                  List<DroneTrack> drones, DroneTrack selected,
-                                                 int x, int y, int w, int h, double gameTime) {
+                                                 int x, int y, int w, int h) {
         // Full-height 256m drone sector tactical plot
         c.fillRect(x, y, w, h, BG_PANEL);
         c.drawRect(x, y, w, h, BORDER_DIM);

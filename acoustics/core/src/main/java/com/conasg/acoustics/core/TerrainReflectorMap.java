@@ -19,9 +19,14 @@ public final class TerrainReflectorMap {
     public static final int DEFAULT_SECTORS = 32;
 
     /** Radial sampling rings in blocks from the listener. */
-    public static final double[] DEFAULT_RINGS = {
+    private static final double[] DEFAULT_RINGS = {
             26.0, 42.0, 62.0, 86.0, 114.0, 146.0, 182.0
     };
+
+    /** Returns a copy of the default radial sampling rings (in blocks). */
+    public static double[] defaultRings() {
+        return DEFAULT_RINGS.clone();
+    }
 
     /** Minimum elevation rise above listener ears (blocks) to count as a clear reflector. */
     private static final double MIN_PROMINENCE_BLOCKS = 4.0;

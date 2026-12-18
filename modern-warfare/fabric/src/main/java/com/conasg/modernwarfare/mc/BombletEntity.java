@@ -29,8 +29,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  */
 public class BombletEntity extends Entity implements ItemSupplier {
 
-    /** Terrain blast — pops roughly one soft block; the danger is the fragments, not the crater. */
-    private static final float BLAST_POWER = 1.1f;
     /** Fragmentation envelope (blocks) and raw damage at the centre/edge of it. Iron armour
      * (~60% reduction) still leaves a centre hit lethal to a 20-HP player. */
     private static final double FRAG_RADIUS = 4.0;

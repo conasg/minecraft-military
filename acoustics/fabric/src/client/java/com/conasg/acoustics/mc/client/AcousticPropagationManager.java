@@ -450,7 +450,7 @@ public final class AcousticPropagationManager {
                 listener.x, listener.y, listener.z,
                 heightQuery, reflQuery,
                 TerrainReflectorMap.DEFAULT_SECTORS,
-                TerrainReflectorMap.DEFAULT_RINGS);
+                TerrainReflectorMap.defaultRings());
     }
 
     /**

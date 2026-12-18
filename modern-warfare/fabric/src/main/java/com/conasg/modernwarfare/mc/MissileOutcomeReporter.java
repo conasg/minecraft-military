@@ -19,7 +19,6 @@ import java.util.Locale;
 final class MissileOutcomeReporter {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final float INTERCEPT_BLAST = 3.0f;
 
     private MissileOutcomeReporter() {
     }

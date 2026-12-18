@@ -130,7 +130,9 @@ public final class AssemblyBenchScreen extends AbstractContainerScreen<AssemblyB
                 int c = cfg.warheads().isEmpty() ? CrtGuiPrimitives.RED : CrtGuiPrimitives.AMBER;
                 g.text(font, "RVs: " + cfg.warheads().size() + "/6", rx + 5, lineY, c, false);
             } else if (cfg.hasWarhead()) {
-                g.text(font, "WH: " + cfg.primaryWarheadKind().shortCode(), rx + 5, lineY, CrtGuiPrimitives.AMBER, false);
+                WarheadKind whKind = cfg.primaryWarheadKind();
+                String code = whKind != null ? whKind.shortCode() : "INERT";
+                g.text(font, "WH: " + code, rx + 5, lineY, CrtGuiPrimitives.AMBER, false);
             } else {
                 boolean req = airframe == WarheadKind.AirframeKind.BALLISTIC;
                 g.text(font, req ? "WH: NONE" : "WH: INERT", rx + 5, lineY,

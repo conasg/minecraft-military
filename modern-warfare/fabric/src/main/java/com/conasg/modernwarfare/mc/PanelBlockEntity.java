@@ -242,10 +242,12 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     // --- Multi-block geometry ---
 
+    @Override
     public BlockPos masterPos() {
         return masterPos != null ? masterPos : getBlockPos();
     }
 
+    @Override
     public boolean isMaster() {
         return masterPos().equals(getBlockPos());
     }
@@ -261,18 +263,22 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         return this;
     }
 
+    @Override
     public int displayWidth() {
         return Math.max(1, displayWidth);
     }
 
+    @Override
     public int displayHeight() {
         return Math.max(1, displayHeight);
     }
 
+    @Override
     public boolean isIsolated() {
         return isolated;
     }
 
+    @Override
     public void setIsolated(boolean isolated) {
         this.isolated = isolated;
         this.masterPos = getBlockPos().immutable();
@@ -281,6 +287,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         syncNow();
     }
 
+    @Override
     public void assignMultiblock(BlockPos newMaster, int width, int height) {
         this.masterPos = newMaster.immutable();
         this.displayWidth = Math.max(1, width);
@@ -555,22 +562,6 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
             return true;
         }
         return false;
-    }
-
-    private List<BatteryBlockEntity> linkedBatteries(ServerLevel server) {
-        return PanelAirDefenseCoordinator.linkedBatteries(server, wiredRadars);
-    }
-
-    private List<CiwsBlockEntity> linkedCiws(ServerLevel server) {
-        return PanelAirDefenseCoordinator.linkedCiws(server, wiredRadars);
-    }
-
-    private List<LaserTurretBlockEntity> linkedLasers(ServerLevel server) {
-        return PanelAirDefenseCoordinator.linkedLasers(server, wiredRadars);
-    }
-
-    private List<JammerBlockEntity> linkedJammers(ServerLevel server) {
-        return PanelAirDefenseCoordinator.linkedJammers(server, wiredRadars);
     }
 
     /** Program the Strike app's target coordinates from a Focus Mode click or Target Designator. */
