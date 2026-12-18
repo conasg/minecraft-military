@@ -253,8 +253,9 @@ public final class CableWorldManager extends SavedData {
         if (level.getBlockState(pos).getBlock() instanceof ConduitGlandBlock) {
             manager.dirtyGlands.add(packed);
         } else {
+            BlockPos.MutableBlockPos adj = new BlockPos.MutableBlockPos();
             for (Direction dir : Direction.values()) {
-                BlockPos adj = pos.relative(dir);
+                adj.setWithOffset(pos, dir);
                 if (level.hasChunkAt(adj) && level.getBlockState(adj).getBlock() instanceof ConduitGlandBlock) {
                     manager.dirtyGlands.add(adj.asLong());
                 }
@@ -263,11 +264,17 @@ public final class CableWorldManager extends SavedData {
     }
 
     private static void onServerTick(MinecraftServer server) {
-        for (ServerLevel level : server.getAllLevels()) {
-            CableWorldManager manager = level.getDataStorage().get(TYPE);
-            if (manager != null) {
-                manager.tick(level);
+        var profiler = net.minecraft.util.profiling.Profiler.get();
+        profiler.push("modern_engineering:cables");
+        try {
+            for (ServerLevel level : server.getAllLevels()) {
+                CableWorldManager manager = level.getDataStorage().get(TYPE);
+                if (manager != null) {
+                    manager.tick(level);
+                }
             }
+        } finally {
+            profiler.pop();
         }
     }
 

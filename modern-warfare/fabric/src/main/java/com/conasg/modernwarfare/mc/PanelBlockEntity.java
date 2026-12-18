@@ -194,14 +194,14 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
                         pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2, 0.3, 0.3, 0.3, 0.02);
             }
             if (panel.empDisabledTicks == 0) {
-                panel.syncNow();
+                panel.syncVisualOnly();
             }
             return;
         }
         boolean wasPowered = panel.screenPowered;
         panel.screenPowered = !ModernWarfareConfig.requirePower() || panel.screenEnergy.consume(POWER_DRAW_PER_TICK);
         if (panel.screenPowered != wasPowered) {
-            panel.syncNow();
+            panel.syncVisualOnly();
         }
         if (!panel.screenPowered) {
             return;
@@ -211,7 +211,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
                 panel.drones = List.of();
                 panel.coastMemory.clear();
                 panel.snapshot = RadarInstallationSnapshot.empty();
-                panel.syncNow();
+                panel.syncVisualOnly();
             }
             return;
         }
@@ -234,7 +234,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
             dirty = true;
         }
         if (dirty) {
-            panel.syncNow();
+            panel.syncVisualOnly();
         }
     }
 
@@ -385,6 +385,11 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     public void syncNow() {
         setChanged();
+        syncVisualOnly();
+    }
+
+    /** Pushes transient radar/drone/strike telemetry to nearby clients without dirtying the chunk for disk save. */
+    public void syncVisualOnly() {
         if (level != null && !level.isClientSide()) {
             BlockState state = getBlockState();
             level.sendBlockUpdated(getBlockPos(), state, state, Block.UPDATE_CLIENTS);

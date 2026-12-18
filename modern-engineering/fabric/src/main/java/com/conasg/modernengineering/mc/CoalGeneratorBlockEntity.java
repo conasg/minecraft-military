@@ -312,7 +312,7 @@ public final class CoalGeneratorBlockEntity extends BlockEntity
             lastSyncedDraw = drawInt;
             lastSyncedFuel = fuelCnt;
             lastSyncedConsumers = connectedConsumers;
-            setChangedAndSync();
+            syncVisualOnly();
         }
     }
 
@@ -455,6 +455,10 @@ public final class CoalGeneratorBlockEntity extends BlockEntity
 
     private void setChangedAndSync() {
         setChanged();
+        syncVisualOnly();
+    }
+
+    private void syncVisualOnly() {
         if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }

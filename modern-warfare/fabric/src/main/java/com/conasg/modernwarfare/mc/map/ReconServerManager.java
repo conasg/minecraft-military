@@ -227,24 +227,30 @@ public final class ReconServerManager {
     }
 
     private static void onServerTick(MinecraftServer server) {
-        tickCounter++;
-        long gameTick = server.overworld().getGameTime();
+        var profiler = net.minecraft.util.profiling.Profiler.get();
+        profiler.push("modern_warfare:recon");
+        try {
+            tickCounter++;
+            long gameTick = server.overworld().getGameTime();
 
-        if (tickCounter % PLAYER_SURVEY_INTERVAL_TICKS == 0) {
-            tickPlayerReconAndTracking(server, gameTick);
-        }
-        if (tickCounter % DRONE_SURVEY_INTERVAL_TICKS == 0) {
-            tickDroneRecon(server, gameTick);
-        }
-        if (tickCounter % SITE_SURVEY_INTERVAL_TICKS == 0) {
-            tickStationarySites(server, gameTick);
-        }
-        if (tickCounter % OVERLAY_SYNC_INTERVAL_TICKS == 0) {
-            broadcastOverlays(server, gameTick);
-        }
-        if (tickCounter % FLUSH_DISK_INTERVAL_TICKS == 0) {
-            STORAGE.flushAll(server);
-            flushDirtyPlayerBuffers(server);
+            if (tickCounter % PLAYER_SURVEY_INTERVAL_TICKS == 0) {
+                tickPlayerReconAndTracking(server, gameTick);
+            }
+            if (tickCounter % DRONE_SURVEY_INTERVAL_TICKS == 0) {
+                tickDroneRecon(server, gameTick);
+            }
+            if (tickCounter % SITE_SURVEY_INTERVAL_TICKS == 0) {
+                tickStationarySites(server, gameTick);
+            }
+            if (tickCounter % OVERLAY_SYNC_INTERVAL_TICKS == 0) {
+                broadcastOverlays(server, gameTick);
+            }
+            if (tickCounter % FLUSH_DISK_INTERVAL_TICKS == 0) {
+                STORAGE.flushAll(server);
+                flushDirtyPlayerBuffers(server);
+            }
+        } finally {
+            profiler.pop();
         }
     }
 

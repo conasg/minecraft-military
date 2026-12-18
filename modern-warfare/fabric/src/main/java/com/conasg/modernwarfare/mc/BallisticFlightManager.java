@@ -205,16 +205,25 @@ public final class BallisticFlightManager extends SavedData {
     }
 
     private static void onServerTick(MinecraftServer server) {
-        for (ServerLevel level : server.getAllLevels()) {
-            if (DimensionInterference.isScrambled(level)) {
-                BallisticFlightManager mgr = get(level);
-                if (!mgr.missions.isEmpty()) {
-                    mgr.missions.clear();
-                    mgr.setDirty();
+        var profiler = net.minecraft.util.profiling.Profiler.get();
+        profiler.push("modern_warfare:ballistic");
+        try {
+            for (ServerLevel level : server.getAllLevels()) {
+                BallisticFlightManager mgr = level.getDataStorage().get(TYPE);
+                if (mgr == null) {
+                    continue;
                 }
-                continue;
+                if (DimensionInterference.isScrambled(level)) {
+                    if (!mgr.missions.isEmpty()) {
+                        mgr.missions.clear();
+                        mgr.setDirty();
+                    }
+                    continue;
+                }
+                mgr.tick(level);
             }
-            get(level).tick(level);
+        } finally {
+            profiler.pop();
         }
     }
 

@@ -12,6 +12,8 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.profiling.Profiler;
+import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,9 +36,14 @@ public final class Overpressure implements ModInitializer {
         OverpressureCommand.register();
         OverpressureGameTests.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            ProfilerFiller profiler = Profiler.get();
+            profiler.push("overpressure:engine");
             OverpressureEngine.tickServer(server);
+            profiler.popPush("overpressure:radiation");
             RadiationManager.tickServer(server);
+            profiler.popPush("overpressure:burning_trees");
             BurningTreeManager.tickServer(server);
+            profiler.pop();
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             OverpressureEngine.shutdown();

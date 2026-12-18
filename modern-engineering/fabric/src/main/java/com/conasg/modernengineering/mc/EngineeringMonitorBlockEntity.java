@@ -700,7 +700,7 @@ public final class EngineeringMonitorBlockEntity extends BlockEntity implements 
     private void syncToClient() {
         if (level != null && !level.isClientSide()) {
             BlockState s = getBlockState();
-            level.sendBlockUpdated(worldPosition, s, s, 3);
+            level.sendBlockUpdated(worldPosition, s, s, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         }
     }
 
