@@ -20,6 +20,7 @@ import com.conasg.modernengineering.mc.ConcealedWiringToolItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.LevelTopologyContext;
 import com.conasg.modernengineering.mc.LevelVoxelCollider;
+import com.conasg.modernengineering.mc.client.display.IrisRenderGuard;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
@@ -43,6 +44,9 @@ import java.util.UUID;
  * indicators + live tensioned previews, and x-ray Circuit Tracer overlays through walls.
  */
 final class CableWorldRenderer {
+
+    private record CableDrawItem(CableState state, Vec3d[] nodes, int overrideRgb, boolean fullBright, int segHighlight) {
+    }
 
     private static final double VIEW_DISTANCE = 160.0;
 
@@ -73,12 +77,42 @@ final class CableWorldRenderer {
             return;
         }
 
+        boolean shadowPass = IrisRenderGuard.isShadowPass();
+        var allEntries = ClientCableStore.entries();
+        if (shadowPass && allEntries.isEmpty()) {
+            return;
+        }
+
         Vec3 cam = mc.gameRenderer.mainCamera().position();
         Vec3d camPos = new Vec3d(cam.x, cam.y, cam.z);
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         long gameTime = level.getGameTime();
         PoseStack poseStack = new PoseStack();
         SubmitNodeCollector collector = ctx.submitNodeCollector();
+
+        // Fast batched shadow-pass path: skip all tool raycasts, x-ray overlays, concealed wires, and previews.
+        if (shadowPass) {
+            List<CableDrawItem> solidBatch = new ArrayList<>();
+            for (ClientCableStore.Entry entry : allEntries) {
+                CableState state = entry.state();
+                if (state.type().isConcealed() || !state.bounds(VIEW_DISTANCE).contains(camPos)) {
+                    continue;
+                }
+                solidBatch.add(new CableDrawItem(state, entry.interpolatedNodes(gameTime, partialTick), -1, false, -1));
+            }
+            if (!solidBatch.isEmpty()) {
+                poseStack.pushPose();
+                poseStack.translate(-cam.x, -cam.y, -cam.z);
+                collector.submitCustomGeometry(poseStack, ModernEngineeringRenderTypes.CABLE, (poseEntry, vc) -> {
+                    for (CableDrawItem item : solidBatch) {
+                        CableTubeDraw.drawCable(poseEntry.pose(), vc, level, item.nodes(), item.state().spec(),
+                                item.state().start(), item.state().end(), -1, false, -1);
+                    }
+                });
+                poseStack.popPose();
+            }
+            return;
+        }
 
         Vec3 eyeMc = player.getEyePosition(partialTick);
         Vec3 lookMc = player.getLookAngle();
@@ -148,13 +182,16 @@ final class CableWorldRenderer {
             }
         }
 
-        // 4. Render all world cables (and x-ray trace overlay when using Cable Tester)
+        // 4. Batch-render all visible world cables (1 draw submission for solid + 1 for x-ray overlays)
         UUID hitCableId = cutterHit != null ? cutterHit.cableId() : null;
         int hitSeg = cutterHit != null ? cutterHit.segmentIndex() : -1;
         UUID spliceTargetId = spliceTarget != null ? spliceTarget.id() : null;
         int traceColor = (activeTrace != null && activeTrace.domain() == CableDomain.POWER) ? 0xFFCC28 : 0x2BFF7A;
 
-        for (ClientCableStore.Entry entry : ClientCableStore.entries()) {
+        List<CableDrawItem> solidBatch = new ArrayList<>();
+        List<CableDrawItem> xrayBatch = new ArrayList<>();
+
+        for (ClientCableStore.Entry entry : allEntries) {
             CableState state = entry.state();
             if (!state.bounds(VIEW_DISTANCE).contains(camPos)) {
                 continue;
@@ -167,16 +204,7 @@ final class CableWorldRenderer {
                 boolean isCutterTarget = state.id().equals(hitCableId);
                 boolean isTraced = activeTrace != null && activeTrace.cableIds().contains(state.id());
                 int concealedRgb = isCutterTarget ? 0xFF2A1F : (isTraced ? traceColor : 0x2CF0C8);
-                final int fCol = concealedRgb;
-                poseStack.pushPose();
-                poseStack.translate(-cam.x, -cam.y, -cam.z);
-                collector.submitCustomGeometry(poseStack, ModernEngineeringRenderTypes.CABLE_XRAY, (poseEntry, vc) -> {
-                    CableTubeDraw.drawCable(poseEntry.pose(), vc, level, nodes, state.spec(),
-                            state.start(), state.end(), fCol, true, -1);
-                    CableTubeDraw.drawSnapMarker(poseEntry.pose(), vc, nodes[0], 0.07, fCol);
-                    CableTubeDraw.drawSnapMarker(poseEntry.pose(), vc, nodes[nodes.length - 1], 0.07, fCol);
-                });
-                poseStack.popPose();
+                xrayBatch.add(new CableDrawItem(state, nodes, concealedRgb, true, -1));
                 continue;
             }
             Vec3d[] nodes = entry.interpolatedNodes(gameTime, partialTick);
@@ -204,21 +232,37 @@ final class CableWorldRenderer {
                 fullBright = true;
             }
 
-            final int fOverride = overrideRgb;
-            final boolean fFullBright = fullBright;
-            final int fSegHighlight = segHighlight;
+            solidBatch.add(new CableDrawItem(state, nodes, overrideRgb, fullBright, segHighlight));
+            if (isTraced) {
+                xrayBatch.add(new CableDrawItem(state, nodes, traceColor, false, -1));
+            }
+        }
 
+        if (!solidBatch.isEmpty()) {
             poseStack.pushPose();
             poseStack.translate(-cam.x, -cam.y, -cam.z);
-            collector.submitCustomGeometry(poseStack, ModernEngineeringRenderTypes.CABLE, (poseEntry, vc) ->
-                    CableTubeDraw.drawCable(poseEntry.pose(), vc, level, nodes, state.spec(),
-                            state.start(), state.end(), fOverride, fFullBright, fSegHighlight));
-            if (isTraced) {
-                final int fTraceRgb = traceColor;
-                collector.submitCustomGeometry(poseStack, ModernEngineeringRenderTypes.CABLE_XRAY, (poseEntry, vc) ->
-                        CableTubeDraw.drawCable(poseEntry.pose(), vc, level, nodes, state.spec(),
-                                state.start(), state.end(), fTraceRgb, true, -1));
-            }
+            collector.submitCustomGeometry(poseStack, ModernEngineeringRenderTypes.CABLE, (poseEntry, vc) -> {
+                for (CableDrawItem item : solidBatch) {
+                    CableTubeDraw.drawCable(poseEntry.pose(), vc, level, item.nodes(), item.state().spec(),
+                            item.state().start(), item.state().end(), item.overrideRgb(), item.fullBright(), item.segHighlight());
+                }
+            });
+            poseStack.popPose();
+        }
+        if (!xrayBatch.isEmpty()) {
+            poseStack.pushPose();
+            poseStack.translate(-cam.x, -cam.y, -cam.z);
+            collector.submitCustomGeometry(poseStack, ModernEngineeringRenderTypes.CABLE_XRAY, (poseEntry, vc) -> {
+                for (CableDrawItem item : xrayBatch) {
+                    CableTubeDraw.drawCable(poseEntry.pose(), vc, level, item.nodes(), item.state().spec(),
+                            item.state().start(), item.state().end(), item.overrideRgb(), true, -1);
+                    if (item.fullBright()) {
+                        Vec3d[] nodes = item.nodes();
+                        CableTubeDraw.drawSnapMarker(poseEntry.pose(), vc, nodes[0], 0.07, item.overrideRgb());
+                        CableTubeDraw.drawSnapMarker(poseEntry.pose(), vc, nodes[nodes.length - 1], 0.07, item.overrideRgb());
+                    }
+                }
+            });
             poseStack.popPose();
         }
 

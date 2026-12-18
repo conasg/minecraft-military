@@ -265,6 +265,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
         });
 
         LevelRenderEvents.COLLECT_SUBMITS.register(ctx -> {
+            if (com.conasg.modernengineering.mc.client.display.IrisRenderGuard.isShadowPass()) {
+                return;
+            }
             LaserBeamRenderer.submit(ctx);
             CiwsTracerRenderer.submit(ctx);
             BallisticReentryRenderer.submit(ctx);

@@ -50,6 +50,9 @@ public final class TacticalTabletHandOverlay {
 
     public static void clear() {
         if (texture != null) {
+            if (textureId != null) {
+                Minecraft.getInstance().getTextureManager().release(textureId);
+            }
             texture.close();
             texture = null;
             canvas = null;
