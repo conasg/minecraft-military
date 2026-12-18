@@ -329,9 +329,9 @@ public final class ClientThermalWorld {
                 EMITTERS.add(new ThermalEmitter(
                         (float) (ex - camPos.x), (float) (ey + hh - camPos.y), (float) (ez - camPos.z),
                         bodyTemp,
-                        hw, hh, hw,
+                        hw, hh, hw * 1.8f,
                         ThermalSignatureModel.SHAPE_CAPSULE + 0.45f,
-                        0.15f, 0.0f, 0.0f, 0.0f,
+                        0.0f, 1.0f, hw * 1.4f, 0.35f,
                         2500.0f - dist
                 ));
 
@@ -362,9 +362,9 @@ public final class ClientThermalWorld {
                 EMITTERS.add(new ThermalEmitter(
                         (float) (ex - camPos.x), (float) (ey + 0.16 - camPos.y), (float) (ez - camPos.z),
                         tempC,
-                        0.38f, 0.22f, 0.38f,
+                        0.38f, 0.22f, 0.52f,
                         ThermalSignatureModel.SHAPE_CAPSULE + (burning ? 0.8f : 0.2f),
-                        0.12f, 0.0f, 0.0f, 0.0f,
+                        0.0f, 1.0f, 0.52f, 0.18f,
                         1600.0f - dist
                 ));
                 continue;
@@ -395,13 +395,28 @@ public final class ClientThermalWorld {
                 hottest = Math.max(hottest, tempC);
 
                 float halfW = Math.max(0.28f, living.getBbWidth() * 0.56f);
-                // Inset bottom by +0.06 blocks so ground directly under boots doesn't bleed warm
-                float fullH = Math.max(0.35f, living.getBbHeight() - 0.06f);
+                // Inset bottom slightly so flat ground directly under hooves/boots stays cool
+                float fullH = Math.max(0.35f, living.getBbHeight() - 0.04f);
                 float halfH = fullH * 0.5f;
-                float centerY = (float) (ey + 0.06 + halfH - camPos.y);
+                float centerY = (float) (ey + 0.04 + halfH - camPos.y);
                 float glow = tempC > 200.0f ? 0.65f : 0.08f;
+
+                // Oriented body-axis envelope covering protruding animal heads, necks, tails, wings & limbs
+                float bodyYawRad = Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
+                        * ((float) Math.PI / 180.0f);
+                float fwdX = -Mth.sin(bodyYawRad);
+                float fwdZ = Mth.cos(bodyYawRad);
+                boolean isPlayer = cls == ThermalSignatureModel.EntityThermalClass.PLAYER;
+                float extFwd = isPlayer
+                        ? Math.max(halfW * 1.65f, halfW + 0.42f)
+                        : Math.max(halfW * 2.15f, halfW + 0.88f);
+                float extSide = isPlayer
+                        ? Math.max(halfW * 1.75f, halfW + 0.42f)
+                        : Math.max(halfW * 1.55f, halfW + 0.40f);
+                float extTop = isPlayer ? 0.22f : Math.max(0.35f, fullH * 0.45f);
+
                 // Players & warm-blooded mobs get top priority so they're never bumped by distant fish
-                float priority = (cls == ThermalSignatureModel.EntityThermalClass.PLAYER ? 2200.0f
+                float priority = (isPlayer ? 2200.0f
                         : cls == ThermalSignatureModel.EntityThermalClass.FIERY_ENTITY ? 2000.0f
                         : cls == ThermalSignatureModel.EntityThermalClass.WARM_BLOODED ? 1200.0f
                         : cls == ThermalSignatureModel.EntityThermalClass.CREEPER ? 1100.0f
@@ -410,10 +425,9 @@ public final class ClientThermalWorld {
                 EMITTERS.add(new ThermalEmitter(
                         (float) (ex - camPos.x), centerY, (float) (ez - camPos.z),
                         tempC,
-                        halfW, halfH, halfW,
+                        halfW, halfH, extFwd,
                         ThermalSignatureModel.SHAPE_CAPSULE + glow,
-                        cls == ThermalSignatureModel.EntityThermalClass.PLAYER ? 1.0f : 0.0f,
-                        0f, 0f, 0f,
+                        fwdX, fwdZ, extSide, extTop,
                         priority
                 ));
             }

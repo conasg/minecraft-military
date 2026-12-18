@@ -195,6 +195,8 @@ void main() {
     // 3. Evaluate baseline temperature (sky vs 3D thermal voxel world vs distant terrain)
     float tempC;
     float hotHalo = 0.0;
+    bool hitInGrid = false;
+    bool hitInAirSpace = false;
 
     if (!hasSceneHit) {
         // Clear sky: cool at zenith, warmer toward horizon
@@ -211,6 +213,14 @@ void main() {
         }
     } else {
         vec3 worldPos = CamPosAndPad.xyz + hitRel;
+        // Detect whether the hit surface sits inside an AIR voxel (entity heads, limbs, tails, wings)
+        // vs inside a SOLID block (walls, ground, fences) so extended entity envelopes cover 100% of
+        // protruding animal heads/tails/limbs with zero bleed onto adjacent walls or floors!
+        vec4 voxNear;
+        bool inGridNear = sampleVoxelThermal(worldPos + rd * 0.03, voxNear);
+        hitInGrid = inGridNear;
+        hitInAirSpace = inGridNear && (voxNear.b < 0.01);
+
         // Always step slightly inward along the stable camera ray +rd (NEVER noisy dFdx/dFdy surfN!)
         // so leaf cutouts and block corners never flicker across voxel boundaries when looking around.
         vec3 samplePos = worldPos + rd * 0.06;
@@ -289,30 +299,63 @@ void main() {
         float eTemp = e0.w;
 
         if (shape == 0) {
-            // Tight 3D capsule / AABB silhouette matched against exact scene depth (occluded cleanly by walls!)
+            // Oriented 3D entity envelope matched against exact scene depth:
+            // - Core AABB covers torso/legs even when brushing grass/fences
+            // - Extended oriented envelope (e1.z=extFwd, e2.xy=bodyFwd, e2.z=extSide, e2.w=extTop)
+            //   covers 100% of protruding animal heads, necks, tails, wings & swinging limbs in air space
+            //   without bleeding onto adjacent solid walls or floors!
             if (!hasSceneHit) continue;
             vec3 d = hitRel - e0.xyz;
-            vec3 halfExt = max(e1.xyz, vec3(0.15));
-            vec3 q = abs(d) / halfExt;
-            float maxAxis = max(q.x, max(q.y, q.z));
-            if (maxAxis <= 1.04) {
-                // Anatomical core-to-edge gradient + warm head/face signature for players
-                float radial = length(q.xz);
-                float coreFalloff = 1.0 - smoothstep(0.65, 1.08, max(radial, q.y));
-                float headBoost = (e2.x > 0.5 && d.y > halfExt.y * 0.42) ? 2.4 : 0.0;
-                // Preserve subtle clothing/skin texture variation via scene luminance so silhouettes look alive
-                float detail = (sceneLum - 0.45) * 1.8;
-                float entityTemp = eTemp + headBoost + detail - (1.0 - coreFalloff) * 3.5;
+            float coreW = max(0.18, e1.x);
+            float coreH = max(0.18, e1.y);
+            float extFwd = max(coreW, e1.z);
+            vec2 fwd = e2.xy;
+            float fwdLen = length(fwd);
+            fwd = fwdLen > 0.1 ? (fwd / fwdLen) : vec2(0.0, 1.0);
+            vec2 right = vec2(-fwd.y, fwd.x);
+            float extSide = max(coreW, e2.z);
+            float extTop = max(0.12, e2.w);
+
+            float localFwd = dot(d.xz, fwd);
+            float localRight = dot(d.xz, right);
+            float localY = d.y;
+
+            bool inCore = abs(localFwd) <= coreW * 1.08
+                    && abs(localRight) <= coreW * 1.08
+                    && localY >= -coreH
+                    && localY <= coreH * 1.08;
+
+            bool allowExtended = hitInAirSpace || !hitInGrid;
+            float fwdLim = hitInAirSpace ? extFwd : max(coreW * 1.55, extFwd * 0.78);
+            float sideLim = hitInAirSpace ? extSide : max(coreW * 1.30, extSide * 0.82);
+            float topLim = coreH + (hitInAirSpace ? extTop : extTop * 0.65);
+            float botLim = -coreH - (hitInAirSpace ? 0.06 : 0.0);
+
+            bool inExtended = allowExtended
+                    && abs(localFwd) <= fwdLim
+                    && abs(localRight) <= sideLim
+                    && localY >= botLim
+                    && localY <= topLim;
+
+            if (inCore || inExtended) {
+                // Smooth organic core-to-limb thermal gradient: torso/head warmest, outer limb tips slightly cooler
+                float nf = abs(localFwd) / max(0.2, fwdLim);
+                float nr = abs(localRight) / max(0.2, sideLim);
+                float ny = abs(localY) / max(0.2, topLim);
+                float edgeFrac = clamp(max(max(nf, nr), ny), 0.0, 1.0);
+                float headWarm = (localFwd > 0.0 && localY > 0.0) ? 1.4 : 0.0;
+                float detail = (sceneLum - 0.45) * 1.4;
+                float entityTemp = eTemp + headWarm + detail - edgeFrac * 2.4;
                 tempC = max(tempC, entityTemp);
                 if (eTemp > 160.0) {
-                    hotHalo += glowW * 0.40 * coreFalloff;
+                    hotHalo += glowW * 0.40 * (1.0 - edgeFrac * 0.5);
                 }
             } else if (glowW > 0.35 && eTemp > 180.0) {
                 // Subtle infrared optical bloom around burning entities & hot engines
                 float tRay = dot(e0.xyz, rd);
                 if (tRay > 0.2 && tRay < sceneDist + 1.5) {
                     float perp = length(rd * tRay - e0.xyz);
-                    float haloR = max(1.0, length(halfExt) * 2.2);
+                    float haloR = max(1.0, max(extFwd, coreH) * 2.0);
                     if (perp < haloR) {
                         float f = 1.0 - perp / haloR;
                         hotHalo += f * f * glowW * 0.45;
