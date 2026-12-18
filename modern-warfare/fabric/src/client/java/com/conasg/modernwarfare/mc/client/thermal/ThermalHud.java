@@ -52,19 +52,19 @@ public final class ThermalHud {
         int spotCol = spotC >= 120.0f ? COL_WARN : (spotC >= 33.0f ? COL_AMBER : COL_DIM);
         g.centeredText(mc.font, Component.literal(spotStr), cx, cy + 14, spotCol);
 
-        // Bottom-left tactical goggle status telemetry (stays clear of top-left & top-right minimaps)
+        // Top-center tactical goggle status strip (stays clear of top-left/right minimaps & offhand slot)
         ThermalSignatureModel.SensorFrameParams frame = ClientThermalWorld.frameParams();
-        int baseY = h - 30;
-        if (frame.solarWashout() >= 0.45f) {
-            g.text(mc.font, Component.translatable("gui.modern_warfare.thermal.solar_washout"),
-                    10, baseY - 12, COL_WARN, true);
-        }
-        g.text(mc.font, Component.translatable("gui.modern_warfare.thermal.goggles_mode"),
-                10, baseY, COL_AMBER, true);
+        g.centeredText(mc.font, Component.translatable("gui.modern_warfare.thermal.goggles_mode"),
+                cx, 8, COL_AMBER);
 
         String ambStr = String.format(Locale.ROOT, "AMB %+.0f°C  RNG %.0f..%.0f°C",
                 frame.ambientTempC(), frame.minDisplayTempC(), frame.maxDisplayTempC());
-        g.text(mc.font, Component.literal(ambStr), 10, baseY + 12, COL_DIM, true);
+        g.centeredText(mc.font, Component.literal(ambStr), cx, 19, COL_DIM);
+
+        if (frame.solarWashout() >= 0.45f) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.thermal.solar_washout"),
+                    cx, 30, COL_WARN);
+        }
 
         // Bottom-right keybind stow hint
         String keyName = ModernWarfareClient.THERMAL_TOGGLE_KEY.getTranslatedKeyMessage().getString();

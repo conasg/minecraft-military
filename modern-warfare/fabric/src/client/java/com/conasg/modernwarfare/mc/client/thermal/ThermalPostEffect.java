@@ -60,7 +60,7 @@ public final class ThermalPostEffect {
     //   vec4 GridOriginAndSize     =   16 bytes (xyz=gridOrigin, w=GRID_X)
     //   vec4 SunAndSolar           =   16 bytes (xyz=sunDir, w=solarWashout)
     //   vec4 EnvTemps              =   16 bytes (x=ambientC, y=skyTempC, z=minDisplayC, w=maxDisplayC)
-    //   vec4 EnvSolarHaze          =   16 bytes (x=solarHeatBoostC, y=haze, z=0, w=0)
+    //   vec4 EnvSolarHaze          =   16 bytes (x=solarHeatBoostC, y=haze, z=handTempC, w=irisHandMode)
     //   vec4 Emitters[144]         = 2304 bytes (48 emitters x 3 vec4)
     // Total                        = 2480 bytes
     private static final int UNIFORM_BYTES = 176 + ClientThermalWorld.MAX_EMITTERS * 3 * 16;
@@ -68,6 +68,7 @@ public final class ThermalPostEffect {
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
             .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("NoHandDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("VoxelSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("EntityMaskSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("ThermalParams", UniformType.UNIFORM_BUFFER)
@@ -204,6 +205,9 @@ public final class ThermalPostEffect {
 
         boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
         float timeSec = (float) ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000.0f;
+        boolean irisActive = ThermalIrisBridge.isShaderPackInUse();
+        GpuTextureView noHandDepthView = irisActive ? ThermalIrisBridge.getNoHandDepthView(width, height) : null;
+        float irisHandMode = (noHandDepthView != null) ? 2.0f : (irisActive ? 1.0f : 0.0f);
 
         DroneEntity drone = fpvThermal ? FpvController.drone() : null;
         float uavSignal = drone != null ? drone.signal() : 1.0f;
@@ -254,7 +258,7 @@ public final class ThermalPostEffect {
         STAGING.putFloat(frame.solarHeatBoostC());
         STAGING.putFloat(frame.atmosphericHaze());
         STAGING.putFloat(firstPersonHandTempC(mc, frame.ambientTempC()));
-        STAGING.putFloat(0.0f);
+        STAGING.putFloat(irisHandMode);
 
         // vec4 Emitters[144] (48 x 3 vec4)
         for (int i = 0; i < ClientThermalWorld.MAX_EMITTERS; i++) {
@@ -291,6 +295,8 @@ public final class ThermalPostEffect {
             pass.setUniform("InSampler", scratchView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("DepthSampler", depthView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("NoHandDepthSampler", noHandDepthView != null ? noHandDepthView : depthView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("VoxelSampler", voxelView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
