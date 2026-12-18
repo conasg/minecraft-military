@@ -78,6 +78,7 @@ public abstract class GameRendererMixin {
         CameraRenderState camState = levelState.cameraRenderState;
         ThermalPostEffect.apply(
                 mainRenderTarget(),
+                camState,
                 this.modernWarfare$capturedLevelProj,
                 camState.viewRotationMatrix,
                 camState.pos,

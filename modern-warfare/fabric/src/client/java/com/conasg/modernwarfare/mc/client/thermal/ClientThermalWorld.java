@@ -285,6 +285,39 @@ public final class ClientThermalWorld {
         return hottest;
     }
 
+    /**
+     * Classifies an entity's physical surface temperature in Celsius for the pixel-exact 3D entity
+     * thermal mask ({@link ThermalEntityMaskRenderer}), or returns {@link Float#NaN} for entities
+     * that do not emit a distinct thermal body signature (e.g. passive dropped items).
+     */
+    public static float classifyEntityMaskTempC(Entity entity, float ambientC, float partialTick) {
+        if (entity instanceof CruiseMissileEntity missile) {
+            if (missile instanceof OwaDroneEntity) {
+                return 175.0f;
+            }
+            if (missile instanceof BallisticMissileEntity) {
+                return 520.0f;
+            }
+            return 240.0f;
+        }
+        if (entity instanceof DroneEntity drone) {
+            float spool = drone.spool();
+            boolean burning = drone.isBurning() || drone.isOnFire();
+            return ThermalSignatureModel.entityTemperatureC(
+                    ThermalSignatureModel.EntityThermalClass.FPV_DRONE, ambientC, burning, spool, 0.0f);
+        }
+        if (entity instanceof Fireball || (entity.isOnFire() && !(entity instanceof LivingEntity))) {
+            return 820.0f;
+        }
+        if (entity instanceof LivingEntity living) {
+            ThermalSignatureModel.EntityThermalClass cls = classifyLiving(living);
+            float act = livingActivity(living, partialTick);
+            float ins = livingInsulation(living);
+            return ThermalSignatureModel.entityTemperatureC(cls, ambientC, living.isOnFire(), act, ins);
+        }
+        return Float.NaN;
+    }
+
     private static float collectEntityEmitters(
             Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick, float ambientC) {
         float hottest = 0.0f;
@@ -310,7 +343,8 @@ public final class ClientThermalWorld {
             }
             float dist = (float) Math.sqrt(distSq);
 
-            // 1. Missiles & OWA drones: hot airframe + blazing volumetric exhaust plume!
+            // Solid entity silhouettes (players, animals, mobs, drones, missile bodies) are rasterized
+            // pixel-exact by ThermalEntityMaskRenderer; EMITTERS carries ONLY volumetric plumes & halos!
             if (entity instanceof CruiseMissileEntity missile) {
                 boolean isOwa = missile instanceof OwaDroneEntity;
                 boolean isBallistic = missile instanceof BallisticMissileEntity;
@@ -320,23 +354,11 @@ public final class ClientThermalWorld {
                 var cls = isOwa
                         ? ThermalSignatureModel.EntityThermalClass.OWA_DRONE
                         : ThermalSignatureModel.EntityThermalClass.ROCKET_MISSILE;
-                float bodyTemp = isOwa ? 160.0f : (isBallistic ? 520.0f : 240.0f);
                 float exhaustTemp = ThermalSignatureModel.entityTemperatureC(cls, ambientC, false, act, 0.0f);
                 hottest = Math.max(hottest, exhaustTemp);
 
-                float hw = Math.max(0.45f, entity.getBbWidth() * 0.6f);
-                float hh = Math.max(0.35f, entity.getBbHeight() * 0.6f);
-                EMITTERS.add(new ThermalEmitter(
-                        (float) (ex - camPos.x), (float) (ey + hh - camPos.y), (float) (ez - camPos.z),
-                        bodyTemp,
-                        hw, hh, hw * 1.8f,
-                        ThermalSignatureModel.SHAPE_CAPSULE + 0.45f,
-                        0.0f, 1.0f, hw * 1.4f, 0.35f,
-                        2500.0f - dist
-                ));
-
-                // Trailing rocket / jet / piston exhaust plume along -velocity
                 if (speed > 0.04) {
+                    float hh = Math.max(0.35f, entity.getBbHeight() * 0.6f);
                     Vec3 trailDir = vel.normalize().scale(-1.0);
                     float plumeLen = isBallistic ? 18.0f : (isOwa ? 4.5f : 11.0f);
                     float nozzleR = isBallistic ? 1.15f : (isOwa ? 0.35f : 0.72f);
@@ -352,25 +374,6 @@ public final class ClientThermalWorld {
                 continue;
             }
 
-            // 2. FPV Quadcopter drones: warm brushless motors + LiPo battery (blazing if burning!)
-            if (entity instanceof DroneEntity drone) {
-                float spool = drone.spool();
-                boolean burning = drone.isBurning() || drone.isOnFire();
-                float tempC = ThermalSignatureModel.entityTemperatureC(
-                        ThermalSignatureModel.EntityThermalClass.FPV_DRONE, ambientC, burning, spool, 0.0f);
-                hottest = Math.max(hottest, tempC);
-                EMITTERS.add(new ThermalEmitter(
-                        (float) (ex - camPos.x), (float) (ey + 0.16 - camPos.y), (float) (ez - camPos.z),
-                        tempC,
-                        0.38f, 0.22f, 0.52f,
-                        ThermalSignatureModel.SHAPE_CAPSULE + (burning ? 0.8f : 0.2f),
-                        0.0f, 1.0f, 0.52f, 0.18f,
-                        1600.0f - dist
-                ));
-                continue;
-            }
-
-            // 3. Fireballs / flaming projectiles
             if (entity instanceof Fireball || (entity.isOnFire() && !(entity instanceof LivingEntity))) {
                 float tempC = 820.0f;
                 hottest = Math.max(hottest, tempC);
@@ -385,51 +388,9 @@ public final class ClientThermalWorld {
                 continue;
             }
 
-            // 4. Living entities: players, warm-blooded animals, creepers, undead, fiery mobs
-            if (entity instanceof LivingEntity living) {
-                ThermalSignatureModel.EntityThermalClass cls = classifyLiving(living);
-                float act = livingActivity(living, partialTick);
-                float ins = livingInsulation(living);
-                float tempC = ThermalSignatureModel.entityTemperatureC(
-                        cls, ambientC, living.isOnFire(), act, ins);
-                hottest = Math.max(hottest, tempC);
-
-                float halfW = Math.max(0.28f, living.getBbWidth() * 0.56f);
-                // Inset bottom slightly so flat ground directly under hooves/boots stays cool
-                float fullH = Math.max(0.35f, living.getBbHeight() - 0.04f);
-                float halfH = fullH * 0.5f;
-                float centerY = (float) (ey + 0.04 + halfH - camPos.y);
-                float glow = tempC > 200.0f ? 0.65f : 0.08f;
-
-                // Oriented body-axis envelope covering protruding animal heads, necks, tails, wings & limbs
-                float bodyYawRad = Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
-                        * ((float) Math.PI / 180.0f);
-                float fwdX = -Mth.sin(bodyYawRad);
-                float fwdZ = Mth.cos(bodyYawRad);
-                boolean isPlayer = cls == ThermalSignatureModel.EntityThermalClass.PLAYER;
-                float extFwd = isPlayer
-                        ? Math.max(halfW * 1.65f, halfW + 0.42f)
-                        : Math.max(halfW * 2.15f, halfW + 0.88f);
-                float extSide = isPlayer
-                        ? Math.max(halfW * 1.75f, halfW + 0.42f)
-                        : Math.max(halfW * 1.55f, halfW + 0.40f);
-                float extTop = isPlayer ? 0.22f : Math.max(0.35f, fullH * 0.45f);
-
-                // Players & warm-blooded mobs get top priority so they're never bumped by distant fish
-                float priority = (isPlayer ? 2200.0f
-                        : cls == ThermalSignatureModel.EntityThermalClass.FIERY_ENTITY ? 2000.0f
-                        : cls == ThermalSignatureModel.EntityThermalClass.WARM_BLOODED ? 1200.0f
-                        : cls == ThermalSignatureModel.EntityThermalClass.CREEPER ? 1100.0f
-                        : 400.0f) - dist;
-
-                EMITTERS.add(new ThermalEmitter(
-                        (float) (ex - camPos.x), centerY, (float) (ez - camPos.z),
-                        tempC,
-                        halfW, halfH, extFwd,
-                        ThermalSignatureModel.SHAPE_CAPSULE + glow,
-                        fwdX, fwdZ, extSide, extTop,
-                        priority
-                ));
+            float bodyTemp = classifyEntityMaskTempC(entity, ambientC, partialTick);
+            if (!Float.isNaN(bodyTemp)) {
+                hottest = Math.max(hottest, bodyTemp);
             }
         }
         return hottest;
@@ -778,9 +739,27 @@ public final class ClientThermalWorld {
                 ? SPOT_RAY_MAX
                 : blockHit.getLocation().distanceTo(camPos);
 
-        // Check if our ray intersects any closer dynamic thermal emitter (player, animal, motor, blast)
+        // Pinpoint ray-AABB check against actual entities + volumetric blast/plume emitters
         float bestTemp = Float.NaN;
         double bestDist = maxDist;
+        AABB rayBounds = new AABB(camPos, end).inflate(1.5);
+        for (Entity entity : level.getEntities(camEntity, rayBounds, Entity::isAlive)) {
+            if (entity.isInvisible()) {
+                continue;
+            }
+            float eTemp = classifyEntityMaskTempC(entity, frame.ambientTempC(), 1.0f);
+            if (Float.isNaN(eTemp)) {
+                continue;
+            }
+            var hit = entity.getBoundingBox().inflate(0.15).clip(camPos, end);
+            if (hit.isPresent()) {
+                double d = hit.get().distanceTo(camPos);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestTemp = eTemp;
+                }
+            }
+        }
         for (ThermalEmitter e : EMITTERS) {
             double rx = e.relX();
             double ry = e.relY();
@@ -792,7 +771,7 @@ public final class ClientThermalWorld {
             double px = look.x * proj - rx;
             double py = look.y * proj - ry;
             double pz = look.z * proj - rz;
-            double hitR = Math.max(0.45, Math.max(e.p1x(), Math.max(e.p1y(), e.p1z())));
+            double hitR = Math.max(0.6, e.extra());
             if (px * px + py * py + pz * pz <= hitR * hitR) {
                 bestDist = proj;
                 bestTemp = e.tempC();

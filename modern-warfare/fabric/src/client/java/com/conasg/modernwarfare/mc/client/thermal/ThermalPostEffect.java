@@ -23,6 +23,7 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -68,6 +69,7 @@ public final class ThermalPostEffect {
             .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("VoxelSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("EntityMaskSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("ThermalParams", UniformType.UNIFORM_BUFFER)
             .build();
 
@@ -124,6 +126,7 @@ public final class ThermalPostEffect {
 
     public static void apply(
             RenderTarget mainTarget,
+            CameraRenderState camState,
             Matrix4f levelProj,
             Matrix4f viewRot,
             Vec3 camPos,
@@ -191,6 +194,14 @@ public final class ThermalPostEffect {
         TMP_INV_VIEW_PROJ.set(TMP_VIEW_PROJ).invert();
         TMP_INV_VIEW_PROJ.get(MAT_FLOATS);
 
+        ThermalSignatureModel.SensorFrameParams frame = ClientThermalWorld.frameParams();
+        GpuTextureView entityMaskView = ThermalEntityMaskRenderer.renderEntityMask(
+                mc, mc.level, camState, TMP_VIEW_PROJ, camPos, partialTick,
+                frame.ambientTempC(), depthView, width, height);
+        if (entityMaskView == null) {
+            return;
+        }
+
         boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
         float timeSec = (float) ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000.0f;
 
@@ -203,7 +214,6 @@ public final class ThermalPostEffect {
 
         List<ClientThermalWorld.ThermalEmitter> emitters = ClientThermalWorld.emitters();
         int count = Math.min(ClientThermalWorld.MAX_EMITTERS, emitters.size());
-        ThermalSignatureModel.SensorFrameParams frame = ClientThermalWorld.frameParams();
 
         STAGING.clear();
         // mat4 InvViewProj
@@ -283,6 +293,8 @@ public final class ThermalPostEffect {
             pass.setUniform("DepthSampler", depthView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("VoxelSampler", voxelView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("EntityMaskSampler", entityMaskView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("ThermalParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);
