@@ -34,41 +34,55 @@ public final class BlastTextures {
     private static final long NOISE_SEED = 0x0E9_C10D_5EEDL;
 
     private static boolean registered = false;
-    private static volatile CompletableFuture<byte[]> noiseBake;
+    private static volatile CompletableFuture<int[]> noiseAtlasBake;
 
     private BlastTextures() {}
 
-    /** Starts baking the 64^3 noise volume off-thread (~0.3 s) so the first blast never hitches. */
+    /**
+     * Starts baking and tile-packing the 64^3 noise volume off-thread on client startup so the
+     * very first detonation only copies ready-packed pixels to the GPU with zero CPU hitch.
+     */
     public static void prewarmNoise() {
-        if (noiseBake == null) {
-            noiseBake = CompletableFuture.supplyAsync(() -> CloudNoiseVolume.bake(NOISE_SIZE, NOISE_SEED));
+        if (noiseAtlasBake == null) {
+            noiseAtlasBake = CompletableFuture.supplyAsync(() -> {
+                byte[] vol = CloudNoiseVolume.bake(NOISE_SIZE, NOISE_SEED);
+                int n = NOISE_SIZE;
+                int[] packed = new int[NOISE_ATLAS * NOISE_ATLAS];
+                for (int z = 0; z < n; z++) {
+                    int tileX = (z % NOISE_GRID) * NOISE_TILE;
+                    int tileY = (z / NOISE_GRID) * NOISE_TILE;
+                    for (int j = 0; j < NOISE_TILE; j++) {
+                        int y = Math.floorMod(j - 1, n);
+                        int rowOff = (tileY + j) * NOISE_ATLAS + tileX;
+                        for (int i = 0; i < NOISE_TILE; i++) {
+                            int x = Math.floorMod(i - 1, n);
+                            int idx = ((z * n + y) * n + x) * CloudNoiseVolume.CHANNELS;
+                            int r = vol[idx] & 0xFF;
+                            int g = vol[idx + 1] & 0xFF;
+                            int b = vol[idx + 2] & 0xFF;
+                            int a = vol[idx + 3] & 0xFF;
+                            packed[rowOff + i] = packAbgr(a, r, g, b);
+                        }
+                    }
+                }
+                return packed;
+            });
         }
     }
 
     /**
-     * Packs the baked RGBA noise volume into a 528x528 2D atlas of 8x8 slice tiles. Each 66x66 tile
+     * Copies the pre-packed 528x528 2D noise slice atlas into a {@link NativeImage}. Each 66x66 tile
      * carries a wrapped 1-texel gutter so hardware bilinear filtering stays seamless at tile borders;
      * {@code blast.fsh} reconstructs trilinear filtering by blending adjacent Z slices.
      */
     public static NativeImage buildNoiseAtlas() {
         prewarmNoise();
-        byte[] vol = noiseBake.join();
-        int n = NOISE_SIZE;
+        int[] packed = noiseAtlasBake.join();
         NativeImage img = new NativeImage(NativeImage.Format.RGBA, NOISE_ATLAS, NOISE_ATLAS, false);
-        for (int z = 0; z < n; z++) {
-            int tileX = (z % NOISE_GRID) * NOISE_TILE;
-            int tileY = (z / NOISE_GRID) * NOISE_TILE;
-            for (int j = 0; j < NOISE_TILE; j++) {
-                int y = Math.floorMod(j - 1, n);
-                for (int i = 0; i < NOISE_TILE; i++) {
-                    int x = Math.floorMod(i - 1, n);
-                    int idx = ((z * n + y) * n + x) * CloudNoiseVolume.CHANNELS;
-                    int r = vol[idx] & 0xFF;
-                    int g = vol[idx + 1] & 0xFF;
-                    int b = vol[idx + 2] & 0xFF;
-                    int a = vol[idx + 3] & 0xFF;
-                    img.setPixel(tileX + i, tileY + j, packAbgr(a, r, g, b));
-                }
+        for (int y = 0; y < NOISE_ATLAS; y++) {
+            int rowOff = y * NOISE_ATLAS;
+            for (int x = 0; x < NOISE_ATLAS; x++) {
+                img.setPixel(x, y, packed[rowOff + x]);
             }
         }
         return img;

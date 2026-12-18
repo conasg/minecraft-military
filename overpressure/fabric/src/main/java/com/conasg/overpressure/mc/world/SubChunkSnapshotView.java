@@ -6,42 +6,132 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-
-import java.util.HashMap;
-import java.util.Map;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Immutable, thread-safe snapshot of loaded Minecraft {@link LevelChunkSection}s inside a blast AABB.
+ * Immutable, thread-safe snapshot of loaded Minecraft {@link LevelChunkSection}s inside a blast sphere.
  *
- * <p>Built synchronously on the main server thread (skipping empty sections in O(1) and never
- * forcing chunk generation), then read lock-free by background worker threads running
- * {@link com.conasg.overpressure.core.sim.CraterRaytracer} and
- * {@link com.conasg.overpressure.core.sim.WavefrontSolver}.
+ * <p><b>Zero-hitch {@code t = 0} capture:</b> on the main server thread, {@link #capture} performs
+ * spherical section culling and O(1) {@link PalettedContainer#copy()} calls (a raw bit-packed
+ * {@code long[]} array copy taking microseconds per section) with zero 4,096-voxel loops and zero
+ * {@link BlockMaterialMapper#classify} calls on the main thread.
+ *
+ * <p>Background worker threads running {@link com.conasg.overpressure.core.sim.CraterRaytracer} and
+ * {@link com.conasg.overpressure.core.sim.WavefrontSolver} index a flat 3D section array (zero
+ * {@code Long} boxing) and lazily unpack touched sections off-thread, folding uniform solid/water
+ * sections down to a single {@link VoxelMaterial} reference.
  */
 public final class SubChunkSnapshotView implements VoxelWorldView {
 
-    private static final class SectionSnapshot {
-        final VoxelMaterial[] cells; // null means uniform all-AIR section
+    private static final class LazySection {
         final boolean hasFragile;
         final boolean hasFlammable;
+        @Nullable
+        private volatile PalettedContainer<BlockState> rawStates;
+        @Nullable
+        private volatile VoxelMaterial uniform;
+        @Nullable
+        private volatile VoxelMaterial[] cells;
 
-        SectionSnapshot(VoxelMaterial[] cells, boolean hasFragile, boolean hasFlammable) {
-            this.cells = cells;
+        LazySection(PalettedContainer<BlockState> rawStates, boolean hasFragile, boolean hasFlammable) {
+            this.rawStates = rawStates;
             this.hasFragile = hasFragile;
             this.hasFlammable = hasFlammable;
         }
+
+        private LazySection(VoxelMaterial uniform) {
+            this.uniform = uniform;
+            this.hasFragile = uniform.isFragile();
+            this.hasFlammable = uniform.flammable();
+        }
+
+        VoxelMaterial get(int lx, int ly, int lz) {
+            VoxelMaterial u = uniform;
+            if (u != null) {
+                return u;
+            }
+            VoxelMaterial[] arr = cells;
+            if (arr != null) {
+                return arr[(ly << 8) | (lz << 4) | lx];
+            }
+            unpack();
+            u = uniform;
+            if (u != null) {
+                return u;
+            }
+            return cells[(ly << 8) | (lz << 4) | lx];
+        }
+
+        private synchronized void unpack() {
+            if (uniform != null || cells != null) {
+                return;
+            }
+            PalettedContainer<BlockState> states = rawStates;
+            if (states == null) {
+                uniform = VoxelMaterial.AIR;
+                return;
+            }
+            VoxelMaterial first = BlockMaterialMapper.classify(states.get(0, 0, 0));
+            VoxelMaterial[] unpacked = null;
+            for (int ly = 0; ly < 16; ly++) {
+                int yOff = ly << 8;
+                for (int lz = 0; lz < 16; lz++) {
+                    int yzOff = yOff | (lz << 4);
+                    for (int lx = 0; lx < 16; lx++) {
+                        VoxelMaterial mat = BlockMaterialMapper.classify(states.get(lx, ly, lz));
+                        if (unpacked == null) {
+                            if (mat == first) {
+                                continue;
+                            }
+                            unpacked = new VoxelMaterial[4096];
+                            int idx = yzOff | lx;
+                            java.util.Arrays.fill(unpacked, 0, idx, first);
+                            unpacked[idx] = mat;
+                        } else {
+                            unpacked[yzOff | lx] = mat;
+                        }
+                    }
+                }
+            }
+            if (unpacked == null) {
+                uniform = first;
+            } else {
+                cells = unpacked;
+            }
+            rawStates = null; // Release copied PalettedContainer for immediate GC
+        }
     }
 
-    private static final SectionSnapshot EMPTY_SECTION = new SectionSnapshot(null, false, false);
+    private static final LazySection EMPTY_SECTION = new LazySection(VoxelMaterial.AIR);
 
     private final int minY;
     private final int maxY;
-    private final Map<Long, SectionSnapshot> sections;
+    private final int minCX;
+    private final int minSecY;
+    private final int minCZ;
+    private final int sizeX;
+    private final int sizeY;
+    private final int sizeZ;
+    private final LazySection[] sections;
+    private final int capturedCount;
 
-    private SubChunkSnapshotView(int minY, int maxY, Map<Long, SectionSnapshot> sections) {
+    private SubChunkSnapshotView(
+            int minY, int maxY,
+            int minCX, int minSecY, int minCZ,
+            int sizeX, int sizeY, int sizeZ,
+            LazySection[] sections,
+            int capturedCount) {
         this.minY = minY;
         this.maxY = maxY;
+        this.minCX = minCX;
+        this.minSecY = minSecY;
+        this.minCZ = minCZ;
+        this.sizeX = sizeX;
+        this.sizeY = sizeY;
+        this.sizeZ = sizeZ;
         this.sections = sections;
+        this.capturedCount = capturedCount;
     }
 
     /**
@@ -62,47 +152,67 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
         int minSecY = Math.max(level.getMinSectionY(), (originY - radiusBlocks) >> 4);
         int maxSecY = Math.min(level.getMaxSectionY(), (originY + radiusBlocks) >> 4);
 
-        Map<Long, SectionSnapshot> map = new HashMap<>();
+        int sizeX = Math.max(1, maxCX - minCX + 1);
+        int sizeY = Math.max(1, maxSecY - minSecY + 1);
+        int sizeZ = Math.max(1, maxCZ - minCZ + 1);
+        LazySection[] grid = new LazySection[sizeX * sizeY * sizeZ];
+
+        // Spherical culling radius with a 1-section (16-block) margin for diagonal diffraction & rims
+        double cullR = radiusBlocks + 24.0;
+        double cullRSq = cullR * cullR;
+        int captured = 0;
 
         for (int cx = minCX; cx <= maxCX; cx++) {
+            double dx = closestAxisDist(originX, cx << 4, (cx << 4) + 15);
+            double dxSq = dx * dx;
+            if (dxSq > cullRSq) {
+                continue;
+            }
             for (int cz = minCZ; cz <= maxCZ; cz++) {
-                if (!level.hasChunk(cx, cz)) {
+                double dz = closestAxisDist(originZ, cz << 4, (cz << 4) + 15);
+                double horizSq = dxSq + dz * dz;
+                if (horizSq > cullRSq || !level.hasChunk(cx, cz)) {
                     continue;
                 }
                 LevelChunk chunk = level.getChunk(cx, cz);
                 LevelChunkSection[] chunkSections = chunk.getSections();
+                int xOff = (cx - minCX) * sizeZ + (cz - minCZ);
 
                 for (int sy = minSecY; sy <= maxSecY; sy++) {
+                    double dy = closestAxisDist(originY, sy << 4, (sy << 4) + 15);
+                    if (horizSq + dy * dy > cullRSq) {
+                        continue;
+                    }
                     int arrayIdx = level.getSectionIndexFromSectionY(sy);
                     if (arrayIdx < 0 || arrayIdx >= chunkSections.length) {
                         continue;
                     }
                     LevelChunkSection sec = chunkSections[arrayIdx];
-                    long key = packKey(cx, sy, cz);
+                    int flatIdx = (sy - minSecY) * (sizeX * sizeZ) + xOff;
                     if (sec == null || sec.hasOnlyAir()) {
-                        map.put(key, EMPTY_SECTION);
+                        grid[flatIdx] = EMPTY_SECTION;
+                        captured++;
                         continue;
                     }
-
-                    // O(1) palette checks for fragile blocks and flammable structures
                     boolean maybeFragile = sec.maybeHas(BlockMaterialMapper::isFragile);
                     boolean maybeFlammable = sec.maybeHas(BlockMaterialMapper::isFlammable);
-                    VoxelMaterial[] cells = new VoxelMaterial[4096];
-                    for (int ly = 0; ly < 16; ly++) {
-                        int yOff = ly << 8;
-                        for (int lz = 0; lz < 16; lz++) {
-                            int yzOff = yOff | (lz << 4);
-                            for (int lx = 0; lx < 16; lx++) {
-                                BlockState state = sec.getBlockState(lx, ly, lz);
-                                cells[yzOff | lx] = BlockMaterialMapper.classify(state);
-                            }
-                        }
-                    }
-                    map.put(key, new SectionSnapshot(cells, maybeFragile, maybeFlammable));
+                    grid[flatIdx] = new LazySection(sec.getStates().copy(), maybeFragile, maybeFlammable);
+                    captured++;
                 }
             }
         }
-        return new SubChunkSnapshotView(minY, maxY, map);
+        return new SubChunkSnapshotView(minY, maxY, minCX, minSecY, minCZ, sizeX, sizeY, sizeZ, grid, captured);
+    }
+
+    @Nullable
+    private LazySection sectionAt(int cx, int sy, int cz) {
+        int ix = cx - minCX;
+        int iy = sy - minSecY;
+        int iz = cz - minCZ;
+        if (ix < 0 || ix >= sizeX || iy < 0 || iy >= sizeY || iz < 0 || iz >= sizeZ) {
+            return null;
+        }
+        return sections[(iy * sizeX + ix) * sizeZ + iz];
     }
 
     @Override
@@ -110,11 +220,11 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
         if (y < minY || y > maxY) {
             return VoxelMaterial.AIR;
         }
-        SectionSnapshot sec = sections.get(packKey(x >> 4, y >> 4, z >> 4));
-        if (sec == null || sec.cells == null) {
+        LazySection sec = sectionAt(x >> 4, y >> 4, z >> 4);
+        if (sec == null) {
             return VoxelMaterial.AIR;
         }
-        return sec.cells[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)];
+        return sec.get(x & 15, y & 15, z & 15);
     }
 
     @Override
@@ -122,7 +232,7 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
         if (y < minY || y > maxY) {
             return false;
         }
-        return sections.containsKey(packKey(x >> 4, y >> 4, z >> 4));
+        return sectionAt(x >> 4, y >> 4, z >> 4) != null;
     }
 
     @Override
@@ -137,24 +247,23 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
 
     @Override
     public boolean sectionMaybeHasFragile(int chunkX, int sectionY, int chunkZ) {
-        SectionSnapshot sec = sections.get(packKey(chunkX, sectionY, chunkZ));
+        LazySection sec = sectionAt(chunkX, sectionY, chunkZ);
         return sec != null && sec.hasFragile;
     }
 
     @Override
     public boolean sectionMaybeHasFlammable(int chunkX, int sectionY, int chunkZ) {
-        SectionSnapshot sec = sections.get(packKey(chunkX, sectionY, chunkZ));
+        LazySection sec = sectionAt(chunkX, sectionY, chunkZ);
         return sec != null && sec.hasFlammable;
     }
 
     public int capturedSectionCount() {
-        return sections.size();
+        return capturedCount;
     }
 
-    private static long packKey(int cx, int sy, int cz) {
-        // Pack signed 22-bit chunkX, 20-bit sectionY, 22-bit chunkZ into 64 bits
-        return (((long) cx & 0x3FFFFFL) << 42)
-                | (((long) sy & 0xFFFFFL) << 22)
-                | ((long) cz & 0x3FFFFFL);
+    private static double closestAxisDist(int p, int min, int max) {
+        if (p < min) return min - p;
+        if (p > max) return p - max;
+        return 0.0;
     }
 }

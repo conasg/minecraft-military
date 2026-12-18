@@ -35,6 +35,9 @@ public final class OverpressureClient implements ClientModInitializer {
                 ctx.client().execute(() -> ClientGasVolumeManager.handlePayload(payload)));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (mc.level != null) {
+                BlastTextures.ensureRegistered();
+            }
             ClientBlastManager.tick(mc);
             ClientGasVolumeManager.tick();
             if (mc.level != null) {
