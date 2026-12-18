@@ -26,12 +26,32 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build & Test (Java 25 / MC 26.3)
+    name: Build, Static Analysis & Test (Java 25 / MC 26.3)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Validate GLSL shaders & Blender scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools
+          shopt -s globstar nullglob
+          for shader in {acoustics,overpressure,modern-engineering,modern-warfare}/fabric/src/client/resources/assets/*/shaders/**/*.fsh; do
+            echo "Validating fragment shader: $shader"
+            glslangValidator -S frag "$shader"
+          done
+          for shader in {acoustics,overpressure,modern-engineering,modern-warfare}/fabric/src/client/resources/assets/*/shaders/**/*.vsh; do
+            echo "Validating vertex shader: $shader"
+            glslangValidator -S vert "$shader"
+          done
+          for py in {acoustics,overpressure,modern-engineering,modern-warfare}/blender/*.py; do
+            echo "Syntax-checking Blender script: $py"
+            python3 -m py_compile "$py"
+          done
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -42,15 +62,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run pure-Java core unit tests
+      - name: Run pure-Java core unit tests, static analysis & JaCoCo coverage
         run: >
           ./gradlew
-          :acoustics:core:test
-          :overpressure:core:test
-          :modern-engineering:core:test
-          :modern-warfare:core:test
+          :acoustics:core:check :acoustics:core:jacocoTestReport
+          :overpressure:core:check :overpressure:core:jacocoTestReport
+          :modern-engineering:core:check :modern-engineering:core:jacocoTestReport
+          :modern-warfare:core:check :modern-warfare:core:jacocoTestReport
 
-      - name: Build Fabric mods & run headless GameTests
+      - name: Build Fabric mods (Error Prone, SpotBugs & headless GameTests)
         run: >
           ./gradlew
           :acoustics:fabric:build

@@ -44,6 +44,9 @@ class EcosystemInvariantsTest {
     private static final Pattern IMPORT_PATTERN =
             Pattern.compile("^\\s*import\\s+(?:static\\s+)?(net\\.minecraft\\.|com\\.mojang\\.|net\\.fabricmc\\.)", Pattern.MULTILINE);
 
+    private static final Pattern CLIENT_ONLY_REF_PATTERN =
+            Pattern.compile("(?:^\\s*import\\s+(?:static\\s+)?|\\b)(net\\.minecraft\\.client\\.|com\\.mojang\\.blaze3d\\.|com\\.mojang\\.renderpearl\\.|net\\.fabricmc\\.fabric\\.api\\.client\\.|org\\.lwjgl\\.)", Pattern.MULTILINE);
+
     private static final Pattern TRANSLATABLE_CALL =
             Pattern.compile("Component\\.translatable\\s*\\(\\s*\"([^\"]+)\"");
 
@@ -79,6 +82,73 @@ class EcosystemInvariantsTest {
         assertTrue(violations.isEmpty(),
                 "Cardinal Architecture Rule violated — :core modules must have zero Minecraft/Fabric imports:\n"
                         + String.join("\n", violations));
+    }
+
+    @Test
+    void fabricMainSourcesHaveZeroClientOnlyImports() throws IOException {
+        Path root = repoRoot();
+        List<String> violations = new ArrayList<>();
+        for (ModSpec mod : MODS) {
+            Path mainSrc = root.resolve(mod.dir()).resolve("fabric/src/main/java");
+            if (!Files.isDirectory(mainSrc)) continue;
+            try (Stream<Path> walk = Files.walk(mainSrc)) {
+                for (Path file : walk.filter(f -> f.toString().endsWith(".java")).toList()) {
+                    String src = stripComments(Files.readString(file, StandardCharsets.UTF_8));
+                    Matcher m = CLIENT_ONLY_REF_PATTERN.matcher(src);
+                    if (m.find()) {
+                        violations.add(root.relativize(file) + " references client-only package " + m.group(1) + "*");
+                    }
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(),
+                "Dedicated-server safety violated — fabric/src/main/java must not reference client-only packages:\n"
+                        + String.join("\n", violations));
+    }
+
+    @Test
+    void allShadersHaveValidVersionDirectivesAndBalancedBraces() throws IOException {
+        Path root = repoRoot();
+        List<String> failures = new ArrayList<>();
+        int checked = 0;
+        for (ModSpec mod : MODS) {
+            Path shaderDir = root.resolve(mod.dir()).resolve("fabric/src/client/resources/assets/" + mod.modId() + "/shaders");
+            if (!Files.isDirectory(shaderDir)) continue;
+            try (Stream<Path> walk = Files.walk(shaderDir)) {
+                for (Path file : walk.filter(f -> {
+                    String s = f.toString();
+                    return s.endsWith(".fsh") || s.endsWith(".vsh");
+                }).toList()) {
+                    checked++;
+                    String raw = Files.readString(file, StandardCharsets.UTF_8);
+                    String stripped = stripComments(raw);
+                    if (!raw.trim().startsWith("#version ")) {
+                        failures.add(root.relativize(file) + " does not start with a #version directive");
+                    }
+                    if (!stripped.contains("void main(")) {
+                        failures.add(root.relativize(file) + " does not declare void main()");
+                    }
+                    int braces = 0;
+                    int parens = 0;
+                    for (int i = 0; i < stripped.length(); i++) {
+                        char ch = stripped.charAt(i);
+                        if (ch == '{') braces++;
+                        else if (ch == '}') braces--;
+                        else if (ch == '(') parens++;
+                        else if (ch == ')') parens--;
+                        if (braces < 0 || parens < 0) {
+                            failures.add(root.relativize(file) + " has mismatched closing delimiter");
+                            break;
+                        }
+                    }
+                    if (braces != 0 || parens != 0) {
+                        failures.add(root.relativize(file) + " has unbalanced delimiters (braces=" + braces + ", parens=" + parens + ")");
+                    }
+                }
+            }
+        }
+        assertTrue(checked >= 2, "Expected >= 2 GLSL shaders across ecosystem, found " + checked);
+        assertTrue(failures.isEmpty(), "Shader static check failures:\n" + String.join("\n", failures));
     }
 
     @Test

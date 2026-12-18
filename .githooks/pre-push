@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Fast local pre-push quality gate (~6s offline):
+#   - Compiles all 4 pure-Java :core modules with strict javac -Xlint + Error Prone -Werror
+#   - Runs all JUnit 5 core tests + EcosystemInvariantsTest (dedicated-server safety, JSON/lang, shaders)
+#   - Runs SpotBugs bytecode analysis on all 4 :core modules
+#
+# Enable once per clone with:
+#   git config core.hooksPath .githooks
+# Bypass in an emergency with:
+#   git push --no-verify
+
+echo "[pre-push] Running core unit tests, Error Prone (-Werror), and SpotBugs..."
+./gradlew \
+    :acoustics:core:check \
+    :overpressure:core:check \
+    :modern-engineering:core:check \
+    :modern-warfare:core:check \
+    --offline
