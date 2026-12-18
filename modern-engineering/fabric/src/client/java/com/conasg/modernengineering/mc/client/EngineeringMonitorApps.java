@@ -270,16 +270,15 @@ public final class EngineeringMonitorApps {
         int b2x = cfgX - btnW - 4;
         int b1x = b2x - btnW - 4;
 
-        c.drawButton("mode:0", b1x, 5, btnW, 16, w >= 360 ? "DEVICES" : "LIST",
-                (!state.settingsOpen && mode == 0) ? 0xFF1A462C : 0xFF0E1D15, CrtCanvas.BORDER_BRIGHT,
-                (!state.settingsOpen && mode == 0) ? CrtCanvas.GREEN : CrtCanvas.MUTED, state.hoveredId);
-        c.drawButton("mode:1", b2x, 5, btnW, 16, w >= 360 ? "DIAGRAM" : "MAP",
-                (!state.settingsOpen && mode == 1) ? 0xFF1A462C : 0xFF0E1D15, CrtCanvas.BORDER_BRIGHT,
-                (!state.settingsOpen && mode == 1) ? CrtCanvas.GREEN : CrtCanvas.MUTED, state.hoveredId);
-        c.drawButton("cfg:open", cfgX, 5, cfgW, 16, "CFG",
-                state.settingsOpen ? 0xFF3E3010 : 0xFF0E1D15,
-                state.settingsOpen ? CrtCanvas.AMBER : CrtCanvas.BORDER_DIM,
-                state.settingsOpen ? CrtCanvas.AMBER : CrtCanvas.CYAN, state.hoveredId);
+        c.button("mode:0", b1x, 5, btnW, 16, w >= 360 ? "DEVICES" : "LIST",
+                CrtCanvas.GREEN, !state.settingsOpen && mode == 0, "mode:0".equals(state.hoveredId), 1,
+                "Connected devices list");
+        c.button("mode:1", b2x, 5, btnW, 16, w >= 360 ? "DIAGRAM" : "MAP",
+                CrtCanvas.GREEN, !state.settingsOpen && mode == 1, "mode:1".equals(state.hoveredId), 1,
+                "Network topology diagram");
+        c.button("cfg:open", cfgX, 5, cfgW, 16, "CFG",
+                state.settingsOpen ? CrtCanvas.AMBER : CrtCanvas.CYAN, state.settingsOpen, "cfg:open".equals(state.hoveredId), 1,
+                "Configure VLAN and network key");
 
         if (w >= 360 && !state.settingsOpen) {
             String vl = "VL:" + master.vlan().toUpperCase() + (master.hasKey() ? " [KEY]" : " [OPN]");
@@ -340,21 +339,25 @@ public final class EngineeringMonitorApps {
         c.drawText(keyDisp, pad + 5, y + 5, !state.draftKey.isEmpty() || keyFocused ? CrtCanvas.CYAN : CrtCanvas.MUTED);
         c.registerHit("cfg:key", pad, y, keyW, 18);
 
-        c.drawButton("cfg:clearkey", pad + keyW + 4, y, 60, 18, "CLR KEY",
-                0xFF3E1818, CrtCanvas.RED_DIM, CrtCanvas.RED, state.hoveredId);
+        c.button("cfg:clearkey", pad + keyW + 4, y, 60, 18, "CLR KEY",
+                CrtCanvas.RED, true, "cfg:clearkey".equals(state.hoveredId), 1,
+                "Clear network encryption key");
         y += 28;
 
         // Action row: APPLY / CLR LOST / BACK
         int btnH = 18;
         int saveW = Math.min(92, (fieldW - 8) / 2);
-        c.drawButton("cfg:save", pad, y, saveW, btnH, "APPLY",
-                0xFF164A28, CrtCanvas.GREEN, CrtCanvas.GREEN, state.hoveredId);
-        c.drawButton("cfg:back", pad + saveW + 8, y, 56, btnH, "BACK",
-                0xFF102018, CrtCanvas.BORDER_BRIGHT, CrtCanvas.MUTED, state.hoveredId);
+        c.button("cfg:save", pad, y, saveW, btnH, "APPLY",
+                CrtCanvas.GREEN, true, "cfg:save".equals(state.hoveredId), 1,
+                "Apply VLAN and encryption key");
+        c.button("cfg:back", pad + saveW + 8, y, 56, btnH, "BACK",
+                CrtCanvas.MUTED, false, "cfg:back".equals(state.hoveredId), 1,
+                "Return to monitor view");
 
         if (hasLost && y + 26 < h - 10) {
-            c.drawButton("clear_lost", pad, y + 24, Math.min(96, fieldW), btnH, "CLR LOST",
-                    0xFF4A1616, CrtCanvas.RED, CrtCanvas.WHITE, state.hoveredId);
+            c.button("clear_lost", pad, y + 24, Math.min(96, fieldW), btnH, "CLR LOST",
+                    CrtCanvas.RED, true, "clear_lost".equals(state.hoveredId), 1,
+                    "Purge all offline devices");
         }
     }
 
@@ -430,14 +433,15 @@ public final class EngineeringMonitorApps {
                 c.drawText(statusStr, statusX, y + 4, statusCol);
 
                 if (!r.online()) {
-                    c.drawButton("del:" + i, actionX, y + 1, actionW, rowH - 4, "DEL",
-                            0xFF561818, CrtCanvas.RED, CrtCanvas.WHITE, state.hoveredId);
+                    String bid = "del:" + i;
+                    c.button(bid, actionX, y + 1, actionW, rowH - 4, "DEL",
+                            CrtCanvas.RED, true, bid.equals(state.hoveredId), 1,
+                            "Remove lost device entry");
                 } else {
-                    c.drawButton("tog:" + i, actionX, y + 1, actionW, rowH - 4, r.dataEnabled() ? "ON" : "OFF",
-                            r.dataEnabled() ? 0xFF184A2A : 0xFF4A3410,
-                            r.dataEnabled() ? CrtCanvas.GREEN : CrtCanvas.AMBER,
-                            r.dataEnabled() ? CrtCanvas.GREEN : CrtCanvas.AMBER,
-                            state.hoveredId);
+                    String bid = "tog:" + i;
+                    c.button(bid, actionX, y + 1, actionW, rowH - 4, r.dataEnabled() ? "ON" : "OFF",
+                            r.dataEnabled() ? CrtCanvas.GREEN : CrtCanvas.AMBER, true, bid.equals(state.hoveredId), 1,
+                            r.dataEnabled() ? "Mute device on data network" : "Unmute device on data network");
                 }
                 y += rowH;
             }
@@ -447,17 +451,18 @@ public final class EngineeringMonitorApps {
         c.fillRect(0, fy, w, footerH, CrtCanvas.BG_HEADER);
         c.fillRect(0, fy, w, 1, CrtCanvas.BORDER_DIM);
 
-        c.drawButton("scroll:up", 6, fy + 3, 28, 15, "UP",
-                0xFF10241A, CrtCanvas.BORDER_BRIGHT, CrtCanvas.GREEN, state.hoveredId);
-        c.drawButton("scroll:dn", 38, fy + 3, 28, 15, "DN",
-                0xFF10241A, CrtCanvas.BORDER_BRIGHT, CrtCanvas.GREEN, state.hoveredId);
+        c.button("scroll:up", 6, fy + 3, 28, 15, "UP",
+                CrtCanvas.GREEN, false, "scroll:up".equals(state.hoveredId), 1, "Scroll up");
+        c.button("scroll:dn", 38, fy + 3, 28, 15, "DN",
+                CrtCanvas.GREEN, false, "scroll:dn".equals(state.hoveredId), 1, "Scroll down");
         if (rows.size() > visibleRows) {
             String pg = (state.scrollOffset + 1) + "-" + Math.min(rows.size(), state.scrollOffset + visibleRows) + "/" + rows.size();
             c.drawText(pg, 72, fy + 7, CrtCanvas.MUTED);
         }
         if (hasLost) {
-            c.drawButton("clear_lost", w - 74, fy + 3, 68, 15, "CLR LOST",
-                    0xFF4E1616, CrtCanvas.RED, CrtCanvas.WHITE, state.hoveredId);
+            c.button("clear_lost", w - 74, fy + 3, 68, 15, "CLR LOST",
+                    CrtCanvas.RED, true, "clear_lost".equals(state.hoveredId), 1,
+                    "Purge all offline devices");
         }
     }
 
@@ -565,12 +570,12 @@ public final class EngineeringMonitorApps {
         int btnW = w >= 320 ? 64 : 48;
         int b1x = w - (btnW * 2 + 12);
         int b2x = w - (btnW + 6);
-        c.drawButton("mode:0", b1x, 5, btnW, 16, w >= 320 ? "TELEMETRY" : "DIALS",
-                mode == 0 ? 0xFF1A462C : 0xFF0E1D15, CrtCanvas.BORDER_BRIGHT,
-                mode == 0 ? CrtCanvas.GREEN : CrtCanvas.MUTED, state.hoveredId);
-        c.drawButton("mode:1", b2x, 5, btnW, 16, w >= 320 ? "DIAGRAM" : "GRID",
-                mode == 1 ? 0xFF1A462C : 0xFF0E1D15, CrtCanvas.BORDER_BRIGHT,
-                mode == 1 ? CrtCanvas.GREEN : CrtCanvas.MUTED, state.hoveredId);
+        c.button("mode:0", b1x, 5, btnW, 16, w >= 320 ? "TELEMETRY" : "DIALS",
+                CrtCanvas.GREEN, mode == 0, "mode:0".equals(state.hoveredId), 1,
+                "Power telemetry dials & trend");
+        c.button("mode:1", b2x, 5, btnW, 16, w >= 320 ? "DIAGRAM" : "GRID",
+                CrtCanvas.GREEN, mode == 1, "mode:1".equals(state.hoveredId), 1,
+                "Power grid topology schematic");
 
         if (mode == 1) {
             renderPowerDiagram(c, master, hdrH + 4);

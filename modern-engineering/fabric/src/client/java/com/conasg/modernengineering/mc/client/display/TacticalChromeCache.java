@@ -34,6 +34,10 @@ public final class TacticalChromeCache {
 
     private record Entry(DynamicTexture texture, Identifier id, int w, int h) {
         void close() {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.getTextureManager() != null) {
+                mc.getTextureManager().release(id);
+            }
             texture.close();
         }
     }

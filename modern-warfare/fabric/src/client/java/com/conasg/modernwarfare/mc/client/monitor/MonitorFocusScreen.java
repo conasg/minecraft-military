@@ -84,6 +84,11 @@ public final class MonitorFocusScreen
     }
 
     @Override
+    protected boolean isDisplayPowered(PanelBlockEntity master) {
+        return master.isScreenPowered() && !master.isEmpDisabled();
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int btn = event.button();
         boolean isLeft = btn == InputConstants.MOUSE_BUTTON_LEFT;
@@ -103,6 +108,9 @@ public final class MonitorFocusScreen
         int cw = surface.canvas.width();
         int ch = surface.canvas.height();
         computeDisplayRect(cw, ch);
+        if (isLeft && handleCloseButtonClick(event.x(), event.y())) {
+            return true;
+        }
         int cx = toCanvasX((int) Math.round(event.x()), cw);
         int cy = toCanvasY((int) Math.round(event.y()), ch);
         if (cx < 0 || cx >= cw || cy < 0 || cy >= ch) {

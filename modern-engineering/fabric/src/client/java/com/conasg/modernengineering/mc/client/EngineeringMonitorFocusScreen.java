@@ -49,6 +49,11 @@ public final class EngineeringMonitorFocusScreen
     }
 
     @Override
+    protected boolean isDisplayPowered(EngineeringMonitorBlockEntity master) {
+        return master.isPowered() && !master.isEmpDisabled();
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
@@ -64,6 +69,9 @@ public final class EngineeringMonitorFocusScreen
         int cw = surface.canvas.width();
         int ch = surface.canvas.height();
         computeDisplayRect(cw, ch);
+        if (handleCloseButtonClick(event.x(), event.y())) {
+            return true;
+        }
         int cx = toCanvasX((int) Math.round(event.x()), cw);
         int cy = toCanvasY((int) Math.round(event.y()), ch);
         if (cx < 0 || cx >= cw || cy < 0 || cy >= ch) {

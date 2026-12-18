@@ -17,6 +17,8 @@ import org.jetbrains.annotations.Nullable;
 public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & WallDisplayTile, S> extends Screen {
 
     protected static final int BEZEL_PAD = 12;
+    private static final int CLOSE_BTN_W = 14;
+    private static final int CLOSE_BTN_H = 10;
 
     protected final BlockPos masterPos;
     protected final WallDisplayCache<T, S> cache;
@@ -56,6 +58,33 @@ public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & Wal
         return false;
     }
 
+    /** Whether the chassis power LED should glow green (override for unpowered/EMP state). */
+    protected boolean isDisplayPowered(T master) {
+        return true;
+    }
+
+    protected int closeBtnX() {
+        return dispX + dispW + BEZEL_PAD - CLOSE_BTN_W - 2;
+    }
+
+    protected int closeBtnY() {
+        return dispY - (BEZEL_PAD + 2) + 2;
+    }
+
+    protected boolean isCloseButtonHit(double mouseX, double mouseY) {
+        int bx = closeBtnX();
+        int by = closeBtnY();
+        return mouseX >= bx && mouseX < bx + CLOSE_BTN_W && mouseY >= by && mouseY < by + CLOSE_BTN_H;
+    }
+
+    protected boolean handleCloseButtonClick(double mouseX, double mouseY) {
+        if (isCloseButtonHit(mouseX, mouseY)) {
+            onClose();
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, width, height, 0xAA040806);
@@ -81,11 +110,20 @@ public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & Wal
             surface = cache.getOrRender(master, gameTime, true);
         }
 
-        drawIndustrialBezel(g, dispX, dispY, dispW, dispH);
+        drawIndustrialBezel(g, dispX, dispY, dispW, dispH, isDisplayPowered(master));
         g.blit(RenderPipelines.GUI_TEXTURED, surface.textureId,
                 dispX, dispY, 0f, 0f, dispW, dispH, cw, ch, cw, ch);
 
-        if (inside) {
+        boolean closeHovered = isCloseButtonHit(mouseX, mouseY);
+        int bx = closeBtnX();
+        int by = closeBtnY();
+        g.fill(bx, by, bx + CLOSE_BTN_W, by + CLOSE_BTN_H, closeHovered ? 0xFF6B1E1E : 0xFF1F2623);
+        CrtGuiPrimitives.drawBorder(g, bx, by, CLOSE_BTN_W, CLOSE_BTN_H, closeHovered ? 0xFFFF7060 : 0xFF42524B);
+        g.centeredText(font, Component.literal("X"), bx + CLOSE_BTN_W / 2, by + 1, closeHovered ? 0xFFFFFFFF : 0xFF9EB4A8);
+
+        if (closeHovered) {
+            CrtGuiPrimitives.drawTooltip(g, font, mouseX, mouseY, width, height, "Close [Esc]");
+        } else if (inside) {
             String tip = surface.canvas.tooltipAt(cx, cy);
             if (tip != null && !tip.isBlank()) {
                 CrtGuiPrimitives.drawTooltip(g, font, mouseX, mouseY, width, height, tip);
@@ -100,7 +138,11 @@ public abstract class AbstractWallDisplayFocusScreen<T extends BlockEntity & Wal
     }
 
     protected static void drawIndustrialBezel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        TacticalChromeCache.blitMonitorBezel(g, x, y, w, h, BEZEL_PAD, BEZEL_PAD + 2, BEZEL_PAD, true);
+        drawIndustrialBezel(g, x, y, w, h, true);
+    }
+
+    protected static void drawIndustrialBezel(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean poweredOn) {
+        TacticalChromeCache.blitMonitorBezel(g, x, y, w, h, BEZEL_PAD, BEZEL_PAD + 2, BEZEL_PAD, poweredOn);
     }
 
     protected void computeDisplayRect(int cw, int ch) {
