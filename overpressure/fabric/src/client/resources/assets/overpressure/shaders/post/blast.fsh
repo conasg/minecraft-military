@@ -637,6 +637,99 @@ vec3 sampleFireball(vec3 p, vec3 fc, float R, float turb, float life, float ageS
     return vec3(dens, heat, sootFold);
 }
 
+// Analytic chord length (in unit-sphere diameters, 0..2) of ray `ro + rd * t` (t >= 0) through
+// an axis-aligned ellipsoid centered at `center` with semi-axes `radii`. Zero loops, ~8 ALU ops.
+float analyticEllipsoidChord(vec3 ro, vec3 rd, vec3 center, vec3 radii) {
+    vec3 invR = 1.0 / max(radii, vec3(0.25));
+    vec3 oc = (ro - center) * invR;
+    vec3 d = rd * invR;
+    float a = dot(d, d);
+    float b = dot(oc, d);
+    float c = dot(oc, oc) - 1.0;
+    float disc = b * b - a * c;
+    if (disc <= 0.0) {
+        return 0.0;
+    }
+    float s = sqrt(disc);
+    float t0 = max(0.0, (-b - s) / a);
+    float t1 = (-b + s) / a;
+    if (t1 <= t0) {
+        return 0.0;
+    }
+    return (t1 - t0) * sqrt(a);
+}
+
+// Analytic sun-directional shadow opacity [0..1] cast by a rising mushroom cloud or dust column
+// onto world geometry at blast-local position `p0` (zero raymarch loops, zero texture fetches).
+float analyticPlumeGroundShadow(
+        vec3 p0, vec3 sunDir, int style, bool surfaceContact, bool nuclear,
+        float capY, float majorR, float minorR, float capFlatten,
+        float ageSec, float globalFade, float fbStr) {
+    if (globalFade <= 0.01) {
+        return 0.0;
+    }
+
+    float shadow = 0.0;
+    if (style == 1) {
+        float capMajor = majorR * (1.0 + 0.35 * capFlatten);
+        float vSquash = 1.0 - 0.40 * capFlatten;
+        // Penumbra gently widens with cloud height above the receiving terrain (realistic solar angular diameter)
+        float hAbove = max(0.0, capY - p0.y);
+        float penumbra = 1.0 + clamp(hAbove * 0.0022, 0.0, 0.28);
+        float capRX = (capMajor + minorR * 1.15) * penumbra;
+        float capRY = max(minorR * 1.18 * vSquash, 1.5) * penumbra;
+
+        float capChord = analyticEllipsoidChord(p0, sunDir, vec3(0.0, capY, 0.0), vec3(capRX, capRY, capRX));
+        float capOpacity = nuclear
+                ? mix(0.15, 0.96, smoothstep(1.2, 7.5, ageSec))
+                : 0.74;
+        float capShadow = (1.0 - exp(-capChord * 1.38)) * capOpacity;
+
+        float stemShadow = 0.0;
+        if (surfaceContact && capY > 3.0) {
+            float stemGrow = nuclear ? smoothstep(0.6, 7.0, ageSec) : smoothstep(0.1, 1.8, ageSec);
+            float stemTop = capY * stemGrow;
+            if (stemTop > 1.0 && p0.y < stemTop) {
+                float stemR = max(1.4, majorR * (nuclear ? 0.34 : 0.24));
+                float a2 = dot(sunDir.xz, sunDir.xz);
+                float stemChord = 0.0;
+                if (a2 > 1e-5) {
+                    float b2 = dot(p0.xz, sunDir.xz);
+                    float c2 = dot(p0.xz, p0.xz) - stemR * stemR;
+                    float disc2 = b2 * b2 - a2 * c2;
+                    if (disc2 > 0.0) {
+                        float s2 = sqrt(disc2);
+                        float ts0 = max(0.0, (-b2 - s2) / a2);
+                        float ts1 = (-b2 + s2) / a2;
+                        float invSy = 1.0 / max(sunDir.y, 0.05);
+                        float seg0 = max(ts0, max(0.0, (-2.0 - p0.y) * invSy));
+                        float seg1 = min(ts1, (stemTop - p0.y) * invSy);
+                        if (seg1 > seg0) {
+                            stemChord = (seg1 - seg0) * sqrt(a2) / stemR;
+                        }
+                    }
+                } else {
+                    float rXZ = length(p0.xz);
+                    if (rXZ < stemR) {
+                        stemChord = 2.0 * sqrt(max(0.0, 1.0 - (rXZ * rXZ) / (stemR * stemR)));
+                    }
+                }
+                stemShadow = (1.0 - exp(-stemChord * 1.10)) * (nuclear ? 0.82 : 0.56) * stemGrow;
+            }
+        }
+        shadow = 1.0 - (1.0 - capShadow) * (1.0 - stemShadow);
+    } else if (style == 2) {
+        float colR = max(3.5, majorR * 1.35);
+        float colH = max(6.0, min(28.0, capY * 0.85 + ageSec * 1.1));
+        float colChord = analyticEllipsoidChord(p0, sunDir, vec3(0.0, colH * 0.52, 0.0), vec3(colR, colH * 0.58, colR));
+        shadow = (1.0 - exp(-colChord * 1.05)) * 0.58;
+    }
+
+    // Incandescent young fireballs illuminate rather than shadow; shadow deepens as the cloud cools
+    float coolGate = 1.0 - 0.72 * smoothstep(0.32, 0.92, fbStr);
+    return clamp(shadow * globalFade * coolGate, 0.0, 0.92);
+}
+
 void main() {
     vec2 uv = texCoord;
     vec2 centered = uv - 0.5;
@@ -744,6 +837,43 @@ void main() {
                     surfN = -surfN;
                 }
                 hasValidNormal = true;
+            }
+        }
+    }
+
+    // 4a-0. Zero-cost analytic sun-directional cloud shadow on sunlit terrain, structures & water
+    // (works identically in both Vanilla and Iris shaderpacks without touching the shadow map pass!)
+    if (hasSceneHit && blastCount > 0) {
+        float sunElevGate = smoothstep(0.08, 0.26, sunDir.y) * smoothstep(0.32, 0.68, dayLight);
+        if (sunElevGate > 0.005) {
+            float sunLitSurface = hasValidNormal
+                    ? smoothstep(-0.10, 0.30, dot(surfN, sunDir))
+                    : 0.78;
+            if (sunLitSurface > 0.01) {
+                float cloudShadowVis = 1.0;
+                for (int i = 0; i < 4; i++) {
+                    if (i >= blastCount) break;
+                    int base = i * 7;
+                    vec4 b0 = Blasts[base];
+                    int packed = int(b0.w + 0.5);
+                    int style = packed & 15;
+                    if (style != 1 && style != 2) continue;
+                    vec4 b1 = Blasts[base + 1];
+                    vec4 b3 = Blasts[base + 3];
+                    vec4 b4 = Blasts[base + 4];
+                    vec4 b6 = Blasts[base + 6];
+                    bool surfaceContact = (packed & 32) != 0;
+                    bool nuclear = (packed & 64) != 0;
+                    float sh = analyticPlumeGroundShadow(
+                            hitRel - b0.xyz, sunDir, style, surfaceContact, nuclear,
+                            b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z);
+                    cloudShadowVis *= (1.0 - sh);
+                }
+                float totalShadow = (1.0 - cloudShadowVis) * sunElevGate * sunLitSurface;
+                if (totalShadow > 0.002) {
+                    // Block warm direct sunlight while preserving cool sky-ambient scatter
+                    col *= mix(vec3(1.0), vec3(0.42, 0.48, 0.58), totalShadow);
+                }
             }
         }
     }

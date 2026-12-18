@@ -22,6 +22,7 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -202,7 +203,27 @@ public final class BlastPostEffect {
         float sunX = 0.45f, sunY = 0.80f, sunZ = 0.38f;
         if (mc.level != null) {
             float skyDark = mc.level.getSkyDarken();
-            dayLight = Math.max(0.24f, Math.min(1.0f, 1.0f - skyDark * 0.072f));
+            float rain = mc.level.getRainLevel(partialTick);
+            dayLight = Math.max(0.24f, Math.min(1.0f, 1.0f - skyDark * 0.072f - rain * 0.22f));
+            float sunDeg = mc.level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE);
+            double sunRad = Math.toRadians(sunDeg);
+            float rawX = (float) -Math.sin(sunRad);
+            float rawY = (float) Math.cos(sunRad);
+            // Subtle southern inclination matches shaderpacks & keeps noon shadows dimensional
+            float rawZ = 0.14f;
+            if (rawY < 0.0f) {
+                // At night, track the moon across the sky for volumetric cloud rim-lighting
+                rawX = -rawX;
+                rawY = Math.max(0.12f, -rawY);
+            } else {
+                rawY = Math.max(0.08f, rawY);
+            }
+            float len = (float) Math.sqrt(rawX * rawX + rawY * rawY + rawZ * rawZ);
+            if (len > 1e-4f) {
+                sunX = rawX / len;
+                sunY = rawY / len;
+                sunZ = rawZ / len;
+            }
         }
 
         STAGING.clear();
