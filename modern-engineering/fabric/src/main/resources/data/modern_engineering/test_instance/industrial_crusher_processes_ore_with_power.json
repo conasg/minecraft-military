@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_engineering:industrial_crusher_processes_ore_with_power",
+  "environment": "modern_engineering:default",
+  "structure": "modern_engineering:test_arena",
+  "max_ticks": 200,
+  "sky_access": true
+}

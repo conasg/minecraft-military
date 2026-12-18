@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_engineering:coal_generator_charges_battery_over_cable_and_breaker_isolates",
+  "environment": "modern_engineering:default",
+  "structure": "modern_engineering:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

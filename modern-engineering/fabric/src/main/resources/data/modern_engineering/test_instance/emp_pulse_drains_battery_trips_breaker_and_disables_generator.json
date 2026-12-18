@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_engineering:emp_pulse_drains_battery_trips_breaker_and_disables_generator",
+  "environment": "modern_engineering:default",
+  "structure": "modern_engineering:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

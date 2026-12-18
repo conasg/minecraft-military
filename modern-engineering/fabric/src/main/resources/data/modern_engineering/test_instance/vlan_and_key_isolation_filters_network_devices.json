@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_engineering:vlan_and_key_isolation_filters_network_devices",
+  "environment": "modern_engineering:default",
+  "structure": "modern_engineering:test_arena",
+  "max_ticks": 80,
+  "sky_access": true
+}

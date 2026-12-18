@@ -3,6 +3,7 @@ package com.conasg.modernengineering.mc;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.industrial.IndustrialRecipes;
+import com.conasg.modernengineering.mc.gametest.ModernEngineeringGameTests;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
 import com.conasg.modernengineering.mc.network.ModernEngineeringNetwork;
 import net.fabricmc.api.ModInitializer;
@@ -20,7 +21,7 @@ import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Main entrypoint for Flexible Cables on Fabric 26.3. */
+/** Main entrypoint for Modern Engineering on Fabric 26.3. */
 public final class ModernEngineering implements ModInitializer {
 
     public static final String MOD_ID = "modern_engineering";
@@ -37,6 +38,7 @@ public final class ModernEngineering implements ModInitializer {
         IndustrialRecipes.registerDefaults();
         ModernEngineeringNetwork.register();
         CableWorldManager.registerEvents();
+        ModernEngineeringGameTests.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             WirelessLinkRegistry.clearAll();
             PowerGridRouter.clearAll();

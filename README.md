@@ -51,7 +51,7 @@ Requires **JDK 25** (Gradle will auto-provision a toolchain if needed).
 # Run all pure-Java core unit tests (fast, no Minecraft launch)
 ./gradlew :acoustics:core:test :overpressure:core:test :modern-engineering:core:test :modern-warfare:core:test
 
-# Full build for all 4 mods (runs headless Fabric GameTests for :acoustics & :modern-warfare)
+# Full build + headless Fabric GameTests for all 4 mods
 ./gradlew :acoustics:fabric:build :overpressure:fabric:build :modern-engineering:fabric:build :modern-warfare:fabric:build
 ```
 

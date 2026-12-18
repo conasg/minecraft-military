@@ -19,7 +19,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   ```bash
   ./gradlew :acoustics:core:test :overpressure:core:test :modern-engineering:core:test :modern-warfare:core:test --offline
   ```
-- **Full build for all 4 mods (runs in-engine Fabric GameTests on `:acoustics:fabric` and `:modern-warfare:fabric`):**
+- **Full build + in-engine Fabric GameTests for all 4 mods:**
   ```bash
   ./gradlew :acoustics:fabric:build :overpressure:fabric:build :modern-engineering:fabric:build :modern-warfare:fabric:build --offline
   ```
