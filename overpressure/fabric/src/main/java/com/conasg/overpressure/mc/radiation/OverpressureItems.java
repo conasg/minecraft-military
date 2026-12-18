@@ -5,6 +5,7 @@ import com.conasg.overpressure.mc.api.OverpressureRadiation;
 import com.conasg.overpressure.mc.burn.AshLayerBlock;
 import com.conasg.overpressure.mc.burn.CharredLogBlock;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,6 +26,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.EquipmentAsset;
@@ -38,6 +41,7 @@ import net.minecraft.world.level.material.MapColor;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Registers Overpressure's radiological countermeasures, prospecting/cleanup tool, and basic CBRN suit:
@@ -101,8 +105,9 @@ public final class OverpressureItems {
 
     public static final Item CONTAMINATED_RUBBLE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, CONTAMINATED_RUBBLE_ITEM_KEY,
-            new BlockItem(CONTAMINATED_RUBBLE,
-                    new Item.Properties().setId(CONTAMINATED_RUBBLE_ITEM_KEY).useBlockDescriptionPrefix()));
+            new TooltipBlockItem(CONTAMINATED_RUBBLE,
+                    new Item.Properties().setId(CONTAMINATED_RUBBLE_ITEM_KEY).useBlockDescriptionPrefix(),
+                    "tooltip.overpressure.contaminated_rubble", ChatFormatting.YELLOW));
 
     public static final Block FALLOUT_ASH = Registry.register(
             BuiltInRegistries.BLOCK, FALLOUT_ASH_BLOCK_KEY,
@@ -117,8 +122,9 @@ public final class OverpressureItems {
 
     public static final Item FALLOUT_ASH_ITEM = Registry.register(
             BuiltInRegistries.ITEM, FALLOUT_ASH_ITEM_KEY,
-            new BlockItem(FALLOUT_ASH,
-                    new Item.Properties().setId(FALLOUT_ASH_ITEM_KEY).useBlockDescriptionPrefix()));
+            new TooltipBlockItem(FALLOUT_ASH,
+                    new Item.Properties().setId(FALLOUT_ASH_ITEM_KEY).useBlockDescriptionPrefix(),
+                    "tooltip.overpressure.fallout_ash", ChatFormatting.YELLOW));
 
     public static final Block ASH = Registry.register(
             BuiltInRegistries.BLOCK, ASH_BLOCK_KEY,
@@ -133,8 +139,9 @@ public final class OverpressureItems {
 
     public static final Item ASH_ITEM = Registry.register(
             BuiltInRegistries.ITEM, ASH_ITEM_KEY,
-            new BlockItem(ASH,
-                    new Item.Properties().setId(ASH_ITEM_KEY).useBlockDescriptionPrefix()));
+            new TooltipBlockItem(ASH,
+                    new Item.Properties().setId(ASH_ITEM_KEY).useBlockDescriptionPrefix(),
+                    "tooltip.overpressure.ash", ChatFormatting.GRAY));
 
     public static final Block CHARRED_LOG = Registry.register(
             BuiltInRegistries.BLOCK, CHARRED_LOG_BLOCK_KEY,
@@ -148,8 +155,9 @@ public final class OverpressureItems {
 
     public static final Item CHARRED_LOG_ITEM = Registry.register(
             BuiltInRegistries.ITEM, CHARRED_LOG_ITEM_KEY,
-            new BlockItem(CHARRED_LOG,
-                    new Item.Properties().setId(CHARRED_LOG_ITEM_KEY).useBlockDescriptionPrefix()));
+            new TooltipBlockItem(CHARRED_LOG,
+                    new Item.Properties().setId(CHARRED_LOG_ITEM_KEY).useBlockDescriptionPrefix(),
+                    "tooltip.overpressure.charred_log", ChatFormatting.GRAY));
 
     public static final Item IODINE_TABLETS = Registry.register(
             BuiltInRegistries.ITEM, IODINE_KEY,
@@ -161,19 +169,19 @@ public final class OverpressureItems {
 
     public static final Item CBRN_HELMET = Registry.register(
             BuiltInRegistries.ITEM, CBRN_HELMET_KEY,
-            new Item(new Item.Properties().setId(CBRN_HELMET_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.HELMET)));
+            new CbrnArmorItem(new Item.Properties().setId(CBRN_HELMET_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.HELMET)));
 
     public static final Item CBRN_CHESTPLATE = Registry.register(
             BuiltInRegistries.ITEM, CBRN_CHEST_KEY,
-            new Item(new Item.Properties().setId(CBRN_CHEST_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.CHESTPLATE)));
+            new CbrnArmorItem(new Item.Properties().setId(CBRN_CHEST_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.CHESTPLATE)));
 
     public static final Item CBRN_LEGGINGS = Registry.register(
             BuiltInRegistries.ITEM, CBRN_LEGS_KEY,
-            new Item(new Item.Properties().setId(CBRN_LEGS_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.LEGGINGS)));
+            new CbrnArmorItem(new Item.Properties().setId(CBRN_LEGS_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.LEGGINGS)));
 
     public static final Item CBRN_BOOTS = Registry.register(
             BuiltInRegistries.ITEM, CBRN_BOOTS_KEY,
-            new Item(new Item.Properties().setId(CBRN_BOOTS_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.BOOTS)));
+            new CbrnArmorItem(new Item.Properties().setId(CBRN_BOOTS_KEY).humanoidArmor(CBRN_MATERIAL, ArmorType.BOOTS)));
 
     public static final CreativeModeTab CREATIVE_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB,
@@ -247,6 +255,15 @@ public final class OverpressureItems {
             }
             return InteractionResult.SUCCESS;
         }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                    Consumer<Component> tooltip, TooltipFlag flag) {
+            tooltip.accept(Component.translatable("tooltip.overpressure.iodine_tablets.1")
+                    .withStyle(ChatFormatting.GREEN));
+            tooltip.accept(Component.translatable("tooltip.overpressure.iodine_tablets.2")
+                    .withStyle(ChatFormatting.GRAY));
+        }
     }
 
     private static final class GeigerCounterItem extends Item {
@@ -277,6 +294,47 @@ public final class OverpressureItems {
                 }
             }
             return InteractionResult.SUCCESS;
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                    Consumer<Component> tooltip, TooltipFlag flag) {
+            tooltip.accept(Component.translatable("tooltip.overpressure.geiger_counter.1")
+                    .withStyle(ChatFormatting.YELLOW));
+            tooltip.accept(Component.translatable("tooltip.overpressure.geiger_counter.2")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    private static final class CbrnArmorItem extends Item {
+
+        CbrnArmorItem(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                    Consumer<Component> tooltip, TooltipFlag flag) {
+            tooltip.accept(Component.translatable("tooltip.overpressure.cbrn_armor")
+                    .withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    private static final class TooltipBlockItem extends BlockItem {
+
+        private final String tooltipKey;
+        private final ChatFormatting colour;
+
+        TooltipBlockItem(Block block, Properties properties, String tooltipKey, ChatFormatting colour) {
+            super(block, properties);
+            this.tooltipKey = tooltipKey;
+            this.colour = colour;
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                    Consumer<Component> tooltip, TooltipFlag flag) {
+            tooltip.accept(Component.translatable(tooltipKey).withStyle(colour));
         }
     }
 }

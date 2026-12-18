@@ -12,5 +12,14 @@
   "item.overpressure.cbrn_chestplate": "CBRN Hazmat Suit",
   "item.overpressure.cbrn_leggings": "CBRN Hazmat Trousers",
   "item.overpressure.cbrn_boots": "CBRN Hazmat Boots",
-  "tag.item.overpressure.radiation_protective": "Radiation Protective Gear"
+  "tag.item.overpressure.radiation_protective": "Radiation Protective Gear",
+  "tooltip.overpressure.iodine_tablets.1": "RMB: cures Irradiated and grants 3:00 Radiation Resistance",
+  "tooltip.overpressure.iodine_tablets.2": "Reduces incoming radiation exposure while active",
+  "tooltip.overpressure.geiger_counter.1": "Reads ambient radiation (\u00b5Sv/h) and clicks automatically when held",
+  "tooltip.overpressure.geiger_counter.2": "RMB: pinpoint hottest visible source for cleanup or Uranium prospecting",
+  "tooltip.overpressure.cbrn_armor": "Reduces radiation exposure by 21%% per piece (84%% full suit)",
+  "tooltip.overpressure.contaminated_rubble": "Radioactive hazard (1.8 mSv/h) \u2014 irradiates nearby players & inventory",
+  "tooltip.overpressure.fallout_ash": "Radioactive fallout (180 \u00b5Sv/h) \u2014 shovel to decontaminate",
+  "tooltip.overpressure.ash": "Non-radioactive fire ash \u2014 gradually washes away in rain",
+  "tooltip.overpressure.charred_log": "Blast-scorched timber; smoldering logs cool over time"
 }
