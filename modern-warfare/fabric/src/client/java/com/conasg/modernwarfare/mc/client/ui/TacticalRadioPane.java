@@ -57,6 +57,9 @@ public final class TacticalRadioPane implements TacticalPane {
     private Runnable latestHeaderAction;
     @Nullable
     private Runnable latestCloseRequest;
+    @Nullable
+    private TacticalRadioView.State lastRenderedState;
+    private long lastUploadMs = 0L;
 
     @Override
     public String label() {
@@ -72,6 +75,8 @@ public final class TacticalRadioPane implements TacticalPane {
             textureId = ModernWarfare.id("dynamic/tactical_radio_pane");
             Minecraft.getInstance().getTextureManager().register(textureId, texture);
             canvas = new CrtCanvas(img);
+            lastRenderedState = null;
+            lastUploadMs = 0L;
         }
     }
 
@@ -82,7 +87,11 @@ public final class TacticalRadioPane implements TacticalPane {
             sendControl(RadioControlPayload.ACTION_PTT_STOP, 0);
         }
         pressedId = null;
+        lastRenderedState = null;
         if (texture != null) {
+            if (textureId != null) {
+                Minecraft.getInstance().getTextureManager().release(textureId);
+            }
             texture.close();
             texture = null;
             canvas = null;
@@ -192,9 +201,15 @@ public final class TacticalRadioPane implements TacticalPane {
                 scrambled
         );
 
-        TacticalRadioView.render(canvas, st);
-        canvas.flushToImage();
-        texture.upload();
+        long now = System.currentTimeMillis();
+        boolean staticAnimDue = scrambled && (now - lastUploadMs >= 66L);
+        if (lastRenderedState == null || !st.equals(lastRenderedState) || staticAnimDue) {
+            lastRenderedState = st;
+            lastUploadMs = now;
+            TacticalRadioView.render(canvas, st);
+            canvas.flushToImage();
+            texture.upload();
+        }
 
         g.blit(RenderPipelines.GUI_TEXTURED, textureId,
                 dispX, dispY, 0f, 0f, dispW, dispH,

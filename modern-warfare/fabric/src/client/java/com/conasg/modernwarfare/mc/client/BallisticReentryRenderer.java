@@ -91,6 +91,9 @@ final class BallisticReentryRenderer {
     }
 
     static void submit(LevelRenderContext ctx) {
+        if (com.conasg.modernengineering.mc.client.display.IrisRenderGuard.isShadowPass()) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) {

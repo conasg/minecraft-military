@@ -73,7 +73,7 @@ public final class WallDisplayRenderer<T extends BlockEntity & WallDisplayTile, 
     @Override
     public void submit(DisplayRenderState state, PoseStack pose,
                        SubmitNodeCollector collector, CameraRenderState camera) {
-        if (!state.isMaster || state.textureId == null) {
+        if (!state.isMaster || state.textureId == null || IrisRenderGuard.isShadowPass()) {
             return;
         }
         pose.pushPose();

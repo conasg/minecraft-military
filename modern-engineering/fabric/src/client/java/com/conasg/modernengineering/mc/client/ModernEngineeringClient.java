@@ -18,7 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
-/** Client entrypoint for Flexible Cables on Fabric 26.3. */
+/** Client entrypoint for Modern Engineering on Fabric 26.3. */
 public final class ModernEngineeringClient implements ClientModInitializer {
 
     @Override

@@ -65,6 +65,9 @@ public final class TacticalTabletPane implements TacticalPane {
     private Runnable latestHeaderAction;
     @Nullable
     private Runnable latestCloseRequest;
+    private boolean dirty = true;
+    private int lastStateHash = 0;
+    private long lastUploadMs = 0L;
 
     public TacticalTabletPane(@Nullable String initialAppId) {
         this.apps = List.of(
@@ -92,6 +95,7 @@ public final class TacticalTabletPane implements TacticalPane {
             if (app.id().equalsIgnoreCase(appId)) {
                 activeApp = app;
                 activeApp.onActivate();
+                dirty = true;
                 return;
             }
         }
@@ -106,13 +110,18 @@ public final class TacticalTabletPane implements TacticalPane {
             Minecraft.getInstance().getTextureManager().register(textureId, texture);
             canvas = new CrtCanvas(img);
         }
+        dirty = true;
         activeApp.onActivate();
     }
 
     @Override
     public void dispose() {
         pressedId = null;
+        dirty = true;
         if (texture != null) {
+            if (textureId != null) {
+                Minecraft.getInstance().getTextureManager().release(textureId);
+            }
             texture.close();
             texture = null;
             canvas = null;
@@ -175,9 +184,37 @@ public final class TacticalTabletPane implements TacticalPane {
         hoverY = (cy >= 0 && cy < CANVAS_H) ? cy : -1;
         hoveredId = (hoverX >= 0 && hoverY >= 0) ? canvas.hitTest(hoverX, hoverY) : null;
 
-        renderCanvas(partialTick, focused, headerActionLabel, onHeaderAction != null, onCloseRequest != null);
-        canvas.flushToImage();
-        texture.upload();
+        long now = System.currentTimeMillis();
+        boolean blink = ((now / 420L) & 1L) == 0L;
+        Minecraft mcState = Minecraft.getInstance();
+        boolean dimScrambled = mcState.level != null && DimensionInterference.isScrambled(mcState.level);
+        boolean mapActive = "map".equals(activeApp.id());
+        int stateHash = java.util.Objects.hash(
+                activeApp.id(),
+                hoveredId,
+                pressedId,
+                focused,
+                headerActionLabel,
+                onHeaderAction != null,
+                onCloseRequest != null,
+                ClientMapStore.revision(),
+                ClientTeamState.team(),
+                ClientTeamState.invites().size(),
+                ClientTeamState.statusMessage(),
+                RadioChannelBridge.activeChannelLabel(),
+                dimScrambled,
+                mapActive ? hoverX : 0,
+                mapActive ? hoverY : 0,
+                activeApp.isCapturingTextInput() && blink);
+        boolean animDue = (dimScrambled || mapActive) && (now - lastUploadMs >= 66L);
+        if (dirty || stateHash != lastStateHash || animDue) {
+            dirty = false;
+            lastStateHash = stateHash;
+            lastUploadMs = now;
+            renderCanvas(partialTick, focused, headerActionLabel, onHeaderAction != null, onCloseRequest != null);
+            canvas.flushToImage();
+            texture.upload();
+        }
 
         g.blit(RenderPipelines.GUI_TEXTURED, textureId,
                 dispX, dispY, 0f, 0f, dispW, dispH, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H);
@@ -312,6 +349,7 @@ public final class TacticalTabletPane implements TacticalPane {
         TabletApp.Context ctx = buildContext(0f);
         String hit = canvas.hitTest(cx, cy);
         pressedId = hit;
+        dirty = true;
 
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && hit != null) {
             if (BTN_CLOSE.equals(hit) && latestCloseRequest != null) {
@@ -353,12 +391,17 @@ public final class TacticalTabletPane implements TacticalPane {
         double ecy = toCanvasExactY(event.y());
         double dCanvasX = dragX * CANVAS_W / dispW;
         double dCanvasY = dragY * CANVAS_H / dispH;
-        return activeApp.onMouseDragged(ecx, ecy, dCanvasX, dCanvasY, buildContext(0f));
+        boolean handled = activeApp.onMouseDragged(ecx, ecy, dCanvasX, dCanvasY, buildContext(0f));
+        if (handled) {
+            dirty = true;
+        }
+        return handled;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         pressedId = null;
+        dirty = true;
         return canvas != null && activeApp.onMouseReleased(buildContext(0f));
     }
 
@@ -372,7 +415,11 @@ public final class TacticalTabletPane implements TacticalPane {
         if (ecx < 0 || ecx >= CANVAS_W || ecy < 0 || ecy >= CANVAS_H) {
             return false;
         }
-        return activeApp.onMouseScrolled(ecx, ecy, scrollY, buildContext(0f));
+        boolean handled = activeApp.onMouseScrolled(ecx, ecy, scrollY, buildContext(0f));
+        if (handled) {
+            dirty = true;
+        }
+        return handled;
     }
 
     @Override
@@ -380,7 +427,11 @@ public final class TacticalTabletPane implements TacticalPane {
         if (isActiveAppScrambled()) {
             return false;
         }
-        return canvas != null && activeApp.keyPressed(event, buildContext(0f));
+        boolean handled = canvas != null && activeApp.keyPressed(event, buildContext(0f));
+        if (handled) {
+            dirty = true;
+        }
+        return handled;
     }
 
     @Override
@@ -388,7 +439,11 @@ public final class TacticalTabletPane implements TacticalPane {
         if (isActiveAppScrambled()) {
             return false;
         }
-        return canvas != null && activeApp.charTyped(event, buildContext(0f));
+        boolean handled = canvas != null && activeApp.charTyped(event, buildContext(0f));
+        if (handled) {
+            dirty = true;
+        }
+        return handled;
     }
 
     @Override

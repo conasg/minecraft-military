@@ -36,6 +36,9 @@ public final class BlastWorldRenderer {
     private BlastWorldRenderer() {}
 
     public static void submit(LevelRenderContext ctx) {
+        if (OverpressureIrisGuard.isShadowPass()) {
+            return;
+        }
         List<ClientBlastInstance> blasts = ClientBlastManager.active();
         boolean showRadDebug = ClientRadiationState.debugEnabled();
         if (blasts.isEmpty() && !showRadDebug) {

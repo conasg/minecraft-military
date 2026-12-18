@@ -85,6 +85,9 @@ public final class BlockFaceLcdCache {
     public static void submitFrontQuad(PoseStack pose, SubmitNodeCollector collector,
                                        Direction facing, Identifier textureId,
                                        float x1, float y1, float x2, float y2, float frontZ) {
+        if (IrisRenderGuard.isShadowPass()) {
+            return;
+        }
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         pose.rotate(Axis.YP.rotationDegrees(-facing.toYRot()));
