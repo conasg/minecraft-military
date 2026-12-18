@@ -243,7 +243,7 @@ public final class ThermalPostEffect {
         // vec4 EnvSolarHaze
         STAGING.putFloat(frame.solarHeatBoostC());
         STAGING.putFloat(frame.atmosphericHaze());
-        STAGING.putFloat(0.0f);
+        STAGING.putFloat(firstPersonHandTempC(mc, frame.ambientTempC()));
         STAGING.putFloat(0.0f);
 
         // vec4 Emitters[144] (48 x 3 vec4)
@@ -287,5 +287,38 @@ public final class ThermalPostEffect {
             pass.setUniform("ThermalParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);
         }
+    }
+
+    /**
+     * Realistic surface temperature (Celsius) for the player's own first-person arm / held item
+     * when visible in the near hand depth zone (e.g. under Iris Shaders). Bare hands read warm skin
+     * temperature (~34.5 C); torches/lava buckets read blazing hot; tools/gear read hand-warmed.
+     */
+    private static float firstPersonHandTempC(Minecraft mc, float ambientC) {
+        if (mc.player == null) {
+            return 34.5f;
+        }
+        var main = mc.player.getMainHandItem();
+        if (main.isEmpty()) {
+            return mc.player.isOnFire() ? 540.0f : 34.5f;
+        }
+        var item = main.getItem();
+        if (item == net.minecraft.world.item.Items.LAVA_BUCKET
+                || item == net.minecraft.world.item.Items.BLAZE_ROD
+                || item == net.minecraft.world.item.Items.BLAZE_POWDER
+                || item == net.minecraft.world.item.Items.MAGMA_BLOCK
+                || item == net.minecraft.world.item.Items.MAGMA_CREAM) {
+            return 480.0f;
+        }
+        if (item == net.minecraft.world.item.Items.TORCH
+                || item == net.minecraft.world.item.Items.SOUL_TORCH
+                || item == net.minecraft.world.item.Items.LANTERN
+                || item == net.minecraft.world.item.Items.SOUL_LANTERN
+                || item == net.minecraft.world.item.Items.CAMPFIRE
+                || item == net.minecraft.world.item.Items.SOUL_CAMPFIRE) {
+            return 260.0f;
+        }
+        // Held tools/blocks/weapons are slightly warmed by the player's hand (~ambient + 6 C, min 21 C)
+        return Math.max(21.0f, ambientC + 6.0f);
     }
 }

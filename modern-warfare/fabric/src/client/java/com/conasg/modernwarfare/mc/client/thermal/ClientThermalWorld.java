@@ -734,10 +734,17 @@ public final class ClientThermalWorld {
             return packVoxel(ambientC - 1.5f, skyLight, 20, 0);
         }
 
-        // 7. Cool transpiring foliage vs thermal-mass stone/metal/sand
-        if (block instanceof LeavesBlock || block == Blocks.SHORT_GRASS || block == Blocks.TALL_GRASS
-                || block == Blocks.FERN || block == Blocks.LARGE_FERN || block == Blocks.VINE) {
-            return packVoxel(ambientC - 3.2f, skyLight, 190, 0);
+        // 7. Non-solid vegetation (short/tall grass, flowers, ferns, bushes, crops, vines) -> B = 180
+        //    Distinctly tagged so thermal.fsh never bleeds nearby animal heat onto grass blades!
+        if (block == Blocks.SHORT_GRASS || block == Blocks.TALL_GRASS
+                || block == Blocks.FERN || block == Blocks.LARGE_FERN || block == Blocks.VINE
+                || (state.getFluidState().isEmpty()
+                && state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty())) {
+            return packVoxel(ambientC - 3.2f, skyLight, 180, 0);
+        }
+        // Solid leafy foliage blocks (tree leaves)
+        if (block instanceof LeavesBlock) {
+            return packVoxel(ambientC - 3.2f, skyLight, 196, 0);
         }
         if (block == Blocks.SAND || block == Blocks.RED_SAND || block == Blocks.SANDSTONE
                 || block == Blocks.TERRACOTTA) {

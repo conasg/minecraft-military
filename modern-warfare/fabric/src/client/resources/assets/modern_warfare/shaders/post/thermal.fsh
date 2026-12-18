@@ -191,12 +191,15 @@ void main() {
     float maxDisplayC = EnvTemps.w;
     float solarHeatBoostC = EnvSolarHaze.x;
     float haze = EnvSolarHaze.y;
+    float handTempC = EnvSolarHaze.z;
 
     // 3. Evaluate baseline temperature (sky vs 3D thermal voxel world vs distant terrain)
     float tempC;
     float hotHalo = 0.0;
     bool hitInGrid = false;
     bool hitInAirSpace = false;
+    bool hitInVegetation = false;
+    bool isFirstPersonHand = false;
 
     if (!hasSceneHit) {
         // Clear sky: cool at zenith, warmer toward horizon
@@ -214,75 +217,92 @@ void main() {
     } else {
         vec3 worldPos = CamPosAndPad.xyz + hitRel;
         // Detect whether the hit surface sits inside an AIR voxel (entity heads, limbs, tails, wings)
-        // vs inside a SOLID block (walls, ground, fences) so extended entity envelopes cover 100% of
-        // protruding animal heads/tails/limbs with zero bleed onto adjacent walls or floors!
+        // vs inside a SOLID block or non-solid grass/flower voxel (B = 180/255 ~ 0.706):
+        // Checking BOTH floor(worldPos) and worldPos + rd*0.03 prevents paper-thin grass blades from
+        // poking into air voxels and catching nearby animal heat!
+        vec4 voxExact;
+        bool inGridExact = sampleVoxelThermal(worldPos, voxExact);
         vec4 voxNear;
         bool inGridNear = sampleVoxelThermal(worldPos + rd * 0.03, voxNear);
-        hitInGrid = inGridNear;
-        hitInAirSpace = inGridNear && (voxNear.b < 0.01);
+        hitInGrid = inGridNear && inGridExact;
+        hitInAirSpace = hitInGrid && (voxExact.b < 0.01) && (voxNear.b < 0.01);
+        hitInVegetation = (inGridExact && voxExact.b > 0.68 && voxExact.b < 0.73)
+                || (inGridNear && voxNear.b > 0.68 && voxNear.b < 0.73);
+        // Detect first-person arm/held-item rendered into the near compressed hand depth zone (Iris):
+        // sits in open air space directly in front of the camera (< 0.62 blocks), distinct from walls!
+        isFirstPersonHand = (ModeAndSignal.z > 0.5) && (sceneDist < 0.62)
+                && (hitInAirSpace || !hitInGrid);
 
-        // Always step slightly inward along the stable camera ray +rd (NEVER noisy dFdx/dFdy surfN!)
-        // so leaf cutouts and block corners never flicker across voxel boundaries when looking around.
-        vec3 samplePos = worldPos + rd * 0.06;
-        vec4 vox;
-        bool inGrid = sampleVoxelThermal(samplePos, vox);
-        // If a thin/cutout surface (leaf corner, pane, torch) poked into an air voxel (B == 0), step back slightly
-        if (inGrid && vox.b < 0.01) {
-            vec4 voxBack;
-            if (sampleVoxelThermal(worldPos - rd * 0.05, voxBack) && voxBack.b >= 0.01) {
-                vox = voxBack;
+        if (isFirstPersonHand) {
+            float normalShade = (surfN.y * 1.1 + dot(surfN, vec3(0.4, 0.7, -0.5)) * 0.9) * normalConf;
+            tempC = handTempC + normalShade + (sceneLum - 0.45) * 2.4;
+            if (handTempC > 180.0) {
+                hotHalo += 0.35;
             }
-        }
-
-        // Edge blend out cleanly across the outer 4 blocks of the 64x32x64 grid
-        float gridWeight = 0.0;
-        if (inGrid && vox.b >= 0.01) {
-            vec3 relGrid = (samplePos - GridOriginAndSize.xyz) / vec3(GRID_X, GRID_Y, GRID_Z);
-            vec3 edgeDist = min(relGrid, 1.0 - relGrid) * vec3(GRID_X, GRID_Y, GRID_Z);
-            float minEdge = min(edgeDist.x, min(edgeDist.y, edgeDist.z));
-            gridWeight = smoothstep(0.0, 4.0, minEdge);
-        }
-
-        // Smooth normal-weighted sun incidence: crisp on flat walls/roofs, flicker-free on alpha-cutout leaves
-        float ndl = mix(0.45, max(0.0, dot(surfN, sunDir)), normalConf);
-        float farTempC = ambientC + solarHeatBoostC * (0.22 + 0.72 * ndl) * 0.85;
-        // Detect blazing far-field fire/lava/explosion pixels from warm high-luminance orange-red emission
-        float warmEmit = max(0.0, sceneRgb.r - max(sceneRgb.g * 0.55, sceneRgb.b * 1.45));
-        if (sceneRgb.r > 0.72 && warmEmit > 0.25) {
-            float farFire = clamp((warmEmit - 0.25) * 2.4, 0.0, 1.0);
-            farTempC = max(farTempC, mix(140.0, 720.0, farFire));
-            hotHalo += farFire * 0.35;
-        }
-
-        if (gridWeight > 0.001) {
-            float voxTempC = decodeVoxelTemp(vox.r);
-            float skyLight = vox.g;
-            float emissivity = vox.b;
-            float activeGlow = vox.a;
-
-            // Daytime solar heating on sky-exposed passive surfaces (baked roofs/cliffs vs shaded caves)
-            if (activeGlow < 0.35) {
-                float solarScale = (0.30 + 0.70 * ndl) * mix(0.45, 1.15, emissivity);
-                voxTempC += solarHeatBoostC * skyLight * solarScale;
-            }
-            // LWIR-opaque glass (B = 20/255 ~ 0.078) reflects ambient/sky temp instead of transmitting heat
-            if (emissivity > 0.01 && emissivity < 0.14) {
-                float fresnel = pow(1.0 - max(0.0, dot(surfN, -rd)), 2.0) * normalConf;
-                voxTempC = mix(ambientC - 1.5, skyTempC + 14.0, 0.35 + 0.45 * fresnel);
-            }
-            if (activeGlow > 0.5) {
-                hotHalo += activeGlow * 0.45;
-            }
-            tempC = mix(farTempC, voxTempC, gridWeight);
         } else {
-            tempC = farTempC;
-        }
+            // Always step slightly inward along the stable camera ray +rd (NEVER noisy dFdx/dFdy surfN!)
+            // so leaf cutouts and block corners never flicker across voxel boundaries when looking around.
+            vec3 samplePos = worldPos + rd * 0.06;
+            vec4 vox;
+            bool inGrid = sampleVoxelThermal(samplePos, vox);
+            // If a thin/cutout surface (leaf corner, pane, torch) poked into an air voxel (B == 0), step back slightly
+            if (inGrid && vox.b < 0.01) {
+                vec4 voxBack;
+                if (sampleVoxelThermal(worldPos - rd * 0.05, voxBack) && voxBack.b >= 0.01) {
+                    vox = voxBack;
+                }
+            }
 
-        // Digital Detail Enhancement (DDE): weighted by normalConf so foliage cutouts stay silky-smooth
-        // while solid walls, roofs, cliffs, and buildings retain sharp FLIR micro-contrast
-        float normalShade = (surfN.y * 1.2 + dot(surfN, vec3(0.4, 0.7, -0.5)) * 0.9) * normalConf;
-        float dde = clamp(edgeDetail * 5.0, -1.6, 1.6) * normalConf;
-        tempC += normalShade + dde + (sceneLum - 0.4) * 1.1;
+            // Edge blend out cleanly across the outer 4 blocks of the 64x32x64 grid
+            float gridWeight = 0.0;
+            if (inGrid && vox.b >= 0.01) {
+                vec3 relGrid = (samplePos - GridOriginAndSize.xyz) / vec3(GRID_X, GRID_Y, GRID_Z);
+                vec3 edgeDist = min(relGrid, 1.0 - relGrid) * vec3(GRID_X, GRID_Y, GRID_Z);
+                float minEdge = min(edgeDist.x, min(edgeDist.y, edgeDist.z));
+                gridWeight = smoothstep(0.0, 4.0, minEdge);
+            }
+
+            // Smooth normal-weighted sun incidence: crisp on flat walls/roofs, flicker-free on alpha-cutout leaves
+            float ndl = mix(0.45, max(0.0, dot(surfN, sunDir)), normalConf);
+            float farTempC = ambientC + solarHeatBoostC * (0.22 + 0.72 * ndl) * 0.85;
+            // Detect blazing far-field fire/lava/explosion pixels from warm high-luminance orange-red emission
+            float warmEmit = max(0.0, sceneRgb.r - max(sceneRgb.g * 0.55, sceneRgb.b * 1.45));
+            if (sceneRgb.r > 0.72 && warmEmit > 0.25) {
+                float farFire = clamp((warmEmit - 0.25) * 2.4, 0.0, 1.0);
+                farTempC = max(farTempC, mix(140.0, 720.0, farFire));
+                hotHalo += farFire * 0.35;
+            }
+
+            if (gridWeight > 0.001) {
+                float voxTempC = decodeVoxelTemp(vox.r);
+                float skyLight = vox.g;
+                float emissivity = vox.b;
+                float activeGlow = vox.a;
+
+                // Daytime solar heating on sky-exposed passive surfaces (baked roofs/cliffs vs shaded caves)
+                if (activeGlow < 0.35) {
+                    float solarScale = (0.30 + 0.70 * ndl) * mix(0.45, 1.15, emissivity);
+                    voxTempC += solarHeatBoostC * skyLight * solarScale;
+                }
+                // LWIR-opaque glass (B = 20/255 ~ 0.078) reflects ambient/sky temp instead of transmitting heat
+                if (emissivity > 0.01 && emissivity < 0.14) {
+                    float fresnel = pow(1.0 - max(0.0, dot(surfN, -rd)), 2.0) * normalConf;
+                    voxTempC = mix(ambientC - 1.5, skyTempC + 14.0, 0.35 + 0.45 * fresnel);
+                }
+                if (activeGlow > 0.5) {
+                    hotHalo += activeGlow * 0.45;
+                }
+                tempC = mix(farTempC, voxTempC, gridWeight);
+            } else {
+                tempC = farTempC;
+            }
+
+            // Digital Detail Enhancement (DDE): weighted by normalConf so foliage cutouts stay silky-smooth
+            // while solid walls, roofs, cliffs, and buildings retain sharp FLIR micro-contrast
+            float normalShade = (surfN.y * 1.2 + dot(surfN, vec3(0.4, 0.7, -0.5)) * 0.9) * normalConf;
+            float dde = clamp(edgeDetail * 5.0, -1.6, 1.6) * normalConf;
+            tempC += normalShade + dde + (sceneLum - 0.4) * 1.1;
+        }
     }
 
     // 4. Dynamic World-Space Thermal Emitters: Players, Animals, Drones, Rocket Motors, Explosions!
@@ -300,11 +320,8 @@ void main() {
 
         if (shape == 0) {
             // Oriented 3D entity envelope matched against exact scene depth:
-            // - Core AABB covers torso/legs even when brushing grass/fences
-            // - Extended oriented envelope (e1.z=extFwd, e2.xy=bodyFwd, e2.z=extSide, e2.w=extTop)
-            //   covers 100% of protruding animal heads, necks, tails, wings & swinging limbs in air space
-            //   without bleeding onto adjacent solid walls or floors!
-            if (!hasSceneHit) continue;
+            // Never paint nearby world entities onto the wearer's own first-person arm/hand!
+            if (!hasSceneHit || isFirstPersonHand) continue;
             vec3 d = hitRel - e0.xyz;
             float coreW = max(0.18, e1.x);
             float coreH = max(0.18, e1.y);
@@ -320,16 +337,21 @@ void main() {
             float localRight = dot(d.xz, right);
             float localY = d.y;
 
-            bool inCore = abs(localFwd) <= coreW * 1.08
-                    && abs(localRight) <= coreW * 1.08
+            // Keep lower-zone core snug around hooves/legs and exclude green grass blades inside grass voxels
+            bool isFoliagePixel = hitInVegetation
+                    && (sceneRgb.g > max(sceneRgb.r, sceneRgb.b) * 1.06);
+            float coreScale = (hitInVegetation && localY < 0.05) ? 0.84 : 1.04;
+            bool inCore = !isFoliagePixel
+                    && abs(localFwd) <= coreW * coreScale
+                    && abs(localRight) <= coreW * coreScale
                     && localY >= -coreH
-                    && localY <= coreH * 1.08;
+                    && localY <= coreH * 1.06;
 
-            bool allowExtended = hitInAirSpace || !hitInGrid;
+            bool allowExtended = (hitInAirSpace && !hitInVegetation) || !hitInGrid;
             float fwdLim = hitInAirSpace ? extFwd : max(coreW * 1.55, extFwd * 0.78);
             float sideLim = hitInAirSpace ? extSide : max(coreW * 1.30, extSide * 0.82);
             float topLim = coreH + (hitInAirSpace ? extTop : extTop * 0.65);
-            float botLim = -coreH - (hitInAirSpace ? 0.06 : 0.0);
+            float botLim = -coreH - (hitInAirSpace ? 0.04 : 0.0);
 
             bool inExtended = allowExtended
                     && abs(localFwd) <= fwdLim
