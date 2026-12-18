@@ -26,6 +26,7 @@ public final class ModernWarfareConfig {
             "create:*contraption*", "create_aeronautics:*", "sable:*", "immersive_aircraft:*");
 
     private static final class Data {
+        int configVersion = 1;
         boolean requirePower = false;
         List<String> trackedAircraftTypes = DEFAULT_AIRCRAFT;
         double samTumbleChance = 0.20;

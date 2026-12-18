@@ -8,12 +8,16 @@ import com.conasg.modernwarfare.core.map.TeamMapIndex;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,6 +31,7 @@ import java.util.stream.Stream;
  */
 public final class TeamMapStorage {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(TeamMapStorage.class);
     private static final int POI_MAGIC = 0x4D575049; // "MWPI"
     private static final int POI_VERSION = 1;
 
@@ -65,7 +70,8 @@ public final class TeamMapStorage {
             for (ChunkTile tile : RegionCodec.decodeTiles(raw)) {
                 buf.stage(tile);
             }
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOGGER.warn("Failed to load player recon buffer {}", file, e);
         }
         return buf;
     }
@@ -78,9 +84,9 @@ public final class TeamMapStorage {
                 Files.deleteIfExists(file);
                 return;
             }
-            Files.createDirectories(file.getParent());
-            Files.write(file, RegionCodec.encodeTiles(buf.peekTiles()));
-        } catch (IOException ignored) {
+            writeAtomically(file, RegionCodec.encodeTiles(buf.peekTiles()));
+        } catch (IOException e) {
+            LOGGER.warn("Failed to save player recon buffer {}", file, e);
         }
     }
 
@@ -129,10 +135,12 @@ public final class TeamMapStorage {
                     for (ChunkTile tile : tiles) {
                         index.putTile(tile, false);
                     }
-                } catch (IOException ignored) {
+                } catch (IOException e) {
+                    LOGGER.warn("Failed to load map region {}", file, e);
                 }
             });
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOGGER.warn("Failed to list map directory {}", dir, e);
         }
 
         // Load POIs
@@ -155,8 +163,12 @@ public final class TeamMapStorage {
                         String notes = in.readUTF();
                         index.upsertPoi(new TacticalPoi(id, title, x, z, prio, cat, owner, created, notes), false);
                     }
+                } else {
+                    LOGGER.warn("Ignoring POI file {} with magic=0x{} version={}",
+                            poiFile, Integer.toHexString(magic), ver);
                 }
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                LOGGER.warn("Failed to load POI file {}", poiFile, e);
             }
         }
         return index;
@@ -175,12 +187,13 @@ public final class TeamMapStorage {
                 List<ChunkTile> regionTiles = index.tilesInRegion(rk);
                 if (!regionTiles.isEmpty()) {
                     byte[] bytes = RegionCodec.encodeTiles(regionTiles);
-                    Files.write(dir.resolve(rk.fileName()), bytes);
+                    writeAtomically(dir.resolve(rk.fileName()), bytes);
                 }
             }
             if (dirtyPois) {
                 Path poiFile = dir.resolve("pois.dat");
-                try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(poiFile))) {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                try (DataOutputStream out = new DataOutputStream(baos)) {
                     out.writeInt(POI_MAGIC);
                     out.writeInt(POI_VERSION);
                     var all = index.allPois();
@@ -198,8 +211,24 @@ public final class TeamMapStorage {
                         out.writeUTF(poi.notes());
                     }
                 }
+                writeAtomically(poiFile, baos.toByteArray());
             }
+        } catch (IOException e) {
+            LOGGER.warn("Failed to flush map data to {}", dir, e);
+        }
+    }
+
+    private static void writeAtomically(Path target, byte[] bytes) throws IOException {
+        Path parent = target.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
+        Files.write(tmp, bytes);
+        try {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException ignored) {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -215,6 +244,10 @@ public final class TeamMapStorage {
         if (raw == null || raw.isBlank()) {
             return "default";
         }
-        return raw.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String cleaned = raw.replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (cleaned.equals(".") || cleaned.equals("..") || cleaned.contains("..")) {
+            return "default";
+        }
+        return cleaned;
     }
 }

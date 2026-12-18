@@ -33,10 +33,11 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
+  - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
   - `/r <message>` — transmit digital SMS over your equipped Tactical Radio's active channel.
-  - `/blast <preset|custom|info|kit|smoke|gas|tear_gas|radiation> ...` — Overpressure blast presets, non-explosive plumes, CBRN test kit, and radiation debug/inspection tools.
-  - `/acoustics emit <pos> [energyMJ]` — emit an energetic acoustic impulse at any coordinates (including `1,000+` blocks away in unloaded chunks) with zero chunk loading; defaults to `100.0` MJ.
+  - `/blast <preset|custom|info|kit|smoke|gas|tear_gas|radiation|reload> ...` — Overpressure blast presets, non-explosive plumes, CBRN test kit, radiation debug/inspection tools, and `config/overpressure.json` reload.
+  - `/acoustics emit <pos> [energyMJ]` / `/acoustics reload` — emit an energetic acoustic impulse at any coordinates (including `1,000+` blocks away in unloaded chunks) with zero chunk loading, or reload `config/acoustics.json`.
   - `/acoustics debug [on|off|rays|clear]` — toggle the live acoustics telemetry HUD (in-flight wavefront ETAs, arrived direct/slap-back voices, EFX LP cutoffs, reflector count, SPR coexistence status) and optional 3D terrain reflector & echo bounce rays.
 - **Default Keybinds (`modern_warfare`):**
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)

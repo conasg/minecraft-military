@@ -28,6 +28,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,10 +41,13 @@ import java.util.Map;
  */
 public final class BallisticFlightManager extends SavedData {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(BallisticFlightManager.class);
+    public static final int SCHEMA_VERSION = 1;
     private static final double PREWARM_BAND = 60.0;
 
     private static final Codec<BallisticFlightManager> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
+                    Codec.INT.optionalFieldOf("schemaVersion", SCHEMA_VERSION).forGetter(m -> SCHEMA_VERSION),
                     Codec.INT.optionalFieldOf("NextId", -1).forGetter(m -> m.nextId),
                     CompoundTag.CODEC.listOf().optionalFieldOf("Missions", List.of())
                             .forGetter(BallisticFlightManager::serializeMissions)
@@ -62,7 +67,11 @@ public final class BallisticFlightManager extends SavedData {
     public BallisticFlightManager() {
     }
 
-    private static BallisticFlightManager fromSaved(int nextId, List<CompoundTag> missionTags) {
+    private static BallisticFlightManager fromSaved(int schemaVersion, int nextId, List<CompoundTag> missionTags) {
+        if (schemaVersion > SCHEMA_VERSION) {
+            LOGGER.warn("Loading BallisticFlightManager schema v{} with v{} reader; attempting forward-compatible load",
+                    schemaVersion, SCHEMA_VERSION);
+        }
         BallisticFlightManager manager = new BallisticFlightManager();
         manager.nextId = nextId;
         if (!missionTags.isEmpty()) {

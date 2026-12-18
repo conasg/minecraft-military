@@ -23,6 +23,7 @@ public final class AcousticsConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static final class Data {
+        int configVersion = 1;
         boolean enabled = true;
         double maxAudibleRangeCapBlocks = 4_000.0;
     }

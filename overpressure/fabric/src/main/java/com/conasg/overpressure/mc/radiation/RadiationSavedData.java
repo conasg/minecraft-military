@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class RadiationSavedData extends SavedData {
 
+    public static final int SCHEMA_VERSION = 1;
     public static final float PRUNE_THRESHOLD_USV_H = 5.0f;
     public static final float MAX_BLOCK_RATE_USV_H = 2_000_000.0f; // 2 Sv/h cap per single block
 
@@ -35,8 +36,9 @@ public final class RadiationSavedData extends SavedData {
     }
 
     public static final Codec<RadiationSavedData> CODEC = RecordCodecBuilder.create(inst -> inst.group(
-            Entry.CODEC.listOf().fieldOf("blocks").forGetter(RadiationSavedData::serializeEntries)
-    ).apply(inst, RadiationSavedData::fromEntries));
+            Codec.INT.optionalFieldOf("schemaVersion", SCHEMA_VERSION).forGetter(d -> SCHEMA_VERSION),
+            Entry.CODEC.listOf().optionalFieldOf("blocks", List.of()).forGetter(RadiationSavedData::serializeEntries)
+    ).apply(inst, RadiationSavedData::fromSaved));
 
     public static final SavedDataType<RadiationSavedData> TYPE = new SavedDataType<>(
             Overpressure.id("radioactive_blocks"),
@@ -50,7 +52,11 @@ public final class RadiationSavedData extends SavedData {
 
     public RadiationSavedData() {}
 
-    private static RadiationSavedData fromEntries(List<Entry> list) {
+    private static RadiationSavedData fromSaved(int schemaVersion, List<Entry> list) {
+        if (schemaVersion > SCHEMA_VERSION) {
+            Overpressure.LOGGER.warn("Loading RadiationSavedData schema v{} with v{} reader; attempting forward-compatible load",
+                    schemaVersion, SCHEMA_VERSION);
+        }
         RadiationSavedData data = new RadiationSavedData();
         for (Entry e : list) {
             if (e.rateUSvPerHour() >= PRUNE_THRESHOLD_USV_H) {

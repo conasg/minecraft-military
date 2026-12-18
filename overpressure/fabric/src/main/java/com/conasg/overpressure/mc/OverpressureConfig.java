@@ -23,6 +23,7 @@ public final class OverpressureConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static final class Data {
+        int configVersion = 1;
         boolean allowTerrainDestruction = true;
         double maxBlastRadiusCapBlocks = 240.0;
         double tickBudgetMillis = 3.0;

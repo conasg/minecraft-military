@@ -23,6 +23,7 @@ public final class ModernEngineeringConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static final class Data {
+        int configVersion = 1;
         int maxCablesPerDimension = 4_096;
         double cableBroadcastRangeBlocks = 160.0;
         int looseCableDespawnTicks = 300;

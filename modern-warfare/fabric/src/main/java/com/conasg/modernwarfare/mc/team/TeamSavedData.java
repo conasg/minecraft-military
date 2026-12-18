@@ -16,6 +16,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,8 +31,12 @@ import java.util.UUID;
  */
 public final class TeamSavedData extends SavedData {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(TeamSavedData.class);
+    public static final int SCHEMA_VERSION = 1;
+
     private static final Codec<TeamSavedData> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
+                    Codec.INT.optionalFieldOf("schemaVersion", SCHEMA_VERSION).forGetter(d -> SCHEMA_VERSION),
                     CompoundTag.CODEC.listOf().optionalFieldOf("Teams", List.of())
                             .forGetter(TeamSavedData::encodeTeams),
                     CompoundTag.CODEC.listOf().optionalFieldOf("Invites", List.of())
@@ -64,7 +70,11 @@ public final class TeamSavedData extends SavedData {
         setDirty();
     }
 
-    private static TeamSavedData fromSaved(List<CompoundTag> teamTags, List<CompoundTag> inviteTags) {
+    private static TeamSavedData fromSaved(int schemaVersion, List<CompoundTag> teamTags, List<CompoundTag> inviteTags) {
+        if (schemaVersion > SCHEMA_VERSION) {
+            LOGGER.warn("Loading TeamSavedData schema v{} with v{} reader; attempting forward-compatible load",
+                    schemaVersion, SCHEMA_VERSION);
+        }
         TeamSavedData data = new TeamSavedData();
         List<TeamRecord> records = new ArrayList<>(teamTags.size());
         for (CompoundTag tag : teamTags) {

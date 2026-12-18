@@ -57,6 +57,7 @@ import java.util.UUID;
  */
 public final class CableWorldManager extends SavedData {
 
+    public static final int SCHEMA_VERSION = 1;
     private static final double BROADCAST_RANGE = 160.0;
     private static final double MAX_CUT_REACH = 7.5;
     private static final int LOOSE_DESPAWN_TICKS = 300; // 15 seconds after settling
@@ -72,6 +73,7 @@ public final class CableWorldManager extends SavedData {
 
     private static final Codec<CableWorldManager> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
+                    Codec.INT.optionalFieldOf("schemaVersion", SCHEMA_VERSION).forGetter(m -> SCHEMA_VERSION),
                     CableSnapshot.CODEC.listOf().optionalFieldOf("cables", List.of())
                             .forGetter(CableWorldManager::serializeAll),
                     BlockPos.CODEC.listOf().optionalFieldOf("muted_devices", List.of())
@@ -103,10 +105,15 @@ public final class CableWorldManager extends SavedData {
     public CableWorldManager() {
     }
 
-    private static CableWorldManager fromSaved(List<CableSnapshot> snapshots,
+    private static CableWorldManager fromSaved(int schemaVersion,
+                                               List<CableSnapshot> snapshots,
                                                List<BlockPos> muted,
                                                Map<String, String> labels,
                                                List<IdentityEntry> identities) {
+        if (schemaVersion > SCHEMA_VERSION) {
+            ModernEngineering.LOGGER.warn("Loading CableWorldManager schema v{} with v{} reader; attempting forward-compatible load",
+                    schemaVersion, SCHEMA_VERSION);
+        }
         CableWorldManager manager = new CableWorldManager();
         for (CableSnapshot snap : snapshots) {
             if (snap.nodes().size() >= 2) {
