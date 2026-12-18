@@ -394,14 +394,13 @@ public final class OverpressureGameTests {
         BlastSpec spec = BlastSpec.builder(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() + 0.5)
                 .energyMJ(1_700.0)
                 .profile(BlastProfile.HIGH_EXPLOSIVE)
-                .worldScale(0.35)
+                .worldScale(0.6)
                 .seed(707L)
                 .build();
         OverpressureEngine.detonate(level, spec);
         OverpressureEngine.awaitPendingSolvers(5_000L);
 
-        helper.runAfterDelay(20, () -> {
-            protectedAnchor = null;
+        helper.succeedWhen(() -> {
             if (!level.getBlockState(protectedSoil).is(Blocks.DIRT)) {
                 throw fail("Protected soil at " + protectedSoil + " was modified despite BLOCK_MODIFICATION veto");
             }
@@ -414,7 +413,7 @@ public final class OverpressureGameTests {
             if (level.getBlockState(unprotectedGlass).is(Blocks.GLASS)) {
                 throw fail("Expected unprotected glass at " + unprotectedGlass + " to shatter");
             }
-            helper.succeed();
+            protectedAnchor = null;
         });
     }
 

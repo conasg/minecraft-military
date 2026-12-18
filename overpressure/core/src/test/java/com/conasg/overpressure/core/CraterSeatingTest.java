@@ -43,4 +43,18 @@ class CraterSeatingTest {
         assertEquals(0, CraterRaytracer.trace(dirtWorld(), high).destroyedBlocks().size(),
                 "a burst far above the seat window keeps its real (crater-free) height");
     }
+
+    @Test
+    void serverCapsClampRadiusAndDisableTerrainDestruction() {
+        BlastSpec spec = BlastSpec.builder(new Vec3(0.5, 64.1, 0.5))
+                .energyMJ(1_700.0)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .destroysTerrain(true)
+                .maxEffectRadiusBlocks(200.0)
+                .build();
+        BlastSpec capped = spec.withServerCaps(false, 48.0);
+        assertEquals(false, capped.destroysTerrain());
+        assertEquals(48.0, capped.maxEffectRadiusBlocks(), 1e-6);
+        assertEquals(0, CraterRaytracer.trace(dirtWorld(), capped).destroyedBlocks().size());
+    }
 }

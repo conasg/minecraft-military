@@ -73,6 +73,17 @@ public record BlastSpec(
                 maxEffectRadiusBlocks, seed, nuclearVariant, durationTicks, tintRgb, fuelMassKg);
     }
 
+    /** Copy constrained by server operator caps (terrain destruction toggle and max effect radius). */
+    public BlastSpec withServerCaps(boolean allowTerrainDestruction, double maxRadiusCapBlocks) {
+        boolean nextDestroys = destroysTerrain && allowTerrainDestruction;
+        double nextMaxRadius = Math.min(maxEffectRadiusBlocks, Math.max(8.0, maxRadiusCapBlocks));
+        if (nextDestroys == destroysTerrain && nextMaxRadius == maxEffectRadiusBlocks) {
+            return this;
+        }
+        return new BlastSpec(origin, energyMJ, burstGeometry, profile, worldScale, nextDestroys,
+                nextMaxRadius, seed, nuclearVariant, durationTicks, tintRgb, fuelMassKg);
+    }
+
     /** Convenience constructor preserving 8-arg compatibility. */
     public BlastSpec(
             Vec3 origin,

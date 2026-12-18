@@ -2,6 +2,7 @@ package com.conasg.overpressure.mc.radiation;
 
 import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.sim.CraterRaytracer;
+import com.conasg.overpressure.mc.OverpressureConfig;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
 import com.conasg.overpressure.mc.api.OverpressureEvents.BlastModificationKind;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
@@ -228,7 +229,7 @@ public final class RadiationManager {
             float peakUSvPerHour,
             float halfLifeSeconds,
             long seed) {
-        if (outerFalloutRadius < 4.0) {
+        if (!OverpressureConfig.enableFalloutAndRadiation() || outerFalloutRadius < 4.0) {
             return 0;
         }
         RadiationSavedData data = RadiationSavedData.get(level);
@@ -455,6 +456,9 @@ public final class RadiationManager {
     }
 
     public static void tickServer(MinecraftServer server) {
+        if (!OverpressureConfig.enableFalloutAndRadiation()) {
+            return;
+        }
         tickCounter++;
         boolean doExposure = (tickCounter % EXPOSURE_INTERVAL_TICKS) == 0;
         boolean doDecay = (tickCounter % DECAY_INTERVAL_TICKS) == 0;

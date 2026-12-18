@@ -20,6 +20,7 @@ public final class Acoustics implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        AcousticsConfig.load();
         AcousticsNetwork.registerPayloads();
         AcousticsCommand.register();
         AcousticsGameTests.register();

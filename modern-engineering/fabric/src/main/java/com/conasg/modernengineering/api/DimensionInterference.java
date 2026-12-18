@@ -1,6 +1,7 @@
 package com.conasg.modernengineering.api;
 
 import com.conasg.modernengineering.core.DimensionSignalPolicy;
+import com.conasg.modernengineering.mc.ModernEngineeringConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -20,7 +21,7 @@ public final class DimensionInterference {
     }
 
     public static boolean isScrambled(@Nullable Level level) {
-        if (level == null) {
+        if (level == null || !ModernEngineeringConfig.enableDimensionScrambling()) {
             return false;
         }
         return DimensionSignalPolicy.isScrambled(
@@ -29,13 +30,16 @@ public final class DimensionInterference {
     }
 
     public static boolean isScrambled(@Nullable ResourceKey<Level> dimension) {
-        if (dimension == null) {
+        if (dimension == null || !ModernEngineeringConfig.enableDimensionScrambling()) {
             return false;
         }
         return DimensionSignalPolicy.isScrambledDimensionId(dimension.identifier().toString());
     }
 
     public static boolean isScrambled(@Nullable String dimensionId) {
+        if (!ModernEngineeringConfig.enableDimensionScrambling()) {
+            return false;
+        }
         return DimensionSignalPolicy.isScrambledDimensionId(dimensionId);
     }
 

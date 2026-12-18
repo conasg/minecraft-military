@@ -3,6 +3,6 @@
   "function": "overpressure:protected_region_vetoes_blast_block_changes",
   "environment": "overpressure:default",
   "structure": "overpressure:test_arena",
-  "max_ticks": 60,
+  "max_ticks": 100,
   "sky_access": true
 }

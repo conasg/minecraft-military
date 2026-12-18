@@ -116,7 +116,7 @@ public final class CableWorldManager extends SavedData {
                 if (!state.isSleeping()) {
                     manager.activeCables.add(state.id());
                 } else if (state.isCompletelyLoose()) {
-                    manager.looseDespawnTimers.put(state.id(), LOOSE_DESPAWN_TICKS);
+                    manager.looseDespawnTimers.put(state.id(), ModernEngineeringConfig.looseCableDespawnTicks());
                 }
             }
         }
@@ -341,7 +341,7 @@ public final class CableWorldManager extends SavedData {
                     iter.remove();
                     anyChangedPersistence = true;
                     if (cable.isCompletelyLoose()) {
-                        looseDespawnTimers.put(id, LOOSE_DESPAWN_TICKS);
+                        looseDespawnTimers.put(id, ModernEngineeringConfig.looseCableDespawnTicks());
                     }
                 }
             }
@@ -385,6 +385,9 @@ public final class CableWorldManager extends SavedData {
     @Nullable
     public String checkPinCapacity(ServerLevel level, BlockPos blockPos, Vec3d pinPoint,
                                    CableType type, @Nullable UUID ignoreCableId) {
+        if (ignoreCableId == null && cables.size() >= ModernEngineeringConfig.maxCablesPerDimension()) {
+            return "Dimension cable limit (" + ModernEngineeringConfig.maxCablesPerDimension() + ") reached";
+        }
         BlockState blockState = level.getBlockState(blockPos);
         boolean isHub = blockState.getBlock() instanceof JunctionHubBlock
                 || blockState.getBlock() instanceof PoleTransformerBlock
@@ -920,7 +923,7 @@ public final class CableWorldManager extends SavedData {
     private void broadcastUpsert(ServerLevel level, CableState cable) {
         CableUpsertPayload payload = new CableUpsertPayload(CableSnapshot.fromState(cable));
         boolean sleeping = cable.isSleeping();
-        Aabb expanded = sleeping ? null : cable.bounds(BROADCAST_RANGE);
+        Aabb expanded = sleeping ? null : cable.bounds(ModernEngineeringConfig.cableBroadcastRangeBlocks());
         for (ServerPlayer player : level.players()) {
             if (sleeping || expanded.contains(new Vec3d(player.getX(), player.getY(), player.getZ()))) {
                 ServerPlayNetworking.send(player, payload);

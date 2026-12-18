@@ -20,6 +20,7 @@ import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.mc.Overpressure;
+import com.conasg.overpressure.mc.OverpressureConfig;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
 import com.conasg.overpressure.mc.api.OverpressureEvents.BlastModificationKind;
@@ -419,7 +420,9 @@ final class ActiveBlastJob {
             return false;
         }
 
-        long budget = elapsedTicks <= 6 ? DETONATION_BURST_BUDGET_NANOS : TICK_BUDGET_NANOS;
+        long budget = elapsedTicks <= 6
+                ? OverpressureConfig.burstBudgetNanos()
+                : OverpressureConfig.tickBudgetNanos();
         long deadline = System.nanoTime() + budget;
 
         // 1. Prompt thermal fire placement (highest priority right after flash)

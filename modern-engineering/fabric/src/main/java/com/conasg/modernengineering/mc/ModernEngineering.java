@@ -7,12 +7,15 @@ import com.conasg.modernengineering.mc.gametest.ModernEngineeringGameTests;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
 import com.conasg.modernengineering.mc.network.ModernEngineeringNetwork;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -33,12 +36,25 @@ public final class ModernEngineering implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ModernEngineeringConfig.load();
         ModernEngineeringRegistries.register();
         EngineeringMaterials.register();
         IndustrialRecipes.registerDefaults();
         ModernEngineeringNetwork.register();
         CableWorldManager.registerEvents();
         ModernEngineeringGameTests.register();
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("modern_engineering")
+                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                        .then(Commands.literal("reload").executes(ctx -> {
+                            ModernEngineeringConfig.load();
+                            ctx.getSource().sendSuccess(() -> Component.literal(
+                                    "[Modern Engineering] Reloaded config/modern_engineering.json (maxCables="
+                                            + ModernEngineeringConfig.maxCablesPerDimension()
+                                            + ", dimScrambling=" + ModernEngineeringConfig.enableDimensionScrambling() + ")"),
+                                    true);
+                            return 1;
+                        }))));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             WirelessLinkRegistry.clearAll();
             PowerGridRouter.clearAll();

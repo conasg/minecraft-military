@@ -55,7 +55,18 @@ public final class AcousticsCommand {
                                         .then(Commands.literal("rays")
                                                 .executes(ctx -> sendDebug(ctx, AcousticDebugPayload.ACTION_TOGGLE_RAYS, "Toggled 3D reflector & bounce rays")))
                                         .then(Commands.literal("clear")
-                                                .executes(ctx -> sendDebug(ctx, AcousticDebugPayload.ACTION_CLEAR, "Cleared acoustic telemetry & active wavefronts"))))));
+                                                .executes(ctx -> sendDebug(ctx, AcousticDebugPayload.ACTION_CLEAR, "Cleared acoustic telemetry & active wavefronts"))))
+                                .then(Commands.literal("reload")
+                                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                                        .executes(ctx -> {
+                                            AcousticsConfig.load();
+                                            ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                                                    Locale.ROOT,
+                                                    "[Acoustics] Reloaded config/acoustics.json (enabled=%s, maxRangeCap=%.0fm)",
+                                                    AcousticsConfig.enabled(),
+                                                    AcousticsConfig.maxAudibleRangeCapBlocks())), true);
+                                            return 1;
+                                        }))));
     }
 
     private static int emit(CommandContext<CommandSourceStack> ctx, Vec3 pos, double energyMJ) {

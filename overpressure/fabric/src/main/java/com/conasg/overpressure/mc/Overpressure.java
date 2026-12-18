@@ -28,6 +28,7 @@ public final class Overpressure implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        OverpressureConfig.load();
         OverpressureSounds.register();
         OverpressureEffects.register();
         OverpressureItems.register();

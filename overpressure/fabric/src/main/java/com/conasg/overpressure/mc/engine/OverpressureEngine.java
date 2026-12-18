@@ -4,6 +4,7 @@ import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.PlumeSpec;
+import com.conasg.overpressure.mc.OverpressureConfig;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
@@ -54,7 +55,9 @@ public final class OverpressureEngine {
             return releasePlume(level, pb.build());
         }
 
-        spec = seatSurfaceBurst(level, spec);
+        spec = seatSurfaceBurst(level, spec).withServerCaps(
+                OverpressureConfig.allowTerrainDestruction(),
+                OverpressureConfig.maxBlastRadiusCapBlocks());
         int id = NEXT_BLAST_ID.getAndIncrement();
         BlastHandle handle = new BlastHandle(id, spec);
         ActiveBlastJob job = new ActiveBlastJob(level, id, spec, handle, ensureWorkerPool());

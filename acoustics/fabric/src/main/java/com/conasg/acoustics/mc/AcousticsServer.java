@@ -95,7 +95,12 @@ public final class AcousticsServer {
      */
     public static DispatchSummary emit(ServerLevel level, AcousticEventSpec spec) {
         int eventId = NEXT_EVENT_ID.getAndIncrement();
-        double maxRange = AcousticPhysics.maxAudibleRangeBlocks(spec);
+        if (!AcousticsConfig.enabled()) {
+            return new DispatchSummary(eventId, spec, 0.0, List.of(), level.players().size());
+        }
+        double maxRange = Math.min(
+                AcousticPhysics.maxAudibleRangeBlocks(spec),
+                AcousticsConfig.maxAudibleRangeCapBlocks());
         double maxRangeSq = maxRange * maxRange;
 
         List<Recipient> recipients = new ArrayList<>();

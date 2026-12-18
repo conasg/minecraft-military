@@ -62,6 +62,16 @@ public final class OverpressureCommand {
                         Commands.literal("blast")
                                 .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                                 // Quick CBRN test kit (Iodine + Geiger Counter + full CBRN Hazmat Suit)
+                                .then(Commands.literal("reload").executes(ctx -> {
+                                    OverpressureConfig.load();
+                                    ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                                            Locale.ROOT,
+                                            "[Overpressure] Reloaded config/overpressure.json (terrain=%s, maxRadius=%.0fm, radiation=%s)",
+                                            OverpressureConfig.allowTerrainDestruction(),
+                                            OverpressureConfig.maxBlastRadiusCapBlocks(),
+                                            OverpressureConfig.enableFalloutAndRadiation())), true);
+                                    return 1;
+                                }))
                                 .then(Commands.literal("kit").executes(ctx -> {
                                     if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)) {
                                         ctx.getSource().sendFailure(Component.literal("[Overpressure] This command must be run by a player."));
