@@ -9,12 +9,12 @@ import com.conasg.overpressure.core.world.VoxelMaterial;
 import com.conasg.overpressure.core.world.VoxelWorldView;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
 /**
@@ -32,6 +32,8 @@ public final class CraterRaytracer {
     private static final int[] DX = {1, -1, 0, 0, 0, 0};
     private static final int[] DY = {0, 0, 1, -1, 0, 0};
     private static final int[] DZ = {0, 0, 0, 0, 1, -1};
+    private static final int[] HORIZ_DX = {1, -1, 0, 0};
+    private static final int[] HORIZ_DZ = {0, 0, 1, -1};
 
     /** A voxel scheduled for destruction at a blast-front-synced tick delay. */
     public record DestroyedBlock(BlockCoord pos, int delayTicks, float distance) {}
@@ -57,8 +59,7 @@ public final class CraterRaytracer {
         BlastRadii radii = BlastPhysics.characteristicRadii(spec);
         double coupling = BlastPhysics.effectiveCraterCoupling(spec);
 
-        Map<BlockCoord, Float> destroyedMap = new HashMap<>();
-        Set<BlockCoord> scorchedRim = new HashSet<>();
+        CraterGrid grid = CraterGrid.empty();
         int raysCast = 0;
 
         boolean isSubsurface = spec.burstGeometry() instanceof com.conasg.overpressure.core.spec.BurstGeometry.Subsurface;
@@ -94,37 +95,38 @@ public final class CraterRaytracer {
                     ? effectiveCenter
                     : burstOrigin.add(0.0, Math.min(2.5, bowlRadius * 0.14), 0.0);
 
+            grid = CraterGrid.create(world, effectiveCenter, maxCarveRadius, maxBowlDepth, isSubsurface);
+
             for (int i = 0; i < rayCount; i++) {
-                Vec3 dir = fibonacciDirection(i, rayCount);
+                double dirY = 1.0 - ((i + 0.5) / rayCount) * 2.0;
+                double dirR = Math.sqrt(Math.max(0.0, 1.0 - dirY * dirY));
+                double theta = GOLDEN_ANGLE * i;
                 traceCraterRay(
-                        world, rayOrigin, effectiveCenter, dir,
+                        world, rayOrigin, effectiveCenter,
+                        Math.cos(theta) * dirR, dirY, Math.sin(theta) * dirR,
                         baseEnergy, maxCarveRadius, maxBowlDepth, isSubsurface, spec.seed(),
-                        destroyedMap, scorchedRim
+                        grid
                 );
                 raysCast++;
             }
 
-            if (destroyedMap.size() >= 16) {
-                consolidateCraterBowl(world, effectiveCenter, maxCarveRadius, destroyedMap);
+            if (grid.destroyedCount() >= 16) {
+                consolidateCraterBowl(world, effectiveCenter, maxCarveRadius, grid);
             }
 
             // For buried/subsurface detonations, check whether the excavated cavern actually broke through
             // to open sky above (real containment vs. surface blowout!).
-            if (isSubsurface && !destroyedMap.isEmpty()) {
-                breachedSurface = checkSurfaceBreach(world, destroyedMap.keySet());
+            if (isSubsurface && grid.destroyedCount() > 0) {
+                breachedSurface = checkSurfaceBreach(world, grid);
             }
         }
 
         // Crater excavation happens instantaneously at detonation (delayTicks = 0), ordered inside-out
-        List<DestroyedBlock> destroyedList = new ArrayList<>(destroyedMap.size());
-        for (Map.Entry<BlockCoord, Float> entry : destroyedMap.entrySet()) {
-            float dist = entry.getValue();
-            destroyedList.add(new DestroyedBlock(entry.getKey(), 0, dist));
-        }
-        destroyedList.sort(Comparator.comparingDouble(DestroyedBlock::distance));
+        List<DestroyedBlock> destroyedList = grid.toSortedDestroyedList();
+        Set<BlockCoord> scorchedRim = grid.toScorchedRimSet();
 
         List<ThermalIgnition> ignitions = breachedSurface
-                ? tracePromptThermalIgnitions(world, spec, radii, destroyedMap.keySet())
+                ? tracePromptThermalIgnitions(world, spec, radii, grid)
                 : List.of();
         return new TraceResult(destroyedList, scorchedRim, ignitions, breachedSurface, raysCast);
     }
@@ -227,14 +229,13 @@ public final class CraterRaytracer {
             VoxelWorldView world,
             Vec3 rayOrigin,
             Vec3 blastCenter,
-            Vec3 dir,
+            double dirX, double dirY, double dirZ,
             double startEnergy,
             double maxRadius,
             double maxDepth,
             boolean sphericalSubsurface,
             long seed,
-            Map<BlockCoord, Float> destroyed,
-            Set<BlockCoord> scorchedRim) {
+            CraterGrid grid) {
 
         double energy = startEnergy;
         double t = 0.0;
@@ -247,13 +248,13 @@ public final class CraterRaytracer {
         int y = (int) Math.floor(py);
         int z = (int) Math.floor(pz);
 
-        int stepX = dir.x() > 1e-9 ? 1 : (dir.x() < -1e-9 ? -1 : 0);
-        int stepY = dir.y() > 1e-9 ? 1 : (dir.y() < -1e-9 ? -1 : 0);
-        int stepZ = dir.z() > 1e-9 ? 1 : (dir.z() < -1e-9 ? -1 : 0);
+        int stepX = dirX > 1e-9 ? 1 : (dirX < -1e-9 ? -1 : 0);
+        int stepY = dirY > 1e-9 ? 1 : (dirY < -1e-9 ? -1 : 0);
+        int stepZ = dirZ > 1e-9 ? 1 : (dirZ < -1e-9 ? -1 : 0);
 
-        double tDeltaX = stepX == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dir.x());
-        double tDeltaY = stepY == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dir.y());
-        double tDeltaZ = stepZ == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dir.z());
+        double tDeltaX = stepX == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dirX);
+        double tDeltaY = stepY == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dirY);
+        double tDeltaZ = stepZ == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dirZ);
 
         double tMaxX = stepX == 0 ? Double.POSITIVE_INFINITY : ((stepX > 0 ? (x + 1.0 - px) : (px - x)) * tDeltaX);
         double tMaxY = stepY == 0 ? Double.POSITIVE_INFINITY : ((stepY > 0 ? (y + 1.0 - py) : (py - y)) * tDeltaY);
@@ -267,18 +268,22 @@ public final class CraterRaytracer {
         // growing progressively more irregular further out from ground zero (especially on large/nuclear craters)
         double roughnessAmp = maxRadius >= 12.0 ? 0.24 : (maxRadius >= 3.0 ? 0.16 : 0.0);
         double angNoise = roughnessAmp > 0.0
-                ? (organicDirectionNoise(dir.x(), dir.y(), dir.z(), seed) - 0.5) * 2.0 * roughnessAmp
+                ? (organicDirectionNoise(dirX, dirY, dirZ, seed) - 0.5) * 2.0 * roughnessAmp
                 : 0.0;
+        double maxT = maxRadius * (1.0 + roughnessAmp * 1.15);
+        double bcx = blastCenter.x();
+        double bcy = blastCenter.y();
+        double bcz = blastCenter.z();
 
-        while (energy > 0.0 && t < maxRadius * (1.0 + roughnessAmp * 1.15)) {
+        while (energy > 0.0 && t < maxT) {
             if (y < world.minY() || y > world.maxY() || !world.isLoaded(x, y, z)) {
                 break;
             }
 
-            double dxB = (x + 0.5) - blastCenter.x();
-            double dyB = (y + 0.5) - blastCenter.y();
-            double dzB = (z + 0.5) - blastCenter.z();
-            double horizNorm = Math.hypot(dxB, dzB) * invMaxR;
+            double dxB = (x + 0.5) - bcx;
+            double dyB = (y + 0.5) - bcy;
+            double dzB = (z + 0.5) - bcz;
+            double horizNorm = Math.sqrt(dxB * dxB + dzB * dzB) * invMaxR;
             double depthNorm = sphericalSubsurface
                     ? Math.abs(dyB) * invMaxD
                     : (dyB < 0.0 ? (-dyB) * invMaxD : (dyB * invMaxR));
@@ -318,18 +323,17 @@ public final class CraterRaytracer {
                 double minBreakEnergy = matCost * 0.42;
                 if (energy < minBreakEnergy) {
                     if (mat.solid()) {
-                        scorchedRim.add(new BlockCoord(x, y, z));
+                        grid.recordRim(x, y, z);
                     }
                     break;
                 }
 
                 energy -= matCost * segLen;
-                BlockCoord coord = new BlockCoord(x, y, z);
                 if (energy > 0.0) {
-                    destroyed.merge(coord, (float) t, Math::min);
+                    grid.recordDestroyed(x, y, z, (float) t);
                 } else {
                     if (mat.solid()) {
-                        scorchedRim.add(coord);
+                        grid.recordRim(x, y, z);
                     }
                     break;
                 }
@@ -364,8 +368,138 @@ public final class CraterRaytracer {
      * directly over the excavated crater, while strictly preserving fortified walls (resistance >= 25).
      */
     private static void consolidateCraterBowl(
-            VoxelWorldView world, Vec3 origin, double maxRadius, Map<BlockCoord, Float> destroyed) {
+            VoxelWorldView world, Vec3 origin, double maxRadius, CraterGrid grid) {
+        if (grid.useFlat) {
+            consolidateCraterBowlFlat(world, origin, maxRadius, grid);
+        } else {
+            consolidateCraterBowlFallback(world, origin, maxRadius, grid);
+        }
+    }
 
+    private static void consolidateCraterBowlFlat(
+            VoxelWorldView world, Vec3 origin, double maxRadius, CraterGrid grid) {
+        double maxRSq = (maxRadius * 1.05) * (maxRadius * 1.05);
+        double ox = origin.x();
+        double oy = origin.y();
+        double oz = origin.z();
+
+        int[] candidates = new int[Math.max(256, grid.destroyedCount)];
+        int[] toCollapse = new int[Math.max(64, grid.destroyedCount / 4)];
+
+        for (int pass = 0; pass < 2; pass++) {
+            byte candBit = (byte) (CraterGrid.FLAG_CAND_PASS0 << pass);
+            int candCount = 0;
+            int currentDestroyed = grid.destroyedCount;
+
+            for (int i = 0; i < currentDestroyed; i++) {
+                int idx = grid.destroyedIndices[i];
+                int cz = idx % grid.sz;
+                int tmp = idx / grid.sz;
+                int cx = tmp % grid.sx;
+                int cy = tmp / grid.sx;
+
+                for (int d = 0; d < 6; d++) {
+                    int nx = cx + DX[d];
+                    int ny = cy + DY[d];
+                    int nz = cz + DZ[d];
+                    if (nx < 0 || nx >= grid.sx || ny < 0 || ny >= grid.sy || nz < 0 || nz >= grid.sz) {
+                        continue;
+                    }
+                    int nIdx = (ny * grid.sx + nx) * grid.sz + nz;
+                    byte fl = grid.flags[nIdx];
+                    if ((fl & (CraterGrid.FLAG_DESTROYED | candBit)) == 0) {
+                        grid.flags[nIdx] = (byte) (fl | candBit);
+                        if (candCount == candidates.length) {
+                            candidates = Arrays.copyOf(candidates, candidates.length << 1);
+                        }
+                        candidates[candCount++] = nIdx;
+                    }
+                }
+            }
+
+            int collapseCount = 0;
+            for (int i = 0; i < candCount; i++) {
+                int idx = candidates[i];
+                int cz = idx % grid.sz;
+                int tmp = idx / grid.sz;
+                int cx = tmp % grid.sx;
+                int cy = tmp / grid.sx;
+                int wx = grid.minX + cx;
+                int wy = grid.minY + cy;
+                int wz = grid.minZ + cz;
+
+                if (wy < world.minY() || wy > world.maxY() || !world.isLoaded(wx, wy, wz)) {
+                    continue;
+                }
+                VoxelMaterial mat = world.get(wx, wy, wz);
+                if (mat.isAir() || mat.isFluid() || mat.isIndestructible() || mat.blastResistance() >= 25.0f) {
+                    continue; // Never collapse water, reinforced concrete, obsidian, or bedrock!
+                }
+                if (("ice".equals(mat.id()) && WaterEvaporationPlanner.isWaterLevelIce(world, wx, wy, wz))
+                        || isUnderWater(world, wx, wy, wz)
+                        || isRetainingWaterBody(world, wx, wy, wz)) {
+                    continue; // Never collapse lake ice, lakebeds, or river/ocean retaining banks!
+                }
+                double dx = (wx + 0.5) - ox;
+                double dy = (wy + 0.5) - oy;
+                double dz = (wz + 0.5) - oz;
+                if (dx * dx + dy * dy + dz * dz > maxRSq) {
+                    continue;
+                }
+
+                int openNeighbors = 0;
+                int destroyedNeighbors = 0;
+                for (int d = 0; d < 6; d++) {
+                    int nwx = wx + DX[d];
+                    int nwy = wy + DY[d];
+                    int nwz = wz + DZ[d];
+                    if (grid.isDestroyed(nwx, nwy, nwz)) {
+                        destroyedNeighbors++;
+                        openNeighbors++;
+                    } else if (world.get(nwx, nwy, nwz).isAir()) {
+                        openNeighbors++;
+                    }
+                }
+
+                // Collapse protruding stone teeth (>= 4 open sides, >= 3 destroyed) OR unsupported overhanging caps
+                // (both directly above and directly below are open/excavated)
+                boolean isSpike = openNeighbors >= 4 && destroyedNeighbors >= 3;
+                boolean isOverhang = grid.isDestroyed(wx, wy - 1, wz)
+                        && (grid.isDestroyed(wx, wy + 1, wz)
+                        || world.get(wx, wy + 1, wz).isAir())
+                        && destroyedNeighbors >= 2;
+
+                if (isSpike || isOverhang) {
+                    if (collapseCount == toCollapse.length) {
+                        toCollapse = Arrays.copyOf(toCollapse, toCollapse.length << 1);
+                    }
+                    toCollapse[collapseCount++] = idx;
+                }
+            }
+
+            if (collapseCount == 0) {
+                break;
+            }
+            for (int i = 0; i < collapseCount; i++) {
+                int idx = toCollapse[i];
+                int cz = idx % grid.sz;
+                int tmp = idx / grid.sz;
+                int cx = tmp % grid.sx;
+                int cy = tmp / grid.sx;
+                double dx = (grid.minX + cx + 0.5) - ox;
+                double dy = (grid.minY + cy + 0.5) - oy;
+                double dz = (grid.minZ + cz + 0.5) - oz;
+                grid.recordDestroyedFlat(idx, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+            }
+        }
+    }
+
+    private static void consolidateCraterBowlFallback(
+            VoxelWorldView world, Vec3 origin, double maxRadius, CraterGrid grid) {
+        Map<BlockCoord, Float> destroyed = grid.overflowDestroyed;
+        if (destroyed == null) {
+            return;
+        }
         for (int pass = 0; pass < 2; pass++) {
             Set<BlockCoord> candidates = new HashSet<>();
             for (BlockCoord c : destroyed.keySet()) {
@@ -384,12 +518,12 @@ public final class CraterRaytracer {
                 }
                 VoxelMaterial mat = world.get(c.x(), c.y(), c.z());
                 if (mat.isAir() || mat.isFluid() || mat.isIndestructible() || mat.blastResistance() >= 25.0f) {
-                    continue; // Never collapse water, reinforced concrete, obsidian, or bedrock!
+                    continue;
                 }
                 if (("ice".equals(mat.id()) && WaterEvaporationPlanner.isWaterLevelIce(world, c.x(), c.y(), c.z()))
                         || isUnderWater(world, c.x(), c.y(), c.z())
                         || isRetainingWaterBody(world, c.x(), c.y(), c.z())) {
-                    continue; // Never collapse lake ice, lakebeds, or river/ocean retaining banks!
+                    continue;
                 }
                 if (c.distanceTo(origin) > maxRadius * 1.05) {
                     continue;
@@ -407,8 +541,6 @@ public final class CraterRaytracer {
                     }
                 }
 
-                // Collapse protruding stone teeth (>= 4 open sides, >= 3 destroyed) OR unsupported overhanging caps
-                // (both directly above and directly below are open/excavated)
                 boolean isSpike = openNeighbors >= 4 && destroyedNeighbors >= 3;
                 boolean isOverhang = destroyed.containsKey(c.offset(0, -1, 0))
                         && (destroyed.containsKey(c.offset(0, 1, 0))
@@ -436,7 +568,7 @@ public final class CraterRaytracer {
      * while strictly respecting optical shadows behind stone/concrete walls.
      */
     private static List<ThermalIgnition> tracePromptThermalIgnitions(
-            VoxelWorldView world, BlastSpec spec, BlastRadii radii, Set<BlockCoord> destroyedSet) {
+            VoxelWorldView world, BlastSpec spec, BlastRadii radii, CraterGrid destroyedGrid) {
 
         double maxThermalR = Math.min(spec.maxEffectRadiusBlocks() * 0.72, radii.thermalIgnitionRadius());
         if (maxThermalR < 1.5 || spec.profile().thermalFraction() <= 0.0) {
@@ -499,8 +631,7 @@ public final class CraterRaytracer {
                                 if ("wood_log".equals(mat.id()) || "leaves".equals(mat.id())) {
                                     continue;
                                 }
-                                BlockCoord surf = new BlockCoord(x, y, z);
-                                if (destroyedSet.contains(surf)) {
+                                if (destroyedGrid.isDestroyed(x, y, z)) {
                                     continue;
                                 }
 
@@ -527,7 +658,7 @@ public final class CraterRaytracer {
                                     continue; // Strict optical blast shadow — shielded backs stay unburned!
                                 }
 
-                                ignited.put(airPos, new ThermalIgnition(airPos, surf, fluence));
+                                ignited.put(airPos, new ThermalIgnition(airPos, new BlockCoord(x, y, z), fluence));
                                 if (ignited.size() >= maxIgnitions) {
                                     break outer;
                                 }
@@ -549,41 +680,89 @@ public final class CraterRaytracer {
         // Prefer cardinal air neighbors aligned with the vector toward the blast fireball, plus roof top (+Y)
         int stepX = toX >= 0 ? 1 : -1;
         int stepZ = toZ >= 0 ? 1 : -1;
-        BlockCoord[] candidates = (Math.abs(toX) >= Math.abs(toZ))
-                ? new BlockCoord[]{
-                        new BlockCoord(x + stepX, y, z),
-                        new BlockCoord(x, y + 1, z),
-                        new BlockCoord(x, y, z + stepZ)
-                }
-                : new BlockCoord[]{
-                        new BlockCoord(x, y, z + stepZ),
-                        new BlockCoord(x, y + 1, z),
-                        new BlockCoord(x + stepX, y, z)
-                };
+        boolean xPrimary = Math.abs(toX) >= Math.abs(toZ);
 
-        for (BlockCoord c : candidates) {
-            if (c.y() < world.minY() || c.y() > world.maxY() || !world.isLoaded(c.x(), c.y(), c.z())) {
-                continue;
-            }
-            if (world.get(c.x(), c.y(), c.z()).isAir()) {
-                // Ensure the chosen face actually faces toward the fireball (dot > -0.05)
-                double dot = (c.x() - x) * toX + (c.y() - y) * toY + (c.z() - z) * toZ;
-                if (dot >= -0.05 || (c.y() == y + 1 && toY > -2.0)) {
-                    return c;
-                }
-            }
+        int c0x = xPrimary ? x + stepX : x;
+        int c0y = y;
+        int c0z = xPrimary ? z : z + stepZ;
+        if (isEligibleBlastFacingAir(world, x, y, z, c0x, c0y, c0z, toX, toY, toZ)) {
+            return new BlockCoord(c0x, c0y, c0z);
+        }
+        if (isEligibleBlastFacingAir(world, x, y, z, x, y + 1, z, toX, toY, toZ)) {
+            return new BlockCoord(x, y + 1, z);
+        }
+        int c2x = xPrimary ? x : x + stepX;
+        int c2y = y;
+        int c2z = xPrimary ? z + stepZ : z;
+        if (isEligibleBlastFacingAir(world, x, y, z, c2x, c2y, c2z, toX, toY, toZ)) {
+            return new BlockCoord(c2x, c2y, c2z);
         }
         return null;
     }
 
+    private static boolean isEligibleBlastFacingAir(
+            VoxelWorldView world, int x, int y, int z,
+            int cx, int cy, int cz,
+            double toX, double toY, double toZ) {
+        if (cy < world.minY() || cy > world.maxY() || !world.isLoaded(cx, cy, cz)) {
+            return false;
+        }
+        if (!world.get(cx, cy, cz).isAir()) {
+            return false;
+        }
+        double dot = (cx - x) * toX + (cy - y) * toY + (cz - z) * toZ;
+        return dot >= -0.05 || (cy == y + 1 && toY > -2.0);
+    }
+
     /** Checks whether any excavated block of a subsurface blast reaches open sky above. */
-    private static boolean checkSurfaceBreach(VoxelWorldView world, Set<BlockCoord> destroyed) {
+    private static boolean checkSurfaceBreach(VoxelWorldView world, CraterGrid grid) {
+        if (grid.useFlat) {
+            int topY = world.minY();
+            for (int i = 0; i < grid.destroyedCount; i++) {
+                int wy = grid.minY + (grid.destroyedIndices[i] / grid.sz) / grid.sx;
+                if (wy > topY) {
+                    topY = wy;
+                }
+            }
+            for (int i = 0; i < grid.destroyedCount; i++) {
+                int idx = grid.destroyedIndices[i];
+                int cz = idx % grid.sz;
+                int tmp = idx / grid.sz;
+                int cx = tmp % grid.sx;
+                int cy = tmp / grid.sx;
+                int wy = grid.minY + cy;
+                if (wy < topY - 2) {
+                    continue;
+                }
+                int wx = grid.minX + cx;
+                int wz = grid.minZ + cz;
+                boolean hasRoof = false;
+                int scanMax = Math.min(world.maxY(), wy + 24);
+                for (int y = wy + 1; y <= scanMax; y++) {
+                    if (!world.isLoaded(wx, y, wz)) {
+                        break;
+                    }
+                    if (!grid.isDestroyed(wx, y, wz) && world.get(wx, y, wz).solid()) {
+                        hasRoof = true;
+                        break;
+                    }
+                }
+                if (!hasRoof) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        if (grid.overflowDestroyed == null || grid.overflowDestroyed.isEmpty()) {
+            return false;
+        }
+        Set<BlockCoord> destroyed = grid.overflowDestroyed.keySet();
         int topY = destroyed.stream().mapToInt(BlockCoord::y).max().orElse(world.minY());
         for (BlockCoord c : destroyed) {
             if (c.y() < topY - 2) {
                 continue;
             }
-            // If there is no solid overburden roof above this top excavated block, it breached the surface!
             boolean hasRoof = false;
             int scanMax = Math.min(world.maxY(), c.y() + 24);
             for (int y = c.y() + 1; y <= scanMax; y++) {
@@ -611,13 +790,6 @@ public final class CraterRaytracer {
         // ~1.8 rays per square block at the crater boundary so large craters (up to 36+ blocks) stay 100% solid!
         int est = (int) Math.round(1.8 * 4.0 * Math.PI * maxRadius * maxRadius);
         return Math.max(180, Math.min(18_000, est));
-    }
-
-    private static Vec3 fibonacciDirection(int index, int total) {
-        double y = 1.0 - ((index + 0.5) / total) * 2.0;
-        double r = Math.sqrt(Math.max(0.0, 1.0 - y * y));
-        double theta = GOLDEN_ANGLE * index;
-        return new Vec3(Math.cos(theta) * r, y, Math.sin(theta) * r);
     }
 
     /**
@@ -651,10 +823,9 @@ public final class CraterRaytracer {
      * craters near shorelines from punching ragged holes that flood with messy flowing waterfalls.
      */
     private static boolean isRetainingWaterBody(VoxelWorldView world, int x, int y, int z) {
-        int[][] horiz = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int[] d : horiz) {
-            int nx = x + d[0];
-            int nz = z + d[1];
+        for (int i = 0; i < 4; i++) {
+            int nx = x + HORIZ_DX[i];
+            int nz = z + HORIZ_DZ[i];
             if (!world.isLoaded(nx, y, nz)) {
                 continue;
             }
@@ -668,9 +839,9 @@ public final class CraterRaytracer {
                 return true;
             }
             int adjacentWater = 0;
-            for (int[] d2 : horiz) {
-                int wx = nx + d2[0];
-                int wz = nz + d2[1];
+            for (int j = 0; j < 4; j++) {
+                int wx = nx + HORIZ_DX[j];
+                int wz = nz + HORIZ_DZ[j];
                 if (world.isLoaded(wx, y, wz)) {
                     String wid = world.get(wx, y, wz).id();
                     if ("water".equals(wid) || ("ice".equals(wid) && WaterEvaporationPlanner.isWaterLevelIce(world, wx, y, wz))) {
@@ -726,5 +897,202 @@ public final class CraterRaytracer {
         h = (h ^ (h >>> 27)) * 0x94d049bb133111ebL;
         h = h ^ (h >>> 31);
         return (h & 0xFFFFL) / 65535.0;
+    }
+
+    /**
+     * Zero-allocation flat 3D primitive grid for crater raytracing &amp; morphological consolidation,
+     * with an automatic HashMap fallback for synthetic extreme-radius blasts (&gt; 6M voxels).
+     */
+    private static final class CraterGrid {
+        private static final long MAX_FLAT_VOXELS = 6_000_000L;
+        static final byte FLAG_DESTROYED = 1;
+        static final byte FLAG_RIM = 2;
+        static final byte FLAG_CAND_PASS0 = 4;
+
+        final boolean useFlat;
+        final int minX, minY, minZ;
+        final int sx, sy, sz;
+        final float[] minT;
+        final byte[] flags;
+        int[] destroyedIndices;
+        int destroyedCount;
+        int[] rimIndices;
+        int rimCount;
+        Map<BlockCoord, Float> overflowDestroyed;
+        Set<BlockCoord> overflowRim;
+
+        private CraterGrid(boolean useFlat, int minX, int minY, int minZ, int sx, int sy, int sz) {
+            this.useFlat = useFlat;
+            this.minX = minX;
+            this.minY = minY;
+            this.minZ = minZ;
+            this.sx = sx;
+            this.sy = sy;
+            this.sz = sz;
+            if (useFlat) {
+                int vol = sx * sy * sz;
+                this.minT = new float[vol];
+                this.flags = new byte[vol];
+                this.destroyedIndices = new int[Math.min(4096, Math.max(64, vol / 8))];
+                this.rimIndices = new int[Math.min(1024, Math.max(32, vol / 32))];
+            } else {
+                this.minT = null;
+                this.flags = null;
+                this.destroyedIndices = null;
+                this.rimIndices = null;
+            }
+        }
+
+        static CraterGrid empty() {
+            return new CraterGrid(false, 0, 0, 0, 0, 0, 0);
+        }
+
+        static CraterGrid create(
+                VoxelWorldView world,
+                Vec3 center,
+                double maxCarveRadius,
+                double maxBowlDepth,
+                boolean isSubsurface) {
+            int cx = (int) Math.floor(center.x());
+            int cy = (int) Math.floor(center.y());
+            int cz = (int) Math.floor(center.z());
+            int padXZ = (int) Math.ceil(maxCarveRadius * 1.35) + 4;
+            int padDown = (int) Math.ceil((isSubsurface ? maxCarveRadius : maxBowlDepth) * 1.55) + 4;
+            int padUp = (int) Math.ceil(maxCarveRadius * 1.35) + 6;
+            int minX = cx - padXZ;
+            int maxX = cx + padXZ;
+            int minY = Math.max(world.minY(), cy - padDown);
+            int maxY = Math.min(world.maxY(), cy + padUp);
+            int minZ = cz - padXZ;
+            int maxZ = cz + padXZ;
+            int sx = maxX - minX + 1;
+            int sy = Math.max(1, maxY - minY + 1);
+            int sz = maxZ - minZ + 1;
+            long vol = (long) sx * sy * sz;
+            if (vol > 0 && vol <= MAX_FLAT_VOXELS) {
+                return new CraterGrid(true, minX, minY, minZ, sx, sy, sz);
+            }
+            CraterGrid fallback = new CraterGrid(false, minX, minY, minZ, sx, sy, sz);
+            fallback.overflowDestroyed = new HashMap<>();
+            fallback.overflowRim = new HashSet<>();
+            return fallback;
+        }
+
+        int destroyedCount() {
+            return destroyedCount + (overflowDestroyed != null ? overflowDestroyed.size() : 0);
+        }
+
+        void recordDestroyed(int x, int y, int z, float dist) {
+            if (useFlat) {
+                int rx = x - minX;
+                int ry = y - minY;
+                int rz = z - minZ;
+                if (rx >= 0 && rx < sx && ry >= 0 && ry < sy && rz >= 0 && rz < sz) {
+                    recordDestroyedFlat((ry * sx + rx) * sz + rz, dist);
+                    return;
+                }
+            }
+            if (overflowDestroyed == null) {
+                overflowDestroyed = new HashMap<>();
+            }
+            overflowDestroyed.merge(new BlockCoord(x, y, z), dist, Math::min);
+        }
+
+        void recordDestroyedFlat(int idx, float dist) {
+            byte fl = flags[idx];
+            if ((fl & FLAG_DESTROYED) == 0) {
+                flags[idx] = (byte) (fl | FLAG_DESTROYED);
+                minT[idx] = dist;
+                if (destroyedCount == destroyedIndices.length) {
+                    destroyedIndices = Arrays.copyOf(destroyedIndices, destroyedIndices.length << 1);
+                }
+                destroyedIndices[destroyedCount++] = idx;
+            } else if (dist < minT[idx]) {
+                minT[idx] = dist;
+            }
+        }
+
+        void recordRim(int x, int y, int z) {
+            if (useFlat) {
+                int rx = x - minX;
+                int ry = y - minY;
+                int rz = z - minZ;
+                if (rx >= 0 && rx < sx && ry >= 0 && ry < sy && rz >= 0 && rz < sz) {
+                    int idx = (ry * sx + rx) * sz + rz;
+                    byte fl = flags[idx];
+                    if ((fl & FLAG_RIM) == 0) {
+                        flags[idx] = (byte) (fl | FLAG_RIM);
+                        if (rimCount == rimIndices.length) {
+                            rimIndices = Arrays.copyOf(rimIndices, rimIndices.length << 1);
+                        }
+                        rimIndices[rimCount++] = idx;
+                    }
+                    return;
+                }
+            }
+            if (overflowRim == null) {
+                overflowRim = new HashSet<>();
+            }
+            overflowRim.add(new BlockCoord(x, y, z));
+        }
+
+        boolean isDestroyed(int x, int y, int z) {
+            if (useFlat) {
+                int rx = x - minX;
+                int ry = y - minY;
+                int rz = z - minZ;
+                if (rx >= 0 && rx < sx && ry >= 0 && ry < sy && rz >= 0 && rz < sz) {
+                    return (flags[(ry * sx + rx) * sz + rz] & FLAG_DESTROYED) != 0;
+                }
+            }
+            return overflowDestroyed != null && overflowDestroyed.containsKey(new BlockCoord(x, y, z));
+        }
+
+        List<DestroyedBlock> toSortedDestroyedList() {
+            int total = destroyedCount();
+            if (total == 0) {
+                return List.of();
+            }
+            List<DestroyedBlock> list = new ArrayList<>(total);
+            if (useFlat) {
+                for (int i = 0; i < destroyedCount; i++) {
+                    int idx = destroyedIndices[i];
+                    int cz = idx % sz;
+                    int tmp = idx / sz;
+                    int cx = tmp % sx;
+                    int cy = tmp / sx;
+                    list.add(new DestroyedBlock(new BlockCoord(minX + cx, minY + cy, minZ + cz), 0, minT[idx]));
+                }
+            }
+            if (overflowDestroyed != null) {
+                for (Map.Entry<BlockCoord, Float> entry : overflowDestroyed.entrySet()) {
+                    list.add(new DestroyedBlock(entry.getKey(), 0, entry.getValue()));
+                }
+            }
+            list.sort(Comparator.comparingDouble(DestroyedBlock::distance));
+            return list;
+        }
+
+        Set<BlockCoord> toScorchedRimSet() {
+            int total = rimCount + (overflowRim != null ? overflowRim.size() : 0);
+            if (total == 0) {
+                return Set.of();
+            }
+            Set<BlockCoord> set = new HashSet<>(Math.max(16, (int) (total / 0.75f) + 1));
+            if (useFlat) {
+                for (int i = 0; i < rimCount; i++) {
+                    int idx = rimIndices[i];
+                    int cz = idx % sz;
+                    int tmp = idx / sz;
+                    int cx = tmp % sx;
+                    int cy = tmp / sx;
+                    set.add(new BlockCoord(minX + cx, minY + cy, minZ + cz));
+                }
+            }
+            if (overflowRim != null) {
+                set.addAll(overflowRim);
+            }
+            return set;
+        }
     }
 }

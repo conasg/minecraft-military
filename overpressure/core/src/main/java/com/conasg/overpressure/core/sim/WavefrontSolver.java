@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.PriorityQueue;
 import java.util.Set;
 
 /**
@@ -111,18 +110,18 @@ public final class WavefrontSolver {
         byte[] incomingDir = new byte[totalCells];
         Arrays.fill(incomingDir, (byte) -1);
 
-        PriorityQueue<Node> pq = new PriorityQueue<>(Comparator.comparingDouble(n -> n.cost));
-        pq.add(new Node(startIdx, 0.0f));
+        IntFloatMinHeap pq = new IntFloatMinHeap(Math.min(Math.max(256, totalCells / 8), 65_536));
+        pq.push(startIdx, 0.0f);
 
         float maxEffectiveCost = (float) (maxR * 1.45);
 
         while (!pq.isEmpty()) {
-            Node cur = pq.poll();
-            int idx = cur.idx;
-            if (cur.cost > effPath[idx] + 1e-4f) {
+            int idx = pq.popIdx();
+            float curCost = pq.lastPoppedCost();
+            if (curCost > effPath[idx] + 1e-4f) {
                 continue;
             }
-            if (cur.cost > maxEffectiveCost) {
+            if (curCost > maxEffectiveCost) {
                 break;
             }
 
@@ -163,13 +162,13 @@ public final class WavefrontSolver {
                 }
 
                 float stepCost = cellSize / Math.max(0.20f, stepPerm) * (prevDir >= 0 && prevDir != d ? 1.06f : 1.0f);
-                float nextCost = cur.cost + stepCost;
+                float nextCost = curCost + stepCost;
 
                 if (nextCost < effPath[nIdx]) {
                     effPath[nIdx] = nextCost;
                     trans[nIdx] = nextTrans;
                     incomingDir[nIdx] = (byte) d;
-                    pq.add(new Node(nIdx, nextCost));
+                    pq.push(nIdx, nextCost);
                 }
             }
         }
@@ -334,6 +333,8 @@ public final class WavefrontSolver {
         double innerGrassR = Math.max(4.0, Math.max(radii.craterRadiusSoil() * 1.15, radii.fireballRadius() * 1.35));
         double outerGrassR = Math.min(maxR * 0.62, Math.max(innerGrassR * 2.8, radii.fragileGlassRadius() * 0.52));
 
+        boolean hasExclusions = excludedBlocks != null && !excludedBlocks.isEmpty();
+
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
                 for (int sy = minSecY; sy <= maxSecY; sy++) {
@@ -361,9 +362,12 @@ public final class WavefrontSolver {
                                 if (!mat.isFragile()) {
                                     continue;
                                 }
-                                BlockCoord coord = new BlockCoord(x, y, z);
-                                if (excludedBlocks != null && excludedBlocks.contains(coord)) {
-                                    continue;
+                                BlockCoord coord = null;
+                                if (hasExclusions) {
+                                    coord = new BlockCoord(x, y, z);
+                                    if (excludedBlocks.contains(coord)) {
+                                        continue;
+                                    }
                                 }
                                 double pressure = sampleSurfaceOverpressureKPa(world, x, y, z);
                                 double threshold = mat.fragileThresholdKPa();
@@ -399,7 +403,7 @@ public final class WavefrontSolver {
                                         continue;
                                     }
                                     int delay = BlastPhysics.shockwaveArrivalTicks(spec, dist);
-                                    hits.add(new FragileHit(coord, delay, (float) pressure));
+                                    hits.add(new FragileHit(coord != null ? coord : new BlockCoord(x, y, z), delay, (float) pressure));
                                     continue;
                                 }
 
@@ -416,7 +420,7 @@ public final class WavefrontSolver {
                                 }
                                 if (pressure >= threshold) {
                                     int delay = BlastPhysics.shockwaveArrivalTicks(spec, dist);
-                                    hits.add(new FragileHit(coord, delay, (float) pressure));
+                                    hits.add(new FragileHit(coord != null ? coord : new BlockCoord(x, y, z), delay, (float) pressure));
                                 }
                             }
                         }
@@ -457,11 +461,10 @@ public final class WavefrontSolver {
         if (!Float.isFinite(path)) {
             return 0.0;
         }
-        double directDist = Math.sqrt(
-                Math.pow((bx + 0.5) - spec.origin().x(), 2.0)
-                + Math.pow((by + 0.5) - spec.origin().y(), 2.0)
-                + Math.pow((bz + 0.5) - spec.origin().z(), 2.0)
-        );
+        double dx = (bx + 0.5) - spec.origin().x();
+        double dy = (by + 0.5) - spec.origin().y();
+        double dz = (bz + 0.5) - spec.origin().z();
+        double directDist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double effectiveDist = Math.max(directDist, Math.max(0.5, path - cellSize * 0.5));
         double baseP = BlastPhysics.peakOverpressureKPa(spec, effectiveDist);
         return baseP * transmission[idx];
@@ -489,5 +492,73 @@ public final class WavefrontSolver {
         return Math.floorDiv(a, b);
     }
 
-    private record Node(int idx, float cost) {}
+    /** Zero-allocation primitive binary min-heap keyed by float cost. */
+    private static final class IntFloatMinHeap {
+        private int[] idxs;
+        private float[] costs;
+        private int size;
+        private float lastPoppedCost;
+
+        IntFloatMinHeap(int initialCapacity) {
+            int cap = Math.max(16, initialCapacity);
+            this.idxs = new int[cap];
+            this.costs = new float[cap];
+        }
+
+        boolean isEmpty() {
+            return size == 0;
+        }
+
+        float lastPoppedCost() {
+            return lastPoppedCost;
+        }
+
+        void push(int idx, float cost) {
+            if (size == idxs.length) {
+                int newCap = idxs.length << 1;
+                idxs = Arrays.copyOf(idxs, newCap);
+                costs = Arrays.copyOf(costs, newCap);
+            }
+            int pos = size++;
+            while (pos > 0) {
+                int parent = (pos - 1) >>> 1;
+                if (costs[parent] <= cost) {
+                    break;
+                }
+                idxs[pos] = idxs[parent];
+                costs[pos] = costs[parent];
+                pos = parent;
+            }
+            idxs[pos] = idx;
+            costs[pos] = cost;
+        }
+
+        int popIdx() {
+            int rootIdx = idxs[0];
+            lastPoppedCost = costs[0];
+            int last = --size;
+            if (last > 0) {
+                int moveIdx = idxs[last];
+                float moveCost = costs[last];
+                int pos = 0;
+                int half = last >>> 1;
+                while (pos < half) {
+                    int child = (pos << 1) + 1;
+                    int right = child + 1;
+                    if (right < last && costs[right] < costs[child]) {
+                        child = right;
+                    }
+                    if (moveCost <= costs[child]) {
+                        break;
+                    }
+                    idxs[pos] = idxs[child];
+                    costs[pos] = costs[child];
+                    pos = child;
+                }
+                idxs[pos] = moveIdx;
+                costs[pos] = moveCost;
+            }
+            return rootIdx;
+        }
+    }
 }
