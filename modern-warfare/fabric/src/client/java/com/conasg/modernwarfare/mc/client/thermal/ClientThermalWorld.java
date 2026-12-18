@@ -261,26 +261,69 @@ public final class ClientThermalWorld {
         List<ClientBlastManager.ActiveBlastThermal> blasts = ClientBlastManager.activeThermalSources(partialTick);
         for (ClientBlastManager.ActiveBlastThermal b : blasts) {
             double rx = b.x() - camPos.x;
-            double ry = b.y() - camPos.y;
+            double baseRy = b.baseY() - camPos.y;
             double rz = b.z() - camPos.z;
-            double distSq = rx * rx + ry * ry + rz * rz;
-            if (distSq > 420.0 * 420.0) {
+            double distSq = rx * rx + baseRy * baseRy + rz * rz;
+            if (distSq > 480.0 * 480.0) {
                 continue;
             }
-            float tempC = ThermalSignatureModel.blastTemperatureC(
+            float fbTempC = ThermalSignatureModel.blastTemperatureC(
                     b.energyMJ(), b.ageSec(), b.durationSec(), b.nuclear());
-            if (tempC < 60.0f) {
+            double ageNorm = Mth.clamp(b.ageSec() / Math.max(1.0, b.durationSec()), 0.0, 1.0);
+            double fadeOut = Mth.clamp((1.0 - ageNorm) * 5.0, 0.0, 1.0);
+            if (fadeOut <= 0.01) {
                 continue;
             }
-            float r = (float) Math.max(2.0, b.fireballRadius());
-            hottest = Math.max(hottest, tempC);
-            EMITTERS.add(new ThermalEmitter(
-                    (float) rx, (float) ry, (float) rz, tempC,
-                    r, r * (b.nuclear() ? 1.15f : 0.95f), r,
-                    ThermalSignatureModel.SHAPE_SPHERE + 0.95f,
-                    0f, 0f, 0f, r,
-                    5000.0f + tempC
-            ));
+
+            // 1. Blazing incandescent fireball core during active flash/afterburn
+            if (b.fireballLuminosity() > 0.02 && b.fireballRadius() > 0.5 && fbTempC > 60.0f) {
+                float fbR = (float) b.fireballRadius();
+                float fbGlow = (float) Mth.clamp(0.45 + 0.50 * b.fireballLuminosity(), 0.2, 0.95);
+                hottest = Math.max(hottest, fbTempC);
+                EMITTERS.add(new ThermalEmitter(
+                        (float) rx, (float) (baseRy + b.fireballCenterY()), (float) rz, fbTempC,
+                        fbR, fbR, fbR,
+                        ThermalSignatureModel.SHAPE_SPHERE + fbGlow,
+                        fbR, fbR, 0.0f, fbR,
+                        5200.0f + fbTempC
+                ));
+            }
+
+            // 2. Buoyant hot mushroom cap (superheated combustion gases cooling as they rise & entrain air)
+            double capPeakC = b.nuclear() ? 1400.0 : 520.0;
+            double capCool = Math.pow(1.0 - ageNorm, b.nuclear() ? 1.15 : 1.45);
+            float capTempC = (float) ((48.0 + (capPeakC - 48.0) * capCool) * fadeOut);
+            if (capTempC > 28.0f) {
+                float capHR = (float) b.capHorizRadius();
+                float capVR = (float) b.capVertRadius();
+                float capMaxR = Math.max(capHR, capVR);
+                float capGlow = (float) Mth.clamp(0.15 + 0.65 * capCool, 0.08, 0.80);
+                hottest = Math.max(hottest, capTempC);
+                EMITTERS.add(new ThermalEmitter(
+                        (float) rx, (float) (baseRy + b.capCenterY()), (float) rz, capTempC,
+                        capHR, capVR, capHR,
+                        ThermalSignatureModel.SHAPE_SPHERE + capGlow,
+                        capHR, capVR, 0.0f, capMaxR,
+                        5000.0f + capTempC
+                ));
+
+                // 3. Rising hot thermal stem column feeding the mushroom cap from ground zero
+                if (b.capCenterY() > 2.2) {
+                    float stemTempC = capTempC * (b.mushroom() ? 0.68f : 0.58f);
+                    if (stemTempC > 26.0f) {
+                        float stemLen = (float) Math.max(2.0, b.capCenterY());
+                        float stemR = (float) Math.max(1.2, capHR * 0.30);
+                        float stemGlow = capGlow * 0.55f;
+                        EMITTERS.add(new ThermalEmitter(
+                                (float) rx, (float) (baseRy + 0.5), (float) rz, stemTempC,
+                                0.0f, 1.0f, 0.0f,
+                                ThermalSignatureModel.SHAPE_EXHAUST_PLUME + stemGlow,
+                                stemR, stemLen, 1.0f, stemLen,
+                                4900.0f + stemTempC
+                        ));
+                    }
+                }
+            }
         }
         return hottest;
     }

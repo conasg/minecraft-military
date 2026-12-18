@@ -47,19 +47,25 @@ public final class ClientBlastManager {
         return ACTIVE;
     }
 
-    /** Read-only thermal snapshot of an active detonation fireball/plume for downstream FLIR sensors. */
+    /** Read-only thermal snapshot of an active detonation fireball &amp; rising cloud for downstream FLIR sensors. */
     public record ActiveBlastThermal(
             double x,
-            double y,
+            double baseY,
             double z,
+            double fireballCenterY,
             double fireballRadius,
+            double fireballLuminosity,
+            double capCenterY,
+            double capHorizRadius,
+            double capVertRadius,
             double energyMJ,
             double ageSec,
             double durationSec,
-            boolean nuclear) {
+            boolean nuclear,
+            boolean mushroom) {
     }
 
-    /** Returns live interpolated fireball heat sources for all visible non-contained active blasts. */
+    /** Returns live interpolated fireball &amp; mushroom cloud heat sources for active thermal blasts. */
     public static List<ActiveBlastThermal> activeThermalSources(float partialTick) {
         if (ACTIVE.isEmpty()) {
             return List.of();
@@ -69,19 +75,35 @@ public final class ClientBlastManager {
             if (b.containedUnderground || b.highAltEmp) {
                 continue;
             }
+            int style = b.volumetricStyle();
+            if (style < 0 || style == 3 || style == 4) {
+                // Skip cold toxic mist, tactical smoke, and high-altitude EMP
+                continue;
+            }
+            if (b.spec.profile().flashLuminosity() <= 0.01 && b.spec.fuelMassKg() <= 0.0) {
+                // Pure cold kinetic dust impact has no thermal fireball/cloud
+                continue;
+            }
             double ageSec = (b.ageTicks + partialTick) / 20.0;
             double durSec = Math.max(1.0, b.maxAgeTicks / 20.0);
             var st = b.visualModel.sample(ageSec);
-            double radius = Math.max(2.0, st.capMajorRadius() + st.capMinorRadius() * 0.85);
+            double capHorizR = Math.max(2.0, st.capMajorRadius() + st.capMinorRadius() * 0.95);
+            double capVertR = Math.max(1.5, st.capMinorRadius() * Math.max(0.55, st.capFlatten()));
             out.add(new ActiveBlastThermal(
                     b.spec.origin().x(),
-                    b.spec.origin().y() + Math.max(0.0, st.capCenterY()),
+                    b.volumetricOriginY(),
                     b.spec.origin().z(),
-                    radius,
+                    Math.max(0.0, st.fireballCenterY()),
+                    Math.max(0.0, st.fireballRadius()),
+                    st.fireballLuminosity(),
+                    Math.max(0.0, st.capCenterY()),
+                    capHorizR,
+                    capVertR,
                     b.spec.energyMJ(),
                     ageSec,
                     durSec,
-                    b.isNuclear
+                    b.isNuclear,
+                    b.isMushroomScale || b.isNuclear
             ));
         }
         return out;

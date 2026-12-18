@@ -245,16 +245,28 @@ void main() {
         }
     } else {
         vec3 worldPos = CamPosAndPad.xyz + hitRel;
-        // On flat block faces (normalConf > 0.35), step 2 cm strictly PERPENDICULAR into the block
-        // (-surfN * 0.02) so grazing block borders NEVER cross into an adjacent hot block!
-        vec3 samplePos = normalConf > 0.35 ? (worldPos - surfN * 0.02) : (worldPos + rd * 0.02);
+        // On flat solid faces (normalConf > 0.35), step 2 cm strictly PERPENDICULAR into the block
+        // so grazing block borders never cross into an adjacent hot block. On thin alpha-cutout
+        // geometry (grass/fire/leaves with normalConf <= 0.35), sample the exact hit cell first so
+        // grass blades in front of fire stay in their own grass voxel instead of stepping behind!
+        vec3 samplePos = normalConf > 0.35 ? (worldPos - surfN * 0.02) : worldPos;
         vec4 vox;
         bool inGrid = sampleVoxelThermal(samplePos, vox);
-        // If a thin/cutout surface (leaf/grass/torch/pane) landed in air (B == 0), try exact block cell
+
+        // If a swaying leaf/grass surface (e.g. shader wind wave pushing a face 3..13 cm outward
+        // into air) landed in an air voxel (B == 0), recover its owning block cleanly so wind waves
+        // never cause sliding patches of ambient fallback temperature across tree canopies!
         if (inGrid && vox.b < 0.01) {
-            vec4 voxExact;
-            if (sampleVoxelThermal(worldPos, voxExact) && voxExact.b >= 0.01) {
-                vox = voxExact;
+            vec4 voxTry;
+            if (normalConf > 0.35 && sampleVoxelThermal(worldPos, voxTry) && voxTry.b >= 0.01) {
+                vox = voxTry;
+                samplePos = worldPos;
+            } else if (normalConf > 0.35 && sampleVoxelThermal(worldPos - surfN * 0.16, voxTry) && voxTry.b >= 0.01) {
+                vox = voxTry;
+                samplePos = worldPos - surfN * 0.16;
+            } else if (sampleVoxelThermal(worldPos + rd * 0.16, voxTry) && voxTry.b >= 0.01) {
+                vox = voxTry;
+                samplePos = worldPos + rd * 0.16;
             }
         }
 
@@ -268,13 +280,13 @@ void main() {
 
         float ndl = mix(0.45, max(0.0, dot(surfN, sunDir)), normalConf);
         float farTempC = ambientC + solarHeatBoostC * (0.22 + 0.72 * ndl) * 0.85;
-        // Detect blazing far-field fire/lava/explosion pixels beyond the 32m voxel atlas
-        float warmEmit = max(0.0, sceneRgb.r - max(sceneRgb.g * 0.55, sceneRgb.b * 1.45));
-        if (sceneRgb.r > 0.72 && warmEmit > 0.25) {
-            float farFire = clamp((warmEmit - 0.25) * 2.4, 0.0, 1.0);
-            farTempC = max(farTempC, mix(140.0, 720.0, farFire));
-            hotHalo += farFire * 0.35;
-        }
+        // Smooth, threshold-free far-field fire/lava boost beyond the 32m voxel atlas
+        // (avoids hard luminance contour banding on fire-lit grass blades)
+        float warmEmit = max(0.0, sceneRgb.r - max(sceneRgb.g * 0.62, sceneRgb.b * 1.55));
+        float farFire = smoothstep(0.68, 0.96, sceneRgb.r) * smoothstep(0.26, 0.58, warmEmit);
+        farFire *= farFire;
+        farTempC = mix(farTempC, 680.0, farFire);
+        hotHalo += farFire * 0.30;
 
         if (gridWeight > 0.001) {
             float voxTempC = decodeVoxelTemp(vox.r);
@@ -318,35 +330,43 @@ void main() {
         float eTemp = e0.w;
 
         if (shape == 1) {
-            // Spherical volumetric fireball / active explosion / flaming projectile
-            float radius = max(0.5, e2.w);
+            // Spherical fireball or oblate mushroom-cap ellipsoid (e2.x = horizR, e2.y = vertR)
+            float boundR = max(0.5, e2.w);
             float tRay = dot(e0.xyz, rd);
-            if (tRay > -radius && tRay < sceneDist + radius) {
+            if (tRay > -boundR && tRay < sceneDist + boundR) {
                 float tClamped = max(0.0, tRay);
-                float perp = length(rd * tClamped - e0.xyz);
-                if (perp < radius * 2.6) {
-                    float core = 1.0 - smoothstep(0.0, radius, perp);
-                    float outerHalo = exp(-pow(perp / max(0.6, radius * 1.25), 2.0));
-                    tempC = max(tempC, mix(tempC, eTemp, core * 0.96 + outerHalo * 0.45));
-                    hotHalo += outerHalo * glowW * 1.15;
+                vec3 delta = rd * tClamped - e0.xyz;
+                float rx = e2.x > 0.1 ? e2.x : boundR;
+                float ry = e2.y > 0.1 ? e2.y : boundR;
+                float normDist = length(vec3(delta.x / rx, delta.y / ry, delta.z / rx));
+                if (normDist < 2.2) {
+                    float core = 1.0 - smoothstep(0.0, 1.0, normDist);
+                    float outerHalo = exp(-pow(normDist / 1.18, 2.0));
+                    tempC = max(tempC, mix(tempC, eTemp, core * 0.94 + outerHalo * 0.42));
+                    hotHalo += outerHalo * glowW * 1.05;
                 }
             }
         } else if (shape == 2) {
-            // Rocket / jet / piston exhaust plume cone trailing behind missile along e1.xyz
-            float nozzleR = max(0.2, e2.x);
+            // Rocket exhaust plume cone (e2.z < 0.5) OR rising mushroom stem thermal column (e2.z >= 0.5)
+            float baseR = max(0.2, e2.x);
             float plumeLen = max(1.0, e2.y);
+            bool isStemColumn = e2.z > 0.5;
             vec3 res = raySegmentClosest(rd, e0.xyz, normalize(e1.xyz), plumeLen);
             float perp = res.x;
             float along = res.y;
             float rayT = res.z;
-            if (rayT > 0.1 && rayT < sceneDist + nozzleR * 1.5) {
-                float localR = mix(nozzleR, nozzleR * 2.4, along);
-                if (perp < localR * 2.5) {
+            if (rayT > 0.1 && rayT < sceneDist + baseR * 1.5) {
+                float localR = isStemColumn
+                        ? mix(baseR * 1.15, baseR * 1.55, along)
+                        : mix(baseR, baseR * 2.4, along);
+                if (perp < localR * 2.4) {
                     float radial = exp(-pow(perp / max(0.15, localR), 2.0));
-                    float axial = pow(max(0.0, 1.0 - along), 1.35);
+                    float axial = isStemColumn
+                            ? (smoothstep(0.0, 0.10, along) * smoothstep(1.08, 0.80, along))
+                            : pow(max(0.0, 1.0 - along), 1.35);
                     float plumeTemp = mix(ambientC, eTemp, radial * axial);
                     tempC = max(tempC, plumeTemp);
-                    hotHalo += radial * axial * glowW * 0.90;
+                    hotHalo += radial * axial * glowW * 0.85;
                 }
             }
         }
