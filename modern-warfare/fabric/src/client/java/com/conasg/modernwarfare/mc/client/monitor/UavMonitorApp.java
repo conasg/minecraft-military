@@ -116,7 +116,7 @@ public final class UavMonitorApp {
                 c.fillRect(px, py, pw, rowH - 1, sel ? 0x3833DDFF : 0x2033FF66);
             }
             int dist = (int) Math.round(Math.hypot(d.x() - origin.getX(), d.z() - origin.getZ()));
-            int bat = (int) Math.round(d.battery() * 100);
+            int bat = Math.round(d.battery() * 100);
             String label = shortType(d.droneType()) + " #" + (d.entityId() % 100) + " " + dist + "M " + bat + "%";
             c.drawText(px + 3, py + 2, CrtPixelFont.truncate(label, pw - 44, 1), colorFor(d.droneType()), 1);
             c.drawRightText(px + pw - 2, py + 2, d.inUse() ? "BUSY" : "IDLE", d.inUse() ? AMBER : GREEN, 1);
@@ -147,8 +147,8 @@ public final class UavMonitorApp {
 
         // Battery & Signal bars side-by-side
         int half = (pw - 6) / 2;
-        int batPct = (int) Math.round(selected.battery() * 100);
-        int sigPct = (int) Math.round(selected.signal() * 100);
+        int batPct = Math.round(selected.battery() * 100);
+        int sigPct = Math.round(selected.signal() * 100);
         int batCol = batPct > 40 ? GREEN : (batPct > 15 ? AMBER : RED);
         int sigCol = sigPct > 40 ? CYAN : (sigPct > 15 ? AMBER : RED);
         c.drawText(px, iy, "BAT " + batPct + "%", batCol, 1);

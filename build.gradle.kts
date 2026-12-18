@@ -9,3 +9,15 @@
 plugins {
     id("net.fabricmc.fabric-loom") version "1.19.7" apply false
 }
+
+subprojects {
+    tasks.withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+        options.compilerArgs.addAll(
+            listOf(
+                "-Xlint:all,-processing,-serial,-classfile,-deprecation,-this-escape",
+                "-Werror",
+            )
+        )
+    }
+}

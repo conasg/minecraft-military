@@ -710,7 +710,7 @@ public final class RadiationManager {
     }
 
     private static void syncDebugOutlines(ServerPlayer player) {
-        ServerLevel level = (ServerLevel) player.level();
+        ServerLevel level = player.level();
         RadiationSavedData data = RadiationSavedData.getIfPresent(level);
         List<Long> near = new ArrayList<>();
         double px = player.getX();

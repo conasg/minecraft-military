@@ -57,13 +57,12 @@ public final class RadarRegistrations {
 
     private static BlockEntityType<RadarBlockEntity> registerBe(String name, Block block) {
         Identifier id = ModernWarfare.id(name);
-        @SuppressWarnings("unchecked")
-        BlockEntityType<RadarBlockEntity>[] holder = new BlockEntityType[1];
+        var holder = new java.util.concurrent.atomic.AtomicReference<BlockEntityType<RadarBlockEntity>>();
         BlockEntityType<RadarBlockEntity> type = Registry.register(
                 BuiltInRegistries.BLOCK_ENTITY_TYPE, id,
                 FabricBlockEntityTypeBuilder.create(
-                        (pos, state) -> new RadarBlockEntity(holder[0], pos, state), block).build());
-        holder[0] = type;
+                        (pos, state) -> new RadarBlockEntity(holder.get(), pos, state), block).build());
+        holder.set(type);
         return type;
     }
 
