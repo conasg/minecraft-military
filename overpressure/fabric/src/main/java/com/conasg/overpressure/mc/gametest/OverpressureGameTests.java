@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 public final class OverpressureGameTests {
 
     private static final List<EmpPulse> RECORDED_EMPS = new CopyOnWriteArrayList<>();
+    private static volatile BlockPos protectedAnchor = null;
     private static boolean empHookRegistered = false;
 
     private OverpressureGameTests() {}
@@ -40,6 +41,16 @@ public final class OverpressureGameTests {
         if (!empHookRegistered) {
             empHookRegistered = true;
             OverpressureEvents.EMP_PULSE.register(RECORDED_EMPS::add);
+            OverpressureEvents.BLOCK_MODIFICATION.register((level, pos, spec, kind) -> {
+                BlockPos anchor = protectedAnchor;
+                if (anchor == null || spec == null || spec.seed() != 707L) {
+                    return true;
+                }
+                // Protect the +X half of the test pad (claiming all blocks with x >= anchor.x within 12 blocks)
+                return !(pos.getX() >= anchor.getX()
+                        && Math.abs(pos.getX() - anchor.getX()) <= 12
+                        && Math.abs(pos.getZ() - anchor.getZ()) <= 12);
+            });
         }
         reg("he_blast_carves_crater_and_shatters_glass", OverpressureGameTests::heBlastCarvesCraterAndShattersGlass);
         reg("wall_shields_glass_from_wavefront", OverpressureGameTests::wallShieldsGlassFromWavefront);
@@ -47,6 +58,7 @@ public final class OverpressureGameTests {
         reg("nuclear_radiation_exposure_and_clear", OverpressureGameTests::nuclearRadiationExposureAndClear);
         reg("emp_pulse_spares_terrain_and_notifies_listeners", OverpressureGameTests::empPulseSparesTerrainAndNotifiesListeners);
         reg("smoke_plume_occludes_los_without_crater", OverpressureGameTests::smokePlumeOccludesLosWithoutCrater);
+        reg("protected_region_vetoes_blast_block_changes", OverpressureGameTests::protectedRegionVetoesBlastBlockChanges);
     }
 
     private static void reg(String name, Consumer<GameTestHelper> test) {
@@ -352,6 +364,57 @@ public final class OverpressureGameTests {
             if (!level.getBlockState(center.offset(2, 0, 0)).is(Blocks.GLASS)) {
                 throw fail("Non-explosive smoke plume must not break glass");
             }
+        });
+    }
+
+    /**
+     * Verifies that {@link OverpressureEvents#BLOCK_MODIFICATION} cleanly vetoes crater excavation
+     * and fragile shattering inside a claimed/protected region while allowing unprotected terrain
+     * on the opposite side of the blast to be carved and shattered normally.
+     */
+    private static void protectedRegionVetoesBlastBlockChanges(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 6, 2));
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                for (int dy = -2; dy <= 0; dy++) {
+                    level.setBlock(origin.offset(dx, dy, dz),
+                            dy == 0 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
+        BlockPos protectedSoil = origin.offset(1, 0, 0);
+        BlockPos unprotectedSoil = origin.offset(-1, 0, 0);
+        BlockPos protectedGlass = origin.offset(3, 1, 0);
+        BlockPos unprotectedGlass = origin.offset(-3, 1, 0);
+        level.setBlock(protectedGlass, Blocks.GLASS.defaultBlockState(), 3);
+        level.setBlock(unprotectedGlass, Blocks.GLASS.defaultBlockState(), 3);
+
+        protectedAnchor = origin.offset(1, 0, 0);
+        BlastSpec spec = BlastSpec.builder(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() + 0.5)
+                .energyMJ(1_700.0)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .worldScale(0.35)
+                .seed(707L)
+                .build();
+        OverpressureEngine.detonate(level, spec);
+        OverpressureEngine.awaitPendingSolvers(5_000L);
+
+        helper.runAfterDelay(20, () -> {
+            protectedAnchor = null;
+            if (!level.getBlockState(protectedSoil).is(Blocks.DIRT)) {
+                throw fail("Protected soil at " + protectedSoil + " was modified despite BLOCK_MODIFICATION veto");
+            }
+            if (!level.getBlockState(protectedGlass).is(Blocks.GLASS)) {
+                throw fail("Protected glass at " + protectedGlass + " was shattered despite BLOCK_MODIFICATION veto");
+            }
+            if (!level.getBlockState(unprotectedSoil).isAir()) {
+                throw fail("Expected unprotected soil at " + unprotectedSoil + " to be excavated");
+            }
+            if (level.getBlockState(unprotectedGlass).is(Blocks.GLASS)) {
+                throw fail("Expected unprotected glass at " + unprotectedGlass + " to shatter");
+            }
+            helper.succeed();
         });
     }
 

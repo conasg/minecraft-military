@@ -22,6 +22,7 @@ import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
+import com.conasg.overpressure.mc.api.OverpressureEvents.BlastModificationKind;
 import com.conasg.overpressure.mc.burn.AshLayerBlock;
 import com.conasg.overpressure.mc.burn.CharredLogBlock;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
@@ -432,7 +433,8 @@ final class ActiveBlastJob {
         while (waterEvapCursor < waterEvapQueue.size() && System.nanoTime() < deadline) {
             BlockCoord wc = waterEvapQueue.get(waterEvapCursor++);
             BlockPos pos = new BlockPos(wc.x(), wc.y(), wc.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    || !canModify(pos, BlastModificationKind.WATER_EVAPORATE)) {
                 continue;
             }
             BlockState st = level.getBlockState(pos);
@@ -449,7 +451,8 @@ final class ActiveBlastJob {
         while (meltedLakeIceCursor < meltedLakeIceQueue.size() && System.nanoTime() < deadline) {
             BlockCoord ic = meltedLakeIceQueue.get(meltedLakeIceCursor++);
             BlockPos pos = new BlockPos(ic.x(), ic.y(), ic.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    || !canModify(pos, BlastModificationKind.WATER_EVAPORATE)) {
                 continue;
             }
             BlockState st = level.getBlockState(pos);
@@ -480,7 +483,8 @@ final class ActiveBlastJob {
             }
             craterCursor++;
             BlockPos pos = new BlockPos(hit.pos().x(), hit.pos().y(), hit.pos().z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    || !canModify(pos, BlastModificationKind.CRATER_EXCAVATE)) {
                 continue;
             }
             BlockState state = level.getBlockState(pos);
@@ -546,7 +550,8 @@ final class ActiveBlastJob {
             }
             fragileCursor++;
             BlockPos pos = new BlockPos(hit.pos().x(), hit.pos().y(), hit.pos().z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    || !canModify(pos, BlastModificationKind.FRAGILE_SHATTER)) {
                 continue;
             }
             BlockState state = level.getBlockState(pos);
@@ -1093,7 +1098,8 @@ final class ActiveBlastJob {
 
     private void applyFloorAlteration(CraterGeologyPlanner.FloorAlteration alt) {
         BlockPos pos = new BlockPos(alt.pos().x(), alt.pos().y(), alt.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                || !canModify(pos, BlastModificationKind.CRATER_FLOOR_ALTER)) {
             return;
         }
         BlockState cur = level.getBlockState(pos);
@@ -1156,6 +1162,9 @@ final class ActiveBlastJob {
         if (!cur.isAir() && curMat.solid() && !curMat.isFragile()) {
             return;
         }
+        if (!canModify(pos, BlastModificationKind.CRATER_RIM_PLACE)) {
+            return;
+        }
         int h = Math.floorMod(pos.getX() * 37 + pos.getY() * 19 + pos.getZ() * 23, 100);
         BlockState placed = switch (rim.kind()) {
             case SOIL -> h < 60 ? Blocks.COARSE_DIRT.defaultBlockState()
@@ -1198,7 +1207,8 @@ final class ActiveBlastJob {
 
     private void applySurfaceScorch(CraterGeologyPlanner.SurfaceScorch sc) {
         BlockPos pos = new BlockPos(sc.pos().x(), sc.pos().y(), sc.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                || !canModify(pos, BlastModificationKind.SURFACE_SCORCH)) {
             return;
         }
         BlockState cur = level.getBlockState(pos);
@@ -1286,7 +1296,8 @@ final class ActiveBlastJob {
         // Remove leaves, branches, or standing upper trunk cleanly
         for (BlockCoord c : action.blocksToRemove()) {
             BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
                 continue;
             }
             BlockState cur = level.getBlockState(pos);
@@ -1304,7 +1315,8 @@ final class ActiveBlastJob {
                     && level.getBlockState(rootPos.below()).isSolid();
             for (BlockCoord c : action.logsToChar()) {
                 BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-                if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+                if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                        || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
                     continue;
                 }
                 BlockState cur = level.getBlockState(pos);
@@ -1328,7 +1340,8 @@ final class ActiveBlastJob {
         // Strip bark off surviving standing vertical trunks and felled stumps (every vanilla & modded stripped_* log)
         for (BlockCoord c : action.logsToStrip()) {
             BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
                 continue;
             }
             BlockState cur = level.getBlockState(pos);
@@ -1346,7 +1359,8 @@ final class ActiveBlastJob {
             for (int i = 0; i < action.felledLogs().size(); i++) {
                 TreeBlastPlanner.FelledLogPlacement fell = action.felledLogs().get(i);
                 BlockPos target = new BlockPos(fell.targetPos().x(), fell.targetPos().y(), fell.targetPos().z());
-                if (!level.hasChunk(target.getX() >> 4, target.getZ() >> 4)) {
+                if (!level.hasChunk(target.getX() >> 4, target.getZ() >> 4)
+                        || !canModify(target, BlastModificationKind.TREE_DAMAGE)) {
                     continue;
                 }
                 BlockState cur = level.getBlockState(target);
@@ -1420,7 +1434,8 @@ final class ActiveBlastJob {
 
     private void tryPlaceFire(BlockCoord coord) {
         BlockPos pos = new BlockPos(coord.x(), coord.y(), coord.z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                || !canModify(pos, BlastModificationKind.FIRE_IGNITE)) {
             return;
         }
         if (!level.isEmptyBlock(pos)) {
@@ -1431,5 +1446,9 @@ final class ActiveBlastJob {
         if (fire.canSurvive(level, pos)) {
             level.setBlock(pos, fire, Block.UPDATE_ALL);
         }
+    }
+
+    private boolean canModify(BlockPos pos, BlastModificationKind kind) {
+        return OverpressureEvents.canModifyBlock(level, pos, spec, kind);
     }
 }

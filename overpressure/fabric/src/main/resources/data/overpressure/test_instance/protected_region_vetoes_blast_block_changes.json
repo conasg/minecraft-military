@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "overpressure:protected_region_vetoes_blast_block_changes",
+  "environment": "overpressure:default",
+  "structure": "overpressure:test_arena",
+  "max_ticks": 60,
+  "sky_access": true
+}

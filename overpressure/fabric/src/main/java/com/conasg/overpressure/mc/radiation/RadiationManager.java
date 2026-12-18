@@ -2,6 +2,8 @@ package com.conasg.overpressure.mc.radiation;
 
 import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.sim.CraterRaytracer;
+import com.conasg.overpressure.mc.api.OverpressureEvents;
+import com.conasg.overpressure.mc.api.OverpressureEvents.BlastModificationKind;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
 import com.conasg.overpressure.mc.network.RadiationDebugPayload;
@@ -330,6 +332,9 @@ public final class RadiationManager {
                 BlockState ashState = OverpressureItems.FALLOUT_ASH.defaultBlockState()
                         .setValue(FalloutAshLayerBlock.LAYERS, finalLayers);
                 if (!ashState.canSurvive(level, ashPos)) {
+                    continue;
+                }
+                if (!OverpressureEvents.canModifyBlock(level, ashPos, null, BlastModificationKind.FALLOUT_DEPOSIT)) {
                     continue;
                 }
                 level.setBlock(ashPos, ashState, bulkFlags);

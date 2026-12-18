@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "overpressure:smoke_plume_occludes_los_without_crater",
-  "environment": "overpressure:default",
+  "environment": "overpressure:plume",
   "structure": "overpressure:test_arena",
   "max_ticks": 100,
   "sky_access": true
