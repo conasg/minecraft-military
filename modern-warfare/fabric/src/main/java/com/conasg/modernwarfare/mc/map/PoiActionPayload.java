@@ -33,27 +33,27 @@ public record PoiActionPayload(
                 public PoiActionPayload decode(RegistryFriendlyByteBuf buf) {
                     return new PoiActionPayload(
                             buf.readVarInt(),
-                            buf.readUtf(),
+                            buf.readUtf(64),
                             buf.readUUID(),
-                            buf.readUtf(),
+                            buf.readUtf(48),
                             buf.readVarInt(),
                             buf.readVarInt(),
-                            buf.readUtf(),
-                            buf.readUtf(),
-                            buf.readUtf());
+                            buf.readUtf(24),
+                            buf.readUtf(24),
+                            buf.readUtf(160));
                 }
 
                 @Override
                 public void encode(RegistryFriendlyByteBuf buf, PoiActionPayload p) {
                     buf.writeVarInt(p.action);
-                    buf.writeUtf(p.teamId == null ? "" : p.teamId);
+                    buf.writeUtf(p.teamId == null ? "" : p.teamId, 64);
                     buf.writeUUID(p.poiId);
-                    buf.writeUtf(p.title == null ? "" : p.title);
+                    buf.writeUtf(p.title == null ? "" : p.title, 48);
                     buf.writeVarInt(p.x);
                     buf.writeVarInt(p.z);
-                    buf.writeUtf(p.priorityId == null ? "" : p.priorityId);
-                    buf.writeUtf(p.categoryId == null ? "" : p.categoryId);
-                    buf.writeUtf(p.notes == null ? "" : p.notes);
+                    buf.writeUtf(p.priorityId == null ? "" : p.priorityId, 24);
+                    buf.writeUtf(p.categoryId == null ? "" : p.categoryId, 24);
+                    buf.writeUtf(p.notes == null ? "" : p.notes, 160);
                 }
             };
 

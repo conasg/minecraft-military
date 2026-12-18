@@ -23,7 +23,7 @@ public record BlastDoorActionPayload(
     public static final StreamCodec<ByteBuf, BlastDoorActionPayload> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, BlastDoorActionPayload::masterPos,
             ByteBufCodecs.VAR_INT, BlastDoorActionPayload::action,
-            ByteBufCodecs.STRING_UTF8, BlastDoorActionPayload::pin,
+            ByteBufCodecs.stringUtf8(16), BlastDoorActionPayload::pin,
             BlastDoorActionPayload::new
     );
 

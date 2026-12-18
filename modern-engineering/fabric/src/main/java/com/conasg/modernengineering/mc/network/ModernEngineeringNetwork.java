@@ -4,6 +4,7 @@ import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.core.NetworkIdentity;
+import com.conasg.modernengineering.core.PacketRateLimiter;
 import com.conasg.modernengineering.mc.BlastDoorBlockEntity;
 import com.conasg.modernengineering.mc.CableWorldManager;
 import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
@@ -12,6 +13,7 @@ import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.EngineeringMonitorBlockEntity;
 import com.conasg.modernengineering.mc.NetworkConfiguratorItem;
 import com.conasg.modernengineering.mc.WirelessTransceiverBlockEntity;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -27,11 +29,15 @@ import net.minecraft.world.item.ItemStack;
 public final class ModernEngineeringNetwork {
 
     private static final double INTERACT_REACH_SQ = 12.0 * 12.0;
+    private static final double MONITOR_REACH_SQ = 24.0 * 24.0;
+    /** Anti-brute-force limit: max 5 failed PIN guesses per 10 seconds per (player, door). */
+    private static final PacketRateLimiter<String> PIN_FAIL_LIMITER = new PacketRateLimiter<>(5, 200L);
 
     private ModernEngineeringNetwork() {
     }
 
     public static void register() {
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> PIN_FAIL_LIMITER.clear());
         PayloadTypeRegistry.clientboundPlay().register(CableSyncPayload.TYPE, CableSyncPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CableUpsertPayload.TYPE, CableUpsertPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CableRemovePayload.TYPE, CableRemovePayload.CODEC);
@@ -66,7 +72,7 @@ public final class ModernEngineeringNetwork {
             if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
                 return;
             }
-            if (player.distanceToSqr(payload.pos().getX() + 0.5, payload.pos().getY() + 0.5, payload.pos().getZ() + 0.5) > INTERACT_REACH_SQ) {
+            if (!canInteractBlock(level, player, payload.pos(), INTERACT_REACH_SQ)) {
                 return;
             }
             if (level.getBlockEntity(payload.pos()) instanceof WirelessTransceiverBlockEntity radio) {
@@ -80,7 +86,7 @@ public final class ModernEngineeringNetwork {
             if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
                 return;
             }
-            if (player.distanceToSqr(payload.masterPos().getX() + 0.5, payload.masterPos().getY() + 0.5, payload.masterPos().getZ() + 0.5) > INTERACT_REACH_SQ * 4.0) {
+            if (!canInteractBlock(level, player, payload.masterPos(), MONITOR_REACH_SQ)) {
                 return;
             }
             if (!(level.getBlockEntity(payload.masterPos()) instanceof EngineeringMonitorBlockEntity tile)) {
@@ -111,12 +117,16 @@ public final class ModernEngineeringNetwork {
             if (!(player.level() instanceof ServerLevel level) || DimensionInterference.isScrambled(level)) {
                 return;
             }
+            ItemStack held = findHeldConfigurator(player);
+            if (held.isEmpty()) {
+                return;
+            }
             BlockPos pos = payload.pos();
-            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > INTERACT_REACH_SQ * 4.0) {
+            if (!canInteractBlock(level, player, pos, MONITOR_REACH_SQ)) {
                 return;
             }
             BlockPos canonical = EngineeringNetworkApi.canonicalDevicePos(level, pos);
-            if (!(level.getBlockEntity(canonical) instanceof NetworkDevice device)) {
+            if (!level.isLoaded(canonical) || !(level.getBlockEntity(canonical) instanceof NetworkDevice device)) {
                 return;
             }
             if (payload.label() != null && !payload.label().isBlank()) {
@@ -129,7 +139,6 @@ public final class ModernEngineeringNetwork {
             if (level.getBlockEntity(canonical) instanceof WirelessTransceiverBlockEntity radio) {
                 radio.configure(payload.label(), payload.rawKey(), payload.updateKey());
             }
-            ItemStack held = findHeldConfigurator(player);
             NetworkConfiguratorItem.openDeviceScreen(level, player, canonical, device, held);
         });
 
@@ -151,7 +160,7 @@ public final class ModernEngineeringNetwork {
                 return;
             }
             BlockPos pos = payload.pos();
-            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > INTERACT_REACH_SQ) {
+            if (!canInteractBlock(level, player, pos, INTERACT_REACH_SQ)) {
                 return;
             }
             if (level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity gen) {
@@ -168,7 +177,7 @@ public final class ModernEngineeringNetwork {
                 return;
             }
             BlockPos pos = payload.masterPos();
-            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > INTERACT_REACH_SQ) {
+            if (!canInteractBlock(level, player, pos, INTERACT_REACH_SQ)) {
                 return;
             }
             if (!(level.getBlockEntity(pos) instanceof BlastDoorBlockEntity door)) {
@@ -176,11 +185,21 @@ public final class ModernEngineeringNetwork {
             }
             switch (payload.action()) {
                 case BlastDoorActionPayload.ACTION_UNLOCK -> {
+                    String rateKey = player.getUUID() + ":" + pos.asLong();
+                    long tick = level.getGameTime();
+                    if (!PIN_FAIL_LIMITER.hasBudget(rateKey, tick)) {
+                        level.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.8f, 0.45f);
+                        player.sendOverlayMessage(Component.translatable("message.modern_engineering.blast_door.pin_locked")
+                                .withStyle(ChatFormatting.RED));
+                        return;
+                    }
                     if (door.verifyPin(payload.pin())) {
+                        PIN_FAIL_LIMITER.remove(rateKey);
                         door.setOpen(level, true);
                         player.sendOverlayMessage(Component.translatable("message.modern_engineering.blast_door.unlocked")
                                 .withStyle(ChatFormatting.GREEN));
                     } else {
+                        PIN_FAIL_LIMITER.tryAcquire(rateKey, tick);
                         level.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.8f, 0.55f);
                         player.sendOverlayMessage(Component.translatable("message.modern_engineering.blast_door.wrong_pin")
                                 .withStyle(ChatFormatting.RED));
@@ -208,6 +227,13 @@ public final class ModernEngineeringNetwork {
                 }
             }
         });
+    }
+
+    private static boolean canInteractBlock(ServerLevel level, ServerPlayer player, BlockPos pos, double maxReachSq) {
+        return level.isLoaded(pos)
+                && level.getWorldBorder().isWithinBounds(pos)
+                && level.mayInteract(player, pos)
+                && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= maxReachSq;
     }
 
     private static ItemStack findHeldConfigurator(ServerPlayer player) {

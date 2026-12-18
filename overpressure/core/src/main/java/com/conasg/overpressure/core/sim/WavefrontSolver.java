@@ -255,8 +255,31 @@ public final class WavefrontSolver {
 
     /**
      * Samples peak overpressure (kPa) hitting a block's exposed exterior face (checks the block's cell
-     * plus its 6 adjacent block positions so recessed window panes inside stone walls shatter reliably).
+     * plus its 6 adjacent porous/air block positions so recessed window panes inside walls shatter reliably
+     * without leaking pressure through solid concrete/obsidian bunker walls).
      */
+    public double sampleSurfaceOverpressureKPa(VoxelWorldView world, int bx, int by, int bz) {
+        boolean hasExposedFace = false;
+        double best = 0.0;
+        for (int d = 0; d < 6; d++) {
+            int ax = bx + DX[d];
+            int ay = by + DY[d];
+            int az = bz + DZ[d];
+            if (samplePorosity(world, ax, ay, az) > 0.10f) {
+                hasExposedFace = true;
+                double adj = evalCellAtBlock(ax, ay, az);
+                if (adj > best) {
+                    best = adj;
+                }
+            }
+        }
+        if (!hasExposedFace) {
+            return 0.0;
+        }
+        return Math.max(best, evalCellAtBlock(bx, by, bz));
+    }
+
+    /** Legacy 3-arg surface overpressure sampler (samples block cell plus all 6 neighbors). */
     public double sampleSurfaceOverpressureKPa(int bx, int by, int bz) {
         return sampleCellOverpressure(bx, by, bz, true);
     }
@@ -342,7 +365,7 @@ public final class WavefrontSolver {
                                 if (excludedBlocks != null && excludedBlocks.contains(coord)) {
                                     continue;
                                 }
-                                double pressure = sampleSurfaceOverpressureKPa(x, y, z);
+                                double pressure = sampleSurfaceOverpressureKPa(world, x, y, z);
                                 double threshold = mat.fragileThresholdKPa();
                                 double dist = Math.sqrt(dSq);
 

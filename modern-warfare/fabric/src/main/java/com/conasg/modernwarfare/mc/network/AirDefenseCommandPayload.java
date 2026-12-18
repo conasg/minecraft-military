@@ -44,7 +44,7 @@ public record AirDefenseCommandPayload(
                     int a = ByteBufCodecs.VAR_INT.decode(buf);
                     int b = ByteBufCodecs.VAR_INT.decode(buf);
                     int c = ByteBufCodecs.VAR_INT.decode(buf);
-                    String text = ByteBufCodecs.STRING_UTF8.decode(buf);
+                    String text = ByteBufCodecs.stringUtf8(64).decode(buf);
                     return new AirDefenseCommandPayload(monitor, action, target, a, b, c, text);
                 }
 
@@ -56,7 +56,7 @@ public record AirDefenseCommandPayload(
                     ByteBufCodecs.VAR_INT.encode(buf, val.a);
                     ByteBufCodecs.VAR_INT.encode(buf, val.b);
                     ByteBufCodecs.VAR_INT.encode(buf, val.c);
-                    ByteBufCodecs.STRING_UTF8.encode(buf, val.text);
+                    ByteBufCodecs.stringUtf8(64).encode(buf, val.text == null ? "" : val.text);
                 }
             };
 

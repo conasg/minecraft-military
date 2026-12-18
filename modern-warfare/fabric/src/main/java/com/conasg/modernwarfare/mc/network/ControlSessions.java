@@ -40,7 +40,7 @@ public final class ControlSessions {
         }
 
         private boolean samePanelMultiblock(ServerPlayer player, BlockPos a, BlockPos b) {
-            if (kind != ScreenKind.RADAR) {
+            if (kind != ScreenKind.RADAR || !player.level().isLoaded(a) || !player.level().isLoaded(b)) {
                 return false;
             }
             if (player.level().getBlockEntity(a) instanceof PanelBlockEntity pa
@@ -51,6 +51,9 @@ public final class ControlSessions {
         }
 
         private boolean blockStillMatches(ServerPlayer player, BlockPos checkPos) {
+            if (!player.level().isLoaded(checkPos)) {
+                return false;
+            }
             return switch (kind) {
                 case CONSOLE -> player.level().getBlockEntity(checkPos) instanceof ConsoleBlockEntity;
                 case RADAR -> player.level().getBlockEntity(checkPos) instanceof PanelBlockEntity

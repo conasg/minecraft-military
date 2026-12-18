@@ -561,6 +561,10 @@ public final class CableWorldManager extends SavedData {
         if (eye.distanceTo(cutPos) > MAX_CUT_REACH) {
             return false;
         }
+        BlockPos cutBlock = BlockPos.containing(cutPos.x(), cutPos.y(), cutPos.z());
+        if (!level.isLoaded(cutBlock) || !level.mayInteract(player, cutBlock)) {
+            return false;
+        }
 
         removeCableInternal(level, cableId);
 
@@ -596,6 +600,10 @@ public final class CableWorldManager extends SavedData {
             return false;
         }
         Vec3d mid = orig.node(orig.nodeCount() / 2);
+        BlockPos midBlock = BlockPos.containing(mid.x(), mid.y(), mid.z());
+        if (!level.isLoaded(midBlock) || !level.mayInteract(player, midBlock)) {
+            return false;
+        }
         removeCableInternal(level, cableId);
         setDirty();
         level.playSound(null, mid.x(), mid.y(), mid.z(),

@@ -604,17 +604,23 @@ public final class ReconServerManager {
             TacticalPoi existing = index.getPoi(payload.poiId());
             String owner = existing != null ? existing.ownerName() : player.getName().getString();
             long created = existing != null ? existing.createdAtTick() : gameTick;
+            int px = Math.max(-30_000_000, Math.min(30_000_000, payload.x()));
+            int pz = Math.max(-30_000_000, Math.min(30_000_000, payload.z()));
             TacticalPoi updated = new TacticalPoi(
                     payload.poiId(),
                     payload.title(),
-                    payload.x(),
-                    payload.z(),
+                    px,
+                    pz,
                     TacticalPoi.Priority.byId(payload.priorityId()),
                     TacticalPoi.Category.byId(payload.categoryId()),
                     owner,
                     created,
                     payload.notes());
-            index.upsertPoi(updated, true);
+            if (!index.upsertPoi(updated, true)) {
+                player.sendOverlayMessage(Component.literal("[MAP] Team POI limit (" + TeamMapIndex.MAX_POIS_PER_TEAM + ") reached.")
+                        .withStyle(ChatFormatting.RED));
+                return;
+            }
         }
         broadcastOverlayForTeam(level.getServer(), level, teamId, gameTick);
     }

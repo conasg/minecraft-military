@@ -15,9 +15,13 @@ public record DroneInputs(double pitch, double roll, double climb, double yawRat
     public static final DroneInputs NEUTRAL = new DroneInputs(0, 0, 0, 0);
 
     public DroneInputs {
-        pitch = Vec3.clamp(pitch, -1, 1);
-        roll = Vec3.clamp(roll, -1, 1);
-        climb = Vec3.clamp(climb, -1, 1);
-        yawRate = Vec3.clamp(yawRate, -1, 1);
+        pitch = sanitizeAxis(pitch);
+        roll = sanitizeAxis(roll);
+        climb = sanitizeAxis(climb);
+        yawRate = sanitizeAxis(yawRate);
+    }
+
+    private static double sanitizeAxis(double v) {
+        return Double.isFinite(v) ? Vec3.clamp(v, -1, 1) : 0.0;
     }
 }

@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.network;
 
 import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernengineering.core.PacketRateLimiter;
 import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
@@ -8,7 +9,9 @@ import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
 import com.conasg.modernwarfare.mc.monitor.MonitorMode;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -16,15 +19,36 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.UUID;
+
 /** Custom payload registration and serverbound handlers (clientbound receivers live in {@code src/client}). */
 public final class ModernWarfareNetwork {
 
     private static final double PRESENCE_BROADCAST_SQ = 48.0 * 48.0;
+    private static final int MAX_WORLD_COORD = 30_000_000;
+
+    private static final PacketRateLimiter<UUID> CURSOR_LIMITER = new PacketRateLimiter<>(10, 20L);
+    private static final PacketRateLimiter<UUID> VIEWPORT_LIMITER = new PacketRateLimiter<>(8, 20L);
+    private static final PacketRateLimiter<UUID> POI_LIMITER = new PacketRateLimiter<>(5, 20L);
+    private static final PacketRateLimiter<UUID> TEAM_LIMITER = new PacketRateLimiter<>(10, 20L);
 
     private ModernWarfareNetwork() {
     }
 
     public static void register() {
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            UUID pid = handler.player.getUUID();
+            CURSOR_LIMITER.remove(pid);
+            VIEWPORT_LIMITER.remove(pid);
+            POI_LIMITER.remove(pid);
+            TEAM_LIMITER.remove(pid);
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            CURSOR_LIMITER.clear();
+            VIEWPORT_LIMITER.clear();
+            POI_LIMITER.clear();
+            TEAM_LIMITER.clear();
+        });
         // S2C payload types
         PayloadTypeRegistry.clientboundPlay().register(OpenRadarPayload.TYPE, OpenRadarPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenConsolePayload.TYPE, OpenConsolePayload.CODEC);
@@ -75,7 +99,7 @@ public final class ModernWarfareNetwork {
             }
             if (ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.CONSOLE)
                     && player.level().getBlockEntity(payload.pos()) instanceof ConsoleBlockEntity console) {
-                console.setTarget(new BlockPos(payload.x(), payload.y(), payload.z()));
+                console.setTarget(clampTargetPos(player.level(), payload.x(), payload.y(), payload.z()));
                 if (payload.launch() && player.level() instanceof ServerLevel server) {
                     console.launchAll(server);
                 }
@@ -89,8 +113,9 @@ public final class ModernWarfareNetwork {
                 if (payload.exit()) {
                     FpvSessions.end(player, FpvSessions.REASON_LINK_CLOSED);
                 } else {
+                    float yawDeg = Float.isFinite(payload.yawDeg()) ? payload.yawDeg() : 0f;
                     // MC's view forward is (-sin, cos); core's is (+sin, cos) — negate yaw.
-                    drone.acceptInputs(payload.sticks(), -Math.toRadians(payload.yawDeg()));
+                    drone.acceptInputs(payload.sticks(), -Math.toRadians(yawDeg));
                     if (payload.drop()) {
                         drone.dropPayload();
                     }
@@ -131,26 +156,30 @@ public final class ModernWarfareNetwork {
                 case MonitorActionPayload.ACTION_SET_MODE ->
                         master.setMode(MonitorMode.byOrdinal(payload.a()));
                 case MonitorActionPayload.ACTION_SET_STRIKE_TARGET -> {
+                    int tx = clampCoord(payload.a());
+                    int tz = clampCoord(payload.c());
                     int ty = payload.b();
                     if (ty == Integer.MIN_VALUE && player.level() instanceof ServerLevel server) {
                         String tid = !master.teamId().isEmpty()
                                 ? master.teamId()
                                 : com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(player);
                         ty = com.conasg.modernwarfare.mc.map.ReconServerManager.resolveTargetY(
-                                server, tid, payload.a(), payload.c(), master.getBlockPos().getY());
+                                server, tid, tx, tz, master.getBlockPos().getY());
                     }
-                    master.setStrikeTarget(new BlockPos(payload.a(), ty, payload.c()));
+                    master.setStrikeTarget(clampTargetPos(player.level(), tx, ty, tz));
                 }
                 case MonitorActionPayload.ACTION_LAUNCH_STRIKE -> {
+                    int tx = clampCoord(payload.a());
+                    int tz = clampCoord(payload.c());
                     int ty = payload.b();
                     if (ty == Integer.MIN_VALUE && player.level() instanceof ServerLevel server) {
                         String tid = !master.teamId().isEmpty()
                                 ? master.teamId()
                                 : com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(player);
                         ty = com.conasg.modernwarfare.mc.map.ReconServerManager.resolveTargetY(
-                                server, tid, payload.a(), payload.c(), master.getBlockPos().getY());
+                                server, tid, tx, tz, master.getBlockPos().getY());
                     }
-                    master.setStrikeTarget(new BlockPos(payload.a(), ty, payload.c()));
+                    master.setStrikeTarget(clampTargetPos(player.level(), tx, ty, tz));
                     if (player.level() instanceof ServerLevel server) {
                         master.launchStrikeSalvo(server);
                     }
@@ -159,7 +188,8 @@ public final class ModernWarfareNetwork {
                         master.connectFpv(player, payload.a());
                 case MonitorActionPayload.ACTION_RELAY_TARGET -> {
                     if (player.level() instanceof ServerLevel server) {
-                        master.relayTargetToStrikeMonitors(server, new BlockPos(payload.a(), payload.b(), payload.c()));
+                        master.relayTargetToStrikeMonitors(server,
+                                clampTargetPos(server, payload.a(), payload.b(), payload.c()));
                     }
                 }
                 default -> {
@@ -174,6 +204,12 @@ public final class ModernWarfareNetwork {
                 return;
             }
             if (!(player.level() instanceof ServerLevel server)) {
+                return;
+            }
+            if (!Float.isFinite(payload.nx()) || !Float.isFinite(payload.ny())) {
+                return;
+            }
+            if (payload.active() && !CURSOR_LIMITER.tryAcquire(player.getUUID(), server.getGameTime())) {
                 return;
             }
             float nx = Math.max(0f, Math.min(1f, payload.nx()));
@@ -230,15 +266,33 @@ public final class ModernWarfareNetwork {
 
         ServerPlayNetworking.registerGlobalReceiver(
                 com.conasg.modernwarfare.mc.team.TeamActionPayload.TYPE,
-                (payload, ctx) -> com.conasg.modernwarfare.mc.team.TeamManager.handleAction(ctx.player(), payload));
+                (payload, ctx) -> {
+                    ServerPlayer player = ctx.player();
+                    if (!TEAM_LIMITER.tryAcquire(player.getUUID(), player.level().getGameTime())) {
+                        return;
+                    }
+                    com.conasg.modernwarfare.mc.team.TeamManager.handleAction(player, payload);
+                });
 
         ServerPlayNetworking.registerGlobalReceiver(
                 com.conasg.modernwarfare.mc.map.MapViewportRequestPayload.TYPE,
-                (payload, ctx) -> com.conasg.modernwarfare.mc.map.ReconServerManager.handleViewportRequest(ctx.player(), payload));
+                (payload, ctx) -> {
+                    ServerPlayer player = ctx.player();
+                    if (!VIEWPORT_LIMITER.tryAcquire(player.getUUID(), player.level().getGameTime())) {
+                        return;
+                    }
+                    com.conasg.modernwarfare.mc.map.ReconServerManager.handleViewportRequest(player, payload);
+                });
 
         ServerPlayNetworking.registerGlobalReceiver(
                 com.conasg.modernwarfare.mc.map.PoiActionPayload.TYPE,
-                (payload, ctx) -> com.conasg.modernwarfare.mc.map.ReconServerManager.handlePoiAction(ctx.player(), payload));
+                (payload, ctx) -> {
+                    ServerPlayer player = ctx.player();
+                    if (!POI_LIMITER.tryAcquire(player.getUUID(), player.level().getGameTime())) {
+                        return;
+                    }
+                    com.conasg.modernwarfare.mc.map.ReconServerManager.handlePoiAction(player, payload);
+                });
 
         ServerPlayNetworking.registerGlobalReceiver(
                 com.conasg.modernwarfare.mc.comms.RadioControlPayload.TYPE,
@@ -256,7 +310,8 @@ public final class ModernWarfareNetwork {
 
     /** Server-side authority boundary for custom screens not backed by a container menu. */
     static boolean canControl(ServerPlayer player, BlockPos pos) {
-        if (!player.level().getWorldBorder().isWithinBounds(pos)
+        if (!player.level().isLoaded(pos)
+                || !player.level().getWorldBorder().isWithinBounds(pos)
                 || !player.level().mayInteract(player, pos)) {
             return false;
         }
@@ -272,5 +327,14 @@ public final class ModernWarfareNetwork {
             }
         }
         return false;
+    }
+
+    private static int clampCoord(int v) {
+        return Math.max(-MAX_WORLD_COORD, Math.min(MAX_WORLD_COORD, v));
+    }
+
+    private static BlockPos clampTargetPos(net.minecraft.world.level.Level level, int x, int y, int z) {
+        int cy = Math.max(level.getMinY() - 64, Math.min(level.getMaxY() + 256, y));
+        return new BlockPos(clampCoord(x), cy, clampCoord(z));
     }
 }

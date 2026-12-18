@@ -109,6 +109,7 @@
   "message.modern_engineering.heavy_blast_door.no_space": "Requires a clear 3x3 opening to place Heavy Blast Door",
   "message.modern_engineering.blast_door.unlocked": "ACCESS GRANTED \u2014 Blast Door opened",
   "message.modern_engineering.blast_door.wrong_pin": "ACCESS DENIED \u2014 Invalid PIN",
+  "message.modern_engineering.blast_door.pin_locked": "KEYPAD LOCKED \u2014 Too many failed attempts, wait a moment",
   "message.modern_engineering.blast_door.pin_saved": "Security PIN saved \u2014 Blast Door armed",
   "message.modern_engineering.blast_door.pin_invalid": "PIN must be 4-6 digits (door must be unlocked to change)",
   "message.modern_engineering.blast_door.pin_cleared": "Blast Door PIN lock removed",

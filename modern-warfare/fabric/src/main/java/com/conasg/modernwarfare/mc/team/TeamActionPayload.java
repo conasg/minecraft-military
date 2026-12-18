@@ -34,18 +34,18 @@ public record TeamActionPayload(
                 public TeamActionPayload decode(RegistryFriendlyByteBuf buf) {
                     return new TeamActionPayload(
                             buf.readVarInt(),
-                            buf.readUtf(),
-                            buf.readUtf(),
-                            buf.readUtf(),
+                            buf.readUtf(64),
+                            buf.readUtf(64),
+                            buf.readUtf(32),
                             buf.readBoolean());
                 }
 
                 @Override
                 public void encode(RegistryFriendlyByteBuf buf, TeamActionPayload p) {
                     buf.writeVarInt(p.action);
-                    buf.writeUtf(p.textA == null ? "" : p.textA);
-                    buf.writeUtf(p.textB == null ? "" : p.textB);
-                    buf.writeUtf(p.textC == null ? "" : p.textC);
+                    buf.writeUtf(p.textA == null ? "" : p.textA, 64);
+                    buf.writeUtf(p.textB == null ? "" : p.textB, 64);
+                    buf.writeUtf(p.textC == null ? "" : p.textC, 32);
                     buf.writeBoolean(p.flag);
                 }
             };

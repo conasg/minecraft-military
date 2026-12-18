@@ -32,8 +32,8 @@ public record MonitorActionPayload(
             BlockPos.STREAM_CODEC, MonitorActionPayload::masterPos,
             ByteBufCodecs.VAR_INT, MonitorActionPayload::action,
             BlockPos.STREAM_CODEC, MonitorActionPayload::targetPos,
-            ByteBufCodecs.STRING_UTF8, MonitorActionPayload::textA,
-            ByteBufCodecs.STRING_UTF8, MonitorActionPayload::textB,
+            ByteBufCodecs.stringUtf8(48), MonitorActionPayload::textA,
+            ByteBufCodecs.stringUtf8(48), MonitorActionPayload::textB,
             MonitorActionPayload::new
     );
 

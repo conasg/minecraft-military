@@ -123,4 +123,29 @@ class TacticalMapCoreTest {
             assertEquals(grassCol, spotMips.sample(dx, 5, 24.0), "Pixel (" + dx + ",5) must stay grass");
         }
     }
+
+    @Test
+    void teamMapIndexEnforcesPoiCapWhileAllowingUpdates() {
+        TeamMapIndex index = new TeamMapIndex();
+        UUID firstId = null;
+        for (int i = 0; i < TeamMapIndex.MAX_POIS_PER_TEAM; i++) {
+            UUID id = UUID.randomUUID();
+            if (i == 0) {
+                firstId = id;
+            }
+            assertTrue(index.upsertPoi(new TacticalPoi(id, "P" + i, i * 10, 0,
+                    TacticalPoi.Priority.HIGH_HOSTILE, TacticalPoi.Category.SAM, "Op", 100L, ""), true));
+        }
+        assertEquals(TeamMapIndex.MAX_POIS_PER_TEAM, index.allPois().size());
+
+        // Inserting beyond cap fails cleanly
+        assertFalse(index.upsertPoi(new TacticalPoi(UUID.randomUUID(), "OVERFLOW", 0, 0,
+                TacticalPoi.Priority.HIGH_HOSTILE, TacticalPoi.Category.SAM, "Op", 200L, ""), true));
+        assertEquals(TeamMapIndex.MAX_POIS_PER_TEAM, index.allPois().size());
+
+        // Updating an existing POI at capacity still succeeds
+        assertTrue(index.upsertPoi(new TacticalPoi(firstId, "UPDATED", 5, 5,
+                TacticalPoi.Priority.HIGH_HOSTILE, TacticalPoi.Category.SAM, "Op", 100L, "edited"), true));
+        assertEquals("UPDATED", index.getPoi(firstId).title());
+    }
 }

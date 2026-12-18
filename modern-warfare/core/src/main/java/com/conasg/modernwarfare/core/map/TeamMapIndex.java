@@ -17,6 +17,8 @@ import java.util.UUID;
  */
 public final class TeamMapIndex {
 
+    public static final int MAX_POIS_PER_TEAM = 128;
+
     private final Map<Long, ChunkTile> tiles = new LinkedHashMap<>();
     private final Set<RegionCodec.RegionKey> dirtyRegions = new HashSet<>();
     private final Map<UUID, TacticalPoi> pois = new LinkedHashMap<>();
@@ -110,13 +112,18 @@ public final class TeamMapIndex {
         return pois.get(id);
     }
 
-    public void upsertPoi(TacticalPoi poi, boolean markDirty) {
-        if (poi != null) {
-            pois.put(poi.id(), poi);
-            if (markDirty) {
-                poisDirty = true;
-            }
+    public boolean upsertPoi(TacticalPoi poi, boolean markDirty) {
+        if (poi == null) {
+            return false;
         }
+        if (!pois.containsKey(poi.id()) && pois.size() >= MAX_POIS_PER_TEAM) {
+            return false;
+        }
+        pois.put(poi.id(), poi);
+        if (markDirty) {
+            poisDirty = true;
+        }
+        return true;
     }
 
     public boolean deletePoi(UUID id) {

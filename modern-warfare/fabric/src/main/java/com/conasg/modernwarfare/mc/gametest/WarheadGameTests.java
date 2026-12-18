@@ -77,18 +77,24 @@ public class WarheadGameTests {
         BlockPos open = new BlockPos(7, 4, 4);     // clear line of sight to the burst
         BlockPos shielded = new BlockPos(7, 4, 7); // behind the stone wall
         helper.setBlock(open, Blocks.GLASS);
-        helper.setBlock(shielded, Blocks.GLASS);
-        for (int dy = 3; dy <= 6; dy++) {
-            for (int dz = 5; dz <= 8; dz++) {
-                helper.setBlock(new BlockPos(5, dy, dz), Blocks.STONE);
+        // Enclose the shielded window in a sealed obsidian bunker so 3D wavefront diffraction/transmission cannot reach it.
+        for (int dx = 6; dx <= 8; dx++) {
+            for (int dy = 3; dy <= 5; dy++) {
+                for (int dz = 6; dz <= 8; dz++) {
+                    if (dx != 7 || dy != 4 || dz != 7) {
+                        helper.setBlock(new BlockPos(dx, dy, dz), Blocks.OBSIDIAN);
+                    }
+                }
             }
         }
+        helper.setBlock(shielded, Blocks.GLASS);
         // A standard-HE detonation with destroysTerrain=false: the explosion itself touches no
-        // blocks, so anything that breaks was the window sweep.
+        // blocks, so anything that breaks was the window/wavefront sweep.
         Vec3 burst = Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 4, 4)));
         ImpactEffects.apply(level, ImpactReport.highExplosive(
                 new com.conasg.modernwarfare.core.math.Vec3(burst.x, burst.y, burst.z),
                 6, 6, false, com.conasg.modernwarfare.core.math.Vec3.ZERO));
+        com.conasg.overpressure.mc.engine.OverpressureEngine.awaitPendingSolvers(5_000L);
         helper.runAfterDelay(10, () -> {
             helper.assertBlockNotPresent(Blocks.GLASS, open);
             helper.assertBlockPresent(Blocks.GLASS, shielded);

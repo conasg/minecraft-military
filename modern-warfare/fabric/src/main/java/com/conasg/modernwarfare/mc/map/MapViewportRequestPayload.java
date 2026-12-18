@@ -27,7 +27,7 @@ public record MapViewportRequestPayload(
             new StreamCodec<>() {
                 @Override
                 public MapViewportRequestPayload decode(RegistryFriendlyByteBuf buf) {
-                    String team = buf.readUtf();
+                    String team = buf.readUtf(64);
                     int minCx = buf.readVarInt();
                     int maxCx = buf.readVarInt();
                     int minCz = buf.readVarInt();
@@ -44,7 +44,7 @@ public record MapViewportRequestPayload(
 
                 @Override
                 public void encode(RegistryFriendlyByteBuf buf, MapViewportRequestPayload p) {
-                    buf.writeUtf(p.teamId == null ? "" : p.teamId);
+                    buf.writeUtf(p.teamId == null ? "" : p.teamId, 64);
                     buf.writeVarInt(p.minCx);
                     buf.writeVarInt(p.maxCx);
                     buf.writeVarInt(p.minCz);

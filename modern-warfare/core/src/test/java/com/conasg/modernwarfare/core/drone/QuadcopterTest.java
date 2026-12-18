@@ -75,4 +75,13 @@ class QuadcopterTest {
         assertTrue(falling.velocity().y() < -10, "a dead drone drops");
         assertTrue(falling.position().y() < 80, "and loses altitude");
     }
+
+    @Test
+    void nonFiniteDroneInputsAreSanitizedToZero() {
+        DroneInputs bad = new DroneInputs(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN);
+        assertEquals(0.0, bad.pitch());
+        assertEquals(0.0, bad.roll());
+        assertEquals(0.0, bad.climb());
+        assertEquals(0.0, bad.yawRate());
+    }
 }

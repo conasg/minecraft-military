@@ -19,8 +19,8 @@ public record ConfigureTransceiverPayload(
 
     public static final StreamCodec<ByteBuf, ConfigureTransceiverPayload> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, ConfigureTransceiverPayload::pos,
-            ByteBufCodecs.STRING_UTF8, ConfigureTransceiverPayload::label,
-            ByteBufCodecs.STRING_UTF8, ConfigureTransceiverPayload::newRawKey,
+            ByteBufCodecs.stringUtf8(32), ConfigureTransceiverPayload::label,
+            ByteBufCodecs.stringUtf8(48), ConfigureTransceiverPayload::newRawKey,
             ByteBufCodecs.BOOL, ConfigureTransceiverPayload::updateKey,
             ConfigureTransceiverPayload::new
     );

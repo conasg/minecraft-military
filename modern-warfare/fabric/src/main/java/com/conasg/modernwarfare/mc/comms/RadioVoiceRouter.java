@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.comms;
 
 import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernengineering.core.PacketRateLimiter;
 import com.conasg.modernwarfare.core.comms.CommsMesh;
 import com.conasg.modernwarfare.core.comms.RadioChannel;
 import com.conasg.modernwarfare.core.comms.RadioDsp;
@@ -36,6 +37,7 @@ public final class RadioVoiceRouter {
 
     private static final Set<UUID> PTT_ACTIVE = ConcurrentHashMap.newKeySet();
     private static final Map<String, RadioDsp.Session> DSP_SESSIONS = new ConcurrentHashMap<>();
+    private static final PacketRateLimiter<UUID> SMS_LIMITER = new PacketRateLimiter<>(3, 40L);
 
     public record RecipientLink(
             ServerPlayer listener,
@@ -58,11 +60,13 @@ public final class RadioVoiceRouter {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             UUID pid = handler.getPlayer().getUUID();
             PTT_ACTIVE.remove(pid);
+            SMS_LIMITER.remove(pid);
             DSP_SESSIONS.keySet().removeIf(k -> k.startsWith(pid.toString()) || k.endsWith(pid.toString()));
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             PTT_ACTIVE.clear();
+            SMS_LIMITER.clear();
             DSP_SESSIONS.clear();
         });
 
@@ -233,9 +237,14 @@ public final class RadioVoiceRouter {
         if (message.length() > 140) {
             message = message.substring(0, 140);
         }
+        if (!SMS_LIMITER.tryAcquire(sender.getUUID(), sender.level().getGameTime())) {
+            sender.sendOverlayMessage(Component.literal("[RADIO] Transmit cooldown — wait a moment.")
+                    .withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
         ItemStack radio = TacticalRadioItem.findAccessibleRadio(sender);
         if (!(radio.getItem() instanceof TacticalRadioItem)) {
-            sender.sendOverlayMessage(Component.literal("[RADIO] Equip or hold a Tactical Radio first.")
+            sender.sendOverlayMessage(Component.literal("[RADIO] Equip a Tactical Radio in your Comms slot first.")
                     .withStyle(ChatFormatting.RED));
             return 0;
         }
