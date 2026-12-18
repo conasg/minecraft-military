@@ -1,0 +1,361 @@
+package com.conasg.overpressure.mc.gametest;
+
+import com.conasg.overpressure.core.math.Vec3;
+import com.conasg.overpressure.core.spec.BlastProfile;
+import com.conasg.overpressure.core.spec.BlastSpec;
+import com.conasg.overpressure.core.spec.BurstGeometry;
+import com.conasg.overpressure.core.spec.NuclearVariant;
+import com.conasg.overpressure.core.spec.PlumeSpec;
+import com.conasg.overpressure.mc.Overpressure;
+import com.conasg.overpressure.mc.api.EmpPulse;
+import com.conasg.overpressure.mc.api.OverpressureEvents;
+import com.conasg.overpressure.mc.api.OverpressureRadiation;
+import com.conasg.overpressure.mc.engine.OverpressureEngine;
+import com.conasg.overpressure.mc.radiation.OverpressureItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+/**
+ * Headless in-engine Fabric GameTests for {@code :overpressure:fabric}.
+ */
+public final class OverpressureGameTests {
+
+    private static final List<EmpPulse> RECORDED_EMPS = new CopyOnWriteArrayList<>();
+    private static boolean empHookRegistered = false;
+
+    private OverpressureGameTests() {}
+
+    public static void register() {
+        if (!empHookRegistered) {
+            empHookRegistered = true;
+            OverpressureEvents.EMP_PULSE.register(RECORDED_EMPS::add);
+        }
+        reg("he_blast_carves_crater_and_shatters_glass", OverpressureGameTests::heBlastCarvesCraterAndShattersGlass);
+        reg("wall_shields_glass_from_wavefront", OverpressureGameTests::wallShieldsGlassFromWavefront);
+        reg("napalm_blast_chars_tree_and_deposits_ash", OverpressureGameTests::napalmBlastCharsTreeAndDepositsAsh);
+        reg("nuclear_radiation_exposure_and_clear", OverpressureGameTests::nuclearRadiationExposureAndClear);
+        reg("emp_pulse_spares_terrain_and_notifies_listeners", OverpressureGameTests::empPulseSparesTerrainAndNotifiesListeners);
+        reg("smoke_plume_occludes_los_without_crater", OverpressureGameTests::smokePlumeOccludesLosWithoutCrater);
+    }
+
+    private static void reg(String name, Consumer<GameTestHelper> test) {
+        Registry.register(BuiltInRegistries.TEST_FUNCTION, Overpressure.id(name), test);
+    }
+
+    /**
+     * Detonates a 1,700 MJ HE blast on a dirt/stone pad and verifies that both crater blocks at
+     * ground zero are carved and nearby glass windows are shattered by the diffracting shockwave.
+     */
+    private static void heBlastCarvesCraterAndShattersGlass(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 4, 2));
+
+        // Build a 13x4x13 dirt/stone pad beneath ground zero
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                for (int dy = -3; dy <= 0; dy++) {
+                    BlockPos p = origin.offset(dx, dy, dz);
+                    level.setBlock(p, dy == 0 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
+        // Place exposed glass panes 10 blocks away
+        BlockPos glassA = origin.offset(10, 1, 0);
+        BlockPos glassB = origin.offset(10, 2, 0);
+        level.setBlock(glassA, Blocks.GLASS.defaultBlockState(), 3);
+        level.setBlock(glassB, Blocks.GLASS.defaultBlockState(), 3);
+
+        BlastSpec spec = BlastSpec.builder(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() + 0.5)
+                .energyMJ(1_700.0)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .worldScale(0.6)
+                .seed(101L)
+                .build();
+        OverpressureEngine.detonate(level, spec);
+        OverpressureEngine.awaitPendingSolvers(5_000L);
+
+        helper.succeedWhen(() -> {
+            int carved = 0;
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    if (level.getBlockState(origin.offset(dx, 0, dz)).isAir()) {
+                        carved++;
+                    }
+                }
+            }
+            if (carved < 5) {
+                throw fail("Expected HE crater to carve >=5 blocks, got " + carved);
+            }
+            if (!level.getBlockState(glassA).isAir() && !level.getBlockState(glassB).isAir()) {
+                throw fail("Expected nearby glass windows to shatter from overpressure wavefront");
+            }
+        });
+    }
+
+    /**
+     * Places an exposed glass pane and a sealed obsidian-bunker glass pane at equal distance from a
+     * moderate blast; verifies the exposed window shatters while the sealed bunker window survives.
+     */
+    private static void wallShieldsGlassFromWavefront(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 4, 2));
+
+        // Flat ground pad
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                level.setBlock(origin.offset(dx, 0, dz), Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
+
+        // Exposed glass at +8 X
+        BlockPos exposedGlass = origin.offset(8, 2, 0);
+        level.setBlock(exposedGlass, Blocks.GLASS.defaultBlockState(), 3);
+
+        // Sealed 3x3x3 obsidian bunker around -8 X enclosing a glass pane inside
+        BlockPos bunkerCenter = origin.offset(-8, 2, 0);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos p = bunkerCenter.offset(dx, dy, dz);
+                    boolean shell = Math.abs(dx) == 1 || Math.abs(dy) == 1 || Math.abs(dz) == 1;
+                    level.setBlock(p, shell ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.GLASS.defaultBlockState(), 3);
+                }
+            }
+        }
+
+        BlastSpec spec = BlastSpec.builder(origin.getX() + 0.5, origin.getY() + 1.5, origin.getZ() + 0.5)
+                .energyMJ(300.0)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .worldScale(0.5)
+                .seed(202L)
+                .build();
+        OverpressureEngine.detonate(level, spec);
+        OverpressureEngine.awaitPendingSolvers(5_000L);
+
+        helper.succeedWhen(() -> {
+            if (!level.getBlockState(exposedGlass).isAir()) {
+                throw fail("Expected exposed glass at +8m to shatter");
+            }
+            if (!level.getBlockState(bunkerCenter).is(Blocks.GLASS)) {
+                throw fail("Expected glass inside sealed obsidian bunker at -8m to survive wavefront");
+            }
+        });
+    }
+
+    /**
+     * Detonates a Napalm charge beside an oak tree and verifies the tree sustains defoliation /
+     * charring / fire or ash deposition without crashing.
+     */
+    private static void napalmBlastCharsTreeAndDepositsAsh(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 4, 2));
+
+        // Ground pad
+        for (int dx = -8; dx <= 8; dx++) {
+            for (int dz = -8; dz <= 8; dz++) {
+                level.setBlock(origin.offset(dx, 0, dz), Blocks.DIRT.defaultBlockState(), 3);
+            }
+        }
+        // Build a small oak tree 4 blocks from ground zero
+        BlockPos trunkBase = origin.offset(4, 1, 0);
+        for (int y = 0; y < 5; y++) {
+            level.setBlock(trunkBase.above(y), Blocks.OAK_LOG.defaultBlockState(), 3);
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = 3; dy <= 5; dy++) {
+                    if (dx == 0 && dz == 0 && dy < 5) continue;
+                    level.setBlock(trunkBase.offset(dx, dy, dz), Blocks.OAK_LEAVES.defaultBlockState(), 3);
+                }
+            }
+        }
+
+        BlastSpec spec = BlastSpec.builder(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() + 0.5)
+                .energyMJ(250.0)
+                .profile(BlastProfile.NAPALM)
+                .worldScale(0.6)
+                .seed(303L)
+                .build();
+        OverpressureEngine.detonate(level, spec);
+        OverpressureEngine.awaitPendingSolvers(5_000L);
+
+        helper.succeedWhen(() -> {
+            int thermalMarks = 0;
+            for (int dx = -6; dx <= 8; dx++) {
+                for (int dz = -6; dz <= 6; dz++) {
+                    for (int dy = 1; dy <= 6; dy++) {
+                        BlockState s = level.getBlockState(origin.offset(dx, dy, dz));
+                        if (s.is(Blocks.FIRE) || s.is(OverpressureItems.CHARRED_LOG) || s.is(OverpressureItems.ASH)) {
+                            thermalMarks++;
+                        }
+                    }
+                }
+            }
+            if (thermalMarks < 3) {
+                throw fail("Expected Napalm blast to ignite/char/ash tree area (>=3 marks), got " + thermalMarks);
+            }
+        });
+    }
+
+    /**
+     * Verifies dynamic radiation zone irradiation, inherent radioactive items/blocks
+     * ({@code contaminated_rubble}, {@code fallout_ash}), and {@link OverpressureRadiation#clearAll}.
+     */
+    private static void nuclearRadiationExposureAndClear(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 4, 2));
+
+        // Build a small stone pad
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                level.setBlock(origin.offset(dx, 0, dz), Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
+
+        // 1. Dynamic surface irradiation
+        int irradiated = OverpressureRadiation.irradiateSurfaceZone(
+                level, new Vec3(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5),
+                4.0, 5_000.0f, 300.0f);
+        if (irradiated <= 0) {
+            throw fail("Expected irradiateSurfaceZone to irradiate >0 blocks");
+        }
+        float centerRate = OverpressureRadiation.getBlockEmissionUSvH(level, origin);
+        if (centerRate < OverpressureRadiation.DAMAGE_THRESHOLD_USV_H) {
+            throw fail("Expected irradiated center block emission >= "
+                    + OverpressureRadiation.DAMAGE_THRESHOLD_USV_H + ", got " + centerRate);
+        }
+
+        // 2. Inherent fallout_ash & contaminated_rubble emission
+        BlockPos rubblePos = origin.offset(6, 1, 0);
+        level.setBlock(rubblePos, OverpressureItems.CONTAMINATED_RUBBLE.defaultBlockState(), 3);
+        float rubbleRate = OverpressureRadiation.getBlockEmissionUSvH(level, rubblePos);
+        if (rubbleRate < 1_000.0f) {
+            throw fail("Expected contaminated_rubble inherent emission >=1000 uSv/h, got " + rubbleRate);
+        }
+        float ashItemRate = OverpressureRadiation.getSingleItemEmissionUSvH(
+                OverpressureItems.FALLOUT_ASH_ITEM.getDefaultInstance());
+        if (ashItemRate <= 0.0f) {
+            throw fail("Expected fallout_ash item to have positive inherent radiation emission");
+        }
+
+        // 3. Clearing dynamic radiation removes dynamic blocks cleanly
+        int cleared = OverpressureRadiation.clearAll(level);
+        if (cleared < irradiated) {
+            throw fail("Expected clearAll to clear >= " + irradiated + " blocks, got " + cleared);
+        }
+        float afterClear = OverpressureRadiation.getBlockEmissionUSvH(level, origin);
+        if (afterClear > 1.0f) {
+            throw fail("Expected center stone block emission to drop to 0 after clearAll, got " + afterClear);
+        }
+
+        // 4. Salted nuclear blast deploys smoothly without crashing
+        BlastSpec nuke = BlastSpec.builder(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() + 0.5)
+                .tntEquivalentKg(500_000.0)
+                .profile(BlastProfile.TACTICAL_NUCLEAR)
+                .nuclearVariant(NuclearVariant.SALTED)
+                .worldScale(0.15)
+                .maxEffectRadiusBlocks(24.0)
+                .seed(404L)
+                .build();
+        OverpressureEngine.detonate(level, nuke);
+        OverpressureEngine.awaitPendingSolvers(5_000L);
+
+        helper.succeedWhen(() -> {
+            if (OverpressureEngine.activeBlastCount() < 0) {
+                throw fail("Unexpected negative active blast count");
+            }
+            // Wait until the nuke has carved at least 1 block or irradiated ground zero
+            if (!level.getBlockState(origin).isAir() && OverpressureRadiation.getBlockEmissionUSvH(level, origin) <= 0.0f) {
+                throw fail("Waiting for nuclear detonation prompt crater/fallout");
+            }
+        });
+    }
+
+    /**
+     * Detonates a high-altitude nuclear EMP burst ({@code destroysTerrain(false)}) and verifies that
+     * {@link OverpressureEvents#EMP_PULSE} fires with positive intensity while sparing ground blocks.
+     */
+    private static void empPulseSparesTerrainAndNotifiesListeners(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ground = helper.absolutePos(new BlockPos(2, 4, 2));
+        level.setBlock(ground, Blocks.GLASS.defaultBlockState(), 3);
+        RECORDED_EMPS.removeIf(p -> p.sourceSpec().seed() == 505L);
+
+        BlastSpec emp = BlastSpec.builder(ground.getX() + 0.5, ground.getY() + 140.0, ground.getZ() + 0.5)
+                .tntEquivalentKg(500_000.0)
+                .burstGeometry(BurstGeometry.airburst(140.0))
+                .profile(BlastProfile.TACTICAL_NUCLEAR)
+                .destroysTerrain(false)
+                .worldScale(0.35)
+                .maxEffectRadiusBlocks(180.0)
+                .seed(505L)
+                .build();
+        OverpressureEngine.detonate(level, emp);
+
+        helper.runAfterDelay(5, () -> {
+            EmpPulse pulse = RECORDED_EMPS.stream()
+                    .filter(p -> p.sourceSpec().seed() == 505L)
+                    .findFirst()
+                    .orElse(null);
+            if (pulse == null) {
+                throw fail("Expected OverpressureEvents.EMP_PULSE to fire for high-altitude nuclear EMP");
+            }
+            if (pulse.radiusBlocks() <= 50.0) {
+                throw fail("Expected large EMP radius (>50m), got " + pulse.radiusBlocks());
+            }
+            if (pulse.intensityAt(ground.getX() + 0.5, ground.getY() + 0.5, ground.getZ() + 0.5) <= 0.0) {
+                throw fail("Expected positive EMP intensity at ground directly under airburst");
+            }
+            if (!level.getBlockState(ground).is(Blocks.GLASS)) {
+                throw fail("High-altitude EMP must not destroy ground-level glass/terrain");
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Releases a non-explosive tactical smoke plume and verifies line-of-sight optical occlusion
+     * returns {@code true} across the plume while leaving nearby fragile blocks intact.
+     */
+    private static void smokePlumeOccludesLosWithoutCrater(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(2, 4, 2));
+        level.setBlock(center.below(), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(center.offset(2, 0, 0), Blocks.GLASS.defaultBlockState(), 3);
+
+        PlumeSpec plume = PlumeSpec.builder(center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5, PlumeSpec.Kind.SMOKE)
+                .radiusBlocks(10)
+                .durationTicks(120)
+                .emitterTicks(40)
+                .seed(606L)
+                .build();
+        OverpressureEngine.releasePlume(level, plume);
+
+        Vec3 from = new Vec3(center.getX() - 4.0, center.getY() + 1.0, center.getZ() + 0.5);
+        Vec3 to = new Vec3(center.getX() + 5.0, center.getY() + 1.0, center.getZ() + 0.5);
+
+        helper.succeedWhen(() -> {
+            if (!OverpressureEngine.isSmokeOccluded(level, from, to)) {
+                throw fail("Expected smoke plume to occlude optical LOS across center");
+            }
+            if (!level.getBlockState(center.offset(2, 0, 0)).is(Blocks.GLASS)) {
+                throw fail("Non-explosive smoke plume must not break glass");
+            }
+        });
+    }
+
+    private static GameTestAssertException fail(String msg) {
+        return new GameTestAssertException(Component.literal(msg), 0);
+    }
+}

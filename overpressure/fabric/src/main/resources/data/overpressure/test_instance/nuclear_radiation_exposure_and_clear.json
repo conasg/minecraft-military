@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "overpressure:nuclear_radiation_exposure_and_clear",
+  "environment": "overpressure:default",
+  "structure": "overpressure:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

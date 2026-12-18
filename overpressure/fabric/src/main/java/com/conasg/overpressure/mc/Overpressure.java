@@ -2,6 +2,7 @@ package com.conasg.overpressure.mc;
 
 import com.conasg.overpressure.mc.burn.BurningTreeManager;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
+import com.conasg.overpressure.mc.gametest.OverpressureGameTests;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
 import com.conasg.overpressure.mc.radiation.OverpressureEffects;
 import com.conasg.overpressure.mc.radiation.OverpressureItems;
@@ -31,6 +32,7 @@ public final class Overpressure implements ModInitializer {
         OverpressureNetwork.registerPayloads();
         RadiationManager.registerHooks();
         OverpressureCommand.register();
+        OverpressureGameTests.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             OverpressureEngine.tickServer(server);
             RadiationManager.tickServer(server);

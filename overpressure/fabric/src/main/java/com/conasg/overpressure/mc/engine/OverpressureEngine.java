@@ -155,6 +155,9 @@ public final class OverpressureEngine {
 
     /** Clears pending jobs and shuts down background workers cleanly on server stop. */
     public static void shutdown() {
+        for (ActiveBlastJob job : ACTIVE_JOBS) {
+            job.cancel();
+        }
         ACTIVE_JOBS.clear();
         ACTIVE_PLUMES.clear();
         ExecutorService pool = workerPool;
@@ -166,6 +169,16 @@ public final class OverpressureEngine {
 
     public static int activeBlastCount() {
         return ACTIVE_JOBS.size() + ACTIVE_PLUMES.size();
+    }
+
+    /**
+     * Waits for all active off-thread blast solvers to finish computing their plans.
+     * Intended for deterministic headless GameTests (where server ticks run faster than wall clock).
+     */
+    public static void awaitPendingSolvers(long timeoutMs) {
+        for (ActiveBlastJob job : ACTIVE_JOBS) {
+            job.awaitSolvers(timeoutMs);
+        }
     }
 
     private static ExecutorService ensureWorkerPool() {

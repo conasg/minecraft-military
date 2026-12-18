@@ -120,6 +120,7 @@ final class ActiveBlastJob {
     private final CompletableFuture<WavefrontEffectsResult> wavefrontEffectsFuture;
 
     private int elapsedTicks = 0;
+    private volatile boolean cancelled = false;
     private boolean promptUnpacked = false;
     private boolean wavefrontSolved = false;
     private boolean wavefrontEffectsUnpacked = false;
@@ -232,18 +233,24 @@ final class ActiveBlastJob {
         //    - wavefrontEffectsFuture: tree felling + fragile glass + gas (chained after wavefront, never blocks entities)
         this.promptFuture = CompletableFuture.supplyAsync(this::solvePromptOffThread, workerPool)
                 .exceptionally(err -> {
-                    Overpressure.LOGGER.error("Prompt crater/thermal solver failed for blast {}", blastId, err);
+                    if (!cancelled && !isShutdownInterruption(err)) {
+                        Overpressure.LOGGER.error("Prompt crater/thermal solver failed for blast {}", blastId, err);
+                    }
                     return null;
                 });
-        this.wavefrontOnlyFuture = CompletableFuture.supplyAsync(() -> WavefrontSolver.solve(snapshot, spec), workerPool)
+        this.wavefrontOnlyFuture = CompletableFuture.supplyAsync(() -> cancelled ? null : WavefrontSolver.solve(snapshot, spec), workerPool)
                 .exceptionally(err -> {
-                    Overpressure.LOGGER.error("Wavefront solver failed for blast {}", blastId, err);
+                    if (!cancelled && !isShutdownInterruption(err)) {
+                        Overpressure.LOGGER.error("Wavefront solver failed for blast {}", blastId, err);
+                    }
                     return null;
                 });
         this.wavefrontEffectsFuture = this.wavefrontOnlyFuture.thenApplyAsync(
-                        wf -> wf == null ? null : solveWavefrontEffectsOffThread(wf), workerPool)
+                        wf -> (cancelled || wf == null) ? null : solveWavefrontEffectsOffThread(wf), workerPool)
                 .exceptionally(err -> {
-                    Overpressure.LOGGER.error("Wavefront effects solver failed for blast {}", blastId, err);
+                    if (!cancelled && !isShutdownInterruption(err)) {
+                        Overpressure.LOGGER.error("Wavefront effects solver failed for blast {}", blastId, err);
+                    }
                     return null;
                 });
 
@@ -297,6 +304,9 @@ final class ActiveBlastJob {
     }
 
     private PromptSolveResult solvePromptOffThread() {
+        if (cancelled || Thread.currentThread().isInterrupted()) {
+            return null;
+        }
         CraterRaytracer.TraceResult crater = CraterRaytracer.trace(snapshot, spec);
         CraterGeologyPlanner.GeologyResult geology = CraterGeologyPlanner.plan(snapshot, spec, crater);
         WaterEvaporationPlanner.WaterResult water = WaterEvaporationPlanner.WaterResult.EMPTY;
@@ -324,6 +334,9 @@ final class ActiveBlastJob {
     }
 
     private WavefrontEffectsResult solveWavefrontEffectsOffThread(WavefrontSolver wf) {
+        if (cancelled || Thread.currentThread().isInterrupted()) {
+            return null;
+        }
         TreeBlastPlanner.TreePlanResult treePlan = TreeBlastPlanner.plan(snapshot, spec, wf, null);
         List<WavefrontSolver.FragileHit> fragile = wf.findFragileBlocks(snapshot, treePlan.claimedBlocks());
         GasPlumeSolver gas = null;
@@ -335,12 +348,46 @@ final class ActiveBlastJob {
         return new WavefrontEffectsResult(treePlan.actions(), fragile, gas);
     }
 
+    /** Cancels any in-flight off-thread solver futures cleanly (called during server stop). */
+    void cancel() {
+        this.cancelled = true;
+        this.promptFuture.cancel(true);
+        this.wavefrontOnlyFuture.cancel(true);
+        this.wavefrontEffectsFuture.cancel(true);
+    }
+
+    /** Blocks up to {@code timeoutMs} for off-thread solvers to finish (intended for headless GameTests). */
+    void awaitSolvers(long timeoutMs) {
+        try {
+            CompletableFuture.allOf(promptFuture, wavefrontOnlyFuture, wavefrontEffectsFuture)
+                    .get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception ignored) {
+            // GameTest assertions will report any incomplete state cleanly
+        }
+    }
+
+    private static boolean isShutdownInterruption(Throwable err) {
+        Throwable cur = err;
+        while (cur != null) {
+            if (cur instanceof java.util.concurrent.CancellationException
+                    || cur instanceof java.util.concurrent.RejectedExecutionException
+                    || cur instanceof InterruptedException) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
     /**
      * Advances this blast by one server tick within a strict per-tick CPU budget.
      *
      * @return {@code true} once all destruction, delayed trauma, and lingering fields have finished.
      */
     boolean tick() {
+        if (cancelled) {
+            return true;
+        }
         elapsedTicks++;
 
         if (!promptUnpacked && promptFuture.isDone()) {

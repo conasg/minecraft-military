@@ -11,5 +11,6 @@
   "item.overpressure.cbrn_helmet": "CBRN Respirator Hood",
   "item.overpressure.cbrn_chestplate": "CBRN Hazmat Suit",
   "item.overpressure.cbrn_leggings": "CBRN Hazmat Trousers",
-  "item.overpressure.cbrn_boots": "CBRN Hazmat Boots"
+  "item.overpressure.cbrn_boots": "CBRN Hazmat Boots",
+  "tag.item.overpressure.radiation_protective": "Radiation Protective Gear"
 }

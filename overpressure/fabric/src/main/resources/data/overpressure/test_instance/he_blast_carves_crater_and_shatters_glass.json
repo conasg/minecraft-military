@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "overpressure:he_blast_carves_crater_and_shatters_glass",
+  "environment": "overpressure:default",
+  "structure": "overpressure:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

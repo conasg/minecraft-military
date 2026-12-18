@@ -64,6 +64,17 @@ loom {
     }
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet = false
+        this.modId = "overpressure"
+        eula = true
+        enableGameTests = true
+        enableClientGameTests = false
+        clearRunDirectory = true
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:$minecraftVersion")
     implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
