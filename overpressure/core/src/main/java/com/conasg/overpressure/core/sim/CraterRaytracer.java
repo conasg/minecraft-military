@@ -562,10 +562,63 @@ public final class CraterRaytracer {
     }
 
     /**
+     * Computes the physical luminous fireball source point(s) for prompt thermal radiation LOS checks:
+     * {@code [0]} is the elevated fireball core center; {@code [1]} (non-null for nuclear double-flash
+     * bursts) is the upper glowing dome that shines over low foreground hills/roofs while steep ridges
+     * and concrete blast walls still cast crisp thermal shadows.
+     */
+    public static Vec3[] fireballThermalSources(VoxelWorldView world, BlastSpec spec, BlastRadii radii) {
+        boolean isNuclear = spec.profile().doubleFlash();
+        boolean isAirburst = spec.burstGeometry() instanceof com.conasg.overpressure.core.spec.BurstGeometry.Airburst;
+        double minValidY = world.minY() + 1.0;
+        double maxValidY = Math.max(minValidY, world.maxY() - 1.0);
+        double baseY = spec.origin().y();
+        double fbR = Math.max(2.0, radii.fireballRadius());
+
+        double coreOffsetY;
+        if (isAirburst) {
+            coreOffsetY = 0.0;
+        } else if (isNuclear) {
+            // Nuclear thermal pulse peaks as the blazing fireball lifts clear of ground zero
+            coreOffsetY = Math.max(4.0, fbR * 0.65);
+        } else {
+            coreOffsetY = Math.max(2.0, Math.min(8.0, fbR * 0.50));
+        }
+        double coreY = Math.max(minValidY, Math.min(maxValidY, baseY + coreOffsetY));
+        Vec3 core = new Vec3(spec.origin().x(), coreY, spec.origin().z());
+
+        if (!isNuclear) {
+            return new Vec3[]{core, null};
+        }
+        double crownOffsetY = isAirburst ? fbR * 0.55 : Math.max(6.0, fbR * 1.15);
+        double crownY = Math.max(minValidY, Math.min(maxValidY, baseY + crownOffsetY));
+        Vec3 crown = crownY > coreY + 1.0
+                ? new Vec3(spec.origin().x(), crownY, spec.origin().z())
+                : null;
+        return new Vec3[]{core, crown};
+    }
+
+    /**
+     * Evaluates optical visibility of the luminous fireball from {@code target}: returns {@code 1.0}
+     * if the fireball core is directly visible, {@code 0.62} if only the upper fireball dome peeks
+     * over a ridge or rooftop (partial penumbra illumination), or {@code 0.0} in full shadow.
+     */
+    public static double thermalVisibilityFactor(VoxelWorldView world, Vec3 core, Vec3 crown, Vec3 target) {
+        if (hasOpticalLineOfSight(world, core, target)) {
+            return 1.0;
+        }
+        if (crown != null && hasOpticalLineOfSight(world, crown, target)) {
+            return 0.62;
+        }
+        return 0.0;
+    }
+
+    /**
      * Sweeps flammable structures (wooden village roofs, walls, logs, fences, hay, wool, trees)
-     * via O(1) {@link VoxelWorldView#sectionMaybeHasFlammable} section skipping and direct optical
-     * line-of-sight checks — igniting exposed blast-facing surfaces cleanly without sparse ray lines
-     * while strictly respecting optical shadows behind stone/concrete walls.
+     * radially inside-out via O(1) {@link VoxelWorldView#sectionMaybeHasFlammable} section skipping,
+     * elevated fireball LOS checks, and organic wind/lobe outer feathering — igniting exposed
+     * fireball-facing surfaces evenly 360° without chunk-line cutoffs or sterile circular rings
+     * while strictly respecting thermal shadows behind concrete/stone walls and hills.
      */
     private static List<ThermalIgnition> tracePromptThermalIgnitions(
             VoxelWorldView world, BlastSpec spec, BlastRadii radii, CraterGrid destroyedGrid) {
@@ -578,90 +631,146 @@ public final class CraterRaytracer {
         int ox = (int) Math.floor(spec.origin().x());
         int oy = (int) Math.floor(spec.origin().y());
         int oz = (int) Math.floor(spec.origin().z());
-        int rInt = (int) Math.ceil(maxThermalR);
+        double scanOuterR = maxThermalR * 1.24;
+        int rInt = (int) Math.ceil(scanOuterR);
 
         int minX = ox - rInt, maxX = ox + rInt;
         int airburstDrop = spec.burstGeometry() instanceof com.conasg.overpressure.core.spec.BurstGeometry.Airburst(double h)
                 ? (int) Math.ceil(h) + 18 : 40;
         int minY = Math.max(world.minY(), oy - Math.max(40, Math.min(rInt + 16, airburstDrop)));
-        int maxY = Math.min(world.maxY(), oy + Math.min(rInt, 64));
+        int maxY = Math.min(world.maxY(), oy + Math.min(rInt, 72));
         int minZ = oz - rInt, maxZ = oz + rInt;
 
         int minCX = minX >> 4, maxCX = maxX >> 4;
         int minSY = minY >> 4, maxSY = maxY >> 4;
         int minCZ = minZ >> 4, maxCZ = maxZ >> 4;
 
-        // Modestly elevated fireball center (2..5 blocks) so village roofs catch cleanly while walls/hills cast crisp shadows
-        Vec3 losOrigin = spec.origin().add(0.0,
-                spec.profile().doubleFlash() ? Math.min(5.0, Math.max(2.5, radii.fireballRadius() * 0.25)) : 2.0, 0.0);
-        double maxRSq = maxThermalR * maxThermalR;
+        Vec3[] thermalSources = fireballThermalSources(world, spec, radii);
+        Vec3 losCore = thermalSources[0];
+        Vec3 losCrown = thermalSources[1];
+
+        double maxScanRSq = scanOuterR * scanOuterR;
         long seed = spec.seed() ^ 0x7468_6572L;
+        // Deterministic prevailing wind matching fallout/scorch elongation so fire zones aren't sterile circles
+        double windAngle = (((spec.seed() >>> 16) & 0xFFFFL) / 65535.0) * Math.PI * 2.0;
+        double windX = Math.cos(windAngle);
+        double windZ = Math.sin(windAngle);
+        boolean applyFeather = maxThermalR >= 14.0;
 
-        Map<BlockCoord, ThermalIgnition> ignited = new HashMap<>();
-        int maxIgnitions = spec.profile().doubleFlash() ? 3_500 : 800;
-
-        outer:
+        // Sort candidate chunk columns radially inside-out from ground zero so hitting maxIgnitions
+        // never slices the thermal fire zone along a straight chunk boundary!
+        int originCX = ox >> 4;
+        int originCZ = oz >> 4;
+        int colCount = (maxCX - minCX + 1) * (maxCZ - minCZ + 1);
+        List<long[]> chunkCols = new ArrayList<>(colCount);
         for (int cx = minCX; cx <= maxCX; cx++) {
             for (int cz = minCZ; cz <= maxCZ; cz++) {
-                for (int sy = minSY; sy <= maxSY; sy++) {
-                    if (!world.sectionMaybeHasFlammable(cx, sy, cz)) {
-                        continue; // O(1) skip for stone/dirt/air-only sections
-                    }
-                    int x0 = Math.max(minX, cx << 4), x1 = Math.min(maxX, (cx << 4) + 15);
-                    int y0 = Math.max(minY, sy << 4), y1 = Math.min(maxY, (sy << 4) + 15);
-                    int z0 = Math.max(minZ, cz << 4), z1 = Math.min(maxZ, (cz << 4) + 15);
+                long dcx = (long) cx - originCX;
+                long dcz = (long) cz - originCZ;
+                chunkCols.add(new long[]{cx, cz, dcx * dcx + dcz * dcz});
+            }
+        }
+        chunkCols.sort(Comparator.comparingLong(a -> a[2]));
 
-                    for (int y = y0; y <= y1; y++) {
-                        for (int z = z0; z <= z1; z++) {
-                            for (int x = x0; x <= x1; x++) {
-                                double dx = (x + 0.5) - spec.origin().x();
-                                double dy = (y + 0.5) - spec.origin().y();
-                                double dz = (z + 0.5) - spec.origin().z();
-                                double dSq = dx * dx + dy * dy + dz * dz;
-                                if (dSq > maxRSq || dSq < 1.0) {
-                                    continue;
-                                }
-                                VoxelMaterial mat = world.get(x, y, z);
-                                if (!mat.flammable()) {
-                                    continue;
-                                }
-                                // Don't directly ignite natural tree trunks/leaves with persistent Minecraft fire:
-                                // the blast wind blows out bark flames leaving authentic bare stripped trunks & felled logs
-                                // (wooden buildings/planks/fences/wool/hay and scorched ground still ignite normally!).
-                                if ("wood_log".equals(mat.id()) || "leaves".equals(mat.id())) {
-                                    continue;
-                                }
-                                if (destroyedGrid.isDestroyed(x, y, z)) {
-                                    continue;
-                                }
+        Map<BlockCoord, ThermalIgnition> ignited = new HashMap<>();
+        int maxIgnitions = spec.profile().doubleFlash() ? 4_500 : 1_000;
 
-                                double dist = Math.sqrt(dSq);
-                                double fluence = BlastPhysics.thermalFluenceJPerCm2(spec, dist);
-                                if (fluence < mat.ignitionFluenceJCm2()) {
+        outer:
+        for (long[] col : chunkCols) {
+            int cx = (int) col[0];
+            int cz = (int) col[1];
+            for (int sy = minSY; sy <= maxSY; sy++) {
+                if (!world.sectionMaybeHasFlammable(cx, sy, cz)) {
+                    continue; // O(1) skip for stone/dirt/air-only sections
+                }
+                int x0 = Math.max(minX, cx << 4), x1 = Math.min(maxX, (cx << 4) + 15);
+                int y0 = Math.max(minY, sy << 4), y1 = Math.min(maxY, (sy << 4) + 15);
+                int z0 = Math.max(minZ, cz << 4), z1 = Math.min(maxZ, (cz << 4) + 15);
+
+                for (int y = y0; y <= y1; y++) {
+                    for (int z = z0; z <= z1; z++) {
+                        for (int x = x0; x <= x1; x++) {
+                            double dx = (x + 0.5) - spec.origin().x();
+                            double dy = (y + 0.5) - spec.origin().y();
+                            double dz = (z + 0.5) - spec.origin().z();
+                            double dSq = dx * dx + dy * dy + dz * dz;
+                            if (dSq > maxScanRSq || dSq < 1.0) {
+                                continue;
+                            }
+                            VoxelMaterial mat = world.get(x, y, z);
+                            if (!mat.flammable()) {
+                                continue;
+                            }
+                            // Don't directly ignite natural tree trunks/leaves with persistent Minecraft fire:
+                            // the blast wind blows out bark flames leaving authentic bare stripped trunks & felled logs
+                            // (wooden buildings/planks/fences/wool/hay and scorched ground still ignite normally!).
+                            if ("wood_log".equals(mat.id()) || "leaves".equals(mat.id())) {
+                                continue;
+                            }
+                            if (destroyedGrid.isDestroyed(x, y, z)) {
+                                continue;
+                            }
+
+                            double dist = Math.sqrt(dSq);
+                            double localEdge = maxThermalR;
+                            double outerFeather = 1.0;
+                            if (applyFeather) {
+                                double horiz = Math.hypot(dx, dz);
+                                double invH = 1.0 / Math.max(1.0, horiz);
+                                double windDot = (dx * windX + dz * windZ) * invH;
+                                double dirLobe = spatialNoise(dx * invH * 2.3, 0.7, dz * invH * 2.3, seed ^ 0x41F1L);
+                                double patchNoise = spatialNoise(x * 0.055, y * 0.08, z * 0.055, seed ^ 0x9C2BL);
+                                double windStretch = 1.0 + 0.16 * windDot;
+                                localEdge = maxThermalR * windStretch * (0.76 + 0.44 * dirLobe + 0.16 * (patchNoise - 0.5));
+                                if (dist > localEdge) {
                                     continue;
                                 }
-
-                                // Natural dense-to-patchy ignition probability so every facing house catches well
-                                double ratio = Math.min(4.0, fluence / Math.max(1.0, mat.ignitionFluenceJCm2()));
-                                double prob = Math.min(0.82, 0.28 + 0.20 * ratio);
-                                if (hash3(x, y, z, seed) > prob) {
-                                    continue;
+                                double edgeFrac = dist / Math.max(1.0, localEdge);
+                                if (edgeFrac > 0.52) {
+                                    double tail = Math.max(0.0, 1.0 - (edgeFrac - 0.52) / 0.48);
+                                    outerFeather = Math.pow(tail, 1.45) * (0.35 + 1.15 * patchNoise);
                                 }
+                            } else if (dist > maxThermalR) {
+                                continue;
+                            }
 
-                                // Pick an exposed air face facing toward the blast (or top roof face y+1)
-                                BlockCoord airPos = findBlastFacingAir(world, x, y, z, losOrigin);
-                                if (airPos == null || ignited.containsKey(airPos)) {
-                                    continue;
-                                }
+                            double chunkFeather = world.loadedBoundaryFeather(x, z);
+                            if (chunkFeather <= 0.01) {
+                                continue;
+                            }
 
-                                if (!hasOpticalLineOfSight(world, losOrigin, airPos.center())) {
-                                    continue; // Strict optical blast shadow — shielded backs stay unburned!
-                                }
+                            double baseFluence = BlastPhysics.thermalFluenceJPerCm2(spec, dist);
+                            if (baseFluence < mat.ignitionFluenceJCm2()) {
+                                continue;
+                            }
 
-                                ignited.put(airPos, new ThermalIgnition(airPos, new BlockCoord(x, y, z), fluence));
-                                if (ignited.size() >= maxIgnitions) {
-                                    break outer;
-                                }
+                            // Pick an exposed air face facing toward the elevated fireball (or top roof face y+1)
+                            BlockCoord airPos = findBlastFacingAir(world, x, y, z, losCore);
+                            if (airPos == null || ignited.containsKey(airPos)) {
+                                continue;
+                            }
+
+                            double vis = thermalVisibilityFactor(world, losCore, losCrown, airPos.center());
+                            if (vis <= 0.0) {
+                                continue; // Strict optical thermal shadow — shielded backs stay unburned!
+                            }
+
+                            double effectiveFluence = baseFluence * vis;
+                            if (effectiveFluence < mat.ignitionFluenceJCm2()) {
+                                continue;
+                            }
+
+                            // Natural dense-to-feathered ignition probability so facing roofs/walls catch cleanly
+                            // while outer fringes transition organically into isolated pockets and surviving timber.
+                            double ratio = Math.min(4.0, effectiveFluence / Math.max(1.0, mat.ignitionFluenceJCm2()));
+                            double prob = Math.min(0.86, (0.28 + 0.20 * ratio) * outerFeather * chunkFeather);
+                            if (hash3(x, y, z, seed) > prob) {
+                                continue;
+                            }
+
+                            ignited.put(airPos, new ThermalIgnition(airPos, new BlockCoord(x, y, z), effectiveFluence));
+                            if (ignited.size() >= maxIgnitions) {
+                                break outer;
                             }
                         }
                     }

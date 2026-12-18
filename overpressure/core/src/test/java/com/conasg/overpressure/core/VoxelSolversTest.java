@@ -611,6 +611,79 @@ class VoxelSolversTest {
                 "Kinetic shock-jolt should still shatter nearby glass windows");
     }
 
+    @Test
+    void nuclearFireballShinesOverLowForegroundObstacleOntoDistantHouse() {
+        // Tall world (y = 60..120) so the ~25-block-tall nuclear fireball dome sits well above a 5-block fence/cottage
+        ArrayVoxelWorld world = new ArrayVoxelWorld(-48, 60, -48, 97, 60, 97);
+        world.fill(-48, 60, -48, 48, 63, 48, VoxelMaterial.STONE);
+
+        // Low 5-block foreground wall at x = 18 (would completely shadow x = 36 from a ground-level y+5 point!)
+        world.fill(18, 64, -12, 18, 68, 12, VoxelMaterial.REINFORCED_CONCRETE);
+        // Distant wooden house at x = 36
+        world.fill(36, 64, -8, 36, 69, 8, VoxelMaterial.WOOD_PLANKS);
+
+        BlastSpec nuke = BlastSpec.tacticalNuke500t(new Vec3(0.5, 64.5, 0.5), BurstGeometry.SURFACE, 0.60);
+        CraterRaytracer.TraceResult trace = CraterRaytracer.trace(world, nuke);
+
+        boolean ignitedDistantHouse = trace.promptThermalIgnitions().stream()
+                .anyMatch(ig -> ig.surfaceBlock().x() == 36);
+        assertTrue(ignitedDistantHouse,
+                "Elevated blinding nuclear fireball must shine over a low 5-block foreground obstacle to ignite distant timber");
+    }
+
+    @Test
+    void nuclearPromptThermalIgnitionsRadiateRadiallyAcrossAllFourQuadrants() {
+        ArrayVoxelWorld world = new ArrayVoxelWorld(-48, 60, -48, 97, 40, 97);
+        world.fill(-48, 60, -48, 48, 63, 48, VoxelMaterial.STONE);
+
+        // Dense wooden facades in all four cardinal directions around ground zero
+        world.fill(26, 64, -14, 26, 70, 14, VoxelMaterial.WOOD_PLANKS);
+        world.fill(-26, 64, -14, -26, 70, 14, VoxelMaterial.WOOD_PLANKS);
+        world.fill(-14, 64, 26, 14, 70, 26, VoxelMaterial.WOOD_PLANKS);
+        world.fill(-14, 64, -26, 14, 70, -26, VoxelMaterial.WOOD_PLANKS);
+
+        BlastSpec nuke = BlastSpec.tacticalNuke500t(new Vec3(0.5, 64.5, 0.5), BurstGeometry.SURFACE, 0.60);
+        CraterRaytracer.TraceResult trace = CraterRaytracer.trace(world, nuke);
+
+        boolean hitEast = trace.promptThermalIgnitions().stream().anyMatch(ig -> ig.surfaceBlock().x() > 20);
+        boolean hitWest = trace.promptThermalIgnitions().stream().anyMatch(ig -> ig.surfaceBlock().x() < -20);
+        boolean hitSouth = trace.promptThermalIgnitions().stream().anyMatch(ig -> ig.surfaceBlock().z() > 20);
+        boolean hitNorth = trace.promptThermalIgnitions().stream().anyMatch(ig -> ig.surfaceBlock().z() < -20);
+
+        assertTrue(hitEast && hitWest && hitSouth && hitNorth,
+                "Radial inside-out thermal sweep must ignite exposed wood in all four quadrants (E="
+                        + hitEast + ", W=" + hitWest + ", S=" + hitSouth + ", N=" + hitNorth + ")");
+    }
+
+    @Test
+    void loadedBoundaryFeatherSmoothlySuppressesOuterEdgeDamage() {
+        ArrayVoxelWorld base = new ArrayVoxelWorld(-40, 60, -40, 81, 30, 81);
+        base.fill(-40, 60, -40, 40, 62, 40, VoxelMaterial.STONE);
+        base.fill(-40, 63, -40, 40, 63, 40, VoxelMaterial.DIRT);
+        base.fill(28, 64, -8, 28, 69, 8, VoxelMaterial.WOOD_PLANKS);
+        base.fill(-28, 64, -8, -28, 69, 8, VoxelMaterial.WOOD_PLANKS);
+
+        // Simulate an unloaded-chunk wall starting at x = 24 on the east side
+        com.conasg.overpressure.core.world.VoxelWorldView feathered = new com.conasg.overpressure.core.world.VoxelWorldView() {
+            @Override public VoxelMaterial get(int x, int y, int z) { return base.get(x, y, z); }
+            @Override public boolean isLoaded(int x, int y, int z) { return base.isLoaded(x, y, z); }
+            @Override public int minY() { return base.minY(); }
+            @Override public int maxY() { return base.maxY(); }
+            @Override public double loadedBoundaryFeather(int x, int z) { return x >= 24 ? 0.0 : 1.0; }
+        };
+
+        BlastSpec nuke = BlastSpec.tacticalNuke500t(new Vec3(0.5, 64.5, 0.5), BurstGeometry.SURFACE, 0.60);
+        CraterRaytracer.TraceResult trace = CraterRaytracer.trace(feathered, nuke);
+        CraterGeologyPlanner.GeologyResult geology = CraterGeologyPlanner.plan(feathered, nuke, trace);
+
+        assertTrue(trace.promptThermalIgnitions().stream().anyMatch(ig -> ig.surfaceBlock().x() == -28),
+                "Interior west wood wall must still ignite normally");
+        assertTrue(trace.promptThermalIgnitions().stream().noneMatch(ig -> ig.surfaceBlock().x() >= 24),
+                "Thermal ignitions must vanish where loadedBoundaryFeather reaches 0");
+        assertTrue(geology.surfaceScorches().stream().noneMatch(s -> s.pos().x() >= 24),
+                "Surface scorch must vanish where loadedBoundaryFeather reaches 0");
+    }
+
     private static double bandKillFraction(Set<BlockCoord> affected, int y, int rMin, int rMax) {
         int total = 0;
         int hit = 0;

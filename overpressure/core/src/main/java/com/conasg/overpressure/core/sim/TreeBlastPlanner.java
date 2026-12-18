@@ -224,7 +224,9 @@ public final class TreeBlastPlanner {
             double shieldShift = coverTransmission < 0.28
                     ? ((0.28 - coverTransmission) / 0.28) * 0.55
                     : 0.0;
-            double zoneFrac = ((horizDist - innerVapR) / bandSpan) + noiseShift + shieldShift;
+            double chunkFeather = world.loadedBoundaryFeather(tree.rootPos.x(), tree.rootPos.z());
+            double boundaryShift = (1.0 - chunkFeather) * 0.85;
+            double zoneFrac = ((horizDist - innerVapR) / bandSpan) + noiseShift + shieldShift + boundaryShift;
 
             boolean baseInCrater = (craterDestroyed != null && craterDestroyed.contains(tree.rootPos))
                     || (craterCutR > 0.0 && horizDist <= craterCutR * (0.92 + 0.08 * lobeNoise));

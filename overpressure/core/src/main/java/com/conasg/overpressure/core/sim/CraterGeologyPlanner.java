@@ -451,11 +451,14 @@ public final class CraterGeologyPlanner {
         int groundRefY = spec.burstGeometry() instanceof BurstGeometry.Airburst(double h)
                 ? (int) Math.floor(spec.origin().y() - h)
                 : oy;
-        int scanR = (int) Math.ceil(scorchRadius * 1.28);
+        int scanR = (int) Math.ceil(scorchRadius * 1.38);
         long seed = spec.seed() ^ 0x5343_4F52L;
-        Vec3 losOrigin = spec.burstGeometry() instanceof BurstGeometry.Airburst
-                ? spec.origin()
-                : spec.origin().add(0.0, isNuclear ? Math.max(4.0, radii.fireballRadius() * 0.45) : 2.0, 0.0);
+        Vec3[] thermalSources = CraterRaytracer.fireballThermalSources(world, spec, radii);
+        Vec3 losCore = thermalSources[0];
+        Vec3 losCrown = thermalSources[1];
+        double windAngle = (((spec.seed() >>> 16) & 0xFFFFL) / 65535.0) * Math.PI * 2.0;
+        double windX = Math.cos(windAngle);
+        double windZ = Math.sin(windAngle);
 
         List<SurfaceScorch> out = new ArrayList<>();
 
@@ -468,12 +471,18 @@ public final class CraterGeologyPlanner {
                 int x = ox + dx;
                 int z = oz + dz;
 
-                // Distance-amplified angular lobes + multi-octave spatial noise so the outer scorch ring
-                // feathers organically into surviving grass rather than wiping a vast solid circle!
+                double chunkFeather = world.loadedBoundaryFeather(x, z);
+                if (chunkFeather <= 0.01) {
+                    continue;
+                }
+
+                // Distance-amplified angular lobes, subtle downwind stretch, and multi-octave spatial noise
+                // so the outer scorch ring feathers organically into surviving grass instead of a compass circle!
                 double invR = 1.0 / Math.max(1.0, r);
+                double windStretch = 1.0 + 0.14 * ((dx * windX + dz * windZ) * invR);
                 double dirNoise = CraterRaytracer.spatialNoise(dx * invR * 2.4, 0.7, dz * invR * 2.4, seed ^ 0x3141L);
                 double nLarge = CraterRaytracer.spatialNoise(x * 0.045, 0.5, z * 0.045, seed ^ 0x2718L);
-                double localEdge = scorchRadius * (0.72 + 0.56 * dirNoise + 0.24 * (nLarge - 0.5));
+                double localEdge = scorchRadius * windStretch * (0.72 + 0.56 * dirNoise + 0.24 * (nLarge - 0.5));
                 if (r > localEdge) {
                     continue;
                 }
@@ -510,14 +519,21 @@ public final class CraterGeologyPlanner {
                     double baseGrad = Math.pow(Math.max(0.0, 1.0 - bandFrac), 1.80);
                     killProb = Math.min(0.96, rimBoost + baseGrad * (0.20 + 1.15 * patch));
                 }
+                killProb *= chunkFeather;
                 if (nFine > killProb) {
                     continue;
                 }
 
-                // Optical blast-shadow check outside immediate rim: grass behind a concrete wall or hill stays green!
+                // Optical fireball-shadow check outside immediate rim: grass behind a bunker wall or steep ridge stays green,
+                // while elevated nuclear fireball domes shine cleanly over low foreground houses and bumps!
+                double vis = 1.0;
                 if (r > actualRadius * 1.30) {
                     Vec3 target = new Vec3(x + 0.5, surfaceY + 1.15, z + 0.5);
-                    if (!CraterRaytracer.hasOpticalLineOfSight(world, losOrigin, target)) {
+                    vis = CraterRaytracer.thermalVisibilityFactor(world, losCore, losCrown, target);
+                    if (vis <= 0.0) {
+                        continue;
+                    }
+                    if (vis < 1.0 && nFine > killProb * vis) {
                         continue;
                     }
                 }
@@ -538,7 +554,7 @@ public final class CraterGeologyPlanner {
                 boolean igniteGround = false;
                 if (isNuclear && kind != ScorchKind.MELT_SNOW && bandFrac < 0.72) {
                     double firePatch = CraterRaytracer.spatialNoise(x * 0.14 + 3.1, 0.5, z * 0.14 - 2.7, seed ^ 0xF1AE);
-                    double fireProb = Math.pow(1.0 - bandFrac / 0.72, 1.15) * (firePatch > 0.44 ? 0.34 : 0.08);
+                    double fireProb = Math.pow(1.0 - bandFrac / 0.72, 1.15) * (firePatch > 0.44 ? 0.34 : 0.08) * vis * chunkFeather;
                     igniteGround = nFine < fireProb;
                 }
 

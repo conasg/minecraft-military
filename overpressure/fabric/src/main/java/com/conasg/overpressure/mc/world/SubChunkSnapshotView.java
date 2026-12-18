@@ -115,6 +115,8 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
     private final int sizeY;
     private final int sizeZ;
     private final LazySection[] sections;
+    /** 8-bit unloaded-neighbor mask per chunk column (bits 0..3 = ±1 chunk, bits 4..7 = ±2 chunks). */
+    private final byte[] unloadedEdgeMask;
     private final int capturedCount;
 
     private SubChunkSnapshotView(
@@ -122,6 +124,7 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
             int minCX, int minSecY, int minCZ,
             int sizeX, int sizeY, int sizeZ,
             LazySection[] sections,
+            byte[] unloadedEdgeMask,
             int capturedCount) {
         this.minY = minY;
         this.maxY = maxY;
@@ -132,6 +135,7 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
         this.sizeY = sizeY;
         this.sizeZ = sizeZ;
         this.sections = sections;
+        this.unloadedEdgeMask = unloadedEdgeMask;
         this.capturedCount = capturedCount;
     }
 
@@ -157,6 +161,7 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
         int sizeY = Math.max(1, maxSecY - minSecY + 1);
         int sizeZ = Math.max(1, maxCZ - minCZ + 1);
         LazySection[] grid = new LazySection[sizeX * sizeY * sizeZ];
+        byte[] edgeMask = new byte[sizeX * sizeZ];
 
         // Spherical culling radius with a 1-section (16-block) margin for diagonal diffraction & rims
         double cullR = radiusBlocks + 24.0;
@@ -178,6 +183,17 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
                 LevelChunk chunk = level.getChunk(cx, cz);
                 LevelChunkSection[] chunkSections = chunk.getSections();
                 int xOff = (cx - minCX) * sizeZ + (cz - minCZ);
+
+                int mask = 0;
+                if (!level.hasChunk(cx - 1, cz)) mask |= 1;
+                if (!level.hasChunk(cx + 1, cz)) mask |= 2;
+                if (!level.hasChunk(cx, cz - 1)) mask |= 4;
+                if (!level.hasChunk(cx, cz + 1)) mask |= 8;
+                if (!level.hasChunk(cx - 2, cz)) mask |= 16;
+                if (!level.hasChunk(cx + 2, cz)) mask |= 32;
+                if (!level.hasChunk(cx, cz - 2)) mask |= 64;
+                if (!level.hasChunk(cx, cz + 2)) mask |= 128;
+                edgeMask[xOff] = (byte) mask;
 
                 for (int sy = minSecY; sy <= maxSecY; sy++) {
                     double dy = closestAxisDist(originY, sy << 4, (sy << 4) + 15);
@@ -202,7 +218,7 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
                 }
             }
         }
-        return new SubChunkSnapshotView(minY, maxY, minCX, minSecY, minCZ, sizeX, sizeY, sizeZ, grid, captured);
+        return new SubChunkSnapshotView(minY, maxY, minCX, minSecY, minCZ, sizeX, sizeY, sizeZ, grid, edgeMask, captured);
     }
 
     @Nullable
@@ -256,6 +272,35 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
     public boolean sectionMaybeHasFlammable(int chunkX, int sectionY, int chunkZ) {
         LazySection sec = sectionAt(chunkX, sectionY, chunkZ);
         return sec != null && sec.hasFlammable;
+    }
+
+    @Override
+    public double loadedBoundaryFeather(int x, int z) {
+        int ix = (x >> 4) - minCX;
+        int iz = (z >> 4) - minCZ;
+        if (ix < 0 || ix >= sizeX || iz < 0 || iz >= sizeZ) {
+            return 0.0;
+        }
+        int mask = unloadedEdgeMask[ix * sizeZ + iz] & 0xFF;
+        if (mask == 0) {
+            return 1.0;
+        }
+        int lx = x & 15;
+        int lz = z & 15;
+        int d = 32;
+        if ((mask & 1) != 0) d = Math.min(d, lx);
+        if ((mask & 2) != 0) d = Math.min(d, 15 - lx);
+        if ((mask & 4) != 0) d = Math.min(d, lz);
+        if ((mask & 8) != 0) d = Math.min(d, 15 - lz);
+        if ((mask & 16) != 0) d = Math.min(d, lx + 16);
+        if ((mask & 32) != 0) d = Math.min(d, 31 - lx);
+        if ((mask & 64) != 0) d = Math.min(d, lz + 16);
+        if ((mask & 128) != 0) d = Math.min(d, 31 - lz);
+        if (d >= 24) {
+            return 1.0;
+        }
+        double t = d / 24.0;
+        return t * t * (3.0 - 2.0 * t);
     }
 
     public int capturedSectionCount() {

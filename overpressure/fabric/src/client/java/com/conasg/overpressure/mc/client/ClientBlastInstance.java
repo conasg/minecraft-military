@@ -267,7 +267,7 @@ final class ClientBlastInstance {
         if (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.TOXIC_MIST && actualHeightAboveGround <= 24.0) {
             return groundY;
         }
-        if (hasSurfaceContact() && actualHeightAboveGround > 0.1 && actualHeightAboveGround <= 10.0) {
+        if (hasSurfaceContact() && actualHeightAboveGround > 0.1) {
             return groundY;
         }
         return spec.origin().y();

@@ -319,6 +319,7 @@ vec4 sampleMushroomVolume(
     float surgeTube = 1.0;
     float surgeRingR = 0.0;
     float surgeFade = 0.0;
+    float surgeHeight = 1.0;
 
     if (surfaceContact) {
         localGroundY = sampleLocalTerrainY(p.xz, blastIdx, terrainSpan);
@@ -327,21 +328,45 @@ vec4 sampleMushroomVolume(
         float stemGrow = nuclear ? smoothstep(0.6, 7.0, ageSec) : smoothstep(0.1, 1.8, ageSec);
         stemTop = mix(stemBottom, capY, stemGrow);
 
-        // Terrain-hugging base surge: accelerates downhill into valleys, slowed by steep hills
+        // Terrain-hugging base surge: organic multi-lobe billowing front that hugs water/ground flush,
+        // surges down valleys/riverbeds/canyons (via tangent-neighbor concavity), and stalls against hills.
         float surgeScale = nuclear ? 1.0 : 0.68;
-        float surgeAge = min(ageSec, nuclear ? 16.0 : 10.0);
+        float surgeAge = min(ageSec, nuclear ? 18.0 : 10.0);
         float baseSurgeR = (majorR * 0.85 + surgeAge * (2.1 + 0.85 * sqrt(plumeScale))) * surgeScale;
-        float downhillGain = clamp(-localGroundY * 1.20, 0.0, 28.0) * surgeScale;
-        float uphillDrag = clamp(localGroundY * 0.58, 0.0, 16.0);
-        float effectiveSurgeR = max(majorR * 0.55, baseSurgeR + downhillGain - uphillDrag);
-        surgeTube = max(1.5, minorR * (nuclear ? 0.44 : 0.34));
-        float extraLife = clamp(-localGroundY * 0.25, 0.0, 5.0);
+        float ang = atan(radialDir.y, radialDir.x);
+        float lobeFactor = 1.0
+                + 0.18 * sin(ang * 3.0 + phase * 1.1)
+                + 0.12 * cos(ang * 5.0 - phase * 1.7)
+                + 0.07 * sin(ang * 8.0 + phase * 2.3);
+
+        // Detect valleys, river channels, and street canyons perpendicular to radial flow (2 cheap texture taps)
+        float channelGain = 0.0;
+        if (hAboveGround < minorR * 2.4) {
+            float chanStep = clamp(terrainSpan * 0.14, 4.0, 12.0);
+            vec2 tang = vec2(-radialDir.y, radialDir.x);
+            float hL = sampleLocalTerrainY(p.xz + tang * chanStep, blastIdx, terrainSpan);
+            float hR = sampleLocalTerrainY(p.xz - tang * chanStep, blastIdx, terrainSpan);
+            float valleyDepth = max(0.0, 0.5 * (hL + hR) - localGroundY);
+            channelGain = clamp(valleyDepth * 1.85, 0.0, 24.0) * surgeScale;
+        }
+
+        float downhillGain = clamp(-localGroundY * 1.25, 0.0, 28.0) * surgeScale;
+        float uphillDrag = clamp(localGroundY * 0.62, 0.0, 16.0);
+        float effectiveSurgeR = max(majorR * 0.55, baseSurgeR * lobeFactor + downhillGain + channelGain - uphillDrag);
+        surgeTube = max(1.6, minorR * (nuclear ? 0.46 : 0.35));
+        float extraLife = clamp(-localGroundY * 0.25 + channelGain * 0.15, 0.0, 6.0);
         float surgeHold = nuclear ? 12.0 : 4.0;
         surgeFade = clamp(1.0 - max(0.0, ageSec - (surgeHold + extraLife)) / (nuclear ? 18.0 : 9.0), 0.0, 1.0);
         if (surgeFade > 0.02) {
-            surgeRingR = effectiveSurgeR * 0.68;
-            surgeD = length(vec2(max(0.0, rHoriz - surgeRingR), (hAboveGround - surgeTube * 0.55) * 1.45)) - surgeTube;
-            surgeD += (1.0 - surgeFade) * surgeTube * 1.45;
+            surgeRingR = effectiveSurgeR * 0.72;
+            // Crest height swells near the rolling outer wave front and settles downward as surgeFade drops,
+            // keeping the underside permanently seated flush into the ground/water (never floating in mid-air!).
+            float crestBoost = 1.0 + 0.38 * exp(-pow((rHoriz - surgeRingR) / max(2.5, surgeTube * 1.4), 2.0));
+            surgeHeight = surgeTube * (0.45 + 0.65 * surgeFade) * crestBoost;
+            float rExcess = max(0.0, rHoriz - surgeRingR);
+            float vAbove = max(0.0, hAboveGround - surgeHeight * 0.22);
+            float vBelow = max(0.0, -hAboveGround - 1.6);
+            surgeD = length(vec2(rExcess, max(vAbove, vBelow * 1.6) * 1.28)) - surgeHeight;
         }
     }
 
@@ -455,12 +480,17 @@ vec4 sampleMushroomVolume(
     }
 
     if (surgeD < 1e4) {
-        vec3 pSW = p + curl * (surgeTube * 0.34);
+        vec3 pSW = p + curl * (surgeTube * 0.38);
         float rSW = length(pSW.xz);
-        float hSW = pSW.y - localGroundY;
-        float sWarped = length(vec2(max(0.0, rSW - surgeRingR), (hSW - surgeTube * 0.55) * 1.45)) - surgeTube;
-        sWarped += (1.0 - surgeFade) * surgeTube * 1.45;
-        dens = max(dens, pyroDensity(sWarped, max(0.45, surgeTube * 0.25), surgeTube * 0.30, billow));
+        // Keep vertical curl displacement from lifting the surge floor off flat water/ground
+        float hSW = p.y + max(curl.y * (surgeTube * 0.30), -0.35 * max(0.0, hAboveGround)) - localGroundY;
+        float rExcess = max(0.0, rSW - surgeRingR);
+        float vAbove = max(0.0, hSW - surgeHeight * 0.22);
+        float vBelow = max(0.0, -hSW - 1.6);
+        float sWarped = length(vec2(rExcess, max(vAbove, vBelow * 1.6) * 1.28)) - surgeHeight;
+        float surgeDens = pyroDensity(sWarped, max(0.55, surgeHeight * 0.32), surgeHeight * 0.36, billow);
+        surgeDens *= smoothstep(0.02, 0.55, surgeFade);
+        dens = max(dens, surgeDens);
     }
 
     // The nuclear cap condenses out of the cooling plasma fireball; keep the young plasma unobstructed.
@@ -1025,8 +1055,8 @@ void main() {
                     : 0.0;
             float capOuter = max(majorR * (1.0 + 0.35 * capFlatten) + minorR * 1.6, collarOuter);
             if (surfaceContact) {
-                float downhillMax = clamp(-minDrop * 1.2, 0.0, 28.0);
-                float surgeR = majorR * 0.85 + min(ageSec, 16.0) * (2.1 + 0.85 * sqrt(plumeScale)) + downhillMax + minorR * 1.4;
+                float downhillMax = clamp(-minDrop * 1.25, 0.0, 28.0) + 14.0;
+                float surgeR = (majorR * 0.85 + min(ageSec, 18.0) * (2.1 + 0.85 * sqrt(plumeScale))) * 1.38 + downhillMax + minorR * 1.6;
                 float topY = capY + minorR * 2.0;
                 float botY = min(-3.0, minDrop - 3.0);
                 float midY = 0.5 * (topY + botY);

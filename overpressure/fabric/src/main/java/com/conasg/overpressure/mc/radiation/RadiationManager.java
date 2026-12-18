@@ -260,9 +260,18 @@ public final class RadiationManager {
                 }
                 int x = ox + dx;
                 int z = oz + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) {
+                int cx = x >> 4;
+                int cz = z >> 4;
+                if (!level.hasChunk(cx, cz)) {
                     continue;
                 }
+                // Feather fallout ash smoothly over the last 16 blocks before any unloaded chunk edge
+                int edgeDist = 16;
+                if (!level.hasChunk(cx - 1, cz)) edgeDist = Math.min(edgeDist, x & 15);
+                if (!level.hasChunk(cx + 1, cz)) edgeDist = Math.min(edgeDist, 15 - (x & 15));
+                if (!level.hasChunk(cx, cz - 1)) edgeDist = Math.min(edgeDist, z & 15);
+                if (!level.hasChunk(cx, cz + 1)) edgeDist = Math.min(edgeDist, 15 - (z & 15));
+                double edgeFeather = edgeDist >= 16 ? 1.0 : (edgeDist / 16.0);
 
                 // Distance-amplified angular & spatial noise + downwind plume stretch
                 double dirDot = r > 1e-3 ? ((dx * windX + dz * windZ) / r) : 0.0;
@@ -277,7 +286,7 @@ public final class RadiationManager {
                 double patchNoise = CraterRaytracer.spatialNoise(x * 0.14, 2.7, z * 0.14, seed ^ 0x5F37L);
                 double roll = CraterRaytracer.hash3(x, oy, z, seed ^ 0xF00DL);
                 // Smooth organic probability that becomes progressively patchier further from ground zero
-                double density = Math.pow(Math.max(0.0, 1.0 - normDist), 0.90) * (0.45 + 0.95 * patchNoise);
+                double density = Math.pow(Math.max(0.0, 1.0 - normDist), 0.90) * (0.45 + 0.95 * patchNoise) * edgeFeather;
                 if (roll > density) {
                     continue;
                 }

@@ -29,4 +29,13 @@ public interface VoxelWorldView {
     default boolean sectionMaybeHasFlammable(int chunkX, int sectionY, int chunkZ) {
         return true;
     }
+
+    /**
+     * Smooth attenuation factor in {@code [0..1]} near unloaded chunk boundaries so outer blast
+     * effects feather organically instead of stopping along a square chunk wall when a large blast
+     * reaches the server's loaded-chunk edge. Default {@code 1.0} for unbounded/synthetic worlds.
+     */
+    default double loadedBoundaryFeather(int x, int z) {
+        return 1.0;
+    }
 }

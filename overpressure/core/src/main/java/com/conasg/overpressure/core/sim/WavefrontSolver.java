@@ -372,6 +372,10 @@ public final class WavefrontSolver {
                                 double pressure = sampleSurfaceOverpressureKPa(world, x, y, z);
                                 double threshold = mat.fragileThresholdKPa();
                                 double dist = Math.sqrt(dSq);
+                                double chunkFeather = world.loadedBoundaryFeather(x, z);
+                                if (chunkFeather <= 0.01) {
+                                    continue;
+                                }
 
                                 // Progressive noise gradient for ground vegetation (short grass, tall grass, flowers)
                                 // on medium-to-nuclear blasts so grass thins gradually with distance instead of
@@ -399,7 +403,7 @@ public final class WavefrontSolver {
                                         double frac = (dist - innerGrassR) / Math.max(1.0, localEdge - innerGrassR);
                                         killProb = Math.pow(Math.max(0.0, 1.0 - frac), 1.85) * (0.18 + 1.22 * patch);
                                     }
-                                    if (CraterRaytracer.hash3(x, y, z, noiseSeed ^ 0x67A55L) > killProb) {
+                                    if (CraterRaytracer.hash3(x, y, z, noiseSeed ^ 0x67A55L) > killProb * chunkFeather) {
                                         continue;
                                     }
                                     int delay = BlastPhysics.shockwaveArrivalTicks(spec, dist);
@@ -418,7 +422,8 @@ public final class WavefrontSolver {
                                     double mod = 1.0 + distFrac * (lobe * 0.55 + patch * 0.45);
                                     threshold *= Math.max(0.55, Math.min(1.65, mod));
                                 }
-                                if (pressure >= threshold) {
+                                if (pressure >= threshold
+                                        && (chunkFeather >= 0.999 || CraterRaytracer.hash3(x, y, z, noiseSeed ^ 0xC4A1L) <= chunkFeather)) {
                                     int delay = BlastPhysics.shockwaveArrivalTicks(spec, dist);
                                     hits.add(new FragileHit(coord != null ? coord : new BlockCoord(x, y, z), delay, (float) pressure));
                                 }
