@@ -19,7 +19,6 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -35,37 +34,31 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * RenderPearl 26.3 depth-aware LWIR thermal imaging post-process pass.
- *
- * <p>Supports two physically distinct thermal feeds:
- * <ul>
- *   <li><b>Thermal Goggles ({@link ThermalPalette.Mode#IRONBOW_COLOR}):</b> full-color FLIR Ironbow
- *       goggles when wearing a {@link ThermalHelmetItem} flipped down over the eyes (not in FPV).</li>
- *   <li><b>FPV Drone FLIR ({@link ThermalPalette.Mode#MONO_WHITE_HOT}):</b> pure black-and-white
- *       analog White-Hot thermal downlink (with 240-line analog scan, RF grain, and datamosh) when
- *       piloting an FPV drone equipped with a Thermal Optics Module toggled ON.</li>
- * </ul>
- *
- * <p>Runs inside {@code GameRenderer.renderLevel} immediately before {@code render3dHud} so the
- * reversed-Z {@code DepthSampler} contains exact world + entity silhouettes in both Vanilla and
- * Iris Shaders.
+ * RenderPearl 26.3 multi-pass LWIR thermal imaging post-process pipeline:
+ * <ol>
+ *   <li><b>Sensor pass ({@code post/thermal}):</b> renders linear display signal + hot bloom energy
+ *       into a realistic LWIR sensor buffer (~480p max height) using 4-tap rotated-grid supersampling
+ *       to eliminate distant grass/fire moire, backed by the pixel-exact 3D entity mask and Iris
+ *       {@code depthtex2} hand isolation.</li>
+ *   <li><b>Optical PSF &amp; bloom passes ({@code post/thermal_blur}):</b> separable bilinear-optimized
+ *       9-tap Gaussian blurs produce both a soft microbolometer PSF (dissolving harsh flame PNG cutouts)
+ *       and a wide IR lens halation glow around fire, lava, explosions, rocket plumes, and the sun.</li>
+ *   <li><b>Display compose pass ({@code post/thermal_compose}):</b> bilinearly upscales the soft sensor
+ *       feed onto {@code mainTarget} with physical bloom, Ironbow colorization (or monochrome 240-line
+ *       analog FPV White-Hot), daytime solar washout, subtle NETD noise, and corner vignette.</li>
+ * </ol>
  */
 public final class ThermalPostEffect {
 
-    // std140 UBO layout (must match thermal.fsh exactly):
-    //   mat4 InvViewProj           =   64 bytes (4 vec4)
-    //   vec4 ScreenTimeZ           =   16 bytes (x=w, y=h, z=timeSec, w=isZZeroToOne)
-    //   vec4 ModeAndSignal         =   16 bytes (x=modeId, y=uavSignal, z=goggleVignette, w=emitterCount)
-    //   vec4 CamPosAndPad          =   16 bytes (xyz=camPos, w=0)
-    //   vec4 GridOriginAndSize     =   16 bytes (xyz=gridOrigin, w=GRID_X)
-    //   vec4 SunAndSolar           =   16 bytes (xyz=sunDir, w=solarWashout)
-    //   vec4 EnvTemps              =   16 bytes (x=ambientC, y=skyTempC, z=minDisplayC, w=maxDisplayC)
-    //   vec4 EnvSolarHaze          =   16 bytes (x=solarHeatBoostC, y=haze, z=handTempC, w=irisHandMode)
-    //   vec4 Emitters[144]         = 2304 bytes (48 emitters x 3 vec4)
-    // Total                        = 2480 bytes
-    private static final int UNIFORM_BYTES = 176 + ClientThermalWorld.MAX_EMITTERS * 3 * 16;
+    // std140 UBO sizes (must match shaders/post/thermal*.fsh exactly)
+    private static final int UNIFORM_BYTES = 176 + ClientThermalWorld.MAX_EMITTERS * 3 * 16; // 2480 bytes
+    private static final int BLUR_UNIFORM_BYTES = 16;
+    private static final int COMPOSE_UNIFORM_BYTES = 112;
 
-    private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
+    private static final int MAX_GOGGLE_SENSOR_H = 480;
+    private static final int MAX_FPV_SENSOR_H = 240;
+
+    private static final BindGroupLayout SCENE_LAYOUT = BindGroupLayout.builder()
             .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("NoHandDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -74,12 +67,48 @@ public final class ThermalPostEffect {
             .withUniform("ThermalParams", UniformType.UNIFORM_BUFFER)
             .build();
 
+    private static final BindGroupLayout BLUR_LAYOUT = BindGroupLayout.builder()
+            .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("ThermalBlurParams", UniformType.UNIFORM_BUFFER)
+            .build();
+
+    private static final BindGroupLayout COMPOSE_LAYOUT = BindGroupLayout.builder()
+            .withUniform("SensorSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("TightSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("WideSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("ThermalComposeParams", UniformType.UNIFORM_BUFFER)
+            .build();
+
     public static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder()
                     .withLocation(ModernWarfare.id("pipeline/thermal_post"))
                     .withVertexShader("core/screenquad")
                     .withFragmentShader(ModernWarfare.id("post/thermal"))
-                    .withBindGroupLayout(LAYOUT)
+                    .withBindGroupLayout(SCENE_LAYOUT)
+                    .withCull(false)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .withDepthStencilState(Optional.empty())
+                    .build());
+
+    public static final RenderPipeline BLUR_PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder()
+                    .withLocation(ModernWarfare.id("pipeline/thermal_blur"))
+                    .withVertexShader("core/screenquad")
+                    .withFragmentShader(ModernWarfare.id("post/thermal_blur"))
+                    .withBindGroupLayout(BLUR_LAYOUT)
+                    .withCull(false)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .withDepthStencilState(Optional.empty())
+                    .build());
+
+    public static final RenderPipeline COMPOSE_PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder()
+                    .withLocation(ModernWarfare.id("pipeline/thermal_compose"))
+                    .withVertexShader("core/screenquad")
+                    .withFragmentShader(ModernWarfare.id("post/thermal_compose"))
+                    .withBindGroupLayout(COMPOSE_LAYOUT)
                     .withCull(false)
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                     .withColorTargetState(ColorTargetState.DEFAULT)
@@ -87,10 +116,32 @@ public final class ThermalPostEffect {
                     .build());
 
     @Nullable
-    private static TextureTarget scratch;
+    private static TextureTarget sensorTarget;
+    @Nullable
+    private static TextureTarget tightTmpTarget;
+    @Nullable
+    private static TextureTarget tightTarget;
+    @Nullable
+    private static TextureTarget wideTmpTarget;
+    @Nullable
+    private static TextureTarget wideTarget;
+
     @Nullable
     private static GpuBuffer uniformBuffer;
+    @Nullable
+    private static GpuBuffer blurUboTightH;
+    @Nullable
+    private static GpuBuffer blurUboTightV;
+    @Nullable
+    private static GpuBuffer blurUboWideH;
+    @Nullable
+    private static GpuBuffer blurUboWideV;
+    @Nullable
+    private static GpuBuffer composeUniformBuffer;
+
     private static final ByteBuffer STAGING = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
+    private static final ByteBuffer BLUR_STAGING = ByteBuffer.allocateDirect(BLUR_UNIFORM_BYTES).order(ByteOrder.nativeOrder());
+    private static final ByteBuffer COMPOSE_STAGING = ByteBuffer.allocateDirect(COMPOSE_UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     private static final Matrix4f TMP_VIEW_PROJ = new Matrix4f();
     private static final Matrix4f TMP_INV_VIEW_PROJ = new Matrix4f();
     private static final float[] MAT_FLOATS = new float[16];
@@ -99,7 +150,7 @@ public final class ThermalPostEffect {
     }
 
     public static void register() {
-        // Static initializer registers PIPELINE with RenderPipelines.
+        // Static initializer registers all thermal RenderPipelines.
     }
 
     /** True if the active FPV drone has Thermal Optics installed AND switched ON. */
@@ -144,10 +195,9 @@ public final class ThermalPostEffect {
             return;
         }
 
-        GpuTexture mainColor = mainTarget.getColorTexture();
         GpuTextureView mainView = mainTarget.getColorTextureView();
         GpuTextureView depthView = mainTarget.getDepthTextureView();
-        if (mainColor == null || mainView == null || depthView == null) {
+        if (mainView == null || depthView == null) {
             return;
         }
 
@@ -168,28 +218,45 @@ public final class ThermalPostEffect {
             return;
         }
 
-        TextureTarget localScratch = scratch;
-        if (localScratch == null || localScratch.width != width || localScratch.height != height) {
-            if (localScratch != null) {
-                localScratch.destroyBuffers();
-            }
-            localScratch = new TextureTarget("ModernWarfare Thermal Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
-            scratch = localScratch;
-        }
-        GpuTexture scratchTex = localScratch.getColorTexture();
-        GpuTextureView scratchView = localScratch.getColorTextureView();
-        if (scratchTex == null || scratchView == null) {
+        int sensorH = fpvThermal
+                ? Math.min(MAX_FPV_SENSOR_H, Math.max(120, height / 3))
+                : Math.min(MAX_GOGGLE_SENSOR_H, Math.max(180, height / 2));
+        int sensorW = Math.max(1, Math.round(sensorH * ((float) width / (float) height)));
+        int wideW = Math.max(1, sensorW / 2);
+        int wideH = Math.max(1, sensorH / 2);
+
+        TextureTarget localSensor = ensureTarget(sensorTarget, "ModernWarfare Thermal Sensor", sensorW, sensorH);
+        sensorTarget = localSensor;
+        TextureTarget localTightTmp = ensureTarget(tightTmpTarget, "ModernWarfare Thermal Blur Tmp", sensorW, sensorH);
+        tightTmpTarget = localTightTmp;
+        TextureTarget localTight = ensureTarget(tightTarget, "ModernWarfare Thermal Tight Bloom", sensorW, sensorH);
+        tightTarget = localTight;
+        TextureTarget localWideTmp = ensureTarget(wideTmpTarget, "ModernWarfare Thermal Wide Tmp", wideW, wideH);
+        wideTmpTarget = localWideTmp;
+        TextureTarget localWide = ensureTarget(wideTarget, "ModernWarfare Thermal Wide Bloom", wideW, wideH);
+        wideTarget = localWide;
+
+        GpuTextureView sensorView = localSensor.getColorTextureView();
+        GpuTextureView tightTmpView = localTightTmp.getColorTextureView();
+        GpuTextureView tightView = localTight.getColorTextureView();
+        GpuTextureView wideTmpView = localWideTmp.getColorTextureView();
+        GpuTextureView wideView = localWide.getColorTextureView();
+        if (sensorView == null || tightTmpView == null || tightView == null || wideTmpView == null || wideView == null) {
             return;
         }
 
-        GpuBuffer localUniformBuffer = uniformBuffer;
-        if (localUniformBuffer == null) {
-            localUniformBuffer = RenderSystem.getDevice().createBuffer(
-                    () -> "ModernWarfare Thermal Params",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
-                    UNIFORM_BYTES);
-            uniformBuffer = localUniformBuffer;
-        }
+        GpuBuffer localUniformBuffer = ensureUbo(uniformBuffer, "ModernWarfare Thermal Params", UNIFORM_BYTES);
+        uniformBuffer = localUniformBuffer;
+        GpuBuffer localTightH = ensureUbo(blurUboTightH, "ModernWarfare Thermal Blur Tight H", BLUR_UNIFORM_BYTES);
+        blurUboTightH = localTightH;
+        GpuBuffer localTightV = ensureUbo(blurUboTightV, "ModernWarfare Thermal Blur Tight V", BLUR_UNIFORM_BYTES);
+        blurUboTightV = localTightV;
+        GpuBuffer localWideH = ensureUbo(blurUboWideH, "ModernWarfare Thermal Blur Wide H", BLUR_UNIFORM_BYTES);
+        blurUboWideH = localWideH;
+        GpuBuffer localWideV = ensureUbo(blurUboWideV, "ModernWarfare Thermal Blur Wide V", BLUR_UNIFORM_BYTES);
+        blurUboWideV = localWideV;
+        GpuBuffer localComposeUbo = ensureUbo(composeUniformBuffer, "ModernWarfare Thermal Compose", COMPOSE_UNIFORM_BYTES);
+        composeUniformBuffer = localComposeUbo;
 
         TMP_VIEW_PROJ.set(levelProj).mul(viewRot);
         TMP_INV_VIEW_PROJ.set(TMP_VIEW_PROJ).invert();
@@ -220,13 +287,12 @@ public final class ThermalPostEffect {
         int count = Math.min(ClientThermalWorld.MAX_EMITTERS, emitters.size());
 
         STAGING.clear();
-        // mat4 InvViewProj
         for (int i = 0; i < 16; i++) {
             STAGING.putFloat(MAT_FLOATS[i]);
         }
-        // vec4 ScreenTimeZ
-        STAGING.putFloat((float) width);
-        STAGING.putFloat((float) height);
+        // vec4 ScreenTimeZ (sensor resolution for exact 4-tap anti-moire footprint)
+        STAGING.putFloat((float) sensorW);
+        STAGING.putFloat((float) sensorH);
         STAGING.putFloat(timeSec);
         STAGING.putFloat(zZeroToOne ? 1.0f : 0.0f);
         // vec4 ModeAndSignal
@@ -260,7 +326,6 @@ public final class ThermalPostEffect {
         STAGING.putFloat(firstPersonHandTempC(mc, frame.ambientTempC()));
         STAGING.putFloat(irisHandMode);
 
-        // vec4 Emitters[144] (48 x 3 vec4)
         for (int i = 0; i < ClientThermalWorld.MAX_EMITTERS; i++) {
             if (i < count) {
                 ClientThermalWorld.ThermalEmitter e = emitters.get(i);
@@ -286,31 +351,115 @@ public final class ThermalPostEffect {
         }
         STAGING.flip();
 
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
-        encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
+        COMPOSE_STAGING.clear();
+        for (int i = 0; i < 16; i++) {
+            COMPOSE_STAGING.putFloat(MAT_FLOATS[i]);
+        }
+        COMPOSE_STAGING.putFloat((float) width);
+        COMPOSE_STAGING.putFloat((float) height);
+        COMPOSE_STAGING.putFloat(timeSec);
+        COMPOSE_STAGING.putFloat(modeId);
+        COMPOSE_STAGING.putFloat(uavSignal);
+        COMPOSE_STAGING.putFloat(goggleVig);
+        COMPOSE_STAGING.putFloat(frame.solarWashout());
+        COMPOSE_STAGING.putFloat(0.0f);
+        COMPOSE_STAGING.putFloat(ClientThermalWorld.sunDirX());
+        COMPOSE_STAGING.putFloat(ClientThermalWorld.sunDirY());
+        COMPOSE_STAGING.putFloat(ClientThermalWorld.sunDirZ());
+        COMPOSE_STAGING.putFloat(0.0f);
+        COMPOSE_STAGING.flip();
 
-        try (RenderPass pass = encoder.createRenderPass(() -> "ModernWarfare Thermal FLIR", mainView, Optional.empty())) {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
+        writeBlurUbo(encoder, localTightH, 1.55f / sensorW, 0.0f);
+        writeBlurUbo(encoder, localTightV, 0.0f, 1.55f / sensorH);
+        writeBlurUbo(encoder, localWideH, 2.35f / wideW, 0.0f);
+        writeBlurUbo(encoder, localWideV, 0.0f, 2.35f / wideH);
+        encoder.writeToBuffer(localComposeUbo.slice(), COMPOSE_STAGING);
+
+        var nearestClamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        var linearClamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+
+        // Pass 1: Sensor-resolution thermal signal + bloom energy (reads mainView directly; no full-res copy needed)
+        try (RenderPass pass = encoder.createRenderPass(() -> "ModernWarfare Thermal Sensor", sensorView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
-            pass.setUniform("InSampler", scratchView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setUniform("DepthSampler", depthView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("NoHandDepthSampler", noHandDepthView != null ? noHandDepthView : depthView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("VoxelSampler", voxelView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("EntityMaskSampler", entityMaskView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("InSampler", mainView, linearClamp);
+            pass.setUniform("DepthSampler", depthView, nearestClamp);
+            pass.setUniform("NoHandDepthSampler", noHandDepthView != null ? noHandDepthView : depthView, nearestClamp);
+            pass.setUniform("VoxelSampler", voxelView, nearestClamp);
+            pass.setUniform("EntityMaskSampler", entityMaskView, nearestClamp);
             pass.setUniform("ThermalParams", localUniformBuffer.slice());
+            pass.draw(3, 1, 0, 0);
+        }
+
+        // Pass 2a: Tight separable Gaussian (LWIR optical PSF + soft glowing flame core)
+        runBlurPass(encoder, "ModernWarfare Thermal Blur Tight H", tightTmpView, sensorView, localTightH, linearClamp);
+        runBlurPass(encoder, "ModernWarfare Thermal Blur Tight V", tightView, tightTmpView, localTightV, linearClamp);
+
+        // Pass 2b: Wide separable Gaussian (downsampled IR lens halation around fire/lava/blasts/sun)
+        runBlurPass(encoder, "ModernWarfare Thermal Blur Wide H", wideTmpView, tightView, localWideH, linearClamp);
+        runBlurPass(encoder, "ModernWarfare Thermal Blur Wide V", wideView, wideTmpView, localWideV, linearClamp);
+
+        // Pass 3: Bilinear upscale + Ironbow / Mono FPV analog composite straight to mainView
+        try (RenderPass pass = encoder.createRenderPass(() -> "ModernWarfare Thermal Compose", mainView, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(COMPOSE_PIPELINE));
+            pass.setUniform("SensorSampler", sensorView, linearClamp);
+            pass.setUniform("TightSampler", tightView, linearClamp);
+            pass.setUniform("WideSampler", wideView, linearClamp);
+            pass.setUniform("ThermalComposeParams", localComposeUbo.slice());
+            pass.draw(3, 1, 0, 0);
+        }
+    }
+
+    private static TextureTarget ensureTarget(@Nullable TextureTarget existing, String name, int w, int h) {
+        if (existing != null && existing.width == w && existing.height == h) {
+            return existing;
+        }
+        if (existing != null) {
+            existing.destroyBuffers();
+        }
+        return new TextureTarget(name, w, h, GpuFormat.RGBA8_UNORM, null);
+    }
+
+    private static GpuBuffer ensureUbo(@Nullable GpuBuffer existing, String name, int bytes) {
+        if (existing != null) {
+            return existing;
+        }
+        return RenderSystem.getDevice().createBuffer(
+                () -> name,
+                GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
+                bytes);
+    }
+
+    private static void writeBlurUbo(CommandEncoder encoder, GpuBuffer ubo, float dx, float dy) {
+        BLUR_STAGING.clear();
+        BLUR_STAGING.putFloat(dx);
+        BLUR_STAGING.putFloat(dy);
+        BLUR_STAGING.putFloat(0.0f);
+        BLUR_STAGING.putFloat(0.0f);
+        BLUR_STAGING.flip();
+        encoder.writeToBuffer(ubo.slice(), BLUR_STAGING);
+    }
+
+    private static void runBlurPass(
+            CommandEncoder encoder,
+            String label,
+            GpuTextureView dest,
+            GpuTextureView src,
+            GpuBuffer ubo,
+            com.mojang.renderpearl.api.textures.GpuSampler linearClamp) {
+        try (RenderPass pass = encoder.createRenderPass(() -> label, dest, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(BLUR_PIPELINE));
+            pass.setUniform("InSampler", src, linearClamp);
+            pass.setUniform("ThermalBlurParams", ubo.slice());
             pass.draw(3, 1, 0, 0);
         }
     }
 
     /**
      * Realistic surface temperature (Celsius) for the player's own first-person arm / held item
-     * when visible in the near hand depth zone (e.g. under Iris Shaders). Bare hands read warm skin
-     * temperature (~34.5 C); torches/lava buckets read blazing hot; tools/gear read hand-warmed.
+     * when visible in Iris's compressed hand depth zone. Bare hands read warm skin temperature
+     * (~34.5 C); torches/lava buckets read blazing hot; tools/gear read hand-warmed.
      */
     private static float firstPersonHandTempC(Minecraft mc, float ambientC) {
         if (mc.player == null) {
@@ -336,7 +485,6 @@ public final class ThermalPostEffect {
                 || item == net.minecraft.world.item.Items.SOUL_CAMPFIRE) {
             return 260.0f;
         }
-        // Held tools/blocks/weapons are slightly warmed by the player's hand (~ambient + 6 C, min 21 C)
         return Math.max(21.0f, ambientC + 6.0f);
     }
 }
