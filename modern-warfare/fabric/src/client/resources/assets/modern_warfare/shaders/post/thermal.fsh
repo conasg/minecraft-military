@@ -5,6 +5,8 @@ uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
 uniform sampler2D NoHandDepthSampler;
 uniform sampler2D VoxelSampler;
+uniform sampler2D HeatFieldSampler;
+uniform sampler2D SurfaceSampler;
 uniform sampler2D EntityMaskSampler;
 
 // std140 layout matching ThermalPostEffect.java (2480 bytes)
@@ -12,8 +14,8 @@ layout(std140) uniform ThermalParams {
     mat4 InvViewProj;
     vec4 ScreenTimeZ;          // xy = sensorSize, z = timeSec, w = isZZeroToOne (1=[0,1], 0=[-1,1])
     vec4 ModeAndSignal;        // x = mode, y = uavSignal, z = goggleVig, w = emitterCount
-    vec4 CamPosAndPad;         // xyz = camPos
-    vec4 GridOriginAndSize;    // xyz = voxelOrigin, w = 64.0
+    vec4 CamPosAndPad;         // xyz = camPos, w = surfOriginX
+    vec4 GridOriginAndSize;    // xyz = voxelOrigin, w = surfOriginZ
     vec4 SunAndSolar;          // xyz = sunDir, w = solarWashout [0..1]
     vec4 EnvTemps;             // x = ambientC, y = skyTempC, z = minDisplayC, w = maxDisplayC
     vec4 EnvSolarHaze;         // x = solarHeatBoostC, y = atmosphericHaze, z = firstPersonHandTempC, w = irisHandMode
@@ -31,6 +33,10 @@ const float VOXEL_KNEE_NORM = 0.65;
 const float GRID_X = 64.0;
 const float GRID_Y = 48.0;
 const float GRID_Z = 64.0;
+const float HEAT_X = 32.0;
+const float HEAT_Y = 24.0;
+const float HEAT_Z = 32.0;
+const float SURF_SIZE = 192.0;
 
 vec3 reconstructRelWorldPos(vec2 uv, float rawDepth) {
     vec2 ndcXY = uv * 2.0 - 1.0;
@@ -75,6 +81,63 @@ bool sampleVoxelThermal(vec3 worldPos, out vec4 outVoxel) {
     float v = (local.y * GRID_Z + local.z + 0.5) / (GRID_Y * GRID_Z);
     outVoxel = texture(VoxelSampler, vec2(u, v));
     return true;
+}
+
+// True 3D trilinear sampling of the smooth 32x24x32 diffused radiative heat field (zero block squares!)
+vec2 sampleSmoothHeatField(vec3 worldPos) {
+    vec3 h = (worldPos - GridOriginAndSize.xyz) * 0.5 - 0.5;
+    if (h.x < 0.0 || h.x > (HEAT_X - 1.0)
+            || h.y < 0.0 || h.y > (HEAT_Y - 1.0)
+            || h.z < 0.0 || h.z > (HEAT_Z - 1.0)) {
+        return vec2(0.0);
+    }
+    float y0 = floor(h.y);
+    float y1 = min(HEAT_Y - 1.0, y0 + 1.0);
+    float fy = h.y - y0;
+    float u = (h.x + 0.5) / HEAT_X;
+    float zC = clamp(h.z + 0.5, 0.5, HEAT_Z - 0.5);
+    float v0 = (y0 * HEAT_Z + zC) / (HEAT_Y * HEAT_Z);
+    float v1 = (y1 * HEAT_Z + zC) / (HEAT_Y * HEAT_Z);
+    vec2 s0 = texture(HeatFieldSampler, vec2(u, v0)).rg;
+    vec2 s1 = texture(HeatFieldSampler, vec2(u, v1)).rg;
+    return mix(s0, s1, fy);
+}
+
+// Wide 192x192 (+/-96 block) top-down surface thermal map (water, snow, charred logs, fires, leaves, ground)
+bool sampleSurfaceThermal(vec3 worldPos, out vec4 outSurf, out float surfWeight) {
+    vec2 local = floor(worldPos.xz) - vec2(CamPosAndPad.w, GridOriginAndSize.w);
+    if (local.x < 0.0 || local.x >= SURF_SIZE || local.y < 0.0 || local.y >= SURF_SIZE) {
+        outSurf = vec4(0.0);
+        surfWeight = 0.0;
+        return false;
+    }
+    vec2 uv = (local + 0.5) / SURF_SIZE;
+    outSurf = texture(SurfaceSampler, uv);
+    vec2 edge = min(local, vec2(SURF_SIZE - 1.0) - local);
+    surfWeight = smoothstep(0.0, 12.0, min(edge.x, edge.y));
+    return true;
+}
+
+// Evaluates block thermal state (temperature + bloom) consistently for both 3D voxel & 2D surface maps
+void evaluateBlockThermal(
+        vec4 vox, float ndl, vec3 surfN, vec3 rd, float normalConf,
+        float ambientC, float skyTempC, float solarHeatBoostC,
+        out float outTempC, out float outBloom) {
+    float voxTempC = decodeVoxelTemp(vox.r);
+    float skyLight = vox.g;
+    float emissivity = vox.b;
+    float activeGlow = vox.a;
+
+    if (activeGlow < 0.35) {
+        float solarScale = (0.30 + 0.70 * ndl) * mix(0.45, 1.15, emissivity);
+        voxTempC += solarHeatBoostC * skyLight * solarScale;
+    }
+    if (emissivity > 0.01 && emissivity < 0.14 && activeGlow < 0.15) {
+        float fresnel = pow(1.0 - max(0.0, dot(surfN, -rd)), 2.0) * normalConf;
+        voxTempC = mix(ambientC - 1.5, skyTempC + 14.0, 0.35 + 0.45 * fresnel);
+    }
+    outTempC = voxTempC;
+    outBloom = activeGlow > 0.25 ? clamp((activeGlow - 0.20) * 1.25, 0.0, 1.0) : 0.0;
 }
 
 // Distance from camera ray (origin=0, dir=rd) to a segment [a, a + dir * len], returning (perpDist, alongFrac, rayT)
@@ -124,7 +187,7 @@ void main() {
         }
     }
 
-    // Cheap 4-tap bilinear pre-filter of InSampler eliminates distant burning-grass moire at ~0 GPU cost
+    // Cheap 4-tap bilinear pre-filter of InSampler eliminates distant burning-grass moire
     vec2 px = 0.35 / max(ScreenTimeZ.xy, vec2(1.0));
     vec3 sceneRgb = 0.25 * (
             texture(InSampler, clamp(texCoord + vec2( px.x,  px.y), 0.0, 1.0)).rgb
@@ -191,8 +254,6 @@ void main() {
         }
     } else {
         vec3 worldPos = CamPosAndPad.xyz + hitRel;
-        // Step 4.5 cm perpendicularly into flat block faces (stops ground-level grazing float jitter
-        // right on y=N.000 seams!); sample slightly along ray for grazing/cutout geometry.
         vec3 samplePos = normalConf > 0.35 ? (worldPos - surfN * 0.045) : (worldPos + rd * 0.025);
         vec4 vox;
         bool inGrid = sampleVoxelThermal(samplePos, vox);
@@ -239,41 +300,53 @@ void main() {
         }
 
         float ndl = mix(0.45, max(0.0, dot(surfN, sunDir)), normalConf);
-        // Seamlessly match outdoor solid ground inside the voxel atlas (ambientC + 0.8 + solarHeatBoostC * solarScale)
-        float farTempC = ambientC + 0.8 + solarHeatBoostC * (0.30 + 0.70 * ndl) * 1.05;
 
-        // Smooth far-field fire/lava detection beyond the voxel atlas (catches both orange AND bright yellow flames!)
-        float warmEmit = max(0.0, sceneRgb.r - sceneRgb.b * 1.18);
-        float farFire = smoothstep(0.58, 0.92, sceneRgb.r)
-                * smoothstep(0.14, 0.44, warmEmit)
-                * smoothstep(0.18, 0.45, sceneRgb.g);
+        // 1. Ultra-far horizon baseline (>96 blocks): strictly immune to daylight sun glint!
+        float farTempC = ambientC + 0.8 + solarHeatBoostC * (0.30 + 0.70 * ndl) * 0.95;
+        // Only blazing deep-orange/red flames (low blue!) qualify beyond 96m — sunlit terrain/water NEVER triggers!
+        float farFire = smoothstep(0.86, 0.98, sceneRgb.r)
+                * smoothstep(0.24, 0.08, sceneRgb.b)
+                * smoothstep(0.58, 0.82, sceneRgb.r - sceneRgb.b);
         farTempC = mix(farTempC, 720.0, farFire);
         float farBloom = farFire * 0.95;
 
-        if (gridWeight > 0.001) {
-            float voxTempC = decodeVoxelTemp(vox.r);
-            float skyLight = vox.g;
-            float emissivity = vox.b;
-            float activeGlow = vox.a;
+        // 2. Wide 192x192 (+/-96 block) surface thermal map: seamlessly classifies water, snow,
+        //    leaves, grass, charred logs, fire, and lava far beyond the 3D atlas (zero square seam!)
+        vec4 surfVox = vec4(0.0);
+        float surfW = 0.0;
+        float midTempC = farTempC;
+        float midBloom = farBloom;
+        if (sampleSurfaceThermal(worldPos, surfVox, surfW) && surfVox.b >= 0.01) {
+            float sTemp;
+            float sBloom;
+            evaluateBlockThermal(surfVox, ndl, surfN, rd, normalConf, ambientC, skyTempC, solarHeatBoostC, sTemp, sBloom);
+            midTempC = mix(farTempC, sTemp, surfW);
+            midBloom = mix(farBloom, sBloom, surfW);
+        }
 
-            if (activeGlow < 0.35) {
-                float solarScale = (0.30 + 0.70 * ndl) * mix(0.45, 1.15, emissivity);
-                voxTempC += solarHeatBoostC * skyLight * solarScale;
-            }
-            // LWIR-opaque glass reflects ambient/sky temperature (and still shows baked local fire reflections!)
-            if (emissivity > 0.01 && emissivity < 0.14 && activeGlow < 0.15) {
-                float fresnel = pow(1.0 - max(0.0, dot(surfN, -rd)), 2.0) * normalConf;
-                voxTempC = mix(ambientC - 1.5, skyTempC + 14.0, 0.35 + 0.45 * fresnel);
-            }
-            float voxBloom = 0.0;
-            if (activeGlow > 0.12) {
-                voxBloom = clamp((activeGlow - 0.10) * 1.15, 0.0, 1.0);
-            }
-            tempC = mix(farTempC, voxTempC, gridWeight);
-            bloomSrc = max(bloomSrc, mix(farBloom, voxBloom, gridWeight));
+        // 3. Local 64x48x64 3D voxel atlas (caves, overhangs, interiors, exact per-block detail)
+        float surfEmissivity = surfVox.b >= 0.01 ? surfVox.b : 0.92;
+        if (gridWeight > 0.001) {
+            float vTemp;
+            float vBloom;
+            evaluateBlockThermal(vox, ndl, surfN, rd, normalConf, ambientC, skyTempC, solarHeatBoostC, vTemp, vBloom);
+            tempC = mix(midTempC, vTemp, gridWeight);
+            bloomSrc = max(bloomSrc, mix(midBloom, vBloom, gridWeight));
+            surfEmissivity = mix(surfEmissivity, vox.b, gridWeight);
         } else {
-            tempC = farTempC;
-            bloomSrc = max(bloomSrc, farBloom);
+            tempC = midTempC;
+            bloomSrc = max(bloomSrc, midBloom);
+        }
+
+        // 4. Smooth 3D trilinear diffused radiative heat reflection around fires/lava/campfires/torches
+        //    (completely continuous across block boundaries — zero blocky square artifacts!)
+        vec2 radField = sampleSmoothHeatField(worldPos);
+        if (radField.x > 0.004) {
+            // Reflective surfaces (water/glass/metal) mirror slightly more IR radiance
+            float reflectBoost = (surfEmissivity > 0.01 && surfEmissivity < 0.55) ? 1.35 : 1.0;
+            float heatAdd = radField.x * 115.0 * reflectBoost;
+            tempC += heatAdd;
+            bloomSrc = max(bloomSrc, radField.y * 0.55 * reflectBoost);
         }
 
         if (fireGasBloom > 0.0) {

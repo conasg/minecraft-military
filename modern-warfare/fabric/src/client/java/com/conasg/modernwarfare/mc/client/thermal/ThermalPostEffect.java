@@ -64,6 +64,8 @@ public final class ThermalPostEffect {
             .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("NoHandDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("VoxelSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("HeatFieldSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("SurfaceSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("EntityMaskSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("ThermalParams", UniformType.UNIFORM_BUFFER)
             .build();
@@ -208,14 +210,18 @@ public final class ThermalPostEffect {
             return;
         }
 
-        // Refresh local 3D voxel thermal atlas + dynamic entities/motors/explosions + solar params
+        // Refresh local 3D voxel thermal atlas + smooth heat field + wide surface map + dynamic emitters
         ClientThermalWorld.updateFrame(mc, mc.level, camPos, partialTick);
         DynamicTexture voxelTex = ClientThermalWorld.voxelTexture();
-        if (voxelTex == null) {
+        DynamicTexture heatTex = ClientThermalWorld.heatFieldTexture();
+        DynamicTexture surfTex = ClientThermalWorld.surfaceTexture();
+        if (voxelTex == null || heatTex == null || surfTex == null) {
             return;
         }
         GpuTextureView voxelView = voxelTex.getTextureView();
-        if (voxelView == null) {
+        GpuTextureView heatView = heatTex.getTextureView();
+        GpuTextureView surfView = surfTex.getTextureView();
+        if (voxelView == null || heatView == null || surfView == null) {
             return;
         }
 
@@ -301,16 +307,16 @@ public final class ThermalPostEffect {
         STAGING.putFloat(uavSignal);
         STAGING.putFloat(goggleVig);
         STAGING.putFloat((float) count);
-        // vec4 CamPosAndPad
+        // vec4 CamPosAndPad (w = surfaceOriginX)
         STAGING.putFloat((float) camPos.x);
         STAGING.putFloat((float) camPos.y);
         STAGING.putFloat((float) camPos.z);
-        STAGING.putFloat(0.0f);
-        // vec4 GridOriginAndSize
+        STAGING.putFloat((float) ClientThermalWorld.surfaceOriginX());
+        // vec4 GridOriginAndSize (w = surfaceOriginZ)
         STAGING.putFloat((float) ClientThermalWorld.gridOriginX());
         STAGING.putFloat((float) ClientThermalWorld.gridOriginY());
         STAGING.putFloat((float) ClientThermalWorld.gridOriginZ());
-        STAGING.putFloat((float) ClientThermalWorld.GRID_X);
+        STAGING.putFloat((float) ClientThermalWorld.surfaceOriginZ());
         // vec4 SunAndSolar
         STAGING.putFloat(ClientThermalWorld.sunDirX());
         STAGING.putFloat(ClientThermalWorld.sunDirY());
@@ -388,6 +394,8 @@ public final class ThermalPostEffect {
             pass.setUniform("DepthSampler", depthView, nearestClamp);
             pass.setUniform("NoHandDepthSampler", noHandDepthView != null ? noHandDepthView : depthView, nearestClamp);
             pass.setUniform("VoxelSampler", voxelView, nearestClamp);
+            pass.setUniform("HeatFieldSampler", heatView, linearClamp);
+            pass.setUniform("SurfaceSampler", surfView, nearestClamp);
             pass.setUniform("EntityMaskSampler", entityMaskView, nearestClamp);
             pass.setUniform("ThermalParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);

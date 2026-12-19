@@ -60,6 +60,7 @@ import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -89,18 +90,17 @@ public final class ClientThermalWorld {
     public static final int GRID_X = 64;
     public static final int GRID_Y = 48;
     public static final int GRID_Z = 64;
+    public static final int HEAT_X = 32;
+    public static final int HEAT_Y = 24;
+    public static final int HEAT_Z = 32;
+    public static final int SURF_SIZE = 192;
     public static final int MAX_EMITTERS = 48;
 
     private static final double ENTITY_SCAN_RADIUS = 128.0;
     private static final double SPOT_RAY_MAX = 96.0;
-    private static final int MAX_HEAT_SPLATS = 160;
     private static final int[] VOXEL_ABGR = new int[GRID_X * GRID_Y * GRID_Z];
-    private static final int[] SPLAT_X = new int[MAX_HEAT_SPLATS];
-    private static final int[] SPLAT_Y = new int[MAX_HEAT_SPLATS];
-    private static final int[] SPLAT_Z = new int[MAX_HEAT_SPLATS];
-    private static final int[] SPLAT_RADIUS = new int[MAX_HEAT_SPLATS];
-    private static final float[] SPLAT_BOOST_C = new float[MAX_HEAT_SPLATS];
-    private static final int[] SPLAT_GLOW = new int[MAX_HEAT_SPLATS];
+    private static final float[] HEAT_A = new float[HEAT_X * HEAT_Y * HEAT_Z];
+    private static final float[] HEAT_B = new float[HEAT_X * HEAT_Y * HEAT_Z];
 
     /**
      * One world-space dynamic thermal volume packed into 3 {@code vec4}s for {@code thermal.fsh}:
@@ -116,10 +116,17 @@ public final class ClientThermalWorld {
 
     @Nullable
     private static DynamicTexture voxelTex;
+    @Nullable
+    private static DynamicTexture heatFieldTex;
+    @Nullable
+    private static DynamicTexture surfaceTex;
     private static int originX = Integer.MIN_VALUE;
     private static int originY = Integer.MIN_VALUE;
     private static int originZ = Integer.MIN_VALUE;
+    private static int surfOriginX = Integer.MIN_VALUE;
+    private static int surfOriginZ = Integer.MIN_VALUE;
     private static long lastFullRebuildMs = 0L;
+    private static long lastSurfaceRebuildMs = 0L;
 
     private static final List<ThermalEmitter> EMITTERS = new ArrayList<>(MAX_EMITTERS + 8);
     private static ThermalSignatureModel.SensorFrameParams lastFrameParams =
@@ -139,6 +146,8 @@ public final class ClientThermalWorld {
         originX = Integer.MIN_VALUE;
         originY = Integer.MIN_VALUE;
         originZ = Integer.MIN_VALUE;
+        surfOriginX = Integer.MIN_VALUE;
+        surfOriginZ = Integer.MIN_VALUE;
         hasSmoothedAgc = false;
         smoothedHottestC = 40.0f;
     }
@@ -171,6 +180,14 @@ public final class ClientThermalWorld {
         return originZ;
     }
 
+    public static int surfaceOriginX() {
+        return surfOriginX;
+    }
+
+    public static int surfaceOriginZ() {
+        return surfOriginZ;
+    }
+
     public static float spotTempC() {
         return lastSpotTempC;
     }
@@ -182,6 +199,16 @@ public final class ClientThermalWorld {
     @Nullable
     public static DynamicTexture voxelTexture() {
         return voxelTex;
+    }
+
+    @Nullable
+    public static DynamicTexture heatFieldTexture() {
+        return heatFieldTex;
+    }
+
+    @Nullable
+    public static DynamicTexture surfaceTexture() {
+        return surfaceTex;
     }
 
     /**
@@ -226,8 +253,9 @@ public final class ClientThermalWorld {
         lastFrameParams = ThermalSignatureModel.computeSensorFrame(
                 env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, smoothedHottestC);
 
-        // 3. Update camera-centered 64x48x64 3D voxel thermal atlas (8-block snapped, fast section scan + radiative heat)
+        // 3. Update local 3D voxel atlas + smooth 3D trilinear heat field + 192x192 wide surface map
         updateVoxelAtlas(level, camBlock, lastFrameParams.ambientTempC());
+        updateSurfaceMap(level, camBlock, lastFrameParams.ambientTempC());
 
         // 4. Only run the raycast spot pyrometer for the FPV drone camera OSD (skipped for goggles)
         if (ThermalPostEffect.isFpvThermalActive()) {
@@ -498,8 +526,14 @@ public final class ClientThermalWorld {
             tex = new DynamicTexture(() -> "ModernWarfare Thermal Voxel Atlas", GRID_X, GRID_Y * GRID_Z, false);
             voxelTex = tex;
         }
+        DynamicTexture heatTex = heatFieldTex;
+        if (heatTex == null) {
+            heatTex = new DynamicTexture(() -> "ModernWarfare Thermal Heat Field", HEAT_X, HEAT_Y * HEAT_Z, false);
+            heatFieldTex = heatTex;
+        }
         NativeImage img = tex.getPixels();
-        if (img == null) {
+        NativeImage heatImg = heatTex.getPixels();
+        if (img == null || heatImg == null) {
             return;
         }
 
@@ -511,35 +545,134 @@ public final class ClientThermalWorld {
         boolean moved = targetOriginX != originX || targetOriginY != originY || targetOriginZ != originZ;
         long nowMs = System.currentTimeMillis();
 
-        // Rebuild atomically on origin shift OR every 550 ms while stationary to catch new fires/lava
-        if (originX == Integer.MIN_VALUE || moved || (nowMs - lastFullRebuildMs > 550L)) {
+        // Rebuild atomically on origin shift OR every 600 ms while stationary to catch new fires/lava
+        if (originX == Integer.MIN_VALUE || moved || (nowMs - lastFullRebuildMs > 600L)) {
             originX = targetOriginX;
             originY = targetOriginY;
             originZ = targetOriginZ;
-            fillAllChunksFast(level, img, ambientC);
+            fillAllChunksFast(level, img, heatImg, ambientC);
             lastFullRebuildMs = nowMs;
             tex.upload();
+            heatTex.upload();
         }
     }
 
     /**
-     * Fast chunk-section-batched fill of the entire {@code 64x48x64} thermal voxel atlas:
-     * <ul>
-     *   <li>Skips pure-air 16x16x16 subchunks in O(1).</li>
-     *   <li>Reads surface {@code SKY} light from the adjacent open air block (never from inside an
-     *       opaque block, which is always 0 in Minecraft and previously caused a cold square!).</li>
-     *   <li>Bakes smooth radiative heat reflections around nearby fires, lava, campfires, magma,
-     *       furnaces, torches, and charred logs directly into the atlas (zero extra GPU cost).</li>
-     * </ul>
+     * Maintains a wide {@code 192x192} ({@code +/-96} block radius) top-down surface thermal map
+     * using Minecraft's built-in O(1) chunk heightmaps ({@code WORLD_SURFACE} + {@code MOTION_BLOCKING_NO_LEAVES}).
+     * Eliminates the cold/purple square around the player over water and sunlit terrain, and keeps
+     * charred logs, fires, lava, snow, and water consistent out to 96 blocks with zero snap-in.
      */
-    private static void fillAllChunksFast(ClientLevel level, NativeImage img, float ambientC) {
+    private static void updateSurfaceMap(ClientLevel level, BlockPos camBlock, float ambientC) {
+        DynamicTexture tex = surfaceTex;
+        if (tex == null) {
+            tex = new DynamicTexture(() -> "ModernWarfare Thermal Surface Map", SURF_SIZE, SURF_SIZE, false);
+            surfaceTex = tex;
+        }
+        NativeImage img = tex.getPixels();
+        if (img == null) {
+            return;
+        }
+        int targetX = ((camBlock.getX() >> 4) << 4) - (SURF_SIZE >> 1);
+        int targetZ = ((camBlock.getZ() >> 4) << 4) - (SURF_SIZE >> 1);
+        long nowMs = System.currentTimeMillis();
+        if (surfOriginX != Integer.MIN_VALUE
+                && targetX == surfOriginX
+                && targetZ == surfOriginZ
+                && (nowMs - lastSurfaceRebuildMs < 1100L)) {
+            return;
+        }
+        surfOriginX = targetX;
+        surfOriginZ = targetZ;
+        lastSurfaceRebuildMs = nowMs;
+
+        int minY = level.getMinY();
+        int maxY = level.getMaxY();
+        int fallback = packVoxel(ambientC + 0.8f, 15, 235, 0);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        int minCX = surfOriginX >> 4;
+        int maxCX = (surfOriginX + SURF_SIZE - 1) >> 4;
+        int minCZ = surfOriginZ >> 4;
+        int maxCZ = (surfOriginZ + SURF_SIZE - 1) >> 4;
+
+        for (int cz = minCZ; cz <= maxCZ; cz++) {
+            int zStart = Math.max(0, (cz << 4) - surfOriginZ);
+            int zEnd = Math.min(SURF_SIZE, ((cz + 1) << 4) - surfOriginZ);
+            for (int cx = minCX; cx <= maxCX; cx++) {
+                int xStart = Math.max(0, (cx << 4) - surfOriginX);
+                int xEnd = Math.min(SURF_SIZE, ((cx + 1) << 4) - surfOriginX);
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    for (int lz = zStart; lz < zEnd; lz++) {
+                        for (int lx = xStart; lx < xEnd; lx++) {
+                            img.setPixelABGR(lx, lz, fallback);
+                        }
+                    }
+                    continue;
+                }
+                for (int lz = zStart; lz < zEnd; lz++) {
+                    int wz = surfOriginZ + lz;
+                    int slZ = wz & 15;
+                    for (int lx = xStart; lx < xEnd; lx++) {
+                        int wx = surfOriginX + lx;
+                        int slX = wx & 15;
+
+                        int topY = Math.min(maxY, Math.max(minY, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, slX, slZ)));
+                        int solidY = Math.min(maxY, Math.max(minY, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, slX, slZ)));
+
+                        pos.set(wx, topY, wz);
+                        BlockState topState = chunk.getBlockState(pos);
+                        if (topState.isAir() && topY > minY) {
+                            pos.set(wx, topY - 1, wz);
+                            topState = chunk.getBlockState(pos);
+                        }
+                        int bestPacked = topState.isAir() ? fallback : classifyBlockVoxel(topState, 15, ambientC);
+
+                        // Also check non-leaf solid surface (and 1 block above it for ground fires) so
+                        // charred logs, campfires, lava, and ground fires under sparse foliage never pop in at 30m!
+                        if (solidY != topY) {
+                            pos.set(wx, solidY, wz);
+                            BlockState solidState = chunk.getBlockState(pos);
+                            if (!solidState.isAir()) {
+                                int pSolid = classifyBlockVoxel(solidState, 15, ambientC);
+                                if (((pSolid >>> 24) & 0xFF) > ((bestPacked >>> 24) & 0xFF)) {
+                                    bestPacked = pSolid;
+                                }
+                            }
+                            if (solidY + 1 <= maxY) {
+                                pos.set(wx, solidY + 1, wz);
+                                BlockState aboveSolid = chunk.getBlockState(pos);
+                                if (!aboveSolid.isAir()) {
+                                    int pAbove = classifyBlockVoxel(aboveSolid, 15, ambientC);
+                                    if (((pAbove >>> 24) & 0xFF) > ((bestPacked >>> 24) & 0xFF)) {
+                                        bestPacked = pAbove;
+                                    }
+                                }
+                            }
+                        }
+                        img.setPixelABGR(lx, lz, bestPacked);
+                    }
+                }
+            }
+        }
+        tex.upload();
+    }
+
+    /**
+     * Fast chunk-section-batched fill of the {@code 64x48x64} thermal voxel atlas plus a smooth,
+     * 3D-diffused {@code 32x24x32} radiative heat field sampled trilinearly in {@code thermal.fsh}
+     * (casts diffuse reflected heat pools around fires/lava/torches with zero blocky squares!).
+     */
+    private static void fillAllChunksFast(
+            ClientLevel level, NativeImage img, NativeImage heatImg, float ambientC) {
         int minY = level.getMinY();
         int maxY = level.getMaxY();
         int minSecY = level.getMinSectionY();
         int airOutOfBounds = packVoxel(ambientC, 15, 0, 0);
         int airSky = packVoxel(ambientC, 15, 0, 0);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int splatCount = 0;
+        java.util.Arrays.fill(HEAT_A, 0.0f);
 
         int minCX = originX >> 4;
         int maxCX = (originX + GRID_X - 1) >> 4;
@@ -583,10 +716,12 @@ public final class ClientThermalWorld {
                         int wy = originY + ly;
                         int slY = wy & 15;
                         int yBase = ly * GRID_Z;
+                        int hy = ly >> 1;
                         for (int lz = zStart; lz < zEnd; lz++) {
                             int wz = originZ + lz;
                             int slZ = wz & 15;
                             int rowBase = (yBase + lz) * GRID_X;
+                            int hzBase = (hy * HEAT_Z + (lz >> 1)) * HEAT_X;
                             for (int lx = xStart; lx < xEnd; lx++) {
                                 int wx = originX + lx;
                                 int slX = wx & 15;
@@ -594,8 +729,6 @@ public final class ClientThermalWorld {
                                 if (state.isAir()) {
                                     VOXEL_ABGR[rowBase + lx] = airSky;
                                 } else {
-                                    // Fast buried-block cull: if all 5 exposed neighbors inside this section
-                                    // are solid opaque blocks, skip light-engine lookups completely (~20x faster!).
                                     int sky;
                                     if (slY < 15 && slX > 0 && slX < 15 && slZ > 0 && slZ < 15
                                             && section.getBlockState(slX, slY + 1, slZ).isSolidRender()
@@ -609,30 +742,11 @@ public final class ClientThermalWorld {
                                     }
                                     VOXEL_ABGR[rowBase + lx] = classifyBlockVoxel(state, sky, ambientC);
 
-                                    // Collect strong radiative heat sources to cast warm reflected glow
-                                    if (splatCount < MAX_HEAT_SPLATS) {
-                                        Block block = state.getBlock();
-                                        if (block == Blocks.LAVA || block == Blocks.LAVA_CAULDRON) {
-                                            splatCount = recordHeatSplat(splatCount, lx, ly, lz, 4, 210.0f, 160);
-                                        } else if (block == Blocks.FIRE || block == Blocks.SOUL_FIRE) {
-                                            splatCount = recordHeatSplat(splatCount, lx, ly, lz, 3, 120.0f, 125);
-                                        } else if (block == Blocks.MAGMA_BLOCK) {
-                                            splatCount = recordHeatSplat(splatCount, lx, ly, lz, 3, 72.0f, 80);
-                                        } else if (block instanceof CampfireBlock
-                                                && state.hasProperty(BlockStateProperties.LIT)
-                                                && state.getValue(BlockStateProperties.LIT)) {
-                                            splatCount = recordHeatSplat(splatCount, lx, ly, lz, 3, 88.0f, 95);
-                                        } else if (block instanceof AbstractFurnaceBlock
-                                                && state.hasProperty(BlockStateProperties.LIT)
-                                                && state.getValue(BlockStateProperties.LIT)) {
-                                            splatCount = recordHeatSplat(splatCount, lx, ly, lz, 2, 46.0f, 55);
-                                        } else if (block == OverpressureItems.CHARRED_LOG) {
-                                            splatCount = recordHeatSplat(splatCount, lx, ly, lz, 2, 34.0f, 45);
-                                        } else if (block == Blocks.TORCH || block == Blocks.WALL_TORCH
-                                                || block == Blocks.SOUL_TORCH || block == Blocks.SOUL_WALL_TORCH
-                                                || block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN) {
-                                            splatCount = recordHeatSplat(splatCount, lx, ly, lz, 2, 32.0f, 40);
-                                        }
+                                    // Inject radiative heat energy into the smooth 32x24x32 trilinear heat field
+                                    float radHeat = blockRadiativePower(state);
+                                    if (radHeat > 0.0f) {
+                                        int hIdx = hzBase + (lx >> 1);
+                                        HEAT_A[hIdx] = Math.min(2.0f, HEAT_A[hIdx] + radHeat);
                                     }
                                 }
                             }
@@ -642,68 +756,7 @@ public final class ClientThermalWorld {
             }
         }
 
-        // Bake smooth local radiative/reflected heat onto adjacent non-air blocks (ground, bark, walls, water)
-        for (int i = 0; i < splatCount; i++) {
-            int ex = SPLAT_X[i];
-            int ey = SPLAT_Y[i];
-            int ez = SPLAT_Z[i];
-            int r = SPLAT_RADIUS[i];
-            float peakBoost = SPLAT_BOOST_C[i];
-            int peakGlow = SPLAT_GLOW[i];
-            float invR = 1.0f / (r + 0.5f);
-
-            int y0 = Math.max(0, ey - r);
-            int y1 = Math.min(GRID_Y - 1, ey + r);
-            int z0 = Math.max(0, ez - r);
-            int z1 = Math.min(GRID_Z - 1, ez + r);
-            int x0 = Math.max(0, ex - r);
-            int x1 = Math.min(GRID_X - 1, ex + r);
-
-            for (int ly = y0; ly <= y1; ly++) {
-                int dy = ly - ey;
-                int dy2 = dy * dy;
-                int yBase = ly * GRID_Z;
-                for (int lz = z0; lz <= z1; lz++) {
-                    int dz = lz - ez;
-                    int dyz2 = dy2 + dz * dz;
-                    if (dyz2 > r * r) {
-                        continue;
-                    }
-                    int rowBase = (yBase + lz) * GRID_X;
-                    for (int lx = x0; lx <= x1; lx++) {
-                        int dx = lx - ex;
-                        int d2 = dyz2 + dx * dx;
-                        if (d2 == 0 || d2 > r * r) {
-                            continue;
-                        }
-                        int idx = rowBase + lx;
-                        int abgr = VOXEL_ABGR[idx];
-                        int emissivity = (abgr >>> 16) & 0xFF;
-                        if (emissivity == 0) {
-                            continue; // skip air
-                        }
-                        float dist = (float) Math.sqrt(d2);
-                        float fall = 1.0f - dist * invR;
-                        fall *= fall;
-                        // Slightly stronger sheen on smooth/reflective surfaces (water, glass, metal)
-                        float sheen = emissivity < 140 ? 1.25f : 1.0f;
-                        float targetC = ambientC + peakBoost * fall * sheen;
-                        int targetR = Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(targetC) * 255.0f), 0, 255);
-                        int curR = abgr & 0xFF;
-                        int targetGlow = Mth.clamp(Math.round(peakGlow * fall), 0, 255);
-                        int curGlow = (abgr >>> 24) & 0xFF;
-                        if (targetR > curR || targetGlow > curGlow) {
-                            int newR = Math.max(curR, targetR);
-                            int newA = Math.max(curGlow, targetGlow);
-                            int g = (abgr >>> 8) & 0xFF;
-                            VOXEL_ABGR[idx] = (newA << 24) | (emissivity << 16) | (g << 8) | newR;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Flush completed voxel buffer cleanly into the GPU DynamicTexture image
+        // Flush crisp per-block voxel atlas
         int totalRows = GRID_Y * GRID_Z;
         for (int py = 0; py < totalRows; py++) {
             int rowBase = py * GRID_X;
@@ -711,17 +764,101 @@ public final class ClientThermalWorld {
                 img.setPixelABGR(lx, py, VOXEL_ABGR[rowBase + lx]);
             }
         }
+
+        // 2 passes of separable 3D Gaussian diffusion over the tiny 32x24x32 heat field (<0.1 ms)
+        // produces completely smooth, diffuse reflected heat pools with zero blocky squares!
+        diffuseHeatField3D();
+        diffuseHeatField3D();
+
+        for (int hy = 0; hy < HEAT_Y; hy++) {
+            int yBase = hy * HEAT_Z;
+            for (int hz = 0; hz < HEAT_Z; hz++) {
+                int py = yBase + hz;
+                int rowBase = py * HEAT_X;
+                for (int hx = 0; hx < HEAT_X; hx++) {
+                    float h = Mth.clamp(HEAT_A[rowBase + hx], 0.0f, 1.0f);
+                    int rByte = Math.round(h * 255.0f);
+                    int gByte = Math.round(h * h * 255.0f);
+                    heatImg.setPixelABGR(hx, py, (255 << 24) | (gByte << 8) | rByte);
+                }
+            }
+        }
     }
 
-    private static int recordHeatSplat(
-            int idx, int lx, int ly, int lz, int radius, float boostC, int glow) {
-        SPLAT_X[idx] = lx;
-        SPLAT_Y[idx] = ly;
-        SPLAT_Z[idx] = lz;
-        SPLAT_RADIUS[idx] = radius;
-        SPLAT_BOOST_C[idx] = boostC;
-        SPLAT_GLOW[idx] = glow;
-        return idx + 1;
+    private static float blockRadiativePower(BlockState state) {
+        Block block = state.getBlock();
+        if (block == Blocks.LAVA || block == Blocks.LAVA_CAULDRON) {
+            return 1.35f;
+        }
+        if (block == Blocks.FIRE || block == Blocks.SOUL_FIRE) {
+            return 1.05f;
+        }
+        if (block == Blocks.MAGMA_BLOCK) {
+            return 0.65f;
+        }
+        if (block instanceof CampfireBlock
+                && state.hasProperty(BlockStateProperties.LIT)
+                && state.getValue(BlockStateProperties.LIT)) {
+            return 0.85f;
+        }
+        if (block instanceof AbstractFurnaceBlock
+                && state.hasProperty(BlockStateProperties.LIT)
+                && state.getValue(BlockStateProperties.LIT)) {
+            return 0.50f;
+        }
+        if (block == OverpressureItems.CHARRED_LOG) {
+            return 0.35f;
+        }
+        if (block == Blocks.TORCH || block == Blocks.WALL_TORCH
+                || block == Blocks.SOUL_TORCH || block == Blocks.SOUL_WALL_TORCH
+                || block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN) {
+            return 0.38f;
+        }
+        return 0.0f;
+    }
+
+    private static void diffuseHeatField3D() {
+        int sliceStride = HEAT_X * HEAT_Z;
+        // X pass: HEAT_A -> HEAT_B
+        for (int y = 0; y < HEAT_Y; y++) {
+            int yOff = y * sliceStride;
+            for (int z = 0; z < HEAT_Z; z++) {
+                int row = yOff + z * HEAT_X;
+                HEAT_B[row] = HEAT_A[row] * 0.60f + HEAT_A[row + 1] * 0.40f;
+                for (int x = 1; x < HEAT_X - 1; x++) {
+                    HEAT_B[row + x] = HEAT_A[row + x - 1] * 0.27f
+                            + HEAT_A[row + x] * 0.46f
+                            + HEAT_A[row + x + 1] * 0.27f;
+                }
+                HEAT_B[row + HEAT_X - 1] = HEAT_A[row + HEAT_X - 2] * 0.40f + HEAT_A[row + HEAT_X - 1] * 0.60f;
+            }
+        }
+        // Z pass: HEAT_B -> HEAT_A
+        for (int y = 0; y < HEAT_Y; y++) {
+            int yOff = y * sliceStride;
+            for (int z = 0; z < HEAT_Z; z++) {
+                int zPrev = Math.max(0, z - 1) * HEAT_X;
+                int zCurr = z * HEAT_X;
+                int zNext = Math.min(HEAT_Z - 1, z + 1) * HEAT_X;
+                for (int x = 0; x < HEAT_X; x++) {
+                    HEAT_A[yOff + zCurr + x] = HEAT_B[yOff + zPrev + x] * 0.27f
+                            + HEAT_B[yOff + zCurr + x] * 0.46f
+                            + HEAT_B[yOff + zNext + x] * 0.27f;
+                }
+            }
+        }
+        // Y pass: HEAT_A -> HEAT_B -> HEAT_A
+        for (int y = 0; y < HEAT_Y; y++) {
+            int yPrev = Math.max(0, y - 1) * sliceStride;
+            int yCurr = y * sliceStride;
+            int yNext = Math.min(HEAT_Y - 1, y + 1) * sliceStride;
+            for (int i = 0; i < sliceStride; i++) {
+                HEAT_B[yCurr + i] = HEAT_A[yPrev + i] * 0.27f
+                        + HEAT_A[yCurr + i] * 0.46f
+                        + HEAT_A[yNext + i] * 0.27f;
+            }
+        }
+        System.arraycopy(HEAT_B, 0, HEAT_A, 0, HEAT_A.length);
     }
 
     /**

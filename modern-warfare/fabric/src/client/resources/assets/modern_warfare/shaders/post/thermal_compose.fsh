@@ -18,10 +18,14 @@ layout(location = 0) out vec4 fragColor;
 
 const float FPV_LINES = 240.0;
 
+// Non-periodic Interleaved Gradient Noise (zero horizontal/vertical Moire or moving foreground bands!)
+float ignNoise(vec2 pixelPos, float frameIdx) {
+    vec2 p = pixelPos + vec2(5.588238, 5.588238) * mod(frameIdx, 64.0);
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
 float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 345.45));
-    p += dot(p, p + 34.345);
-    return fract(p.x * p.y);
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 float hash31(vec3 p) {
@@ -115,7 +119,7 @@ float evaluateRadiationStatic(vec2 uv, float timeSec, float radIntensity) {
     float rowNoise = (hash21(vec2(floor(uv.x * 320.0), rowIdx + rowClock * 13.7)) - 0.5) * 0.24 * radIntensity;
 
     // Fine electronic static floor
-    float elecStatic = (hash21(floor(uv * vec2(640.0, 360.0)) + rowClock * 31.1) - 0.5) * 0.065 * radIntensity;
+    float elecStatic = (ignNoise(gl_FragCoord.xy, rowClock) - 0.5) * 0.065 * radIntensity;
     return hitMax + rowBurst * rowNoise + elecStatic;
 }
 
@@ -190,8 +194,8 @@ void main() {
         return;
     }
 
-    // Color FLIR Ironbow Goggles (subtle sensor NETD grain + smooth optical corner vignette)
-    float netd = (hash21(floor(uv * vec2(640.0, 360.0)) + floor(timeSec * 24.0) * 17.3) - 0.5) * 0.013;
+    // Color FLIR Ironbow Goggles (clean non-periodic microbolometer grain + smooth optical corner vignette)
+    float netd = (ignNoise(gl_FragCoord.xy, floor(timeSec * 24.0)) - 0.5) * 0.007;
     sig = clamp(sig + netd, 0.0, 1.0);
 
     vec3 outCol = sampleIronbow(sig);
