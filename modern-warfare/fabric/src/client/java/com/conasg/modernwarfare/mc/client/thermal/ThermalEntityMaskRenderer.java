@@ -71,7 +71,7 @@ public final class ThermalEntityMaskRenderer {
     private static final int BYTES_PER_VERTEX = 16; // POSITION_COLOR: 3 floats + 4 unsigned bytes
     private static final int INITIAL_VBO_BYTES = 256 * 1024;
     private static final int MAX_VBO_BYTES = 2 * 1024 * 1024;
-    private static final double ENTITY_RENDER_RANGE = 148.0;
+    private static final double ENTITY_RENDER_RANGE = 112.0;
     private static final Vector4f CLEAR_ZERO = new Vector4f(0f, 0f, 0f, 0f);
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
@@ -173,6 +173,10 @@ public final class ThermalEntityMaskRenderer {
             double rz = ez - camPos.z;
             double distSq = rx * rx + ry * ry + rz * rz;
             if (distSq > ENTITY_RENDER_RANGE * ENTITY_RENDER_RANGE) {
+                continue;
+            }
+            // Skip sub-pixel tiny distant mobs to save laptop CPU/GPU draw cost
+            if (distSq > 58.0 * 58.0 && entity.getBbHeight() < 0.75f && tempC < 120.0f) {
                 continue;
             }
             // Cheap frustum half-space reject (keep generous 4m margin for large/close models)

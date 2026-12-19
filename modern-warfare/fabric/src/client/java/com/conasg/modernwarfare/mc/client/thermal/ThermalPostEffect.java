@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem;
+import com.conasg.overpressure.mc.client.ClientRadiationState;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -55,7 +56,7 @@ public final class ThermalPostEffect {
     private static final int BLUR_UNIFORM_BYTES = 16;
     private static final int COMPOSE_UNIFORM_BYTES = 112;
 
-    private static final int MAX_GOGGLE_SENSOR_H = 480;
+    private static final int MAX_GOGGLE_SENSOR_H = 360;
     private static final int MAX_FPV_SENSOR_H = 240;
 
     private static final BindGroupLayout SCENE_LAYOUT = BindGroupLayout.builder()
@@ -362,7 +363,7 @@ public final class ThermalPostEffect {
         COMPOSE_STAGING.putFloat(uavSignal);
         COMPOSE_STAGING.putFloat(goggleVig);
         COMPOSE_STAGING.putFloat(frame.solarWashout());
-        COMPOSE_STAGING.putFloat(0.0f);
+        COMPOSE_STAGING.putFloat(ClientRadiationState.speckleIntensity());
         COMPOSE_STAGING.putFloat(ClientThermalWorld.sunDirX());
         COMPOSE_STAGING.putFloat(ClientThermalWorld.sunDirY());
         COMPOSE_STAGING.putFloat(ClientThermalWorld.sunDirZ());

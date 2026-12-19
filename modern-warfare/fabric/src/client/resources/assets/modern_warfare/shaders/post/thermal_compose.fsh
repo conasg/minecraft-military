@@ -9,7 +9,7 @@ uniform sampler2D WideSampler;
 layout(std140) uniform ThermalComposeParams {
     mat4 InvViewProj;
     vec4 ScreenTimeMode;   // xy = fullSize, z = timeSec, w = mode (0=Ironbow goggles, 1=Mono White-Hot FPV)
-    vec4 SignalVigWash;    // x = uavSignal, y = goggleVig, z = solarWashout, w = unused
+    vec4 SignalVigWash;    // x = uavSignal, y = goggleVig, z = solarWashout, w = radiationIntensity [0..1]
     vec4 SunDirAndPad;     // xyz = sunDir, w = unused
 };
 
@@ -22,6 +22,12 @@ float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 345.45));
     p += dot(p, p + 34.345);
     return fract(p.x * p.y);
+}
+
+float hash31(vec3 p) {
+    p = fract(p * vec3(443.897, 441.423, 437.195));
+    p += dot(p, p.yzx + 19.19);
+    return fract((p.x + p.y) * p.z);
 }
 
 float hash11(float x) {
@@ -54,6 +60,65 @@ vec3 sampleIronbow(float t) {
     return mix(c5, c6, (u - 0.88) / 0.12);
 }
 
+// Authentic ionizing radiation interference on thermal microbolometer electronics:
+//   - sparse crisp white-hot gamma/beta photodiode hits & short grazing streaks
+//   - subtle horizontal ROIC readout-row static flicker proportional to dose
+float evaluateRadiationStatic(vec2 uv, float timeSec, float radIntensity) {
+    if (radIntensity <= 0.008) {
+        return 0.0;
+    }
+    vec2 res = max(ScreenTimeMode.xy, vec2(1.0));
+    float aspect = res.x / res.y;
+    float pxScale = max(1.0, res.y / 1080.0);
+    float spawnProb = clamp(0.0025 + 0.046 * pow(radIntensity, 1.3), 0.0, 0.048);
+    float hitMax = 0.0;
+
+    for (int layer = 0; layer < 2; layer++) {
+        float fl = float(layer);
+        float shutter = floor(timeSec * 22.0 + fl * 0.5);
+        vec2 gridDims = vec2(floor(26.0 * aspect), 26.0) + fl * vec2(7.0, 4.0);
+        vec2 tileSize = res / gridDims;
+        vec2 tileId = floor(gl_FragCoord.xy / tileSize);
+
+        float hSpawn = hash31(vec3(tileId + fl * 113.0, shutter * 0.173));
+        if (hSpawn > 1.0 - spawnProb) {
+            float hX = hash31(vec3(tileId + 19.1 + fl * 41.0, shutter * 0.291));
+            float hY = hash31(vec3(tileId + 53.7 + fl * 73.0, shutter * 0.317));
+            float hType = hash31(vec3(tileId + 97.3 + fl * 17.0, shutter * 0.431));
+            float hAng = hash31(vec3(tileId + 131.9 + fl * 29.0, shutter * 0.523));
+            float hVal = hash31(vec3(tileId + 181.3 + fl * 61.0, shutter * 0.619));
+
+            vec2 hitCenter = (tileId + vec2(0.18 + 0.64 * hX, 0.18 + 0.64 * hY)) * tileSize;
+            vec2 d = (gl_FragCoord.xy - hitCenter) / pxScale;
+
+            float mask = 0.0;
+            if (hType < 0.72) {
+                float r = 0.75 + 0.60 * hVal;
+                mask = exp(-dot(d, d) / (r * r));
+            } else {
+                float angle = hAng * 6.2831853;
+                vec2 dir = vec2(cos(angle), sin(angle));
+                float halfLen = 1.8 + 3.4 * hVal;
+                float proj = clamp(dot(d, dir), -halfLen, halfLen);
+                float perpDistSq = dot(d - dir * proj, d - dir * proj);
+                mask = exp(-perpDistSq / 0.48);
+            }
+            hitMax = max(hitMax, mask * (0.72 + 0.28 * hVal));
+        }
+    }
+
+    // Subtle horizontal ROIC readout-line interference bursts when ionizing radiation hits sensor electronics
+    float rowClock = floor(timeSec * 24.0);
+    float rowIdx = floor(uv.y * 360.0);
+    float rowRoll = hash21(vec2(rowIdx * 0.37, rowClock * 0.71));
+    float rowBurst = step(1.0 - radIntensity * 0.075, rowRoll);
+    float rowNoise = (hash21(vec2(floor(uv.x * 320.0), rowIdx + rowClock * 13.7)) - 0.5) * 0.24 * radIntensity;
+
+    // Fine electronic static floor
+    float elecStatic = (hash21(floor(uv * vec2(640.0, 360.0)) + rowClock * 31.1) - 0.5) * 0.065 * radIntensity;
+    return hitMax + rowBurst * rowNoise + elecStatic;
+}
+
 void main() {
     bool isMonoFpv = ScreenTimeMode.w > 0.5;
     float timeSec = ScreenTimeMode.z;
@@ -61,6 +126,7 @@ void main() {
     float degrade = 1.0 - signal;
     float goggleVig = SignalVigWash.y;
     float solarWashout = SignalVigWash.z;
+    float radIntensity = SignalVigWash.w;
     vec3 sunDir = normalize(SunDirAndPad.xyz);
 
     vec2 uv = texCoord;
@@ -83,8 +149,7 @@ void main() {
     }
 
     // Authentic uncooled microbolometer optics:
-    //   - bilinear sensor sampling (no sharp Minecraft texture aliasing or moire)
-    //   - PSF softness from tight Gaussian pass (smooths flame edges & foliage naturally)
+    //   - bilinear sensor sampling + PSF softness (smooths flame edges & foliage naturally)
     //   - 2-scale radiant optical bloom (inner flame body + wide IR lens halation)
     vec2 sRaw = texture(SensorSampler, sampleUv).rg;
     vec2 sTight = texture(TightSampler, sampleUv).rg;
@@ -95,7 +160,7 @@ void main() {
     float wideBloom = sWide.g;
     float sig = baseSig + innerBloom * (isMonoFpv ? 0.72 : 0.68) + wideBloom * (isMonoFpv ? 0.42 : 0.38);
 
-    // Daytime solar washout & lens glare across the field of view
+    // Daytime solar washout & lens glare centered strictly on the sun
     if (solarWashout > 0.01) {
         vec3 rd = viewRayDir(sampleUv);
         float lookSun = max(0.0, dot(rd, sunDir));
@@ -103,7 +168,9 @@ void main() {
         sig = mix(sig, clamp(0.28 + 0.72 * sig + glare, 0.0, 1.0), solarWashout * 0.62);
     }
 
-    sig = clamp(sig, 0.0, 1.0);
+    // Ionizing radiation electronic interference (gamma hot-pixel hits + subtle ROIC static)
+    float radNoise = evaluateRadiationStatic(uv, timeSec, radIntensity);
+    sig = clamp(sig + radNoise, 0.0, 1.0);
 
     // Monochrome Analog FPV output (B&W White-Hot)
     if (isMonoFpv) {
@@ -128,6 +195,10 @@ void main() {
     sig = clamp(sig + netd, 0.0, 1.0);
 
     vec3 outCol = sampleIronbow(sig);
+    // Crisp white photodiode speckle highlight on direct ionizing radiation hits
+    if (radNoise > 0.35) {
+        outCol = mix(outCol, vec3(1.0), clamp((radNoise - 0.35) * 1.4, 0.0, 0.92));
+    }
 
     if (goggleVig > 0.5) {
         vec2 d = (uv - 0.5) * vec2(1.15, 1.05);
