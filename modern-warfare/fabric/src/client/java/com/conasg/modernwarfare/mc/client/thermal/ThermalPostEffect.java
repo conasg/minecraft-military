@@ -56,7 +56,7 @@ public final class ThermalPostEffect {
     private static final int BLUR_UNIFORM_BYTES = 16;
     private static final int COMPOSE_UNIFORM_BYTES = 112;
 
-    private static final int MAX_GOGGLE_SENSOR_H = 360;
+    private static final int MAX_GOGGLE_SENSOR_H = 1200;
     private static final int MAX_FPV_SENSOR_H = 240;
 
     private static final BindGroupLayout SCENE_LAYOUT = BindGroupLayout.builder()
@@ -225,18 +225,30 @@ public final class ThermalPostEffect {
             return;
         }
 
-        int sensorH = fpvThermal
-                ? Math.min(MAX_FPV_SENSOR_H, Math.max(120, height / 3))
-                : Math.min(MAX_GOGGLE_SENSOR_H, Math.max(180, height / 2));
-        int sensorW = Math.max(1, Math.round(sensorH * ((float) width / (float) height)));
-        int wideW = Math.max(1, sensorW / 2);
-        int wideH = Math.max(1, sensorH / 2);
+        // Match native DepthSampler 1:1 (or exact integer /2 on Retina/4K >1200p) for goggles so
+        // outlines never crawl or stair-step from nearest-neighbor depth subsampling!
+        int sensorW;
+        int sensorH;
+        if (fpvThermal) {
+            sensorH = Math.min(MAX_FPV_SENSOR_H, Math.max(120, height / 3));
+            sensorW = Math.max(1, Math.round(sensorH * ((float) width / (float) height)));
+        } else if (height > MAX_GOGGLE_SENSOR_H) {
+            sensorW = Math.max(1, width / 2);
+            sensorH = Math.max(1, height / 2);
+        } else {
+            sensorW = width;
+            sensorH = height;
+        }
+        int tightW = Math.max(1, sensorW / 2);
+        int tightH = Math.max(1, sensorH / 2);
+        int wideW = Math.max(1, tightW / 2);
+        int wideH = Math.max(1, tightH / 2);
 
         TextureTarget localSensor = ensureTarget(sensorTarget, "ModernWarfare Thermal Sensor", sensorW, sensorH);
         sensorTarget = localSensor;
-        TextureTarget localTightTmp = ensureTarget(tightTmpTarget, "ModernWarfare Thermal Blur Tmp", sensorW, sensorH);
+        TextureTarget localTightTmp = ensureTarget(tightTmpTarget, "ModernWarfare Thermal Blur Tmp", tightW, tightH);
         tightTmpTarget = localTightTmp;
-        TextureTarget localTight = ensureTarget(tightTarget, "ModernWarfare Thermal Tight Bloom", sensorW, sensorH);
+        TextureTarget localTight = ensureTarget(tightTarget, "ModernWarfare Thermal Tight Bloom", tightW, tightH);
         tightTarget = localTight;
         TextureTarget localWideTmp = ensureTarget(wideTmpTarget, "ModernWarfare Thermal Wide Tmp", wideW, wideH);
         wideTmpTarget = localWideTmp;
@@ -378,10 +390,10 @@ public final class ThermalPostEffect {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
-        writeBlurUbo(encoder, localTightH, 1.55f / sensorW, 0.0f);
-        writeBlurUbo(encoder, localTightV, 0.0f, 1.55f / sensorH);
-        writeBlurUbo(encoder, localWideH, 2.35f / wideW, 0.0f);
-        writeBlurUbo(encoder, localWideV, 0.0f, 2.35f / wideH);
+        writeBlurUbo(encoder, localTightH, 1.35f / tightW, 0.0f);
+        writeBlurUbo(encoder, localTightV, 0.0f, 1.35f / tightH);
+        writeBlurUbo(encoder, localWideH, 2.20f / wideW, 0.0f);
+        writeBlurUbo(encoder, localWideV, 0.0f, 2.20f / wideH);
         encoder.writeToBuffer(localComposeUbo.slice(), COMPOSE_STAGING);
 
         var nearestClamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);

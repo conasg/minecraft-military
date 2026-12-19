@@ -187,13 +187,7 @@ void main() {
         }
     }
 
-    // Cheap 4-tap bilinear pre-filter of InSampler eliminates distant burning-grass moire
-    vec2 px = 0.35 / max(ScreenTimeZ.xy, vec2(1.0));
-    vec3 sceneRgb = 0.25 * (
-            texture(InSampler, clamp(texCoord + vec2( px.x,  px.y), 0.0, 1.0)).rgb
-          + texture(InSampler, clamp(texCoord + vec2(-px.x,  px.y), 0.0, 1.0)).rgb
-          + texture(InSampler, clamp(texCoord + vec2(-px.x, -px.y), 0.0, 1.0)).rgb
-          + texture(InSampler, clamp(texCoord + vec2( px.x, -px.y), 0.0, 1.0)).rgb);
+    vec3 sceneRgb = texture(InSampler, texCoord).rgb;
     float sceneLum = dot(sceneRgb, LUMA);
 
     vec3 sunDir = normalize(SunAndSolar.xyz);
@@ -254,7 +248,8 @@ void main() {
         }
     } else {
         vec3 worldPos = CamPosAndPad.xyz + hitRel;
-        vec3 samplePos = normalConf > 0.35 ? (worldPos - surfN * 0.045) : (worldPos + rd * 0.025);
+        // Smooth inward offset avoids abrupt normalConf threshold flipping along grazing outlines
+        vec3 samplePos = worldPos + mix(rd * 0.025, -surfN * 0.045, normalConf);
         vec4 vox;
         bool inGrid = sampleVoxelThermal(samplePos, vox);
 
@@ -354,8 +349,9 @@ void main() {
             bloomSrc = max(bloomSrc, fireGasBloom);
         }
 
-        float normalShade = (surfN.y * 1.2 + dot(surfN, vec3(0.4, 0.7, -0.5)) * 0.9) * normalConf;
-        tempC += normalShade + (sceneLum - 0.4) * 0.65;
+        // Balanced zero-mean normal shading (avoids bright/dark outline halos where normalConf drops at silhouettes!)
+        float normalShade = (dot(surfN, vec3(0.35, 0.45, -0.35)) - 0.20) * 0.65 * normalConf;
+        tempC += normalShade + (sceneLum - 0.4) * 0.45;
     }
 
     // Volumetric Aerial Heat Plumes: Fireballs, Mushroom Caps/Stems & Rocket Motor Exhaust Trails

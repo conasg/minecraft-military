@@ -159,10 +159,10 @@ void main() {
     vec2 sTight = texture(TightSampler, sampleUv).rg;
     vec2 sWide = texture(WideSampler, sampleUv).rg;
 
-    float baseSig = mix(sRaw.r, sTight.r, isMonoFpv ? 0.85 : 0.72);
-    float innerBloom = max(sRaw.g * 0.45, sTight.g);
+    float baseSig = mix(sRaw.r, sTight.r, isMonoFpv ? 0.80 : 0.45);
+    float innerBloom = max(sRaw.g * 0.40, sTight.g);
     float wideBloom = sWide.g;
-    float sig = baseSig + innerBloom * (isMonoFpv ? 0.72 : 0.68) + wideBloom * (isMonoFpv ? 0.42 : 0.38);
+    float sig = baseSig + innerBloom * (isMonoFpv ? 0.72 : 0.65) + wideBloom * (isMonoFpv ? 0.42 : 0.36);
 
     // Daytime solar washout & lens glare centered strictly on the sun
     if (solarWashout > 0.01) {
@@ -194,10 +194,7 @@ void main() {
         return;
     }
 
-    // Color FLIR Ironbow Goggles (clean non-periodic microbolometer grain + smooth optical corner vignette)
-    float netd = (ignNoise(gl_FragCoord.xy, floor(timeSec * 24.0)) - 0.5) * 0.007;
-    sig = clamp(sig + netd, 0.0, 1.0);
-
+    // Color FLIR Ironbow Goggles (clean stable image — zero boiling foreground grain; smooth corner vignette)
     vec3 outCol = sampleIronbow(sig);
     // Crisp white photodiode speckle highlight on direct ionizing radiation hits
     if (radNoise > 0.35) {
