@@ -4,21 +4,17 @@
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
 uniform sampler2D NoHandDepthSampler;
-uniform sampler2D VoxelSampler;
-uniform sampler2D HeatFieldSampler;
-uniform sampler2D SurfaceSampler;
 uniform sampler2D EntityMaskSampler;
+uniform sampler2D BloomSampler;
 
-// std140 layout matching ThermalPostEffect.java (2480 bytes)
+// std140 layout matching ThermalPostEffect.java (2448 bytes)
 layout(std140) uniform ThermalParams {
     mat4 InvViewProj;
-    vec4 ScreenTimeZ;          // xy = sensorSize, z = timeSec, w = isZZeroToOne (1=[0,1], 0=[-1,1])
-    vec4 ModeAndSignal;        // x = mode, y = uavSignal, z = goggleVig, w = emitterCount
-    vec4 CamPosAndPad;         // xyz = camPos, w = surfOriginX
-    vec4 GridOriginAndSize;    // xyz = voxelOrigin, w = surfOriginZ
+    vec4 ScreenTimeZ;          // xy = fullSize, z = timeSec, w = isZZeroToOne (1=[0,1], 0=[-1,1])
+    vec4 ModeAndSignal;        // x = mode (0=Ironbow, 1=Mono FPV), y = uavSignal, z = goggleVig, w = emitterCount
     vec4 SunAndSolar;          // xyz = sunDir, w = solarWashout [0..1]
     vec4 EnvTemps;             // x = ambientC, y = skyTempC, z = minDisplayC, w = maxDisplayC
-    vec4 EnvSolarHaze;         // x = solarHeatBoostC, y = atmosphericHaze, z = firstPersonHandTempC, w = irisHandMode
+    vec4 EnvFlags;             // x = haze, y = handTempC, z = irisHandMode, w = radiationIntensity
     vec4 Emitters[144];        // 48 volumetric aerial emitters (explosions & rocket exhaust plumes) x 3 vec4
 };
 
@@ -30,13 +26,26 @@ const float VOXEL_MIN_C = -20.0;
 const float VOXEL_KNEE_C = 100.0;
 const float VOXEL_MAX_C = 1200.0;
 const float VOXEL_KNEE_NORM = 0.65;
-const float GRID_X = 64.0;
-const float GRID_Y = 48.0;
-const float GRID_Z = 64.0;
-const float HEAT_X = 32.0;
-const float HEAT_Y = 24.0;
-const float HEAT_Z = 32.0;
-const float SURF_SIZE = 192.0;
+const float FPV_LINES = 240.0;
+
+float ignNoise(vec2 pixelPos, float frameIdx) {
+    vec2 p = pixelPos + vec2(5.588238, 5.588238) * mod(frameIdx, 64.0);
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+float hash11(float x) {
+    return fract(sin(x * 78.233) * 43758.5453);
+}
+
+float hash21(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+float hash31(vec3 p) {
+    p = fract(p * vec3(443.897, 441.423, 437.195));
+    p += dot(p, p.yzx + 19.19);
+    return fract((p.x + p.y) * p.z);
+}
 
 vec3 reconstructRelWorldPos(vec2 uv, float rawDepth) {
     vec2 ndcXY = uv * 2.0 - 1.0;
@@ -68,353 +77,288 @@ float normalizeDisplayTemp(float celsius, float minC, float maxC) {
     return 0.85 + 0.15 * (1.0 - exp(-excess * 3.5));
 }
 
-// Samples the 64x48x64 1-block-exact thermal voxel atlas packed into a 64x3072 2D texture
-bool sampleVoxelThermal(vec3 worldPos, out vec4 outVoxel) {
-    vec3 local = floor(worldPos) - GridOriginAndSize.xyz;
-    if (local.x < 0.0 || local.x >= GRID_X
-            || local.y < 0.0 || local.y >= GRID_Y
-            || local.z < 0.0 || local.z >= GRID_Z) {
-        outVoxel = vec4(0.0);
-        return false;
-    }
-    float u = (local.x + 0.5) / GRID_X;
-    float v = (local.y * GRID_Z + local.z + 0.5) / (GRID_Y * GRID_Z);
-    outVoxel = texture(VoxelSampler, vec2(u, v));
-    return true;
+// 7-stop calibrated FLIR Ironbow palette matching ThermalPalette.java
+vec3 sampleIronbow(float t) {
+    float u = clamp(t, 0.0, 1.0);
+    vec3 c0 = vec3(0.01, 0.01, 0.05);
+    vec3 c1 = vec3(0.09, 0.04, 0.36);
+    vec3 c2 = vec3(0.45, 0.06, 0.56);
+    vec3 c3 = vec3(0.79, 0.14, 0.25);
+    vec3 c4 = vec3(0.96, 0.48, 0.05);
+    vec3 c5 = vec3(1.00, 0.88, 0.26);
+    vec3 c6 = vec3(1.00, 1.00, 0.98);
+
+    if (u < 0.18) return mix(c0, c1, u / 0.18);
+    if (u < 0.36) return mix(c1, c2, (u - 0.18) / 0.18);
+    if (u < 0.54) return mix(c2, c3, (u - 0.36) / 0.18);
+    if (u < 0.72) return mix(c3, c4, (u - 0.54) / 0.18);
+    if (u < 0.88) return mix(c4, c5, (u - 0.72) / 0.16);
+    return mix(c5, c6, (u - 0.88) / 0.12);
 }
 
-// True 3D trilinear sampling of the smooth 32x24x32 diffused radiative heat field (zero block squares!)
-vec2 sampleSmoothHeatField(vec3 worldPos) {
-    vec3 h = (worldPos - GridOriginAndSize.xyz) * 0.5 - 0.5;
-    if (h.x < 0.0 || h.x > (HEAT_X - 1.0)
-            || h.y < 0.0 || h.y > (HEAT_Y - 1.0)
-            || h.z < 0.0 || h.z > (HEAT_Z - 1.0)) {
-        return vec2(0.0);
-    }
-    float y0 = floor(h.y);
-    float y1 = min(HEAT_Y - 1.0, y0 + 1.0);
-    float fy = h.y - y0;
-    float u = (h.x + 0.5) / HEAT_X;
-    float zC = clamp(h.z + 0.5, 0.5, HEAT_Z - 0.5);
-    float v0 = (y0 * HEAT_Z + zC) / (HEAT_Y * HEAT_Z);
-    float v1 = (y1 * HEAT_Z + zC) / (HEAT_Y * HEAT_Z);
-    vec2 s0 = texture(HeatFieldSampler, vec2(u, v0)).rg;
-    vec2 s1 = texture(HeatFieldSampler, vec2(u, v1)).rg;
-    return mix(s0, s1, fy);
-}
-
-// Wide 192x192 (+/-96 block) top-down surface thermal map (water, snow, charred logs, fires, leaves, ground)
-bool sampleSurfaceThermal(vec3 worldPos, out vec4 outSurf, out float surfWeight) {
-    vec2 local = floor(worldPos.xz) - vec2(CamPosAndPad.w, GridOriginAndSize.w);
-    if (local.x < 0.0 || local.x >= SURF_SIZE || local.y < 0.0 || local.y >= SURF_SIZE) {
-        outSurf = vec4(0.0);
-        surfWeight = 0.0;
-        return false;
-    }
-    vec2 uv = (local + 0.5) / SURF_SIZE;
-    outSurf = texture(SurfaceSampler, uv);
-    vec2 edge = min(local, vec2(SURF_SIZE - 1.0) - local);
-    surfWeight = smoothstep(0.0, 12.0, min(edge.x, edge.y));
-    return true;
-}
-
-// Evaluates block thermal state (temperature + bloom) consistently for both 3D voxel & 2D surface maps
-void evaluateBlockThermal(
-        vec4 vox, float ndl, vec3 surfN, vec3 rd, float normalConf,
-        float ambientC, float skyTempC, float solarHeatBoostC,
-        out float outTempC, out float outBloom) {
-    float voxTempC = decodeVoxelTemp(vox.r);
-    float skyLight = vox.g;
-    float emissivity = vox.b;
-    float activeGlow = vox.a;
-
-    if (activeGlow < 0.35) {
-        float solarScale = (0.30 + 0.70 * ndl) * mix(0.45, 1.15, emissivity);
-        voxTempC += solarHeatBoostC * skyLight * solarScale;
-    }
-    if (emissivity > 0.01 && emissivity < 0.14 && activeGlow < 0.15) {
-        float fresnel = pow(1.0 - max(0.0, dot(surfN, -rd)), 2.0) * normalConf;
-        voxTempC = mix(ambientC - 1.5, skyTempC + 14.0, 0.35 + 0.45 * fresnel);
-    }
-    outTempC = voxTempC;
-    outBloom = activeGlow > 0.25 ? clamp((activeGlow - 0.20) * 1.25, 0.0, 1.0) : 0.0;
-}
-
-// Distance from camera ray (origin=0, dir=rd) to a segment [a, a + dir * len], returning (perpDist, alongFrac, rayT)
 vec3 raySegmentClosest(vec3 rd, vec3 segStart, vec3 segDir, float segLen) {
     vec3 w0 = -segStart;
-    float a = 1.0;
     float b = dot(rd, segDir);
-    float c = 1.0;
     float d = dot(rd, w0);
     float e = dot(segDir, w0);
-    float denom = max(1e-5, a * c - b * b);
-
-    float s = clamp((a * e - b * d) / denom, 0.0, segLen);
+    float denom = max(1e-5, 1.0 - b * b);
+    float s = clamp((e - b * d) / denom, 0.0, segLen);
     float t = max(0.0, b * s - d);
-    vec3 pRay = rd * t;
-    vec3 pSeg = segStart + segDir * s;
-    return vec3(length(pRay - pSeg), s / max(segLen, 0.001), t);
+    return vec3(length(rd * t - (segStart + segDir * s)), s / max(segLen, 0.001), t);
+}
+
+// Ionizing radiation interference on thermal sensor electronics (gamma hits + subtle ROIC row static)
+float evaluateRadiationStatic(vec2 uv, float timeSec, float radIntensity) {
+    if (radIntensity <= 0.008) {
+        return 0.0;
+    }
+    vec2 res = max(ScreenTimeZ.xy, vec2(1.0));
+    float aspect = res.x / res.y;
+    float pxScale = max(1.0, res.y / 1080.0);
+    float spawnProb = clamp(0.0025 + 0.046 * pow(radIntensity, 1.3), 0.0, 0.048);
+    float hitMax = 0.0;
+
+    for (int layer = 0; layer < 2; layer++) {
+        float fl = float(layer);
+        float shutter = floor(timeSec * 22.0 + fl * 0.5);
+        vec2 gridDims = vec2(floor(26.0 * aspect), 26.0) + fl * vec2(7.0, 4.0);
+        vec2 tileSize = res / gridDims;
+        vec2 tileId = floor(gl_FragCoord.xy / tileSize);
+
+        float hSpawn = hash31(vec3(tileId + fl * 113.0, shutter * 0.173));
+        if (hSpawn > 1.0 - spawnProb) {
+            float hX = hash31(vec3(tileId + 19.1 + fl * 41.0, shutter * 0.291));
+            float hY = hash31(vec3(tileId + 53.7 + fl * 73.0, shutter * 0.317));
+            float hType = hash31(vec3(tileId + 97.3 + fl * 17.0, shutter * 0.431));
+            float hAng = hash31(vec3(tileId + 131.9 + fl * 29.0, shutter * 0.523));
+            float hVal = hash31(vec3(tileId + 181.3 + fl * 61.0, shutter * 0.619));
+
+            vec2 hitCenter = (tileId + vec2(0.18 + 0.64 * hX, 0.18 + 0.64 * hY)) * tileSize;
+            vec2 d = (gl_FragCoord.xy - hitCenter) / pxScale;
+
+            float mask = 0.0;
+            if (hType < 0.72) {
+                float r = 0.75 + 0.60 * hVal;
+                mask = exp(-dot(d, d) / (r * r));
+            } else {
+                float angle = hAng * 6.2831853;
+                vec2 dir = vec2(cos(angle), sin(angle));
+                float halfLen = 1.8 + 3.4 * hVal;
+                float proj = clamp(dot(d, dir), -halfLen, halfLen);
+                float perpDistSq = dot(d - dir * proj, d - dir * proj);
+                mask = exp(-perpDistSq / 0.48);
+            }
+            hitMax = max(hitMax, mask * (0.72 + 0.28 * hVal));
+        }
+    }
+
+    float rowClock = floor(timeSec * 24.0);
+    float rowIdx = floor(uv.y * 360.0);
+    float rowRoll = hash21(vec2(rowIdx * 0.37, rowClock * 0.71));
+    float rowBurst = step(1.0 - radIntensity * 0.075, rowRoll);
+    float rowNoise = (hash21(vec2(floor(uv.x * 320.0), rowIdx + rowClock * 13.7)) - 0.5) * 0.24 * radIntensity;
+    float elecStatic = (ignNoise(gl_FragCoord.xy, rowClock) - 0.5) * 0.065 * radIntensity;
+    return hitMax + rowBurst * rowNoise + elecStatic;
 }
 
 void main() {
-    float rawDepth = texture(DepthSampler, texCoord).r;
-    float noHandDepth = texture(NoHandDepthSampler, texCoord).r;
-    bool hasSceneHit = rawDepth > 0.00001;
-    vec3 pNear = reconstructRelWorldPos(texCoord, 0.8);
-    vec3 pFar = reconstructRelWorldPos(texCoord, 0.1);
-    vec3 rd = normalize(pFar - pNear);
-    vec3 hitRel = hasSceneHit ? reconstructRelWorldPos(texCoord, rawDepth) : (rd * 900.0);
-    float sceneDist = hasSceneHit ? length(hitRel) : 900.0;
-
-    // Smooth geometric normal (computed once in uniform control flow)
-    vec3 surfN = vec3(0.0, 1.0, 0.0);
-    float normalConf = 0.0;
-    vec3 dpx = dFdx(hitRel);
-    vec3 dpy = dFdy(hitRel);
-    if (hasSceneHit) {
-        float maxEdge = max(length(dpx), length(dpy));
-        float edgeLimit = max(0.35, sceneDist * 0.025);
-        float rawConf = 1.0 - smoothstep(edgeLimit * 0.45, edgeLimit * 1.45, maxEdge);
-        vec3 nCross = cross(dpx, dpy);
-        float nLen = length(nCross);
-        if (nLen > 1e-5 && rawConf > 0.001) {
-            surfN = nCross / nLen;
-            if (dot(surfN, rd) > 0.0) {
-                surfN = -surfN;
-            }
-            normalConf = rawConf;
-        }
-    }
-
-    vec3 sceneRgb = texture(InSampler, texCoord).rgb;
-    float sceneLum = dot(sceneRgb, LUMA);
+    bool isMonoFpv = ModeAndSignal.x > 0.5;
+    float signal = clamp(ModeAndSignal.y, 0.0, 1.0);
+    float degrade = 1.0 - signal;
+    float goggleVig = ModeAndSignal.z;
+    int emitterCount = int(ModeAndSignal.w + 0.5);
+    float timeSec = ScreenTimeZ.z;
 
     vec3 sunDir = normalize(SunAndSolar.xyz);
-    float ambientC = EnvTemps.x;
-    float skyTempC = EnvTemps.y;
+    float solarWashout = SunAndSolar.w;
     float minDisplayC = EnvTemps.z;
     float maxDisplayC = EnvTemps.w;
-    float solarHeatBoostC = EnvSolarHaze.x;
-    float haze = EnvSolarHaze.y;
-    float handTempC = EnvSolarHaze.z;
-    float handMode = EnvSolarHaze.w;
+    float haze = EnvFlags.x;
+    float handTempC = EnvFlags.y;
+    float handMode = EnvFlags.z;
+    float radIntensity = EnvFlags.w;
 
-    float tempC;
-    float bloomSrc = 0.0;
+    vec2 uv = texCoord;
+    vec2 sampleUv = uv;
 
-    vec4 entMask = texture(EntityMaskSampler, texCoord);
-    bool hasEntityPixel = hasSceneHit && (entMask.a > 0.5);
+    // Analog FPV downlink: transient blocky datamosh + 240-line analog quantization
+    if (isMonoFpv) {
+        float glitchClock = floor(timeSec * 6.0);
+        float glitchChance = mix(0.02, 0.60, degrade);
+        if (hash11(glitchClock) > 1.0 - glitchChance) {
+            vec2 cell = floor(uv * vec2(8.0, 6.0));
+            if (hash21(cell + glitchClock) > 0.60) {
+                vec2 jump = (vec2(hash21(cell + 1.3), hash21(cell + 2.7)) - 0.5) * mix(0.05, 0.26, degrade);
+                uv = clamp(uv + jump, 0.0, 1.0);
+            }
+        }
+        float lines = mix(FPV_LINES, FPV_LINES * 0.35, degrade * degrade);
+        vec2 feedSize = vec2(lines * (ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0)), lines);
+        sampleUv = (floor(uv * feedSize) + 0.5) / feedSize;
+    }
 
-    // Iris HandRenderer compresses first-person hands via m22=0.125, m32=0.4375:
-    //   isZZeroToOne=1 (Vulkan/Metal): ndcZ in [0.4375, 0.5625]
-    //   isZZeroToOne=0 (OpenGL):       ndcZ in [0.3125, 0.5625]
+    // 1. Sample Minecraft's already anti-aliased, TAA-smoothed color frame directly (zero outline crawl!)
+    vec3 rgb = texture(InSampler, sampleUv).rgb;
+    float lum = dot(rgb, LUMA);
+    float rawDepth = texture(DepthSampler, sampleUv).r;
+    float noHandDepth = texture(NoHandDepthSampler, sampleUv).r;
+    bool hasSceneHit = rawDepth > 0.00001;
+
+    // View ray (only needed for sky sun alignment, daytime sun glare, or active aerial explosion plumes)
+    vec3 rd = vec3(0.0, 0.0, -1.0);
+    if (!hasSceneHit || solarWashout > 0.01 || emitterCount > 0) {
+        vec3 pNear = reconstructRelWorldPos(sampleUv, 0.8);
+        vec3 pFar = reconstructRelWorldPos(sampleUv, 0.1);
+        rd = normalize(pFar - pNear);
+    }
+
+    // Pixel-exact Iris first-person hand check (depthtex2 + exact HandRenderer depth band)
     float ndcZ = (ScreenTimeZ.w > 0.5) ? rawDepth : (rawDepth * 2.0 - 1.0);
     float handNdcMin = (ScreenTimeZ.w > 0.5) ? 0.436 : 0.310;
     bool inIrisHandBand = (ndcZ >= handNdcMin) && (ndcZ <= 0.564);
-    bool isFirstPersonHand = hasSceneHit && (ModeAndSignal.z > 0.5) && inIrisHandBand
+    bool isFirstPersonHand = hasSceneHit && (goggleVig > 0.5) && inIrisHandBand
             && ((handMode > 1.5 && (rawDepth - noHandDepth) > 0.0005)
                 || (handMode > 0.5 && handMode < 1.5));
 
+    vec4 entMask = texture(EntityMaskSampler, sampleUv);
+    bool hasEntityPixel = hasSceneHit && (entMask.a > 0.5);
+
+    // 2. Clean two-layer thermal signal:
+    //    - Base world comes directly from InSampler (silky smooth, zero voxel seams, natural fire reflections!)
+    //    - Entities, hot machines, first-person hands & aerial plumes layer pixel-exact on top
+    float sig;
+
     if (!hasSceneHit) {
-        // Clear sky: cool at zenith, slightly warmer toward horizon
+        // Cool sky gradient (near-black navy at zenith, slightly warmer at horizon)
         float elev = clamp(rd.y, 0.0, 1.0);
-        tempC = mix(skyTempC + 10.0, skyTempC, pow(elev, 0.55));
-        // Direct daytime sun disc & horizon glow centered strictly on Minecraft's real sun
+        float skyBase = mix(0.11, 0.03, pow(elev, 0.55)) + solarWashout * 0.10;
+        sig = skyBase;
+        // Direct daytime sun disc & horizon glow centered dead-on Minecraft's real sun (Z = 0)
         if (sunDir.y > -0.10) {
             float sunDot = max(0.0, dot(rd, sunDir));
             float dayGate = smoothstep(-0.10, 0.14, sunDir.y) * (1.0 - haze * 0.65);
-            float sunDisc = smoothstep(0.9965, 0.9992, sunDot) * 950.0;
-            float sunGlow = (pow(sunDot, 22.0) * 190.0 + pow(sunDot, 4.0) * 34.0) * dayGate;
-            tempC += (sunDisc + sunGlow) * dayGate;
-            bloomSrc += (smoothstep(0.994, 0.999, sunDot) * 1.0 + pow(sunDot, 16.0) * 0.45) * dayGate;
+            float sunDisc = smoothstep(0.9960, 0.9992, sunDot) * 0.95;
+            float sunGlow = (pow(sunDot, 22.0) * 0.55 + pow(sunDot, 4.0) * 0.22) * dayGate;
+            sig = clamp(sig + (sunDisc + sunGlow) * dayGate, 0.0, 1.0);
         }
     } else if (isFirstPersonHand) {
-        float normalShade = (surfN.y * 1.1 + dot(surfN, vec3(0.4, 0.7, -0.5)) * 0.9) * normalConf;
-        tempC = handTempC + normalShade + (sceneLum - 0.45) * 2.0;
-        if (handTempC > 120.0) {
-            bloomSrc += smoothstep(120.0, 500.0, handTempC) * 0.85;
-        }
+        float handSig = normalizeDisplayTemp(handTempC, minDisplayC, maxDisplayC);
+        sig = clamp(handSig + (lum - 0.45) * 0.07, 0.0, 1.0);
     } else if (hasEntityPixel) {
+        // Pixel-exact 3D living entities, players, drones, missiles & running industrial machines
         float entTempC = decodeVoxelTemp(entMask.r);
-        float entGlow = entMask.g;
-        float facingCam = normalConf > 0.1 ? max(0.0, dot(surfN, -rd)) : 0.75;
-        float bodyShade = (facingCam - 0.55) * 3.0 + (sceneLum - 0.42) * 1.2;
-        tempC = entTempC + bodyShade;
-        if (entTempC > 140.0) {
-            bloomSrc += max(0.35, entGlow * 0.95);
-        } else if (entTempC > 32.0) {
-            bloomSrc += 0.04;
-        }
+        float entSig = normalizeDisplayTemp(entTempC, minDisplayC, maxDisplayC);
+        // Subtle luminance shading from the rendered model preserves authentic 3D form
+        sig = clamp(entSig + (lum - 0.42) * 0.06, 0.0, 1.0);
     } else {
-        vec3 worldPos = CamPosAndPad.xyz + hitRel;
-        // Smooth inward offset avoids abrupt normalConf threshold flipping along grazing outlines
-        vec3 samplePos = worldPos + mix(rd * 0.025, -surfN * 0.045, normalConf);
-        vec4 vox;
-        bool inGrid = sampleVoxelThermal(samplePos, vox);
+        // Rendered world base: smooth, zero-crawl, consistent from 0 to 1000+ blocks
+        float coolBlue = clamp((rgb.b - rgb.r) * 1.35, 0.0, 1.0);
+        float coolGreen = clamp((rgb.g - rgb.r) * 0.85, 0.0, 1.0);
+        float shapedLum = pow(clamp(lum, 0.0, 1.0), 0.72);
 
-        // Recover swaying leaf/grass faces pushed slightly past their block boundary by shader wind waves
-        if (inGrid && vox.b < 0.01) {
-            vec4 voxTry;
-            if (sampleVoxelThermal(worldPos, voxTry) && voxTry.b >= 0.01) {
-                vox = voxTry;
-                samplePos = worldPos;
-            } else if (normalConf > 0.35 && sampleVoxelThermal(worldPos - surfN * 0.16, voxTry) && voxTry.b >= 0.01) {
-                vox = voxTry;
-                samplePos = worldPos - surfN * 0.16;
-            } else if (sampleVoxelThermal(worldPos + rd * 0.16, voxTry) && voxTry.b >= 0.01) {
-                vox = voxTry;
-                samplePos = worldPos + rd * 0.16;
-            }
-        }
+        // Cool terrain sits cleanly in deep indigo -> violet-magenta; sunlit ground warms smoothly in daytime
+        sig = mix(0.11, 0.34, shapedLum) - coolBlue * 0.10 - coolGreen * 0.04;
+        sig += solarWashout * mix(0.04, 0.24, shapedLum) * (1.0 - coolBlue * 0.75);
 
-        // Authentic fire-volume occlusion: looking through transparent gaps in a fire sprite at a
-        // tree trunk or grass sees roaring glowing flame gas instead of cold bark behind it.
-        float fireGasHeat = 0.0;
-        float fireGasBloom = 0.0;
-        if (inGrid) {
-            vec4 vF;
-            if (sampleVoxelThermal(worldPos - rd * 0.22, vF) && vF.a > 0.90) {
-                fireGasHeat = decodeVoxelTemp(vF.r);
-                fireGasBloom = 0.92;
-            } else if (sampleVoxelThermal(worldPos - rd * 0.52, vF) && vF.a > 0.90) {
-                fireGasHeat = decodeVoxelTemp(vF.r);
-                fireGasBloom = 0.88;
-            } else if (sampleVoxelThermal(worldPos - rd * 0.84, vF) && vF.a > 0.90) {
-                fireGasHeat = decodeVoxelTemp(vF.r);
-                fireGasBloom = 0.80;
-            }
-        }
+        // Natural fire, lava, torches, campfires AND their smooth reflected firelight on trunks/ground/water!
+        float warmPurity = clamp((rgb.r - rgb.b) / max(rgb.r, 0.06), 0.0, 1.0);
+        float fireReflect = smoothstep(0.46, 0.82, warmPurity)
+                * smoothstep(0.09, 0.62, rgb.r)
+                * (1.0 - solarWashout * 0.62);
+        float directFlame = smoothstep(0.62, 0.94, rgb.r) * smoothstep(0.50, 0.82, warmPurity);
 
-        float gridWeight = 0.0;
-        if (inGrid && vox.b >= 0.01) {
-            vec3 relGrid = (samplePos - GridOriginAndSize.xyz) / vec3(GRID_X, GRID_Y, GRID_Z);
-            vec3 edgeDist = min(relGrid, 1.0 - relGrid) * vec3(GRID_X, GRID_Y, GRID_Z);
-            float minEdge = min(edgeDist.x, min(edgeDist.y, edgeDist.z));
-            gridWeight = smoothstep(0.0, 5.0, minEdge);
-        }
-
-        float ndl = mix(0.45, max(0.0, dot(surfN, sunDir)), normalConf);
-
-        // 1. Ultra-far horizon baseline (>96 blocks): strictly immune to daylight sun glint!
-        float farTempC = ambientC + 0.8 + solarHeatBoostC * (0.30 + 0.70 * ndl) * 0.95;
-        // Only blazing deep-orange/red flames (low blue!) qualify beyond 96m — sunlit terrain/water NEVER triggers!
-        float farFire = smoothstep(0.86, 0.98, sceneRgb.r)
-                * smoothstep(0.24, 0.08, sceneRgb.b)
-                * smoothstep(0.58, 0.82, sceneRgb.r - sceneRgb.b);
-        farTempC = mix(farTempC, 720.0, farFire);
-        float farBloom = farFire * 0.95;
-
-        // 2. Wide 192x192 (+/-96 block) surface thermal map: seamlessly classifies water, snow,
-        //    leaves, grass, charred logs, fire, and lava far beyond the 3D atlas (zero square seam!)
-        vec4 surfVox = vec4(0.0);
-        float surfW = 0.0;
-        float midTempC = farTempC;
-        float midBloom = farBloom;
-        if (sampleSurfaceThermal(worldPos, surfVox, surfW) && surfVox.b >= 0.01) {
-            float sTemp;
-            float sBloom;
-            evaluateBlockThermal(surfVox, ndl, surfN, rd, normalConf, ambientC, skyTempC, solarHeatBoostC, sTemp, sBloom);
-            midTempC = mix(farTempC, sTemp, surfW);
-            midBloom = mix(farBloom, sBloom, surfW);
-        }
-
-        // 3. Local 64x48x64 3D voxel atlas (caves, overhangs, interiors, exact per-block detail)
-        float surfEmissivity = surfVox.b >= 0.01 ? surfVox.b : 0.92;
-        if (gridWeight > 0.001) {
-            float vTemp;
-            float vBloom;
-            evaluateBlockThermal(vox, ndl, surfN, rd, normalConf, ambientC, skyTempC, solarHeatBoostC, vTemp, vBloom);
-            tempC = mix(midTempC, vTemp, gridWeight);
-            bloomSrc = max(bloomSrc, mix(midBloom, vBloom, gridWeight));
-            surfEmissivity = mix(surfEmissivity, vox.b, gridWeight);
-        } else {
-            tempC = midTempC;
-            bloomSrc = max(bloomSrc, midBloom);
-        }
-
-        // 4. Smooth 3D trilinear diffused radiative heat reflection around fires/lava/campfires/torches
-        //    (completely continuous across block boundaries — zero blocky square artifacts!)
-        vec2 radField = sampleSmoothHeatField(worldPos);
-        if (radField.x > 0.004) {
-            // Reflective surfaces (water/glass/metal) mirror slightly more IR radiance
-            float reflectBoost = (surfEmissivity > 0.01 && surfEmissivity < 0.55) ? 1.35 : 1.0;
-            float heatAdd = radField.x * 115.0 * reflectBoost;
-            tempC += heatAdd;
-            bloomSrc = max(bloomSrc, radField.y * 0.55 * reflectBoost);
-        }
-
-        if (fireGasBloom > 0.0) {
-            tempC = max(tempC, fireGasHeat);
-            bloomSrc = max(bloomSrc, fireGasBloom);
-        }
-
-        // Balanced zero-mean normal shading (avoids bright/dark outline halos where normalConf drops at silhouettes!)
-        float normalShade = (dot(surfN, vec3(0.35, 0.45, -0.35)) - 0.20) * 0.65 * normalConf;
-        tempC += normalShade + (sceneLum - 0.4) * 0.45;
+        sig = max(sig, mix(sig, 0.70, fireReflect));
+        sig = max(sig, mix(sig, 0.98, directFlame));
     }
 
-    // Volumetric Aerial Heat Plumes: Fireballs, Mushroom Caps/Stems & Rocket Motor Exhaust Trails
-    int emitterCount = int(ModeAndSignal.w + 0.5);
-    for (int i = 0; i < 48; i++) {
-        if (i >= emitterCount) break;
-        int base = i * 3;
-        vec4 e0 = Emitters[base];
-        vec4 e1 = Emitters[base + 1];
-        vec4 e2 = Emitters[base + 2];
+    // 3. Active volumetric explosions (fireball, mushroom cap & rising stem) and rocket exhaust plumes
+    if (emitterCount > 0) {
+        float sceneDist = hasSceneHit ? length(reconstructRelWorldPos(sampleUv, rawDepth)) : 900.0;
+        for (int i = 0; i < 48; i++) {
+            if (i >= emitterCount) break;
+            int base = i * 3;
+            vec4 e0 = Emitters[base];
+            vec4 e1 = Emitters[base + 1];
+            vec4 e2 = Emitters[base + 2];
 
-        int shape = int(floor(e1.w + 0.001));
-        float glowW = fract(e1.w);
-        float eTemp = e0.w;
+            int shape = int(floor(e1.w + 0.001));
+            float eSig = normalizeDisplayTemp(e0.w, minDisplayC, maxDisplayC);
 
-        if (shape == 1) {
-            float boundR = max(0.5, e2.w);
-            float tRay = dot(e0.xyz, rd);
-            if (tRay > -boundR && tRay < sceneDist + boundR) {
-                float tClamped = max(0.0, tRay);
-                vec3 delta = rd * tClamped - e0.xyz;
-                float rx = e2.x > 0.1 ? e2.x : boundR;
-                float ry = e2.y > 0.1 ? e2.y : boundR;
-                float normDist = length(vec3(delta.x / rx, delta.y / ry, delta.z / rx));
-                if (normDist < 2.2) {
-                    float core = 1.0 - smoothstep(0.0, 1.0, normDist);
-                    float outerHalo = exp(-pow(normDist / 1.18, 2.0));
-                    tempC = max(tempC, mix(tempC, eTemp, core * 0.94 + outerHalo * 0.42));
-                    bloomSrc = max(bloomSrc, outerHalo * glowW * 1.15);
+            if (shape == 1) {
+                float boundR = max(0.5, e2.w);
+                float tRay = dot(e0.xyz, rd);
+                if (tRay > -boundR && tRay < sceneDist + boundR) {
+                    vec3 delta = rd * max(0.0, tRay) - e0.xyz;
+                    float rx = e2.x > 0.1 ? e2.x : boundR;
+                    float ry = e2.y > 0.1 ? e2.y : boundR;
+                    float normDist = length(vec3(delta.x / rx, delta.y / ry, delta.z / rx));
+                    if (normDist < 2.1) {
+                        float core = 1.0 - smoothstep(0.0, 1.0, normDist);
+                        float halo = exp(-pow(normDist / 1.18, 2.0));
+                        sig = max(sig, mix(sig, eSig, clamp(core * 0.92 + halo * 0.42, 0.0, 1.0)));
+                    }
                 }
-            }
-        } else if (shape == 2) {
-            float baseR = max(0.2, e2.x);
-            float plumeLen = max(1.0, e2.y);
-            bool isStemColumn = e2.z > 0.5;
-            vec3 res = raySegmentClosest(rd, e0.xyz, normalize(e1.xyz), plumeLen);
-            float perp = res.x;
-            float along = res.y;
-            float rayT = res.z;
-            if (rayT > 0.1 && rayT < sceneDist + baseR * 1.5) {
-                float localR = isStemColumn
-                        ? mix(baseR * 1.15, baseR * 1.55, along)
-                        : mix(baseR, baseR * 2.4, along);
-                if (perp < localR * 2.4) {
-                    float radial = exp(-pow(perp / max(0.15, localR), 2.0));
-                    float axial = isStemColumn
-                            ? (smoothstep(0.0, 0.10, along) * smoothstep(1.08, 0.80, along))
-                            : pow(max(0.0, 1.0 - along), 1.35);
-                    float plumeTemp = mix(ambientC, eTemp, radial * axial);
-                    tempC = max(tempC, plumeTemp);
-                    bloomSrc = max(bloomSrc, radial * axial * glowW * 0.95);
+            } else if (shape == 2) {
+                float baseR = max(0.2, e2.x);
+                float plumeLen = max(1.0, e2.y);
+                bool isStem = e2.z > 0.5;
+                vec3 res = raySegmentClosest(rd, e0.xyz, normalize(e1.xyz), plumeLen);
+                if (res.z > 0.1 && res.z < sceneDist + baseR * 1.5) {
+                    float localR = isStem ? mix(baseR * 1.15, baseR * 1.55, res.y) : mix(baseR, baseR * 2.4, res.y);
+                    if (res.x < localR * 2.3) {
+                        float radial = exp(-pow(res.x / max(0.15, localR), 2.0));
+                        float axial = isStem
+                                ? (smoothstep(0.0, 0.10, res.y) * smoothstep(1.08, 0.80, res.y))
+                                : pow(max(0.0, 1.0 - res.y), 1.35);
+                        sig = max(sig, mix(sig, eSig, clamp(radial * axial, 0.0, 1.0)));
+                    }
                 }
             }
         }
     }
 
-    // Atmospheric LWIR distance attenuation
-    if (hasSceneHit) {
-        float trans = exp(-sceneDist * haze * 0.0085);
-        tempC = mix(ambientC + solarHeatBoostC * 0.25, tempC, trans);
-        bloomSrc *= mix(0.45, 1.0, trans);
+    // 4. Add soft quarter-res optical IR bloom around superheated sources (dissolves sharp flame cutouts!)
+    float hotBloom = texture(BloomSampler, sampleUv).r;
+    sig += hotBloom * (isMonoFpv ? 0.62 : 0.56);
+
+    // 5. Daytime solar washout & lens glare centered on the sun
+    if (solarWashout > 0.01) {
+        float lookSun = max(0.0, dot(rd, sunDir));
+        float glare = pow(lookSun, 3.0) * solarWashout * 0.48;
+        sig = mix(sig, clamp(0.24 + 0.76 * sig + glare, 0.0, 1.0), solarWashout * 0.52);
     }
 
-    float sig = normalizeDisplayTemp(tempC, minDisplayC, maxDisplayC);
-    fragColor = vec4(clamp(sig, 0.0, 1.0), clamp(bloomSrc, 0.0, 1.0), 0.0, 1.0);
+    // 6. Ionizing radiation interference on thermal electronics
+    float radNoise = evaluateRadiationStatic(uv, timeSec, radIntensity);
+    sig = clamp(sig + radNoise, 0.0, 1.0);
+
+    // 7. Monochrome Analog FPV Drone Feed (B&W White-Hot)
+    if (isMonoFpv) {
+        float grainLines = mix(170.0, 68.0, degrade);
+        vec2 gcell = floor(uv * vec2(grainLines * (ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0)), grainLines));
+        float gframe = hash11(floor(timeSec * 24.0));
+        float grain = hash21(vec2(hash21(gcell), gframe)) - 0.5;
+        sig += grain * mix(0.045, 0.82, degrade);
+
+        float scanline = 1.0 - 0.045 * sin(uv.y * FPV_LINES * 6.2831853);
+        float contrast = mix(1.06, 2.5, degrade);
+        sig = clamp((sig - 0.5) * contrast + 0.5, 0.0, 1.0) * scanline;
+
+        float vig = 1.0 - smoothstep(0.56, 0.96, length(uv - 0.5));
+        sig *= mix(0.78, 1.0, vig);
+        fragColor = vec4(vec3(clamp(sig, 0.0, 1.0)), 1.0);
+        return;
+    }
+
+    // 8. Color FLIR Ironbow Goggles (rock-solid, crisp, zero foreground grain + smooth corner vignette)
+    vec3 outCol = sampleIronbow(sig);
+    if (radNoise > 0.35) {
+        outCol = mix(outCol, vec3(1.0), clamp((radNoise - 0.35) * 1.4, 0.0, 0.92));
+    }
+    if (goggleVig > 0.5) {
+        vec2 d = (uv - 0.5) * vec2(1.15, 1.05);
+        float vig = 1.0 - smoothstep(0.46, 0.82, length(d));
+        outCol *= mix(0.42, 1.0, vig);
+    }
+    fragColor = vec4(outCol, 1.0);
 }

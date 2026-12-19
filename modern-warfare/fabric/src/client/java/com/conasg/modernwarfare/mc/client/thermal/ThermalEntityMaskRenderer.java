@@ -43,6 +43,8 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -202,6 +204,48 @@ public final class ThermalEntityMaskRenderer {
             }
         }
 
+        // Also rasterize nearby hot block-entities (running radars, generators, furnaces, campfires)
+        // in O(number of block entities) so non-luminous heat machines glow pixel-exact with zero voxel scan!
+        int camCX = ((int) Math.floor(camPos.x)) >> 4;
+        int camCZ = ((int) Math.floor(camPos.z)) >> 4;
+        for (int cz = camCZ - 4; cz <= camCZ + 4; cz++) {
+            for (int cx = camCX - 4; cx <= camCX + 4; cx++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    BlockState state = be.getBlockState();
+                    float tempC = ClientThermalWorld.classifyHotBlockEntityTempC(state);
+                    if (Float.isNaN(tempC)) {
+                        continue;
+                    }
+                    var pos = be.getBlockPos();
+                    double rx = pos.getX() + 0.5 - camPos.x;
+                    double ry = pos.getY() + 0.5 - camPos.y;
+                    double rz = pos.getZ() + 0.5 - camPos.z;
+                    if (rx * rx + ry * ry + rz * rz > 72.0 * 72.0) {
+                        continue;
+                    }
+                    if (camEntity != null && (rx * camForward.x + ry * camForward.y + rz * camForward.z) < -2.0) {
+                        continue;
+                    }
+                    var shape = state.getShape(level, pos);
+                    AABB b = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
+                    float x0 = (float) (pos.getX() + b.minX - camPos.x - 0.002);
+                    float y0 = (float) (pos.getY() + b.minY - camPos.y - 0.002);
+                    float z0 = (float) (pos.getZ() + b.minZ - camPos.z - 0.002);
+                    float x1 = (float) (pos.getX() + b.maxX - camPos.x + 0.002);
+                    float y1 = (float) (pos.getY() + b.maxY - camPos.y + 0.002);
+                    float z1 = (float) (pos.getZ() + b.maxZ - camPos.z + 0.002);
+
+                    byte rByte = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
+                    byte gByte = (byte) (tempC > 220.0f ? 200 : (tempC > 100.0f ? 110 : 50));
+                    emitBox(x0, y0, z0, x1, y1, z1, rByte, gByte);
+                }
+            }
+        }
+
         int byteCount = vertexStaging.position();
         int vertexCount = byteCount / BYTES_PER_VERTEX;
         vertexStaging.flip();
@@ -275,6 +319,44 @@ public final class ThermalEntityMaskRenderer {
         vertexStaging.flip();
         grown.put(vertexStaging);
         vertexStaging = grown;
+    }
+
+    private static void emitBox(
+            float x0, float y0, float z0, float x1, float y1, float z1, byte rByte, byte gByte) {
+        int bytesNeeded = 36 * BYTES_PER_VERTEX;
+        ensureStagingCapacity(bytesNeeded);
+        if (vertexStaging.remaining() < bytesNeeded) {
+            return;
+        }
+        // 6 faces x 2 triangles
+        emitQuad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, rByte, gByte); // +Z
+        emitQuad(x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, rByte, gByte); // -Z
+        emitQuad(x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, rByte, gByte); // +X
+        emitQuad(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, rByte, gByte); // -X
+        emitQuad(x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, rByte, gByte); // +Y
+        emitQuad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, rByte, gByte); // -Y
+    }
+
+    private static void emitQuad(
+            float ax, float ay, float az, float bx, float by, float bz,
+            float cx, float cy, float cz, float dx, float dy, float dz,
+            byte rByte, byte gByte) {
+        putRawVert(ax, ay, az, rByte, gByte);
+        putRawVert(bx, by, bz, rByte, gByte);
+        putRawVert(cx, cy, cz, rByte, gByte);
+        putRawVert(ax, ay, az, rByte, gByte);
+        putRawVert(cx, cy, cz, rByte, gByte);
+        putRawVert(dx, dy, dz, rByte, gByte);
+    }
+
+    private static void putRawVert(float x, float y, float z, byte rByte, byte gByte) {
+        vertexStaging.putFloat(x);
+        vertexStaging.putFloat(y);
+        vertexStaging.putFloat(z);
+        vertexStaging.put(rByte);
+        vertexStaging.put(gByte);
+        vertexStaging.put((byte) 255);
+        vertexStaging.put((byte) 255);
     }
 
     /** Captures only solid 3D model geometry emitted by {@link EntityRenderDispatcher#submit}. */
