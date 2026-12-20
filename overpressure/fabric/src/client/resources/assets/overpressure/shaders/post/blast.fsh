@@ -778,7 +778,9 @@ void main() {
     float sceneDist = hasSceneHit ? length(hitRel) : 1200.0;
 
     int blastCount = int(ShockwaveAndCounts.z + 0.5);
-    float dayLight = ShockwaveAndCounts.w;
+    bool writeThermalAlpha = ShockwaveAndCounts.w > 1.5;
+    float dayLight = writeThermalAlpha ? (ShockwaveAndCounts.w - 2.0) : ShockwaveAndCounts.w;
+    float blastThermalHeat = 0.0;
     vec3 sunDir = normalize(SunAndAmbient.xyz);
 
     // 1. 3D World-Space Shockwave Air-Refraction
@@ -963,6 +965,11 @@ void main() {
                 float outerAir = exp(-perpDist / max(12.0, airRange * 0.95));
                 vec3 airCol = fireHot * innerFlare * 0.58 + fireCool * outerAir * 0.30;
                 col += airCol * (lightPower * depthVis * nightBoost);
+                if (writeThermalAlpha && style != 3) {
+                    bool isNuke = (int(b0.w + 0.5) & 64) != 0;
+                    float airHeat = (innerFlare * 0.85 + outerAir * 0.42) * lightPower * depthVis * (isNuke ? 1.55 : 0.90);
+                    blastThermalHeat = max(blastThermalHeat, airHeat);
+                }
             }
         }
     }
@@ -1111,7 +1118,10 @@ void main() {
 
         vec3 accumLight = vec3(0.0);
         vec3 accumEmit = vec3(0.0);
+        float accumThermal = 0.0;
         float transmittance = 1.0;
+        float ageFrac = clamp(b3.y, 0.0, 1.0);
+        bool isThermalCloud = (style != 3) && (hasFire || nuclear || style == 1 || style == 2 || style == 5);
 
         float heatR = max(2.0, max(fbR * 1.35, majorR * 1.15));
         vec3 fireRadiance = hasFire ? incandescence(fbTempK) : vec3(0.0);
@@ -1284,6 +1294,21 @@ void main() {
                 float stepAlpha = 1.0 - exp(-sigT * dtIn);
                 accumLight += transmittance * sampleScatter * stepAlpha;
                 accumEmit += transmittance * sampleEmit * stepAlpha;
+                if (writeThermalAlpha && isThermalCloud) {
+                    // Exact 3D turbulent billowing cloud thermal radiance (fireball + incandescent crevices + hot buoyant gas)
+                    float smokeCool = pow(max(0.0, 1.0 - ageFrac), nuclear ? 0.95 : 1.35);
+                    float regionTemp = (style == 1)
+                            ? mix(0.32, 0.72, clamp(capW * 0.75 + 0.25, 0.0, 1.0))
+                            : (style == 2 ? 0.78 : (style == 5 ? 0.85 : 0.48));
+                    float smokeHeat = (nuclear ? 0.22 : 0.08) + regionTemp * smokeCool * (nuclear ? 1.05 : 0.88);
+                    smokeHeat = max(smokeHeat, clamp(length(smokeEmit) * 0.52, 0.0, 1.0));
+                    // Dark billowing creases cool slightly at edges while glowing core folds blaze hot
+                    float foldShade = 0.76 + 0.28 * clamp(length(smokeCol) * 1.1, 0.0, 1.0);
+                    float sHeat = clamp(smokeHeat * foldShade, 0.0, 1.0);
+                    float fHeat = 1.0; // Incandescent plasma fireball is pure white-hot
+                    float sampleHeat = (sHeat * sigS + fHeat * sigF) * invSig;
+                    accumThermal += transmittance * sampleHeat * stepAlpha;
+                }
                 transmittance *= (1.0 - stepAlpha);
                 t += dtIn;
             } else {
@@ -1293,6 +1318,9 @@ void main() {
         }
 
         col = col * transmittance + accumLight + toneMapEmission(accumEmit);
+        if (writeThermalAlpha && isThermalCloud) {
+            blastThermalHeat = max(blastThermalHeat, clamp(accumThermal, 0.0, 1.0));
+        }
 
         // Subtle glare/bloom around a live fireball (camera & eye scatter), tinted by its temperature
         if (fireballLive) {
@@ -1306,6 +1334,10 @@ void main() {
                     vec3 glareCol = toneMapEmission(fireRadiance * 1.2);
                     float halo = exp(-normD * normD * 2.0) * fbStrength * (maritime ? 0.20 : (nuclear ? 0.85 : 0.42));
                     col += glareCol * halo * (0.4 + 0.6 * transmittance);
+                    if (writeThermalAlpha) {
+                        float thHalo = exp(-normD * normD * (nuclear ? 1.15 : 1.75)) * fbStrength * (nuclear ? 1.65 : 0.95);
+                        blastThermalHeat = max(blastThermalHeat, thHalo);
+                    }
                 }
             }
         }
@@ -1468,7 +1500,13 @@ void main() {
         col += vec3((fineNoise - 0.5) * radIntensity * 0.022);
     }
 
+    if (writeThermalAlpha) {
+        // Blinding thermal sensor whiteout on prompt detonation flash & nuclear double-flash
+        float thermalFlash = clamp(skyFlash * 1.25 + whiteout * 1.60, 0.0, 1.0);
+        blastThermalHeat = max(blastThermalHeat, thermalFlash);
+    }
+
     col = col / (1.0 + max(vec3(0.0), col - 0.85) * 0.35);
 
-    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    fragColor = vec4(clamp(col, 0.0, 1.0), writeThermalAlpha ? clamp(blastThermalHeat, 0.0, 1.0) : 1.0);
 }

@@ -5,7 +5,8 @@ uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
 uniform sampler2D NoHandDepthSampler;
 uniform sampler2D EntityMaskSampler;
-uniform sampler2D BloomSampler;
+uniform sampler2D TightBloomSampler;
+uniform sampler2D WideBloomSampler;
 
 // std140 layout matching ThermalPostEffect.java (2448 bytes)
 layout(std140) uniform ThermalParams {
@@ -13,9 +14,9 @@ layout(std140) uniform ThermalParams {
     vec4 ScreenTimeZ;          // xy = fullSize, z = timeSec, w = isZZeroToOne (1=[0,1], 0=[-1,1])
     vec4 ModeAndSignal;        // x = mode (0=Ironbow, 1=Mono FPV), y = uavSignal, z = goggleVig, w = emitterCount
     vec4 SunAndSolar;          // xyz = sunDir, w = solarWashout [0..1]
-    vec4 EnvTemps;             // x = ambientC, y = skyTempC, z = minDisplayC, w = maxDisplayC
-    vec4 EnvFlags;             // x = haze, y = handTempC, z = irisHandMode, w = radiationIntensity
-    vec4 Emitters[144];        // 48 volumetric aerial emitters (explosions & rocket exhaust plumes) x 3 vec4
+    vec4 EnvTemps;             // x = ambientC, y = blastFlash [0..1], z = minDisplayC, w = maxDisplayC
+    vec4 EnvFlags;             // x = haze, y = handTempC, z = irisHandMode (+4 if BlastPostEffect wrote thermal alpha), w = radiationIntensity
+    vec4 Emitters[144];        // 48 volumetric aerial emitters (missile exhaust plumes & fireballs) x 3 vec4
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -171,11 +172,13 @@ void main() {
 
     vec3 sunDir = normalize(SunAndSolar.xyz);
     float solarWashout = SunAndSolar.w;
+    float blastFlash = EnvTemps.y;
     float minDisplayC = EnvTemps.z;
     float maxDisplayC = EnvTemps.w;
     float haze = EnvFlags.x;
     float handTempC = EnvFlags.y;
-    float handMode = EnvFlags.z;
+    bool hasBlastThermal = EnvFlags.z >= 3.5;
+    float handMode = hasBlastThermal ? (EnvFlags.z - 4.0) : EnvFlags.z;
     float radIntensity = EnvFlags.w;
 
     vec2 uv = texCoord;
@@ -197,14 +200,14 @@ void main() {
         sampleUv = (floor(uv * feedSize) + 0.5) / feedSize;
     }
 
-    // 1. Sample Minecraft's already anti-aliased, TAA-smoothed color frame directly (zero outline crawl!)
-    vec3 rgb = texture(InSampler, sampleUv).rgb;
+    // 1. Sample Minecraft's already anti-aliased, TAA-smoothed color frame (+ exact volumetric blast heat in alpha!)
+    vec4 inCol = texture(InSampler, sampleUv);
+    vec3 rgb = inCol.rgb;
     float lum = dot(rgb, LUMA);
     float rawDepth = texture(DepthSampler, sampleUv).r;
     float noHandDepth = texture(NoHandDepthSampler, sampleUv).r;
     bool hasSceneHit = rawDepth > 0.00001;
 
-    // View ray (only needed for sky sun alignment, daytime sun glare, or active aerial explosion plumes)
     vec3 rd = vec3(0.0, 0.0, -1.0);
     if (!hasSceneHit || solarWashout > 0.01 || emitterCount > 0) {
         vec3 pNear = reconstructRelWorldPos(sampleUv, 0.8);
@@ -223,17 +226,13 @@ void main() {
     vec4 entMask = texture(EntityMaskSampler, sampleUv);
     bool hasEntityPixel = hasSceneHit && (entMask.a > 0.5);
 
-    // 2. Clean two-layer thermal signal:
-    //    - Base world comes directly from InSampler (silky smooth, zero voxel seams, natural fire reflections!)
-    //    - Entities, hot machines, first-person hands & aerial plumes layer pixel-exact on top
+    // 2. Clean two-layer thermal signal
     float sig;
 
     if (!hasSceneHit) {
-        // Cool sky gradient (near-black navy at zenith, slightly warmer at horizon)
         float elev = clamp(rd.y, 0.0, 1.0);
         float skyBase = mix(0.11, 0.03, pow(elev, 0.55)) + solarWashout * 0.10;
         sig = skyBase;
-        // Direct daytime sun disc & horizon glow centered dead-on Minecraft's real sun (Z = 0)
         if (sunDir.y > -0.10) {
             float sunDot = max(0.0, dot(rd, sunDir));
             float dayGate = smoothstep(-0.10, 0.14, sunDir.y) * (1.0 - haze * 0.65);
@@ -245,22 +244,20 @@ void main() {
         float handSig = normalizeDisplayTemp(handTempC, minDisplayC, maxDisplayC);
         sig = clamp(handSig + (lum - 0.45) * 0.07, 0.0, 1.0);
     } else if (hasEntityPixel) {
-        // Pixel-exact 3D living entities, players, drones, missiles & running industrial machines
+        // Pixel-exact 3D living entities, players, drones, missiles, charred logs, lava, fire & machines
         float entTempC = decodeVoxelTemp(entMask.r);
         float entSig = normalizeDisplayTemp(entTempC, minDisplayC, maxDisplayC);
-        // Subtle luminance shading from the rendered model preserves authentic 3D form
         sig = clamp(entSig + (lum - 0.42) * 0.06, 0.0, 1.0);
     } else {
-        // Rendered world base: smooth, zero-crawl, consistent from 0 to 1000+ blocks
+        // Rendered world base: smooth, zero-crawl, consistent across the entire render distance
         float coolBlue = clamp((rgb.b - rgb.r) * 1.35, 0.0, 1.0);
         float coolGreen = clamp((rgb.g - rgb.r) * 0.85, 0.0, 1.0);
         float shapedLum = pow(clamp(lum, 0.0, 1.0), 0.72);
 
-        // Cool terrain sits cleanly in deep indigo -> violet-magenta; sunlit ground warms smoothly in daytime
         sig = mix(0.11, 0.34, shapedLum) - coolBlue * 0.10 - coolGreen * 0.04;
         sig += solarWashout * mix(0.04, 0.24, shapedLum) * (1.0 - coolBlue * 0.75);
 
-        // Natural fire, lava, torches, campfires AND their smooth reflected firelight on trunks/ground/water!
+        // Natural fire, lava, torches, campfires AND smooth reflected firelight on trunks/ground/water
         float warmPurity = clamp((rgb.r - rgb.b) / max(rgb.r, 0.06), 0.0, 1.0);
         float fireReflect = smoothstep(0.46, 0.82, warmPurity)
                 * smoothstep(0.09, 0.62, rgb.r)
@@ -271,7 +268,12 @@ void main() {
         sig = max(sig, mix(sig, 0.98, directFlame));
     }
 
-    // 3. Active volumetric explosions (fireball, mushroom cap & rising stem) and rocket exhaust plumes
+    // 3. Exact 3D volumetric explosion fireball & turbulent mushroom cloud heat from Overpressure
+    if (hasBlastThermal && inCol.a > 0.005) {
+        sig = max(sig, inCol.a);
+    }
+
+    // 4. Flying missile rocket exhaust plumes & flaming projectiles
     if (emitterCount > 0) {
         float sceneDist = hasSceneHit ? length(reconstructRelWorldPos(sampleUv, rawDepth)) : 900.0;
         for (int i = 0; i < 48; i++) {
@@ -289,9 +291,7 @@ void main() {
                 float tRay = dot(e0.xyz, rd);
                 if (tRay > -boundR && tRay < sceneDist + boundR) {
                     vec3 delta = rd * max(0.0, tRay) - e0.xyz;
-                    float rx = e2.x > 0.1 ? e2.x : boundR;
-                    float ry = e2.y > 0.1 ? e2.y : boundR;
-                    float normDist = length(vec3(delta.x / rx, delta.y / ry, delta.z / rx));
+                    float normDist = length(delta) / boundR;
                     if (normDist < 2.1) {
                         float core = 1.0 - smoothstep(0.0, 1.0, normDist);
                         float halo = exp(-pow(normDist / 1.18, 2.0));
@@ -301,15 +301,12 @@ void main() {
             } else if (shape == 2) {
                 float baseR = max(0.2, e2.x);
                 float plumeLen = max(1.0, e2.y);
-                bool isStem = e2.z > 0.5;
                 vec3 res = raySegmentClosest(rd, e0.xyz, normalize(e1.xyz), plumeLen);
                 if (res.z > 0.1 && res.z < sceneDist + baseR * 1.5) {
-                    float localR = isStem ? mix(baseR * 1.15, baseR * 1.55, res.y) : mix(baseR, baseR * 2.4, res.y);
+                    float localR = mix(baseR, baseR * 2.4, res.y);
                     if (res.x < localR * 2.3) {
                         float radial = exp(-pow(res.x / max(0.15, localR), 2.0));
-                        float axial = isStem
-                                ? (smoothstep(0.0, 0.10, res.y) * smoothstep(1.08, 0.80, res.y))
-                                : pow(max(0.0, 1.0 - res.y), 1.35);
+                        float axial = pow(max(0.0, 1.0 - res.y), 1.35);
                         sig = max(sig, mix(sig, eSig, clamp(radial * axial, 0.0, 1.0)));
                     }
                 }
@@ -317,22 +314,29 @@ void main() {
         }
     }
 
-    // 4. Add soft quarter-res optical IR bloom around superheated sources (dissolves sharp flame cutouts!)
-    float hotBloom = texture(BloomSampler, sampleUv).r;
-    sig += hotBloom * (isMonoFpv ? 0.62 : 0.56);
+    // 5. Two-stage optical IR bloom (tight flame/core halo + wide velvety lens halation)
+    float tightBloom = texture(TightBloomSampler, sampleUv).r;
+    float wideBloom = texture(WideBloomSampler, sampleUv).r;
+    sig += tightBloom * (isMonoFpv ? 0.56 : 0.52) + wideBloom * (isMonoFpv ? 0.46 : 0.44);
 
-    // 5. Daytime solar washout & lens glare centered on the sun
+    // 6. Blinding prompt thermal blast flash & nuclear whiteout saturation
+    if (blastFlash > 0.005) {
+        sig = mix(sig, 1.0, clamp(blastFlash * 0.92, 0.0, 1.0));
+        sig += blastFlash * 0.45;
+    }
+
+    // 7. Daytime solar washout & lens glare centered on the sun
     if (solarWashout > 0.01) {
         float lookSun = max(0.0, dot(rd, sunDir));
         float glare = pow(lookSun, 3.0) * solarWashout * 0.48;
         sig = mix(sig, clamp(0.24 + 0.76 * sig + glare, 0.0, 1.0), solarWashout * 0.52);
     }
 
-    // 6. Ionizing radiation interference on thermal electronics
+    // 8. Ionizing radiation interference on thermal electronics
     float radNoise = evaluateRadiationStatic(uv, timeSec, radIntensity);
     sig = clamp(sig + radNoise, 0.0, 1.0);
 
-    // 7. Monochrome Analog FPV Drone Feed (B&W White-Hot)
+    // 9. Monochrome Analog FPV Drone Feed (B&W White-Hot)
     if (isMonoFpv) {
         float grainLines = mix(170.0, 68.0, degrade);
         vec2 gcell = floor(uv * vec2(grainLines * (ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0)), grainLines));
@@ -350,8 +354,11 @@ void main() {
         return;
     }
 
-    // 8. Color FLIR Ironbow Goggles (rock-solid, crisp, zero foreground grain + smooth corner vignette)
+    // 10. Color FLIR Ironbow Goggles (smooth optical corner vignette + nuclear whiteout glare)
     vec3 outCol = sampleIronbow(sig);
+    if (blastFlash > 0.35) {
+        outCol = mix(outCol, vec3(1.0, 0.99, 0.96), smoothstep(0.35, 0.92, blastFlash));
+    }
     if (radNoise > 0.35) {
         outCol = mix(outCol, vec3(1.0), clamp((radNoise - 0.35) * 1.4, 0.0, 0.92));
     }

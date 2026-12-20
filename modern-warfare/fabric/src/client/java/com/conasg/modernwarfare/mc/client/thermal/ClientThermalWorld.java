@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.thermal;
 
 import com.conasg.modernengineering.mc.CoalGeneratorBlock;
+import com.conasg.modernengineering.mc.LightFixtureBlock;
 import com.conasg.modernengineering.mc.industrial.IndustrialMachineBlock;
 import com.conasg.modernwarfare.core.thermal.ThermalPalette;
 import com.conasg.modernwarfare.core.thermal.ThermalSignatureModel;
@@ -50,6 +51,7 @@ import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -104,6 +106,7 @@ public final class ClientThermalWorld {
 
     public static void clear() {
         EMITTERS.clear();
+        ThermalEntityMaskRenderer.clearCache();
         hasSmoothedAgc = false;
         smoothedHottestC = 40.0f;
     }
@@ -152,7 +155,9 @@ public final class ClientThermalWorld {
                 env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, 40.0f);
         float ambientC = prelim.ambientTempC();
 
-        hottestSceneC = Math.max(hottestSceneC, collectBlastEmitters(camPos, partialTick));
+        // Active blasts (fireballs + turbulent 3D mushroom clouds) are captured pixel-exact via BlastPostEffect;
+        // EMITTERS carries flying missile/rocket exhaust plumes and flaming projectiles.
+        hottestSceneC = Math.max(hottestSceneC, collectBlastAgcPeak(camPos, partialTick));
         hottestSceneC = Math.max(hottestSceneC, collectEntityEmitters(mc, level, camPos, partialTick, ambientC));
 
         if (EMITTERS.size() > MAX_EMITTERS) {
@@ -200,74 +205,20 @@ public final class ClientThermalWorld {
         return ThermalSignatureModel.EnvironmentKind.OVERWORLD;
     }
 
-    private static float collectBlastEmitters(Vec3 camPos, float partialTick) {
+    /** Contributes active explosion temperatures to AGC without spawning crude geometric blast shapes. */
+    private static float collectBlastAgcPeak(Vec3 camPos, float partialTick) {
         float hottest = 0.0f;
         List<ClientBlastManager.ActiveBlastThermal> blasts = ClientBlastManager.activeThermalSources(partialTick);
         for (ClientBlastManager.ActiveBlastThermal b : blasts) {
             double rx = b.x() - camPos.x;
-            double baseRy = b.baseY() - camPos.y;
+            double ry = b.baseY() - camPos.y;
             double rz = b.z() - camPos.z;
-            double distSq = rx * rx + baseRy * baseRy + rz * rz;
-            if (distSq > 480.0 * 480.0) {
+            if (rx * rx + ry * ry + rz * rz > 480.0 * 480.0) {
                 continue;
             }
             float fbTempC = ThermalSignatureModel.blastTemperatureC(
                     b.energyMJ(), b.ageSec(), b.durationSec(), b.nuclear());
-            double ageNorm = Mth.clamp(b.ageSec() / Math.max(1.0, b.durationSec()), 0.0, 1.0);
-            double fadeOut = Mth.clamp((1.0 - ageNorm) * 5.0, 0.0, 1.0);
-            if (fadeOut <= 0.01) {
-                continue;
-            }
-
-            // 1. Blazing incandescent fireball core
-            if (b.fireballLuminosity() > 0.02 && b.fireballRadius() > 0.5 && fbTempC > 60.0f) {
-                float fbR = (float) b.fireballRadius();
-                float fbGlow = (float) Mth.clamp(0.45 + 0.50 * b.fireballLuminosity(), 0.2, 0.95);
-                hottest = Math.max(hottest, fbTempC);
-                EMITTERS.add(new ThermalEmitter(
-                        (float) rx, (float) (baseRy + b.fireballCenterY()), (float) rz, fbTempC,
-                        fbR, fbR, fbR,
-                        ThermalSignatureModel.SHAPE_SPHERE + fbGlow,
-                        fbR, fbR, 0.0f, fbR,
-                        5200.0f + fbTempC
-                ));
-            }
-
-            // 2. Buoyant hot mushroom cap (superheated combustion gases cooling as they rise)
-            double capPeakC = b.nuclear() ? 1400.0 : 520.0;
-            double capCool = Math.pow(1.0 - ageNorm, b.nuclear() ? 1.15 : 1.45);
-            float capTempC = (float) ((48.0 + (capPeakC - 48.0) * capCool) * fadeOut);
-            if (capTempC > 28.0f) {
-                float capHR = (float) b.capHorizRadius();
-                float capVR = (float) b.capVertRadius();
-                float capMaxR = Math.max(capHR, capVR);
-                float capGlow = (float) Mth.clamp(0.15 + 0.65 * capCool, 0.08, 0.80);
-                hottest = Math.max(hottest, capTempC);
-                EMITTERS.add(new ThermalEmitter(
-                        (float) rx, (float) (baseRy + b.capCenterY()), (float) rz, capTempC,
-                        capHR, capVR, capHR,
-                        ThermalSignatureModel.SHAPE_SPHERE + capGlow,
-                        capHR, capVR, 0.0f, capMaxR,
-                        5000.0f + capTempC
-                ));
-
-                // 3. Rising hot thermal stem column
-                if (b.capCenterY() > 2.2) {
-                    float stemTempC = capTempC * (b.mushroom() ? 0.68f : 0.58f);
-                    if (stemTempC > 26.0f) {
-                        float stemLen = (float) Math.max(2.0, b.capCenterY());
-                        float stemR = (float) Math.max(1.2, capHR * 0.30);
-                        float stemGlow = capGlow * 0.55f;
-                        EMITTERS.add(new ThermalEmitter(
-                                (float) rx, (float) (baseRy + 0.5), (float) rz, stemTempC,
-                                0.0f, 1.0f, 0.0f,
-                                ThermalSignatureModel.SHAPE_EXHAUST_PLUME + stemGlow,
-                                stemR, stemLen, 1.0f, stemLen,
-                                4900.0f + stemTempC
-                        ));
-                    }
-                }
-            }
+            hottest = Math.max(hottest, fbTempC);
         }
         return hottest;
     }
@@ -332,6 +283,57 @@ public final class ClientThermalWorld {
         }
         if (block instanceof RadarBlock || block instanceof JammerBlock || block instanceof CiwsBlock) {
             return 72.0f;
+        }
+        return Float.NaN;
+    }
+
+    /**
+     * Fast palette predicate passed to {@code LevelChunkSection.maybeHas(...)} so 99% of subchunks
+     * are skipped in O(palette size) while charred logs, lava, fire, magma, torches, lanterns,
+     * candles, and lit lamps are discovered accurately out to 80 blocks.
+     */
+    public static boolean isHotNonBlockEntity(BlockState state) {
+        return !Float.isNaN(classifyHotNonBlockEntityTempC(state));
+    }
+
+    /**
+     * Classifies non-BlockEntity hot blocks (charred logs, lava, fire, magma, torches, lanterns,
+     * lit candles/lamps) for {@link ThermalEntityMaskRenderer}. Returns {@link Float#NaN} if cold.
+     */
+    public static float classifyHotNonBlockEntityTempC(BlockState state) {
+        Block block = state.getBlock();
+        if (block == Blocks.LAVA || block == Blocks.LAVA_CAULDRON) {
+            return 1050.0f;
+        }
+        if (block == Blocks.FIRE || block == Blocks.SOUL_FIRE) {
+            return 720.0f;
+        }
+        if (block == Blocks.MAGMA_BLOCK) {
+            return 470.0f;
+        }
+        if (block == Blocks.TORCH || block == Blocks.WALL_TORCH
+                || block == Blocks.SOUL_TORCH || block == Blocks.SOUL_WALL_TORCH
+                || block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN
+                || block == Blocks.JACK_O_LANTERN) {
+            return 290.0f;
+        }
+        if (block instanceof CandleBlock) {
+            return state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT)
+                    ? 240.0f : Float.NaN;
+        }
+        if (block == OverpressureItems.CHARRED_LOG) {
+            return 145.0f;
+        }
+        if (block == Blocks.GLOWSTONE || block == Blocks.SHROOMLIGHT) {
+            return 85.0f;
+        }
+        if (block instanceof LightFixtureBlock || block == Blocks.REDSTONE_LAMP) {
+            return state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT)
+                    ? 68.0f : Float.NaN;
+        }
+        if (block == Blocks.REDSTONE_TORCH || block == Blocks.REDSTONE_WALL_TORCH) {
+            return (!state.hasProperty(BlockStateProperties.LIT) || state.getValue(BlockStateProperties.LIT))
+                    ? 62.0f : Float.NaN;
         }
         return Float.NaN;
     }

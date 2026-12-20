@@ -34,6 +34,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /**
  * Minecraft 26.3 RenderPearl depth-aware volumetric &amp; sensory post-process pass:
@@ -102,10 +103,23 @@ public final class BlastPostEffect {
     private static final Matrix4f TMP_INV_VIEW_PROJ = new Matrix4f();
     private static final float[] MAT_FLOATS = new float[16];
 
+    private static BooleanSupplier thermalActiveSupplier = () -> false;
+    private static boolean wroteThermalAlphaThisFrame = false;
+
     private BlastPostEffect() {}
 
     public static void register() {
         // Static initializer registers PIPELINE with RenderPipelines.
+    }
+
+    /** Optional hook for downstream thermal vision mods to receive exact volumetric blast heat in alpha. */
+    public static void setThermalActiveSupplier(BooleanSupplier supplier) {
+        thermalActiveSupplier = supplier != null ? supplier : () -> false;
+    }
+
+    /** True if this frame's {@code BlastPostEffect} pass encoded volumetric cloud &amp; flash heat in {@code mainTarget.a}. */
+    public static boolean didWriteThermalAlphaThisFrame() {
+        return wroteThermalAlphaThisFrame;
     }
 
     public static void apply(
@@ -115,6 +129,7 @@ public final class BlastPostEffect {
             Vec3 camPos,
             float partialTick) {
 
+        wroteThermalAlphaThisFrame = false;
         List<ClientBlastInstance> activeBlasts = ClientBlastManager.active();
         boolean hasTrauma = ClientTraumaState.hasActivePostEffect();
         boolean hasRad = ClientRadiationState.hasActiveEffect();
@@ -251,11 +266,13 @@ public final class BlastPostEffect {
         STAGING.putFloat(ClientTraumaState.retinalWhiteout());
         STAGING.putFloat(ClientTraumaState.concussionBlur());
         STAGING.putFloat(ClientTraumaState.empFlashTint());
-        // 4. ShockwaveAndCounts
+        boolean thermalMode = thermalActiveSupplier.getAsBoolean();
+        // 4. ShockwaveAndCounts (w packs +2.0 flag when downstream thermal pass wants exact cloud heat in alpha)
         STAGING.putFloat(ClientTraumaState.shockwaveRippleStrength());
         STAGING.putFloat(ClientTraumaState.shockwaveRippleProgress());
         STAGING.putFloat((float) visible.size());
-        STAGING.putFloat(dayLight);
+        STAGING.putFloat(thermalMode ? (dayLight + 2.0f) : dayLight);
+        wroteThermalAlphaThisFrame = thermalMode;
         // 5. SunAndRad (xyz = sunDir, w = ionizing radiation speckle intensity [0..1])
         STAGING.putFloat(sunX);
         STAGING.putFloat(sunY);

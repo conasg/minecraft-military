@@ -75,6 +75,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
         UavPostEffect.register();
         com.conasg.modernwarfare.mc.client.thermal.ThermalEntityMaskRenderer.register();
         com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.register();
+        com.conasg.overpressure.mc.client.BlastPostEffect.setThermalActiveSupplier(
+                com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect::isAnyThermalActive);
         ModernWarfareModelLayers.register();
         net.fabricmc.fabric.api.client.rendering.v1.ArmorRenderer.register(
                 new com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetArmorRenderer(),

@@ -38,6 +38,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.UvMapping;
 import net.minecraft.client.resources.model.geometry.ItemQuads;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -74,7 +75,26 @@ public final class ThermalEntityMaskRenderer {
     private static final int INITIAL_VBO_BYTES = 256 * 1024;
     private static final int MAX_VBO_BYTES = 2 * 1024 * 1024;
     private static final double ENTITY_RENDER_RANGE = 112.0;
+    private static final int HOT_BLOCK_CHUNK_RADIUS = 5; // +/- 80 blocks
+    private static final int MAX_CACHED_HOT_BLOCKS = 2048;
     private static final Vector4f CLEAR_ZERO = new Vector4f(0f, 0f, 0f, 0f);
+
+    // Cached nearby hot non-BlockEntity blocks (charred logs, lava, fire, magma, torches, lanterns, candles)
+    private static final int[] HOT_X = new int[MAX_CACHED_HOT_BLOCKS];
+    private static final int[] HOT_Y = new int[MAX_CACHED_HOT_BLOCKS];
+    private static final int[] HOT_Z = new int[MAX_CACHED_HOT_BLOCKS];
+    private static final byte[] HOT_R = new byte[MAX_CACHED_HOT_BLOCKS];
+    private static final byte[] HOT_G = new byte[MAX_CACHED_HOT_BLOCKS];
+    private static final float[] HOT_MIN_X = new float[MAX_CACHED_HOT_BLOCKS];
+    private static final float[] HOT_MIN_Y = new float[MAX_CACHED_HOT_BLOCKS];
+    private static final float[] HOT_MIN_Z = new float[MAX_CACHED_HOT_BLOCKS];
+    private static final float[] HOT_MAX_X = new float[MAX_CACHED_HOT_BLOCKS];
+    private static final float[] HOT_MAX_Y = new float[MAX_CACHED_HOT_BLOCKS];
+    private static final float[] HOT_MAX_Z = new float[MAX_CACHED_HOT_BLOCKS];
+    private static int cachedHotCount = 0;
+    private static int cachedHotCX = Integer.MIN_VALUE;
+    private static int cachedHotCZ = Integer.MIN_VALUE;
+    private static long lastHotScanMs = 0L;
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
             .withUniform("ThermalEntityParams", UniformType.UNIFORM_BUFFER)
@@ -112,6 +132,13 @@ public final class ThermalEntityMaskRenderer {
 
     public static void register() {
         // Static initializer registers PIPELINE with RenderPipelines.
+    }
+
+    public static void clearCache() {
+        cachedHotCount = 0;
+        cachedHotCX = Integer.MIN_VALUE;
+        cachedHotCZ = Integer.MIN_VALUE;
+        lastHotScanMs = 0L;
     }
 
     /**
@@ -204,12 +231,11 @@ public final class ThermalEntityMaskRenderer {
             }
         }
 
-        // Also rasterize nearby hot block-entities (running radars, generators, furnaces, campfires)
-        // in O(number of block entities) so non-luminous heat machines glow pixel-exact with zero voxel scan!
+        // 2. Rasterize nearby hot block-entities (running radars, generators, furnaces, campfires)
         int camCX = ((int) Math.floor(camPos.x)) >> 4;
         int camCZ = ((int) Math.floor(camPos.z)) >> 4;
-        for (int cz = camCZ - 4; cz <= camCZ + 4; cz++) {
-            for (int cx = camCX - 4; cx <= camCX + 4; cx++) {
+        for (int cz = camCZ - HOT_BLOCK_CHUNK_RADIUS; cz <= camCZ + HOT_BLOCK_CHUNK_RADIUS; cz++) {
+            for (int cx = camCX - HOT_BLOCK_CHUNK_RADIUS; cx <= camCX + HOT_BLOCK_CHUNK_RADIUS; cx++) {
                 var chunk = level.getChunkSource().getChunkNow(cx, cz);
                 if (chunk == null) {
                     continue;
@@ -224,7 +250,7 @@ public final class ThermalEntityMaskRenderer {
                     double rx = pos.getX() + 0.5 - camPos.x;
                     double ry = pos.getY() + 0.5 - camPos.y;
                     double rz = pos.getZ() + 0.5 - camPos.z;
-                    if (rx * rx + ry * ry + rz * rz > 72.0 * 72.0) {
+                    if (rx * rx + ry * ry + rz * rz > 84.0 * 84.0) {
                         continue;
                     }
                     if (camEntity != null && (rx * camForward.x + ry * camForward.y + rz * camForward.z) < -2.0) {
@@ -240,10 +266,32 @@ public final class ThermalEntityMaskRenderer {
                     float z1 = (float) (pos.getZ() + b.maxZ - camPos.z + 0.002);
 
                     byte rByte = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
-                    byte gByte = (byte) (tempC > 220.0f ? 200 : (tempC > 100.0f ? 110 : 50));
+                    byte gByte = (byte) (tempC > 220.0f ? 210 : (tempC > 100.0f ? 130 : 60));
                     emitBox(x0, y0, z0, x1, y1, z1, rByte, gByte);
                 }
             }
+        }
+
+        // 3. Fast palette-filtered scan for nearby hot non-BlockEntity blocks (charred logs, lava,
+        //    fire, magma, torches, lanterns, candles, lit lamps) cached ~2x/sec (<0.05 ms on laptops)
+        refreshHotBlockCacheIfNeeded(level, camCX, camCZ);
+        for (int i = 0; i < cachedHotCount; i++) {
+            double rx = HOT_X[i] + 0.5 - camPos.x;
+            double ry = HOT_Y[i] + 0.5 - camPos.y;
+            double rz = HOT_Z[i] + 0.5 - camPos.z;
+            if (rx * rx + ry * ry + rz * rz > 84.0 * 84.0) {
+                continue;
+            }
+            if (camEntity != null && (rx * camForward.x + ry * camForward.y + rz * camForward.z) < -2.0) {
+                continue;
+            }
+            float x0 = (float) (HOT_X[i] + HOT_MIN_X[i] - camPos.x - 0.002);
+            float y0 = (float) (HOT_Y[i] + HOT_MIN_Y[i] - camPos.y - 0.002);
+            float z0 = (float) (HOT_Z[i] + HOT_MIN_Z[i] - camPos.z - 0.002);
+            float x1 = (float) (HOT_X[i] + HOT_MAX_X[i] - camPos.x + 0.002);
+            float y1 = (float) (HOT_Y[i] + HOT_MAX_Y[i] - camPos.y + 0.002);
+            float z1 = (float) (HOT_Z[i] + HOT_MAX_Z[i] - camPos.z + 0.002);
+            emitBox(x0, y0, z0, x1, y1, z1, HOT_R[i], HOT_G[i]);
         }
 
         int byteCount = vertexStaging.position();
@@ -319,6 +367,78 @@ public final class ThermalEntityMaskRenderer {
         vertexStaging.flip();
         grown.put(vertexStaging);
         vertexStaging = grown;
+    }
+
+    private static void refreshHotBlockCacheIfNeeded(ClientLevel level, int camCX, int camCZ) {
+        long nowMs = System.currentTimeMillis();
+        if (cachedHotCX == camCX && cachedHotCZ == camCZ && (nowMs - lastHotScanMs) < 450L) {
+            return;
+        }
+        cachedHotCX = camCX;
+        cachedHotCZ = camCZ;
+        lastHotScanMs = nowMs;
+        cachedHotCount = 0;
+
+        int minSecY = level.getMinSectionY();
+        BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+
+        for (int cz = camCZ - HOT_BLOCK_CHUNK_RADIUS; cz <= camCZ + HOT_BLOCK_CHUNK_RADIUS && cachedHotCount < MAX_CACHED_HOT_BLOCKS; cz++) {
+            for (int cx = camCX - HOT_BLOCK_CHUNK_RADIUS; cx <= camCX + HOT_BLOCK_CHUNK_RADIUS && cachedHotCount < MAX_CACHED_HOT_BLOCKS; cx++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                var sections = chunk.getSections();
+                int baseX = cx << 4;
+                int baseZ = cz << 4;
+                for (int sIdx = 0; sIdx < sections.length && cachedHotCount < MAX_CACHED_HOT_BLOCKS; sIdx++) {
+                    var section = sections[sIdx];
+                    if (section == null || section.hasOnlyAir() || !section.maybeHas(ClientThermalWorld::isHotNonBlockEntity)) {
+                        continue;
+                    }
+                    int baseY = (minSecY + sIdx) << 4;
+                    for (int ly = 0; ly < 16 && cachedHotCount < MAX_CACHED_HOT_BLOCKS; ly++) {
+                        int wy = baseY + ly;
+                        for (int lz = 0; lz < 16 && cachedHotCount < MAX_CACHED_HOT_BLOCKS; lz++) {
+                            int wz = baseZ + lz;
+                            for (int lx = 0; lx < 16 && cachedHotCount < MAX_CACHED_HOT_BLOCKS; lx++) {
+                                BlockState st = section.getBlockState(lx, ly, lz);
+                                float tempC = ClientThermalWorld.classifyHotNonBlockEntityTempC(st);
+                                if (Float.isNaN(tempC)) {
+                                    continue;
+                                }
+                                int wx = baseX + lx;
+                                mpos.set(wx, wy, wz);
+                                var shape = st.getShape(level, mpos);
+                                int idx = cachedHotCount++;
+                                HOT_X[idx] = wx;
+                                HOT_Y[idx] = wy;
+                                HOT_Z[idx] = wz;
+                                HOT_R[idx] = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
+                                HOT_G[idx] = (byte) (tempC >= 450.0f ? 240 : (tempC >= 130.0f ? 155 : 85));
+                                if (shape.isEmpty()) {
+                                    // Fire / lava fluid: snug cube volume
+                                    HOT_MIN_X[idx] = 0.05f;
+                                    HOT_MIN_Y[idx] = 0.0f;
+                                    HOT_MIN_Z[idx] = 0.05f;
+                                    HOT_MAX_X[idx] = 0.95f;
+                                    HOT_MAX_Y[idx] = 0.90f;
+                                    HOT_MAX_Z[idx] = 0.95f;
+                                } else {
+                                    AABB b = shape.bounds();
+                                    HOT_MIN_X[idx] = (float) b.minX;
+                                    HOT_MIN_Y[idx] = (float) b.minY;
+                                    HOT_MIN_Z[idx] = (float) b.minZ;
+                                    HOT_MAX_X[idx] = (float) b.maxX;
+                                    HOT_MAX_Y[idx] = (float) b.maxY;
+                                    HOT_MAX_Z[idx] = (float) b.maxZ;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private static void emitBox(
