@@ -348,7 +348,6 @@ void main() {
 
     // 3. Fused 640x480 LWIR Thermal Channel (modes 0=Outline, 1=White-Hot, 2=Black-Hot; 3=NVG Only)
     float orangeEdge = 0.0;
-    float orangeGlow = 0.0;
     float hotHalo = 0.0;
 
     // Real ENVG-B LWIR channel sits inside the inner ~82% of the 40-deg I2 binocular tube
@@ -411,13 +410,16 @@ void main() {
             nvg = max(nvg, mix(nvg, peakWhite, clamp(fusedMask * fillWeight, 0.0, 1.0)));
         }
 
-        // Crisp, Tight, Non-Smeared ENVG-B Orange Edge Detection (OUTLINE mode only)
-        // Computed on the dedicated 640x380 microbolometer smoothed by ONLY 0.85 LWIR px!
+        // Crisp, Constant-Thickness, Foreground-Hugging ENVG-B Orange Edge Detection (OUTLINE mode only)
+        // Computed on the fixed 676x380 microbolometer so an object 1m away and 80m away share the
+        // exact same goggle-space outline thickness, thickness never bloats past ~50% gain, and
+        // tiny indistinct distant blobs drop their outlines to stay clean white-hot pinpoints.
         if (envgMode == 0) {
             float tl = texture(LwirSmoothSampler, clamp(uv + vec2(-lwirStep.x,  lwirStep.y), 0.0, 1.0)).r;
             float tc = texture(LwirSmoothSampler, clamp(uv + vec2(        0.0,  lwirStep.y), 0.0, 1.0)).r;
             float tr = texture(LwirSmoothSampler, clamp(uv + vec2( lwirStep.x,  lwirStep.y), 0.0, 1.0)).r;
             float ml = texture(LwirSmoothSampler, clamp(uv + vec2(-lwirStep.x,         0.0), 0.0, 1.0)).r;
+            float mc = lwirHeat;
             float mr = texture(LwirSmoothSampler, clamp(uv + vec2( lwirStep.x,         0.0), 0.0, 1.0)).r;
             float bl = texture(LwirSmoothSampler, clamp(uv + vec2(-lwirStep.x, -lwirStep.y), 0.0, 1.0)).r;
             float bc = texture(LwirSmoothSampler, clamp(uv + vec2(        0.0, -lwirStep.y), 0.0, 1.0)).r;
@@ -427,22 +429,28 @@ void main() {
             float gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
             float grad = length(vec2(gx, gy));
 
-            // Soldier gain dial adjusts edge threshold:
-            //   10% -> intense fire/lava/engines/blasts only
-            //   55% -> clean crisp glowing orange border on players, animals, drones, smoldering logs, machines, fire
-            //  100% -> high sensitivity including undead & distant small mobs
-            float gainCurve = pow(envgGain, 0.72);
-            float edgeLo = mix(1.90, 0.16, gainCurve);
-            float edgeHi = edgeLo + mix(0.58, 0.26, gainCurve);
-            float rawEdge = smoothstep(edgeLo, edgeHi, grad);
-            float tightAura = smoothstep(edgeLo * 0.72, edgeHi, grad);
+            float localPeak = max(mc, max(max(max(tl, tc), max(tr, ml)), max(max(mr, bl), max(bc, br))));
+
+            // Normalized relative gradient keeps outline thickness 100% constant across gain & temperature
+            float relGrad = grad / max(localPeak, 0.14);
+            float contour = pow(smoothstep(1.38, 2.48, relGrad), 1.45);
+
+            // Foreground hug: anchor the outline onto the warm object's silhouette, not the cold background
+            float fgHug = smoothstep(0.24, 0.62, mc / max(localPeak, 0.05));
+
+            // Resolvable-target filter: suppress outlines on tiny indistinct 1-3 px distant blobs
+            float areaRatio = tight.r / max(localPeak, 0.14);
+            float resolvable = smoothstep(0.075, 0.20, areaRatio);
+
+            // Gain controls which warm targets cross the outline threshold (NOT line thickness!)
+            float heatThresh = mix(0.76, 0.12, pow(envgGain, 0.85));
+            float heatGate = smoothstep(heatThresh, heatThresh + 0.16, localPeak);
 
             float daySuppress = mix(1.0, 0.35, solarWashout * (1.0 - superHot));
-            orangeEdge = pow(rawEdge, 1.35) * daySuppress * lwirFovMask;
-            orangeGlow = tightAura * 0.28 * daySuppress * lwirFovMask;
+            orangeEdge = contour * fgHug * resolvable * heatGate * daySuppress * lwirFovMask;
 
-            // Fiery thermal halation around roaring fire, lava, rocket plumes & mushroom clouds
-            hotHalo = clamp((tight.b * 0.58 + wide.b * 0.65) * mix(0.55, 1.10, envgGain), 0.0, 1.0) * lwirFovMask;
+            // Subtle fiery thermal halation around roaring fire, lava, rocket plumes & mushroom clouds
+            hotHalo = clamp((tight.b * 0.45 + wide.b * 0.55) * mix(0.50, 0.95, envgGain), 0.0, 1.0) * lwirFovMask;
         }
     }
 
@@ -466,24 +474,22 @@ void main() {
     vec3 phosphorTint = vec3(0.92, 0.97, 1.00);
     vec3 outCol = vec3(nvg) * phosphorTint;
 
-    // 8. Composite crisp glowing ENVG-B amber-orange thermal outline (OUTLINE mode)
+    // 8. Composite crisp foreground-hugging ENVG-B amber-orange thermal outline (OUTLINE mode)
     if (envgMode == 0) {
         // Subtle fiery orange outer bloom around roaring fire/lava/explosions
         vec3 haloCol = vec3(1.00, 0.40, 0.04);
-        outCol = clamp(outCol + haloCol * hotHalo * 0.38 * (1.0 - nvg * 0.50), 0.0, 1.0);
+        outCol = clamp(outCol + haloCol * hotHalo * 0.34 * (1.0 - nvg * 0.50), 0.0, 1.0);
 
-        if (orangeEdge > 0.004 || orangeGlow > 0.004) {
+        if (orangeEdge > 0.004) {
             vec3 edgeOuter = vec3(0.98, 0.34, 0.02);
             vec3 edgeCore  = vec3(1.00, 0.62, 0.08);
             vec3 edgeHot   = vec3(1.00, 0.86, 0.34);
             vec3 edgeCol = mix(edgeOuter, edgeCore, smoothstep(0.15, 0.72, orangeEdge));
             edgeCol = mix(edgeCol, edgeHot, smoothstep(0.72, 1.00, max(orangeEdge, tight.b)));
 
-            // Tight micro-OLED phosphor rim glow + crisp luminous core line
-            outCol = clamp(outCol + edgeOuter * orangeGlow * 0.45, 0.0, 1.0);
             float lineAlpha = clamp(orangeEdge * (0.94 + g1 * 0.06), 0.0, 0.96);
             outCol = mix(outCol, edgeCol, lineAlpha);
-            outCol += edgeCore * (orangeEdge * orangeEdge * 0.24);
+            outCol += edgeCore * (orangeEdge * orangeEdge * 0.20);
         }
     }
 
