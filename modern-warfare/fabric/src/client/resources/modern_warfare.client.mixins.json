@@ -9,6 +9,7 @@
     "HudMixin",
     "InventoryScreenCommsSlotMixin",
     "KeyboardInputMixin",
+    "LightmapRenderStateExtractorMixin",
     "MinecraftMixin"
   ],
   "injectors": {

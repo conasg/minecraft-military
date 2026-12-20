@@ -38,29 +38,33 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Clean, lightweight two-layer LWIR thermal vision pipeline:
+ * Clean, lightweight two-layer ENVG-B (AN/PSQ-42) & FPV FLIR vision pipeline:
  * <ol>
  *   <li><b>3D Heat Mask ({@link ThermalEntityMaskRenderer}):</b> rasterizes living entities, drones,
- *       missiles, running machines/furnaces, and palette-filtered hot blocks (charred logs, lava,
- *       fire, magma, torches, lanterns, candles) depth-tested against the live scene depth buffer.</li>
- *   <li><b>Two-Stage Optical IR Bloom ({@code post/thermal_bloom} + {@code post/thermal_blur}):</b>
- *       extracts blazing heat sources (fire, lava, charred logs, sun, explosions, mushroom clouds)
- *       and produces both tight inner glow (1/4 res) and wide velvety lens halation (1/8 res).</li>
- *   <li><b>1:1 Native Thermal Mapping ({@code post/thermal}):</b> combines Minecraft's TAA-smoothed
- *       frame, exact 3D entity/block mask, exact volumetric Overpressure blast/mushroom cloud heat
- *       from {@link BlastPostEffect}, blinding prompt blast flashes, 2-stage bloom, and radiation static.</li>
- *   <li><b>Germanium Lens Optics ({@code post/thermal_lens}):</b> ultra-fast 5-tap 0.9 px optical PSF
- *       softness onto {@code mainTarget} for authentic thermal-goggle lens feel with zero outline crawl.</li>
+ *       missiles, running machines/furnaces, and palette-filtered hot blocks (smoldering charred logs,
+ *       lava, fire, magma, torches, lanterns, candles) depth-tested against the live scene depth buffer.</li>
+ *   <li><b>3-Channel Extract &amp; 2-Stage Blur ({@code post/thermal_bloom} + {@code post/thermal_blur}):</b>
+ *       produces a pre-smoothed quarter-res thermal field ({@code R}) for smooth ENVG-B Sobel orange
+ *       edge detection, tight + wide I² optical bloom &amp; daytime glare ({@code G}), and fiery
+ *       thermal halation ({@code B}).</li>
+ *   <li><b>Tube-Resolution ENVG-B / FPV Composite ({@code post/thermal}):</b> renders ENVG-B goggles at
+ *       authentic lower phosphor-tube resolution (~540p) with white-phosphor I² night vision, blinding
+ *       daytime overexposure, phosphor grain, smooth orange thermal outlines (gain-adjustable &amp;
+ *       toggleable), volumetric Overpressure blast/mushroom cloud heat, and radiation static — while
+ *       keeping FPV drones on their 240-line B&amp;W analog White-Hot FLIR path.</li>
+ *   <li><b>Eyepiece Lens Optics ({@code post/thermal_lens}):</b> 9-tap optical PSF upscale from
+ *       phosphor tube to full display resolution for authentic soft goggle glass with zero outline crawl.</li>
  * </ol>
  */
 public final class ThermalPostEffect {
 
-    private static final int UNIFORM_BYTES = 144 + ClientThermalWorld.MAX_EMITTERS * 3 * 16; // 2448 bytes
+    private static final int UNIFORM_BYTES = 160 + ClientThermalWorld.MAX_EMITTERS * 3 * 16; // 2464 bytes
     private static final int BLUR_UNIFORM_BYTES = 16;
 
     private static final BindGroupLayout BLOOM_LAYOUT = BindGroupLayout.builder()
             .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("NoHandDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("EntityMaskSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("ThermalParams", UniformType.UNIFORM_BUFFER)
             .build();
@@ -233,9 +237,13 @@ public final class ThermalPostEffect {
         int eighthW = Math.max(1, qtrW / 2);
         int eighthH = Math.max(1, qtrH / 2);
 
+        // Authentic lower phosphor-tube resolution for ENVG-B goggles (~540p preserving aspect ratio)
+        int tubeH = gogglesThermal ? Math.min(height, Math.max(360, Math.min(540, (height * 2) / 3))) : height;
+        int tubeW = gogglesThermal ? Math.max(1, Math.round(tubeH * ((float) width / height))) : width;
+
         TextureTarget localScratch = ensureTarget(scratchTarget, "ModernWarfare Thermal Scratch", width, height);
         scratchTarget = localScratch;
-        TextureTarget localThermalOut = ensureTarget(thermalOutTarget, "ModernWarfare Thermal Out", width, height);
+        TextureTarget localThermalOut = ensureTarget(thermalOutTarget, "ModernWarfare Thermal Out", tubeW, tubeH);
         thermalOutTarget = localThermalOut;
         TextureTarget localExtract = ensureTarget(bloomExtractTarget, "ModernWarfare Thermal Bloom Extract", halfW, halfH);
         bloomExtractTarget = localExtract;
@@ -337,6 +345,11 @@ public final class ThermalPostEffect {
         STAGING.putFloat(firstPersonHandTempC(mc, frame.ambientTempC()));
         STAGING.putFloat(irisHandMode);
         STAGING.putFloat(ClientRadiationState.speckleIntensity());
+        // vec4 EnvgParams (x=envgThermalOn, y=envgGain, zw=tubeRes)
+        STAGING.putFloat(EnvgState.isThermalOverlayEnabled() ? 1.0f : 0.0f);
+        STAGING.putFloat(EnvgState.thermalGain());
+        STAGING.putFloat((float) tubeW);
+        STAGING.putFloat((float) tubeH);
 
         for (int i = 0; i < ClientThermalWorld.MAX_EMITTERS; i++) {
             if (i < count) {
@@ -363,26 +376,28 @@ public final class ThermalPostEffect {
         }
         STAGING.flip();
 
-        // Scale optical PSF softness gently with display height (~0.9 px at 1080p, ~1.3 px on Retina)
-        float lensSoftPx = Math.max(0.75f, height / 1100.0f);
+        // Eyepiece lens PSF step in UV space (~0.80 tube-texels for soft authentic ENVG-B glass, lighter on FPV)
+        float lensStepX = gogglesThermal ? (0.80f / tubeW) : (Math.max(0.75f, height / 1100.0f) / width);
+        float lensStepY = gogglesThermal ? (0.80f / tubeH) : (Math.max(0.75f, height / 1100.0f) / height);
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
         encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
-        writeBlurUbo(encoder, localTightH, 1.45f / qtrW, 0.0f);
-        writeBlurUbo(encoder, localTightV, 0.0f, 1.45f / qtrH);
-        writeBlurUbo(encoder, localWideH, 2.25f / eighthW, 0.0f);
-        writeBlurUbo(encoder, localWideV, 0.0f, 2.25f / eighthH);
-        writeBlurUbo(encoder, localLensUbo, lensSoftPx / width, lensSoftPx / height);
+        writeBlurUbo(encoder, localTightH, 1.85f / qtrW, 0.0f);
+        writeBlurUbo(encoder, localTightV, 0.0f, 1.85f / qtrH);
+        writeBlurUbo(encoder, localWideH, 2.60f / eighthW, 0.0f);
+        writeBlurUbo(encoder, localWideV, 0.0f, 2.60f / eighthH);
+        writeBlurUbo(encoder, localLensUbo, lensStepX, lensStepY);
 
         var nearestClamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         var linearClamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 
-        // Pass 1: Extract hot bloom energy at half resolution
+        // Pass 1: Extract calibrated thermal field + I2 optical bloom + fiery halation at half resolution
         try (RenderPass pass = encoder.createRenderPass(() -> "ModernWarfare Thermal Bloom Extract", extractView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(BLOOM_PIPELINE));
             pass.setUniform("InSampler", scratchView, linearClamp);
             pass.setUniform("DepthSampler", depthView, nearestClamp);
+            pass.setUniform("NoHandDepthSampler", noHandDepthView != null ? noHandDepthView : depthView, nearestClamp);
             pass.setUniform("EntityMaskSampler", entityMaskView, nearestClamp);
             pass.setUniform("ThermalParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);

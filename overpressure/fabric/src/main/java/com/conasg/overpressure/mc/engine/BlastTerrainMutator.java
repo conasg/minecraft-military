@@ -17,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -312,6 +313,7 @@ final class BlastTerrainMutator {
             String matId = BlockMaterialMapper.classify(cur).id();
             if ("wood_log".equals(matId) || "leaves".equals(matId)) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                clearTreeAttachments(pos);
             }
         }
 
@@ -331,6 +333,7 @@ final class BlastTerrainMutator {
                 }
                 if (!rootGrounded) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                    clearTreeAttachments(pos);
                     continue;
                 }
                 BlockState charred = OverpressureItems.CHARRED_LOG.defaultBlockState()
@@ -339,6 +342,7 @@ final class BlastTerrainMutator {
                     charred = charred.setValue(RotatedPillarBlock.AXIS, cur.getValue(RotatedPillarBlock.AXIS));
                 }
                 level.setBlock(pos, charred, BULK_SET_FLAGS);
+                clearTreeAttachments(pos);
                 extinguishAdjacentFire(pos);
             }
         }
@@ -355,6 +359,7 @@ final class BlastTerrainMutator {
                 if (stripped != cur) {
                     level.setBlock(pos, stripped, BULK_SET_FLAGS);
                 }
+                clearTreeAttachments(pos);
                 extinguishAdjacentFire(pos);
             }
         }
@@ -481,6 +486,34 @@ final class BlastTerrainMutator {
             stripped = stripped.setValue(RotatedPillarBlock.AXIS, state.getValue(RotatedPillarBlock.AXIS));
         }
         return stripped;
+    }
+
+    private void clearTreeAttachments(BlockPos logPos) {
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = logPos.relative(dir);
+            if (!level.hasChunk(adj.getX() >> 4, adj.getZ() >> 4)) {
+                continue;
+            }
+            BlockState s = level.getBlockState(adj);
+            if (s.isAir() || !s.getFluidState().isEmpty()
+                    || s.is(Blocks.FIRE) || s.is(Blocks.SOUL_FIRE)
+                    || s.is(OverpressureItems.ASH)) {
+                continue;
+            }
+            if (!s.canSurvive(level, adj)
+                    || s.is(BlockTags.REPLACEABLE_BY_TREES)
+                    || s.is(Blocks.COCOA)
+                    || s.is(Blocks.VINE)
+                    || s.is(Blocks.GLOW_LICHEN)
+                    || s.is(Blocks.RESIN_CLUMP)
+                    || s.is(Blocks.PALE_HANGING_MOSS)
+                    || s.is(Blocks.BROWN_MUSHROOM)
+                    || s.is(Blocks.RED_MUSHROOM)
+                    || (dir.getAxis().isHorizontal() && s.getCollisionShape(level, adj).isEmpty()
+                            && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES))) {
+                level.setBlock(adj, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+            }
+        }
     }
 
     private void extinguishAdjacentFire(BlockPos center) {

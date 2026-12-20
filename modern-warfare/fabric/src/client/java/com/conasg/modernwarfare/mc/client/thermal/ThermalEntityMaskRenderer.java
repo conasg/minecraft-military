@@ -266,7 +266,7 @@ public final class ThermalEntityMaskRenderer {
                     float z1 = (float) (pos.getZ() + b.maxZ - camPos.z + 0.002);
 
                     byte rByte = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
-                    byte gByte = (byte) (tempC > 220.0f ? 210 : (tempC > 100.0f ? 130 : 60));
+                    byte gByte = (byte) (tempC >= 400.0f ? 225 : (tempC >= 200.0f ? 155 : (tempC >= 110.0f ? 100 : 55)));
                     emitBox(x0, y0, z0, x1, y1, z1, rByte, gByte);
                 }
             }
@@ -415,7 +415,7 @@ public final class ThermalEntityMaskRenderer {
                                 HOT_Y[idx] = wy;
                                 HOT_Z[idx] = wz;
                                 HOT_R[idx] = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
-                                HOT_G[idx] = (byte) (tempC >= 450.0f ? 240 : (tempC >= 130.0f ? 155 : 85));
+                                HOT_G[idx] = (byte) (tempC >= 450.0f ? 245 : (tempC >= 200.0f ? 175 : (tempC >= 110.0f ? 115 : 65)));
                                 if (shape.isEmpty()) {
                                     // Fire / lava fluid: snug cube volume
                                     HOT_MIN_X[idx] = 0.05f;

@@ -6,12 +6,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 /**
- * Minimal unobtrusive stow-key hint rendered when head-mounted Thermal Goggles are flipped down,
- * keeping the thermal vision view completely clean and free of camera-style overlays.
+ * Minimal unobtrusive ENVG-B control hint and transient mode/gain toast rendered when head-mounted
+ * ENVG-B goggles are flipped down, keeping the view clean and free of camera-style overlays.
  */
 public final class ThermalHud {
 
-    private static final int COL_DIM = 0xAAFFD896;
+    private static final int COL_HINT = 0x99D8E8F4;
+    private static final int COL_TOAST_THERMAL = 0xEEFF9C38;
+    private static final int COL_TOAST_NVG = 0xEEDCF0FF;
 
     private ThermalHud() {
     }
@@ -26,8 +28,18 @@ public final class ThermalHud {
         }
         int w = g.guiWidth();
         int h = g.guiHeight();
-        String keyName = ModernWarfareClient.THERMAL_TOGGLE_KEY.getTranslatedKeyMessage().getString();
-        Component hint = Component.translatable("gui.modern_warfare.thermal.stow_hint", keyName);
-        g.text(mc.font, hint, w - 10 - mc.font.width(hint), h - 18, COL_DIM, true);
+        String stowKey = ModernWarfareClient.THERMAL_TOGGLE_KEY.getTranslatedKeyMessage().getString();
+        String modeKey = ModernWarfareClient.ENVG_THERMAL_MODE_KEY.getTranslatedKeyMessage().getString();
+        String gainDownKey = ModernWarfareClient.ENVG_GAIN_DOWN_KEY.getTranslatedKeyMessage().getString();
+        String gainUpKey = ModernWarfareClient.ENVG_GAIN_UP_KEY.getTranslatedKeyMessage().getString();
+        Component hint = Component.translatable(
+                "gui.modern_warfare.thermal.envg_hint", stowKey, modeKey, gainDownKey, gainUpKey);
+        g.text(mc.font, hint, w - 10 - mc.font.width(hint), h - 18, COL_HINT, true);
+
+        String toast = EnvgState.activeToast();
+        if (!toast.isEmpty()) {
+            int col = EnvgState.isThermalOverlayEnabled() ? COL_TOAST_THERMAL : COL_TOAST_NVG;
+            g.text(mc.font, toast, w - 10 - mc.font.width(toast), h - 30, col, true);
+        }
     }
 }

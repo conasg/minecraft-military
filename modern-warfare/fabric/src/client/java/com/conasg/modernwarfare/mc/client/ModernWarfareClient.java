@@ -45,6 +45,21 @@ public final class ModernWarfareClient implements ClientModInitializer {
             com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
             com.mojang.blaze3d.platform.InputConstants.KEY_N,
             FpvController.KEY_CATEGORY);
+    public static final net.minecraft.client.KeyMapping ENVG_THERMAL_MODE_KEY = new net.minecraft.client.KeyMapping(
+            "key.modern_warfare.envg_thermal_mode",
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+            com.mojang.blaze3d.platform.InputConstants.KEY_M,
+            FpvController.KEY_CATEGORY);
+    public static final net.minecraft.client.KeyMapping ENVG_GAIN_DOWN_KEY = new net.minecraft.client.KeyMapping(
+            "key.modern_warfare.envg_gain_down",
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+            com.mojang.blaze3d.platform.InputConstants.KEY_LBRACKET,
+            FpvController.KEY_CATEGORY);
+    public static final net.minecraft.client.KeyMapping ENVG_GAIN_UP_KEY = new net.minecraft.client.KeyMapping(
+            "key.modern_warfare.envg_gain_up",
+            com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD,
+            com.mojang.blaze3d.platform.InputConstants.KEY_RBRACKET,
+            FpvController.KEY_CATEGORY);
 
     private static boolean radioPttDown;
     private static boolean radioPttKeyWasDown;
@@ -110,6 +125,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(RADIO_PTT_KEY);
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(TACTICAL_WORKSPACE_KEY);
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(THERMAL_TOGGLE_KEY);
+        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(ENVG_THERMAL_MODE_KEY);
+        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(ENVG_GAIN_DOWN_KEY);
+        net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(ENVG_GAIN_UP_KEY);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (THERMAL_TOGGLE_KEY.consumeClick()) {
                 if (mc.gui.screen() == null && mc.player != null) {
@@ -120,6 +138,24 @@ public final class ModernWarfareClient implements ClientModInitializer {
                         ClientPlayNetworking.send(
                                 com.conasg.modernwarfare.mc.network.ThermalTogglePayload.INSTANCE);
                     }
+                }
+            }
+            while (ENVG_THERMAL_MODE_KEY.consumeClick()) {
+                if (mc.gui.screen() == null
+                        && com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isGogglesThermalActive()) {
+                    com.conasg.modernwarfare.mc.client.thermal.EnvgState.toggleThermalOverlay();
+                }
+            }
+            while (ENVG_GAIN_DOWN_KEY.consumeClick()) {
+                if (mc.gui.screen() == null
+                        && com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isGogglesThermalActive()) {
+                    com.conasg.modernwarfare.mc.client.thermal.EnvgState.adjustGain(-1);
+                }
+            }
+            while (ENVG_GAIN_UP_KEY.consumeClick()) {
+                if (mc.gui.screen() == null
+                        && com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isGogglesThermalActive()) {
+                    com.conasg.modernwarfare.mc.client.thermal.EnvgState.adjustGain(1);
                 }
             }
             while (TACTICAL_WORKSPACE_KEY.consumeClick()) {

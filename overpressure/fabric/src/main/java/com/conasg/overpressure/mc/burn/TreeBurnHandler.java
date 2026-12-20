@@ -108,6 +108,7 @@ public final class TreeBurnHandler {
                 } else {
                     burnAway.accept(p);
                 }
+                clearTreeAttachments(level, p);
                 level.sendParticles(ParticleTypes.SMOKE, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5,
                         2, 0.25, 0.25, 0.25, 0.015);
                 double chance = decision.action() == BurnoutAction.CONSUME_FALLEN
@@ -138,8 +139,34 @@ public final class TreeBurnHandler {
             charred = charred.setValue(RotatedPillarBlock.AXIS, oldState.getValue(RotatedPillarBlock.AXIS));
         }
         level.setBlockAndUpdate(pos, charred);
+        clearTreeAttachments(level, pos);
         level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5,
                 4, 0.28, 0.28, 0.28, 0.02);
+    }
+
+    private static void clearTreeAttachments(ServerLevel level, BlockPos logPos) {
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = logPos.relative(dir);
+            BlockState s = level.getBlockState(adj);
+            if (s.isAir() || !s.getFluidState().isEmpty()
+                    || s.is(Blocks.FIRE) || s.is(Blocks.SOUL_FIRE)
+                    || s.is(OverpressureItems.ASH)) {
+                continue;
+            }
+            if (!s.canSurvive(level, adj)
+                    || s.is(BlockTags.REPLACEABLE_BY_TREES)
+                    || s.is(Blocks.COCOA)
+                    || s.is(Blocks.VINE)
+                    || s.is(Blocks.GLOW_LICHEN)
+                    || s.is(Blocks.RESIN_CLUMP)
+                    || s.is(Blocks.PALE_HANGING_MOSS)
+                    || s.is(Blocks.BROWN_MUSHROOM)
+                    || s.is(Blocks.RED_MUSHROOM)
+                    || (dir.getAxis().isHorizontal() && s.getCollisionShape(level, adj).isEmpty()
+                            && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES))) {
+                level.removeBlock(adj, false);
+            }
+        }
     }
 
     private static void applyVanillaBurnReplacement(

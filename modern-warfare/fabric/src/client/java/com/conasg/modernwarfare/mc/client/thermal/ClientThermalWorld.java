@@ -13,6 +13,7 @@ import com.conasg.modernwarfare.mc.JammerBlock;
 import com.conasg.modernwarfare.mc.LaserTurretBlock;
 import com.conasg.modernwarfare.mc.OwaDroneEntity;
 import com.conasg.modernwarfare.mc.RadarBlock;
+import com.conasg.overpressure.mc.burn.CharredLogBlock;
 import com.conasg.overpressure.mc.client.ClientBlastManager;
 import com.conasg.overpressure.mc.radiation.OverpressureItems;
 import net.minecraft.client.Minecraft;
@@ -322,7 +323,8 @@ public final class ClientThermalWorld {
                     ? 240.0f : Float.NaN;
         }
         if (block == OverpressureItems.CHARRED_LOG) {
-            return 145.0f;
+            return state.hasProperty(CharredLogBlock.SMOLDERING) && state.getValue(CharredLogBlock.SMOLDERING)
+                    ? 88.0f : Float.NaN;
         }
         if (block == Blocks.GLOWSTONE || block == Blocks.SHROOMLIGHT) {
             return 85.0f;
@@ -539,7 +541,9 @@ public final class ClientThermalWorld {
         } else if (block == Blocks.MAGMA_BLOCK) {
             lastSpotTempC = 470.0f;
         } else if (block == OverpressureItems.CHARRED_LOG) {
-            lastSpotTempC = 145.0f;
+            boolean smoldering = st.hasProperty(CharredLogBlock.SMOLDERING)
+                    && st.getValue(CharredLogBlock.SMOLDERING);
+            lastSpotTempC = smoldering ? 88.0f : frame.ambientTempC() + 2.0f;
         } else if (block == Blocks.WATER || block == Blocks.BUBBLE_COLUMN) {
             lastSpotTempC = Math.min(frame.ambientTempC() - 5.5f, 11.0f);
         } else if (block == Blocks.ICE || block == Blocks.PACKED_ICE || block == Blocks.BLUE_ICE) {

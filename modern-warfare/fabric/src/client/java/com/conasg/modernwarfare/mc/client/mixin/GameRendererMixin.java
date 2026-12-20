@@ -5,11 +5,13 @@ import com.conasg.modernwarfare.mc.client.UavPostEffect;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Suppresses first-person hand rendering while flying a drone, captures the level projection matrix
@@ -47,6 +50,15 @@ public abstract class GameRendererMixin {
     private Matrix4f modernWarfare$captureLevelProjection(Matrix4f projMatrix) {
         this.modernWarfare$capturedLevelProj.set(projMatrix);
         return projMatrix;
+    }
+
+    /** Provides Gen-3 image-intensifier light amplification to both Vanilla and Iris shaderpacks when ENVG-B is down. */
+    @Inject(method = "nightVisionScale", at = @At("RETURN"), cancellable = true)
+    private static void modernWarfare$envgNightVisionScale(
+            LivingEntity entity, float partialTick, CallbackInfoReturnable<Float> cir) {
+        if (entity == Minecraft.getInstance().player && ThermalPostEffect.isGogglesThermalActive()) {
+            cir.setReturnValue(Math.max(cir.getReturnValueF(), 0.92f));
+        }
     }
 
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
