@@ -5,6 +5,7 @@ uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
 uniform sampler2D NoHandDepthSampler;
 uniform sampler2D EntityMaskSampler;
+uniform sampler2D LwirSmoothSampler;
 uniform sampler2D TightBloomSampler;
 uniform sampler2D WideBloomSampler;
 
@@ -16,7 +17,7 @@ layout(std140) uniform ThermalParams {
     vec4 SunAndSolar;          // xyz = sunDir, w = solarWashout [0..1]
     vec4 EnvTemps;             // x = ambientC, y = blastFlash [0..1], z = minDisplayC, w = maxDisplayC
     vec4 EnvFlags;             // x = haze, y = handTempC, z = irisHandMode (+4 if BlastPostEffect wrote thermal alpha), w = radiationIntensity
-    vec4 EnvgParams;           // x = envgThermalOn, y = envgGain [0.1..1.0], zw = tubeRes
+    vec4 EnvgParams;           // x = envgMode (0=Outline,1=W-Hot,2=B-Hot,3=NVG), y = envgGain [0.1..1.0], zw = lwirRes
     vec4 Emitters[144];        // 48 volumetric aerial emitters (missile exhaust plumes & fireballs) x 3 vec4
 };
 
@@ -87,13 +88,14 @@ vec3 raySegmentClosest(vec3 rd, vec3 segStart, vec3 segDir, float segLen) {
     return vec3(length(rd * t - (segStart + segDir * s)), s / max(segLen, 0.001), t);
 }
 
-// Ionizing radiation interference on optical / thermal electronics (gamma hits + ROIC static)
-float evaluateRadiationStatic(vec2 uv, vec2 res, float timeSec, float radIntensity) {
+// DPI-independent ionizing radiation interference on optical / thermal electronics
+float evaluateRadiationStatic(vec2 uv, float timeSec, float radIntensity) {
     if (radIntensity <= 0.008) {
         return 0.0;
     }
-    float aspect = res.x / max(res.y, 1.0);
-    float pxScale = max(1.0, res.y / 540.0);
+    float aspect = ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0);
+    vec2 virtRes = vec2(720.0 * aspect, 720.0);
+    vec2 virtPos = uv * virtRes;
     float spawnProb = clamp(0.0025 + 0.046 * pow(radIntensity, 1.3), 0.0, 0.048);
     float hitMax = 0.0;
 
@@ -101,8 +103,8 @@ float evaluateRadiationStatic(vec2 uv, vec2 res, float timeSec, float radIntensi
         float fl = float(layer);
         float shutter = floor(timeSec * 22.0 + fl * 0.5);
         vec2 gridDims = vec2(floor(26.0 * aspect), 26.0) + fl * vec2(7.0, 4.0);
-        vec2 tileSize = res / gridDims;
-        vec2 tileId = floor(gl_FragCoord.xy / tileSize);
+        vec2 tileSize = virtRes / gridDims;
+        vec2 tileId = floor(virtPos / tileSize);
 
         float hSpawn = hash31(vec3(tileId + fl * 113.0, shutter * 0.173));
         if (hSpawn > 1.0 - spawnProb) {
@@ -113,19 +115,19 @@ float evaluateRadiationStatic(vec2 uv, vec2 res, float timeSec, float radIntensi
             float hVal = hash31(vec3(tileId + 181.3 + fl * 61.0, shutter * 0.619));
 
             vec2 hitCenter = (tileId + vec2(0.18 + 0.64 * hX, 0.18 + 0.64 * hY)) * tileSize;
-            vec2 d = (gl_FragCoord.xy - hitCenter) / pxScale;
+            vec2 d = virtPos - hitCenter;
 
             float mask = 0.0;
             if (hType < 0.72) {
-                float r = 0.75 + 0.60 * hVal;
+                float r = 0.90 + 0.75 * hVal;
                 mask = exp(-dot(d, d) / (r * r));
             } else {
                 float angle = hAng * 6.2831853;
                 vec2 dir = vec2(cos(angle), sin(angle));
-                float halfLen = 1.8 + 3.4 * hVal;
+                float halfLen = 2.0 + 3.8 * hVal;
                 float proj = clamp(dot(d, dir), -halfLen, halfLen);
                 float perpDistSq = dot(d - dir * proj, d - dir * proj);
-                mask = exp(-perpDistSq / 0.48);
+                mask = exp(-perpDistSq / 0.55);
             }
             hitMax = max(hitMax, mask * (0.72 + 0.28 * hVal));
         }
@@ -136,7 +138,7 @@ float evaluateRadiationStatic(vec2 uv, vec2 res, float timeSec, float radIntensi
     float rowRoll = hash21(vec2(rowIdx * 0.37, rowClock * 0.71));
     float rowBurst = step(1.0 - radIntensity * 0.075, rowRoll);
     float rowNoise = (hash21(vec2(floor(uv.x * 280.0), rowIdx + rowClock * 13.7)) - 0.5) * 0.24 * radIntensity;
-    float elecStatic = (ignNoise(gl_FragCoord.xy, rowClock) - 0.5) * 0.065 * radIntensity;
+    float elecStatic = (ignNoise(virtPos, rowClock) - 0.5) * 0.065 * radIntensity;
     return hitMax + rowBurst * rowNoise + elecStatic;
 }
 
@@ -156,9 +158,9 @@ void main() {
     bool hasBlastThermal = EnvFlags.z >= 3.5;
     float handMode = hasBlastThermal ? (EnvFlags.z - 4.0) : EnvFlags.z;
     float radIntensity = EnvFlags.w;
-    bool envgThermalOn = EnvgParams.x > 0.5;
+    int envgMode = int(EnvgParams.x + 0.5); // 0=Outline, 1=White-Hot, 2=Black-Hot, 3=NVG Only
     float envgGain = clamp(EnvgParams.y, 0.10, 1.00);
-    vec2 outRes = max(EnvgParams.zw, vec2(1.0));
+    vec2 lwirRes = max(EnvgParams.zw, vec2(1.0));
 
     // =========================================================================
     // PATH A: ANALOG MONOCHROME B&W WHITE-HOT FLIR (FPV DRONE DOWNLINK)
@@ -275,7 +277,7 @@ void main() {
             sig = mix(sig, clamp(0.26 + 0.74 * sig + glare, 0.0, 1.0), solarWashout * 0.55);
         }
 
-        float radNoise = evaluateRadiationStatic(uv, ScreenTimeZ.xy, timeSec, radIntensity);
+        float radNoise = evaluateRadiationStatic(uv, timeSec, radIntensity);
         sig = clamp(sig + radNoise, 0.0, 1.0);
 
         float grainLines = mix(170.0, 68.0, degrade);
@@ -294,18 +296,19 @@ void main() {
     }
 
     // =========================================================================
-    // PATH B: MILITARY ENVG-B (AN/PSQ-42) WHITE-PHOSPHOR I2 + THERMAL OUTLINE
+    // PATH B: MILITARY ENVG-B (AN/PSQ-42) — P45 WHITE PHOSPHOR I2 + 640x480 LWIR
     // =========================================================================
     vec2 uv = texCoord;
-    vec2 tubeTexel = 1.0 / outRes;
+    vec2 lwirStep = 1.0 / lwirRes;
 
-    // 1. Soft 5-tap optical sample of Minecraft's night-vision-amplified scene (authentic tube softness)
+    // 1. Sample analog P45 I2 image-intensifier scene (gentle 5-tap optical softness)
     vec4 inCol = texture(InSampler, uv);
-    vec3 softRgb = inCol.rgb * 0.44;
-    softRgb += texture(InSampler, clamp(uv + vec2( tubeTexel.x,  tubeTexel.y) * 0.65, 0.0, 1.0)).rgb * 0.14;
-    softRgb += texture(InSampler, clamp(uv + vec2(-tubeTexel.x,  tubeTexel.y) * 0.65, 0.0, 1.0)).rgb * 0.14;
-    softRgb += texture(InSampler, clamp(uv + vec2(-tubeTexel.x, -tubeTexel.y) * 0.65, 0.0, 1.0)).rgb * 0.14;
-    softRgb += texture(InSampler, clamp(uv + vec2( tubeTexel.x, -tubeTexel.y) * 0.65, 0.0, 1.0)).rgb * 0.14;
+    vec2 i2Step = 0.45 / max(ScreenTimeZ.xy, vec2(1.0));
+    vec3 softRgb = inCol.rgb * 0.52;
+    softRgb += texture(InSampler, clamp(uv + vec2( i2Step.x,  i2Step.y), 0.0, 1.0)).rgb * 0.12;
+    softRgb += texture(InSampler, clamp(uv + vec2(-i2Step.x,  i2Step.y), 0.0, 1.0)).rgb * 0.12;
+    softRgb += texture(InSampler, clamp(uv + vec2(-i2Step.x, -i2Step.y), 0.0, 1.0)).rgb * 0.12;
+    softRgb += texture(InSampler, clamp(uv + vec2( i2Step.x, -i2Step.y), 0.0, 1.0)).rgb * 0.12;
     float lum = dot(softRgb, LUMA);
 
     float rawDepth = texture(DepthSampler, uv).r;
@@ -319,40 +322,47 @@ void main() {
         rd = normalize(pFar - pNear);
     }
 
-    vec3 tight = texture(TightBloomSampler, uv).rgb; // r = smoothed heat, g = tight I2 bloom, b = tight hot bloom
-    vec3 wide  = texture(WideBloomSampler, uv).rgb;  // r = broad heat,    g = wide I2 bloom,  b = wide hot bloom
+    float lwirHeat = texture(LwirSmoothSampler, uv).r; // tight 0.85-px smoothed 640x380 LWIR field
+    vec3 tight = texture(TightBloomSampler, uv).rgb;   // g = tight I2 bloom, b = tight fiery halation
+    vec3 wide  = texture(WideBloomSampler, uv).rgb;    // g = wide I2 bloom,  b = wide fiery halation
 
-    // 2. White-Phosphor I2 Night Vision amplification
-    //    - Night/indoors/caves: bright daylight-like greyscale with clear shadow detail
-    //    - Bright daytime: blindingly overexposed, blown-out white glare & heavy milky optical bloom!
-    float i2Base = pow(clamp(lum * 1.18 + 0.035, 0.0, 1.0), 0.78);
-    // Keep pitch-dark night sky slightly deeper than illuminated terrain so the horizon reads naturally
+    // 2. Gen 3 P45 White-Phosphor Image Intensifier base
+    //    Rich, readable high-contrast greyscale (0.14..0.64 on cool night terrain) so hot thermal
+    //    signatures and bright lights have abundant headroom (0.68..1.00) to pop unmistakably bright!
+    float i2Base = pow(clamp(lum * 0.94 + 0.025, 0.0, 1.0), 0.84) * 0.68;
     if (!hasSceneHit) {
-        i2Base = mix(i2Base * 0.72, i2Base, solarWashout);
+        i2Base = mix(i2Base * 0.65, i2Base, solarWashout);
     }
 
-    // Noticeable, velvety I2 optical tube bloom around lights, fires, moon & daylight surfaces
-    float i2Bloom = tight.g * 0.44 + wide.g * 0.48;
+    // Velvety I2 optical tube bloom around bright lights, fires, lamps & daylight glare
+    float i2Bloom = tight.g * 0.42 + wide.g * 0.48;
     float nvg = i2Base + i2Bloom;
 
-    // Daytime blinding overexposure (image intensifier saturates horribly in sunlight!)
+    // Blinding daytime sunlight overexposure (uncapped Gen 3 tubes saturate badly in daylight)
     if (solarWashout > 0.01) {
         float lookSun = max(0.0, dot(rd, sunDir));
-        float sunBlaze = (pow(lookSun, 2.4) * 0.75 + smoothstep(0.985, 0.999, lookSun) * 0.90) * solarWashout;
-        float dayBlowout = solarWashout * (0.48 + 0.78 * i2Base + wide.g * 0.85) + sunBlaze;
-        nvg = mix(nvg, clamp(0.55 + dayBlowout, 0.0, 1.35), clamp(solarWashout * 0.92, 0.0, 1.0));
+        float sunBlaze = (pow(lookSun, 2.4) * 0.78 + smoothstep(0.985, 0.999, lookSun) * 0.92) * solarWashout;
+        float dayBlowout = solarWashout * (0.48 + 0.82 * i2Base + wide.g * 0.88) + sunBlaze;
+        nvg = mix(nvg, clamp(0.56 + dayBlowout, 0.0, 1.35), clamp(solarWashout * 0.92, 0.0, 1.0));
     }
 
-    // 3. Fused Thermal Layer (ONLY when ENVG Thermal Fusion is ON via [M])
+    // 3. Fused 640x480 LWIR Thermal Channel (modes 0=Outline, 1=White-Hot, 2=Black-Hot; 3=NVG Only)
     float orangeEdge = 0.0;
+    float orangeGlow = 0.0;
     float hotHalo = 0.0;
-    float pixelHeat = 0.0;
 
-    if (envgThermalOn) {
-        // Subtle contrast separation so cool surroundings step back slightly while warm objects pop lighter
-        nvg *= mix(0.86, 1.0, solarWashout);
+    // Real ENVG-B LWIR channel sits inside the inner ~82% of the 40-deg I2 binocular tube
+    vec2 vigD = (uv - 0.5) * vec2(1.12, 1.04);
+    float radialR = length(vigD);
+    float lwirFovMask = 1.0 - smoothstep(0.64, 0.76, radialR);
 
-        // Pixel-exact local heat (for white-hot body lift: hot = lighter, cold = darker)
+    if (envgMode != 3) {
+        // Slightly pull back cool I2 background so warm/hot targets pop cleanly
+        float bgScale = (envgMode == 1) ? 0.78 : ((envgMode == 2) ? 0.98 : 0.86);
+        nvg *= mix(bgScale, 1.0, solarWashout);
+
+        // Local pixel-exact heat (entities, hot blocks, flames, volumetric Overpressure blasts)
+        float pixelHeat = 0.0;
         float ndcZ = (ScreenTimeZ.w > 0.5) ? rawDepth : (rawDepth * 2.0 - 1.0);
         float handNdcMin = (ScreenTimeZ.w > 0.5) ? 0.436 : 0.310;
         bool inIrisHandBand = (ndcZ >= handNdcMin) && (ndcZ <= 0.564);
@@ -361,7 +371,7 @@ void main() {
                     || (handMode > 0.5 && handMode < 1.5));
 
         if (isFirstPersonHand) {
-            pixelHeat = mapTempToHeat(handTempC) * 0.80;
+            pixelHeat = mapTempToHeat(handTempC) * 0.82;
         } else if (hasSceneHit) {
             vec4 entMask = texture(EntityMaskSampler, uv);
             if (entMask.a > 0.5) {
@@ -376,87 +386,104 @@ void main() {
             pixelHeat = max(pixelHeat, inCol.a);
         }
 
-        // Smooth interior warmth lift (hot = lighter, cold = darker; charred wood stays below fire!)
-        float bodyHeat = max(tight.r * 0.92, pixelHeat);
-        float gainLift = mix(0.30, 0.72, envgGain);
-        float warmLuma = smoothstep(0.16, 0.96, bodyHeat) * gainLift;
-        // Superheated sources (fire, lava, explosions > 0.80) push to blazing white-hot
-        float superHot = smoothstep(0.76, 0.98, bodyHeat) * 0.65;
-        nvg = max(nvg, nvg * 0.55 + warmLuma + superHot);
+        // Combine crisp pixel heat with tight smoothed LWIR heat (captures missile exhaust & tiny embers)
+        float bodyHeat = max(pixelHeat, lwirHeat * 0.90) * lwirFovMask;
 
-        // Signature ENVG-B Smooth Thermal Edge Detection:
-        // 3x3 Sobel gradient sampled on the PRE-SMOOTHED quarter-res thermal field (TightBloomSampler.r)
-        // so borders are organically smooth, rounded, and NEVER trace jagged 1px lines or grass noise!
-        vec2 eStep = 4.6 / max(ScreenTimeZ.xy, vec2(1.0));
-        float tl = texture(TightBloomSampler, clamp(uv + vec2(-eStep.x,  eStep.y), 0.0, 1.0)).r;
-        float tc = texture(TightBloomSampler, clamp(uv + vec2(     0.0,  eStep.y), 0.0, 1.0)).r;
-        float tr = texture(TightBloomSampler, clamp(uv + vec2( eStep.x,  eStep.y), 0.0, 1.0)).r;
-        float ml = texture(TightBloomSampler, clamp(uv + vec2(-eStep.x,      0.0), 0.0, 1.0)).r;
-        float mr = texture(TightBloomSampler, clamp(uv + vec2( eStep.x,      0.0), 0.0, 1.0)).r;
-        float bl = texture(TightBloomSampler, clamp(uv + vec2(-eStep.x, -eStep.y), 0.0, 1.0)).r;
-        float bc = texture(TightBloomSampler, clamp(uv + vec2(     0.0, -eStep.y), 0.0, 1.0)).r;
-        float br = texture(TightBloomSampler, clamp(uv + vec2( eStep.x, -eStep.y), 0.0, 1.0)).r;
+        // Gain-driven thermal intensity (10% = subtle warmth, 55% = clearly bright white, 100% = blazing white!)
+        float heatLo = mix(0.42, 0.06, envgGain);
+        float heatHi = mix(0.88, 0.38, envgGain);
+        float heatResp = smoothstep(heatLo, heatHi, bodyHeat);
+        float thermalStrength = clamp(heatResp * mix(0.55, 1.00, envgGain), 0.0, 1.0);
+        // Superheated sources (fire, lava, explosions > 0.78) ALWAYS reach peak blinding white
+        float superHot = smoothstep(0.76, 0.94, bodyHeat);
+        float fusedMask = max(thermalStrength, superHot);
 
-        float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
-        float gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
-        float grad = length(vec2(gx, gy));
+        if (envgMode == 2) {
+            // BLACK-HOT FUSION: hot signatures invert dark black against bright P45 terrain
+            float blackTarget = mix(0.03, 0.12, 1.0 - superHot);
+            nvg = mix(nvg, blackTarget, clamp(fusedMask * 0.94, 0.0, 1.0));
+        } else {
+            // OUTLINE (0) & WHITE-HOT (1): hot signatures glow clearly brighter white than cool terrain!
+            // Keep warm bodies/smoldering logs below blazing fire/lava (1.00 + bloom) unless gain is maxed
+            float warmCap = mix(0.76, 0.96, envgGain);
+            float peakWhite = mix(warmCap, 1.00, superHot);
+            float fillWeight = (envgMode == 1) ? 1.00 : 0.94;
+            nvg = max(nvg, mix(nvg, peakWhite, clamp(fusedMask * fillWeight, 0.0, 1.0)));
+        }
 
-        // Soldier thermal gain dial controls the temperature-difference threshold (Sobel grad range 0..3.6):
-        //   10% gain -> only intense fire/lava/engines/blasts outline
-        //   55% gain -> players, animals, drones, smoldering logs, machines, fire & blasts outline cleanly
-        //  100% gain -> high sensitivity picking up faint warmth (undead, distant mobs, subtle warm edges)
-        float gainCurve = pow(envgGain, 0.72);
-        float edgeLo = mix(2.05, 0.10, gainCurve);
-        float edgeHi = edgeLo + mix(0.75, 0.30, gainCurve);
-        orangeEdge = smoothstep(edgeLo, edgeHi, grad);
+        // Crisp, Tight, Non-Smeared ENVG-B Orange Edge Detection (OUTLINE mode only)
+        // Computed on the dedicated 640x380 microbolometer smoothed by ONLY 0.85 LWIR px!
+        if (envgMode == 0) {
+            float tl = texture(LwirSmoothSampler, clamp(uv + vec2(-lwirStep.x,  lwirStep.y), 0.0, 1.0)).r;
+            float tc = texture(LwirSmoothSampler, clamp(uv + vec2(        0.0,  lwirStep.y), 0.0, 1.0)).r;
+            float tr = texture(LwirSmoothSampler, clamp(uv + vec2( lwirStep.x,  lwirStep.y), 0.0, 1.0)).r;
+            float ml = texture(LwirSmoothSampler, clamp(uv + vec2(-lwirStep.x,         0.0), 0.0, 1.0)).r;
+            float mr = texture(LwirSmoothSampler, clamp(uv + vec2( lwirStep.x,         0.0), 0.0, 1.0)).r;
+            float bl = texture(LwirSmoothSampler, clamp(uv + vec2(-lwirStep.x, -lwirStep.y), 0.0, 1.0)).r;
+            float bc = texture(LwirSmoothSampler, clamp(uv + vec2(        0.0, -lwirStep.y), 0.0, 1.0)).r;
+            float br = texture(LwirSmoothSampler, clamp(uv + vec2( lwirStep.x, -lwirStep.y), 0.0, 1.0)).r;
 
-        // Suppress faint outlines when washed out in blinding daylight (but keep blazing blasts/fire)
-        float daySuppress = mix(1.0, 0.35, solarWashout * (1.0 - smoothstep(0.75, 0.98, bodyHeat)));
-        orangeEdge *= daySuppress;
+            float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
+            float gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
+            float grad = length(vec2(gx, gy));
 
-        // Fiery thermal orange halation around roaring fire, lava, rocket plumes & mushroom clouds
-        hotHalo = clamp((tight.b * 0.65 + wide.b * 0.72) * mix(0.55, 1.15, envgGain), 0.0, 1.0);
+            // Soldier gain dial adjusts edge threshold:
+            //   10% -> intense fire/lava/engines/blasts only
+            //   55% -> clean crisp glowing orange border on players, animals, drones, smoldering logs, machines, fire
+            //  100% -> high sensitivity including undead & distant small mobs
+            float gainCurve = pow(envgGain, 0.72);
+            float edgeLo = mix(1.90, 0.16, gainCurve);
+            float edgeHi = edgeLo + mix(0.58, 0.26, gainCurve);
+            float rawEdge = smoothstep(edgeLo, edgeHi, grad);
+            float tightAura = smoothstep(edgeLo * 0.72, edgeHi, grad);
+
+            float daySuppress = mix(1.0, 0.35, solarWashout * (1.0 - superHot));
+            orangeEdge = pow(rawEdge, 1.35) * daySuppress * lwirFovMask;
+            orangeGlow = tightAura * 0.28 * daySuppress * lwirFovMask;
+
+            // Fiery thermal halation around roaring fire, lava, rocket plumes & mushroom clouds
+            hotHalo = clamp((tight.b * 0.58 + wide.b * 0.65) * mix(0.55, 1.10, envgGain), 0.0, 1.0) * lwirFovMask;
+        }
     }
 
-    // 4. Blinding prompt thermal blast flash / nuclear whiteout saturation
+    // 4. Blinding prompt blast flash / nuclear whiteout saturation
     if (blastFlash > 0.005) {
         nvg = mix(nvg, 1.25, clamp(blastFlash * 0.94, 0.0, 1.0)) + blastFlash * 0.45;
     }
 
-    // 5. Authentic I2 microchannel-plate phosphor scintillation grain (stronger in shadows, organic ~30Hz)
+    // 5. Authentic Gen 3 microchannel-plate phosphor scintillation grain (~30 Hz, stronger in shadows)
     float grainClock = floor(timeSec * 30.0);
     float g1 = ignNoise(gl_FragCoord.xy, grainClock) - 0.5;
     float g2 = ignNoise(gl_FragCoord.xy * 0.5 + 17.3, grainClock * 0.5) - 0.5;
-    float shadowWeight = mix(1.35, 0.45, clamp(nvg, 0.0, 1.0));
-    float tubeGrain = (g1 * 0.095 + g2 * 0.055) * shadowWeight;
-    nvg += tubeGrain;
+    float shadowWeight = mix(1.30, 0.42, clamp(nvg, 0.0, 1.0));
+    nvg += (g1 * 0.088 + g2 * 0.048) * shadowWeight;
 
     // 6. Ionizing radiation interference on ENVG electronics
-    float radNoise = evaluateRadiationStatic(uv, outRes, timeSec, radIntensity);
+    float radNoise = evaluateRadiationStatic(uv, timeSec, radIntensity);
     nvg = clamp(nvg + radNoise, 0.0, 1.0);
 
-    // 7. White-Phosphor greyscale base color (subtle cool military P45 phosphor tint)
-    vec3 phosphorTint = vec3(0.93, 0.97, 1.00);
+    // 7. P45 White-Phosphor greyscale base color (authentic subtle cool blue-white phosphor)
+    vec3 phosphorTint = vec3(0.92, 0.97, 1.00);
     vec3 outCol = vec3(nvg) * phosphorTint;
 
-    // 8. Composite glowing ENVG-B amber-orange thermal outline + fiery thermal halation
-    if (envgThermalOn) {
-        // Soft fiery orange outer bloom around fire/lava/blasts (leaves cool areas untouched)
-        vec3 haloCol = vec3(1.00, 0.42, 0.05);
-        outCol = clamp(outCol + haloCol * hotHalo * 0.42 * (1.0 - nvg * 0.55), 0.0, 1.0);
+    // 8. Composite crisp glowing ENVG-B amber-orange thermal outline (OUTLINE mode)
+    if (envgMode == 0) {
+        // Subtle fiery orange outer bloom around roaring fire/lava/explosions
+        vec3 haloCol = vec3(1.00, 0.40, 0.04);
+        outCol = clamp(outCol + haloCol * hotHalo * 0.38 * (1.0 - nvg * 0.50), 0.0, 1.0);
 
-        if (orangeEdge > 0.005) {
-            // Vivid luminous amber-orange outline (deeper burnt orange on outer fringe, bright amber at peak)
-            vec3 edgeOuter = vec3(0.96, 0.30, 0.02);
-            vec3 edgeCore  = vec3(1.00, 0.62, 0.10);
-            vec3 edgeHot   = vec3(1.00, 0.86, 0.38);
-            vec3 edgeCol = mix(edgeOuter, edgeCore, smoothstep(0.12, 0.72, orangeEdge));
-            edgeCol = mix(edgeCol, edgeHot, smoothstep(0.75, 1.00, max(orangeEdge, tight.b)));
+        if (orangeEdge > 0.004 || orangeGlow > 0.004) {
+            vec3 edgeOuter = vec3(0.98, 0.34, 0.02);
+            vec3 edgeCore  = vec3(1.00, 0.62, 0.08);
+            vec3 edgeHot   = vec3(1.00, 0.86, 0.34);
+            vec3 edgeCol = mix(edgeOuter, edgeCore, smoothstep(0.15, 0.72, orangeEdge));
+            edgeCol = mix(edgeCol, edgeHot, smoothstep(0.72, 1.00, max(orangeEdge, tight.b)));
 
-            // Slightly grainy outline edge so it feels optically fused on the phosphor screen, not vector art
-            float edgeFlicker = clamp(orangeEdge + g1 * 0.08 * orangeEdge, 0.0, 1.0);
-            outCol = mix(outCol, edgeCol, clamp(edgeFlicker * 0.90, 0.0, 0.94));
-            outCol += edgeCore * (edgeFlicker * edgeFlicker * 0.22);
+            // Tight micro-OLED phosphor rim glow + crisp luminous core line
+            outCol = clamp(outCol + edgeOuter * orangeGlow * 0.45, 0.0, 1.0);
+            float lineAlpha = clamp(orangeEdge * (0.94 + g1 * 0.06), 0.0, 0.96);
+            outCol = mix(outCol, edgeCol, lineAlpha);
+            outCol += edgeCore * (orangeEdge * orangeEdge * 0.24);
         }
     }
 
@@ -468,12 +495,10 @@ void main() {
         outCol = mix(outCol, vec3(1.0), clamp((radNoise - 0.32) * 1.45, 0.0, 0.94));
     }
 
-    // 10. Binocular ENVG-B optical tube vignette (soft dark optical border)
+    // 10. Binocular ENVG-B optical tube vignette (40-deg optical boundary)
     if (goggleVig > 0.5) {
-        vec2 d = (uv - 0.5) * vec2(1.12, 1.04);
-        float r = length(d);
-        float vig = 1.0 - smoothstep(0.45, 0.80, r);
-        outCol *= mix(0.28, 1.0, vig);
+        float vig = 1.0 - smoothstep(0.46, 0.80, radialR);
+        outCol *= mix(0.24, 1.0, vig);
     }
 
     fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);

@@ -38,7 +38,7 @@ public final class ThermalHud {
 
         String toast = EnvgState.activeToast();
         if (!toast.isEmpty()) {
-            int col = EnvgState.isThermalOverlayEnabled() ? COL_TOAST_THERMAL : COL_TOAST_NVG;
+            int col = EnvgState.mode() == EnvgState.Mode.OUTLINE ? COL_TOAST_THERMAL : COL_TOAST_NVG;
             g.text(mc.font, toast, w - 10 - mc.font.width(toast), h - 30, col, true);
         }
     }

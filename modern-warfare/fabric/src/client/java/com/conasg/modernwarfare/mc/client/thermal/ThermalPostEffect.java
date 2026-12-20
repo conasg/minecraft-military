@@ -79,6 +79,7 @@ public final class ThermalPostEffect {
             .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("NoHandDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("EntityMaskSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("LwirSmoothSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("TightBloomSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("WideBloomSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("ThermalParams", UniformType.UNIFORM_BUFFER)
@@ -139,6 +140,10 @@ public final class ThermalPostEffect {
     @Nullable
     private static TextureTarget bloomExtractTarget;
     @Nullable
+    private static TextureTarget lwirTmpTarget;
+    @Nullable
+    private static TextureTarget lwirSmoothTarget;
+    @Nullable
     private static TextureTarget tightTmpTarget;
     @Nullable
     private static TextureTarget tightOutTarget;
@@ -149,6 +154,10 @@ public final class ThermalPostEffect {
 
     @Nullable
     private static GpuBuffer uniformBuffer;
+    @Nullable
+    private static GpuBuffer blurUboLwirH;
+    @Nullable
+    private static GpuBuffer blurUboLwirV;
     @Nullable
     private static GpuBuffer blurUboTightH;
     @Nullable
@@ -237,16 +246,24 @@ public final class ThermalPostEffect {
         int eighthW = Math.max(1, qtrW / 2);
         int eighthH = Math.max(1, qtrH / 2);
 
-        // Authentic lower phosphor-tube resolution for ENVG-B goggles (~540p preserving aspect ratio)
-        int tubeH = gogglesThermal ? Math.min(height, Math.max(360, Math.min(540, (height * 2) / 3))) : height;
+        // DPI-independent ~640x380 LWIR microbolometer sensor resolution (matches real ENVG-B 640x480 FPA)
+        int lwirH = Math.min(height, 380);
+        int lwirW = Math.max(1, Math.round(lwirH * ((float) width / height)));
+
+        // P45 white-phosphor I2 + SXGA micro-display combiner resolution (~768p preserving aspect ratio)
+        int tubeH = gogglesThermal ? Math.min(height, Math.max(540, Math.min(768, (height * 3) / 4))) : height;
         int tubeW = gogglesThermal ? Math.max(1, Math.round(tubeH * ((float) width / height))) : width;
 
         TextureTarget localScratch = ensureTarget(scratchTarget, "ModernWarfare Thermal Scratch", width, height);
         scratchTarget = localScratch;
         TextureTarget localThermalOut = ensureTarget(thermalOutTarget, "ModernWarfare Thermal Out", tubeW, tubeH);
         thermalOutTarget = localThermalOut;
-        TextureTarget localExtract = ensureTarget(bloomExtractTarget, "ModernWarfare Thermal Bloom Extract", halfW, halfH);
+        TextureTarget localExtract = ensureTarget(bloomExtractTarget, "ModernWarfare LWIR Extract", lwirW, lwirH);
         bloomExtractTarget = localExtract;
+        TextureTarget localLwirTmp = ensureTarget(lwirTmpTarget, "ModernWarfare LWIR Smooth Tmp", lwirW, lwirH);
+        lwirTmpTarget = localLwirTmp;
+        TextureTarget localLwirSmooth = ensureTarget(lwirSmoothTarget, "ModernWarfare LWIR Smooth Out", lwirW, lwirH);
+        lwirSmoothTarget = localLwirSmooth;
         TextureTarget localTightTmp = ensureTarget(tightTmpTarget, "ModernWarfare Thermal Tight Tmp", qtrW, qtrH);
         tightTmpTarget = localTightTmp;
         TextureTarget localTightOut = ensureTarget(tightOutTarget, "ModernWarfare Thermal Tight Out", qtrW, qtrH);
@@ -260,17 +277,24 @@ public final class ThermalPostEffect {
         GpuTextureView scratchView = localScratch.getColorTextureView();
         GpuTextureView thermalOutView = localThermalOut.getColorTextureView();
         GpuTextureView extractView = localExtract.getColorTextureView();
+        GpuTextureView lwirTmpView = localLwirTmp.getColorTextureView();
+        GpuTextureView lwirSmoothView = localLwirSmooth.getColorTextureView();
         GpuTextureView tightTmpView = localTightTmp.getColorTextureView();
         GpuTextureView tightView = localTightOut.getColorTextureView();
         GpuTextureView wideTmpView = localWideTmp.getColorTextureView();
         GpuTextureView wideView = localWideOut.getColorTextureView();
         if (scratchTex == null || scratchView == null || thermalOutView == null || extractView == null
+                || lwirTmpView == null || lwirSmoothView == null
                 || tightTmpView == null || tightView == null || wideTmpView == null || wideView == null) {
             return;
         }
 
         GpuBuffer localUniformBuffer = ensureUbo(uniformBuffer, "ModernWarfare Thermal Params", UNIFORM_BYTES);
         uniformBuffer = localUniformBuffer;
+        GpuBuffer localLwirH = ensureUbo(blurUboLwirH, "ModernWarfare LWIR Smooth H", BLUR_UNIFORM_BYTES);
+        blurUboLwirH = localLwirH;
+        GpuBuffer localLwirV = ensureUbo(blurUboLwirV, "ModernWarfare LWIR Smooth V", BLUR_UNIFORM_BYTES);
+        blurUboLwirV = localLwirV;
         GpuBuffer localTightH = ensureUbo(blurUboTightH, "ModernWarfare Thermal Tight H", BLUR_UNIFORM_BYTES);
         blurUboTightH = localTightH;
         GpuBuffer localTightV = ensureUbo(blurUboTightV, "ModernWarfare Thermal Tight V", BLUR_UNIFORM_BYTES);
@@ -345,11 +369,11 @@ public final class ThermalPostEffect {
         STAGING.putFloat(firstPersonHandTempC(mc, frame.ambientTempC()));
         STAGING.putFloat(irisHandMode);
         STAGING.putFloat(ClientRadiationState.speckleIntensity());
-        // vec4 EnvgParams (x=envgThermalOn, y=envgGain, zw=tubeRes)
-        STAGING.putFloat(EnvgState.isThermalOverlayEnabled() ? 1.0f : 0.0f);
+        // vec4 EnvgParams (x=envgMode 0..3, y=envgGain, zw=lwirRes)
+        STAGING.putFloat((float) EnvgState.mode().shaderId());
         STAGING.putFloat(EnvgState.thermalGain());
-        STAGING.putFloat((float) tubeW);
-        STAGING.putFloat((float) tubeH);
+        STAGING.putFloat((float) lwirW);
+        STAGING.putFloat((float) lwirH);
 
         for (int i = 0; i < ClientThermalWorld.MAX_EMITTERS; i++) {
             if (i < count) {
@@ -376,13 +400,16 @@ public final class ThermalPostEffect {
         }
         STAGING.flip();
 
-        // Eyepiece lens PSF step in UV space (~0.80 tube-texels for soft authentic ENVG-B glass, lighter on FPV)
-        float lensStepX = gogglesThermal ? (0.80f / tubeW) : (Math.max(0.75f, height / 1100.0f) / width);
-        float lensStepY = gogglesThermal ? (0.80f / tubeH) : (Math.max(0.75f, height / 1100.0f) / height);
+        // Eyepiece lens PSF step in UV space (~0.55 tube-texels for authentic optical glass without smudging outlines)
+        float lensStepX = gogglesThermal ? (0.55f / tubeW) : (Math.max(0.75f, height / 1100.0f) / width);
+        float lensStepY = gogglesThermal ? (0.55f / tubeH) : (Math.max(0.75f, height / 1100.0f) / height);
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
         encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
+        // Ultra-tight 0.62-texel LWIR optical PSF smooth: rounds off 1px stair-steps with zero wide smear!
+        writeBlurUbo(encoder, localLwirH, 0.62f / lwirW, 0.0f);
+        writeBlurUbo(encoder, localLwirV, 0.0f, 0.62f / lwirH);
         writeBlurUbo(encoder, localTightH, 1.85f / qtrW, 0.0f);
         writeBlurUbo(encoder, localTightV, 0.0f, 1.85f / qtrH);
         writeBlurUbo(encoder, localWideH, 2.60f / eighthW, 0.0f);
@@ -392,7 +419,7 @@ public final class ThermalPostEffect {
         var nearestClamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         var linearClamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 
-        // Pass 1: Extract calibrated thermal field + I2 optical bloom + fiery halation at half resolution
+        // Pass 1: Extract calibrated LWIR thermal field + I2 optical bloom + fiery halation at ~676x380
         try (RenderPass pass = encoder.createRenderPass(() -> "ModernWarfare Thermal Bloom Extract", extractView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(BLOOM_PIPELINE));
             pass.setUniform("InSampler", scratchView, linearClamp);
@@ -403,21 +430,26 @@ public final class ThermalPostEffect {
             pass.draw(3, 1, 0, 0);
         }
 
-        // Pass 2a: Quarter-res tight inner optical bloom
-        runBlurPass(encoder, "ModernWarfare Thermal Tight H", tightTmpView, extractView, localTightH, linearClamp);
+        // Pass 1b: Tight 0.85-pixel LWIR lens PSF smooth for crisp, organic, non-smeared ENVG-B outlines
+        runBlurPass(encoder, "ModernWarfare LWIR Smooth H", lwirTmpView, extractView, localLwirH, linearClamp);
+        runBlurPass(encoder, "ModernWarfare LWIR Smooth V", lwirSmoothView, lwirTmpView, localLwirV, linearClamp);
+
+        // Pass 2a: Quarter-res tight inner optical bloom (I2 + fiery halation)
+        runBlurPass(encoder, "ModernWarfare Thermal Tight H", tightTmpView, lwirSmoothView, localTightH, linearClamp);
         runBlurPass(encoder, "ModernWarfare Thermal Tight V", tightView, tightTmpView, localTightV, linearClamp);
 
-        // Pass 2b: Eighth-res wide velvety IR lens halation
+        // Pass 2b: Eighth-res wide velvety optical bloom & daytime glare
         runBlurPass(encoder, "ModernWarfare Thermal Wide H", wideTmpView, tightView, localWideH, linearClamp);
         runBlurPass(encoder, "ModernWarfare Thermal Wide V", wideView, wideTmpView, localWideV, linearClamp);
 
-        // Pass 3: 1:1 native thermal mapping into thermalOutView
+        // Pass 3: Tube-resolution ENVG-B / FPV FLIR composite
         try (RenderPass pass = encoder.createRenderPass(() -> "ModernWarfare Thermal FLIR", thermalOutView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
             pass.setUniform("InSampler", scratchView, linearClamp);
             pass.setUniform("DepthSampler", depthView, nearestClamp);
             pass.setUniform("NoHandDepthSampler", noHandDepthView != null ? noHandDepthView : depthView, nearestClamp);
             pass.setUniform("EntityMaskSampler", entityMaskView, nearestClamp);
+            pass.setUniform("LwirSmoothSampler", lwirSmoothView, linearClamp);
             pass.setUniform("TightBloomSampler", tightView, linearClamp);
             pass.setUniform("WideBloomSampler", wideView, linearClamp);
             pass.setUniform("ThermalParams", localUniformBuffer.slice());
