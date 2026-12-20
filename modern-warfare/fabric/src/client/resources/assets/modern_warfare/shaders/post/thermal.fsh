@@ -357,7 +357,7 @@ void main() {
 
     if (envgMode != 3) {
         // Slightly pull back cool I2 background so warm/hot targets pop cleanly
-        float bgScale = (envgMode == 1) ? 0.78 : ((envgMode == 2) ? 0.98 : 0.86);
+        float bgScale = (envgMode == 1 || envgMode == 2) ? 0.76 : 0.86;
         nvg *= mix(bgScale, 1.0, solarWashout);
 
         // Local pixel-exact heat (entities, hot blocks, flames, volumetric Overpressure blasts)
@@ -393,21 +393,23 @@ void main() {
         float heatHi = mix(0.88, 0.38, envgGain);
         float heatResp = smoothstep(heatLo, heatHi, bodyHeat);
         float thermalStrength = clamp(heatResp * mix(0.55, 1.00, envgGain), 0.0, 1.0);
-        // Superheated sources (fire, lava, explosions > 0.78) ALWAYS reach peak blinding white
+        // Superheated sources (fire, lava, explosions > 0.78) ALWAYS reach peak thermal polarity
         float superHot = smoothstep(0.76, 0.94, bodyHeat);
         float fusedMask = max(thermalStrength, superHot);
 
+        // Compute White-Hot thermal fusion first; BLACK-HOT (mode 2) cleanly inverts the entire polarity
+        // (cool sky & terrain become bright silvery-white; hot targets snap to stark jet-black!)
+        float warmCap = mix(0.76, 0.96, envgGain);
+        float peakWhite = mix(warmCap, 1.00, superHot);
+        float fillWeight = (envgMode == 1 || envgMode == 2) ? 1.00 : 0.94;
+        nvg = max(nvg, mix(nvg, peakWhite, clamp(fusedMask * fillWeight, 0.0, 1.0)));
+
         if (envgMode == 2) {
-            // BLACK-HOT FUSION: hot signatures invert dark black against bright P45 terrain
-            float blackTarget = mix(0.03, 0.12, 1.0 - superHot);
-            nvg = mix(nvg, blackTarget, clamp(fusedMask * 0.94, 0.0, 1.0));
-        } else {
-            // OUTLINE (0) & WHITE-HOT (1): hot signatures glow clearly brighter white than cool terrain!
-            // Keep warm bodies/smoldering logs below blazing fire/lava (1.00 + bloom) unless gain is maxed
-            float warmCap = mix(0.76, 0.96, envgGain);
-            float peakWhite = mix(warmCap, 1.00, superHot);
-            float fillWeight = (envgMode == 1) ? 1.00 : 0.94;
-            nvg = max(nvg, mix(nvg, peakWhite, clamp(fusedMask * fillWeight, 0.0, 1.0)));
+            // Add fiery thermal bloom before inverting so blazing fire/explosions cast dark thermal halos
+            float darkBloom = (tight.b * 0.45 + wide.b * 0.38) * lwirFovMask;
+            float inverted = 1.0 - clamp(nvg + darkBloom, 0.0, 1.0);
+            // Gently compress brightest empty sky (0.94 -> 0.86) for comfortable viewing, keep hot = jet black
+            nvg = mix(inverted * 0.92, clamp(0.68 + solarWashout * 0.45, 0.0, 1.25), solarWashout * 0.78);
         }
 
         // Crisp, Constant-Thickness, Foreground-Hugging ENVG-B Orange Edge Detection (OUTLINE mode only)
