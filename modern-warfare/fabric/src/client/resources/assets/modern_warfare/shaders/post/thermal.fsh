@@ -433,18 +433,21 @@ void main() {
 
             // Normalized relative gradient keeps outline thickness 100% constant across gain & temperature
             float relGrad = grad / max(localPeak, 0.14);
-            float contour = pow(smoothstep(1.38, 2.48, relGrad), 1.45);
+            float contour = pow(smoothstep(1.35, 2.20, relGrad), 1.25);
 
-            // Foreground hug: anchor the outline onto the warm object's silhouette, not the cold background
-            float fgHug = smoothstep(0.24, 0.62, mc / max(localPeak, 0.05));
+            // Foreground hug: 0 on cold background, full 1.0 right on the warm object's foreground silhouette
+            float fgHug = smoothstep(0.24, 0.50, mc / max(localPeak, 0.05));
 
             // Resolvable-target filter: suppress outlines on tiny indistinct 1-3 px distant blobs
             float areaRatio = tight.r / max(localPeak, 0.14);
             float resolvable = smoothstep(0.075, 0.20, areaRatio);
 
-            // Gain controls which warm targets cross the outline threshold (NOT line thickness!)
-            float heatThresh = mix(0.76, 0.12, pow(envgGain, 0.85));
-            float heatGate = smoothstep(heatThresh, heatThresh + 0.16, localPeak);
+            // Gain controls which warm targets cross the outline threshold (NOT line thickness!):
+            //   10-20% -> fire, lava, torches, blasts & smoldering logs
+            //   40%+   -> full bright crisp glowing orange outlines on living players/animals & warm targets
+            //   80-100%-> picks up faint warmth (undead, distant subtle warmth)
+            float heatThresh = mix(0.78, 0.06, pow(envgGain, 0.55));
+            float heatGate = smoothstep(heatThresh, heatThresh + 0.11, localPeak);
 
             float daySuppress = mix(1.0, 0.35, solarWashout * (1.0 - superHot));
             orangeEdge = contour * fgHug * resolvable * heatGate * daySuppress * lwirFovMask;
