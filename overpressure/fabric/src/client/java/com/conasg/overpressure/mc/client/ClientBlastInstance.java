@@ -341,7 +341,7 @@ final class ClientBlastInstance {
         if (bodyPos.distanceTo(spec.origin()) > windField.maxRadiusBlocks()) {
             return;
         }
-        // Shelter check: sealed underground bases (skyLight == 0 & no LOS) feel zero surface blast wind!
+        // Shelter check: underground bases under a solid roof (no LOS, not at open doorway) feel zero surface wind!
         var from = new net.minecraft.world.phys.Vec3(spec.origin().x(), spec.origin().y() + 1.0, spec.origin().z());
         var to = new net.minecraft.world.phys.Vec3(player.getX(), player.getEyeY(), player.getZ());
         HitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
@@ -349,10 +349,8 @@ final class ClientBlastInstance {
         if (hit.getType() == HitResult.Type.MISS) {
             shelter = 1.0;
         } else {
-            int skyLight = level.getBrightness(
-                    net.minecraft.world.level.LightLayer.SKY,
-                    BlockPos.containing(player.getX(), player.getEyeY(), player.getZ()));
-            shelter = 0.12 * (skyLight / 15.0);
+            BlockPos eyeBlock = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+            shelter = BlastWorldRenderer.hasOpenSkyOverhead(level, to, eyeBlock) ? 0.12 : 0.0;
         }
         if (shelter <= 0.02) {
             return;
@@ -430,9 +428,10 @@ final class ClientBlastInstance {
         }
         net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.mainCamera().position();
         double dist = spec.origin().distanceTo(new Vec3(cam.x, cam.y, cam.z));
-        float skyExposure = mc.level.getBrightness(
-                net.minecraft.world.level.LightLayer.SKY,
-                BlockPos.containing(cam.x, cam.y, cam.z)) / 15.0f;
+        BlockPos camBlock = BlockPos.containing(cam.x, cam.y, cam.z);
+        float skyExposure = BlastWorldRenderer.hasOpenSkyOverhead(mc.level, cam, camBlock)
+                ? (mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, camBlock) / 15.0f)
+                : 0.0f;
 
         if (highAltEmp) {
             if (skyExposure <= 0.01f) {

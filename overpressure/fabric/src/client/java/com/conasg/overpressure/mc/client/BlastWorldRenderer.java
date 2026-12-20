@@ -122,11 +122,17 @@ public final class BlastWorldRenderer {
         poseStack.popPose();
 
         // 2. Emissive world-space highlights (sparks/embers, WP burning heads, EMP ionization star, Iris-reflective core)
+        BlockPos camBlock = BlockPos.containing(camPos.x, camPos.y, camPos.z);
+        boolean camSeesSky = hasOpenSkyOverhead(mc.level, camPos, camBlock);
+
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(BlastTextures.RADIAL_GLOW), (entry, vc) -> {
             Matrix4f pose = entry.pose();
             for (ClientBlastInstance blast : blasts) {
                 if (blast.containedUnderground || !withinVisualRange(blast, camPos)) {
+                    continue;
+                }
+                if (!camSeesSky && !hasVisualLosToBlast(mc.level, camPos, blast, partialTick)) {
                     continue;
                 }
                 float globalFade = blast.globalFade(partialTick);
@@ -170,12 +176,15 @@ public final class BlastWorldRenderer {
                     var vs = blast.visualState(partialTick);
                     float fbR = (float) vs.fireballRadius();
                     float cy = oy + (float) (blast.volumetricOriginY() - blast.spec.origin().y() + vs.fireballCenterY());
+                    float distToCore = (float) Math.sqrt(ox * ox + cy * cy + oz * oz);
+                    float safeOuterR = Math.min(fbR * 1.10f, Math.max(0.5f, distToCore * 0.45f));
+                    float safeInnerR = Math.min(fbR * 0.55f, Math.max(0.3f, distToCore * 0.30f));
                     float[] hot = blackbodyRgb(vs.fireballTemperatureK());
                     emitBillboard(vc, entry, pose, ox, cy, oz,
-                            camRight, camUp, fbR * 1.25f, 0.0f,
+                            camRight, camUp, safeOuterR, 0.0f,
                             hot[0], hot[1], hot[2], Math.min(0.30f, fbStrength * 0.30f), LightCoordsUtil.FULL_BRIGHT);
                     emitBillboard(vc, entry, pose, ox, cy, oz,
-                            camRight, camUp, fbR * 0.60f, 0.0f,
+                            camRight, camUp, safeInnerR, 0.0f,
                             Math.min(1.0f, hot[0] * 0.5f + 0.5f), Math.min(1.0f, hot[1] * 0.5f + 0.5f), Math.min(1.0f, hot[2] * 0.5f + 0.5f),
                             Math.min(0.55f, fbStrength * 0.55f), LightCoordsUtil.FULL_BRIGHT);
                 }
@@ -199,6 +208,46 @@ public final class BlastWorldRenderer {
             }
         });
         poseStack.popPose();
+    }
+
+    /**
+     * Returns true only when open sky is directly overhead with no solid roof or closed
+     * trapdoor/hatch blocking upward sight (Minecraft's {@code LightLayer.SKY} passes straight
+     * through closed trapdoors).
+     */
+    static boolean hasOpenSkyOverhead(
+            net.minecraft.client.multiplayer.ClientLevel level, Vec3 camPos, BlockPos camBlock) {
+        if (!level.canSeeSky(camBlock)) {
+            return false;
+        }
+        var upHit = level.clip(new net.minecraft.world.level.ClipContext(
+                camPos, camPos.add(0.0, 24.0, 0.0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        return upHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+
+    private static boolean hasVisualLosToBlast(
+            net.minecraft.client.multiplayer.ClientLevel level, Vec3 camPos, ClientBlastInstance blast, float partialTick) {
+        if (blast.highAltEmp) {
+            return false;
+        }
+        var vs = blast.visualState(partialTick);
+        Vec3 fbTarget = new Vec3(
+                blast.spec.origin().x(),
+                blast.volumetricOriginY() + Math.max(1.5, vs.fireballCenterY()),
+                blast.spec.origin().z());
+        if (camPos.distanceToSqr(fbTarget) > 420.0 * 420.0) {
+            return false;
+        }
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                camPos, fbTarget,
+                net.minecraft.world.level.ClipContext.Block.VISUAL,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+                || hit.getLocation().distanceToSqr(fbTarget) < 9.0;
     }
 
     private static void emitBillboard(

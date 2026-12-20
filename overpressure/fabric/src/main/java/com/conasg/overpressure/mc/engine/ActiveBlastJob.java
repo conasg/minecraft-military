@@ -688,10 +688,12 @@ final class ActiveBlastJob {
             if (entity instanceof ServerPlayer player) {
                 double flashInt = prompt.flashIntensity();
                 if (!losVisible && flashInt > 0.0) {
-                    // Sky-scatter flash only reaches entities exposed to the sky (sealed underground bases stay dark!)
-                    float skyExp = level.getBrightness(
-                            net.minecraft.world.level.LightLayer.SKY,
-                            BlockPos.containing(entity.getX(), entity.getEyeY(), entity.getZ())) / 15.0f;
+                    BlockPos eyeBlock = BlockPos.containing(entity.getX(), entity.getEyeY(), entity.getZ());
+                    // Only open sky overhead bounces sky-scatter flash (closed trapdoors & solid roofs stay dark!)
+                    boolean openSky = hasOpenSkyOverhead(level, new net.minecraft.world.phys.Vec3(entity.getX(), entity.getEyeY(), entity.getZ()), eyeBlock);
+                    float skyExp = openSky
+                            ? (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, eyeBlock) / 15.0f)
+                            : 0.0f;
                     flashInt *= skyExp;
                 }
                 if (flashInt > 0.04 || prompt.flashBlindnessTicks() > 0) {
@@ -831,19 +833,27 @@ final class ActiveBlastJob {
             }
             Vec3 bodyPos = new Vec3(entity.getX(), entity.getY() + entity.getBbHeight() * 0.5, entity.getZ());
             double losFrac = measureEntityLosFraction(probeOrigin, entity);
+            BlockPos bodyBlock = BlockPos.containing(bodyPos.x(), bodyPos.y(), bodyPos.z());
+            boolean openSky = hasOpenSkyOverhead(level, new net.minecraft.world.phys.Vec3(bodyPos.x(), bodyPos.y(), bodyPos.z()), bodyBlock);
+            double dist = spec.origin().distanceTo(bodyPos);
+            boolean shelteredUnderground = losFrac <= 0.0 && !openSky
+                    && dist > radii.craterRadiusSoil() + 2.0;
+
             double localP;
             double localI;
-            if (solvedWavefront != null) {
+            if (shelteredUnderground) {
+                // Underground bases/bunkers under a solid roof or closed hatch take zero air overpressure / knockback
+                // (prevents coarse 4x4x4 nuclear wavefront cells from leaking across 1-3 block ceilings);
+                // TraumaModel still delivers the DISTANT seismic ground rumble & camera shake!
+                localP = 0.0;
+                localI = 0.0;
+            } else if (solvedWavefront != null) {
                 localP = solvedWavefront.sampleOverpressureKPa(bodyPos.x(), bodyPos.y(), bodyPos.z());
                 localI = solvedWavefront.sampleImpulseKPaMs(bodyPos.x(), bodyPos.y(), bodyPos.z());
             } else {
                 // Close-range shockwave arrived before the 3D BFS finished: evaluate free-field
-                // Friedlander pressure attenuated by optical + underground shelter so sealed
-                // underground bases feel only seismic ground rumble (zero air blast / knockback!).
-                double dist = spec.origin().distanceTo(bodyPos);
-                double skyExp = level.getBrightness(
-                        net.minecraft.world.level.LightLayer.SKY,
-                        BlockPos.containing(bodyPos.x(), bodyPos.y(), bodyPos.z())) / 15.0;
+                // Friedlander pressure attenuated by optical + roof shelter.
+                double skyExp = openSky ? 1.0 : 0.0;
                 double shelter = losFrac > 0.0
                         ? (0.18 * skyExp + (1.0 - 0.18 * skyExp) * losFrac)
                         : (0.18 * skyExp);
@@ -855,6 +865,24 @@ final class ActiveBlastJob {
                 deliverShockwaveToEntity(entity, exp);
             }
         }
+    }
+
+    /**
+     * Returns true only if open sky is overhead with no solid roof or closed hatch/trapdoor above
+     * (Minecraft's {@code LightLayer.SKY} passes through closed trapdoors, so we also check a
+     * vertical {@code COLLIDER} ray).
+     */
+    private static boolean hasOpenSkyOverhead(
+            ServerLevel level, net.minecraft.world.phys.Vec3 pos, BlockPos block) {
+        if (!level.canSeeSky(block)) {
+            return false;
+        }
+        var upHit = level.clip(new net.minecraft.world.level.ClipContext(
+                pos, pos.add(0.0, 24.0, 0.0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        return upHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
     private double measureEntityLosFraction(Vec3 blastOrigin, LivingEntity entity) {
@@ -967,22 +995,20 @@ final class ActiveBlastJob {
                 continue;
             }
 
-            // Use solved 3D wavefront diffraction once ready; fall back to fast snapshot LOS on early ticks
+            // Use solved 3D wavefront diffraction once ready; always shield underground bunkers under a roof/hatch
+            BlockPos entityBlock = BlockPos.containing(ex, ey, ez);
+            boolean hasLos = CraterRaytracer.hasOpticalLineOfSight(snapshot, probeOrigin, pos);
+            boolean openSky = hasOpenSkyOverhead(level, new net.minecraft.world.phys.Vec3(ex, ey, ez), entityBlock);
+            if (!hasLos && !openSky && dist > radii.craterRadiusSoil() + 2.0) {
+                continue;
+            }
             double shelter;
             if (solvedWavefront != null) {
                 double freeP = BlastPhysics.peakOverpressureKPa(spec, dist);
                 double localP = solvedWavefront.sampleOverpressureKPa(ex, ey, ez);
                 shelter = freeP > 1e-4 ? Math.max(0.0, Math.min(1.0, localP / freeP)) : 1.0;
             } else {
-                boolean hasLos = CraterRaytracer.hasOpticalLineOfSight(snapshot, probeOrigin, pos);
-                if (hasLos) {
-                    shelter = 1.0;
-                } else {
-                    double skyExp = level.getBrightness(
-                            net.minecraft.world.level.LightLayer.SKY,
-                            BlockPos.containing(ex, ey, ez)) / 15.0;
-                    shelter = 0.15 * skyExp;
-                }
+                shelter = hasLos ? 1.0 : (openSky ? 0.15 : 0.0);
             }
             if (shelter <= 0.05) {
                 continue;
