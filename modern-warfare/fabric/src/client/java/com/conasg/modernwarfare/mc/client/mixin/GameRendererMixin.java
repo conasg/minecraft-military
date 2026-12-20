@@ -52,12 +52,17 @@ public abstract class GameRendererMixin {
         return projMatrix;
     }
 
-    /** Provides Gen-3 image-intensifier light amplification to both Vanilla and Iris shaderpacks when ENVG-B is down. */
-    @Inject(method = "nightVisionScale", at = @At("RETURN"), cancellable = true)
+    /**
+     * Provides Gen-3 image-intensifier light amplification to both Vanilla and Iris shaderpacks
+     * when ENVG-B goggles are flipped down. Must inject at HEAD because vanilla's
+     * {@code nightVisionScale} dereferences {@code getEffect(NIGHT_VISION)} and throws NPE when
+     * no potion effect is active (which Iris catches and maps to 0.0).
+     */
+    @Inject(method = "nightVisionScale", at = @At("HEAD"), cancellable = true)
     private static void modernWarfare$envgNightVisionScale(
             LivingEntity entity, float partialTick, CallbackInfoReturnable<Float> cir) {
         if (entity == Minecraft.getInstance().player && ThermalPostEffect.isGogglesThermalActive()) {
-            cir.setReturnValue(Math.max(cir.getReturnValueF(), 0.92f));
+            cir.setReturnValue(1.0f);
         }
     }
 

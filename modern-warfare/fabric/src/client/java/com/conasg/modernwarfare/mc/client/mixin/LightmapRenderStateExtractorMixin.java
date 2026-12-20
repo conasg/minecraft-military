@@ -36,7 +36,8 @@ public abstract class LightmapRenderStateExtractorMixin {
     @Inject(method = "extract", at = @At("RETURN"))
     private void mw$boostNightVisionLightmap(LightmapRenderState state, float partialTick, CallbackInfo ci) {
         if (ThermalPostEffect.isGogglesThermalActive()) {
-            state.nightVisionEffectIntensity = Math.max(state.nightVisionEffectIntensity, 0.92f);
+            state.nightVisionEffectIntensity = 1.0f;
+            state.needsUpdate = true;
         }
     }
 }

@@ -17,7 +17,7 @@ layout(std140) uniform ThermalParams {
     vec4 SunAndSolar;          // xyz = sunDir, w = solarWashout [0..1]
     vec4 EnvTemps;             // x = ambientC, y = blastFlash [0..1], z = minDisplayC, w = maxDisplayC
     vec4 EnvFlags;             // x = haze, y = handTempC, z = irisHandMode (+4 if BlastPostEffect wrote thermal alpha), w = radiationIntensity
-    vec4 EnvgParams;           // x = envgMode (0=Outline,1=W-Hot,2=B-Hot,3=NVG), y = envgGain [0.1..1.0], zw = lwirRes
+    vec4 EnvgParams;           // x = envgMode (0=Outline,1=ENVG,2=NVG), y = envgGain [0.1..1.0], zw = lwirRes
     vec4 Emitters[144];        // 48 volumetric aerial emitters (missile exhaust plumes & fireballs) x 3 vec4
 };
 
@@ -158,7 +158,7 @@ void main() {
     bool hasBlastThermal = EnvFlags.z >= 3.5;
     float handMode = hasBlastThermal ? (EnvFlags.z - 4.0) : EnvFlags.z;
     float radIntensity = EnvFlags.w;
-    int envgMode = int(EnvgParams.x + 0.5); // 0=Outline, 1=White-Hot, 2=Black-Hot, 3=NVG Only
+    int envgMode = int(EnvgParams.x + 0.5); // 0=Outline, 1=ENVG, 2=NVG Only
     float envgGain = clamp(EnvgParams.y, 0.10, 1.00);
     vec2 lwirRes = max(EnvgParams.zw, vec2(1.0));
 
@@ -327,9 +327,12 @@ void main() {
     vec3 wide  = texture(WideBloomSampler, uv).rgb;    // g = wide I2 bloom,  b = wide fiery halation
 
     // 2. Gen 3 P45 White-Phosphor Image Intensifier base
-    //    Rich, readable high-contrast greyscale (0.14..0.64 on cool night terrain) so hot thermal
-    //    signatures and bright lights have abundant headroom (0.68..1.00) to pop unmistakably bright!
-    float i2Base = pow(clamp(lum * 0.94 + 0.025, 0.0, 1.0), 0.84) * 0.68;
+    //    With Vanilla + Iris nightVision=1.0 lightmap amplification active, amplify low-light scenes
+    //    into bright, clear daylight-like white-phosphor greyscale (strongest in pure NVG mode, with
+    //    reserved 0.78..1.00 headroom in ENVG thermal modes so hot signatures still pop unmistakably white!).
+    float i2Gain = (envgMode == 2) ? 0.94 : 0.78;
+    float i2Gamma = (envgMode == 2) ? 0.72 : 0.78;
+    float i2Base = pow(clamp(lum * 1.24 + 0.045, 0.0, 1.0), i2Gamma) * i2Gain;
     if (!hasSceneHit) {
         i2Base = mix(i2Base * 0.65, i2Base, solarWashout);
     }
@@ -346,7 +349,7 @@ void main() {
         nvg = mix(nvg, clamp(0.56 + dayBlowout, 0.0, 1.35), clamp(solarWashout * 0.92, 0.0, 1.0));
     }
 
-    // 3. Fused 640x480 LWIR Thermal Channel (modes 0=Outline, 1=White-Hot, 2=Black-Hot; 3=NVG Only)
+    // 3. Fused 640x480 LWIR Thermal Channel (modes 0=Outline, 1=ENVG Thermal; 2=NVG Only)
     float orangeEdge = 0.0;
     float hotHalo = 0.0;
 
@@ -355,9 +358,9 @@ void main() {
     float radialR = length(vigD);
     float lwirFovMask = 1.0 - smoothstep(0.64, 0.76, radialR);
 
-    if (envgMode != 3) {
+    if (envgMode != 2) {
         // Slightly pull back cool I2 background so warm/hot targets pop cleanly
-        float bgScale = (envgMode == 1 || envgMode == 2) ? 0.76 : 0.86;
+        float bgScale = (envgMode == 1) ? 0.82 : 0.88;
         nvg *= mix(bgScale, 1.0, solarWashout);
 
         // Local pixel-exact heat (entities, hot blocks, flames, volumetric Overpressure blasts)
@@ -388,29 +391,19 @@ void main() {
         // Combine crisp pixel heat with tight smoothed LWIR heat (captures missile exhaust & tiny embers)
         float bodyHeat = max(pixelHeat, lwirHeat * 0.90) * lwirFovMask;
 
-        // Gain-driven thermal intensity (10% = subtle warmth, 55% = clearly bright white, 100% = blazing white!)
+        // Gain-driven white-hot thermal lift (10% = subtle warmth, 55% = clearly bright white, 100% = blazing white!)
         float heatLo = mix(0.42, 0.06, envgGain);
         float heatHi = mix(0.88, 0.38, envgGain);
         float heatResp = smoothstep(heatLo, heatHi, bodyHeat);
         float thermalStrength = clamp(heatResp * mix(0.55, 1.00, envgGain), 0.0, 1.0);
-        // Superheated sources (fire, lava, explosions > 0.78) ALWAYS reach peak thermal polarity
+        // Superheated sources (fire, lava, explosions > 0.78) ALWAYS reach peak blinding white
         float superHot = smoothstep(0.76, 0.94, bodyHeat);
         float fusedMask = max(thermalStrength, superHot);
 
-        // Compute White-Hot thermal fusion first; BLACK-HOT (mode 2) cleanly inverts the entire polarity
-        // (cool sky & terrain become bright silvery-white; hot targets snap to stark jet-black!)
-        float warmCap = mix(0.76, 0.96, envgGain);
+        float warmCap = mix(0.80, 0.98, envgGain);
         float peakWhite = mix(warmCap, 1.00, superHot);
-        float fillWeight = (envgMode == 1 || envgMode == 2) ? 1.00 : 0.94;
+        float fillWeight = (envgMode == 1) ? 1.00 : 0.95;
         nvg = max(nvg, mix(nvg, peakWhite, clamp(fusedMask * fillWeight, 0.0, 1.0)));
-
-        if (envgMode == 2) {
-            // Add fiery thermal bloom before inverting so blazing fire/explosions cast dark thermal halos
-            float darkBloom = (tight.b * 0.45 + wide.b * 0.38) * lwirFovMask;
-            float inverted = 1.0 - clamp(nvg + darkBloom, 0.0, 1.0);
-            // Gently compress brightest empty sky (0.94 -> 0.86) for comfortable viewing, keep hot = jet black
-            nvg = mix(inverted * 0.92, clamp(0.68 + solarWashout * 0.45, 0.0, 1.25), solarWashout * 0.78);
-        }
 
         // Crisp, Constant-Thickness, Foreground-Hugging ENVG-B Orange Edge Detection (OUTLINE mode only)
         // Computed on the fixed 676x380 microbolometer so an object 1m away and 80m away share the

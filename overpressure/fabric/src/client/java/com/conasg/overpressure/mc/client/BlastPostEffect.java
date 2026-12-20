@@ -286,6 +286,12 @@ public final class BlastPostEffect {
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             STAGING.putFloat(i < visible.size() ? visible.get(i).minTerrainDrop : 0.0f);
         }
+        int camSkyLight = mc.level != null
+                ? mc.level.getBrightness(
+                        net.minecraft.world.level.LightLayer.SKY,
+                        net.minecraft.core.BlockPos.containing(camPos.x, camPos.y, camPos.z))
+                : 15;
+
         // 8. Blasts[28]
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             if (i < visible.size()) {
@@ -293,11 +299,41 @@ public final class BlastPostEffect {
                 float rx = (float) (b.spec.origin().x() - camPos.x);
                 float ry = (float) (b.volumetricOriginY() - camPos.y);
                 float rz = (float) (b.spec.origin().z() - camPos.z);
+                FireballCloudModel.State vs = b.visualState(partialTick);
+                int vis4 = camSkyLight;
+                if (vis4 < 15 && mc.level != null && !b.highAltEmp) {
+                    double bx = b.spec.origin().x();
+                    double bz = b.spec.origin().z();
+                    double baseY = b.volumetricOriginY();
+                    Vec3 fbTarget = new Vec3(bx, baseY + Math.max(1.5, vs.fireballCenterY()), bz);
+                    if (camPos.distanceToSqr(fbTarget) < 420.0 * 420.0) {
+                        var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(
+                                camPos, fbTarget,
+                                net.minecraft.world.level.ClipContext.Block.VISUAL,
+                                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                        if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+                                || hit.getLocation().distanceToSqr(fbTarget) < 9.0) {
+                            vis4 = 15;
+                        } else if (vis4 == 0 && b.interpTorusCenterY(partialTick) > 6.0f) {
+                            Vec3 capTarget = new Vec3(bx, baseY + b.interpTorusCenterY(partialTick), bz);
+                            var capHit = mc.level.clip(new net.minecraft.world.level.ClipContext(
+                                    camPos, capTarget,
+                                    net.minecraft.world.level.ClipContext.Block.VISUAL,
+                                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                                    net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                            if (capHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+                                    || capHit.getLocation().distanceToSqr(capTarget) < 16.0) {
+                                vis4 = 15;
+                            }
+                        }
+                    }
+                }
                 int packedStyle = b.volumetricStyle()
                         + (b.maritimeSteam ? 16 : 0)
                         + (b.hasSurfaceContact() ? 32 : 0)
-                        + (b.isNuclear ? 64 : 0);
-                FireballCloudModel.State vs = b.visualState(partialTick);
+                        + (b.isNuclear ? 64 : 0)
+                        + ((vis4 & 15) << 7);
 
                 STAGING.putFloat(rx);
                 STAGING.putFloat(ry);

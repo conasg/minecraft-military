@@ -792,7 +792,10 @@ void main() {
         vec4 b0 = Blasts[base];
         vec4 b3 = Blasts[base + 3];
         vec4 b4 = Blasts[base + 4];
-        int style = int(b0.w + 0.5) & 15;
+        int packed = int(b0.w + 0.5);
+        int style = packed & 15;
+        float ambientVis = float((packed >> 7) & 15) / 15.0;
+        if (ambientVis < 0.01) continue;
         float shockR = b3.z;
         float shockMaxR = b3.w;
 
@@ -889,7 +892,8 @@ void main() {
                     vec4 b0 = Blasts[base];
                     int packed = int(b0.w + 0.5);
                     int style = packed & 15;
-                    if (style != 1 && style != 2) continue;
+                    float ambientVis = float((packed >> 7) & 15) / 15.0;
+                    if ((style != 1 && style != 2) || ambientVis < 0.01) continue;
                     vec4 b1 = Blasts[base + 1];
                     vec4 b3 = Blasts[base + 3];
                     vec4 b4 = Blasts[base + 4];
@@ -898,7 +902,7 @@ void main() {
                     bool nuclear = (packed & 64) != 0;
                     float sh = analyticPlumeGroundShadow(
                             hitRel - b0.xyz, sunDir, style, surfaceContact, nuclear,
-                            b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z);
+                            b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z) * ambientVis;
                     cloudShadowVis *= (1.0 - sh);
                 }
                 float totalShadow = (1.0 - cloudShadowVis) * sunElevGate * sunLitSurface;
@@ -917,11 +921,13 @@ void main() {
         vec4 b1 = Blasts[base + 1];
         vec4 b4 = Blasts[base + 4];
         vec4 b5 = Blasts[base + 5];
-        int style = int(b0.w + 0.5) & 15;
+        int packed = int(b0.w + 0.5);
+        int style = packed & 15;
+        float ambientVis = float((packed >> 7) & 15) / 15.0;
         float plumeScale = b4.x;
         float fbStr = b4.z;
         float skyGlow = b4.w;
-        float lightPower = max(fbStr, skyGlow * 0.85);
+        float lightPower = max(fbStr, skyGlow * 0.85) * ambientVis;
         if (style == 3 || lightPower < 0.01) continue;
 
         // Light emanates from the (rising) fireball centre, coloured by its blackbody temperature
@@ -935,7 +941,7 @@ void main() {
             float dist = length(toLight);
             if (style == 4) {
                 float range = max(260.0, Blasts[base + 3].w * 1.1);
-                float atten = exp(-dist / range) * skyGlow * 0.48 * nightBoost;
+                float atten = exp(-dist / range) * skyGlow * ambientVis * 0.48 * nightBoost;
                 col += vec3(0.34, 0.58, 1.0) * atten * (0.42 + 0.58 * col);
             } else {
                 float range = max(34.0, b1.w * 15.0 + plumeScale * 26.0);
@@ -957,9 +963,9 @@ void main() {
                 float airRange = max(26.0, b1.w * 13.0 + plumeScale * 24.0);
                 float tSample = clamp(tLight, 0.0, sceneDist);
                 float perpDist = length(rd * tSample - lightPos);
-                // Occlude the sky/air glow cleanly if solid terrain/walls sit closer than the blast
+                // Tight depth occlusion so atmospheric air glare never bleeds through solid cave rock or bunker walls
                 float depthVis = hasSceneHit
-                        ? smoothstep(-airRange * 0.35, airRange * 0.45, sceneDist - max(0.0, tLight))
+                        ? smoothstep(-4.0, 12.0, sceneDist - max(0.0, tLight))
                         : 1.0;
                 float innerFlare = exp(-perpDist / max(3.5, airRange * 0.18));
                 float outerAir = exp(-perpDist / max(12.0, airRange * 0.95));
@@ -994,6 +1000,8 @@ void main() {
 
         int packed = int(b0.w + 0.5);
         int style = packed & 15;
+        float ambientVis = float((packed >> 7) & 15) / 15.0;
+        if (ambientVis < 0.01) continue;
         bool maritime = (packed & 16) != 0;
         bool surfaceContact = (packed & 32) != 0;
         bool nuclear = (packed & 64) != 0;

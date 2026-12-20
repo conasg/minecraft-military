@@ -13,6 +13,7 @@ import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
@@ -340,11 +341,22 @@ final class ClientBlastInstance {
         if (bodyPos.distanceTo(spec.origin()) > windField.maxRadiusBlocks()) {
             return;
         }
-        // Shelter check: indoor / behind-wall players feel at most a faint diffracted draft
+        // Shelter check: sealed underground bases (skyLight == 0 & no LOS) feel zero surface blast wind!
         var from = new net.minecraft.world.phys.Vec3(spec.origin().x(), spec.origin().y() + 1.0, spec.origin().z());
         var to = new net.minecraft.world.phys.Vec3(player.getX(), player.getEyeY(), player.getZ());
         HitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        double shelter = hit.getType() == HitResult.Type.MISS ? 1.0 : 0.12;
+        double shelter;
+        if (hit.getType() == HitResult.Type.MISS) {
+            shelter = 1.0;
+        } else {
+            int skyLight = level.getBrightness(
+                    net.minecraft.world.level.LightLayer.SKY,
+                    BlockPos.containing(player.getX(), player.getEyeY(), player.getZ()));
+            shelter = 0.12 * (skyLight / 15.0);
+        }
+        if (shelter <= 0.02) {
+            return;
+        }
 
         Vec3 dv = windField.velocityDelta(bodyPos, ageSeconds, 1.0, shelter, BlastWindField.EntityClass.PLAYER);
         if (dv.lengthSquared() > 1e-8) {
@@ -413,23 +425,44 @@ final class ClientBlastInstance {
 
     private void triggerInitialAmbientFlash() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gameRenderer == null) {
+        if (mc.gameRenderer == null || mc.level == null) {
             return;
         }
         net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.mainCamera().position();
         double dist = spec.origin().distanceTo(new Vec3(cam.x, cam.y, cam.z));
+        float skyExposure = mc.level.getBrightness(
+                net.minecraft.world.level.LightLayer.SKY,
+                BlockPos.containing(cam.x, cam.y, cam.z)) / 15.0f;
+
         if (highAltEmp) {
+            if (skyExposure <= 0.01f) {
+                return;
+            }
             double empR = Math.max(200.0, BlastPhysics.empRadiusBlocks(spec));
             if (dist < empR * 1.25) {
-                float strength = (float) Math.max(0.22, Math.min(0.64, 0.68 * (1.0 - dist / (empR * 1.35))));
-                ClientTraumaState.addEmpSkyFlash(strength);
+                float strength = (float) Math.max(0.22, Math.min(0.64, 0.68 * (1.0 - dist / (empR * 1.35)))) * skyExposure;
+                if (strength > 0.02f) {
+                    ClientTraumaState.addEmpSkyFlash(strength);
+                }
             }
             return;
         }
         double flashIdx = BlastPhysics.opticalFlashIndex(spec, dist);
         if (flashIdx > 0.008) {
-            float ambient = (float) Math.min(0.60, Math.sqrt(flashIdx) * 0.24);
-            ClientTraumaState.addAmbientFlash(ambient, isNuclear);
+            float vis = skyExposure;
+            if (vis < 0.95f && dist < 420.0) {
+                var to = new net.minecraft.world.phys.Vec3(spec.origin().x(), spec.origin().y() + 1.5, spec.origin().z());
+                HitResult hit = mc.level.clip(new ClipContext(
+                        cam, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE,
+                        net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                if (hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(to) < 9.0) {
+                    vis = 1.0f;
+                }
+            }
+            float ambient = (float) Math.min(0.60, Math.sqrt(flashIdx) * 0.24) * vis;
+            if (ambient > 0.015f) {
+                ClientTraumaState.addAmbientFlash(ambient, isNuclear);
+            }
         }
     }
 

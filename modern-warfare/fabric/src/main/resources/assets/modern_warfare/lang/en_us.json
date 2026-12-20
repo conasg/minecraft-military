@@ -246,7 +246,7 @@
   "item.modern_warfare.mod_thermal_optics": "Thermal Optics Module (FLIR)",
   "item.modern_warfare.thermal_helmet": "ENVG-B Tactical Helmet",
   "key.modern_warfare.thermal_toggle": "ENVG / FLIR: Flip Goggles / Toggle",
-  "key.modern_warfare.envg_thermal_mode": "ENVG-B: Cycle Mode (Outline / W-Hot / B-Hot / I²)",
+  "key.modern_warfare.envg_thermal_mode": "ENVG-B: Cycle Mode (Outline / ENVG / NVG)",
   "key.modern_warfare.envg_gain_down": "ENVG-B: Thermal Gain Down",
   "key.modern_warfare.envg_gain_up": "ENVG-B: Thermal Gain Up",
   "tooltip.modern_warfare.thermal_helmet.state_down": "ENVG-B Goggles: DEPLOYED",
