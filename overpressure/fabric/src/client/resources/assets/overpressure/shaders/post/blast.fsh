@@ -885,6 +885,8 @@ void main() {
     bool writeThermalAlpha = ShockwaveAndCounts.w > 1.5;
     float dayLight = writeThermalAlpha ? (ShockwaveAndCounts.w - 2.0) : ShockwaveAndCounts.w;
     float blastThermalHeat = 0.0;
+    vec3 camVox = sampleVoxelOcc(vec3(0.0));
+    bool camUnderRoof = (camVox.z > 0.5) && (camVox.y < 0.5);
     vec3 sunDir = normalize(SunAndAmbient.xyz);
 
     // 1. 3D World-Space Shockwave Air-Refraction
@@ -937,7 +939,7 @@ void main() {
     // 2. Screen-space shockwave camera ripple
     float rippleStrength = ShockwaveAndCounts.x;
     float rippleProg = ShockwaveAndCounts.y;
-    if (rippleStrength > 0.005 && rippleProg < 1.0) {
+    if (!camUnderRoof && rippleStrength > 0.005 && rippleProg < 1.0) {
         float ringRadius = rippleProg * 1.15;
         float ringWidth = 0.09 + 0.05 * rippleProg;
         float ring = exp(-pow((radialDist - ringRadius) / ringWidth, 2.0));
@@ -1494,17 +1496,23 @@ void main() {
         if (fireballLive) {
             vec3 fbCenter = b0.xyz + fbCenterLocal;
             float tFb = dot(fbCenter, rd);
-            if (tFb > 0.2 && tFb < sceneDist + fbRad) {
-                float perpDist = length(rd * tFb - fbCenter);
-                // Nuclear plasma is blinding: much wider, stronger glare than a chemical fireball
-                float normD = perpDist / max(0.8, fbRad * (nuclear ? 2.8 : 1.9));
-                if (normD < 2.5) {
-                    vec3 glareCol = toneMapEmission(fireRadiance * 1.2);
-                    float halo = exp(-normD * normD * 2.0) * fbStrength * (maritime ? 0.20 : (nuclear ? 0.85 : 0.42));
-                    col += glareCol * halo * (0.4 + 0.6 * transmittance);
-                    if (writeThermalAlpha) {
-                        float thHalo = exp(-normD * normD * (nuclear ? 1.15 : 1.75)) * fbStrength * (nuclear ? 1.65 : 0.95);
-                        blastThermalHeat = max(blastThermalHeat, thHalo);
+            if (tFb > 0.2) {
+                float fbDepthGate = hasSceneHit ? smoothstep(tFb - 1.5, tFb + 4.5, sceneDist) : 1.0;
+                if (camUnderRoof && hasSceneHit && dot(accumEmit, accumEmit) < 0.0001) {
+                    fbDepthGate = 0.0;
+                }
+                if (fbDepthGate > 0.002) {
+                    float perpDist = length(rd * tFb - fbCenter);
+                    // Nuclear plasma is blinding: much wider, stronger glare than a chemical fireball
+                    float normD = perpDist / max(0.8, fbRad * (nuclear ? 2.8 : 1.9));
+                    if (normD < 2.5) {
+                        vec3 glareCol = toneMapEmission(fireRadiance * 1.2);
+                        float halo = exp(-normD * normD * 2.0) * fbStrength * (maritime ? 0.20 : (nuclear ? 0.85 : 0.42)) * fbDepthGate;
+                        col += glareCol * halo * (0.4 + 0.6 * transmittance);
+                        if (writeThermalAlpha) {
+                            float thHalo = exp(-normD * normD * (nuclear ? 1.15 : 1.75)) * fbStrength * (nuclear ? 1.65 : 0.95) * fbDepthGate;
+                            blastThermalHeat = max(blastThermalHeat, thHalo);
+                        }
                     }
                 }
             }

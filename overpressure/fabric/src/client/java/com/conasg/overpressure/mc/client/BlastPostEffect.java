@@ -536,7 +536,7 @@ public final class BlastPostEffect {
         }
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
-        int topCheckY = minY + VOX_Y; // MOTION_BLOCKING returns highestSolidY + 1
+        int topCheckY = minY + VOX_Y - 1;
 
         int lastCX = Integer.MIN_VALUE;
         int lastCZ = Integer.MIN_VALUE;
