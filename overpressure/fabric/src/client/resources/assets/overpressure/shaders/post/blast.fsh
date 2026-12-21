@@ -366,7 +366,7 @@ vec4 sampleMushroomVolume(
             surgeHeight = surgeTube * (0.45 + 0.65 * surgeFade) * crestBoost;
             float rExcess = max(0.0, rHoriz - surgeRingR);
             float vAbove = max(0.0, hAboveGround - surgeHeight * 0.22);
-            float vBelow = max(0.0, -hAboveGround - 1.6);
+            float vBelow = max(0.0, -hAboveGround - 4.2);
             surgeD = length(vec2(rExcess, max(vAbove, vBelow * 1.6) * 1.28)) - surgeHeight;
         }
     }
@@ -517,7 +517,9 @@ float dustColumnSdf(vec3 p, float r, float h, bool surfaceContact, float localGr
     if (surfaceContact) {
         float rHoriz = length(p.xz);
         float hAbove = p.y - localGroundY;
-        float skirtD = length(vec2(max(0.0, rHoriz - skirtR * 0.65), (hAbove - skirtTube * 0.5) * 1.5)) - skirtTube;
+        float vAbove = max(0.0, hAbove - skirtTube * 0.5);
+        float vBelow = max(0.0, -hAbove - 3.6);
+        float skirtD = length(vec2(max(0.0, rHoriz - skirtR * 0.65), max(vAbove, vBelow) * 1.5)) - skirtTube;
         d = smin(d, skirtD, skirtTube * 0.5);
     }
     return d;
@@ -594,7 +596,7 @@ float sampleToxicGasVolume(
 
     float rHoriz = length(p.xz);
     float radial = smoothstep(spread, spread * 0.30, rHoriz);
-    float vert = smoothstep(-2.2, 0.35, hAbove) * smoothstep(thickness, thickness * 0.15, hAbove);
+    float vert = smoothstep(-5.0, 0.35, hAbove) * smoothstep(thickness, thickness * 0.15, hAbove);
     if (radial * vert < 0.01) {
         return 0.0;
     }
@@ -894,6 +896,7 @@ void main() {
         vec4 b4 = Blasts[base + 4];
         int packed = int(b0.w + 0.5);
         int style = packed & 15;
+        bool surfaceContact = (packed & 32) != 0;
         float ambientVis = float((packed >> 7) & 15) / 15.0;
         if (ambientVis < 0.01) continue;
         float shockR = b3.z;
@@ -901,17 +904,26 @@ void main() {
 
         if (style != 4 && shockR > 2.0 && shockR < shockMaxR && b4.x > 0.45) {
             vec2 hit = intersectSphere(rd, b0.xyz, shockR);
-            float tShell = hit.x > 0.2 ? hit.x : hit.y;
-            if (tShell > 0.2 && tShell < sceneDist && hit.y > 0.0) {
+            float tShell = hit.x;
+            if (tShell > 1.5 && tShell < sceneDist) {
                 vec3 shellP = rd * tShell;
-                vec3 shellN = normalize(shellP - b0.xyz);
-                float grazing = 1.0 - abs(dot(shellN, -rd));
-                float rim = pow(clamp(grazing, 0.0, 1.0), 3.0);
-                float progress = shockR / max(shockMaxR, 1.0);
-                float fade = (1.0 - progress) * (1.0 - progress);
-                vec2 bend = (shellN.xy) * rim * fade * 0.012;
-                refractUv = clamp(refractUv + bend, 0.001, 0.999);
-                shockMistAccum += rim * fade * (style == 1 ? 0.26 : 0.14);
+                float groundClear = 1.0;
+                if (surfaceContact) {
+                    vec3 shellLocal = shellP - b0.xyz;
+                    float gY = sampleLocalTerrainY(shellLocal.xz, i, getTerrainSpan(i));
+                    groundClear = smoothstep(-0.2, 1.8, shellLocal.y - gY);
+                }
+                if (groundClear > 0.005) {
+                    vec3 shellN = normalize(shellP - b0.xyz);
+                    float grazing = 1.0 - abs(dot(shellN, -rd));
+                    float rim = pow(clamp(grazing, 0.0, 1.0), 3.0);
+                    float progress = shockR / max(shockMaxR, 1.0);
+                    float fade = (1.0 - progress) * (1.0 - progress);
+                    float w = ambientVis * groundClear;
+                    vec2 bend = (shellN.xy) * rim * fade * 0.012 * w;
+                    refractUv = clamp(refractUv + bend, 0.001, 0.999);
+                    shockMistAccum += rim * fade * (style == 1 ? 0.26 : 0.14) * w;
+                }
             }
         }
     }
@@ -1187,7 +1199,7 @@ void main() {
                 float downhillMax = clamp(-minDrop * 1.25, 0.0, 28.0) + 14.0;
                 float surgeR = (majorR * 0.85 + min(ageSec, 18.0) * (2.1 + 0.85 * sqrt(plumeScale))) * 1.38 + downhillMax + minorR * 1.6;
                 float topY = capY + minorR * 2.0;
-                float botY = min(-3.0, minDrop - 3.0);
+                float botY = min(-6.0, minDrop - 6.0);
                 float midY = 0.5 * (topY + botY);
                 boundCenter = b0.xyz + vec3(0.0, midY, 0.0);
                 boundR = max((topY - botY) * 0.62, max(capOuter + minorR, surgeR * 0.96));
@@ -1217,7 +1229,7 @@ void main() {
         } else {
             float r = max(1.6, majorR * 1.25) + (surfaceContact ? (min(ageSec, 6.0) * 1.3 + clamp(-minDrop * 0.9, 0.0, 12.0)) : 0.0);
             float h = max(2.2, capY * 1.15);
-            float botY = surfaceContact ? min(-2.0, minDrop - 2.0) : -r;
+            float botY = surfaceContact ? min(-6.0, minDrop - 6.0) : -r;
             boundCenter = b0.xyz + vec3(0.0, 0.5 * (h + botY), 0.0);
             boundR = max(r * 1.45, (h - botY) * 0.75);
             featureStep = max(0.25, max(1.6, majorR * 1.25) * 0.18);
@@ -1285,11 +1297,16 @@ void main() {
                 break;
             }
             vec3 p = rd * t - b0.xyz;
-            // Never let a surface blast's volumetric fireball or dust surge bleed below terrain into underground tunnels
-            if (surfaceContact && p.y < sampleLocalTerrainY(p.xz, i, terrainSpan) - 1.5) {
+            // Allow rolling dust/surge/gas to spill down into narrow open pits/holes while keeping
+            // incandescent fireballs strictly above terrain and deep tunnels clean.
+            float sampleGroundY = surfaceContact ? sampleLocalTerrainY(p.xz, i, terrainSpan) : -1e4;
+            if (surfaceContact && p.y < sampleGroundY - 6.0) {
                 t += dtIn;
                 continue;
             }
+            float pitAtten = surfaceContact
+                    ? mix(1.0, ambientVis * smoothstep(-6.0, -0.8, p.y - sampleGroundY), smoothstep(-0.2, -1.0, p.y - sampleGroundY))
+                    : 1.0;
 
             float dens = 0.0;
             float collar = 0.0;
@@ -1320,10 +1337,12 @@ void main() {
                 hint = min(hint, fbDist - fbRad * 1.78);
                 fb = sampleFireball(p, fbCenterLocal, fbRad, fbTurb, fbStrength, ageSec, phase, nuclear, false);
                 fb.x *= smoothstep(0.0, 0.12, fbStrength);
+                fb.x *= surfaceContact ? smoothstep(-1.4, 0.2, p.y - sampleGroundY) : 1.0;
                 // The fireball displaces the smoke it is made of; dark smoke coils around the outside as it burns.
                 float near = exp(-max(0.0, fbDist - fbRad) / max(0.8, fbRad * 0.85));
                 dens *= (1.0 - fb.x * 0.94) * (1.0 - 0.72 * fbStrength * near);
             }
+            dens *= pitAtten;
 
             float depthEdge = clamp((sceneDist - t) / max(0.8, dtIn * 1.4), 0.0, 1.0);
             float sigS = (dens + collar) * globalFade * densityScale * depthEdge;
