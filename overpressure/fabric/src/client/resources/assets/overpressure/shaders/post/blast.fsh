@@ -181,6 +181,86 @@ vec3 sampleVoxelOcc(vec3 relPos) {
     return vec3(rg.r, rg.g, 1.0);
 }
 
+// Compute a jitter-free air-side ray origin just off the reconstructed surface pixel.
+vec3 computeVoxelRayStart(vec3 hitRel, vec3 rd, vec3 surfN, bool hasValidNormal, float sceneDist) {
+    float pull = min(0.14, sceneDist * 0.35);
+    vec3 start = hitRel + (hasValidNormal ? (surfN * 0.14) : (-rd * pull));
+    vec3 v = sampleVoxelOcc(start);
+    if (v.z > 0.5 && v.x > 0.5) {
+        start = hitRel - rd * min(0.24, sceneDist * 0.45);
+        v = sampleVoxelOcc(start);
+        if (v.z > 0.5 && v.x > 0.5 && hasValidNormal) {
+            start = hitRel + surfN * 0.24;
+        }
+    }
+    return start;
+}
+
+// Exact deterministic 3D Amanatides & Woo voxel DDA through VoxelOccSampler (48x24x48).
+// Returns vec3(unblocked [0..1], exitDist, lastOpenSkyOverhead [0..1]).
+vec3 traceVoxelDda(vec3 startRel, vec3 dir, float maxDist, int maxSteps) {
+    if (VoxelOrigin.w < 0.5) {
+        return vec3(1.0, 0.0, 1.0);
+    }
+    vec3 p = startRel - VoxelOrigin.xyz;
+    ivec3 cell = ivec3(floor(p));
+    if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, ivec3(48, 24, 48)))) {
+        return vec3(1.0, 0.0, 1.0);
+    }
+
+    vec2 rg0 = texelFetch(VoxelOccSampler, ivec2((cell.y & 7) * 48 + cell.x, (cell.y >> 3) * 48 + cell.z), 0).rg;
+    if (rg0.r > 0.5) {
+        return vec3(0.0, 0.0, 0.0);
+    }
+    float lastSky = rg0.g;
+
+    ivec3 stepDir = ivec3(
+            dir.x >= 0.0 ? 1 : -1,
+            dir.y >= 0.0 ? 1 : -1,
+            dir.z >= 0.0 ? 1 : -1);
+    vec3 invDir = vec3(
+            abs(dir.x) > 1e-6 ? (1.0 / abs(dir.x)) : 1e6,
+            abs(dir.y) > 1e-6 ? (1.0 / abs(dir.y)) : 1e6,
+            abs(dir.z) > 1e-6 ? (1.0 / abs(dir.z)) : 1e6);
+    vec3 nextBound = vec3(
+            dir.x >= 0.0 ? (float(cell.x + 1) - p.x) : (p.x - float(cell.x)),
+            dir.y >= 0.0 ? (float(cell.y + 1) - p.y) : (p.y - float(cell.y)),
+            dir.z >= 0.0 ? (float(cell.z + 1) - p.z) : (p.z - float(cell.z)));
+    vec3 tMax = nextBound * invDir;
+    float tCur = 0.0;
+
+    for (int s = 0; s < 48; s++) {
+        if (s >= maxSteps) {
+            break;
+        }
+        if (tMax.x <= tMax.y && tMax.x <= tMax.z) {
+            tCur = tMax.x;
+            tMax.x += invDir.x;
+            cell.x += stepDir.x;
+        } else if (tMax.y <= tMax.z) {
+            tCur = tMax.y;
+            tMax.y += invDir.y;
+            cell.y += stepDir.y;
+        } else {
+            tCur = tMax.z;
+            tMax.z += invDir.z;
+            cell.z += stepDir.z;
+        }
+        if (tCur >= maxDist) {
+            return vec3(1.0, maxDist, lastSky);
+        }
+        if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, ivec3(48, 24, 48)))) {
+            return vec3(1.0, tCur, lastSky);
+        }
+        vec2 rg = texelFetch(VoxelOccSampler, ivec2((cell.y & 7) * 48 + cell.x, (cell.y >> 3) * 48 + cell.z), 0).rg;
+        if (rg.r > 0.5) {
+            return vec3(0.0, tCur, 0.0);
+        }
+        lastSky = rg.g;
+    }
+    return vec3(1.0, tCur, lastSky);
+}
+
 // --- Baked tileable 3D Pyroclastic Billow + Divergence-Free Curl Noise (CloudNoiseVolume) ---
 // 64^3 voxels packed as an 8x8 grid of 66x66 slice tiles (1-texel wrapped gutter) in a 528x528 atlas.
 // R = smooth rounded pyroclastic billows [0,1]; GBA = divergence-free 3D curl vector (128 = 0.0).
@@ -787,9 +867,9 @@ float analyticPlumeGroundShadow(
 //   2. World-locked 3D voxel raytrace through VoxelOccSampler (exact walls, roofs, closed hatches & corners).
 //   3. Distant 8-step jittered terrain-heightmap raymarch for hills/ridges beyond the local voxel box.
 float traceBlastLightVis(
-        vec3 hitRel, vec3 rd, vec3 surfN, bool hasValidNormal,
+        vec3 hitRel, vec3 voxRayStart, vec3 startVox, vec3 surfN, bool hasValidNormal,
         vec3 lightPos, vec3 blastOriginRel,
-        int blastIdx, float terrainSpan, bool surfaceContact, float jitter) {
+        int blastIdx, float terrainSpan, bool surfaceContact) {
     vec3 toLight = lightPos - hitRel;
     float dist = length(toLight);
     if (dist < 0.5) {
@@ -804,25 +884,16 @@ float traceBlastLightVis(
         return 0.0;
     }
 
-    // 2. True world-locked 3D voxel raytrace (replaces camera-dependent screen-space depth march)
-    vec3 rayStart = hitRel + (hasValidNormal ? surfN * 0.25 : vec3(0.0, 0.25, 0.0));
-    vec3 startVox = sampleVoxelOcc(rayStart);
-    if (surfaceContact && startVox.z > 0.5 && startVox.x > 0.5) {
-        rayStart -= rd * 0.15;
-    }
+    // 2. Exact deterministic 3D voxel DDA (zero temporal flicker along shaft lips & corners)
     float voxelExitDist = 0.0;
-    for (int s = 0; s < 28; s++) {
-        float stepD = (float(s) + 0.35 + 0.50 * jitter) * 0.85;
-        if (stepD >= dist - 1.0) {
-            break;
+    if (startVox.z > 0.5) {
+        float ddaMax = max(0.0, dist - 1.0);
+        vec3 dda = traceVoxelDda(voxRayStart, lDir, ddaMax, 42);
+        if (dda.x < 0.5) {
+            return 0.0;
         }
-        vec3 q = rayStart + lDir * stepD;
-        vec3 v = sampleVoxelOcc(q);
-        if (v.z < 0.5) {
-            voxelExitDist = stepD;
-            break;
-        }
-        if (v.x > 0.5) {
+        voxelExitDist = dda.y;
+        if (dda.y < ddaMax && lDir.y > 0.05 && (voxRayStart.y + lDir.y * dda.y) >= (VoxelOrigin.y + 23.5) && dda.z < 0.5) {
             return 0.0;
         }
     }
@@ -842,7 +913,7 @@ float traceBlastLightVis(
         if (vis > 0.01) {
             float maxRay = min(dist, terrainSpan * 1.45);
             for (int s = 0; s < 8; s++) {
-                float frac = (float(s) + 0.30 + 0.60 * jitter) / 8.0;
+                float frac = (float(s) + 0.5) / 8.0;
                 float tStep = max(voxelExitDist, frac * frac * maxRay);
                 if (tStep >= dist - 1.5) {
                     break;
@@ -983,7 +1054,7 @@ void main() {
         vec3 dpy = dFdy(hitRel);
         float maxEdge = max(length(dpx), length(dpy));
         // Ignore silhouette depth jumps so block edges never spark bright normal artifacts
-        if (maxEdge < max(1.8, sceneDist * 0.045)) {
+        if (maxEdge < max(0.35, sceneDist * 0.045)) {
             vec3 nCross = cross(dpx, dpy);
             float nLen = length(nCross);
             if (nLen > 1e-5) {
@@ -996,6 +1067,9 @@ void main() {
         }
     }
 
+    vec3 voxRayStart = hasSceneHit ? computeVoxelRayStart(hitRel, rd, surfN, hasValidNormal, sceneDist) : vec3(0.0);
+    vec3 startVox = hasSceneHit ? sampleVoxelOcc(voxRayStart) : vec3(0.0, 1.0, 0.0);
+
     // 4a-0. Zero-cost analytic sun-directional cloud shadow on sunlit terrain, structures & water
     // (works identically in both Vanilla and Iris shaderpacks without touching the shadow map pass!)
     if (hasSceneHit && blastCount > 0) {
@@ -1004,9 +1078,10 @@ void main() {
             float sunLitSurface = hasValidNormal
                     ? smoothstep(-0.10, 0.30, dot(surfN, sunDir))
                     : 0.78;
-            if (sunLitSurface > 0.01) {
-                vec3 shadowVox = sampleVoxelOcc(hitRel + (hasValidNormal ? surfN * 0.25 : vec3(0.0, 0.25, 0.0)));
-                if (shadowVox.z > 0.5 && shadowVox.y < 0.5) {
+            bool inVoxelBox = startVox.z > 0.5;
+            if (sunLitSurface > 0.01 && inVoxelBox) {
+                vec3 sunDda = traceVoxelDda(voxRayStart, sunDir, 40.0, 36);
+                if (sunDda.x < 0.5 || sunDda.z < 0.5) {
                     sunLitSurface = 0.0;
                 }
             }
@@ -1018,7 +1093,6 @@ void main() {
                     vec4 b0 = Blasts[base];
                     int packed = int(b0.w + 0.5);
                     int style = packed & 15;
-                    float ambientVis = float((packed >> 7) & 15) / 15.0;
                     if (style != 1 && style != 2) continue;
                     vec4 b1 = Blasts[base + 1];
                     vec4 b3 = Blasts[base + 3];
@@ -1030,10 +1104,11 @@ void main() {
                     float terrainSpan = getTerrainSpan(i);
                     float localGroundY = sampleLocalTerrainY(hitLocal.xz, i, terrainSpan);
                     bool pixelAtSurface = surfaceContact && (hitLocal.y >= localGroundY - 1.5);
-                    if (ambientVis < 0.01 && !pixelAtSurface) continue;
                     // Inside an open shaft/tunnel, sunlit patches on the shaft floor/wall still darken
                     // fully when the mushroom cloud blocks the sun, while dark unlit cave rock stays unaffected!
-                    float sunlitMask = pixelAtSurface ? 1.0 : smoothstep(0.06, 0.24, dot(col, LUMA));
+                    float sunlitMask = inVoxelBox
+                            ? smoothstep(0.02, 0.10, dot(col, LUMA))
+                            : (pixelAtSurface ? 1.0 : smoothstep(0.10, 0.28, dot(col, LUMA)));
                     float sh = analyticPlumeGroundShadow(
                             hitLocal, sunDir, style, surfaceContact, nuclear,
                             b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z) * sunlitMask;
@@ -1087,8 +1162,8 @@ void main() {
                 float atten = (1.0 / (1.0 + pow(normD, 1.85) * 2.4)) * exp(-normD * 0.48) * rawPower;
                 if (atten > 0.004) {
                     float directVis = traceBlastLightVis(
-                            hitRel, rd, surfN, hasValidNormal, lightPos, b0.xyz,
-                            i, getTerrainSpan(i), surfaceContact, jitter);
+                            hitRel, voxRayStart, startVox, surfN, hasValidNormal, lightPos, b0.xyz,
+                            i, getTerrainSpan(i), surfaceContact);
                     vec3 fireCol = mix(fireHot, fireCool, clamp(normD * 1.15, 0.0, 1.0));
                     col += fireCol * (atten * directVis * 1.45 * nightBoost) * (0.45 + 0.55 * col);
                 }
