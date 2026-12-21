@@ -51,6 +51,7 @@ public final class BlastPostEffect {
     private static final int MAX_GAS_VOLUMES = 2;
     // std140 layout:
     //   mat4 InvViewProj           =  64 bytes (4 vec4)
+    //   mat4 ViewProj              =  64 bytes (4 vec4)
     //   vec4 ScreenAndTime         =  16 bytes
     //   vec4 FlashAndBlur          =  16 bytes
     //   vec4 ShockwaveAndCounts    =  16 bytes
@@ -59,8 +60,8 @@ public final class BlastPostEffect {
     //   vec4 TerrainDrops          =  16 bytes
     //   vec4 Blasts[28]            = 448 bytes (4 blasts x 7 vec4)
     //   vec4 GasVolumes[6]         =  96 bytes (2 gas volumes x 3 vec4)
-    // Total                        = 704 bytes
-    private static final int UNIFORM_BYTES = 704;
+    // Total                        = 768 bytes
+    private static final int UNIFORM_BYTES = 768;
     private static final int VEC4_PER_BLAST = 7;
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
@@ -102,6 +103,7 @@ public final class BlastPostEffect {
     private static final Matrix4f TMP_VIEW_PROJ = new Matrix4f();
     private static final Matrix4f TMP_INV_VIEW_PROJ = new Matrix4f();
     private static final float[] MAT_FLOATS = new float[16];
+    private static final float[] VP_MAT_FLOATS = new float[16];
 
     private static BooleanSupplier thermalActiveSupplier = () -> false;
     private static boolean wroteThermalAlphaThisFrame = false;
@@ -217,6 +219,7 @@ public final class BlastPostEffect {
         }
 
         TMP_VIEW_PROJ.set(levelProj).mul(viewRot);
+        TMP_VIEW_PROJ.get(VP_MAT_FLOATS);
         TMP_INV_VIEW_PROJ.set(TMP_VIEW_PROJ).invert();
         TMP_INV_VIEW_PROJ.get(MAT_FLOATS);
 
@@ -255,6 +258,10 @@ public final class BlastPostEffect {
         // 1. InvViewProj (mat4)
         for (int i = 0; i < 16; i++) {
             STAGING.putFloat(MAT_FLOATS[i]);
+        }
+        // 1b. ViewProj (mat4) for screen-space raytraced blast shadows
+        for (int i = 0; i < 16; i++) {
+            STAGING.putFloat(VP_MAT_FLOATS[i]);
         }
         // 2. ScreenAndTime
         STAGING.putFloat((float) width);

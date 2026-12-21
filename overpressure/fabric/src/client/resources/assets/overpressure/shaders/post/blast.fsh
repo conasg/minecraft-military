@@ -7,9 +7,10 @@ uniform sampler2D TerrainSampler;
 uniform sampler2D GasVolumeSampler;
 uniform sampler2D NoiseSampler;
 
-// std140 layout matching BlastPostEffect.java (704 bytes total)
+// std140 layout matching BlastPostEffect.java (768 bytes total)
 layout(std140) uniform BlastParams {
     mat4 InvViewProj;          // Camera-relative inverse (levelProj * viewRot)
+    mat4 ViewProj;             // Camera-relative (levelProj * viewRot) for screen-space raytraced blast shadows
     vec4 ScreenAndTime;        // xy = size, z = timeSec, w = isZZeroToOne (1 = [0,1], 0 = [-1,1])
     vec4 FlashAndBlur;         // x = skyFlash, y = retinalWhiteout, z = concussionBlur, w = empFlashTint
     vec4 ShockwaveAndCounts;   // x = rippleStrength, y = rippleProgress, z = activeBlastCount, w = dayLight
@@ -760,6 +761,105 @@ float analyticPlumeGroundShadow(
     return clamp(shadow * globalFade * coolGate, 0.0, 0.92);
 }
 
+// Raytraces direct blast-light visibility [0..1] from surface pixel hitRel toward fireball lightPos:
+//   1. Strict Lambertian back-face rejection (light never wraps around 90-degree corners).
+//   2. 8-step jittered terrain-heightmap raymarch (hugs facing slopes, casts soft penumbra behind
+//      hills/ridges, and prevents surface light from leaking into underground tunnels).
+//   3. 10-step jittered screen-space 3D depth raymarch via ViewProj (blocks direct light behind
+//      visible walls, buildings, pillars, tunnel roofs, and shaft rims).
+float traceBlastLightVis(
+        vec3 hitRel, vec3 surfN, bool hasValidNormal,
+        vec3 lightPos, vec3 blastOriginRel,
+        int blastIdx, float terrainSpan, bool surfaceContact, float jitter) {
+    vec3 toLight = lightPos - hitRel;
+    float dist = length(toLight);
+    if (dist < 0.5) {
+        return 1.0;
+    }
+    vec3 lDir = toLight / dist;
+
+    // 1. Strict Lambertian facing — zero back-face leak around corners
+    float ndl = hasValidNormal ? dot(surfN, lDir) : 0.70;
+    float lambert = smoothstep(-0.02, 0.08, ndl) * max(0.0, ndl);
+    if (lambert <= 0.002) {
+        return 0.0;
+    }
+
+    float vis = 1.0;
+
+    // 2. Terrain-heightmap raymarch (off-screen hills, ridges & underground ceilings)
+    if (surfaceContact) {
+        vec3 hitLocal = hitRel - blastOriginRel;
+        float startGroundY = sampleLocalTerrainY(hitLocal.xz, blastIdx, terrainSpan);
+        float belowGround = startGroundY - hitLocal.y;
+        if (belowGround > 0.35) {
+            // Only very steep rays pointing straight up out of an open vertical shaft can escape
+            float horizTravel = belowGround / max(0.08, lDir.y);
+            if (lDir.y <= 0.08 || horizTravel > 2.2) {
+                vis *= smoothstep(1.6, 0.35, belowGround);
+            }
+        }
+        if (vis > 0.01) {
+            float maxRay = min(dist, terrainSpan * 1.45);
+            for (int s = 0; s < 8; s++) {
+                float frac = (float(s) + 0.30 + 0.60 * jitter) / 8.0;
+                float tStep = frac * frac * maxRay;
+                if (tStep >= dist - 1.5) {
+                    break;
+                }
+                vec3 q = hitLocal + lDir * tStep + vec3(0.0, 0.30, 0.0);
+                if (abs(q.x) < terrainSpan * 0.98 && abs(q.z) < terrainSpan * 0.98) {
+                    float gY = sampleLocalTerrainY(q.xz, blastIdx, terrainSpan);
+                    float penWidth = 0.65 + tStep * 0.045;
+                    float clear = smoothstep(-penWidth * 0.5, penWidth, q.y - gY);
+                    vis = min(vis, clear);
+                    if (vis < 0.01) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if (vis <= 0.01) {
+        return 0.0;
+    }
+
+    // 3. Screen-space 3D depth raymarch (visible walls, buildings, pillars, tunnel ceilings & corners)
+    vec3 rayStart = hitRel + (hasValidNormal ? surfN * 0.22 : vec3(0.0, 0.22, 0.0));
+    float ssMax = min(dist - 1.2, 32.0);
+    if (ssMax > 0.5) {
+        for (int s = 0; s < 10; s++) {
+            float u = (float(s) + 0.25 + 0.65 * jitter) / 10.0;
+            float stepD = 0.35 + u * u * (ssMax - 0.35);
+            vec3 qRel = rayStart + lDir * stepD;
+            vec4 clip = ViewProj * vec4(qRel, 1.0);
+            if (clip.w <= 0.1) {
+                continue;
+            }
+            vec2 qUv = clip.xy / clip.w * 0.5 + 0.5;
+            if (qUv.x <= 0.005 || qUv.x >= 0.995 || qUv.y <= 0.005 || qUv.y >= 0.995) {
+                break;
+            }
+            float occRaw = texture(DepthSampler, qUv).r;
+            if (occRaw <= 0.00001) {
+                continue;
+            }
+            vec3 occRel = reconstructRelWorldPos(qUv, occRaw);
+            float depthDelta = length(qRel) - length(occRel);
+            if (depthDelta > 0.22 && depthDelta < 10.0) {
+                float edgeFade = smoothstep(0.005, 0.06, min(min(qUv.x, 1.0 - qUv.x), min(qUv.y, 1.0 - qUv.y)));
+                float blockAmt = smoothstep(0.22, 0.78, depthDelta) * edgeFade;
+                vis *= (1.0 - blockAmt * 0.94);
+                if (vis < 0.02) {
+                    break;
+                }
+            }
+        }
+    }
+
+    return lambert * vis;
+}
+
 void main() {
     vec2 uv = texCoord;
     vec2 centered = uv - 0.5;
@@ -922,6 +1022,8 @@ void main() {
         }
     }
 
+    float jitter = ign(gl_FragCoord.xy + fract(ScreenAndTime.z) * 19.7);
+
     for (int i = 0; i < 4; i++) {
         if (i >= blastCount) break;
         int base = i * 7;
@@ -939,63 +1041,57 @@ void main() {
         float rawPower = max(fbStr, skyGlow * 0.85);
         if (style == 3 || rawPower < 0.01) continue;
 
-        float pixelVis = ambientVis;
-        if (hasSceneHit && surfaceContact && pixelVis < 0.99) {
-            vec3 hitLocal = hitRel - b0.xyz;
-            float localGroundY = sampleLocalTerrainY(hitLocal.xz, i, getTerrainSpan(i));
-            if (hitLocal.y >= localGroundY - 1.5) {
-                pixelVis = 1.0;
-            }
-        }
-        float lightPower = rawPower * pixelVis;
-        if (lightPower < 0.01) continue;
-
         // Light emanates from the (rising) fireball centre, coloured by its blackbody temperature
         vec3 lightPos = b0.xyz + vec3(0.0, style == 4 ? 0.0 : max(1.5, b5.x), 0.0);
         vec3 fireHot = b5.y > 1.0 ? blackbody(b5.y) : vec3(1.0, 0.62, 0.25);
         vec3 fireCool = b5.y > 1.0 ? blackbody(max(COOL_TEMP_K, b5.y * 0.55)) : vec3(1.0, 0.40, 0.10);
 
-        // 4a. World-space diffuse + bounce illumination across surrounding terrain, water & buildings
+        // 4a. Raytraced terrain-hugging direct blast illumination (hugs ground, stops at walls/hills/corners!)
         if (hasSceneHit) {
             vec3 toLight = lightPos - hitRel;
             float dist = length(toLight);
             if (style == 4) {
                 float range = max(260.0, Blasts[base + 3].w * 1.1);
-                float atten = exp(-dist / range) * skyGlow * pixelVis * 0.48 * nightBoost;
+                float skyFace = hasValidNormal ? smoothstep(-0.05, 0.35, surfN.y) : 0.70;
+                float atten = exp(-dist / range) * skyGlow * ambientVis * skyFace * 0.44 * nightBoost;
                 col += vec3(0.34, 0.58, 1.0) * atten * (0.42 + 0.58 * col);
             } else {
                 float range = max(34.0, b1.w * 15.0 + plumeScale * 26.0);
                 float normD = dist / range;
-                float atten = (1.0 / (1.0 + pow(normD, 1.75) * 2.2)) * exp(-normD * 0.55) * lightPower;
-                float facing = hasValidNormal
-                        ? (0.42 + 0.58 * max(0.0, dot(surfN, toLight / max(dist, 0.01))))
-                        : 0.78;
-                // Incandescent near ground zero cooling to fiery orange-amber across distant slopes
-                vec3 fireCol = mix(fireHot, fireCool, clamp(normD * 1.15, 0.0, 1.0));
-                col += fireCol * (atten * facing * 1.30 * nightBoost) * (0.46 + 0.54 * col);
+                float atten = (1.0 / (1.0 + pow(normD, 1.85) * 2.4)) * exp(-normD * 0.48) * rawPower;
+                if (atten > 0.004) {
+                    float directVis = traceBlastLightVis(
+                            hitRel, surfN, hasValidNormal, lightPos, b0.xyz,
+                            i, getTerrainSpan(i), surfaceContact, jitter);
+                    vec3 fireCol = mix(fireHot, fireCool, clamp(normD * 1.15, 0.0, 1.0));
+                    col += fireCol * (atten * directVis * 1.45 * nightBoost) * (0.45 + 0.55 * col);
+                }
             }
         }
 
-        // 4b. Volumetric atmospheric Mie-scattering glow in the air & sky around the detonation
-        if (style != 4) {
+        // 4b. Physically exact analytic Mie air-column scattering (smooth Lorentzian diffusion, zero hard sphere edges!)
+        if (style != 4 && ambientVis > 0.01) {
             float tLight = dot(lightPos, rd);
-            if (tLight > -8.0) {
-                float airRange = max(26.0, b1.w * 13.0 + plumeScale * 24.0);
-                float tSample = clamp(tLight, 0.0, sceneDist);
-                float perpDist = length(rd * tSample - lightPos);
-                // Tight depth occlusion so atmospheric air glare never bleeds through solid cave rock or bunker walls
-                float depthVis = hasSceneHit
-                        ? smoothstep(-4.0, 12.0, sceneDist - max(0.0, tLight))
-                        : 1.0;
-                float innerFlare = exp(-perpDist / max(3.5, airRange * 0.18));
-                float outerAir = exp(-perpDist / max(12.0, airRange * 0.95));
-                vec3 airCol = fireHot * innerFlare * 0.58 + fireCool * outerAir * 0.30;
-                col += airCol * (lightPower * depthVis * nightBoost);
-                if (writeThermalAlpha && style != 3) {
-                    bool isNuke = (int(b0.w + 0.5) & 64) != 0;
-                    float airHeat = (innerFlare * 0.85 + outerAir * 0.42) * lightPower * depthVis * (isNuke ? 1.55 : 0.90);
-                    blastThermalHeat = max(blastThermalHeat, airHeat);
-                }
+            float airRange = max(24.0, b1.w * 10.0 + plumeScale * 20.0);
+            float perpDist = length(rd * tLight - lightPos);
+            float rInner = max(4.5, airRange * 0.22);
+            float rOuter = max(18.0, airRange * 0.90);
+
+            // Closed-form integral of scattered light along the visible air column [0 .. sceneDist]
+            float maxT = hasSceneHit ? sceneDist : 900.0;
+            float effR = max(rInner, perpDist);
+            float colFrac = clamp((atan((maxT - tLight) / effR) - atan(-tLight / effR)) / 3.14159265, 0.0, 1.0);
+            float fwdGate = smoothstep(-airRange * 0.6, airRange * 0.25, tLight);
+
+            float innerFlare = 1.0 / (1.0 + pow(perpDist / rInner, 2.2));
+            float outerAir = 1.0 / (1.0 + pow(perpDist / rOuter, 1.8));
+            vec3 airCol = fireHot * innerFlare * 0.40 + fireCool * outerAir * 0.22;
+            float airWeight = rawPower * ambientVis * colFrac * fwdGate * nightBoost;
+            col += airCol * airWeight;
+            if (writeThermalAlpha && style != 3) {
+                bool isNuke = (packed & 64) != 0;
+                float airHeat = (innerFlare * 0.78 + outerAir * 0.38) * rawPower * ambientVis * colFrac * fwdGate * (isNuke ? 1.55 : 0.90);
+                blastThermalHeat = max(blastThermalHeat, airHeat);
             }
         }
     }
@@ -1005,8 +1101,6 @@ void main() {
     }
 
     // 5. TRUE 3D VOLUMETRIC RAYMARCHING: billowed clouds, incandescent fireballs, terrain-following flow
-    float jitter = ign(gl_FragCoord.xy + fract(ScreenAndTime.z) * 19.7);
-
     for (int i = 0; i < 4; i++) {
         if (i >= blastCount) break;
         int base = i * 7;
