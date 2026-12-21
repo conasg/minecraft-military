@@ -429,7 +429,7 @@ final class ClientBlastInstance {
         net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.mainCamera().position();
         double dist = spec.origin().distanceTo(new Vec3(cam.x, cam.y, cam.z));
         BlockPos camBlock = BlockPos.containing(cam.x, cam.y, cam.z);
-        float skyExposure = BlastWorldRenderer.measureSkyExposure(mc.level, cam, camBlock);
+        float skyExposure = BlastWorldRenderer.hasOpenSkyOverhead(mc.level, cam, camBlock) ? 1.0f : 0.0f;
 
         if (highAltEmp) {
             if (skyExposure <= 0.01f) {

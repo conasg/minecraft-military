@@ -6,17 +6,18 @@ uniform sampler2D DepthSampler;
 uniform sampler2D TerrainSampler;
 uniform sampler2D GasVolumeSampler;
 uniform sampler2D NoiseSampler;
+uniform sampler2D VoxelOccSampler;
 
-// std140 layout matching BlastPostEffect.java (768 bytes total)
+// std140 layout matching BlastPostEffect.java (720 bytes total)
 layout(std140) uniform BlastParams {
     mat4 InvViewProj;          // Camera-relative inverse (levelProj * viewRot)
-    mat4 ViewProj;             // Camera-relative (levelProj * viewRot) for screen-space raytraced blast shadows
     vec4 ScreenAndTime;        // xy = size, z = timeSec, w = isZZeroToOne (1 = [0,1], 0 = [-1,1])
     vec4 FlashAndBlur;         // x = skyFlash, y = retinalWhiteout, z = concussionBlur, w = empFlashTint
     vec4 ShockwaveAndCounts;   // x = rippleStrength, y = rippleProgress, z = activeBlastCount, w = dayLight
     vec4 SunAndAmbient;        // xyz = sunDir, w = radSpeckleIntensity [0..1]
     vec4 TerrainSpans;         // half-span in blocks for blasts 0..3
     vec4 TerrainDrops;         // min downhill drop in blocks (<= 0) for blasts 0..3
+    vec4 VoxelOrigin;          // xyz = gridMinWorld - camPos, w = active (1 or 0)
     vec4 Blasts[28];           // 4 blasts x 7 vec4 each (b5 = fbCenterY, fbTempK, soot, no2; b6 = roll, flatten, phase, fbTurb)
     vec4 GasVolumes[6];        // 2 indoor door-seeping 3D voxel gas/smoke volumes x 3 vec4 each
 };
@@ -160,6 +161,24 @@ float sampleGasVoxelTrilinear(vec3 uvw, int slot) {
     float d0 = (slot == 0) ? s0.r : s0.g;
     float d1 = (slot == 0) ? s1.r : s1.g;
     return mix(d0, d1, fy);
+}
+
+// World-locked 48x24x48 local 3D voxel occlusion & open-sky lookup (8x3 Y-slice tiles = 384x144).
+// Returns vec3(solidOccluder, openSkyOverhead, inBounds).
+vec3 sampleVoxelOcc(vec3 relPos) {
+    if (VoxelOrigin.w < 0.5) {
+        return vec3(0.0, 1.0, 0.0);
+    }
+    vec3 g = floor(relPos - VoxelOrigin.xyz);
+    if (any(lessThan(g, vec3(0.0))) || any(greaterThanEqual(g, vec3(48.0, 24.0, 48.0)))) {
+        return vec3(0.0, 1.0, 0.0);
+    }
+    int lx = int(g.x);
+    int ly = int(g.y);
+    int lz = int(g.z);
+    ivec2 texel = ivec2((ly & 7) * 48 + lx, (ly >> 3) * 48 + lz);
+    vec2 rg = texelFetch(VoxelOccSampler, texel, 0).rg;
+    return vec3(rg.r, rg.g, 1.0);
 }
 
 // --- Baked tileable 3D Pyroclastic Billow + Divergence-Free Curl Noise (CloudNoiseVolume) ---
@@ -765,12 +784,10 @@ float analyticPlumeGroundShadow(
 
 // Raytraces direct blast-light visibility [0..1] from surface pixel hitRel toward fireball lightPos:
 //   1. Strict Lambertian back-face rejection (light never wraps around 90-degree corners).
-//   2. 8-step jittered terrain-heightmap raymarch (hugs facing slopes, casts soft penumbra behind
-//      hills/ridges, and prevents surface light from leaking into underground tunnels).
-//   3. 10-step jittered screen-space 3D depth raymarch via ViewProj (blocks direct light behind
-//      visible walls, buildings, pillars, tunnel roofs, and shaft rims).
+//   2. World-locked 3D voxel raytrace through VoxelOccSampler (exact walls, roofs, closed hatches & corners).
+//   3. Distant 8-step jittered terrain-heightmap raymarch for hills/ridges beyond the local voxel box.
 float traceBlastLightVis(
-        vec3 hitRel, vec3 surfN, bool hasValidNormal,
+        vec3 hitRel, vec3 rd, vec3 surfN, bool hasValidNormal,
         vec3 lightPos, vec3 blastOriginRel,
         int blastIdx, float terrainSpan, bool surfaceContact, float jitter) {
     vec3 toLight = lightPos - hitRel;
@@ -787,15 +804,36 @@ float traceBlastLightVis(
         return 0.0;
     }
 
-    float vis = 1.0;
+    // 2. True world-locked 3D voxel raytrace (replaces camera-dependent screen-space depth march)
+    vec3 rayStart = hitRel + (hasValidNormal ? surfN * 0.25 : vec3(0.0, 0.25, 0.0));
+    vec3 startVox = sampleVoxelOcc(rayStart);
+    if (surfaceContact && startVox.z > 0.5 && startVox.x > 0.5) {
+        rayStart -= rd * 0.15;
+    }
+    float voxelExitDist = 0.0;
+    for (int s = 0; s < 28; s++) {
+        float stepD = (float(s) + 0.35 + 0.50 * jitter) * 0.85;
+        if (stepD >= dist - 1.0) {
+            break;
+        }
+        vec3 q = rayStart + lDir * stepD;
+        vec3 v = sampleVoxelOcc(q);
+        if (v.z < 0.5) {
+            voxelExitDist = stepD;
+            break;
+        }
+        if (v.x > 0.5) {
+            return 0.0;
+        }
+    }
 
-    // 2. Terrain-heightmap raymarch (off-screen hills, ridges & underground ceilings)
+    // 3. Distant terrain-heightmap raymarch (off-screen hills & ridges beyond the local voxel box)
+    float vis = 1.0;
     if (surfaceContact) {
         vec3 hitLocal = hitRel - blastOriginRel;
         float startGroundY = sampleLocalTerrainY(hitLocal.xz, blastIdx, terrainSpan);
         float belowGround = startGroundY - hitLocal.y;
-        if (belowGround > 0.35) {
-            // Only very steep rays pointing straight up out of an open vertical shaft can escape
+        if (voxelExitDist <= 0.0 && belowGround > 0.35 && startVox.z < 0.5) {
             float horizTravel = belowGround / max(0.08, lDir.y);
             if (lDir.y <= 0.08 || horizTravel > 2.2) {
                 vis *= smoothstep(1.6, 0.35, belowGround);
@@ -805,7 +843,7 @@ float traceBlastLightVis(
             float maxRay = min(dist, terrainSpan * 1.45);
             for (int s = 0; s < 8; s++) {
                 float frac = (float(s) + 0.30 + 0.60 * jitter) / 8.0;
-                float tStep = frac * frac * maxRay;
+                float tStep = max(voxelExitDist, frac * frac * maxRay);
                 if (tStep >= dist - 1.5) {
                     break;
                 }
@@ -818,42 +856,6 @@ float traceBlastLightVis(
                     if (vis < 0.01) {
                         break;
                     }
-                }
-            }
-        }
-    }
-    if (vis <= 0.01) {
-        return 0.0;
-    }
-
-    // 3. Screen-space 3D depth raymarch (visible walls, buildings, pillars, tunnel ceilings & corners)
-    vec3 rayStart = hitRel + (hasValidNormal ? surfN * 0.22 : vec3(0.0, 0.22, 0.0));
-    float ssMax = min(dist - 1.2, 32.0);
-    if (ssMax > 0.5) {
-        for (int s = 0; s < 10; s++) {
-            float u = (float(s) + 0.25 + 0.65 * jitter) / 10.0;
-            float stepD = 0.35 + u * u * (ssMax - 0.35);
-            vec3 qRel = rayStart + lDir * stepD;
-            vec4 clip = ViewProj * vec4(qRel, 1.0);
-            if (clip.w <= 0.1) {
-                continue;
-            }
-            vec2 qUv = clip.xy / clip.w * 0.5 + 0.5;
-            if (qUv.x <= 0.005 || qUv.x >= 0.995 || qUv.y <= 0.005 || qUv.y >= 0.995) {
-                break;
-            }
-            float occRaw = texture(DepthSampler, qUv).r;
-            if (occRaw <= 0.00001) {
-                continue;
-            }
-            vec3 occRel = reconstructRelWorldPos(qUv, occRaw);
-            float depthDelta = length(qRel) - length(occRel);
-            if (depthDelta > 0.22 && depthDelta < 10.0) {
-                float edgeFade = smoothstep(0.005, 0.06, min(min(qUv.x, 1.0 - qUv.x), min(qUv.y, 1.0 - qUv.y)));
-                float blockAmt = smoothstep(0.22, 0.78, depthDelta) * edgeFade;
-                vis *= (1.0 - blockAmt * 0.94);
-                if (vis < 0.02) {
-                    break;
                 }
             }
         }
@@ -912,6 +914,10 @@ void main() {
                     vec3 shellLocal = shellP - b0.xyz;
                     float gY = sampleLocalTerrainY(shellLocal.xz, i, getTerrainSpan(i));
                     groundClear = smoothstep(-0.2, 1.8, shellLocal.y - gY);
+                }
+                vec3 shellVox = sampleVoxelOcc(shellP);
+                if (shellVox.z > 0.5 && shellVox.y < 0.5) {
+                    groundClear = 0.0;
                 }
                 if (groundClear > 0.005) {
                     vec3 shellN = normalize(shellP - b0.xyz);
@@ -997,6 +1003,12 @@ void main() {
                     ? smoothstep(-0.10, 0.30, dot(surfN, sunDir))
                     : 0.78;
             if (sunLitSurface > 0.01) {
+                vec3 shadowVox = sampleVoxelOcc(hitRel + (hasValidNormal ? surfN * 0.25 : vec3(0.0, 0.25, 0.0)));
+                if (shadowVox.z > 0.5 && shadowVox.y < 0.5) {
+                    sunLitSurface = 0.0;
+                }
+            }
+            if (sunLitSurface > 0.01) {
                 float cloudShadowVis = 1.0;
                 for (int i = 0; i < 4; i++) {
                     if (i >= blastCount) break;
@@ -1073,7 +1085,7 @@ void main() {
                 float atten = (1.0 / (1.0 + pow(normD, 1.85) * 2.4)) * exp(-normD * 0.48) * rawPower;
                 if (atten > 0.004) {
                     float directVis = traceBlastLightVis(
-                            hitRel, surfN, hasValidNormal, lightPos, b0.xyz,
+                            hitRel, rd, surfN, hasValidNormal, lightPos, b0.xyz,
                             i, getTerrainSpan(i), surfaceContact, jitter);
                     vec3 fireCol = mix(fireHot, fireCool, clamp(normD * 1.15, 0.0, 1.0));
                     col += fireCol * (atten * directVis * 1.45 * nightBoost) * (0.45 + 0.55 * col);
@@ -1081,8 +1093,9 @@ void main() {
             }
         }
 
-        // 4b. Physically exact analytic Mie air-column scattering (smooth Lorentzian diffusion, zero hard sphere edges!)
-        if (style != 4 && ambientVis > 0.01) {
+        // 4b. Physically exact analytic Mie air-column scattering — STRICTLY OPEN SKY PIXELS ONLY
+        //     (never painted over solid terrain, tunnel walls, or underground rock!)
+        if (style != 4 && !hasSceneHit) {
             float tLight = dot(lightPos, rd);
             float airRange = max(24.0, b1.w * 10.0 + plumeScale * 20.0);
             float perpDist = length(rd * tLight - lightPos);
@@ -1296,17 +1309,26 @@ void main() {
             if (t >= tMax || transmittance < 0.02) {
                 break;
             }
-            vec3 p = rd * t - b0.xyz;
-            // Allow rolling dust/surge/gas to spill down into narrow open pits/holes while keeping
-            // incandescent fireballs strictly above terrain and deep tunnels clean.
+            vec3 pRel = rd * t;
+            vec3 p = pRel - b0.xyz;
+            // Use world-locked 3D voxel grid inside +/-24 blocks so rolling dust pours cleanly into
+            // open pits/holes (openSky = 1) while stopping dead at solid blocks and tunnel ceilings!
+            vec3 vox = sampleVoxelOcc(pRel);
             float sampleGroundY = surfaceContact ? sampleLocalTerrainY(p.xz, i, terrainSpan) : -1e4;
-            if (surfaceContact && p.y < sampleGroundY - 6.0) {
-                t += dtIn;
-                continue;
+            float pitAtten = 1.0;
+            if (vox.z > 0.5) {
+                if (vox.x > 0.5 || (surfaceContact && vox.y < 0.5)) {
+                    t += dtIn;
+                    continue;
+                }
+            } else if (surfaceContact) {
+                if (p.y < sampleGroundY - 2.0) {
+                    t += dtIn;
+                    continue;
+                }
+                pitAtten = mix(1.0, ambientVis * smoothstep(-2.0, -0.4, p.y - sampleGroundY),
+                        smoothstep(-0.2, -0.8, p.y - sampleGroundY));
             }
-            float pitAtten = surfaceContact
-                    ? mix(1.0, ambientVis * smoothstep(-6.0, -0.8, p.y - sampleGroundY), smoothstep(-0.2, -1.0, p.y - sampleGroundY))
-                    : 1.0;
 
             float dens = 0.0;
             float collar = 0.0;

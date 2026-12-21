@@ -20,9 +20,17 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -49,19 +57,26 @@ public final class BlastPostEffect {
 
     private static final int MAX_VOLUMETRIC_BLASTS = 4;
     private static final int MAX_GAS_VOLUMES = 2;
+    // World-locked 48x24x48 local 3D voxel occlusion & open-sky atlas (8x3 Y-slice tiles = 384x144)
+    private static final int VOX_X = 48;
+    private static final int VOX_Y = 24;
+    private static final int VOX_Z = 48;
+    private static final int VOX_ATLAS_W = VOX_X * 8; // 384
+    private static final int VOX_ATLAS_H = VOX_Z * 3; // 144
+
     // std140 layout:
     //   mat4 InvViewProj           =  64 bytes (4 vec4)
-    //   mat4 ViewProj              =  64 bytes (4 vec4)
     //   vec4 ScreenAndTime         =  16 bytes
     //   vec4 FlashAndBlur          =  16 bytes
     //   vec4 ShockwaveAndCounts    =  16 bytes
     //   vec4 SunAndRad             =  16 bytes (xyz = sunDir, w = radSpeckleIntensity)
     //   vec4 TerrainSpans          =  16 bytes
     //   vec4 TerrainDrops          =  16 bytes
+    //   vec4 VoxelOrigin           =  16 bytes (xyz = gridMinWorld - camPos, w = active)
     //   vec4 Blasts[28]            = 448 bytes (4 blasts x 7 vec4)
     //   vec4 GasVolumes[6]         =  96 bytes (2 gas volumes x 3 vec4)
-    // Total                        = 768 bytes
-    private static final int UNIFORM_BYTES = 768;
+    // Total                        = 720 bytes
+    private static final int UNIFORM_BYTES = 720;
     private static final int VEC4_PER_BLAST = 7;
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
@@ -70,6 +85,7 @@ public final class BlastPostEffect {
             .withUniform("TerrainSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("GasVolumeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("NoiseSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("VoxelOccSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("BlastParams", UniformType.UNIFORM_BUFFER)
             .build();
 
@@ -95,15 +111,20 @@ public final class BlastPostEffect {
     private static DynamicTexture gasVolumeTex;
     @Nullable
     private static DynamicTexture noiseVolumeTex;
+    @Nullable
+    private static DynamicTexture voxelOccTex;
 
     private static final int[] LAST_TERRAIN_IDS = {-1, -1, -1, -1};
     private static final long[] LAST_GAS_REVS = {-1L, -1L};
+    private static int lastVoxMinX = Integer.MIN_VALUE;
+    private static int lastVoxMinY = Integer.MIN_VALUE;
+    private static int lastVoxMinZ = Integer.MIN_VALUE;
+    private static long lastVoxSyncMs = 0L;
 
     private static final ByteBuffer STAGING = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     private static final Matrix4f TMP_VIEW_PROJ = new Matrix4f();
     private static final Matrix4f TMP_INV_VIEW_PROJ = new Matrix4f();
     private static final float[] MAT_FLOATS = new float[16];
-    private static final float[] VP_MAT_FLOATS = new float[16];
 
     private static BooleanSupplier thermalActiveSupplier = () -> false;
     private static boolean wroteThermalAlphaThisFrame = false;
@@ -203,30 +224,35 @@ public final class BlastPostEffect {
         }
         visible.sort(Comparator.comparingDouble((ClientBlastInstance b) -> -distSq(b, camPos)));
 
+        Minecraft mc = Minecraft.getInstance();
         DynamicTexture localTerrainTex = terrainHeightTex;
         DynamicTexture localGasTex = gasVolumeTex;
         DynamicTexture localNoiseTex = noiseVolumeTex;
-        if (localTerrainTex == null || localGasTex == null || localNoiseTex == null) {
+        DynamicTexture localVoxelTex = voxelOccTex;
+        if (localTerrainTex == null || localGasTex == null || localNoiseTex == null || localVoxelTex == null) {
             return;
         }
         syncTerrainHeightTexture(localTerrainTex, visible);
         syncGasVolumeTexture(localGasTex, gasVolumes);
+        boolean hasVoxelGrid = mc.level != null && !visible.isEmpty();
+        if (hasVoxelGrid) {
+            syncVoxelOcclusionTexture(localVoxelTex, mc.level, camPos);
+        }
         GpuTextureView terrainView = localTerrainTex.getTextureView();
         GpuTextureView gasView = localGasTex.getTextureView();
         GpuTextureView noiseView = localNoiseTex.getTextureView();
-        if (terrainView == null || gasView == null || noiseView == null) {
+        GpuTextureView voxelView = localVoxelTex.getTextureView();
+        if (terrainView == null || gasView == null || noiseView == null || voxelView == null) {
             return;
         }
 
         TMP_VIEW_PROJ.set(levelProj).mul(viewRot);
-        TMP_VIEW_PROJ.get(VP_MAT_FLOATS);
         TMP_INV_VIEW_PROJ.set(TMP_VIEW_PROJ).invert();
         TMP_INV_VIEW_PROJ.get(MAT_FLOATS);
 
         boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
         float timeSec = (float) ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000.0f;
 
-        Minecraft mc = Minecraft.getInstance();
         float dayLight = 1.0f;
         float sunX = 0.45f, sunY = 0.80f, sunZ = 0.38f;
         if (mc.level != null) {
@@ -259,10 +285,6 @@ public final class BlastPostEffect {
         for (int i = 0; i < 16; i++) {
             STAGING.putFloat(MAT_FLOATS[i]);
         }
-        // 1b. ViewProj (mat4) for screen-space raytraced blast shadows
-        for (int i = 0; i < 16; i++) {
-            STAGING.putFloat(VP_MAT_FLOATS[i]);
-        }
         // 2. ScreenAndTime
         STAGING.putFloat((float) width);
         STAGING.putFloat((float) height);
@@ -293,7 +315,12 @@ public final class BlastPostEffect {
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             STAGING.putFloat(i < visible.size() ? visible.get(i).minTerrainDrop : 0.0f);
         }
-        net.minecraft.core.BlockPos camBlock = net.minecraft.core.BlockPos.containing(camPos.x, camPos.y, camPos.z);
+        // 7b. VoxelOrigin (xyz = gridMinWorld - camPos, w = voxelActive)
+        STAGING.putFloat(hasVoxelGrid ? (float) (lastVoxMinX - camPos.x) : 0.0f);
+        STAGING.putFloat(hasVoxelGrid ? (float) (lastVoxMinY - camPos.y) : 0.0f);
+        STAGING.putFloat(hasVoxelGrid ? (float) (lastVoxMinZ - camPos.z) : 0.0f);
+        STAGING.putFloat(hasVoxelGrid ? 1.0f : 0.0f);
+        BlockPos camBlock = BlockPos.containing(camPos.x, camPos.y, camPos.z);
         float camSkyExp = mc.level != null
                 ? BlastWorldRenderer.measureSkyExposure(mc.level, camPos, camBlock)
                 : 1.0f;
@@ -429,6 +456,8 @@ public final class BlastPostEffect {
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("NoiseSampler", noiseView,
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("VoxelOccSampler", voxelView,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("BlastParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);
         }
@@ -462,6 +491,93 @@ public final class BlastPostEffect {
             tex.upload();
             noiseVolumeTex = tex;
         }
+        if (voxelOccTex == null) {
+            NativeImage img = new NativeImage(NativeImage.Format.RGBA, VOX_ATLAS_W, VOX_ATLAS_H, false);
+            for (int y = 0; y < VOX_ATLAS_H; y++) {
+                for (int x = 0; x < VOX_ATLAS_W; x++) {
+                    img.setPixel(x, y, 0xFF00FF00); // R=0 (air), G=255 (open sky)
+                }
+            }
+            DynamicTexture tex = new DynamicTexture(() -> "overpressure_voxel_occ", img);
+            tex.upload();
+            voxelOccTex = tex;
+            lastVoxMinX = Integer.MIN_VALUE;
+            lastVoxMinY = Integer.MIN_VALUE;
+            lastVoxMinZ = Integer.MIN_VALUE;
+            lastVoxSyncMs = 0L;
+        }
+    }
+
+    private static boolean isVoxelOccluder(BlockState st) {
+        if (st.isAir()) {
+            return false;
+        }
+        if (st.getBlock() instanceof TrapDoorBlock) {
+            return !st.getValue(TrapDoorBlock.OPEN);
+        }
+        if (st.getBlock() instanceof DoorBlock) {
+            return !st.getValue(DoorBlock.OPEN);
+        }
+        return st.isSolidRender();
+    }
+
+    private static void syncVoxelOcclusionTexture(DynamicTexture tex, ClientLevel level, Vec3 camPos) {
+        // Snap grid origin to 4-block world coordinates so the voxel volume stays rock-steady inside rooms/tunnels
+        int minX = (((int) Math.floor(camPos.x)) & ~3) - (VOX_X / 2);
+        int minY = (((int) Math.floor(camPos.y)) & ~3) - (VOX_Y / 2);
+        int minZ = (((int) Math.floor(camPos.z)) & ~3) - (VOX_Z / 2);
+        long now = System.currentTimeMillis();
+        if (minX == lastVoxMinX && minY == lastVoxMinY && minZ == lastVoxMinZ && (now - lastVoxSyncMs) < 350L) {
+            return;
+        }
+        NativeImage img = tex.getPixels();
+        if (img == null) {
+            return;
+        }
+        BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int topCheckY = minY + VOX_Y; // MOTION_BLOCKING returns highestSolidY + 1
+
+        int lastCX = Integer.MIN_VALUE;
+        int lastCZ = Integer.MIN_VALUE;
+        LevelChunk cachedChunk = null;
+
+        for (int lz = 0; lz < VOX_Z; lz++) {
+            int wz = minZ + lz;
+            int cz = wz >> 4;
+            for (int lx = 0; lx < VOX_X; lx++) {
+                int wx = minX + lx;
+                int cx = wx >> 4;
+                if (cx != lastCX || cz != lastCZ) {
+                    lastCX = cx;
+                    lastCZ = cz;
+                    cachedChunk = level.getChunkSource().getChunkNow(cx, cz);
+                }
+                int surfY = cachedChunk != null
+                        ? cachedChunk.getHeight(Heightmap.Types.MOTION_BLOCKING, wx & 15, wz & 15)
+                        : Integer.MIN_VALUE;
+                boolean skyOpen = (surfY <= topCheckY);
+
+                for (int ly = VOX_Y - 1; ly >= 0; ly--) {
+                    int wy = minY + ly;
+                    BlockState st = cachedChunk != null ? cachedChunk.getBlockState(mpos.set(wx, wy, wz)) : air;
+                    boolean solid = isVoxelOccluder(st);
+                    if (solid) {
+                        skyOpen = false;
+                    }
+                    int r = solid ? 255 : 0;
+                    int g = skyOpen ? 255 : 0;
+                    int px = (ly & 7) * VOX_X + lx;
+                    int py = (ly >> 3) * VOX_Z + lz;
+                    img.setPixel(px, py, (0xFF << 24) | (r << 16) | (g << 8));
+                }
+            }
+        }
+        tex.upload();
+        lastVoxMinX = minX;
+        lastVoxMinY = minY;
+        lastVoxMinZ = minZ;
+        lastVoxSyncMs = now;
     }
 
     private static void syncTerrainHeightTexture(DynamicTexture tex, List<ClientBlastInstance> visible) {
