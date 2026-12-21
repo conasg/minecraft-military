@@ -689,11 +689,9 @@ final class ActiveBlastJob {
                 double flashInt = prompt.flashIntensity();
                 if (!losVisible && flashInt > 0.0) {
                     BlockPos eyeBlock = BlockPos.containing(entity.getX(), entity.getEyeY(), entity.getZ());
-                    // Only open sky overhead bounces sky-scatter flash (closed trapdoors & solid roofs stay dark!)
-                    boolean openSky = hasOpenSkyOverhead(level, new net.minecraft.world.phys.Vec3(entity.getX(), entity.getEyeY(), entity.getZ()), eyeBlock);
-                    float skyExp = openSky
-                            ? (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, eyeBlock) / 15.0f)
-                            : 0.0f;
+                    // Walk uphill along sky light so an open tunnel/shaft bounces dim flash while closed hatches stay dark
+                    float skyExp = measureSkyExposure(
+                            level, new net.minecraft.world.phys.Vec3(entity.getX(), entity.getEyeY(), entity.getZ()), eyeBlock);
                     flashInt *= skyExp;
                 }
                 if (flashInt > 0.04 || prompt.flashBlindnessTicks() > 0) {
@@ -883,6 +881,46 @@ final class ActiveBlastJob {
                 net.minecraft.world.level.ClipContext.Fluid.NONE,
                 net.minecraft.world.phys.shapes.CollisionContext.empty()));
         return upHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+
+    private static float measureSkyExposure(
+            ServerLevel level, net.minecraft.world.phys.Vec3 pos, BlockPos startBlock) {
+        if (hasOpenSkyOverhead(level, pos, startBlock)) {
+            return 1.0f;
+        }
+        int startSky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, startBlock);
+        if (startSky <= 0) {
+            return 0.0f;
+        }
+        BlockPos cur = startBlock;
+        int curSky = startSky;
+        int[][] dirs = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
+        for (int step = 0; step < 14; step++) {
+            if (hasOpenSkyOverhead(level, net.minecraft.world.phys.Vec3.atCenterOf(cur), cur)) {
+                return startSky / 15.0f;
+            }
+            BlockPos best = null;
+            int bestSky = curSky;
+            for (int[] d : dirs) {
+                BlockPos nb = cur.offset(d[0], d[1], d[2]);
+                int s = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, nb);
+                if (s > bestSky) {
+                    bestSky = s;
+                    best = nb;
+                }
+            }
+            if (best == null) {
+                BlockPos above = cur.above();
+                if (hasOpenSkyOverhead(level, net.minecraft.world.phys.Vec3.atCenterOf(above), above)
+                        && level.getBlockState(cur).getCollisionShape(level, cur).isEmpty()) {
+                    return startSky / 15.0f;
+                }
+                return 0.0f;
+            }
+            cur = best;
+            curSky = bestSky;
+        }
+        return hasOpenSkyOverhead(level, net.minecraft.world.phys.Vec3.atCenterOf(cur), cur) ? (startSky / 15.0f) : 0.0f;
     }
 
     private double measureEntityLosFraction(Vec3 blastOrigin, LivingEntity entity) {

@@ -216,16 +216,68 @@ public final class BlastWorldRenderer {
      * through closed trapdoors).
      */
     static boolean hasOpenSkyOverhead(
-            net.minecraft.client.multiplayer.ClientLevel level, Vec3 camPos, BlockPos camBlock) {
-        if (!level.canSeeSky(camBlock)) {
+            net.minecraft.client.multiplayer.ClientLevel level, Vec3 pos, BlockPos block) {
+        if (!level.canSeeSky(block)) {
             return false;
         }
         var upHit = level.clip(new net.minecraft.world.level.ClipContext(
-                camPos, camPos.add(0.0, 24.0, 0.0),
+                pos, pos.add(0.0, 24.0, 0.0),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.NONE,
                 net.minecraft.world.phys.shapes.CollisionContext.empty()));
         return upHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+
+    /**
+     * Measures genuine sky exposure {@code [0..1]} at {@code pos}, properly distinguishing an open
+     * tunnel/shaft or doorway from a sealed underground room beneath a closed trapdoor:
+     * <ul>
+     *   <li>Outdoors ({@link #hasOpenSkyOverhead}): {@code 1.0}.</li>
+     *   <li>Sealed underground ({@code skyLight == 0}): {@code 0.0}.</li>
+     *   <li>Inside an open tunnel/shaft ({@code skyLight > 0}): walks uphill along {@code LightLayer.SKY}
+     *       to the shaft/opening and verifies {@link #hasOpenSkyOverhead} there. If a closed trapdoor
+     *       caps the shaft, returns {@code 0.0}; if genuinely open, returns {@code skyLight / 15.0}.</li>
+     * </ul>
+     */
+    static float measureSkyExposure(
+            net.minecraft.client.multiplayer.ClientLevel level, Vec3 pos, BlockPos startBlock) {
+        if (hasOpenSkyOverhead(level, pos, startBlock)) {
+            return 1.0f;
+        }
+        int startSky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, startBlock);
+        if (startSky <= 0) {
+            return 0.0f;
+        }
+        BlockPos cur = startBlock;
+        int curSky = startSky;
+        int[][] dirs = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
+        for (int step = 0; step < 14; step++) {
+            if (hasOpenSkyOverhead(level, Vec3.atCenterOf(cur), cur)) {
+                return startSky / 15.0f;
+            }
+            BlockPos best = null;
+            int bestSky = curSky;
+            for (int[] d : dirs) {
+                BlockPos nb = cur.offset(d[0], d[1], d[2]);
+                int s = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, nb);
+                if (s > bestSky) {
+                    bestSky = s;
+                    best = nb;
+                }
+            }
+            if (best == null) {
+                // Also test one block directly above the local peak (handles open shaft rims)
+                BlockPos above = cur.above();
+                if (hasOpenSkyOverhead(level, Vec3.atCenterOf(above), above)
+                        && level.getBlockState(cur).getCollisionShape(level, cur).isEmpty()) {
+                    return startSky / 15.0f;
+                }
+                return 0.0f;
+            }
+            cur = best;
+            curSky = bestSky;
+        }
+        return hasOpenSkyOverhead(level, Vec3.atCenterOf(cur), cur) ? (startSky / 15.0f) : 0.0f;
     }
 
     private static boolean hasVisualLosToBlast(

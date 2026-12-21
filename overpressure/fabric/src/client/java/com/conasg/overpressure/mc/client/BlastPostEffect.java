@@ -287,10 +287,10 @@ public final class BlastPostEffect {
             STAGING.putFloat(i < visible.size() ? visible.get(i).minTerrainDrop : 0.0f);
         }
         net.minecraft.core.BlockPos camBlock = net.minecraft.core.BlockPos.containing(camPos.x, camPos.y, camPos.z);
-        int camSkyLight = mc.level != null
-                ? mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, camBlock)
-                : 15;
-        boolean camSeesSky = mc.level == null || BlastWorldRenderer.hasOpenSkyOverhead(mc.level, camPos, camBlock);
+        float camSkyExp = mc.level != null
+                ? BlastWorldRenderer.measureSkyExposure(mc.level, camPos, camBlock)
+                : 1.0f;
+        int baseVis4 = Math.min(15, Math.max(0, Math.round(camSkyExp * 15.0f)));
 
         // 8. Blasts[28]
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
@@ -300,10 +300,9 @@ public final class BlastPostEffect {
                 float ry = (float) (b.volumetricOriginY() - camPos.y);
                 float rz = (float) (b.spec.origin().z() - camPos.z);
                 FireballCloudModel.State vs = b.visualState(partialTick);
-                // Strictly shield underground tunnels/bases (even beneath closed trapdoors where skyLight == 15):
-                // only show surface blast light/clouds if open sky is directly overhead (canSeeSky) or
-                // there is direct visual line-of-sight to the fireball or tall mushroom cap (e.g. glass window).
-                int vis4 = camSeesSky ? camSkyLight : 0;
+                // Genuine sky exposure (walks uphill to distinguish an open tunnel shaft from a closed
+                // trapdoor), plus direct visual LOS to the fireball or tall mushroom cap (e.g. windows).
+                int vis4 = baseVis4;
                 if (vis4 < 15 && mc.level != null && !b.highAltEmp) {
                     double bx = b.spec.origin().x();
                     double bz = b.spec.origin().z();

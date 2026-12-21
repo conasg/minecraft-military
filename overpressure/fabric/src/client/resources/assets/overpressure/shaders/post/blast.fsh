@@ -893,16 +893,24 @@ void main() {
                     int packed = int(b0.w + 0.5);
                     int style = packed & 15;
                     float ambientVis = float((packed >> 7) & 15) / 15.0;
-                    if ((style != 1 && style != 2) || ambientVis < 0.01) continue;
+                    if (style != 1 && style != 2) continue;
                     vec4 b1 = Blasts[base + 1];
                     vec4 b3 = Blasts[base + 3];
                     vec4 b4 = Blasts[base + 4];
                     vec4 b6 = Blasts[base + 6];
                     bool surfaceContact = (packed & 32) != 0;
                     bool nuclear = (packed & 64) != 0;
+                    vec3 hitLocal = hitRel - b0.xyz;
+                    float terrainSpan = getTerrainSpan(i);
+                    float localGroundY = sampleLocalTerrainY(hitLocal.xz, i, terrainSpan);
+                    bool pixelAtSurface = surfaceContact && (hitLocal.y >= localGroundY - 1.5);
+                    if (ambientVis < 0.01 && !pixelAtSurface) continue;
+                    // Inside an open shaft/tunnel, sunlit patches on the shaft floor/wall still darken
+                    // fully when the mushroom cloud blocks the sun, while dark unlit cave rock stays unaffected!
+                    float sunlitMask = pixelAtSurface ? 1.0 : smoothstep(0.06, 0.24, dot(col, LUMA));
                     float sh = analyticPlumeGroundShadow(
-                            hitRel - b0.xyz, sunDir, style, surfaceContact, nuclear,
-                            b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z) * ambientVis;
+                            hitLocal, sunDir, style, surfaceContact, nuclear,
+                            b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z) * sunlitMask;
                     cloudShadowVis *= (1.0 - sh);
                 }
                 float totalShadow = (1.0 - cloudShadowVis) * sunElevGate * sunLitSurface;
@@ -923,12 +931,24 @@ void main() {
         vec4 b5 = Blasts[base + 5];
         int packed = int(b0.w + 0.5);
         int style = packed & 15;
+        bool surfaceContact = (packed & 32) != 0;
         float ambientVis = float((packed >> 7) & 15) / 15.0;
         float plumeScale = b4.x;
         float fbStr = b4.z;
         float skyGlow = b4.w;
-        float lightPower = max(fbStr, skyGlow * 0.85) * ambientVis;
-        if (style == 3 || lightPower < 0.01) continue;
+        float rawPower = max(fbStr, skyGlow * 0.85);
+        if (style == 3 || rawPower < 0.01) continue;
+
+        float pixelVis = ambientVis;
+        if (hasSceneHit && surfaceContact && pixelVis < 0.99) {
+            vec3 hitLocal = hitRel - b0.xyz;
+            float localGroundY = sampleLocalTerrainY(hitLocal.xz, i, getTerrainSpan(i));
+            if (hitLocal.y >= localGroundY - 1.5) {
+                pixelVis = 1.0;
+            }
+        }
+        float lightPower = rawPower * pixelVis;
+        if (lightPower < 0.01) continue;
 
         // Light emanates from the (rising) fireball centre, coloured by its blackbody temperature
         vec3 lightPos = b0.xyz + vec3(0.0, style == 4 ? 0.0 : max(1.5, b5.x), 0.0);
@@ -941,7 +961,7 @@ void main() {
             float dist = length(toLight);
             if (style == 4) {
                 float range = max(260.0, Blasts[base + 3].w * 1.1);
-                float atten = exp(-dist / range) * skyGlow * ambientVis * 0.48 * nightBoost;
+                float atten = exp(-dist / range) * skyGlow * pixelVis * 0.48 * nightBoost;
                 col += vec3(0.34, 0.58, 1.0) * atten * (0.42 + 0.58 * col);
             } else {
                 float range = max(34.0, b1.w * 15.0 + plumeScale * 26.0);
@@ -1171,6 +1191,11 @@ void main() {
                 break;
             }
             vec3 p = rd * t - b0.xyz;
+            // Never let a surface blast's volumetric fireball or dust surge bleed below terrain into underground tunnels
+            if (surfaceContact && p.y < sampleLocalTerrainY(p.xz, i, terrainSpan) - 1.5) {
+                t += dtIn;
+                continue;
+            }
 
             float dens = 0.0;
             float collar = 0.0;
