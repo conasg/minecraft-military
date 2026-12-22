@@ -91,6 +91,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        com.conasg.modernengineering.mc.client.model.ObjModelLoadingPlugin.register(
+                com.conasg.modernwarfare.mc.ModernWarfare.MOD_ID);
         ModernWarfareRenderTypes.register();
         UavPostEffect.register();
         com.conasg.modernwarfare.mc.client.thermal.ThermalEntityMaskRenderer.register();
@@ -204,10 +206,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
     }
 
     private static void registerEntityRenderers() {
-        EntityRenderers.register(ModernWarfareRegistries.CRUISE_MISSILE, CruiseMissileRenderer::cruise);
-        EntityRenderers.register(ModernWarfareRegistries.BALLISTIC_MISSILE,
-                ctx -> CruiseMissileRenderer.forVariant(
-                        ctx, ModernWarfareModelLayers.BALLISTIC_MISSILE, CruiseMissileRenderer.BALLISTIC_TEXTURE));
+        EntityRenderers.register(ModernWarfareRegistries.CRUISE_MISSILE, CruiseMissileRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.BALLISTIC_MISSILE, CruiseMissileRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.OWA_DRONE, OwaDroneRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.DRONE, DroneRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);

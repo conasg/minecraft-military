@@ -1,19 +1,17 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.CiwsBlockEntity;
-import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -25,17 +23,20 @@ import java.util.Map;
 public final class CiwsRenderer
         implements BlockEntityRenderer<CiwsBlockEntity, CiwsRenderer.CiwsRenderState> {
 
-    public static final Identifier TEXTURE = ModernWarfare.id("textures/block/ciws.png");
-
+    /** The real mount's limits: 25 degrees down to 85 up. */
+    private static final float MIN_PITCH = -0.44f;
+    private static final float MAX_PITCH = 1.48f;
     private static final float FIRE_SLEW_RAD_PER_SEC = 3.6f; // ~206°/s visible sweeping arc
     private static final float IDLE_SLEW_RAD_PER_SEC = 4.2f; // ~240°/s fast mechanical traverse matching server slew
 
     private static final Map<BlockPos, SlewState> SLEW_STATES = new HashMap<>();
 
-    private final CiwsModel model;
+    private final TurretMeshes meshes;
+    private final ObjEntityMesh barrels;
 
     public CiwsRenderer(BlockEntityRendererProvider.Context context) {
-        this.model = new CiwsModel(context.bakeLayer(ModernWarfareModelLayers.CIWS));
+        this.meshes = new TurretMeshes("ciws", CiwsBlockEntity.MUZZLE_OFFSET.y);
+        this.barrels = TurretMeshes.load("ciws_barrels");
     }
 
     static void clearSlewCache() {
@@ -148,10 +149,10 @@ public final class CiwsRenderer
     public void submit(CiwsRenderState state, PoseStack poseStack,
                        SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
-        poseStack.translate(0.5, 0.0, 0.5);
-        poseStack.scale(1f, -1f, 1f);
-        collector.submitModel(model, state, poseStack, RenderTypes.entityCutout(TEXTURE),
-                state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+        meshes.submit(poseStack, collector, state.yawRad, Mth.clamp(state.pitchRad, MIN_PITCH, MAX_PITCH),
+                state.lightCoords);
+        poseStack.rotate(Axis.ZP.rotation(state.barrelRollRad));
+        barrels.submit(poseStack, collector, meshes.renderType(), state.lightCoords);
         poseStack.popPose();
     }
 

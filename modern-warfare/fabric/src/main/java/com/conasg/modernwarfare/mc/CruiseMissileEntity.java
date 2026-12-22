@@ -59,6 +59,9 @@ public class CruiseMissileEntity extends Entity {
     /** Synced so the client knows which flight-loop sound to attach (cruise roar vs interceptor scream). */
     private static final EntityDataAccessor<Boolean> DATA_INTERCEPTOR =
             SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Synced so the client draws the big two-stage ABM rather than the SAM. */
+    private static final EntityDataAccessor<Boolean> DATA_ANTI_BALLISTIC =
+            SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
     /** Synced when control/propulsion is shot out and the missile is arcing down to crash. */
     private static final EntityDataAccessor<Boolean> DATA_CRIPPLED =
             SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
@@ -189,7 +192,7 @@ public class CruiseMissileEntity extends Entity {
     private void beginInterceptorFlight(Flight flight, InterceptionTarget target, Vec3 boostVelocity,
                                         MissileConfig config, Warhead warhead) {
         this.interceptionTarget = target;
-        this.entityData.set(DATA_INTERCEPTOR, true);
+        showAsInterceptor(target.entity() == null);
         beginConfiguredFlight(flight, config, warhead);
         // Seed the entity transform so the first rendered frame already points along the boost.
         setDeltaMovement(boostVelocity.scale(FlightTickRunner.TICK_SECONDS));
@@ -540,6 +543,16 @@ public class CruiseMissileEntity extends Entity {
         return level().isClientSide() ? entityData.get(DATA_INTERCEPTOR) : interceptionTarget != null;
     }
 
+    /** True for the ABM battery's interceptor, false for the SAM battery's. */
+    public boolean isAntiBallistic() {
+        return entityData.get(DATA_ANTI_BALLISTIC);
+    }
+
+    void showAsInterceptor(boolean antiBallistic) {
+        entityData.set(DATA_INTERCEPTOR, true);
+        entityData.set(DATA_ANTI_BALLISTIC, antiBallistic);
+    }
+
     /** The entity id of the threat this interceptor is engaging, or -1 if none. */
     public int interceptTargetId() {
         Entity target = interceptionTarget != null ? interceptionTarget.entity() : null;
@@ -815,6 +828,7 @@ public class CruiseMissileEntity extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_INTERCEPTOR, false);
+        builder.define(DATA_ANTI_BALLISTIC, false);
         builder.define(DATA_CRIPPLED, false);
     }
 

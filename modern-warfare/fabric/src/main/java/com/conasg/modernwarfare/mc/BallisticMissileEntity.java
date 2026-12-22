@@ -57,6 +57,12 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
         super(type, level);
     }
 
+    /** Makes a stationary display model look like an artillery rocket. */
+    void showAsArtilleryRocket() {
+        this.round = ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM;
+        syncBallisticFlags();
+    }
+
     /** Begin a fresh boost from the tube (server-side, entity positioned at the muzzle). */
     public void launchBallistic(int missionId, BallisticSolver.Solution solution, Vec3 target,
                                 BallisticConfig config, Item round, Warhead warhead, TerrainSampler terrain) {

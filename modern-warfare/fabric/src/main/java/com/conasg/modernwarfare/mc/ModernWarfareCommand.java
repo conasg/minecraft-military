@@ -38,7 +38,7 @@ import java.util.Optional;
 
 /**
  * {@code /modern_warfare fire [cruise|owa|ballistic|mirv] [<from>] <target> [warhead] [chaff|count]},
- * {@code /modern_warfare inspect <owa|cruise|ballistic> [pitch]},
+ * {@code /modern_warfare inspect <owa|cruise|ballistic|sam|abm|artillery> [pitch]},
  * {@code /modern_warfare radar}, and {@code /modern_warfare reload}.
  */
 public final class ModernWarfareCommand {
@@ -62,19 +62,7 @@ public final class ModernWarfareCommand {
                                                 .then(withWarheadAndChaff(
                                                         Commands.argument("to", Vec3Argument.vec3()),
                                                         "cruise", true))))
-                                .then(Commands.literal("inspect")
-                                        .then(Commands.literal("owa")
-                                                .executes(ctx -> inspect(ctx, "owa", 0.0f))
-                                                .then(Commands.argument("pitch", FloatArgumentType.floatArg(-85.0f, 85.0f))
-                                                        .executes(ctx -> inspect(ctx, "owa", FloatArgumentType.getFloat(ctx, "pitch")))))
-                                        .then(Commands.literal("cruise")
-                                                .executes(ctx -> inspect(ctx, "cruise", 0.0f))
-                                                .then(Commands.argument("pitch", FloatArgumentType.floatArg(-85.0f, 85.0f))
-                                                        .executes(ctx -> inspect(ctx, "cruise", FloatArgumentType.getFloat(ctx, "pitch")))))
-                                        .then(Commands.literal("ballistic")
-                                                .executes(ctx -> inspect(ctx, "ballistic", 0.0f))
-                                                .then(Commands.argument("pitch", FloatArgumentType.floatArg(-85.0f, 85.0f))
-                                                        .executes(ctx -> inspect(ctx, "ballistic", FloatArgumentType.getFloat(ctx, "pitch"))))))
+                                .then(inspectBranch())
                                 .then(Commands.literal("radar").executes(ModernWarfareCommand::reportRadar))
                                 .then(Commands.literal("reload").executes(ModernWarfareCommand::reloadConfig))));
     }
@@ -149,6 +137,17 @@ public final class ModernWarfareCommand {
         return fire(ctx, airframe, from, target, warheadId, testMidpointChaff);
     }
 
+    private static LiteralArgumentBuilder<CommandSourceStack> inspectBranch() {
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("inspect");
+        for (String kind : new String[] {"owa", "cruise", "ballistic", "sam", "abm", "artillery"}) {
+            node.then(Commands.literal(kind)
+                    .executes(ctx -> inspect(ctx, kind, 0.0f))
+                    .then(Commands.argument("pitch", FloatArgumentType.floatArg(-85.0f, 85.0f))
+                            .executes(ctx -> inspect(ctx, kind, FloatArgumentType.getFloat(ctx, "pitch")))));
+        }
+        return node;
+    }
+
     private static int inspect(CommandContext<CommandSourceStack> ctx, String kind, float pitchDeg) {
         CommandSourceStack src = ctx.getSource();
         ServerLevel level = src.getLevel();
@@ -157,9 +156,14 @@ public final class ModernWarfareCommand {
 
         CruiseMissileEntity entity = switch (kind) {
             case "owa" -> new OwaDroneEntity(ModernWarfareRegistries.OWA_DRONE, level);
-            case "ballistic" -> new BallisticMissileEntity(ModernWarfareRegistries.BALLISTIC_MISSILE, level);
+            case "ballistic", "artillery" -> new BallisticMissileEntity(ModernWarfareRegistries.BALLISTIC_MISSILE, level);
             default -> new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, level);
         };
+        if (kind.equals("sam") || kind.equals("abm")) {
+            entity.showAsInterceptor(kind.equals("abm"));
+        } else if (kind.equals("artillery") && entity instanceof BallisticMissileEntity rocket) {
+            rocket.showAsArtilleryRocket();
+        }
         entity.setPos(pos.x, pos.y, pos.z);
         // Point side-on / angled cleanly relative to the viewer; CruiseMissileEntity uses atan2(vx, vz) yaw
         float yaw = (float) Math.toDegrees(Math.atan2(forward.x, forward.z));

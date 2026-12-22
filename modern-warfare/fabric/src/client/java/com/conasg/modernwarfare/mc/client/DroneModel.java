@@ -43,26 +43,26 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
 
         CubeListBuilder bodyBuilder = CubeListBuilder.create();
         // Double-deck carbon-fiber central frame & electronics stack
-        MissileModel.addBedrockBox(bodyBuilder, -2.4f, 1.2f, -3.2f, 4.8f, 0.8f, 6.4f, 0, 0);
-        MissileModel.addBedrockBox(bodyBuilder, -2.2f, 2.7f, -2.8f, 4.4f, 0.7f, 5.6f, 0, 0);
+        addBedrockBox(bodyBuilder, -2.4f, 1.2f, -3.2f, 4.8f, 0.8f, 6.4f, 0, 0);
+        addBedrockBox(bodyBuilder, -2.2f, 2.7f, -2.8f, 4.4f, 0.7f, 5.6f, 0, 0);
         // 4 aluminum standoffs between decks
-        MissileModel.addBedrockBox(bodyBuilder, -2.0f, 2.0f, -2.5f, 0.6f, 0.7f, 0.6f, 0, 96);
-        MissileModel.addBedrockBox(bodyBuilder, 1.4f, 2.0f, -2.5f, 0.6f, 0.7f, 0.6f, 0, 96);
-        MissileModel.addBedrockBox(bodyBuilder, -2.0f, 2.0f, 1.9f, 0.6f, 0.7f, 0.6f, 0, 96);
-        MissileModel.addBedrockBox(bodyBuilder, 1.4f, 2.0f, 1.9f, 0.6f, 0.7f, 0.6f, 0, 96);
+        addBedrockBox(bodyBuilder, -2.0f, 2.0f, -2.5f, 0.6f, 0.7f, 0.6f, 0, 96);
+        addBedrockBox(bodyBuilder, 1.4f, 2.0f, -2.5f, 0.6f, 0.7f, 0.6f, 0, 96);
+        addBedrockBox(bodyBuilder, -2.0f, 2.0f, 1.9f, 0.6f, 0.7f, 0.6f, 0, 96);
+        addBedrockBox(bodyBuilder, 1.4f, 2.0f, 1.9f, 0.6f, 0.7f, 0.6f, 0, 96);
         // Flight controller / ESC core
-        MissileModel.addBedrockBox(bodyBuilder, -1.6f, 2.0f, -1.8f, 3.2f, 0.7f, 3.6f, 0, 32);
+        addBedrockBox(bodyBuilder, -1.6f, 2.0f, -1.8f, 3.2f, 0.7f, 3.6f, 0, 32);
         // Top-mounted LiPo battery pack (black wrap + yellow label)
-        MissileModel.addBedrockBox(bodyBuilder, -1.8f, 3.4f, -2.2f, 3.6f, 1.5f, 4.6f, 64, 0);
+        addBedrockBox(bodyBuilder, -1.8f, 3.4f, -2.2f, 3.6f, 1.5f, 4.6f, 64, 0);
         // Front armored FPV camera cage + bright cyan optical lens (front = -Z)
-        MissileModel.addBedrockBox(bodyBuilder, -1.3f, 1.9f, -4.0f, 2.6f, 1.6f, 1.2f, 0, 0);
-        MissileModel.addBedrockBox(bodyBuilder, -0.75f, 2.2f, -4.35f, 1.5f, 1.0f, 0.5f, 96, 32);
+        addBedrockBox(bodyBuilder, -1.3f, 1.9f, -4.0f, 2.6f, 1.6f, 1.2f, 0, 0);
+        addBedrockBox(bodyBuilder, -0.75f, 2.2f, -4.35f, 1.5f, 1.0f, 0.5f, 96, 32);
         // Rear VTX cloverleaf antenna mast & tip
-        MissileModel.addBedrockBox(bodyBuilder, -0.3f, 3.2f, 2.6f, 0.6f, 3.0f, 0.6f, 0, 96);
-        MissileModel.addBedrockBox(bodyBuilder, -0.75f, 5.9f, 2.15f, 1.5f, 1.1f, 1.5f, 32, 96);
+        addBedrockBox(bodyBuilder, -0.3f, 3.2f, 2.6f, 0.6f, 3.0f, 0.6f, 0, 96);
+        addBedrockBox(bodyBuilder, -0.75f, 5.9f, 2.15f, 1.5f, 1.1f, 1.5f, 32, 96);
         // Rear navigation LEDs (green left, red right)
-        MissileModel.addBedrockBox(bodyBuilder, -2.0f, 1.8f, 3.1f, 0.8f, 0.6f, 0.4f, 64, 96);
-        MissileModel.addBedrockBox(bodyBuilder, 1.2f, 1.8f, 3.1f, 0.8f, 0.6f, 0.4f, 96, 96);
+        addBedrockBox(bodyBuilder, -2.0f, 1.8f, 3.1f, 0.8f, 0.6f, 0.4f, 64, 96);
+        addBedrockBox(bodyBuilder, 1.2f, 1.8f, 3.1f, 0.8f, 0.6f, 0.4f, 96, 96);
         // 4 brushless motor bells + landing skid pads at the 4 corners (±5.6, ±5.6)
         addMotorBell(bodyBuilder, -5.6f, -5.6f);
         addMotorBell(bodyBuilder, 5.6f, -5.6f);
@@ -88,24 +88,24 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
         // --- Role-specific underbelly payloads (toggled in setupAnim) ---
         // 1. Surveillance: stabilized EO/IR spherical optical gimbal pod beneath belly
         CubeListBuilder surv = CubeListBuilder.create();
-        MissileModel.addBedrockBox(surv, -1.4f, -0.6f, -2.0f, 2.8f, 1.8f, 2.8f, 0, 0);
-        MissileModel.addBedrockBox(surv, -0.9f, -0.3f, -2.35f, 1.8f, 1.2f, 0.5f, 96, 32);
+        addBedrockBox(surv, -1.4f, -0.6f, -2.0f, 2.8f, 1.8f, 2.8f, 0, 0);
+        addBedrockBox(surv, -0.9f, -0.3f, -2.35f, 1.8f, 1.2f, 0.5f, 96, 32);
         body.addOrReplaceChild("payload_surveillance", surv, PartPose.ZERO);
 
         // 2. Strike (kamikaze): forward-slung olive/red HE warhead + twin copper contact-fuze prongs
         CubeListBuilder strike = CubeListBuilder.create();
-        MissileModel.addBedrockBox(strike, -1.35f, -1.1f, -4.6f, 2.7f, 2.2f, 6.2f, 0, 64);
-        MissileModel.addBedrockBox(strike, -0.95f, -0.7f, -6.2f, 1.9f, 1.4f, 1.6f, 0, 64);
+        addBedrockBox(strike, -1.35f, -1.1f, -4.6f, 2.7f, 2.2f, 6.2f, 0, 64);
+        addBedrockBox(strike, -0.95f, -0.7f, -6.2f, 1.9f, 1.4f, 1.6f, 0, 64);
         // Twin protruding copper impact-fuze wire prongs
-        MissileModel.addBedrockBox(strike, -0.7f, -0.15f, -7.6f, 0.3f, 0.3f, 1.6f, 32, 96);
-        MissileModel.addBedrockBox(strike, 0.4f, -0.15f, -7.6f, 0.3f, 0.3f, 1.6f, 32, 96);
+        addBedrockBox(strike, -0.7f, -0.15f, -7.6f, 0.3f, 0.3f, 1.6f, 32, 96);
+        addBedrockBox(strike, 0.4f, -0.15f, -7.6f, 0.3f, 0.3f, 1.6f, 32, 96);
         body.addOrReplaceChild("payload_strike", strike, PartPose.ZERO);
 
         // 3. Bomber: underbelly release cradle + suspended orange-banded bomblet
         CubeListBuilder bomber = CubeListBuilder.create();
-        MissileModel.addBedrockBox(bomber, -1.2f, 0.4f, -1.2f, 2.4f, 0.8f, 2.4f, 0, 0);
-        MissileModel.addBedrockBox(bomber, -1.1f, -2.2f, -1.1f, 2.2f, 2.6f, 2.2f, 64, 64);
-        MissileModel.addBedrockBox(bomber, -0.65f, -2.8f, -0.65f, 1.3f, 0.7f, 1.3f, 0, 96);
+        addBedrockBox(bomber, -1.2f, 0.4f, -1.2f, 2.4f, 0.8f, 2.4f, 0, 0);
+        addBedrockBox(bomber, -1.1f, -2.2f, -1.1f, 2.2f, 2.6f, 2.2f, 64, 64);
+        addBedrockBox(bomber, -0.65f, -2.8f, -0.65f, 1.3f, 0.7f, 1.3f, 0, 96);
         body.addOrReplaceChild("payload_bomber", bomber, PartPose.ZERO);
 
         return LayerDefinition.create(mesh, 128, 128);
@@ -113,9 +113,9 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
 
     private static void addMotorBell(CubeListBuilder builder, float cx, float cz) {
         // Cylindrical brushless motor bell (copper stator visible around middle)
-        MissileModel.addBedrockBox(builder, cx - 1.0f, 1.7f, cz - 1.0f, 2.0f, 1.3f, 2.0f, 0, 32);
+        addBedrockBox(builder, cx - 1.0f, 1.7f, cz - 1.0f, 2.0f, 1.3f, 2.0f, 0, 32);
         // Short landing foot pad under each motor arm
-        MissileModel.addBedrockBox(builder, cx - 0.55f, 0.0f, cz - 0.55f, 1.1f, 1.3f, 1.1f, 0, 0);
+        addBedrockBox(builder, cx - 0.55f, 0.0f, cz - 0.55f, 1.1f, 1.3f, 1.1f, 0, 0);
     }
 
     private static void addRotor(PartDefinition body, String name, float px, float py, float pz) {
@@ -142,5 +142,10 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
             float dir = (i % 2 == 0) ? 1f : -1f;
             rotors[i].yRot = state.rotorSpinRad * dir + i;
         }
+    }
+
+    private static void addBedrockBox(CubeListBuilder builder, float ox, float oy, float oz,
+                                      float sx, float sy, float sz, int u, int v) {
+        builder.texOffs(u, v).addBox(ox, -(oy + sy), oz, sx, sy, sz);
     }
 }

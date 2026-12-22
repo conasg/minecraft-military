@@ -2,6 +2,9 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -55,6 +58,14 @@ public final class ObjEntityMesh {
         } catch (IOException e) {
             LOGGER.error("Failed to load entity OBJ mesh {}", location, e);
             return EMPTY;
+        }
+    }
+
+    /** Queues this mesh at the current pose with no overlay or tint. */
+    public void submit(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int packedLight) {
+        if (!faces.isEmpty()) {
+            collector.submitCustomGeometry(poseStack, renderType,
+                    (pose, vc) -> render(pose, vc, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF));
         }
     }
 

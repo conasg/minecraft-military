@@ -743,7 +743,13 @@ public class AirDefenseGameTests {
         int missionId = manager.register("");
         manager.adopt(missionId, flight, ModernWarfareRegistries.BALLISTIC_HE, null, "");
 
+        boolean[] sawAbm = new boolean[1];
         helper.succeedWhen(() -> {
+            for (CruiseMissileEntity missile : level.getEntitiesOfClass(CruiseMissileEntity.class,
+                    new net.minecraft.world.phys.AABB(helper.absolutePos(abmRel)).inflate(128.0),
+                    m -> m.interceptMissionId() == missionId)) {
+                sawAbm[0] |= missile.isAntiBallistic();
+            }
             if (sam.launchCount() != 0) {
                 throw assertFail("the SAM battery must not engage a mission track");
             }
@@ -752,6 +758,9 @@ public class AirDefenseGameTests {
             }
             if (manager.isLive(missionId)) {
                 throw assertFail("mission still live — interceptor en route");
+            }
+            if (!sawAbm[0]) {
+                throw assertFail("the ABM battery's interceptor should be shown as an ABM");
             }
         });
     }

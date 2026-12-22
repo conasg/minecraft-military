@@ -1,6 +1,5 @@
 package com.conasg.modernengineering.mc.client.model;
 
-import com.conasg.modernengineering.mc.ModernEngineering;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperUnbakedModel;
@@ -21,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * Loads Blender-exported Wavefront {@code .obj} meshes from {@code assets/modern_engineering/models/**\/*.obj}
+ * Loads Blender-exported Wavefront {@code .obj} meshes from {@code assets/<modid>/models/block/*.obj}
  * during resource reload and swaps them in as the {@link UnbakedGeometry} for any matching companion
  * model JSON (which continues to supply {@code parent}, {@code textures}, {@code particle}, and item display transforms).
  */
@@ -34,17 +33,19 @@ public final class ObjModelLoadingPlugin implements PreparableModelLoadingPlugin
     private ObjModelLoadingPlugin() {
     }
 
-    public static void register() {
-        PreparableModelLoadingPlugin.register(ObjModelLoadingPlugin::loadMeshes, new ObjModelLoadingPlugin());
+    /** Lets a mod's block models use OBJ meshes from its {@code models/block} folder. */
+    public static void register(String modId) {
+        PreparableModelLoadingPlugin.register((state, executor) -> loadMeshes(modId, state, executor),
+                new ObjModelLoadingPlugin());
     }
 
     private static CompletableFuture<Map<Identifier, ObjMesh>> loadMeshes(
-            PreparableReloadListener.SharedState sharedState, Executor executor) {
+            String modId, PreparableReloadListener.SharedState sharedState, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             ResourceManager resourceManager = sharedState.resourceManager();
             Map<Identifier, Resource> resources = resourceManager.listResources(
-                    "models",
-                    id -> id.getNamespace().equals(ModernEngineering.MOD_ID) && id.getPath().endsWith(OBJ_SUFFIX)
+                    "models/block",
+                    id -> id.getNamespace().equals(modId) && id.getPath().endsWith(OBJ_SUFFIX)
             );
 
             Map<Identifier, ObjMesh> meshes = new HashMap<>(resources.size());
@@ -64,7 +65,7 @@ public final class ObjModelLoadingPlugin implements PreparableModelLoadingPlugin
                 }
             }
             if (!meshes.isEmpty()) {
-                LOGGER.info("Loaded {} Blender OBJ meshes for {}", meshes.size(), ModernEngineering.MOD_ID);
+                LOGGER.info("Loaded {} Blender OBJ meshes for {}", meshes.size(), modId);
             }
             return Map.copyOf(meshes);
         }, executor);

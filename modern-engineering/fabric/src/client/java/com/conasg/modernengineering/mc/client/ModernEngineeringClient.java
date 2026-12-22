@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc.client;
 
+import com.conasg.modernengineering.mc.ModernEngineering;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.client.display.WallDisplayRenderer;
 import com.conasg.modernengineering.mc.client.model.ObjModelLoadingPlugin;
@@ -23,7 +24,7 @@ public final class ModernEngineeringClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ObjModelLoadingPlugin.register();
+        ObjModelLoadingPlugin.register(ModernEngineering.MOD_ID);
         ModernEngineeringRenderTypes.register();
         BlockEntityRenderers.register(ModernEngineeringRegistries.FLEX_MONITOR_BE,
                 ctx -> new WallDisplayRenderer<>(ctx, EngineeringMonitorApps.CACHE));

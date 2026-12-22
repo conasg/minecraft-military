@@ -203,7 +203,9 @@ public final class ModernWarfareRegistries {
     public static final BlockItem JAMMER_ITEM = JAMMER_REG.item();
 
     private static final BlockEntityRegistration<SirenBlock, SirenBlockEntity> SIREN_REG =
-            registerBlockEntity("siren", SirenBlock::new, 2.5f, 1.0f, true, SirenBlockEntity::new);
+            registerBlockEntity("siren",
+                    props -> new SirenBlock(props.lightLevel(state -> state.getValue(SirenBlock.LIT) ? 7 : 0)),
+                    2.5f, 1.0f, true, SirenBlockEntity::new);
     public static final SirenBlock SIREN = SIREN_REG.block();
     public static final BlockEntityType<SirenBlockEntity> SIREN_BE = SIREN_REG.blockEntity();
     public static final BlockItem SIREN_ITEM = SIREN_REG.item();

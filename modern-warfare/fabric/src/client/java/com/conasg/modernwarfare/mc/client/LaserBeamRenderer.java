@@ -21,6 +21,7 @@ final class LaserBeamRenderer {
 
     private static final double VIEW_DISTANCE = 192.0;
     private static final int SIDES = 6;
+    private static final int GLOW_SIDES = 20;
 
     private LaserBeamRenderer() {
     }
@@ -53,22 +54,24 @@ final class LaserBeamRenderer {
             if (dist < 0.2) {
                 continue;
             }
-            // Start cleanly at the front glass surface of the black optical aperture (~0.32 blocks forward)
+            // Start just clear of the lens, whose glass sits about 0.3 blocks ahead of the pivot
             Vec3 start = baseAperture.add(delta.scale(Math.min(0.32, dist * 0.4) / dist));
             float dx = (float) (targetPos.x - start.x);
             float dy = (float) (targetPos.y - start.y);
             float dz = (float) (targetPos.z - start.z);
 
+            Vec3 toViewer = camera.subtract(targetPos).normalize();
+
             poseStack.pushPose();
             poseStack.translate(start.x - camera.x, start.y - camera.y, start.z - camera.z);
             collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (entry, vc) ->
-                    drawRedLaserBeam(entry.pose(), vc, dx, dy, dz, timeSec));
+                    drawRedLaserBeam(entry.pose(), vc, dx, dy, dz, timeSec, toViewer));
             poseStack.popPose();
         }
     }
 
     private static void drawRedLaserBeam(Matrix4f pose, VertexConsumer vc,
-                                         float dx, float dy, float dz, float timeSec) {
+                                         float dx, float dy, float dz, float timeSec, Vec3 toViewer) {
         float dist = Mth.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist < 0.05f) {
             return;
@@ -96,13 +99,18 @@ final class LaserBeamRenderer {
         drawHexTube(vc, pose, dx, dy, dz, px, py, pz, qx, qy, qz, 0.044f, 1.0f, 0.16f, 0.12f, 0.56f);
         drawHexTube(vc, pose, dx, dy, dz, px, py, pz, qx, qy, qz, 0.018f, 1.0f, 0.68f, 0.62f, 0.88f);
 
-        // Glowing red thermal burn flare right at the target impact spot
-        float flare = 0.28f * pulse;
-        drawGlowCube(vc, pose, dx, dy, dz, flare, 1.0f, 0.12f, 0.08f, 0.42f);
-        drawGlowCube(vc, pose, dx, dy, dz, flare * 0.45f, 1.0f, 0.78f, 0.68f, 0.82f);
+        // Burn spot on the target, always face-on to the viewer
+        Vec3 side = Math.abs(toViewer.y) < 0.95 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
+        Vec3 right = toViewer.cross(side).normalize();
+        Vec3 up = right.cross(toViewer);
+        drawGlow(vc, pose, new Vec3(dx, dy, dz), right, up, 0.62f * pulse, 1.0f, 0.12f, 0.08f, 0.55f);
+        drawGlow(vc, pose, new Vec3(dx, dy, dz), right, up, 0.24f * pulse, 1.0f, 0.78f, 0.68f, 0.95f);
 
-        // Subtle emitter lens glow right at the black optical window exit
-        drawGlowCube(vc, pose, 0f, 0f, 0f, 0.09f * pulse, 1.0f, 0.22f, 0.18f, 0.65f);
+        // The lens lights up across its whole face
+        Vec3 lensRight = new Vec3(px, py, pz);
+        Vec3 lensUp = new Vec3(qx, qy, qz);
+        drawGlow(vc, pose, Vec3.ZERO, lensRight, lensUp, 0.225f, 1.0f, 0.10f, 0.06f, 0.75f * pulse);
+        drawGlow(vc, pose, Vec3.ZERO, lensRight, lensUp, 0.10f, 1.0f, 0.70f, 0.62f, 0.9f);
     }
 
     /** Closed 6-sided double-sided glowing tube prism along (0,0,0) -> (dx,dy,dz). */
@@ -130,16 +138,30 @@ final class LaserBeamRenderer {
         }
     }
 
-    /** Small full-bright glowing cube for the aperture lens glow and target ablation flare. */
-    private static void drawGlowCube(VertexConsumer vc, Matrix4f pose,
-                                     float cx, float cy, float cz, float s,
-                                     float r, float g, float b, float a) {
-        quadDoubleSided(vc, pose, cx - s, cy - s, cz + s, cx + s, cy - s, cz + s, cx + s, cy + s, cz + s, cx - s, cy + s, cz + s, r, g, b, a);
-        quadDoubleSided(vc, pose, cx + s, cy - s, cz - s, cx - s, cy - s, cz - s, cx - s, cy + s, cz - s, cx + s, cy + s, cz - s, r, g, b, a);
-        quadDoubleSided(vc, pose, cx - s, cy + s, cz + s, cx + s, cy + s, cz + s, cx + s, cy + s, cz - s, cx - s, cy + s, cz - s, r, g, b, a);
-        quadDoubleSided(vc, pose, cx - s, cy - s, cz - s, cx + s, cy - s, cz - s, cx + s, cy - s, cz + s, cx - s, cy - s, cz + s, r, g, b, a);
-        quadDoubleSided(vc, pose, cx + s, cy - s, cz + s, cx + s, cy - s, cz - s, cx + s, cy + s, cz - s, cx + s, cy + s, cz + s, r, g, b, a);
-        quadDoubleSided(vc, pose, cx - s, cy - s, cz - s, cx - s, cy - s, cz + s, cx - s, cy + s, cz + s, cx - s, cy + s, cz - s, r, g, b, a);
+    /** A soft round glow, bright in the middle and fading to nothing at {@code radius}. */
+    private static void drawGlow(VertexConsumer vc, Matrix4f pose, Vec3 centre, Vec3 right, Vec3 up,
+                                 float radius, float r, float g, float b, float a) {
+        for (int i = 0; i < GLOW_SIDES; i++) {
+            Vec3 from = rim(centre, right, up, radius, i);
+            Vec3 to = rim(centre, right, up, radius, i + 1);
+            glowVertex(vc, pose, centre, r, g, b, a);
+            glowVertex(vc, pose, from, r, g, b, 0f);
+            glowVertex(vc, pose, to, r, g, b, 0f);
+            glowVertex(vc, pose, centre, r, g, b, a);
+            glowVertex(vc, pose, centre, r, g, b, a);
+            glowVertex(vc, pose, to, r, g, b, 0f);
+            glowVertex(vc, pose, from, r, g, b, 0f);
+            glowVertex(vc, pose, centre, r, g, b, a);
+        }
+    }
+
+    private static Vec3 rim(Vec3 centre, Vec3 right, Vec3 up, float radius, int step) {
+        double angle = step * (Math.PI * 2.0 / GLOW_SIDES);
+        return centre.add(right.scale(Math.cos(angle) * radius)).add(up.scale(Math.sin(angle) * radius));
+    }
+
+    private static void glowVertex(VertexConsumer vc, Matrix4f pose, Vec3 at, float r, float g, float b, float a) {
+        vc.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setColor(r, g, b, a);
     }
 
     private static void quadDoubleSided(VertexConsumer vc, Matrix4f pose,

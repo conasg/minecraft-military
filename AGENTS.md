@@ -29,7 +29,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   ./gradlew :acoustics:fabric:runClient --offline
   ```
 - **In-game commands (`modern_warfare`, `overpressure` & `acoustics`):**
-  - `/modern_warfare inspect <owa|cruise|ballistic> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
+  - `/modern_warfare inspect <owa|cruise|ballistic|sam|abm|artillery> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
@@ -60,6 +60,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 ## Blender Model Pipeline Conventions
 - **Style:** Midpoint between realistic silhouette and Minecraft — faceted low-poly flat-shaded geometry, crisp `128×128` nearest-neighbor pixel-art textures, ~80% real-world scale with an easy `RENDER_SCALE` / `SCALE` knob.
 - **Materials & Normals:** Always set `mat.use_backface_culling = True` in Blender scripts, NEVER run `bmesh.ops.recalc_face_normals` on disconnected quads, author `sRGB` `Image.pixels` directly in sRGB `[0..1]`, and run an automated OBJ face-winding audit after export.
+- **Shared toolkit:** New models build on `modern-warfare/blender/mesh_kit.py` (outward-wound shapes, texture painting, OBJ export, previews). `build_rockets.py`, `build_turrets.py` and `build_siren.py` show the pattern; add `-- preview` to also render them.
+- **Turrets:** A turret is three meshes (`_base`, `_mount`, `_head`) drawn by `TurretMeshes`. The head tilts about the block entity's aim point (`APERTURE_OFFSET`, `MUZZLE_OFFSET`), so keep `PIVOT` in the script equal to it.
+- **OBJ block models:** Put the mesh beside a model JSON of the same name in `models/block/`. `ObjModelLoadingPlugin.register(modId)` swaps it in.
 - **Scripts & Source Control:** Procedural scripts live under `<module>/blender/build_*.py` and are the source of truth; exported `.obj` and `.png` assets go straight into `src/main/resources/assets/<modid>/`. Generated `.blend`, `.blend1`, and preview renders are gitignored (Blender binaries embed local filesystem paths).
 
 ## Acoustic Design Notes

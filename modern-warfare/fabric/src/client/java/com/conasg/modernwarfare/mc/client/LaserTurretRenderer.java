@@ -1,7 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.LaserTurretBlockEntity;
-import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -9,11 +8,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -21,19 +18,20 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Renders the High-Energy Laser (HEL) optical dome turret smoothly slewing onto its locked target. */
+/** Renders the laser turret: a ball with a large lens, turning smoothly onto its target. */
 public final class LaserTurretRenderer
         implements BlockEntityRenderer<LaserTurretBlockEntity, LaserTurretRenderer.LaserRenderState> {
 
-    public static final Identifier TEXTURE = ModernWarfare.id("textures/block/laser_turret.png");
-
+    /** How far the ball can nod before it meets the bridge below it. */
+    private static final float MIN_PITCH = -0.5f;
+    private static final float MAX_PITCH = 1.55f;
     private static final float SLEW_RAD_PER_SEC = 5.0f; // ~286°/s smooth optical gimbal traverse
     private static final Map<BlockPos, SlewState> SLEW_STATES = new HashMap<>();
 
-    private final LaserTurretModel model;
+    private final TurretMeshes meshes;
 
     public LaserTurretRenderer(BlockEntityRendererProvider.Context context) {
-        this.model = new LaserTurretModel(context.bakeLayer(ModernWarfareModelLayers.LASER_TURRET));
+        this.meshes = new TurretMeshes("laser_turret", LaserTurretBlockEntity.APERTURE_OFFSET.y);
     }
 
     static void clearSlewCache() {
@@ -123,10 +121,8 @@ public final class LaserTurretRenderer
     public void submit(LaserRenderState state, PoseStack poseStack,
                        SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
-        poseStack.translate(0.5, 0.0, 0.5);
-        poseStack.scale(1f, -1f, 1f);
-        collector.submitModel(model, state, poseStack, RenderTypes.entityCutout(TEXTURE),
-                state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+        meshes.submit(poseStack, collector, state.yawRad, Mth.clamp(state.pitchRad, MIN_PITCH, MAX_PITCH),
+                state.lightCoords);
         poseStack.popPose();
     }
 

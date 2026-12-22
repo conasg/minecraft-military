@@ -58,6 +58,8 @@ final class BallisticReentryRenderer {
     private static final double WAKE_LINGER_SEC = 8.5;
     private static final double BOOST_LINGER_SEC = 4.5;
     private static final double NODE_MIN_STEP = 1.2;
+    /** From the middle of the ballistic missile's model to its engine. */
+    private static final double BOOSTER_NOZZLE = 2.42;
     private static final int MAX_NODES_PER_TRACK = 260;
 
     private static final Map<Integer, ReentryTrack> REENTRY_TRACKS = new HashMap<>();
@@ -237,13 +239,15 @@ final class BallisticReentryRenderer {
         int id = missile.getId();
         BoostTrack track = BOOST_TRACKS.get(id);
         Vec3 dir = resolveDir(vel, track != null ? track.headPos : null, pos);
+        Vec3 toNozzle = dir.scale(-BOOSTER_NOZZLE);
+        Vec3 flame = pos.add(toNozzle);
         if (track == null) {
-            track = new BoostTrack(pos, dir, simTimeSec);
+            track = new BoostTrack(flame, dir, simTimeSec);
             BOOST_TRACKS.put(id, track);
         }
         track.alive = true;
         track.lastSeenSec = simTimeSec;
-        track.headPos = pos;
+        track.headPos = flame;
         track.headDir = dir;
         if (missile.tickCount != track.lastSampledTick) {
             track.lastSampledTick = missile.tickCount;
@@ -251,6 +255,7 @@ final class BallisticReentryRenderer {
             if (tickStart.lengthSqr() < 1.0) {
                 tickStart = pos;
             }
+            tickStart = tickStart.add(toNozzle);
             if (track.nodes.isEmpty() || tickStart.distanceToSqr(track.nodes.getLast().pos) >= 1.6 * 1.6) {
                 track.nodes.add(new TrailNode(tickStart, simTimeSec, 0.0f));
                 if (track.nodes.size() > 160) {
@@ -437,18 +442,25 @@ final class BallisticReentryRenderer {
         com.conasg.modernwarfare.core.math.Vec3 l1 = s1.left();
         com.conasg.modernwarfare.core.math.Vec3 r1 = s1.right();
 
-        // Single quad only (entityTranslucentEmissive is cull=false; zero double-sided overdraw!)
-        vc.addVertex(pose, (float) (l0.x() - camera.x), (float) (l0.y() - camera.y), (float) (l0.z() - camera.z))
-                .setColor(1.0f, 1.0f, 1.0f, a0).setUv(0.0f, v0)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(entry, 0f, 1f, 0f);
-        vc.addVertex(pose, (float) (l1.x() - camera.x), (float) (l1.y() - camera.y), (float) (l1.z() - camera.z))
-                .setColor(1.0f, 1.0f, 1.0f, a1).setUv(0.0f, v1)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(entry, 0f, 1f, 0f);
-        vc.addVertex(pose, (float) (r1.x() - camera.x), (float) (r1.y() - camera.y), (float) (r1.z() - camera.z))
-                .setColor(1.0f, 1.0f, 1.0f, a1).setUv(1.0f, v1)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(entry, 0f, 1f, 0f);
-        vc.addVertex(pose, (float) (r0.x() - camera.x), (float) (r0.y() - camera.y), (float) (r0.z() - camera.z))
-                .setColor(1.0f, 1.0f, 1.0f, a0).setUv(1.0f, v0)
+        // One quad only, or the glow doubles up. Wound to face the camera: the game shades its back much darker.
+        com.conasg.modernwarfare.core.math.Vec3 facing = l1.sub(l0).cross(r1.sub(l0));
+        if (facing.dot(new com.conasg.modernwarfare.core.math.Vec3(camera.x, camera.y, camera.z).sub(l0)) >= 0.0) {
+            ribbonVertex(vc, entry, pose, camera, l0, 0.0f, v0, a0, light);
+            ribbonVertex(vc, entry, pose, camera, l1, 0.0f, v1, a1, light);
+            ribbonVertex(vc, entry, pose, camera, r1, 1.0f, v1, a1, light);
+            ribbonVertex(vc, entry, pose, camera, r0, 1.0f, v0, a0, light);
+        } else {
+            ribbonVertex(vc, entry, pose, camera, r0, 1.0f, v0, a0, light);
+            ribbonVertex(vc, entry, pose, camera, r1, 1.0f, v1, a1, light);
+            ribbonVertex(vc, entry, pose, camera, l1, 0.0f, v1, a1, light);
+            ribbonVertex(vc, entry, pose, camera, l0, 0.0f, v0, a0, light);
+        }
+    }
+
+    private static void ribbonVertex(VertexConsumer vc, PoseStack.Pose entry, Matrix4f pose, Vec3 camera,
+                                     com.conasg.modernwarfare.core.math.Vec3 at, float u, float v, float a, int light) {
+        vc.addVertex(pose, (float) (at.x() - camera.x), (float) (at.y() - camera.y), (float) (at.z() - camera.z))
+                .setColor(1.0f, 1.0f, 1.0f, a).setUv(u, v)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(entry, 0f, 1f, 0f);
     }
 
@@ -500,8 +512,9 @@ final class BallisticReentryRenderer {
         double len = toCam.length();
         Vec3 view = len > 1.0E-4 ? toCam.scale(1.0 / len) : new Vec3(0, 0, 1);
         Vec3 upRef = Math.abs(view.y) < 0.92 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
-        Vec3 right = view.cross(upRef).normalize().scale(halfSize);
-        Vec3 up = right.normalize().cross(view).normalize().scale(halfSize);
+        // Wound to face the camera: the game shades the back of a quad much darker
+        Vec3 right = upRef.cross(view).normalize().scale(halfSize);
+        Vec3 up = view.cross(right);
 
         float cx = (float) (center.x - camera.x);
         float cy = (float) (center.y - camera.y);
