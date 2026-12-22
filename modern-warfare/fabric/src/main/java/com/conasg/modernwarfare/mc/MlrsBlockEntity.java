@@ -203,8 +203,6 @@ public class MlrsBlockEntity extends LauncherBlockEntity {
                 ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM,
                 new HighExplosiveWarhead(ROCKET_HE_POWER, ROCKET_HE_RADIUS, true),
                 sampler, iffCode());
-        server.playSound(null, getBlockPos(), ModernWarfareSounds.INTERCEPTOR_LAUNCH, SoundSource.BLOCKS,
-                ModernWarfareSounds.LAUNCH_VOLUME, 1.3f);
         return rocket;
     }
 

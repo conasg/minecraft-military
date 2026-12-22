@@ -2,6 +2,8 @@ package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.flight.Flight;
+import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.network.InterceptDebrisPayload;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
@@ -30,6 +32,10 @@ final class MissileOutcomeReporter {
             // The interceptor's airburst IS its effect — don't also fire its placeholder warhead.
             intercept(server, missile, flight, missile.interceptMissionId(),
                     missile.interceptionThreat(), recordedImpact, missile.launchOrigin());
+        } else if (missile.isInterceptor() && status == FlightStatus.EXPIRED) {
+            InterceptDebrisPayload.send(server, missile.position(), missile.getDeltaMovement().scale(20.0), 0.35f);
+            com.conasg.modernwarfare.mc.effects.OverpressureBridge.selfDestruct(
+                    server, missile.getX(), missile.getY(), missile.getZ());
         } else {
             applyImpact(server, flight, missile);
             if (missile.originConsole() == null) {
@@ -63,6 +69,9 @@ final class MissileOutcomeReporter {
                         burst, launchOrigin != null ? launchOrigin : burst);
                 return;
             }
+            var threatVelocity = manager.velocityOf(missionId);
+            InterceptDebrisPayload.send(server, burst, threatVelocity != null
+                    ? Conv.mc(threatVelocity) : interceptor.getDeltaMovement().scale(20.0), 1.4f);
             manager.intercepted(server, missionId);
             LOGGER.info("ABM interception: ballistic threat down at {}, {}, {}  ({}s)",
                     (int) burst.x, (int) burst.y, (int) burst.z, oneDecimal(flight.totalTime()));
@@ -84,6 +93,10 @@ final class MissileOutcomeReporter {
             Broadcasts.nearby(server, Component.literal("SAM decoyed by hostile chaff cloud!"),
                     burst, launchOrigin != null ? launchOrigin : burst);
             return;
+        }
+        if (threat != null) {
+            InterceptDebrisPayload.send(server, burst, threat.getDeltaMovement().scale(20.0),
+                    threat instanceof DroneEntity ? 0.3f : 1.0f);
         }
         if (threat instanceof CruiseMissileEntity missile && missile.isAlive()) {
             if (!missile.isCrippled() && server.getRandom().nextDouble() < ModernWarfareConfig.samTumbleChance()) {

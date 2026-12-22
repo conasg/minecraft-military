@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.airdefense;
 
 import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.mc.BallisticFlightManager;
@@ -21,13 +22,13 @@ public final class InterceptorLaunches {
             ServerLevel level,
             Vec3 muzzle,
             Entity threat,
-            Vec3 boost,
             MissileConfig config,
             TerrainSampler terrain,
+            InterceptorFuze fuze,
             String iffCode
     ) {
         CruiseMissileEntity interceptor = create(level, muzzle);
-        interceptor.launchInterceptor(threat, boost, config, new MarkerWarhead(), terrain);
+        interceptor.launchInterceptor(threat, config, new MarkerWarhead(), terrain, fuze);
         interceptor.setIffCode(iffCode);
         return interceptor;
     }
@@ -37,15 +38,15 @@ public final class InterceptorLaunches {
             Vec3 muzzle,
             int missionId,
             BallisticFlightManager manager,
-            Vec3 boost,
             MissileConfig config,
             TerrainSampler terrain,
+            InterceptorFuze fuze,
             String iffCode
     ) {
         CruiseMissileEntity interceptor = create(level, muzzle);
         interceptor.launchMissionInterceptor(missionId,
                 new MissionTargetSource(manager, missionId, manager.positionOf(missionId)),
-                boost, config, new MarkerWarhead(), terrain);
+                config, new MarkerWarhead(), terrain, fuze);
         interceptor.setIffCode(iffCode);
         return interceptor;
     }

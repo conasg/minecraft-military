@@ -99,8 +99,6 @@ public class BallisticLauncherBlockEntity extends LauncherBlockEntity {
         missile.setMunitionConfig(cfg);
         BallisticFlightManager.get(server).setMunitionConfig(missile.missionId(), cfg);
         getItemHandler().extractItem(0, 1, false);
-        server.playSound(null, getBlockPos(), ModernWarfareSounds.MISSILE_LAUNCH, SoundSource.BLOCKS,
-                ModernWarfareSounds.LAUNCH_VOLUME, ModernWarfareSounds.MISSILE_LAUNCH_PITCH * 0.7f);
         return missile;
     }
 

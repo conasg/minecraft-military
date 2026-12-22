@@ -83,6 +83,7 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
     private int nowTick;
     private int lastRecordedTick;
     private int deathTick = -1;
+    private int motorTick = -1;
     private Vec3 deathPos;
     private volatile boolean blastHandoffTriggered;
     private DynamicBlastAudio.ArrivalListener blastListener;
@@ -137,6 +138,9 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
         ++nowTick;
 
         if (missile.isAlive()) {
+            if (motorTick < 0 && missile.isMotorBurning()) {
+                motorTick = nowTick;
+            }
             recordLiveSample();
         } else if (deathTick < 0) {
             if (lastRecordedTick == 0) {
@@ -196,7 +200,9 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
         Vec3 velocity = s.vel();
         double speed = velocity.length();
         float speedFactor = (float) Mth.clamp(speed / FULL_VOLUME_SPEED, 0.0, 1.0);
-        float fadeIn = Mth.clamp((float) (tEmit / ModernWarfareSounds.FLIGHT_FADE_IN_TICKS), 0.0f, 1.0f);
+        int fadeTicks = missile.isInterceptor() || missile instanceof BallisticMissileEntity
+                ? ModernWarfareSounds.ROCKET_FADE_IN_TICKS : ModernWarfareSounds.FLIGHT_FADE_IN_TICKS;
+        float fadeIn = motorTick < 0 ? 0.0f : Mth.clamp((float) ((tEmit - motorTick) / fadeTicks), 0.0f, 1.0f);
 
         Vec3 toListener = listener.subtract(s.pos());
         double distance = toListener.length();

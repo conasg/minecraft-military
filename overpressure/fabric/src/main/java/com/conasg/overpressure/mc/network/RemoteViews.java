@@ -24,7 +24,7 @@ public final class RemoteViews {
     }
 
     /** Squared distance to a point from the nearest place the player is watching from. */
-    static double distanceSq(ServerPlayer player, double x, double y, double z) {
+    public static double distanceSq(ServerPlayer player, double x, double y, double z) {
         double best = player.distanceToSqr(x, y, z);
         for (Function<ServerPlayer, List<Vec3>> source : SOURCES) {
             for (Vec3 eye : source.apply(player)) {

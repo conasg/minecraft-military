@@ -30,8 +30,8 @@ public class CruiseMissileItem extends Item {
                     .gravity(20.0)
                     .maxThrustAccel(44.8).dragCoeff(0.007)          // terminal speed = 80 blocks/s (4x Shahed)
                     .aeroTurnCoeff(0.12).maxLateralG(15.0)          // nimble terrain-hugging turns at 80 b/s
-                    .ejectSpeed(18.0).ignitionDelay(0.25)
-                    .clearanceHeight(4.0).tipOverTime(0.55)
+                    .ejectSpeed(20.0).ignitionDelay(3.0)            // thrown clear, slows, then lights
+                    .clearanceHeight(100.0).tipOverTime(1.6)
                     .acquisitionExitSpeed(36.0)
                     .cruiseClearance(9.0).lookAhead(42.0)           // low-level nap-of-the-earth cruise
                     .maxClimbAngleRad(Math.toRadians(35))

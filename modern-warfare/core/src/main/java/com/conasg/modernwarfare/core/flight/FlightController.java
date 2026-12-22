@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.GuidanceCommand;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.MissileState;
 import com.conasg.modernwarfare.core.guidance.GuidancePhase;
+import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.math.Geometry;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.motion.MotionModel;
@@ -34,12 +35,22 @@ import java.util.Objects;
  */
 public final class FlightController implements Flight {
 
+    /** Below this speed (blocks/s) at motor light the fins have nothing to work with. */
+    private static final double SLOW_IGNITION_SPEED = 10.0;
+    private static final double NOZZLE_SECONDS = 1.2;
+    private static final double NOZZLE_TURN_RATE = 3.2;
+    private static final double MIN_CLIMB_SINE = 0.5;
+    /** An interceptor going this fast can hold its height, so it no longer has to climb before turning in. */
+    private static final double LEVEL_FLIGHT_SPEED = 35.0;
+
     private final MotionModel motion;
     private final OpeningPhase opening; // null => start directly in guidance
     private final List<GuidancePhase> phases;
     private final FlightContext ctx;
     private final Warhead warhead;
     private final double launchY;
+    private final Vec3 launchPos;
+    private final InterceptorFuze fuze; // null => not an interceptor
 
     private MissileState state;
     private int phaseIndex;       // -1 => running the opening phase
@@ -50,6 +61,7 @@ public final class FlightController implements Flight {
     private ImpactReport impactReport; // set when the missile strikes a surface
     private double maxAltitude;
     private String currentPhaseName;
+    private boolean slowIgnition; // lit while nearly hanging still, so the nozzle has to do the steering
 
     /** Convenience constructor using the v1 default warhead (inert — no explosion). */
     public FlightController(MotionModel motion, OpeningPhase opening, List<GuidancePhase> phases,
@@ -59,6 +71,13 @@ public final class FlightController implements Flight {
 
     public FlightController(MotionModel motion, OpeningPhase opening, List<GuidancePhase> phases,
                             FlightContext ctx, MissileState initial, Warhead warhead) {
+        this(motion, opening, phases, ctx, initial, warhead, null);
+    }
+
+    public FlightController(MotionModel motion, OpeningPhase opening, List<GuidancePhase> phases,
+                            FlightContext ctx, MissileState initial, Warhead warhead, InterceptorFuze fuze) {
+        this.fuze = fuze;
+        this.launchPos = initial.position();
         this.motion = Objects.requireNonNull(motion, "motion");
         this.opening = opening;
         this.phases = List.copyOf(Objects.requireNonNull(phases, "phases"));
@@ -100,6 +119,16 @@ public final class FlightController implements Flight {
             return;
         }
 
+        if (fuze != null) {
+            Vec3 at = state.position();
+            if (fuze.update(at.distance(ctx.targetPos()), ctx.target().isValid(),
+                    at.y() - ctx.terrain().groundHeight(at.x(), at.z()), dt)) {
+                status = FlightStatus.EXPIRED;
+                impactPoint = at;
+                return;
+            }
+        }
+
         GuidanceCommand cmd = decideAndMaybeAdvancePhase();
         MissileState next = motion.integrate(state, cmd, ctx.config(), dt);
 
@@ -127,8 +156,12 @@ public final class FlightController implements Flight {
                 phaseIndex = 0;
                 phaseTime = 0;
                 currentPhaseName = phases.get(0).name();
+                slowIgnition = state.speed() < SLOW_IGNITION_SPEED;
             }
             return cmd;
+        }
+        if (fuze != null && fuze.abandoned()) {
+            return GuidanceCommand.full(state.forward().add(0.0, 2.0, 0.0).normalize());
         }
         GuidancePhase phase = phases.get(phaseIndex);
         GuidanceCommand cmd = phase.guide(state, ctx, phaseTime);
@@ -137,7 +170,20 @@ public final class FlightController implements Flight {
             phaseTime = 0;
             currentPhaseName = phases.get(phaseIndex).name();
         }
-        return cmd;
+        return slowIgnition && phaseIndex == 0 && phaseTime < NOZZLE_SECONDS ? swingRound(cmd) : cmd;
+    }
+
+    /** Just after a cold launch: swing towards the course on the nozzle, but keep climbing meanwhile. */
+    private GuidanceCommand swingRound(GuidanceCommand cmd) {
+        // An interceptor may have to come down on something low and close, so its climb fades as it speeds up.
+        double climb = fuze == null ? MIN_CLIMB_SINE
+                : MIN_CLIMB_SINE * Vec3.clamp(1.0 - state.speed() / LEVEL_FLIGHT_SPEED, 0.0, 1.0);
+        Vec3 wanted = cmd.desiredDirection();
+        if (climb > 0.0 && wanted.y() < climb) {
+            Vec3 flat = wanted.horizontalUnit();
+            wanted = flat.scale(Math.sqrt(1.0 - climb * climb)).add(0.0, climb, 0.0);
+        }
+        return new GuidanceCommand(wanted, cmd.throttle(), NOZZLE_TURN_RATE);
     }
 
     /** Returns true (and sets a terminal status) if the missile's flight ends this substep. */
@@ -150,13 +196,13 @@ public final class FlightController implements Flight {
         //    ground instead of striking the surface. Armed only in the final guidance phase and
         //    only while descending near the target, so a terrain-hugging cruise leg (which flies
         //    below fuze height by design) can never trigger it en route.
-        double fuze = warhead.fuzeHeight();
-        if (fuze > 0 && phaseIndex == phases.size() - 1) {
+        double burstHeight = warhead.fuzeHeight();
+        if (burstHeight > 0 && phaseIndex == phases.size() - 1) {
             Vec3 target = ctx.targetPos();
             double horizontalToTarget = Math.hypot(b.x() - target.x(), b.z() - target.z());
             Vec3 vel = to.velocity();
-            if (vel.y() < 0 && horizontalToTarget <= config.commitRange() + fuze
-                    && b.y() - ctx.terrain().groundHeight(b.x(), b.z()) <= fuze) {
+            if (vel.y() < 0 && horizontalToTarget <= config.commitRange() + burstHeight
+                    && b.y() - ctx.terrain().groundHeight(b.x(), b.z()) <= burstHeight) {
                 // The payload carries forward ballistically — judge the burst by where the
                 // footprint lands, not by where the airframe happened to be when the fuze fired.
                 double miss = Geometry.projectedHorizontalMiss(b, vel, target);
@@ -169,7 +215,8 @@ public final class FlightController implements Flight {
         // 1) Swept proximity to the target — the long body is purely visual, so collision is
         //    a distance test against the travel segment, not a rotated hitbox.
         Geometry.Closest closest = Geometry.closestPointOnSegment(ctx.targetPos(), a, b);
-        if (closest.distance() <= config.hitRadius()) {
+        boolean live = fuze == null || (!fuze.abandoned() && fuze.armed(launchPos, b));
+        if (live && closest.distance() <= config.hitRadius()) {
             finish(FlightStatus.HIT, closest.point(), to, dt, true);
             return true;
         }
@@ -178,7 +225,7 @@ public final class FlightController implements Flight {
         double ground = ctx.terrain().groundHeight(b.x(), b.z());
         if (b.y() <= ground) {
             Vec3 impact = b.withY(ground);
-            FlightStatus result = impact.distance(ctx.targetPos()) <= config.hitRadius()
+            FlightStatus result = live && impact.distance(ctx.targetPos()) <= config.hitRadius()
                     ? FlightStatus.HIT : FlightStatus.CRASHED;
             finish(result, impact, new MissileState(impact, to.velocity()), dt, true);
             return true;
@@ -242,6 +289,11 @@ public final class FlightController implements Flight {
     @Override
     public double maxAltitude() {
         return maxAltitude;
+    }
+
+    @Override
+    public boolean motorBurning() {
+        return phaseIndex >= 0;
     }
 
     /** Current state-machine position: -1 = the opening phase, else an index into the guidance phases. */

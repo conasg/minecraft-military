@@ -55,6 +55,7 @@ public final class ModernWarfareNetwork {
         // S2C payload types
         PayloadTypeRegistry.clientboundPlay().register(OpenRadarPayload.TYPE, OpenRadarPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenConsolePayload.TYPE, OpenConsolePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(InterceptDebrisPayload.TYPE, InterceptDebrisPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FpvStartPayload.TYPE, FpvStartPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FpvEndPayload.TYPE, FpvEndPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MonitorPresencePayload.TYPE, MonitorPresencePayload.CODEC);

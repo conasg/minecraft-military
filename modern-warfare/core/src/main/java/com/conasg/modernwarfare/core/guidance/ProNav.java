@@ -19,6 +19,14 @@ import com.conasg.modernwarfare.core.math.Vec3;
  */
 public final class ProNav implements GuidancePhase {
 
+    private static final double LOFT_FROM = 60.0;
+    private static final double LOFT_PER_BLOCK = 0.16;
+    private static final double MAX_LOFT = 36.0;
+    private static final double GROUND_CARE_FROM = 30.0;
+    private static final double GROUND_LOOK_AHEAD = 40.0;
+    private static final double GROUND_CLEARANCE = 7.0;
+    private static final double PULL_UP_SINE = 0.45;
+
     @Override
     public GuidanceCommand guide(MissileState state, FlightContext ctx, double phaseTime) {
         Vec3 pos = state.position();
@@ -33,14 +41,31 @@ public final class ProNav implements GuidancePhase {
                 .map(InterceptSolver.Solution::point)
                 .orElse(targetPos); // no solution -> pure pursuit at the target itself
 
-        Vec3 desired = aimPoint.sub(pos).normalize();
+        // Climb above the straight line while the threat is far off, then come down onto it. The climb
+        // melts away with distance, so it costs nothing at the end.
+        double distance = aimPoint.distance(pos);
+        double loft = Vec3.clamp((distance - LOFT_FROM) * LOFT_PER_BLOCK, 0.0, MAX_LOFT);
+        Vec3 desired = aimPoint.add(0.0, loft, 0.0).sub(pos).normalize();
         if (desired.equals(Vec3.ZERO)) {
             desired = state.forward();
         }
         if (desired.equals(Vec3.ZERO)) {
             desired = Vec3.UP;
         }
-        return GuidanceCommand.full(desired);
+        return GuidanceCommand.full(clearOfTerrain(state, ctx, desired, distance));
+    }
+
+    /** Never fly into a hill or a roof on the way: pull up if the ground ahead is close. */
+    private static Vec3 clearOfTerrain(MissileState state, FlightContext ctx, Vec3 desired, double distance) {
+        if (distance < GROUND_CARE_FROM || desired.y() > PULL_UP_SINE) {
+            return desired;
+        }
+        Vec3 heading = desired.horizontalUnit();
+        double ground = Aim.maxGroundAhead(ctx, state.position(), heading, GROUND_LOOK_AHEAD);
+        if (state.position().y() - ground >= GROUND_CLEARANCE) {
+            return desired;
+        }
+        return heading.scale(Math.sqrt(1.0 - PULL_UP_SINE * PULL_UP_SINE)).add(0.0, PULL_UP_SINE, 0.0);
     }
 
     @Override

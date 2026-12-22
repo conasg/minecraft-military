@@ -31,6 +31,8 @@ public final class OverpressureBridge {
     private static final int COLOUR_BLISTER = 0xB6C423;
     private static final int COLOUR_NERVE = 0x7A2F9C;
 
+    private static final double LOW_INTERCEPT_HEIGHT = 20.0;
+
     private OverpressureBridge() {}
 
     /** Maps ModernWarfare's abstract warhead power (typically 4..8) to calibrated TNT-equivalent MJ. */
@@ -269,11 +271,24 @@ public final class OverpressureBridge {
         severCables(level, x, y, z, 6.0);
     }
 
+    /** An interceptor that lost its target, blowing itself up high above the ground. */
+    public static void selfDestruct(ServerLevel level, double x, double y, double z) {
+        int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .energyMJ(12.0)
+                .burstGeometry(BurstGeometry.airburst(Math.max(6.0, y - groundY)))
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .destroysTerrain(false)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
     public static BlastHandle detonateIntercept(ServerLevel level, double x, double y, double z) {
         int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
         double hob = Math.max(6.0, y - groundY);
         BlastSpec spec = BlastSpec.builder(new Vec3(x, y, z))
-                .energyMJ(75.0)
+                .energyMJ(y - groundY < LOW_INTERCEPT_HEIGHT ? 25.0 : 75.0) // a low burst has roofs beneath it
                 .burstGeometry(BurstGeometry.airburst(hob))
                 .profile(BlastProfile.HIGH_EXPLOSIVE)
                 .destroysTerrain(false)

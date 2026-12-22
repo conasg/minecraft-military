@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.intercept.ColdLaunch;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.mc.airdefense.AbmTargeting;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
@@ -9,10 +10,8 @@ import com.conasg.modernwarfare.mc.airdefense.InterceptorLaunches;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,14 +29,27 @@ import java.util.Optional;
  * kills the arcs. Fires only its own (expensive) ABM rounds.
  */
 public class AbmBatteryBlockEntity extends BatteryBlockEntity {
+    /**
+     * A falling warhead crosses a radar's whole view in seconds, so this rocket hangs only briefly after
+     * the pop and then accelerates far harder than an ordinary interceptor.
+     */
     private static final MissileConfig ABM_CONFIG = MissileConfig.builder()
-            .gravity(20).maxThrustAccel(120).dragCoeff(0.007)  // terminal speed ~131 blocks/s
-            .aeroTurnCoeff(0.5).maxLateralG(18)
+            .gravity(20).maxThrustAccel(450).dragCoeff(0.0125)  // terminal speed ~190 blocks/s
+            .aeroTurnCoeff(0.5).maxLateralG(40)
+            .ejectSpeed(12).ignitionDelay(3).clearanceHeight(100).tipOverTime(1.0)
             .hitRadius(4.0).maxFlightTime(60).minWorldY(-64)
             .build();
 
+    /** A warhead stopped any lower still showers the base with debris. */
+    private static final double MINIMUM_RANGE = 90.0;
+
     public AbmBatteryBlockEntity(BlockPos pos, BlockState state) {
         super(ModernWarfareRegistries.ABM_BATTERY_BE, pos, state);
+    }
+
+    @Override
+    protected double engagementMinimum() {
+        return MINIMUM_RANGE;
     }
 
     @Override
@@ -96,7 +108,7 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
         BallisticFlightManager manager = BallisticFlightManager.get(level);
 
         Optional<AbmTargeting.Engagement> selected = AbmTargeting.select(
-                level, radars, networkEngagedThreats(), muzzle, cfg, manager);
+                level, radars, networkEngagedThreats(), muzzle, cfg, minimumRange(), manager);
         if (selected.isEmpty()) {
             return;
         }
@@ -125,10 +137,10 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
             return Double.POSITIVE_INFINITY;
         }
         MissileConfig cfg = abmConfig();
-        Optional<InterceptSolver.Solution> sol = InterceptSolver.solve(
-                Conv.core(muzzlePosition()), cfg.terminalSpeed(), threatPos, threatVel,
+        Optional<InterceptSolver.Solution> sol = ColdLaunch.solve(
+                Conv.core(muzzlePosition()), cfg, minimumRange(), threatPos, threatVel,
                 manager.accelerationOf(trackId));
-        if (sol.isEmpty() || sol.get().time() > cfg.maxFlightTime()
+        if (sol.isEmpty()
                 || sol.get().point().y() <= level.getMinY()) {
             return Double.POSITIVE_INFINITY;
         }
@@ -153,10 +165,10 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
         RadarBlockEntity powerRadar = radars.getFirst();
         MissileConfig cfg = abmConfig();
         Vec3 muzzle = muzzlePosition();
-        Optional<InterceptSolver.Solution> sol = InterceptSolver.solve(
-                Conv.core(muzzle), cfg.terminalSpeed(), threatPos, threatVel,
+        Optional<InterceptSolver.Solution> sol = ColdLaunch.solve(
+                Conv.core(muzzle), cfg, minimumRange(), threatPos, threatVel,
                 manager.accelerationOf(trackId));
-        if (sol.isEmpty() || sol.get().time() > cfg.maxFlightTime()
+        if (sol.isEmpty()
                 || sol.get().point().y() <= level.getMinY()
                 || !drawLaunchPower(powerRadar)) {
             return false;
@@ -172,15 +184,10 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
         if (!consumeOneRocket()) {
             return;
         }
-        Vec3 boost = boostTowards(muzzle, Conv.mc(sol.point()));
         CruiseMissileEntity interceptor = InterceptorLaunches.againstMission(
-                level, muzzle, missionId, manager, boost, cfg, interceptorTerrain(level), iffCode);
+                level, muzzle, missionId, manager, cfg, interceptorTerrain(level), newFuze(), iffCode);
         recordLaunch(level, interceptor);
 
-        level.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 32, 0.25, 0.25, 0.25, 0.08);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, muzzle.x, muzzle.y, muzzle.z, 24, 0.25, 0.25, 0.25, 0.03);
-        level.playSound(null, getBlockPos(), ModernWarfareSounds.INTERCEPTOR_LAUNCH, SoundSource.BLOCKS,
-                ModernWarfareSounds.LAUNCH_VOLUME, ModernWarfareSounds.INTERCEPTOR_LAUNCH_PITCH * 0.8f);
         Broadcasts.nearby(level, Component.translatable("message.modern_warfare.broadcast.abm_launch",
                 missionId, String.format("%.1f", sol.time())), muzzle);
     }

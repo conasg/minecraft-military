@@ -27,6 +27,7 @@ package com.conasg.modernwarfare.core.ballistic;
  * @param railLaunch      true = the round leaves a rail already AT the loft attitude (rocket
  *                        artillery), instead of vertical eject + pitch-over (the missile tube).
  *                        Required for the flat branch: a vertical launch program buries it.
+ * @param coastTime       seconds between leaving the tube and motor light; the climb slows meanwhile
  */
 public record BallisticConfig(
         double gravity,
@@ -41,9 +42,21 @@ public record BallisticConfig(
         double maxFlightTime,
         double minWorldY,
         double reentryHandoff,
-        boolean railLaunch) {
+        boolean railLaunch,
+        double coastTime) {
 
-    private static final BallisticConfig DEFAULT = builder().build();
+    /** Thrown clear of the silo, and lit just before it stops climbing. */
+    private static final BallisticConfig DEFAULT = builder().ejectSpeed(20.0).coastTime(0.85).build();
+
+    /** Whether the motor is lit {@code t} seconds after launch. */
+    public boolean motorLit(double t) {
+        return t >= coastTime && t < burnoutTime();
+    }
+
+    /** Seconds from launch to burnout. */
+    public double burnoutTime() {
+        return coastTime + burnTime;
+    }
 
     public static BallisticConfig defaults() {
         return DEFAULT;
@@ -53,14 +66,14 @@ public record BallisticConfig(
     public BallisticConfig withBurnTime(double newBurnTime) {
         return new BallisticConfig(gravity, boostAccel, newBurnTime, pitchOverStart, dragCoeff,
                 ejectSpeed, minLoftDeg, maxLoftDeg, hitRadius, maxFlightTime, minWorldY,
-                reentryHandoff, railLaunch);
+                reentryHandoff, railLaunch, coastTime);
     }
 
     /** This config with a different loft band — high-angle (plunging) fire uses the lofted side. */
     public BallisticConfig withLoftBand(double newMinLoftDeg, double newMaxLoftDeg) {
         return new BallisticConfig(gravity, boostAccel, burnTime, pitchOverStart, dragCoeff,
                 ejectSpeed, newMinLoftDeg, newMaxLoftDeg, hitRadius, maxFlightTime, minWorldY,
-                reentryHandoff, railLaunch);
+                reentryHandoff, railLaunch, coastTime);
     }
 
     public static Builder builder() {
@@ -82,6 +95,7 @@ public record BallisticConfig(
         private double minWorldY = -64.0;
         private double reentryHandoff = 225.0;
         private boolean railLaunch = false;
+        private double coastTime = 0.0;
 
         public Builder gravity(double v) { this.gravity = v; return this; }
         public Builder boostAccel(double v) { this.boostAccel = v; return this; }
@@ -96,11 +110,12 @@ public record BallisticConfig(
         public Builder minWorldY(double v) { this.minWorldY = v; return this; }
         public Builder reentryHandoff(double v) { this.reentryHandoff = v; return this; }
         public Builder railLaunch(boolean v) { this.railLaunch = v; return this; }
+        public Builder coastTime(double v) { this.coastTime = v; return this; }
 
         public BallisticConfig build() {
             return new BallisticConfig(gravity, boostAccel, burnTime, pitchOverStart, dragCoeff,
                     ejectSpeed, minLoftDeg, maxLoftDeg, hitRadius, maxFlightTime, minWorldY,
-                    reentryHandoff, railLaunch);
+                    reentryHandoff, railLaunch, coastTime);
         }
     }
 }

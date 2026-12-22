@@ -43,7 +43,8 @@ public final class ScriptedMotionModel implements MotionModel {
         }
 
         // 1) Steer, bounded by the turn-rate (g) limit.
-        double maxTurn = AeroLimits.maxTurnRate(speed, config) * dt;
+        double maxTurn = Math.max(AeroLimits.maxTurnRate(speed, config),
+                command.nozzleTurnRate() * command.throttle()) * dt;
         Vec3 newForward = forward.rotateTowards(command.desiredDirection(), maxTurn);
 
         // 2) Thrust along the new body axis, minus drag.

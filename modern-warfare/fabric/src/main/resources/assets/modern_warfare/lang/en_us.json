@@ -191,6 +191,7 @@
   "tooltip.modern_warfare.missile.warhead": "Warhead: %s",
   "subtitles.modern_warfare.ciws_fire": "Phalanx CIWS fires",
   "subtitles.modern_warfare.console_click": "Console clicks",
+  "subtitles.modern_warfare.cold_launch": "Missile is thrown from its tube",
   "subtitles.modern_warfare.console_launch": "Salvo committed",
   "subtitles.modern_warfare.drone_rotor": "Drone buzzes",
   "subtitles.modern_warfare.interceptor_flight": "Interceptor screams past",

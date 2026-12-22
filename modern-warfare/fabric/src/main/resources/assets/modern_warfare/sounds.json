@@ -3,7 +3,8 @@
     "subtitle": "subtitles.modern_warfare.missile_launch",
     "sounds": [
       {
-        "name": "modern_warfare:missile_launch"
+        "name": "modern_warfare:missile_launch",
+        "attenuation_distance": 240
       }
     ]
   },
@@ -30,10 +31,8 @@
     "subtitle": "subtitles.modern_warfare.interceptor_launch",
     "sounds": [
       {
-        "name": "minecraft:entity.firework_rocket.launch",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 1.1
+        "name": "modern_warfare:rocket_ignition",
+        "attenuation_distance": 280
       }
     ]
   },
@@ -41,9 +40,8 @@
     "subtitle": "subtitles.modern_warfare.interceptor_flight",
     "sounds": [
       {
-        "name": "minecraft:item.elytra.flying",
-        "type": "event",
-        "pitch": 1.4
+        "name": "modern_warfare:rocket_flight",
+        "attenuation_distance": 240
       }
     ]
   },
@@ -125,10 +123,9 @@
   "ballistic_flight": {
     "sounds": [
       {
-        "name": "minecraft:entity.blaze.burn",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.55
+        "name": "modern_warfare:rocket_flight",
+        "pitch": 0.7,
+        "attenuation_distance": 280
       }
     ]
   },
@@ -190,6 +187,15 @@
         "name": "modern_warfare:ciws_tail",
         "stream": false,
         "attenuation_distance": 140
+      }
+    ]
+  },
+  "cold_launch": {
+    "subtitle": "subtitles.modern_warfare.cold_launch",
+    "sounds": [
+      {
+        "name": "modern_warfare:cold_launch",
+        "attenuation_distance": 120
       }
     ]
   }

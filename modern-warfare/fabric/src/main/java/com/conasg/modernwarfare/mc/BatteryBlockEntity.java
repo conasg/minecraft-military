@@ -2,7 +2,9 @@ package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.intercept.ColdLaunch;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
+import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.mc.airdefense.BatteryInstallation;
 import com.conasg.modernwarfare.mc.airdefense.InterceptorFlights;
@@ -16,11 +18,9 @@ import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -55,6 +55,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     private static final MissileConfig INTERCEPTOR_CONFIG = MissileConfig.builder()
             .gravity(20).maxThrustAccel(110).dragCoeff(0.010) // terminal speed ~105 blocks/s (catches 80 b/s Storm Shadows)
             .aeroTurnCoeff(0.35).maxLateralG(16)              // high-G agile terminal lead pulls
+            .ejectSpeed(20).ignitionDelay(3).clearanceHeight(100).tipOverTime(1.6)  // thrown clear, slows, then lights
             .hitRadius(3.5).maxFlightTime(75).minWorldY(-64)  // extended engagement reach
             .build();
 
@@ -66,10 +67,10 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     protected static final int RELOAD_TICKS = 20;
     /** Spawn the interceptor this far above the battery so it clears the block. */
     protected static final double LAUNCH_HEIGHT = 1.5;
-    /** Initial boost speed (blocks/s) toward the intercept point; it accelerates to terminal from there. */
-    protected static final double BOOST_SPEED = 48.0;
-    /** Upward bias added to the boost so the interceptor leaves the tube before pulling lead. */
-    protected static final double BOOST_LIFT = 8.0;
+    /** Closer threats are left to the CIWS and laser: this burst would rain down on the base it protects. */
+    private static final double MINIMUM_RANGE = 60.0;
+    /** The warhead goes live this fraction of the minimum range from the tube. */
+    private static final double ARMING_FRACTION = 0.6;
     private static final int RELINK_INTERVAL = 20;
     /** FE drawn from the installation's buffer per interceptor launch (only when power is required). */
     protected static final int LAUNCH_COST = 2000;
@@ -92,12 +93,28 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         this.radarLinks = new RadarLinks(this, RELINK_INTERVAL, true, this::setChanged);
         this.ammo = new WarfareMagazine(CAPACITY, this::acceptsRocket, this::setChanged);
         this.installation = new BatteryInstallation(this, radarLinks,
-                this::readyToEngage, this::muzzlePosition);
+                this::readyToEngage);
     }
 
-    /** Test seam for scenarios whose synthetic flight terrain differs from the GameTest structure. */
+    /**
+     * Sets up a test range: flat ground of its own, and no minimum range, because GameTest arenas are far
+     * smaller than a real engagement.
+     */
     public void setInterceptorTerrainForTesting(TerrainSampler terrain) {
         interceptorTerrainOverride = terrain;
+    }
+
+    /** The closest to the tube this battery will meet a threat, in blocks. */
+    public final double minimumRange() {
+        return interceptorTerrainOverride != null ? 0.0 : engagementMinimum();
+    }
+
+    protected double engagementMinimum() {
+        return MINIMUM_RANGE;
+    }
+
+    protected final InterceptorFuze newFuze() {
+        return new InterceptorFuze(minimumRange() * ARMING_FRACTION);
     }
 
     protected final TerrainSampler interceptorTerrain(ServerLevel level) {
@@ -222,7 +239,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         Vec3 muzzle = muzzlePosition();
 
         Optional<SamTargeting.Engagement> selected =
-                SamTargeting.select(level, radars, muzzle, cfg, installation);
+                SamTargeting.select(level, radars, this, cfg, installation);
         if (selected.isEmpty()) {
             return;
         }
@@ -248,13 +265,18 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
             return Double.POSITIVE_INFINITY;
         }
         MissileConfig cfg = interceptorConfig();
-        Optional<InterceptSolver.Solution> sol = InterceptSolver.solve(
-                Conv.core(muzzlePosition()), cfg.terminalSpeed(), Conv.core(threat.position()),
-                Conv.core(threat.getDeltaMovement().scale(20.0)));
-        if (sol.isEmpty() || sol.get().time() > cfg.maxFlightTime()) {
+        Optional<InterceptSolver.Solution> sol = solveIntercept(threat, cfg);
+        if (sol.isEmpty()) {
             return Double.POSITIVE_INFINITY;
         }
         return sol.get().time();
+    }
+
+    /** Where this battery's interceptor would meet {@code threat} if launched now. */
+    public final Optional<InterceptSolver.Solution> solveIntercept(Entity threat, MissileConfig cfg) {
+        return ColdLaunch.solve(Conv.core(muzzlePosition()), cfg, minimumRange(),
+                Conv.core(threat.position()), Conv.core(threat.getDeltaMovement().scale(20.0)),
+                com.conasg.modernwarfare.core.math.Vec3.ZERO);
     }
 
     /** Immediately fire an interceptor at {@code trackId} on operator command. */
@@ -272,10 +294,8 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         RadarBlockEntity powerRadar = radars.getFirst();
         MissileConfig cfg = interceptorConfig();
         Vec3 muzzle = muzzlePosition();
-        Optional<InterceptSolver.Solution> sol = InterceptSolver.solve(
-                Conv.core(muzzle), cfg.terminalSpeed(), Conv.core(threat.position()),
-                Conv.core(threat.getDeltaMovement().scale(20.0)));
-        if (sol.isEmpty() || sol.get().time() > cfg.maxFlightTime() || !drawLaunchPower(powerRadar)) {
+        Optional<InterceptSolver.Solution> sol = solveIntercept(threat, cfg);
+        if (sol.isEmpty() || !drawLaunchPower(powerRadar)) {
             return false;
         }
         fireInterceptor(level, muzzle, threat, sol.get(), cfg, powerRadar.iffCode());
@@ -288,16 +308,10 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         if (!consumeOneRocket()) {
             return; // out of ammo (guarded by loadedCount() in tickServer, but stay safe)
         }
-        Vec3 boost = boostTowards(muzzle, Conv.mc(sol.point()));
         CruiseMissileEntity interceptor = InterceptorLaunches.againstEntity(
-                level, muzzle, threat, boost, cfg, interceptorTerrain(level), iffCode);
+                level, muzzle, threat, cfg, interceptorTerrain(level), newFuze(), iffCode);
         recordLaunch(level, interceptor);
 
-        // Muzzle flash, launch roar, and a broadcast so the defender sees the battery react.
-        level.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 24, 0.2, 0.2, 0.2, 0.06);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, muzzle.x, muzzle.y, muzzle.z, 16, 0.2, 0.2, 0.2, 0.02);
-        level.playSound(null, getBlockPos(), ModernWarfareSounds.INTERCEPTOR_LAUNCH, SoundSource.BLOCKS,
-                ModernWarfareSounds.LAUNCH_VOLUME, ModernWarfareSounds.INTERCEPTOR_LAUNCH_PITCH);
         String msg = String.format("SAM battery: interceptor away on threat #%d (intercept in %.1fs)",
                 threat.getId(), sol.time());
         LOGGER.info(msg);
@@ -330,14 +344,6 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
 
     protected final Vec3 muzzlePosition() {
         return Vec3.atCenterOf(getBlockPos()).add(0, LAUNCH_HEIGHT, 0);
-    }
-
-    protected final Vec3 boostTowards(Vec3 muzzle, Vec3 interceptPoint) {
-        Vec3 direction = interceptPoint.subtract(muzzle);
-        if (direction.lengthSqr() < 1.0E-6) {
-            direction = new Vec3(0, 1, 0);
-        }
-        return direction.normalize().scale(BOOST_SPEED).add(0, BOOST_LIFT, 0);
     }
 
     protected final boolean drawLaunchPower(RadarBlockEntity radar) {

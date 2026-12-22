@@ -553,6 +553,7 @@ public class InfrastructureGameTests {
         helper.setBlock(btyRel, ModernWarfareRegistries.BATTERY);
         if (blockEntity(helper, btyRel) instanceof BatteryBlockEntity battery) {
             loadRockets(battery, 2);
+            battery.setInterceptorTerrainForTesting(new FlatTerrain(helper.absolutePos(BlockPos.ZERO).getY()));
         }
 
         if (blockEntity(helper, monRel) instanceof PanelBlockEntity monitor) {
@@ -595,9 +596,11 @@ public class InfrastructureGameTests {
         helper.setBlock(btyBRel, ModernWarfareRegistries.BATTERY);
         if (blockEntity(helper, btyARel) instanceof BatteryBlockEntity battery) {
             loadRockets(battery, 2);
+            battery.setInterceptorTerrainForTesting(new FlatTerrain(helper.absolutePos(BlockPos.ZERO).getY()));
         }
         if (blockEntity(helper, btyBRel) instanceof BatteryBlockEntity battery) {
             loadRockets(battery, 2);
+            battery.setInterceptorTerrainForTesting(new FlatTerrain(helper.absolutePos(BlockPos.ZERO).getY()));
         }
 
         if (blockEntity(helper, monRel) instanceof PanelBlockEntity monitor) {

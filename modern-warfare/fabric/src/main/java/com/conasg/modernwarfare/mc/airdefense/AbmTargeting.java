@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.airdefense;
 
 import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.intercept.ColdLaunch;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.sensing.Track;
@@ -21,7 +22,8 @@ public final class AbmTargeting {
 
     public static Optional<Engagement> select(ServerLevel level, List<RadarBlockEntity> radars,
                                               Set<Integer> engaged, net.minecraft.world.phys.Vec3 muzzle,
-                                              MissileConfig config, BallisticFlightManager missions) {
+                                              MissileConfig config, double minimumRange,
+                                              BallisticFlightManager missions) {
         for (RadarBlockEntity radar : radars) {
             for (Track track : radar.tracks()) {
                 int missionId = (int) track.id();
@@ -34,10 +36,10 @@ public final class AbmTargeting {
                 if (threatPosition == null || threatVelocity == null) {
                     continue;
                 }
-                Optional<InterceptSolver.Solution> solution = InterceptSolver.solve(
-                        Conv.core(muzzle), config.terminalSpeed(), threatPosition, threatVelocity,
+                Optional<InterceptSolver.Solution> solution = ColdLaunch.solve(
+                        Conv.core(muzzle), config, minimumRange, threatPosition, threatVelocity,
                         missions.accelerationOf(missionId));
-                if (solution.isEmpty() || solution.get().time() > config.maxFlightTime()
+                if (solution.isEmpty()
                         || solution.get().point().y() <= level.getMinY()) {
                     continue;
                 }

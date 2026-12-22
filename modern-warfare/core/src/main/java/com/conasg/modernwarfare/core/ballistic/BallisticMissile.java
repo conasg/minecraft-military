@@ -106,7 +106,7 @@ public final class BallisticMissile implements Flight {
         if (status.isTerminal()) {
             return;
         }
-        boolean thrusting = totalTime < cfg.burnTime();
+        boolean thrusting = cfg.motorLit(totalTime);
         Vec3 attitude = thrusting ? boostAttitude(totalTime, loftRad, azimuthRad, cfg) : Vec3.ZERO;
         Vec3 extraAccel = (!thrusting && marvEnabled && state.velocity().y() < 0.0)
                 ? computeMarvAeroAccel()
@@ -136,10 +136,11 @@ public final class BallisticMissile implements Flight {
         if (cfg.railLaunch()) {
             return railAttitude(loftRad, azimuthRad); // the rail set the attitude; hold it
         }
-        if (t <= cfg.pitchOverStart()) {
+        double burning = t - cfg.coastTime();
+        if (burning <= cfg.pitchOverStart()) {
             return Vec3.UP;
         }
-        double ramp = Math.min(1.0, (t - cfg.pitchOverStart())
+        double ramp = Math.min(1.0, (burning - cfg.pitchOverStart())
                 / Math.max(1e-6, cfg.burnTime() - cfg.pitchOverStart()));
         double tilt = (Math.PI / 2 - loftRad) * ramp;
         Vec3 hdir = new Vec3(Math.sin(azimuthRad), 0, Math.cos(azimuthRad));
@@ -270,7 +271,7 @@ public final class BallisticMissile implements Flight {
         // 0) Proximity fuze (airburst/cluster payloads): armed post-burnout, descending, near the
         //    target — same footprint judgement as the cruise controller.
         double fuze = warhead.fuzeHeight();
-        if (fuze > 0 && totalTime >= cfg.burnTime() && vel.y() < 0) {
+        if (fuze > 0 && totalTime >= cfg.burnoutTime() && vel.y() < 0) {
             double horizontalToTarget = Math.hypot(b.x() - target.x(), b.z() - target.z());
             if (horizontalToTarget <= cfg.hitRadius() * 3 + fuze
                     && b.y() - terrain.groundHeight(b.x(), b.z()) <= fuze) {
@@ -319,7 +320,7 @@ public final class BallisticMissile implements Flight {
     // --- accessors ---
 
     public Phase phase() {
-        return totalTime < cfg.burnTime() ? Phase.BOOST : Phase.MIDCOURSE;
+        return totalTime < cfg.burnoutTime() ? Phase.BOOST : Phase.MIDCOURSE;
     }
 
     /** Descending into the reentry-handoff band above the target — terminal airspace. */
@@ -346,6 +347,11 @@ public final class BallisticMissile implements Flight {
 
     public Warhead warhead() {
         return warhead;
+    }
+
+    @Override
+    public boolean motorBurning() {
+        return cfg.motorLit(totalTime);
     }
 
     @Override

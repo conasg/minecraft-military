@@ -311,10 +311,14 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.clear();
                     CiwsTracerRenderer.clear();
                     BallisticReentryRenderer.clear();
+                    LaunchEffects.clear();
                     LaserTurretRenderer.clearSlewCache();
                     ConsoleBlockRenderer.clearAll();
                     com.conasg.modernwarfare.mc.client.thermal.ClientThermalWorld.clear();
                 }));
+
+        ClientPlayNetworking.registerGlobalReceiver(com.conasg.modernwarfare.mc.network.InterceptDebrisPayload.TYPE,
+                (payload, ctx) -> ctx.client().execute(() -> WreckageEffects.burst(payload)));
 
         ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             Minecraft mc = Minecraft.getInstance();
@@ -340,6 +344,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             CiwsTracerRenderer.submit(ctx);
             BallisticReentryRenderer.submit(ctx);
             AirframeEffectsRenderer.submit(ctx);
+            LaunchEffects.submit(ctx);
             BomberSightRenderer.submit(ctx);
         });
     }

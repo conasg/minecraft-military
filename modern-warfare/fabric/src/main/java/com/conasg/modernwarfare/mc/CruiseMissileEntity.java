@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.flight.Flight;
 import com.conasg.modernwarfare.core.flight.FlightController;
+import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
 import com.conasg.modernwarfare.core.warhead.ImpactContext;
 import com.conasg.modernwarfare.core.warhead.Warhead;
@@ -61,6 +62,9 @@ public class CruiseMissileEntity extends Entity {
             SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
     /** Synced so the client draws the big two-stage ABM rather than the SAM. */
     private static final EntityDataAccessor<Boolean> DATA_ANTI_BALLISTIC =
+            SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Synced so the client shows flame, smoke and sound only while the motor is lit. */
+    private static final EntityDataAccessor<Boolean> DATA_MOTOR =
             SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
     /** Synced when control/propulsion is shot out and the missile is arcing down to crash. */
     private static final EntityDataAccessor<Boolean> DATA_CRIPPLED =
@@ -152,22 +156,16 @@ public class CruiseMissileEntity extends Entity {
     }
 
     /**
-     * Launch this missile as an interceptor: it homes (via {@code ProNav}) on a live threat entity
-     * and destroys it on contact. Launched already airborne with {@code boostVelocity} (the battery
-     * fires it toward the predicted intercept point); guidance re-solves the lead each tick from the
-     * threat's current motion. Must be called server-side after the entity is positioned at the muzzle.
+     * Launch this missile as a SAM. It is thrown straight up out of the tube, lights its motor as it slows,
+     * then homes (via {@code ProNav}) on a live threat, re-solving the lead each tick. Must be called
+     * server-side after the entity is positioned at the muzzle.
      */
-    public void launchInterceptor(Entity threat, Vec3 boostVelocity, MissileConfig config, Warhead warhead) {
-        launchInterceptor(threat, boostVelocity, config, warhead, new LevelTerrainSampler(level()));
-    }
-
-    /** As above, with an explicit terrain sampler — used by GameTests to fly over a synthetic ground. */
-    public void launchInterceptor(Entity threat, Vec3 boostVelocity, MissileConfig config, Warhead warhead,
-                                  com.conasg.modernwarfare.core.terrain.TerrainSampler terrain) {
-        beginInterceptorFlight(LaunchScenario.interceptor(
-                Conv.core(position()), Conv.core(boostVelocity), new EntityTargetSource(threat),
-                terrain, config, warhead), InterceptionTarget.entity(threat),
-                boostVelocity, config, warhead);
+    public void launchInterceptor(Entity threat, MissileConfig config, Warhead warhead,
+                                  com.conasg.modernwarfare.core.terrain.TerrainSampler terrain,
+                                  InterceptorFuze fuze) {
+        beginInterceptorFlight(LaunchScenario.coldInterceptor(
+                Conv.core(position()), new EntityTargetSource(threat), terrain, config, warhead, fuze),
+                InterceptionTarget.entity(threat), config, warhead);
     }
 
     /**
@@ -176,11 +174,12 @@ public class CruiseMissileEntity extends Entity {
      * manager. On HIT the airburst fires and the mission is closed as intercepted.
      */
     public void launchMissionInterceptor(int missionId, com.conasg.modernwarfare.core.TargetSource source,
-                                         Vec3 boostVelocity, MissileConfig config, Warhead warhead,
-                                         com.conasg.modernwarfare.core.terrain.TerrainSampler terrain) {
-        beginInterceptorFlight(LaunchScenario.interceptor(
-                Conv.core(position()), Conv.core(boostVelocity), source, terrain, config, warhead),
-                InterceptionTarget.mission(missionId), boostVelocity, config, warhead);
+                                         MissileConfig config, Warhead warhead,
+                                         com.conasg.modernwarfare.core.terrain.TerrainSampler terrain,
+                                         InterceptorFuze fuze) {
+        beginInterceptorFlight(LaunchScenario.coldInterceptor(
+                Conv.core(position()), source, terrain, config, warhead, fuze),
+                InterceptionTarget.mission(missionId), config, warhead);
     }
 
     private void beginConfiguredFlight(Flight flight, MissileConfig config, Warhead warhead) {
@@ -189,14 +188,11 @@ public class CruiseMissileEntity extends Entity {
         beginFlight(flight);
     }
 
-    private void beginInterceptorFlight(Flight flight, InterceptionTarget target, Vec3 boostVelocity,
+    private void beginInterceptorFlight(Flight flight, InterceptionTarget target,
                                         MissileConfig config, Warhead warhead) {
         this.interceptionTarget = target;
         showAsInterceptor(target.entity() == null);
         beginConfiguredFlight(flight, config, warhead);
-        // Seed the entity transform so the first rendered frame already points along the boost.
-        setDeltaMovement(boostVelocity.scale(FlightTickRunner.TICK_SECONDS));
-        applyVelocityOrientation(boostVelocity.x, boostVelocity.y, boostVelocity.z);
     }
 
     @Override
@@ -271,6 +267,7 @@ public class CruiseMissileEntity extends Entity {
             return;
         }
         FlightTickRunner.advance(activeController);
+        entityData.set(DATA_MOTOR, activeController.motorBurning());
 
         var s = activeController.state();
         setPos(s.position().x(), s.position().y(), s.position().z());
@@ -339,6 +336,13 @@ public class CruiseMissileEntity extends Entity {
     protected void beginFlight(Flight flight) {
         this.controller = flight;
         this.launchOrigin = position();
+        // Seed the entity transform so the first rendered frame already points the way it is going.
+        Vec3 velocity = Conv.mc(flight.state().velocity());
+        setDeltaMovement(velocity.scale(FlightTickRunner.TICK_SECONDS));
+        applyVelocityOrientation(velocity.x, velocity.y, velocity.z);
+        this.yRotO = getYRot();
+        this.xRotO = getXRot();
+        entityData.set(DATA_MOTOR, flight.motorBurning());
         FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
         if (!isInterceptor() && level() instanceof ServerLevel server) {
             prewarmTargetIfImminent(server, flight, true);
@@ -406,12 +410,14 @@ public class CruiseMissileEntity extends Entity {
 
     /**
      * Detonate this missile's loaded warhead in place — e.g. when an interceptor's blast cooks it off
-     * mid-air — then remove the missile. The warhead decides the effect (HE craters, marker flashes).
+     * mid-air — then remove the missile. See {@code ImpactReport.shotDown} for how that tames the warhead.
      */
     public void cookOff(ServerLevel server) {
         ImpactContext ctx = new ImpactContext(
                 Conv.core(position()), Conv.core(getDeltaMovement().scale(20.0)), false, config);
-        ImpactEffects.apply(server, warhead.detonate(ctx), this);
+        double height = getY() - server.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                getBlockX(), getBlockZ());
+        ImpactEffects.apply(server, warhead.detonate(ctx).shotDown(height), this);
         discard();
     }
 
@@ -469,6 +475,7 @@ public class CruiseMissileEntity extends Entity {
         }
         this.crippled = true;
         this.entityData.set(DATA_CRIPPLED, true);
+        this.entityData.set(DATA_MOTOR, false);
         this.controller = null;
         this.terminalStatus = FlightStatus.CRASHED;
         MissileOutcomeReporter.reportConsole(server, originConsole, reportId(), FlightStatus.CRASHED);
@@ -546,6 +553,11 @@ public class CruiseMissileEntity extends Entity {
     /** True for the ABM battery's interceptor, false for the SAM battery's. */
     public boolean isAntiBallistic() {
         return entityData.get(DATA_ANTI_BALLISTIC);
+    }
+
+    /** Whether the motor is lit; false while coasting out of the tube and after burnout. */
+    public boolean isMotorBurning() {
+        return entityData.get(DATA_MOTOR);
     }
 
     void showAsInterceptor(boolean antiBallistic) {
@@ -830,6 +842,7 @@ public class CruiseMissileEntity extends Entity {
         builder.define(DATA_INTERCEPTOR, false);
         builder.define(DATA_ANTI_BALLISTIC, false);
         builder.define(DATA_CRIPPLED, false);
+        builder.define(DATA_MOTOR, false);
     }
 
     @Override

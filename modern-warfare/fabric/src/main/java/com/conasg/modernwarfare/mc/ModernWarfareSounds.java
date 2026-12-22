@@ -10,6 +10,7 @@ import net.minecraft.sounds.SoundEvent;
  */
 public final class ModernWarfareSounds {
 
+    public static final SoundEvent COLD_LAUNCH = registerSound("cold_launch");
     public static final SoundEvent MISSILE_LAUNCH = registerSound("missile_launch");
     public static final SoundEvent MISSILE_FLIGHT = registerSound("missile_flight");
     public static final SoundEvent MISSILE_FLIGHT_DISTANT = registerSound("missile_flight_distant");
@@ -39,8 +40,6 @@ public final class ModernWarfareSounds {
     public static final float SIREN_PITCH = 1.0f;
 
     public static final float LAUNCH_VOLUME = 1.55f;
-    public static final float MISSILE_LAUNCH_PITCH = 1.0f;
-    public static final float INTERCEPTOR_LAUNCH_PITCH = 1.1f;
 
     public static final float IMPACT_VOLUME_BASE = 2.6f;
     public static final float IMPACT_VOLUME_PER_POWER = 1.0f;
@@ -68,6 +67,8 @@ public final class ModernWarfareSounds {
     public static final double INCOMING_DIVE_FRACTION = 0.5;
     public static final double INCOMING_MIN_SPEED = 45.0;
     public static final int FLIGHT_FADE_IN_TICKS = 42;
+    /** A rocket is at full roar almost at once, unlike a jet spooling up. */
+    public static final int ROCKET_FADE_IN_TICKS = 8;
     public static final double DOPPLER_SPEED_OF_SOUND = 110.0;
 
     private ModernWarfareSounds() {

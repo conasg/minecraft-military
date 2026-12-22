@@ -31,6 +31,9 @@ public record ImpactReport(
         ChemicalAgent chemicalAgent,
         NuclearSubtype nuclearSubtype) {
 
+    private static final double SHOT_DOWN_AIRBURST_HEIGHT = 5.0;
+    private static final double TRIGGER_POWER = 3.5;
+
     /** Backwards-compatible 9-argument constructor for non-nuclear warheads. */
     public ImpactReport(
             WarheadType type,
@@ -44,6 +47,22 @@ public record ImpactReport(
             ChemicalAgent chemicalAgent) {
         this(type, center, radius, power, destroysTerrain, impactVelocity,
                 submunitions, penetrationDepth, chemicalAgent, NuclearSubtype.NONE);
+    }
+
+    /**
+     * What this warhead does when it is shot down instead of arriving. A nuclear weapon only sets off its
+     * conventional trigger, because a chain reaction needs perfect timing. Explosives hit well above the
+     * ground burst in the air, so they dig no crater.
+     */
+    public ImpactReport shotDown(double heightAboveGround) {
+        boolean inTheAir = heightAboveGround > SHOT_DOWN_AIRBURST_HEIGHT;
+        return switch (type) {
+            case NUCLEAR -> inTheAir ? airburst(center, 6.0, TRIGGER_POWER, impactVelocity)
+                    : highExplosive(center, 4.0, TRIGGER_POWER, true, impactVelocity);
+            case HIGH_EXPLOSIVE, BUNKER_BUSTER -> inTheAir ? airburst(center, radius, power, impactVelocity) : this;
+            case THERMOBARIC -> inTheAir ? airburst(center, 6.0, 5.0, impactVelocity) : this;
+            default -> this;
+        };
     }
 
     /** Impact speed in blocks/s. */

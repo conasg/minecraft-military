@@ -123,7 +123,7 @@ final class BallisticReentryRenderer {
 
             if (missile.isClientReentry()) {
                 updateReentryTrack(missile, pos, vel, dt);
-            } else if (missile.isClientBoosting()) {
+            } else if (missile.isClientBoosting() && missile.isMotorBurning()) {
                 updateBoostTrack(missile, pos, vel);
             }
         }

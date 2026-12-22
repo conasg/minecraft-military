@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.core.guidance.Acquisition;
 import com.conasg.modernwarfare.core.guidance.GuidancePhase;
 import com.conasg.modernwarfare.core.guidance.ProNav;
 import com.conasg.modernwarfare.core.guidance.TerrainFollowingCruise;
+import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.guidance.TerminalDive;
 import com.conasg.modernwarfare.core.guidance.TerminalPopUp;
 import com.conasg.modernwarfare.core.math.Vec3;
@@ -59,6 +60,18 @@ public final class LaunchScenario {
         MissileState initial = new MissileState(pos, velocity);
         FlightContext ctx = new FlightContext(TargetSource.fixed(target), terrain, config);
         return new FlightController(new ScriptedMotionModel(), null, cruisePlan(), ctx, initial);
+    }
+
+    /**
+     * An interceptor thrown straight up out of its tube. It slows, lights its motor, swings round towards
+     * the threat and homes via {@link ProNav}.
+     */
+    public static FlightController coldInterceptor(Vec3 tube, TargetSource target, TerrainSampler terrain,
+                                                   MissileConfig config, Warhead warhead, InterceptorFuze fuze) {
+        MissileState initial = new MissileState(tube, new Vec3(0, config.ejectSpeed(), 0));
+        FlightContext ctx = new FlightContext(target, terrain, config);
+        return new FlightController(new ScriptedMotionModel(), new ColdEject(), List.of(new ProNav()), ctx,
+                initial, warhead, fuze);
     }
 
     /**

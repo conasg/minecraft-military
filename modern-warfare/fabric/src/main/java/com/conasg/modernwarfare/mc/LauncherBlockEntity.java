@@ -181,10 +181,10 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
         missile.setIffCode(resolveOutboundIff(cfg)); // hardware-required IFF: bare rounds squawk ""
         server.addFreshEntity(missile);
         magazine.extractItem(0, 1, false);
-        // The OWA attack drone has its own launch bark; cruise rounds get the missile bark.
-        server.playSound(null, getBlockPos(),
-                missile instanceof OwaDroneEntity ? ModernWarfareSounds.OWA_LAUNCH : ModernWarfareSounds.MISSILE_LAUNCH,
-                SoundSource.BLOCKS, ModernWarfareSounds.LAUNCH_VOLUME, ModernWarfareSounds.MISSILE_LAUNCH_PITCH);
+        if (missile instanceof OwaDroneEntity) { // the rest are heard from the missile: see LaunchEffects
+            server.playSound(null, getBlockPos(), ModernWarfareSounds.OWA_LAUNCH,
+                    SoundSource.BLOCKS, ModernWarfareSounds.LAUNCH_VOLUME, 1.0f);
+        }
         return missile;
     }
 

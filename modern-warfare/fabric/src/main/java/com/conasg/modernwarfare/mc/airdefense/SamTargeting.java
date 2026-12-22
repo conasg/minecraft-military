@@ -3,12 +3,11 @@ package com.conasg.modernwarfare.mc.airdefense;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.core.sensing.Track;
+import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
-import com.conasg.modernwarfare.mc.flight.Conv;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
 import java.util.List;
@@ -22,7 +21,7 @@ public final class SamTargeting {
     }
 
     public static Optional<Engagement> select(ServerLevel level, List<RadarBlockEntity> radars,
-                                              Vec3 muzzle, MissileConfig config,
+                                              BatteryBlockEntity battery, MissileConfig config,
                                               BatteryInstallation installation) {
         Set<Integer> engaged = installation.engagedThreats();
         Set<Integer> considered = new HashSet<>();
@@ -36,10 +35,8 @@ public final class SamTargeting {
                     continue;
                 }
 
-                Optional<InterceptSolver.Solution> solution = InterceptSolver.solve(
-                        Conv.core(muzzle), config.terminalSpeed(), Conv.core(threat.position()),
-                        Conv.core(threat.getDeltaMovement().scale(20.0)));
-                if (solution.isEmpty() || solution.get().time() > config.maxFlightTime()
+                Optional<InterceptSolver.Solution> solution = battery.solveIntercept(threat, config);
+                if (solution.isEmpty()
                         || installation.hasBetterShot(threat, solution.get().time(), config)) {
                     continue;
                 }

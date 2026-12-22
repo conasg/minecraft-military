@@ -81,6 +81,7 @@ public final class FlightNbt {
         tag.putDouble("minWorldY", config.minWorldY());
         tag.putDouble("reentryHandoff", config.reentryHandoff());
         tag.putBoolean("railLaunch", config.railLaunch());
+        tag.putDouble("coastTime", config.coastTime());
         return tag;
     }
 
@@ -90,6 +91,6 @@ public final class FlightNbt {
                 tag.getDoubleOr("pitchOverStart", 0.0), tag.getDoubleOr("dragCoeff", 0.0), tag.getDoubleOr("ejectSpeed", 0.0),
                 tag.getDoubleOr("minLoftDeg", 0.0), tag.getDoubleOr("maxLoftDeg", 0.0), tag.getDoubleOr("hitRadius", 0.0),
                 tag.getDoubleOr("maxFlightTime", 0.0), tag.getDoubleOr("minWorldY", 0.0), tag.getDoubleOr("reentryHandoff", 0.0),
-                tag.getBooleanOr("railLaunch", false));
+                tag.getBooleanOr("railLaunch", false), tag.getDoubleOr("coastTime", 0.0));
     }
 }

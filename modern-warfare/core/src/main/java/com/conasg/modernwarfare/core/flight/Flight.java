@@ -26,6 +26,11 @@ public interface Flight {
     /** The effect requested at impact, or {@code null} if the missile didn't strike a surface. */
     ImpactReport impactReport();
 
+    /** Whether the motor is lit, for flame, smoke and sound. */
+    default boolean motorBurning() {
+        return true;
+    }
+
     double totalTime();
 
     double maxAltitude();

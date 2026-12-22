@@ -123,7 +123,7 @@ final class AirframeEffectsRenderer {
         }
     }
 
-    private static float sunlight(ClientLevel level, float partialTick) {
+    static float sunlight(ClientLevel level, float partialTick) {
         float clear = 1.0f - 0.9f * level.getRainLevel(partialTick);
         return Mth.clamp(1.0f - level.getSkyDarken() / 5.0f, 0.0f, 1.0f) * clear;
     }

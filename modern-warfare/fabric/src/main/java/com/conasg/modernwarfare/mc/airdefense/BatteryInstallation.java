@@ -3,10 +3,8 @@ package com.conasg.modernwarfare.mc.airdefense;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
-import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.wiring.RadarLinks;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 /** Tracks loaded batteries and coordinates fire across batteries sharing a wired radar. */
 public final class BatteryInstallation {
@@ -24,14 +21,12 @@ public final class BatteryInstallation {
     private final BatteryBlockEntity owner;
     private final RadarLinks radarLinks;
     private final BooleanSupplier readyToEngage;
-    private final Supplier<Vec3> muzzlePosition;
 
     public BatteryInstallation(BatteryBlockEntity owner, RadarLinks radarLinks,
-                               BooleanSupplier readyToEngage, Supplier<Vec3> muzzlePosition) {
+                               BooleanSupplier readyToEngage) {
         this.owner = owner;
         this.radarLinks = radarLinks;
         this.readyToEngage = readyToEngage;
-        this.muzzlePosition = muzzlePosition;
     }
 
     public void connect() {
@@ -63,8 +58,6 @@ public final class BatteryInstallation {
 
     /** Whether another ready battery has a shorter (or tie-break-winning) shot on this threat. */
     public boolean hasBetterShot(Entity threat, double ownerTime, MissileConfig config) {
-        Vec3 threatPosition = threat.position();
-        Vec3 threatVelocity = threat.getDeltaMovement().scale(20.0);
         for (BatteryInstallation installation : ACTIVE) {
             if (installation == this
                     || installation.owner.getClass() != owner.getClass()
@@ -73,10 +66,8 @@ public final class BatteryInstallation {
                     || !installation.readyToEngage.getAsBoolean()) {
                 continue;
             }
-            Optional<InterceptSolver.Solution> solution = InterceptSolver.solve(
-                    Conv.core(installation.muzzlePosition.get()), config.terminalSpeed(),
-                    Conv.core(threatPosition), Conv.core(threatVelocity));
-            if (solution.isEmpty() || solution.get().time() > config.maxFlightTime()) {
+            Optional<InterceptSolver.Solution> solution = installation.owner.solveIntercept(threat, config);
+            if (solution.isEmpty()) {
                 continue;
             }
             double siblingTime = solution.get().time();

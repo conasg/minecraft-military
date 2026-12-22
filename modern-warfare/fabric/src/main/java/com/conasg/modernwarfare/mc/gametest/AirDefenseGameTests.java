@@ -306,7 +306,6 @@ public class AirDefenseGameTests {
 
     /** Two batteries sharing one radar must coordinate: one threat draws exactly one rocket, not two. */
     public void networkedBatteriesFireOneRocketPerThreat(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
         double footY = helper.absolutePos(new BlockPos(0, 2, 0)).getY();
         BlockPos radarRel = new BlockPos(4, 1, 6);
         BlockPos batteryARel = new BlockPos(4, 1, 8);
@@ -325,14 +324,9 @@ public class AirDefenseGameTests {
             loadRockets(b, BatteryBlockEntity.CAPACITY);
         }
 
-        // Spawned inside the barrier encasement so the LOS-gated sweep acquires it on its first
-        // pass (see batteryInterceptsACruiseMissile).
-        Vec3 spawn = Vec3.atCenterOf(helper.absolutePos(new BlockPos(44, 6, 6)));
-        Vec3 target = Vec3.atCenterOf(helper.absolutePos(new BlockPos(-160, 2, 6)));
-        CruiseMissileEntity threat = new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, level);
-        threat.setPos(spawn.x, spawn.y, spawn.z);
-        threat.launch(target, demoConfig(), new MarkerWarhead(), new FlatTerrain(footY));
-        level.addFreshEntity(threat);
+        // Hovering, so the first rocket can always reach it in this small arena: a second launch then means
+        // the batteries failed to coordinate, not that they rightly replaced a rocket that missed.
+        CruiseMissileEntity threat = spawnHoverTarget(helper, new BlockPos(40, 6, 8));
 
         helper.succeedWhen(() -> {
             if (!(blockEntity(helper, batteryARel) instanceof BatteryBlockEntity a)

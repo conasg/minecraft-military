@@ -85,6 +85,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `isResting` means on something solid and nearly still. `onGround` alone is false for a drone hovering at ground level.
 - Sound stays with the player's body while flying (`PilotEars`). Sound code should take the listener from `getSoundManager().getListenerTransform()`, not the camera.
 
+## Launches & Interception
+- Tube weapons launch cold: a gas charge throws them up, they slow, then the motor lights (`ColdEject`, `BallisticConfig.coastTime`). `isMotorBurning()` tells the client when. Anything that aims an interceptor must use `ColdLaunch.solve`, which allows for that delay; plain `InterceptSolver` aims too late.
+- Batteries never plan to meet a threat closer than `minimumRange()` (60 blocks AA, 90 ABM); that is the job of the CIWS and laser. `InterceptorFuze` keeps the warhead safe near the tube and self-destructs a rocket whose target is gone.
+- GameTest arenas are smaller than that range, so call `setInterceptorTerrainForTesting`, which also removes the minimum. Use `spawnHoverTarget` when counting rockets: a fast missile that close can be missed, and the replacement shot is correct.
+- `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow.
+
 ## Camera Feeds
 - `CameraRegistry` remembers every placed camera, so a `CctvMonitorBlockEntity` can list and aim them without loading their land. The screen decides which cells are live (camera exists, has power, reachable by cable or radio link) and calls `FeedSessions.watch` for players who can see it. A feed lapses a few seconds after the last call.
 - What a screen shows (cells, groups, lost cameras) is `ScreenPlan` in `:core`. A destroyed camera keeps its cell and shows NO SIGNAL.

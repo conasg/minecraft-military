@@ -155,12 +155,12 @@ public final class BallisticSolver {
         double t = 0;
         double apogee = launch.y();
         while (t < cfg.maxFlightTime()) {
-            boolean thrusting = t < cfg.burnTime();
+            boolean thrusting = cfg.motorLit(t);
             Vec3 attitude = thrusting
                     ? BallisticMissile.boostAttitude(t, loftRad, azimuthRad, cfg) : Vec3.ZERO;
             MissileState next = BallisticMissile.integrate(s, attitude, thrusting, cfg, DT);
             apogee = Math.max(apogee, next.position().y());
-            if (!thrusting && next.velocity().y() < 0 && next.position().y() <= targetY) {
+            if (t >= cfg.burnoutTime() && next.velocity().y() < 0 && next.position().y() <= targetY) {
                 double f = Vec3.clamp((s.position().y() - targetY)
                         / Math.max(1e-9, s.position().y() - next.position().y()), 0.0, 1.0);
                 Vec3 crossing = s.position().lerp(next.position(), f);
