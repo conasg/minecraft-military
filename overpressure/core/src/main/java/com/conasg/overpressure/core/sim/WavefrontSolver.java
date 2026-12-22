@@ -26,6 +26,9 @@ import java.util.Set;
  *       overpressure completely at coarse cell sizes (2–4 blocks), while open air skimming above
  *       flat ground propagates with zero artificial drag.</li>
  * </ol>
+ *
+ * <p>Travel distance is measured straight from the blast (or from the last corner the wave turned), not
+ * summed over grid steps, so damage in the open is round rather than diamond-shaped.
  */
 public final class WavefrontSolver {
 
@@ -35,6 +38,12 @@ public final class WavefrontSolver {
     private static final int[] DX = {1, -1, 0, 0, 0, 0};
     private static final int[] DY = {0, 0, 1, -1, 0, 0};
     private static final int[] DZ = {0, 0, 0, 0, 1, -1};
+
+    /** Step transmission that counts as open air. */
+    private static final float CLEAR = 0.99f;
+    /** Pressure left after wrapping round a corner, so a wall shelters what is right behind it. */
+    private static final float BEND_TRANSMISSION = 0.70f;
+    private static final float BEND_COST = 1.06f;
 
     private final BlastSpec spec;
     private final int cellSize;
@@ -107,8 +116,10 @@ public final class WavefrontSolver {
         effPath[startIdx] = 0.0f;
         trans[startIdx] = 1.0f;
 
-        byte[] incomingDir = new byte[totalCells];
-        Arrays.fill(incomingDir, (byte) -1);
+        Links links = new Links(world, cellSize, minCX, worldMinCY, minCZ, sx, sy, sz);
+        // Where the straight run towards each cell began: the blast itself, or the last corner or gap
+        int[] runStart = new int[totalCells];
+        runStart[startIdx] = startIdx;
 
         IntFloatMinHeap pq = new IntFloatMinHeap(Math.min(Math.max(256, totalCells / 8), 65_536));
         pq.push(startIdx, 0.0f);
@@ -124,56 +135,145 @@ public final class WavefrontSolver {
             if (curCost > maxEffectiveCost) {
                 break;
             }
-
-            int cz = idx % sz;
-            int tmp = idx / sz;
-            int cx = tmp % sx;
-            int cy = tmp / sx;
-            float curTrans = trans[idx];
-            int prevDir = incomingDir[idx];
-
-            for (int d = 0; d < 6; d++) {
-                int nx = cx + DX[d];
-                int ny = cy + DY[d];
-                int nz = cz + DZ[d];
-                if (nx < 0 || nx >= sx || ny < 0 || ny >= sy || nz < 0 || nz >= sz) {
+            if (!links.clearLine(runStart[idx], idx)) {
+                // No straight view after all, so the wave bent round the best neighbour it already reached
+                int corner = -1;
+                float best = Float.POSITIVE_INFINITY;
+                for (int d = 0; d < 6; d++) {
+                    int nb = links.neighbour(idx, d);
+                    if (nb < 0 || effPath[nb] >= curCost || effPath[nb] >= best || links.transmission(nb, d ^ 1) < CLEAR) {
+                        continue;
+                    }
+                    corner = nb;
+                    best = effPath[nb];
+                }
+                if (corner < 0) {
+                    effPath[idx] = Float.POSITIVE_INFINITY;
+                    trans[idx] = 0.0f;
                     continue;
                 }
-                int nIdx = flatIndex(nx, ny, nz, sx, sz);
+                runStart[idx] = corner;
+                trans[idx] = trans[corner] * BEND_TRANSMISSION;
+                effPath[idx] = best + cellSize * BEND_COST;
+                pq.push(idx, effPath[idx]);
+                continue;
+            }
 
-                // Center-to-center parallel fiber permeability across the shared cell boundary:
-                // - 1-block concrete wall anywhere between the two cell centers blocks ALL fibers -> 0.0 (airtight!).
-                // - Open air skimming above flat ground has >= 1/3 open air fibers -> 1.0 (zero fake ground drag!).
-                // - Narrow doorway/slit transmits proportionally to opening fraction.
-                float stepPerm = boundaryTransmission(
-                        world, cellSize,
-                        minCX + cx, worldMinCY + cy, minCZ + cz,
-                        DX[d], DY[d], DZ[d]
-                );
+            float curTrans = trans[idx];
+            for (int d = 0; d < 6; d++) {
+                int nIdx = links.neighbour(idx, d);
+                if (nIdx < 0) {
+                    continue;
+                }
+                float stepPerm = links.transmission(idx, d);
                 if (stepPerm <= 0.005f) {
                     continue;
                 }
-
-                // Subtle per-bend diffraction attenuation when wave turns 90 degrees around a corner/crater
-                float bendFactor = (prevDir >= 0 && prevDir != d) ? 0.92f : 1.0f;
-                float nextTrans = curTrans * stepPerm * bendFactor;
+                float nextTrans = curTrans * stepPerm;
                 if (nextTrans < 0.015f) {
                     continue;
                 }
-
-                float stepCost = cellSize / Math.max(0.20f, stepPerm) * (prevDir >= 0 && prevDir != d ? 1.06f : 1.0f);
-                float nextCost = curCost + stepCost;
-
+                // A doorway, slit or porous wall re-radiates from its far side
+                boolean clear = stepPerm >= CLEAR;
+                float nextCost = clear
+                        ? effPath[runStart[idx]] + links.distance(runStart[idx], nIdx)
+                        : curCost + cellSize / Math.max(0.20f, stepPerm);
                 if (nextCost < effPath[nIdx]) {
                     effPath[nIdx] = nextCost;
                     trans[nIdx] = nextTrans;
-                    incomingDir[nIdx] = (byte) d;
+                    runStart[nIdx] = clear ? runStart[idx] : nIdx;
                     pq.push(nIdx, nextCost);
                 }
             }
         }
 
         return new WavefrontSolver(spec, cellSize, ox, oy, oz, minCX, worldMinCY, minCZ, sx, sy, sz, effPath, trans);
+    }
+
+    /** Grid geometry plus a cache of how much pressure passes between neighbouring cells. */
+    private static final class Links {
+        private final VoxelWorldView world;
+        private final int cellSize;
+        private final int minCX, minCY, minCZ;
+        private final int sx, sy, sz;
+        /** Transmission through each cell's +X, +Y and +Z faces; NaN until measured. */
+        private final float[] faces;
+
+        Links(VoxelWorldView world, int cellSize, int minCX, int minCY, int minCZ, int sx, int sy, int sz) {
+            this.world = world;
+            this.cellSize = cellSize;
+            this.minCX = minCX;
+            this.minCY = minCY;
+            this.minCZ = minCZ;
+            this.sx = sx;
+            this.sy = sy;
+            this.sz = sz;
+            this.faces = new float[sx * sy * sz * 3];
+            Arrays.fill(faces, Float.NaN);
+        }
+
+        int neighbour(int idx, int d) {
+            int x = (idx / sz) % sx + DX[d];
+            int y = idx / sz / sx + DY[d];
+            int z = idx % sz + DZ[d];
+            return x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? -1 : flatIndex(x, y, z, sx, sz);
+        }
+
+        float transmission(int idx, int d) {
+            int axis = d >> 1;
+            int owner = (d & 1) == 0 ? idx : neighbour(idx, d);
+            float t = faces[owner * 3 + axis];
+            if (Float.isNaN(t)) {
+                int up = axis << 1;
+                t = boundaryTransmission(world, cellSize,
+                        minCX + (owner / sz) % sx, minCY + owner / sz / sx, minCZ + owner % sz,
+                        DX[up], DY[up], DZ[up]);
+                faces[owner * 3 + axis] = t;
+            }
+            return t;
+        }
+
+        float distance(int a, int b) {
+            int dx = (a / sz) % sx - (b / sz) % sx;
+            int dy = a / sz / sx - b / sz / sx;
+            int dz = a % sz - b % sz;
+            return cellSize * (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        /** Whether only open air lies between two cell centres. */
+        boolean clearLine(int from, int to) {
+            int dx = (to / sz) % sx - (from / sz) % sx;
+            int dy = to / sz / sx - from / sz / sx;
+            int dz = to % sz - from % sz;
+            int nx = Math.abs(dx);
+            int ny = Math.abs(dy);
+            int nz = Math.abs(dz);
+            int cur = from;
+            int ix = 0;
+            int iy = 0;
+            int iz = 0;
+            while (ix < nx || iy < ny || iz < nz) {
+                double tx = ix < nx ? (ix + 0.5) / nx : 2.0;
+                double ty = iy < ny ? (iy + 0.5) / ny : 2.0;
+                double tz = iz < nz ? (iz + 0.5) / nz : 2.0;
+                int d;
+                if (ty <= tx && ty <= tz) {
+                    d = dy > 0 ? 2 : 3;
+                    iy++;
+                } else if (tx <= tz) {
+                    d = dx > 0 ? 0 : 1;
+                    ix++;
+                } else {
+                    d = dz > 0 ? 4 : 5;
+                    iz++;
+                }
+                if (transmission(cur, d) < CLEAR) {
+                    return false;
+                }
+                cur = neighbour(cur, d);
+            }
+            return true;
+        }
     }
 
     /**
@@ -423,6 +523,11 @@ public final class WavefrontSolver {
                                     // Stronger noise further out: near ground zero damage is solid, outer fringes are ragged
                                     double mod = 1.0 + distFrac * (lobe * 0.55 + patch * 0.45);
                                     threshold *= Math.max(0.55, Math.min(1.65, mod));
+                                    if ("snow".equals(mat.id())) {
+                                        // Snow scours away in patches, so its edge breaks up instead of ending in a clean line
+                                        threshold *= 0.70 + 0.95 * CraterRaytracer.hash3(x, y, z, noiseSeed ^ 0x5709L)
+                                                * (0.55 + patch + 0.5);
+                                    }
                                 }
                                 if (pressure >= threshold
                                         && (chunkFeather >= 0.999 || CraterRaytracer.hash3(x, y, z, noiseSeed ^ 0xC4A1L) <= chunkFeather)) {

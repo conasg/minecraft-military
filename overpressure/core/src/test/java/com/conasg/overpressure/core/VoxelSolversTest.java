@@ -191,6 +191,25 @@ class VoxelSolversTest {
     }
 
     @Test
+    void pressureInTheOpenIsRoundNotDiamondShaped() {
+        ArrayVoxelWorld world = new ArrayVoxelWorld(-60, 60, -60, 121, 40, 121);
+        world.fill(-60, 60, -60, 60, 63, 60, VoxelMaterial.STONE);
+        BlastSpec spec = BlastSpec.builder(new Vec3(0.5, 64.5, 0.5)).energyMJ(1_700.0)
+                .profile(BlastProfile.HIGH_EXPLOSIVE).build();
+        WavefrontSolver wf = WavefrontSolver.solve(world, spec);
+        for (double r : new double[] {12.0, 24.0, 36.0}) {
+            for (int deg = 0; deg < 360; deg += 15) {
+                double a = Math.toRadians(deg);
+                // Pressure is sampled per block, so compare at that block's centre
+                Vec3 at = new Vec3(Math.floor(0.5 + r * Math.cos(a)) + 0.5, 65.5, Math.floor(0.5 + r * Math.sin(a)) + 0.5);
+                double open = BlastPhysics.peakOverpressureKPa(spec, spec.origin().distanceTo(at));
+                double p = wf.sampleOverpressureKPa(at.x(), at.y(), at.z());
+                assertEquals(open, p, open * 0.05, "at " + r + " blocks, " + deg + " degrees");
+            }
+        }
+    }
+
+    @Test
     void nuclearPromptThermalIgnitesOnlyFacingFlammableSurfacesAndRespectsBlastShadows() {
         ArrayVoxelWorld world = new ArrayVoxelWorld(-40, 60, -40, 81, 20, 81);
         world.fill(-40, 60, -40, 40, 63, 40, VoxelMaterial.STONE);
