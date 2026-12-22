@@ -1,6 +1,8 @@
 package com.conasg.modernwarfare.mc.cctv;
 
+import com.conasg.modernwarfare.core.comms.FieldPower;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.comms.CommsWorldRegistry;
 import com.conasg.modernwarfare.mc.network.ControlSessions;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
 import com.conasg.modernwarfare.mc.team.TeamManager;
@@ -21,8 +23,13 @@ public final class CctvNetwork {
     private CctvNetwork() {
     }
 
-    /** Server to client: open the naming box. */
-    public record OpenNaming(BlockPos camera, String name, String group, List<String> groups)
+    /**
+     * Server to client: open the naming box.
+     *
+     * @param battery percent left, or {@link FeedPayloads.Status#NONE} for a camera without a battery
+     * @param signal  percent of its radio signal reaching base
+     */
+    public record OpenNaming(BlockPos camera, String name, String group, List<String> groups, int battery, int signal)
             implements CustomPacketPayload {
         public static final Type<OpenNaming> TYPE = new Type<>(ModernWarfare.id("open_camera_naming"));
         static final StreamCodec<RegistryFriendlyByteBuf, OpenNaming> CODEC = StreamCodec.composite(
@@ -30,6 +37,8 @@ public final class CctvNetwork {
                 ByteBufCodecs.STRING_UTF8, OpenNaming::name,
                 ByteBufCodecs.STRING_UTF8, OpenNaming::group,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), OpenNaming::groups,
+                ByteBufCodecs.VAR_INT, OpenNaming::battery,
+                ByteBufCodecs.VAR_INT, OpenNaming::signal,
                 OpenNaming::new);
 
         @Override
@@ -173,14 +182,20 @@ public final class CctvNetwork {
     static void openNaming(ServerPlayer player, SecurityCameraBlockEntity camera) {
         BlockPos pos = camera.getBlockPos();
         if (ControlSessions.authorize(player, pos, ControlSessions.ScreenKind.CAMERA)) {
+            boolean field = camera instanceof FieldCameraBlockEntity;
+            int battery = camera instanceof FieldCameraBlockEntity f
+                    ? (int) Math.round(f.charge() / FieldPower.CAPACITY * 100.0) : FeedPayloads.Status.NONE;
+            int signal = !field ? FeedPayloads.Status.NONE : (int) Math.round(100.0
+                    * CommsWorldRegistry.signalToBase(player.level(), camera.teamId(), pos));
             ModernWarfareNetwork.sendToPlayer(player, new OpenNaming(pos, camera.callsign(), camera.group(),
-                    CameraRegistry.get(player.level()).groupsOf(TeamManager.teamIdOf(player))));
+                    CameraRegistry.get(player.level()).groupsOf(TeamManager.teamIdOf(player)), battery, signal));
         }
     }
 
     static void openScreen(ServerPlayer player, CctvMonitorBlockEntity screen, int cell) {
         BlockPos pos = screen.getBlockPos();
         if (ControlSessions.authorize(player, pos, ControlSessions.ScreenKind.CCTV)) {
+            screen.setTeamId(TeamManager.teamIdOf(player)); // It hears the field cameras of whoever uses it.
             ModernWarfareNetwork.sendToPlayer(player, new OpenScreen(pos, Math.max(0, cell)));
         }
     }

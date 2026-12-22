@@ -13,11 +13,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import team.reborn.energy.api.EnergyStorage;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
 
 /** A placed security camera: its name, group, aim and power. Keeps {@link CameraRegistry} up to date. */
 public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
@@ -35,12 +38,18 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
         }
 
         boolean consume() {
-            if (amount < DRAW_PER_TICK) {
-                return false;
+            return take(DRAW_PER_TICK) == DRAW_PER_TICK;
+        }
+
+        /** Up to {@code most}, or nothing if there is less than one. */
+        long take(long most) {
+            long taken = Math.min(most, amount);
+            if (taken <= 0) {
+                return 0;
             }
-            amount -= DRAW_PER_TICK;
+            amount -= taken;
             markEnergyChanged();
-            return true;
+            return taken;
         }
     }
 
@@ -55,7 +64,11 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
     private int empTicks;
 
     public SecurityCameraBlockEntity(BlockPos pos, BlockState state) {
-        super(ModernWarfareRegistries.SECURITY_CAMERA_BE, pos, state);
+        this(ModernWarfareRegistries.SECURITY_CAMERA_BE, pos, state);
+    }
+
+    protected SecurityCameraBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     public EnergyStorage energy() {
@@ -118,8 +131,8 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
         return true;
     }
 
-    /** Takes the thermal module out, or returns nothing if there is none. */
-    ItemStack removeThermal() {
+    /** Takes the last thing fitted back out, or returns nothing if there is none. */
+    ItemStack removeModule() {
         if (!optics.hasThermal()) {
             return ItemStack.EMPTY;
         }
@@ -190,15 +203,33 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
             }
             return;
         }
-        boolean fed = !ModernWarfareConfig.requirePower() || energy.consume();
-        if (fed) {
-            setPowered(true);
-        } else if (check) {
-            setPowered(isSupplyOutOfSight(level, pos));
-        }
+        setPowered(drawPower(level, pos, check));
         if (check && CameraRegistry.get(level).at(pos) == null) {
             publish();
         }
+    }
+
+    /**
+     * Uses one tick's power.
+     *
+     * @param check whether this is one of the ticks for slower work
+     * @return whether it runs
+     */
+    protected boolean drawPower(ServerLevel server, BlockPos pos, boolean check) {
+        if (!ModernWarfareConfig.requirePower() || energy.consume()) {
+            return true;
+        }
+        return check ? isSupplyOutOfSight(server, pos) : powered;
+    }
+
+    protected final long takeFromCable(double most) {
+        return energy.take((long) most);
+    }
+
+    /** What a camera that stands alone in the field needs remembered; null for one on a cable. */
+    @Nullable
+    protected CameraRegistry.Field fieldKit(ServerLevel server) {
+        return null;
     }
 
     /**
@@ -221,23 +252,25 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
         }
     }
 
-    private void publish() {
+    protected final void publish() {
         setChangedAndSync();
         if (level instanceof ServerLevel server && !isRemoved()) {
             register(server);
         }
     }
 
-    private void register(ServerLevel server) {
+    protected final void register(ServerLevel server) {
         CameraRegistry.get(server).put(new CameraRegistry.Entry(getBlockPos().immutable(), callsign(), group,
-                teamId(), aim, powered, optics));
+                teamId(), aim, powered, optics, Optional.ofNullable(fieldKit(server))));
     }
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         if (level instanceof ServerLevel server) {
-            Block.popResource(server, pos, removeThermal());
+            for (ItemStack part = removeModule(); !part.isEmpty(); part = removeModule()) {
+                Block.popResource(server, pos, part);
+            }
             CameraRegistry.get(server).remove(pos);
         }
     }

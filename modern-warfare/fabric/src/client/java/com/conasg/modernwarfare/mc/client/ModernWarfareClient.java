@@ -224,6 +224,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new WallDisplayRenderer<>(ctx, MonitorAppRenderer.CACHE));
         BlockEntityRenderers.register(ModernWarfareRegistries.CCTV_MONITOR_BE, CctvMonitorRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.SECURITY_CAMERA_BE, SecurityCameraRenderer::new);
+        BlockEntityRenderers.register(ModernWarfareRegistries.FIELD_CAMERA_BE, SecurityCameraRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.CONSOLE_BE, ConsoleBlockRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.LASER_TURRET_BE, LaserTurretRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.CIWS_BE, CiwsRenderer::new);

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    "LCL",
+    " R "
+  ],
+  "key": {
+    "A": "modern_engineering:short_antenna",
+    "L": "minecraft:leather",
+    "C": "modern_warfare:security_camera",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "modern_warfare:field_camera",
+    "count": 1
+  }
+}

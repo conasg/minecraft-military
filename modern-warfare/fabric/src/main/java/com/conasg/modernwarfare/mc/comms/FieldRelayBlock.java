@@ -118,7 +118,8 @@ public class FieldRelayBlock extends WiredEntityBlock {
             player.sendOverlayMessage(Component.literal(
                     "FIELD RELAY [" + (teamLabel.isEmpty() ? "OPEN" : teamLabel) + "] · "
                             + relay.batteryPercent() + "% · " + mode + " · RNG "
-                            + (int) FieldRelayBlockEntity.RELAY_RANGE + "m").withStyle(col));
+                            + (int) FieldRelayBlockEntity.RELAY_RANGE + "m · BASE "
+                            + Math.round(CommsWorldRegistry.signalToBase(server, relay.teamId(), pos.above()) * 100.0) + "%").withStyle(col));
         }
         return InteractionResult.SUCCESS;
     }

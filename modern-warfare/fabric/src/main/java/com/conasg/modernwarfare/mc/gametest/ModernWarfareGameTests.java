@@ -50,6 +50,10 @@ public final class ModernWarfareGameTests {
         reg("screen_wakes_cameras_only_for_viewers", cameraGameTests::screenWakesCamerasOnlyForViewers);
         reg("one_operator_steers_a_camera_from_its_screen", cameraGameTests::oneOperatorSteersACameraFromItsScreen);
         reg("camera_takes_a_thermal_module", cameraGameTests::cameraTakesAThermalModule);
+        reg("field_camera_reaches_base_by_radio", cameraGameTests::fieldCameraReachesBaseByRadio);
+        reg("relay_carries_a_picture_while_unloaded", cameraGameTests::relayCarriesAPictureWhileUnloaded);
+        reg("field_camera_lives_on_its_battery", cameraGameTests::fieldCameraLivesOnItsBattery);
+        reg("jammer_blinds_a_field_camera", cameraGameTests::jammerBlindsAFieldCamera);
         DroneGameTests droneGameTests = new DroneGameTests();
         reg("drone_hovers_under_neutral_input", droneGameTests::droneHoversUnderNeutralInput);
         reg("drone_flies_forward_on_stick", droneGameTests::droneFliesForwardOnStick);

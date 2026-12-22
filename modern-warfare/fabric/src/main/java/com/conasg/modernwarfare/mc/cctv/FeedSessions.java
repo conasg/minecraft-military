@@ -42,6 +42,8 @@ public final class FeedSessions {
     /** How long a feed outlives the last request for it, so a glance away does not unload the land. */
     private static final int LINGER_TICKS = 100;
     private static final int MOST_FEEDS = 24;
+    /** Screens ask again every ten ticks. */
+    private static final int SAME_LOOK_TICKS = 10;
     /** 2 makes entities in the chunk itself tick, as they do near a player. */
     private static final int TICKET_RADIUS = 2;
     private static final int TICKET_INTERVAL = 20;
@@ -99,16 +101,33 @@ public final class FeedSessions {
     }
 
     /** Keeps a camera's feed going for a player who is looking at it. Call again before it lapses. */
-    static void watch(ServerPlayer player, CameraRegistry.Entry camera) {
-        watch(player, camera.pos(), camera.view(), status(player.level(), camera));
+    static void watch(ServerPlayer player, CameraRegistry.Entry camera, int signal) {
+        Viewer viewer = viewer(player);
+        Feed old = viewer == null ? null : viewer.feeds.get(camera.pos());
+        int now = player.level().getServer().getTickCount();
+        // Two screens in sight can get the same camera through different antennas: show the better picture.
+        boolean better = old != null && now - (old.wantedUntil - LINGER_TICKS) < SAME_LOOK_TICKS
+                && old.status.signal() > signal && signal != FeedPayloads.Status.NONE;
+        watch(player, camera.pos(), camera.view(), status(player.level(), camera, better ? old.status.signal() : signal));
+    }
+
+    /** Whether anyone is watching this camera. */
+    static boolean isWatched(ServerLevel level, BlockPos camera) {
+        for (Viewer viewer : VIEWERS.values()) {
+            if (viewer.level == level && viewer.feeds.containsKey(camera)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void watch(ServerPlayer player, BlockPos camera, CameraView view) {
         watch(player, camera, view, FeedPayloads.Status.IDLE);
     }
 
-    private static FeedPayloads.Status status(ServerLevel level, CameraRegistry.Entry camera) {
-        return new FeedPayloads.Status(camera.optics(), CameraControl.operatorOf(level, camera.pos()));
+    private static FeedPayloads.Status status(ServerLevel level, CameraRegistry.Entry camera, int signal) {
+        return new FeedPayloads.Status(camera.optics(), CameraControl.operatorOf(level, camera.pos()), signal,
+                camera.field().isEmpty() ? FeedPayloads.Status.NONE : (int) Math.round(camera.battery(level) * 100.0));
     }
 
     /** Tells everyone watching a camera that it has turned, switched sensor or changed hands. */
@@ -122,7 +141,7 @@ public final class FeedSessions {
             Feed old = viewer.level == level ? viewer.feeds.get(camera) : null;
             ServerPlayer player = old == null ? null : level.getServer().getPlayerList().getPlayer(watching.getKey());
             if (player != null) {
-                update(player, viewer, old, new Feed(old.id, old.camera, entry.view(), status(level, entry), old.wantedUntil));
+                update(player, viewer, old, new Feed(old.id, old.camera, entry.view(), status(level, entry, old.status.signal()), old.wantedUntil));
             }
         }
     }

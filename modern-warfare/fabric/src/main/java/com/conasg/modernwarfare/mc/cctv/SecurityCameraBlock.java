@@ -149,7 +149,7 @@ public class SecurityCameraBlock extends Block implements EntityBlock, CablePort
         return InteractionResult.SUCCESS;
     }
 
-    /** Opens the naming box, or with the sneak key held takes the thermal module back out. */
+    /** Opens the naming box, or with the sneak key held takes a fitted module back out. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
@@ -158,7 +158,7 @@ public class SecurityCameraBlock extends Block implements EntityBlock, CablePort
         }
         if (player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof SecurityCameraBlockEntity camera) {
-            ItemStack module = player.isSecondaryUseActive() ? camera.removeThermal() : ItemStack.EMPTY;
+            ItemStack module = player.isSecondaryUseActive() ? camera.removeModule() : ItemStack.EMPTY;
             if (module.isEmpty()) {
                 CctvNetwork.openNaming(serverPlayer, camera);
             } else {

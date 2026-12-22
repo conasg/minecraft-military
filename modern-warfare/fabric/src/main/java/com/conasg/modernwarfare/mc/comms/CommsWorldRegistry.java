@@ -5,6 +5,7 @@ import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.RadioPropagation;
 import com.conasg.modernwarfare.core.comms.CommsMesh;
 import com.conasg.modernwarfare.core.comms.CommsNode;
+import com.conasg.modernwarfare.core.comms.FieldPower;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.mc.JammerBlockEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
@@ -29,6 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CommsWorldRegistry {
 
     private static final int MAX_OVERBURDEN_SCAN = 32;
+    /** What a field camera's own radio manages. A better antenna at the other end reaches further. */
+    private static final double FIELD_RADIO_RANGE = 200.0;
     private static final Map<ResourceKey<Level>, Set<FieldRelayBlockEntity>> RELAYS = new ConcurrentHashMap<>();
 
     private CommsWorldRegistry() {
@@ -97,7 +100,55 @@ public final class CommsWorldRegistry {
                     sampleJamming(level, p, teamId),
                     Set.of()));
         }
+        long now = level.getGameTime();
+        long clock = level.getDefaultClockTime();
+        for (RadioRegistry.Relay relay : DimensionInterference.isScrambled(level) ? List.<RadioRegistry.Relay>of()
+                : RadioRegistry.get(level).unloadedRelays(level, teamId == null ? "" : teamId)) {
+            BlockPos p = relay.pos();
+            out.add(new CommsNode(
+                    "fr:" + p.asLong(),
+                    relay.team(),
+                    Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(p).add(0, 1.0, 0)),
+                    CommsNode.NodeKind.FIELD_RELAY,
+                    FieldRelayBlockEntity.RELAY_RANGE,
+                    0.0,
+                    FieldPower.runs(relay.power().chargeAt(now, clock), relay.running()),
+                    relay.overburden(),
+                    sampleJamming(level, p, teamId),
+                    Set.of()));
+        }
         return out;
+    }
+
+    /**
+     * How well a field camera or relay gets through to a base, 0 to 1: the best of the antennas given,
+     * directly or through relays. None of the land involved needs to be loaded.
+     *
+     * @param overburden roof and rock above the sender, as {@link #sampleOverburden}
+     */
+    public static double signalToBase(ServerLevel level, String teamId, BlockPos from, double overburden,
+                                      List<RadioRegistry.Receiver> antennas, List<CommsNode> relays) {
+        if (antennas.isEmpty() || DimensionInterference.isScrambled(level)) {
+            return 0.0;
+        }
+        CommsMesh.Endpoint sender = new CommsMesh.Endpoint(Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(from)),
+                FIELD_RADIO_RANGE, overburden, sampleJamming(level, from, teamId), 0.0);
+        double best = 0.0;
+        for (RadioRegistry.Receiver antenna : antennas) {
+            CommsMesh.MeshLink link = CommsMesh.connectEndpoints(sender, new CommsMesh.Endpoint(
+                    Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(antenna.pos())), antenna.range(),
+                    antenna.overburden(), sampleJamming(level, antenna.pos(), teamId), 0.0), relays);
+            if (link.connected()) {
+                best = Math.max(best, link.snr());
+            }
+        }
+        return best;
+    }
+
+    /** The same, to any of the team's antennas. */
+    public static double signalToBase(ServerLevel level, String teamId, BlockPos from) {
+        return signalToBase(level, teamId, from, sampleOverburden(level, from),
+                RadioRegistry.get(level).receivers(level, teamId), teamRelays(level, teamId));
     }
 
     /**

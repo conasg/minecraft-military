@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.comms;
 import com.conasg.modernengineering.api.DeviceStatus;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.comms.CommsNode;
+import com.conasg.modernwarfare.core.comms.FieldPower;
 import com.conasg.modernwarfare.core.comms.SolarBatteryCell;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
@@ -22,9 +23,15 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
 
     public static final double RELAY_RANGE = CommsNode.NodeKind.FIELD_RELAY.defaultRange();
     private static final int TICK_STEP = 10;
+    private static final int REMEMBER_INTERVAL = 40;
+    /** Longer than this between ticks means it was unloaded. */
+    private static final long GAP_TICKS = 40;
 
     private final SolarBatteryCell battery = new SolarBatteryCell();
     private int tickCounter;
+    /** Game time the battery's charge belongs to, or -1 for a relay just placed. */
+    private long asOf = -1;
+    private boolean openSky;
     private int empDisabledTicks;
     private boolean chargingSolar;
     private int clientPercent = 100;
@@ -47,6 +54,12 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
         if (empDisabledTicks > 0) {
             empDisabledTicks = Math.max(0, empDisabledTicks - TICK_STEP);
         }
+        long now = level.getGameTime();
+        if (asOf >= 0 && now - asOf > GAP_TICKS) {
+            battery.setCharge(power(asOf).chargeAt(now, level.getDefaultClockTime()));
+        }
+        asOf = now;
+        openSky = level.dimensionType().hasSkyLight() && level.canSeeSky(getBlockPos().above());
         double solar = computeSolarFactor(level, getBlockPos());
         chargingSolar = solar > 0.25;
         boolean wasOp = isOperational();
@@ -56,6 +69,23 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
         int nowPct = battery.percent();
         if (wasOp != nowOp || Math.abs(nowPct - prevPct) >= 2) {
             setChangedAndSync();
+        }
+        if (tickCounter % REMEMBER_INTERVAL == 0 || tickCounter == TICK_STEP) {
+            setChanged();
+            RadioRegistry.get(level).put(new RadioRegistry.Relay(getBlockPos().immutable(), teamId(), power(now),
+                    nowOp, CommsWorldRegistry.sampleOverburden(level, getBlockPos().above())));
+        }
+    }
+
+    private FieldPower power(long at) {
+        return new FieldPower(battery.charge(), at, openSky ? 1.0 : 0.0, SolarBatteryCell.DEFAULT_DRAW_PER_TICK);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel server) {
+            RadioRegistry.get(server).removeRelay(pos);
         }
     }
 
@@ -148,6 +178,8 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
     protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         out.putDouble("BatteryCharge", battery.charge());
+        out.putLong("BatteryAsOf", asOf);
+        out.putBoolean("OpenSky", openSky);
         if (empDisabledTicks > 0) {
             out.putInt("EmpTicks", empDisabledTicks);
         }
@@ -157,6 +189,8 @@ public class FieldRelayBlockEntity extends WireTerminalBlockEntity {
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         battery.setCharge(in.getDoubleOr("BatteryCharge", SolarBatteryCell.DEFAULT_CAPACITY));
+        asOf = in.getLongOr("BatteryAsOf", -1L);
+        openSky = in.getBooleanOr("OpenSky", false);
         empDisabledTicks = in.getIntOr("EmpTicks", 0);
         clientPercent = in.getIntOr("ClientPct", battery.percent());
         clientOperational = in.getBooleanOr("ClientOp", battery.isPowered());

@@ -310,6 +310,7 @@ class EcosystemInvariantsTest {
                 "modern_warfare:uav_monitor",
                 "modern_warfare:cctv_monitor",
                 "modern_warfare:security_camera",
+                "modern_warfare:field_camera",
                 "modern_warfare:battery",
                 "modern_warfare:abm_battery",
                 "modern_warfare:laser_turret",

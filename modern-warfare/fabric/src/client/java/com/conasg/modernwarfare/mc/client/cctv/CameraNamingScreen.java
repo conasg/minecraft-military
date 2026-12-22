@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.cctv;
 import com.conasg.modernengineering.core.ui.TacticalTheme;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernwarfare.mc.cctv.CctvNetwork;
+import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
 import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -77,6 +78,15 @@ final class CameraNamingScreen extends Screen {
         g.text(font, group.getMessage(), l + 12, t + 66, CrtGuiPrimitives.DIM, false);
         chips((x, w, label) -> CrtGuiPrimitives.drawHardwareButton(g, font, x, t + 83, w, CHIP_H, label, mouseX, mouseY,
                 label.equals(group.getValue()) ? TacticalTheme.KeyStyle.GREEN_LIT : TacticalTheme.KeyStyle.DARK, 0));
+        if (camera.battery() != FeedPayloads.Status.NONE) {
+            g.text(font, Component.translatable("screen.modern_warfare.cctv.battery", camera.battery()), l + 12, t + H - 28,
+                    camera.battery() > 15 ? CrtGuiPrimitives.GREEN : CrtGuiPrimitives.RED, false);
+            g.text(font, camera.signal() > 0
+                            ? Component.translatable("screen.modern_warfare.camera_naming.signal", camera.signal())
+                            : Component.translatable("screen.modern_warfare.camera_naming.no_base"), l + 12, t + H - 16,
+                    camera.signal() >= 50 ? CrtGuiPrimitives.GREEN
+                            : camera.signal() > 0 ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.RED, false);
+        }
         CrtGuiPrimitives.drawHardwareButton(g, font, l + W - 72, t + H - 24, 60, 16,
                 Component.translatable("gui.done").getString(), mouseX, mouseY, TacticalTheme.KeyStyle.GREEN_LIT, 0);
     }

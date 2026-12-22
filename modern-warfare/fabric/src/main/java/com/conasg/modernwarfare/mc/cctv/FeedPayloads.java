@@ -27,9 +27,12 @@ public final class FeedPayloads {
      * What a viewer needs to know besides the picture.
      *
      * @param operator name of the player steering the camera, or empty
+     * @param signal   percent of its radio signal getting through, or {@link #NONE} on a cable
+     * @param battery  percent left, or {@link #NONE} without a battery
      */
-    public record Status(CameraRegistry.Optics optics, String operator) {
-        public static final Status IDLE = new Status(CameraRegistry.Optics.DAYLIGHT, "");
+    public record Status(CameraRegistry.Optics optics, String operator, int signal, int battery) {
+        public static final int NONE = -1;
+        public static final Status IDLE = new Status(CameraRegistry.Optics.DAYLIGHT, "", NONE, NONE);
     }
 
     /** Opens a camera's feed, or updates where it points and how it sees. */
@@ -45,11 +48,13 @@ public final class FeedPayloads {
                     buf.writeFloat((float) v.fovDeg()).writeFloat((float) v.aspect()).writeFloat((float) v.range());
                     buf.writeEnum(p.status.optics);
                     buf.writeUtf(p.status.operator);
+                    buf.writeByte(p.status.signal);
+                    buf.writeByte(p.status.battery);
                 },
                 buf -> new View(buf.readVarInt(), buf.readBlockPos(), new CameraView(
                         new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
                         buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat()),
-                        new Status(buf.readEnum(CameraRegistry.Optics.class), buf.readUtf())));
+                        new Status(buf.readEnum(CameraRegistry.Optics.class), buf.readUtf(), buf.readByte(), buf.readByte())));
 
         @Override
         public Type<View> type() {

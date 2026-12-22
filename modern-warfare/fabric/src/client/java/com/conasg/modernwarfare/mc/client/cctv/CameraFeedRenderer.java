@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
+import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
 import com.conasg.modernwarfare.mc.client.mixin.CameraAccessor;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.conasg.overpressure.core.physics.MountShake;
@@ -139,6 +140,7 @@ final class CameraFeedRenderer {
 
     static void register() {
         // Loading the class registers the pipelines.
+        RadioLinkEffect.register();
     }
 
     private static RenderPipeline land(String name, float cutout, boolean translucent) {
@@ -228,6 +230,9 @@ final class CameraFeedRenderer {
                 if (thermal) {
                     ThermalPostEffect.apply(feed.thermal, WHITE_HOT, feed.picture, cameraState(mc, view, proj, rotation, eye),
                             proj, rotation, eye, partialTick, blastHeat);
+                }
+                if (feed.status.signal() != FeedPayloads.Status.NONE) {
+                    RadioLinkEffect.apply(feed.picture, feed.status.signal() / 100f);
                 }
             });
         } finally {

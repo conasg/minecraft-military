@@ -4,8 +4,10 @@ import com.conasg.modernwarfare.core.cctv.CameraDrive;
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.cctv.ScreenGrid;
 import com.conasg.modernwarfare.core.cctv.ScreenPlan;
+import com.conasg.modernwarfare.core.comms.FieldPower;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.comms.RadioRegistry;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -19,6 +21,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeSet;
 
 /**
@@ -33,9 +36,10 @@ public final class CameraRegistry extends SavedData {
     /**
      * @param powered whether it had power when last loaded
      * @param optics  what it can see by, and what it is set to
+     * @param field   its battery and radio, if it stands alone in the field
      */
     public record Entry(BlockPos pos, String name, String group, String team, CameraDrive.Aim aim,
-                        boolean powered, Optics optics) {
+                        boolean powered, Optics optics, Optional<Field> field) {
 
         private static final Codec<Entry> CODEC = RecordCodecBuilder.create(in -> in.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Entry::pos),
@@ -46,9 +50,24 @@ public final class CameraRegistry extends SavedData {
                 Codec.DOUBLE.fieldOf("pitch").forGetter(e -> e.aim.pitch()),
                 Codec.DOUBLE.optionalFieldOf("fov", CameraDrive.WIDE_FOV).forGetter(e -> e.aim.fov()),
                 Codec.BOOL.optionalFieldOf("powered", true).forGetter(Entry::powered),
-                Codec.STRING.optionalFieldOf("optics", Optics.DAYLIGHT.name()).forGetter(e -> e.optics.name())
-        ).apply(in, (pos, name, group, team, yaw, pitch, fov, powered, optics) -> new Entry(pos, name, group, team,
-                new CameraDrive.Aim(yaw, pitch, fov), powered, Optics.byName(optics))));
+                Codec.STRING.optionalFieldOf("optics", Optics.DAYLIGHT.name()).forGetter(e -> e.optics.name()),
+                Field.CODEC.optionalFieldOf("field").forGetter(Entry::field)
+        ).apply(in, (pos, name, group, team, yaw, pitch, fov, powered, optics, field) -> new Entry(pos, name, group, team,
+                new CameraDrive.Aim(yaw, pitch, fov), powered, Optics.byName(optics), field)));
+
+        /** What its battery holds now, 0 to 1, or -1 for a camera on a cable. */
+        public double battery(ServerLevel level) {
+            return field.map(f -> f.power.chargeAt(level.getGameTime(), level.getDefaultClockTime())
+                    / FieldPower.CAPACITY).orElse(-1.0);
+        }
+
+        /** Whether it is on. In unloaded land a battery is worked out; anything else is as it was last seen. */
+        public boolean isRunning(ServerLevel level) {
+            if (field.isEmpty() || level.isLoaded(pos)) {
+                return powered;
+            }
+            return FieldPower.runs(battery(level) * FieldPower.CAPACITY, powered);
+        }
 
         public CameraView view() {
             Vec3 pivot = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
@@ -68,6 +87,14 @@ public final class CameraRegistry extends SavedData {
         public ScreenPlan.Camera listing() {
             return new ScreenPlan.Camera(pos.asLong(), name, group);
         }
+    }
+
+    /** @param overburden how much roof or rock is above it, which weakens its radio */
+    public record Field(FieldPower power, double overburden) {
+        private static final Codec<Field> CODEC = RecordCodecBuilder.create(in -> in.group(
+                RadioRegistry.POWER_CODEC.fieldOf("power").forGetter(Field::power),
+                Codec.DOUBLE.fieldOf("overburden").forGetter(Field::overburden)
+        ).apply(in, Field::new));
     }
 
     /** A camera sees daylight. With a thermal module fitted it can be switched to see heat instead. */
@@ -130,7 +157,7 @@ public final class CameraRegistry extends SavedData {
         }
     }
 
-    void remove(BlockPos pos) {
+    public void remove(BlockPos pos) {
         if (entries.remove(pos) != null) {
             changed();
         }

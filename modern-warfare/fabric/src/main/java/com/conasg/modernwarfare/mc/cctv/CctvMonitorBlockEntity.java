@@ -6,10 +6,15 @@ import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import com.conasg.modernengineering.api.display.WallDisplayMultiblock;
 import com.conasg.modernengineering.api.display.WallDisplayTile;
 import com.conasg.modernengineering.core.NetworkIdentity;
+import com.conasg.modernengineering.mc.LongRangeAntennaBlock;
+import com.conasg.modernengineering.mc.ShortRangeAntennaBlock;
 import com.conasg.modernwarfare.core.cctv.ScreenGrid;
 import com.conasg.modernwarfare.core.cctv.ScreenPlan;
+import com.conasg.modernwarfare.core.comms.CommsNode;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.comms.CommsWorldRegistry;
+import com.conasg.modernwarfare.mc.comms.RadioRegistry;
 import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -35,6 +40,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -97,6 +103,9 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
     private final ScreenPlan plan = new ScreenPlan();
     /** Cameras this screen can reach over cables and radio links, by name. */
     private List<ScreenPlan.Camera> cameras = List.of();
+    /** Percent of the signal coming in for each camera heard by radio instead of over a cable. */
+    private Map<Long, Integer> radioSignals = Map.of();
+    private Set<BlockPos> antennas = Set.of();
     /** One bit per cell: whether its picture is getting through. */
     private int live;
     private int linkTimer = LINK_INTERVAL;
@@ -250,14 +259,20 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
 
     private List<ScreenPlan.Camera> reachableCameras(ServerLevel server, CameraRegistry registry) {
         BlockPos self = getBlockPos();
-        if (registry.all().isEmpty() || DimensionInterference.isScrambled(server)
+        Map<Long, Integer> heardBefore = radioSignals;
+        radioSignals = Map.of();
+        if (DimensionInterference.isScrambled(server)
                 || !EngineeringNetworkApi.isDeviceDataEnabled(server, self)) {
             return List.of();
         }
         NetworkIdentity identity = EngineeringNetworkApi.effectiveIdentity(server, self);
         Set<BlockPos> reached = new HashSet<>();
         boolean traceEndsInUnloadedLand = false;
+        List<RadioRegistry.Receiver> receivers = new ArrayList<>();
         for (BlockPos node : EngineeringNetworkApi.reachableDataNodes(server, self)) {
+            if (server.isLoaded(node)) {
+                antennaAt(server, node).ifPresent(receivers::add);
+            }
             if (registry.at(node) != null) {
                 reached.add(node);
             } else if (!server.isLoaded(node)) {
@@ -266,8 +281,9 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
         }
         if (traceEndsInUnloadedLand) {
             // The cable carries on where we cannot follow it, so what it reached before still counts.
-            cameras.forEach(c -> reached.add(BlockPos.of(c.id())));
+            cameras.stream().filter(c -> !heardBefore.containsKey(c.id())).forEach(c -> reached.add(BlockPos.of(c.id())));
         }
+        rememberAntennas(server, receivers);
         List<ScreenPlan.Camera> out = new ArrayList<>();
         for (BlockPos pos : reached) {
             CameraRegistry.Entry entry = registry.at(pos);
@@ -276,9 +292,61 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
                 out.add(entry.listing());
             }
         }
+        listen(server, registry, receivers, reached, out);
         out.sort(Comparator.comparing(ScreenPlan.Camera::name, String.CASE_INSENSITIVE_ORDER)
                 .thenComparingLong(ScreenPlan.Camera::id));
         return List.copyOf(out);
+    }
+
+    /** Percent of a camera's signal this screen gets by radio, or {@link FeedPayloads.Status#NONE} if it gets none that way. */
+    public int radioSignal(BlockPos camera) {
+        return radioSignals.getOrDefault(camera.asLong(), FeedPayloads.Status.NONE);
+    }
+
+    private Optional<RadioRegistry.Receiver> antennaAt(ServerLevel server, BlockPos node) {
+        BlockState state = server.getBlockState(node);
+        boolean tall = state.getBlock() instanceof LongRangeAntennaBlock;
+        if (!tall && !(state.getBlock() instanceof ShortRangeAntennaBlock)) {
+            return Optional.empty();
+        }
+        BlockPos tip = (tall ? LongRangeAntennaBlock.tipPosFromBase(LongRangeAntennaBlock.basePosOf(node, state)) : node)
+                .immutable();
+        return Optional.of(new RadioRegistry.Receiver(tip, teamId(),
+                (tall ? CommsNode.NodeKind.LONG_ANTENNA : CommsNode.NodeKind.SHORT_ANTENNA).defaultRange(),
+                CommsWorldRegistry.sampleOverburden(server, tip)));
+    }
+
+    /** Lets players in the field see whether they are in reach of base. */
+    private void rememberAntennas(ServerLevel server, List<RadioRegistry.Receiver> receivers) {
+        RadioRegistry radio = RadioRegistry.get(server);
+        Set<BlockPos> now = new HashSet<>();
+        for (RadioRegistry.Receiver r : receivers) {
+            now.add(r.pos());
+            radio.put(r);
+        }
+        antennas.stream().filter(p -> !now.contains(p)).forEach(radio::removeReceiver);
+        antennas = now;
+    }
+
+    /** Adds the team's field cameras whose radio gets through to one of this screen's antennas. */
+    private void listen(ServerLevel server, CameraRegistry registry, List<RadioRegistry.Receiver> receivers,
+                        Set<BlockPos> onCable, List<ScreenPlan.Camera> out) {
+        List<CameraRegistry.Entry> inField = receivers.isEmpty() ? List.of() : registry.all().stream()
+                .filter(e -> e.field().isPresent() && e.team().equals(teamId()) && !onCable.contains(e.pos())).toList();
+        if (inField.isEmpty()) {
+            return;
+        }
+        Map<Long, Integer> heard = new HashMap<>();
+        List<CommsNode> relays = CommsWorldRegistry.teamRelays(server, teamId());
+        for (CameraRegistry.Entry entry : inField) {
+            double signal = CommsWorldRegistry.signalToBase(server, teamId(), entry.pos(),
+                    entry.field().get().overburden(), receivers, relays);
+            if (signal > 0) {
+                heard.put(entry.pos().asLong(), (int) Math.round(signal * 100.0));
+                out.add(entry.listing());
+            }
+        }
+        radioSignals = heard;
     }
 
     private int liveCells(ServerLevel server) {
@@ -288,7 +356,7 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
             ScreenPlan.Camera c = plan.cell(i);
             if (c != null) {
                 CameraRegistry.Entry entry = registry.at(BlockPos.of(c.id()));
-                if (entry != null && entry.powered() && cameras.stream().anyMatch(k -> k.id() == c.id())) {
+                if (entry != null && entry.isRunning(server) && cameras.stream().anyMatch(k -> k.id() == c.id())) {
                     bits |= 1 << i;
                 }
             }
@@ -309,7 +377,8 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
                     ScreenPlan.Camera c = plan.cell(i);
                     CameraRegistry.Entry entry = c != null && isLive(i) ? registry.at(BlockPos.of(c.id())) : null;
                     if (entry != null) {
-                        FeedSessions.watch(player, entry);
+                        FeedSessions.watch(player, entry,
+                                radioSignal(entry.pos()));
                     }
                 }
             }
@@ -442,6 +511,9 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel server) {
+            antennas.forEach(RadioRegistry.get(server)::removeReceiver);
+        }
         if (level != null && !level.isClientSide() && !isolated) {
             WallDisplayMultiblock.reconfigureAround(level, pos, state.getValue(HorizontalDirectionalBlock.FACING), pos);
         }

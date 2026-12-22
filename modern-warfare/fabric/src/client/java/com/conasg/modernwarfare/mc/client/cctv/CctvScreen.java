@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.cctv.ScreenPlan;
 import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlockEntity;
 import com.conasg.modernwarfare.mc.cctv.CctvNetwork;
+import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Options;
@@ -229,6 +230,15 @@ final class CctvScreen extends Screen {
         }
         label(g, Component.literal(nameOf(screen, camera)), b.x + 5, b.y + b.h - 13);
         label(g, aimText(feed), b.x + 5, b.y + 6);
+        FeedPayloads.Status status = feed.status;
+        if (status.battery() != FeedPayloads.Status.NONE) {
+            Component power = Component.translatable("screen.modern_warfare.cctv.battery", status.battery());
+            label(g, power, b.x + b.w - font.width(power) - 5, b.y + 6);
+        }
+        if (status.signal() != FeedPayloads.Status.NONE) {
+            Component signal = Component.translatable("screen.modern_warfare.cctv.signal", status.signal());
+            label(g, signal, b.x + b.w - font.width(signal) - 5, b.y + 19);
+        }
 
         int x = listLeft();
         int y = top() + HEADER_H + 10;
