@@ -222,6 +222,12 @@ public final class ClientTraumaState {
         return skyFlash;
     }
 
+    /** Flash dazzling a viewer or sensor at this position: full outdoors, fading to nothing in cover. */
+    public static float dazzleAt(double x, double y, double z) {
+        float open = BlastExposureGrid.lightAt(x, y, z);
+        return Math.min(1.0f, skyFlash * open * open * 1.15f + retinalWhiteout * 1.55f);
+    }
+
     /** Cool electric blue-white tint factor [0..1] while a high-altitude EMP flash is active. */
     public static float empFlashTint() {
         return empFlashTint;

@@ -27,7 +27,6 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -326,9 +325,7 @@ public final class ThermalPostEffect {
         if (BlastPostEffect.didWriteThermalAlphaThisFrame()) {
             irisHandMode += 4.0f;
         }
-        float blastFlash = Mth.clamp(
-                ClientTraumaState.skyFlash() * 1.15f + ClientTraumaState.retinalWhiteout() * 1.55f,
-                0.0f, 1.0f);
+        float blastFlash = ClientTraumaState.dazzleAt(camPos.x, camPos.y, camPos.z);
 
         DroneEntity drone = fpvThermal ? FpvController.drone() : null;
         float uavSignal = drone != null ? drone.signal() : 1.0f;
