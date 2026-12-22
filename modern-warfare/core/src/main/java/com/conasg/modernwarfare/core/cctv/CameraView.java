@@ -43,6 +43,25 @@ public record CameraView(Vec3 pos, double yawDeg, double pitchDeg, double fovDeg
         return right().cross(forward());
     }
 
+    /**
+     * The direction through a point of the picture, as {yaw, pitch}.
+     *
+     * @param across 0 at the left edge, 1 at the right
+     * @param down   0 at the top edge, 1 at the bottom
+     */
+    public double[] directionAt(double across, double down) {
+        double tanV = Math.tan(Math.toRadians(fovDeg) * 0.5);
+        Vec3 d = forward()
+                .add(right().scale((across * 2.0 - 1.0) * tanV * aspect))
+                .add(up().scale((1.0 - down * 2.0) * tanV)).normalize();
+        return new double[] {Math.toDegrees(Math.atan2(-d.x(), d.z())), Math.toDegrees(-Math.asin(d.y()))};
+    }
+
+    /** A slightly wider view, for having land ready just outside the picture before the camera turns to it. */
+    public CameraView withMargin() {
+        return new CameraView(pos, yawDeg, pitchDeg, fovDeg * 1.3 + 4.0, aspect, range);
+    }
+
     public boolean seesPoint(Vec3 p) {
         return seesBox(p.x(), p.y(), p.z(), p.x(), p.y(), p.z());
     }

@@ -3,18 +3,21 @@ package com.conasg.modernwarfare.mc.cctv;
 import com.conasg.modernengineering.api.DeviceStatus;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.api.ThrottledEnergyStorage;
+import com.conasg.modernwarfare.core.cctv.CameraDrive;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import team.reborn.energy.api.EnergyStorage;
+import org.jetbrains.annotations.Nullable;
 
 /** A placed security camera: its name, group, aim and power. Keeps {@link CameraRegistry} up to date. */
 public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
@@ -23,6 +26,8 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
     private static final long CAPACITY = 1_200L;
     private static final long DRAW_PER_TICK = 1L;
     private static final int CHECK_INTERVAL = 10;
+    private static final int HEAD_SYNC_INTERVAL = 2;
+    private static final double HEAD_EASE = 14.0;
 
     private static final class Energy extends ThrottledEnergyStorage {
         Energy(SecurityCameraBlockEntity owner) {
@@ -41,8 +46,11 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
 
     private final Energy energy = new Energy(this);
     private String group = "";
-    private float yaw;
-    private float pitch;
+    private CameraDrive.Aim aim = new CameraDrive.Aim(0, 0, CameraDrive.WIDE_FOV);
+    private CameraRegistry.Optics optics = CameraRegistry.Optics.DAYLIGHT;
+    @Nullable
+    private CameraDrive.Aim shownAim;
+    private long shownAtNanos;
     private boolean powered = true;
     private int empTicks;
 
@@ -58,12 +66,21 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
         return group;
     }
 
-    public float yaw() {
-        return yaw;
+    public CameraDrive.Aim aim() {
+        return aim;
     }
 
-    public float pitch() {
-        return pitch;
+    /** Where to draw the head: it follows the real aim smoothly between updates from the server. */
+    public CameraDrive.Aim shownAim(long nanos) {
+        CameraDrive.Aim last = shownAim;
+        double seconds = (nanos - shownAtNanos) / 1e9;
+        shownAtNanos = nanos;
+        shownAim = last == null ? aim : last.easedTo(aim, seconds * HEAD_EASE);
+        return shownAim;
+    }
+
+    public CameraRegistry.Optics optics() {
+        return optics;
     }
 
     public boolean isPowered() {
@@ -71,9 +88,58 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
     }
 
     void aim(float newYaw, float newPitch) {
-        yaw = Mth.wrapDegrees(newYaw);
-        pitch = Mth.clamp(newPitch, -90f, 90f);
+        aim = new CameraDrive.Aim(newYaw, newPitch, aim.fov());
         publish();
+    }
+
+    /** One step of a turn. Viewers get it at once; players near the camera see its head follow. */
+    void turnTo(CameraDrive.Aim next) {
+        aim = next;
+        if (level instanceof ServerLevel server) {
+            register(server);
+            FeedSessions.refresh(server, getBlockPos());
+            if (server.getGameTime() % HEAD_SYNC_INTERVAL == 0) {
+                setChangedAndSync();
+            }
+        }
+    }
+
+    /** Shows players near the camera exactly where its head came to rest. */
+    void showHead() {
+        setChangedAndSync();
+    }
+
+    /** @return false if it already has one */
+    boolean fitThermal() {
+        if (optics.hasThermal()) {
+            return false;
+        }
+        setOptics(CameraRegistry.Optics.THERMAL_OFF);
+        return true;
+    }
+
+    /** Takes the thermal module out, or returns nothing if there is none. */
+    ItemStack removeThermal() {
+        if (!optics.hasThermal()) {
+            return ItemStack.EMPTY;
+        }
+        setOptics(CameraRegistry.Optics.DAYLIGHT);
+        return new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS);
+    }
+
+    void toggleThermal() {
+        if (optics.hasThermal()) {
+            setOptics(optics == CameraRegistry.Optics.THERMAL_ON
+                    ? CameraRegistry.Optics.THERMAL_OFF : CameraRegistry.Optics.THERMAL_ON);
+        }
+    }
+
+    private void setOptics(CameraRegistry.Optics now) {
+        optics = now;
+        publish();
+        if (level instanceof ServerLevel server) {
+            FeedSessions.refresh(server, getBlockPos());
+        }
     }
 
     /** Names a camera just placed. An empty name gives it the next free number. */
@@ -158,15 +224,20 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
     private void publish() {
         setChangedAndSync();
         if (level instanceof ServerLevel server && !isRemoved()) {
-            CameraRegistry.get(server).put(new CameraRegistry.Entry(getBlockPos().immutable(), callsign(), group,
-                    teamId(), yaw, pitch, powered));
+            register(server);
         }
+    }
+
+    private void register(ServerLevel server) {
+        CameraRegistry.get(server).put(new CameraRegistry.Entry(getBlockPos().immutable(), callsign(), group,
+                teamId(), aim, powered, optics));
     }
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         if (level instanceof ServerLevel server) {
+            Block.popResource(server, pos, removeThermal());
             CameraRegistry.get(server).remove(pos);
         }
     }
@@ -188,8 +259,10 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
 
     private void write(ValueOutput out) {
         out.putString("Group", group);
-        out.putFloat("Yaw", yaw);
-        out.putFloat("Pitch", pitch);
+        out.putDouble("Yaw", aim.yaw());
+        out.putDouble("Pitch", aim.pitch());
+        out.putDouble("Fov", aim.fov());
+        out.putString("Optics", optics.name());
         out.putBoolean("Powered", powered);
     }
 
@@ -211,8 +284,9 @@ public class SecurityCameraBlockEntity extends WireTerminalBlockEntity {
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         group = in.getStringOr("Group", "");
-        yaw = in.getFloatOr("Yaw", 0f);
-        pitch = in.getFloatOr("Pitch", 0f);
+        aim = new CameraDrive.Aim(in.getDoubleOr("Yaw", 0), in.getDoubleOr("Pitch", 0),
+                in.getDoubleOr("Fov", CameraDrive.WIDE_FOV));
+        optics = CameraRegistry.Optics.byName(in.getStringOr("Optics", ""));
         powered = in.getBooleanOr("Powered", true);
         energy.setStored(in.getLongOr("Energy", 0L));
         empTicks = in.getIntOr("Emp", 0);

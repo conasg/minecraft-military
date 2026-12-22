@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -131,6 +132,25 @@ public class SecurityCameraBlock extends Block implements EntityBlock, CablePort
     }
 
     @Override
+    protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, BlockHitResult hit) {
+        if (!held.is(ModernWarfareRegistries.MOD_THERMAL_OPTICS)) {
+            return super.useItemOn(held, state, level, pos, player, hand, hit);
+        }
+        if (level.getBlockEntity(pos) instanceof SecurityCameraBlockEntity camera && !level.isClientSide()) {
+            boolean fitted = camera.fitThermal();
+            if (fitted) {
+                held.consume(1, player);
+            }
+            player.sendOverlayMessage(Component.translatable(fitted
+                    ? "message.modern_warfare.camera.thermal_installed"
+                    : "message.modern_warfare.camera.thermal_already_installed"));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Opens the naming box, or with the sneak key held takes the thermal module back out. */
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
         if (ModernEngineeringTools.isHoldingWiringTool(player)) {
@@ -138,7 +158,14 @@ public class SecurityCameraBlock extends Block implements EntityBlock, CablePort
         }
         if (player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof SecurityCameraBlockEntity camera) {
-            CctvNetwork.openNaming(serverPlayer, camera);
+            ItemStack module = player.isSecondaryUseActive() ? camera.removeThermal() : ItemStack.EMPTY;
+            if (module.isEmpty()) {
+                CctvNetwork.openNaming(serverPlayer, camera);
+            } else {
+                if (!player.getInventory().add(module)) {
+                    popResource(level, pos, module);
+                }
+            }
         }
         return InteractionResult.SUCCESS;
     }

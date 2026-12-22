@@ -4,7 +4,7 @@
 layout(std140) uniform FeedParams {
     mat4 ViewProj;
     vec4 Sky;      // rgb = sky colour, w = camera range in blocks
-    vec4 Light;    // x = strength of sky light [0..1], y = darkest a surface can look
+    vec4 Light;    // x = strength of sky light [0..1], y = darkest a surface can look, z = 1 for a thermal camera
 };
 
 layout(location = 0) in vec3 Position; // relative to the camera

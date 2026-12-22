@@ -106,7 +106,62 @@ public final class CctvNetwork {
         }
     }
 
+    /** Client to server: steer a camera shown on a screen. What the numbers mean depends on the action. */
+    public record Steer(BlockPos screen, BlockPos camera, int action, float a, float b, float c)
+            implements CustomPacketPayload {
+        static final int TAKE = 0;
+        static final int RELEASE = 1;
+        static final int HOLD = 2;
+        static final int LOOK = 3;
+        static final int ZOOM = 4;
+        static final int THERMAL = 5;
+
+        public static final Type<Steer> TYPE = new Type<>(ModernWarfare.id("steer_camera"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Steer> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Steer::screen,
+                BlockPos.STREAM_CODEC, Steer::camera,
+                ByteBufCodecs.VAR_INT, Steer::action,
+                ByteBufCodecs.FLOAT, Steer::a,
+                ByteBufCodecs.FLOAT, Steer::b,
+                ByteBufCodecs.FLOAT, Steer::c,
+                Steer::new);
+
+        public static Steer take(BlockPos screen, BlockPos camera) {
+            return new Steer(screen, camera, TAKE, 0, 0, 0);
+        }
+
+        public static Steer release(BlockPos screen, BlockPos camera) {
+            return new Steer(screen, camera, RELEASE, 0, 0, 0);
+        }
+
+        /** Holds the controls over; see {@link com.conasg.modernwarfare.core.cctv.CameraDrive#hold}. */
+        public static Steer hold(BlockPos screen, BlockPos camera, float pan, float tilt, float zoom) {
+            return new Steer(screen, camera, HOLD, pan, tilt, zoom);
+        }
+
+        public static Steer look(BlockPos screen, BlockPos camera, double yaw, double pitch) {
+            return new Steer(screen, camera, LOOK, (float) yaw, (float) pitch, 0);
+        }
+
+        public static Steer zoom(BlockPos screen, BlockPos camera, double fov) {
+            return new Steer(screen, camera, ZOOM, (float) fov, 0, 0);
+        }
+
+        /** Switches between daylight and thermal. Nobody else may have control of it. */
+        public static Steer thermal(BlockPos screen, BlockPos camera) {
+            return new Steer(screen, camera, THERMAL, 0, 0, 0);
+        }
+
+        @Override
+        public Type<Steer> type() {
+            return TYPE;
+        }
+    }
+
     public static void register() {
+        CameraControl.register();
+        PayloadTypeRegistry.serverboundPlay().register(Steer.TYPE, Steer.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Steer.TYPE, (p, ctx) -> CameraControl.handle(ctx.player(), p));
         PayloadTypeRegistry.clientboundPlay().register(OpenNaming.TYPE, OpenNaming.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenScreen.TYPE, OpenScreen.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Rename.TYPE, Rename.CODEC);

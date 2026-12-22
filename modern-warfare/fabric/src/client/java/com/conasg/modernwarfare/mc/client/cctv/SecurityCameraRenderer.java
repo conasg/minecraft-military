@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.cctv;
 
+import com.conasg.modernwarfare.core.cctv.CameraDrive;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
 import com.conasg.modernwarfare.mc.client.ModernWarfareModelLayers;
@@ -33,16 +34,19 @@ public final class SecurityCameraRenderer
         float yaw;
         float pitch;
         boolean powered;
+        boolean thermal;
     }
 
     private static final class Head extends Model<State> {
         private final ModelPart lampOn;
         private final ModelPart lampOff;
+        private final ModelPart thermal;
 
         Head(ModelPart root) {
             super(root, RenderTypes::entityCutout);
             lampOn = root.getChild("lamp_on");
             lampOff = root.getChild("lamp_off");
+            thermal = root.getChild("thermal");
         }
 
         @Override
@@ -50,6 +54,7 @@ public final class SecurityCameraRenderer
             super.setupAnim(state);
             lampOn.visible = state.powered;
             lampOff.visible = !state.powered;
+            thermal.visible = state.thermal;
         }
     }
 
@@ -70,6 +75,8 @@ public final class SecurityCameraRenderer
                 .texOffs(28, 5).addBox(1.55f, 1.0f, 3.8f, 0.6f, 0.6f, 0.5f), PartPose.ZERO);
         mesh.getRoot().addOrReplaceChild("lamp_off", CubeListBuilder.create()
                 .texOffs(32, 5).addBox(1.55f, 1.0f, 3.8f, 0.6f, 0.6f, 0.5f), PartPose.ZERO);
+        mesh.getRoot().addOrReplaceChild("thermal", CubeListBuilder.create()
+                .texOffs(40, 0).addBox(-5.5f, -1.5f, -0.6f, 3.0f, 3.0f, 5.0f), PartPose.ZERO);
         return LayerDefinition.create(mesh, 64, 32);
     }
 
@@ -82,8 +89,10 @@ public final class SecurityCameraRenderer
     public void extractRenderState(SecurityCameraBlockEntity camera, State state, float partialTick, Vec3 viewer,
                                    @Nullable ModelFeatureRenderer.CrumblingOverlay crumbling) {
         BlockEntityRenderState.extractBase(camera, state, crumbling);
-        state.yaw = camera.yaw();
-        state.pitch = camera.pitch();
+        CameraDrive.Aim aim = camera.shownAim(System.nanoTime());
+        state.yaw = (float) aim.yaw();
+        state.pitch = (float) aim.pitch();
+        state.thermal = camera.optics().hasThermal();
         state.powered = camera.isPowered();
     }
 

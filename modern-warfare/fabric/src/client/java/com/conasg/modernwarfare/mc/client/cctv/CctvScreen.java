@@ -2,13 +2,18 @@ package com.conasg.modernwarfare.mc.client.cctv;
 
 import com.conasg.modernengineering.core.ui.TacticalTheme;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
+import com.conasg.modernwarfare.core.cctv.CameraDrive;
 import com.conasg.modernwarfare.core.cctv.ScreenGrid;
 import com.conasg.modernwarfare.core.cctv.ScreenPlan;
+import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlockEntity;
 import com.conasg.modernwarfare.mc.cctv.CctvNetwork;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -16,12 +21,15 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.TreeMap;
 
 /**
  * A CCTV screen's controls. The feeds are on the left as they are on the wall; cameras are listed on the
  * right by group. Click a cell, then the camera to put in it, or a group's heading to show all of it.
+ * Taking control of a camera fills the panel with its picture until the player lets go.
  */
 final class CctvScreen extends Screen {
 
@@ -34,7 +42,25 @@ final class CctvScreen extends Screen {
     private record Row(String label, @Nullable ScreenPlan.Camera camera) {
     }
 
+    private enum Turn {
+        LEFT, RIGHT, UP, DOWN
+    }
+
+    /** The server lets go of a camera whose operator says nothing for two seconds. */
+    private static final int REPEAT_TICKS = 10;
+    private static final double ZOOM_PER_NOTCH = 0.82;
+    private static final String[] COMPASS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+
     private final BlockPos pos;
+    /** The camera being controlled, or null. */
+    @Nullable
+    private BlockPos steering;
+    private int steeringTicks;
+    private boolean hadControl;
+    private final EnumSet<Turn> held = EnumSet.noneOf(Turn.class);
+    private boolean turning;
+    private double zoomTarget = CameraDrive.WIDE_FOV;
+    private long zoomedAt;
     private int selected;
     private int scroll;
 
@@ -77,7 +103,7 @@ final class CctvScreen extends Screen {
     }
 
     private int listBottom() {
-        return bottom() - 28;
+        return bottom() - 46;
     }
 
     private record Box(int x, int y, int w, int h) {
@@ -112,6 +138,25 @@ final class CctvScreen extends Screen {
 
     private Box removeButton() {
         return new Box(listLeft(), bottom() - 22, LIST_W, 15);
+    }
+
+    private Box controlButton() {
+        return new Box(listLeft(), bottom() - 40, LIST_W - 54, 15);
+    }
+
+    private Box thermalButton() {
+        return new Box(listLeft() + LIST_W - 51, bottom() - 40, 51, 15);
+    }
+
+    /** The picture of the camera being controlled. */
+    private Box largePicture() {
+        int x = left() + PAD;
+        int y = top() + HEADER_H + PAD;
+        int w = listLeft() - PAD - x;
+        int h = bottom() - PAD - y;
+        int fitW = Math.min(w, (int) (h * ScreenGrid.PICTURE_ASPECT));
+        int fitH = (int) (fitW / ScreenGrid.PICTURE_ASPECT);
+        return new Box(x + (w - fitW) / 2, y + (h - fitH) / 2, fitW, fitH);
     }
 
     private static List<Row> rows(CctvMonitorBlockEntity screen) {
@@ -157,8 +202,91 @@ final class CctvScreen extends Screen {
         }
         CrtGuiPrimitives.drawFrame(g, left(), top(), right() - left(), bottom() - top());
         CrtGuiPrimitives.drawHeader(g, font, left(), top(), right() - left(), title.getString(), mouseX, mouseY);
-        drawCells(g, screen, mouseX, mouseY);
-        drawControls(g, screen, mouseX, mouseY);
+        if (steering != null) {
+            drawSteering(g, screen, steering, mouseX, mouseY);
+        } else {
+            drawCells(g, screen, mouseX, mouseY);
+            drawControls(g, screen, mouseX, mouseY);
+        }
+    }
+
+    private void drawSteering(GuiGraphicsExtractor g, CctvMonitorBlockEntity screen, BlockPos camera,
+                              int mouseX, int mouseY) {
+        Box b = largePicture();
+        CameraFeed feed = CameraFeeds.feedOf(camera);
+        Identifier picture = CameraFeeds.pictureFrom(camera);
+        if (picture == null || feed == null) {
+            StaticNoise.Patch p = StaticNoise.patch(0, ScreenGrid.PICTURE_ASPECT);
+            g.blit(StaticNoise.sheet(), b.x, b.y, b.x + b.w, b.y + b.h, p.u0(), p.u1(), p.v0(), p.v1());
+            return;
+        }
+        g.blit(picture, b.x, b.y, b.x + b.w, b.y + b.h, 0f, 1f, 1f, 0f);
+        int cx = b.x + b.w / 2;
+        int cy = b.y + b.h / 2;
+        for (int side = -1; side <= 1; side += 2) {
+            g.fill(cx + side * 9 - 4, cy, cx + side * 9 + 5, cy + 1, 0xB0E8EEE8);
+            g.fill(cx, cy + side * 9 - 4, cx + 1, cy + side * 9 + 5, 0xB0E8EEE8);
+        }
+        label(g, Component.literal(nameOf(screen, camera)), b.x + 5, b.y + b.h - 13);
+        label(g, aimText(feed), b.x + 5, b.y + 6);
+
+        int x = listLeft();
+        int y = top() + HEADER_H + 10;
+        for (String line : new String[] {"help_turn", "help_click", "help_zoom", "help_thermal", "help_release"}) {
+            if (line.equals("help_thermal") && !feed.status.optics().hasThermal()) {
+                continue;
+            }
+            g.text(font, Component.translatable("screen.modern_warfare.cctv." + line), x, y, CrtGuiPrimitives.DIM, false);
+            y += 13;
+        }
+        button(g, controlButton(), "release", TacticalTheme.KeyStyle.CRIMSON, mouseX, mouseY);
+        drawThermalButton(g, camera, mouseX, mouseY);
+    }
+
+    private static Component aimText(CameraFeed feed) {
+        int bearing = Math.floorMod((int) Math.round(feed.view.yawDeg() + 180.0), 360);
+        return Component.translatable("screen.modern_warfare.cctv.aim", String.format(Locale.ROOT, "%03d", bearing),
+                COMPASS[Math.round(bearing / 45f) % 8],
+                String.format(Locale.ROOT, "%.1f", CameraDrive.zoomOf(feed.view.fovDeg())));
+    }
+
+    private static String nameOf(CctvMonitorBlockEntity screen, BlockPos camera) {
+        for (int i = 0; i < screen.plan().size(); i++) {
+            ScreenPlan.Camera c = screen.plan().cell(i);
+            if (c != null && c.id() == camera.asLong()) {
+                return c.name();
+            }
+        }
+        return "";
+    }
+
+    private void button(GuiGraphicsExtractor g, Box b, String key, TacticalTheme.KeyStyle style, int mouseX, int mouseY) {
+        CrtGuiPrimitives.drawHardwareButton(g, font, b.x, b.y, b.w, b.h,
+                Component.translatable("screen.modern_warfare.cctv." + key).getString(), mouseX, mouseY, style, 0);
+    }
+
+    /** Lit while the camera is on thermal. Not there for a camera without a thermal module. */
+    private void drawThermalButton(GuiGraphicsExtractor g, BlockPos camera, int mouseX, int mouseY) {
+        CameraFeed feed = CameraFeeds.feedOf(camera);
+        if (feed != null && feed.status.optics().hasThermal()) {
+            button(g, thermalButton(), "thermal", feed.status.optics() == CameraRegistry.Optics.THERMAL_ON
+                    ? TacticalTheme.KeyStyle.GREEN_LIT : TacticalTheme.KeyStyle.DARK, mouseX, mouseY);
+        }
+    }
+
+    /** The camera in the selected cell if its picture is live, or null. */
+    @Nullable
+    private BlockPos liveSelection(CctvMonitorBlockEntity screen) {
+        ScreenPlan.Camera c = screen.plan().cell(selected);
+        return c != null && screen.isPowered() && !screen.isDisrupted() && screen.isLive(selected)
+                ? BlockPos.of(c.id()) : null;
+    }
+
+    /** Who else has control of a camera, or empty. */
+    private String otherOperator(BlockPos camera) {
+        CameraFeed feed = CameraFeeds.feedOf(camera);
+        String operator = feed == null ? "" : feed.status.operator();
+        return minecraft.player != null && operator.equals(minecraft.player.getScoreboardName()) ? "" : operator;
     }
 
     private void drawCells(GuiGraphicsExtractor g, CctvMonitorBlockEntity screen, int mouseX, int mouseY) {
@@ -245,6 +373,17 @@ final class CctvScreen extends Screen {
                         here ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.GREEN, false);
             }
         }
+        BlockPos live = liveSelection(screen);
+        if (live != null) {
+            String other = otherOperator(live);
+            if (other.isEmpty()) {
+                button(g, controlButton(), "control", TacticalTheme.KeyStyle.DARK, mouseX, mouseY);
+                drawThermalButton(g, live, mouseX, mouseY);
+            } else {
+                g.text(font, Component.translatable("screen.modern_warfare.cctv.in_use", other), x, bottom() - 36,
+                        CrtGuiPrimitives.AMBER, false);
+            }
+        }
         if (chosen != null) {
             Box b = removeButton();
             CrtGuiPrimitives.drawHardwareButton(g, font, b.x, b.y, b.w, b.h,
@@ -257,6 +396,118 @@ final class CctvScreen extends Screen {
         return new Box(listLeft(), listTop() + (index - scroll) * ROW_H, LIST_W, ROW_H);
     }
 
+    // --- Controlling a camera ---
+
+    private void takeControl(BlockPos camera) {
+        if (!otherOperator(camera).isEmpty()) {
+            return;
+        }
+        steering = camera;
+        steeringTicks = 0;
+        hadControl = false;
+        turning = false;
+        held.clear();
+        ClientPlayNetworking.send(CctvNetwork.Steer.take(pos, camera));
+    }
+
+    private void letGo() {
+        if (steering != null) {
+            ClientPlayNetworking.send(CctvNetwork.Steer.release(pos, steering));
+            steering = null;
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        BlockPos camera = steering;
+        if (camera == null) {
+            return;
+        }
+        CctvMonitorBlockEntity screen = screen();
+        CameraFeed feed = CameraFeeds.feedOf(camera);
+        boolean mine = feed != null && !feed.status.operator().isEmpty() && otherOperator(camera).isEmpty();
+        hadControl |= mine;
+        steeringTicks++;
+        // Control is confirmed by the server, so allow it a moment; after that, losing it ends this.
+        if (screen == null || !screen.isShowing(camera) || (!mine && (hadControl || steeringTicks > 40))) {
+            letGo();
+            return;
+        }
+        if (!minecraft.isWindowActive()) {
+            held.clear();
+        }
+        boolean turn = !held.isEmpty();
+        if (turn || turning || steeringTicks % REPEAT_TICKS == 0) {
+            ClientPlayNetworking.send(CctvNetwork.Steer.hold(pos, camera,
+                    axis(Turn.LEFT, Turn.RIGHT), axis(Turn.UP, Turn.DOWN), 0f));
+        }
+        turning = turn;
+    }
+
+    private float axis(Turn less, Turn more) {
+        return (held.contains(more) ? 1f : 0f) - (held.contains(less) ? 1f : 0f);
+    }
+
+    @Nullable
+    private Turn turnFor(KeyEvent event) {
+        Options keys = minecraft.options;
+        int key = event.key();
+        if (key == InputConstants.KEY_LEFT || keys.keyLeft.matches(event)) {
+            return Turn.LEFT;
+        }
+        if (key == InputConstants.KEY_RIGHT || keys.keyRight.matches(event)) {
+            return Turn.RIGHT;
+        }
+        if (key == InputConstants.KEY_UP || keys.keyUp.matches(event)) {
+            return Turn.UP;
+        }
+        return key == InputConstants.KEY_DOWN || keys.keyDown.matches(event) ? Turn.DOWN : null;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        BlockPos camera = steering;
+        if (camera == null) {
+            return super.keyPressed(event);
+        }
+        Turn turn = turnFor(event);
+        if (event.key() == InputConstants.KEY_ESCAPE) {
+            letGo();
+        } else if (turn != null) {
+            held.add(turn);
+        } else if (event.key() == InputConstants.KEY_T) {
+            ClientPlayNetworking.send(CctvNetwork.Steer.thermal(pos, camera));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        Turn turn = turnFor(event);
+        return (turn != null && held.remove(turn)) || super.keyReleased(event);
+    }
+
+    @Override
+    public void removed() {
+        letGo();
+        super.removed();
+    }
+
+    private boolean steeringClicked(BlockPos camera, double mx, double my) {
+        Box b = largePicture();
+        CameraFeed feed = CameraFeeds.feedOf(camera);
+        if (controlButton().has(mx, my)) {
+            letGo();
+        } else if (feed != null && thermalButton().has(mx, my) && feed.status.optics().hasThermal()) {
+            ClientPlayNetworking.send(CctvNetwork.Steer.thermal(pos, camera));
+        } else if (feed != null && b.has(mx, my)) {
+            double[] there = feed.view.directionAt((mx - b.x) / b.w, (my - b.y) / b.h);
+            ClientPlayNetworking.send(CctvNetwork.Steer.look(pos, camera, there[0], there[1]));
+        }
+        return true;
+    }
+
     // --- Clicks ---
 
     @Override
@@ -264,17 +515,36 @@ final class CctvScreen extends Screen {
         CctvMonitorBlockEntity screen = screen();
         double mx = event.x();
         double my = event.y();
-        if (screen == null || event.button() != 0) {
+        if (screen == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
         if (new Box(right() - 46, top() + 4, 40, 15).has(mx, my)) {
             onClose();
             return true;
         }
+        if (steering != null) {
+            return steeringClicked(steering, mx, my);
+        }
+        BlockPos live = liveSelection(screen);
+        if (live != null && otherOperator(live).isEmpty()) {
+            CameraFeed feed = CameraFeeds.feedOf(live);
+            if (controlButton().has(mx, my)) {
+                takeControl(live);
+                return true;
+            }
+            if (thermalButton().has(mx, my) && feed != null && feed.status.optics().hasThermal()) {
+                ClientPlayNetworking.send(CctvNetwork.Steer.thermal(pos, live));
+                return true;
+            }
+        }
         Box picture = picture(screen);
         int cell = screen.grid().cellAt((mx - picture.x) / picture.w, (my - picture.y) / picture.h);
         if (cell >= 0) {
             selected = cell;
+            BlockPos clicked = liveSelection(screen);
+            if (doubleClick && clicked != null) {
+                takeControl(clicked);
+            }
             return true;
         }
         for (int i = 0; i < ScreenPlan.SIZES.size(); i++) {
@@ -317,6 +587,19 @@ final class CctvScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double across, double down) {
+        BlockPos camera = steering;
+        CameraFeed feed = camera == null ? null : CameraFeeds.feedOf(camera);
+        if (feed != null) {
+            long now = System.nanoTime();
+            if (now - zoomedAt > 700_000_000L) {
+                zoomTarget = feed.view.fovDeg();
+            }
+            zoomedAt = now;
+            zoomTarget = Math.clamp(zoomTarget * Math.pow(ZOOM_PER_NOTCH, Math.clamp(down, -3.0, 3.0)),
+                    CameraDrive.WIDE_FOV / CameraDrive.MAX_ZOOM, CameraDrive.WIDE_FOV);
+            ClientPlayNetworking.send(CctvNetwork.Steer.zoom(pos, feed.camera, zoomTarget));
+            return true;
+        }
         scroll -= (int) Math.signum(down);
         return true;
     }

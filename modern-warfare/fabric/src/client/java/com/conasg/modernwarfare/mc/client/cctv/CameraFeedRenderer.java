@@ -1,8 +1,11 @@
 package com.conasg.modernwarfare.mc.client.cctv;
 
 import com.conasg.modernwarfare.core.cctv.CameraView;
+import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.client.mixin.CameraAccessor;
+import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.conasg.overpressure.core.physics.MountShake;
 import com.conasg.overpressure.mc.client.BlastPostEffect;
 import com.conasg.overpressure.mc.client.ClientBlastManager;
@@ -106,6 +109,9 @@ final class CameraFeedRenderer {
     private static final int SKY_BYTES = 64 + 4 * 16;
     private static final int PARAMS_BYTES = 64 + 16 + 16;
     private static final float NEAR = 0.05f;
+    private static final VisionProfile WHITE_HOT =
+            VisionProfile.of(VisionProfile.Sensor.THERMAL_WHITE_HOT, VisionProfile.Display.SCREEN);
+    private static final float THERMAL_LAND_LIGHT = 0.8f;
     /** Far beyond the land, so missiles and mushroom clouds show against the sky. */
     private static final float FAR = 4096f;
 
@@ -195,7 +201,10 @@ final class CameraFeedRenderer {
         landMatrix.get(0, STAGING);
         STAGING.position(64);
         STAGING.putFloat(horizon.x).putFloat(horizon.y).putFloat(horizon.z).putFloat((float) view.range());
-        STAGING.putFloat(daylight).putFloat(0.05f).putFloat(0f).putFloat(0f);
+        // Heat does not need light: a thermal picture shows the same land day and night.
+        boolean thermal = feed.status.optics() == CameraRegistry.Optics.THERMAL_ON;
+        STAGING.putFloat(thermal ? THERMAL_LAND_LIGHT : daylight).putFloat(thermal ? THERMAL_LAND_LIGHT : 0.05f)
+                .putFloat(thermal ? 1f : 0f).putFloat(0f);
         STAGING.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -215,7 +224,11 @@ final class CameraFeedRenderer {
                 drawScene(mc, feed, view, proj, rotation, eye, partialTick);
                 drawLand(feed, meshes.reversed(), land, ChunkSectionLayer.TRANSLUCENT, TRANSLUCENT);
                 drawWeather(level, feed, proj, rotation, eye, partialTick);
-                BlastPostEffect.applyRemote(feed.picture, proj, rotation, eye, partialTick);
+                boolean blastHeat = BlastPostEffect.applyRemote(feed.picture, proj, rotation, eye, partialTick, thermal);
+                if (thermal) {
+                    ThermalPostEffect.apply(feed.thermal, WHITE_HOT, feed.picture, cameraState(mc, view, proj, rotation, eye),
+                            proj, rotation, eye, partialTick, blastHeat);
+                }
             });
         } finally {
             standIn = null;
@@ -310,9 +323,8 @@ final class CameraFeedRenderer {
         }
     }
 
-    /** Creatures, chests, signs, machines, particles, and whatever mods add to the world. */
-    private static void drawScene(Minecraft mc, CameraFeed feed, CameraView view, Matrix4f proj, Matrix4f rotation,
-                                  Vec3 eye, float partialTick) {
+    private static CameraRenderState cameraState(Minecraft mc, CameraView view, Matrix4f proj, Matrix4f rotation,
+                                                 Vec3 eye) {
         CameraRenderState camera = new CameraRenderState();
         camera.pos = eye;
         camera.blockPos = BlockPos.containing(eye);
@@ -324,6 +336,13 @@ final class CameraFeedRenderer {
         camera.viewRotationMatrix = rotation;
         camera.cullFrustum = new Frustum(rotation, proj);
         camera.cullFrustum.prepare(eye.x, eye.y, eye.z);
+        return camera;
+    }
+
+    /** Creatures, chests, signs, machines, particles, and whatever mods add to the world. */
+    private static void drawScene(Minecraft mc, CameraFeed feed, CameraView view, Matrix4f proj, Matrix4f rotation,
+                                  Vec3 eye, float partialTick) {
+        CameraRenderState camera = cameraState(mc, view, proj, rotation, eye);
 
         PoseStack pose = new PoseStack();
         EntityRenderDispatcher entities = mc.getEntityRenderDispatcher();

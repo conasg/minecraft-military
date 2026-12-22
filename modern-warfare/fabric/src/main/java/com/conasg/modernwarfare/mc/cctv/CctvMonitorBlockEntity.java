@@ -121,6 +121,17 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
         return (live & 1 << cell) != 0;
     }
 
+    /** Whether the camera's live picture is on this screen right now. */
+    public boolean isShowing(BlockPos camera) {
+        for (int i = 0; i < plan.size() && powered && !disrupted; i++) {
+            ScreenPlan.Camera c = plan.cell(i);
+            if (c != null && c.id() == camera.asLong()) {
+                return isLive(i);
+            }
+        }
+        return false;
+    }
+
     public boolean isPowered() {
         return powered;
     }
@@ -298,7 +309,7 @@ public class CctvMonitorBlockEntity extends WireTerminalBlockEntity implements W
                     ScreenPlan.Camera c = plan.cell(i);
                     CameraRegistry.Entry entry = c != null && isLive(i) ? registry.at(BlockPos.of(c.id())) : null;
                     if (entry != null) {
-                        FeedSessions.watch(player, entry.pos(), entry.view());
+                        FeedSessions.watch(player, entry);
                     }
                 }
             }

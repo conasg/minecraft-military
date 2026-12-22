@@ -7,7 +7,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -46,6 +45,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -74,27 +74,32 @@ public final class ThermalEntityMaskRenderer {
     private static final int BYTES_PER_VERTEX = 16; // POSITION_COLOR: 3 floats + 4 unsigned bytes
     private static final int INITIAL_VBO_BYTES = 256 * 1024;
     private static final int MAX_VBO_BYTES = 2 * 1024 * 1024;
-    private static final double ENTITY_RENDER_RANGE = 112.0;
-    private static final int HOT_BLOCK_CHUNK_RADIUS = 5; // +/- 80 blocks
     private static final int MAX_CACHED_HOT_BLOCKS = 2048;
     private static final Vector4f CLEAR_ZERO = new Vector4f(0f, 0f, 0f, 0f);
 
-    // Cached nearby hot non-BlockEntity blocks (charred logs, lava, fire, magma, torches, lanterns, candles)
-    private static final int[] HOT_X = new int[MAX_CACHED_HOT_BLOCKS];
-    private static final int[] HOT_Y = new int[MAX_CACHED_HOT_BLOCKS];
-    private static final int[] HOT_Z = new int[MAX_CACHED_HOT_BLOCKS];
-    private static final byte[] HOT_R = new byte[MAX_CACHED_HOT_BLOCKS];
-    private static final byte[] HOT_G = new byte[MAX_CACHED_HOT_BLOCKS];
-    private static final float[] HOT_MIN_X = new float[MAX_CACHED_HOT_BLOCKS];
-    private static final float[] HOT_MIN_Y = new float[MAX_CACHED_HOT_BLOCKS];
-    private static final float[] HOT_MIN_Z = new float[MAX_CACHED_HOT_BLOCKS];
-    private static final float[] HOT_MAX_X = new float[MAX_CACHED_HOT_BLOCKS];
-    private static final float[] HOT_MAX_Y = new float[MAX_CACHED_HOT_BLOCKS];
-    private static final float[] HOT_MAX_Z = new float[MAX_CACHED_HOT_BLOCKS];
-    private static int cachedHotCount = 0;
-    private static int cachedHotCX = Integer.MIN_VALUE;
-    private static int cachedHotCZ = Integer.MIN_VALUE;
-    private static long lastHotScanMs = 0L;
+    /** Hot non-BlockEntity blocks in one view (charred logs, lava, fire, magma, torches, lanterns, candles). */
+    static final class HotBlocks {
+        private final int[] x = new int[MAX_CACHED_HOT_BLOCKS];
+        private final int[] y = new int[MAX_CACHED_HOT_BLOCKS];
+        private final int[] z = new int[MAX_CACHED_HOT_BLOCKS];
+        private final byte[] r = new byte[MAX_CACHED_HOT_BLOCKS];
+        private final byte[] g = new byte[MAX_CACHED_HOT_BLOCKS];
+        private final float[] minX = new float[MAX_CACHED_HOT_BLOCKS];
+        private final float[] minY = new float[MAX_CACHED_HOT_BLOCKS];
+        private final float[] minZ = new float[MAX_CACHED_HOT_BLOCKS];
+        private final float[] maxX = new float[MAX_CACHED_HOT_BLOCKS];
+        private final float[] maxY = new float[MAX_CACHED_HOT_BLOCKS];
+        private final float[] maxZ = new float[MAX_CACHED_HOT_BLOCKS];
+        private int count;
+        private int centreX = Integer.MIN_VALUE;
+        private int centreZ = Integer.MIN_VALUE;
+        private long scannedMs;
+
+        void clear() {
+            count = 0;
+            centreX = Integer.MIN_VALUE;
+        }
+    }
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
             .withUniform("ThermalEntityParams", UniformType.UNIFORM_BUFFER)
@@ -113,14 +118,6 @@ public final class ThermalEntityMaskRenderer {
                     .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
                     .build());
 
-    @Nullable
-    private static TextureTarget maskTarget;
-    @Nullable
-    private static GpuBuffer uniformBuffer;
-    @Nullable
-    private static GpuBuffer vertexBuffer;
-    private static int vertexBufferCapacity = 0;
-
     private static final ByteBuffer UBO_STAGING = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder());
     private static ByteBuffer vertexStaging = ByteBuffer.allocateDirect(INITIAL_VBO_BYTES).order(ByteOrder.nativeOrder());
     private static final float[] MAT_FLOATS = new float[16];
@@ -134,13 +131,6 @@ public final class ThermalEntityMaskRenderer {
         // Static initializer registers PIPELINE with RenderPipelines.
     }
 
-    public static void clearCache() {
-        cachedHotCount = 0;
-        cachedHotCX = Integer.MIN_VALUE;
-        cachedHotCZ = Integer.MIN_VALUE;
-        lastHotScanMs = 0L;
-    }
-
     /**
      * Rasterizes all visible thermal entities into an offscreen mask texture matching
      * {@code (width, height)}, depth-tested against {@code sceneDepthView}, and returns the mask
@@ -148,6 +138,7 @@ public final class ThermalEntityMaskRenderer {
      */
     @Nullable
     public static GpuTextureView renderEntityMask(
+            ThermalView view,
             Minecraft mc,
             ClientLevel level,
             CameraRenderState camState,
@@ -160,14 +151,7 @@ public final class ThermalEntityMaskRenderer {
             int width,
             int height) {
 
-        TextureTarget localMask = maskTarget;
-        if (localMask == null || localMask.width != width || localMask.height != height) {
-            if (localMask != null) {
-                localMask.destroyBuffers();
-            }
-            localMask = new TextureTarget("ModernWarfare Thermal Entity Mask", width, height, GpuFormat.RGBA8_UNORM, null);
-            maskTarget = localMask;
-        }
+        TextureTarget localMask = view.target("Thermal Entity Mask", width, height);
         GpuTextureView maskView = localMask.getColorTextureView();
         if (maskView == null) {
             return null;
@@ -179,11 +163,12 @@ public final class ThermalEntityMaskRenderer {
 
         EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
         Entity camEntity = mc.getCameraEntity();
-        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+        boolean firstPerson = view.ownEyes && mc.options.getCameraType().isFirstPerson();
 
+        double entityRange = view.entityRange;
         AABB box = new AABB(
-                camPos.x - ENTITY_RENDER_RANGE, camPos.y - 96.0, camPos.z - ENTITY_RENDER_RANGE,
-                camPos.x + ENTITY_RENDER_RANGE, camPos.y + 128.0, camPos.z + ENTITY_RENDER_RANGE
+                camPos.x - entityRange, camPos.y - 96.0, camPos.z - entityRange,
+                camPos.x + entityRange, camPos.y + 128.0, camPos.z + entityRange
         );
 
         for (Entity entity : level.getEntities((Entity) null, box, Entity::isAlive)) {
@@ -201,11 +186,11 @@ public final class ThermalEntityMaskRenderer {
             double ry = ey - camPos.y;
             double rz = ez - camPos.z;
             double distSq = rx * rx + ry * ry + rz * rz;
-            if (distSq > ENTITY_RENDER_RANGE * ENTITY_RENDER_RANGE) {
+            if (distSq > entityRange * entityRange) {
                 continue;
             }
             // Skip sub-pixel tiny distant mobs to save laptop CPU/GPU draw cost
-            if (distSq > 58.0 * 58.0 && entity.getBbHeight() < 0.75f && tempC < 120.0f) {
+            if (view.ownEyes && distSq > 58.0 * 58.0 && entity.getBbHeight() < 0.75f && tempC < 120.0f) {
                 continue;
             }
             // Cheap frustum half-space reject (keep generous 4m margin for large/close models)
@@ -234,64 +219,60 @@ public final class ThermalEntityMaskRenderer {
         // 2. Rasterize nearby hot block-entities (running radars, generators, furnaces, campfires)
         int camCX = ((int) Math.floor(camPos.x)) >> 4;
         int camCZ = ((int) Math.floor(camPos.z)) >> 4;
-        for (int cz = camCZ - HOT_BLOCK_CHUNK_RADIUS; cz <= camCZ + HOT_BLOCK_CHUNK_RADIUS; cz++) {
-            for (int cx = camCX - HOT_BLOCK_CHUNK_RADIUS; cx <= camCX + HOT_BLOCK_CHUNK_RADIUS; cx++) {
-                var chunk = level.getChunkSource().getChunkNow(cx, cz);
-                if (chunk == null) {
+        double blockRangeSq = view.blockRange * view.blockRange;
+        view.forEachChunk(level, camCX, camCZ, chunk -> {
+            for (BlockEntity be : chunk.getBlockEntities().values()) {
+                BlockState state = be.getBlockState();
+                float tempC = ClientThermalWorld.classifyHotBlockEntityTempC(state);
+                if (Float.isNaN(tempC)) {
                     continue;
                 }
-                for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    BlockState state = be.getBlockState();
-                    float tempC = ClientThermalWorld.classifyHotBlockEntityTempC(state);
-                    if (Float.isNaN(tempC)) {
-                        continue;
-                    }
-                    var pos = be.getBlockPos();
-                    double rx = pos.getX() + 0.5 - camPos.x;
-                    double ry = pos.getY() + 0.5 - camPos.y;
-                    double rz = pos.getZ() + 0.5 - camPos.z;
-                    if (rx * rx + ry * ry + rz * rz > 84.0 * 84.0) {
-                        continue;
-                    }
-                    if (rx * lookDir.x + ry * lookDir.y + rz * lookDir.z < -2.0) {
-                        continue;
-                    }
-                    var shape = state.getShape(level, pos);
-                    AABB b = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
-                    float x0 = (float) (pos.getX() + b.minX - camPos.x - 0.002);
-                    float y0 = (float) (pos.getY() + b.minY - camPos.y - 0.002);
-                    float z0 = (float) (pos.getZ() + b.minZ - camPos.z - 0.002);
-                    float x1 = (float) (pos.getX() + b.maxX - camPos.x + 0.002);
-                    float y1 = (float) (pos.getY() + b.maxY - camPos.y + 0.002);
-                    float z1 = (float) (pos.getZ() + b.maxZ - camPos.z + 0.002);
-
-                    byte rByte = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
-                    byte gByte = (byte) (tempC >= 400.0f ? 225 : (tempC >= 200.0f ? 155 : (tempC >= 110.0f ? 100 : 55)));
-                    emitBox(x0, y0, z0, x1, y1, z1, rByte, gByte);
+                var pos = be.getBlockPos();
+                double rx = pos.getX() + 0.5 - camPos.x;
+                double ry = pos.getY() + 0.5 - camPos.y;
+                double rz = pos.getZ() + 0.5 - camPos.z;
+                if (rx * rx + ry * ry + rz * rz > blockRangeSq) {
+                    continue;
                 }
+                if (rx * lookDir.x + ry * lookDir.y + rz * lookDir.z < -2.0) {
+                    continue;
+                }
+                var shape = state.getShape(level, pos);
+                AABB b = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
+                float x0 = (float) (pos.getX() + b.minX - camPos.x - 0.002);
+                float y0 = (float) (pos.getY() + b.minY - camPos.y - 0.002);
+                float z0 = (float) (pos.getZ() + b.minZ - camPos.z - 0.002);
+                float x1 = (float) (pos.getX() + b.maxX - camPos.x + 0.002);
+                float y1 = (float) (pos.getY() + b.maxY - camPos.y + 0.002);
+                float z1 = (float) (pos.getZ() + b.maxZ - camPos.z + 0.002);
+
+                byte rByte = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
+                byte gByte = (byte) (tempC >= 400.0f ? 225 : (tempC >= 200.0f ? 155 : (tempC >= 110.0f ? 100 : 55)));
+                emitBox(x0, y0, z0, x1, y1, z1, rByte, gByte);
             }
-        }
+        });
 
         // 3. Fast palette-filtered scan for nearby hot non-BlockEntity blocks (charred logs, lava,
         //    fire, magma, torches, lanterns, candles, lit lamps) cached ~2x/sec (<0.05 ms on laptops)
-        refreshHotBlockCacheIfNeeded(level, camCX, camCZ);
-        for (int i = 0; i < cachedHotCount; i++) {
-            double rx = HOT_X[i] + 0.5 - camPos.x;
-            double ry = HOT_Y[i] + 0.5 - camPos.y;
-            double rz = HOT_Z[i] + 0.5 - camPos.z;
-            if (rx * rx + ry * ry + rz * rz > 84.0 * 84.0) {
+        HotBlocks hot = view.hotBlocks;
+        refreshHotBlocks(view, level, camCX, camCZ);
+        for (int i = 0; i < hot.count; i++) {
+            double rx = hot.x[i] + 0.5 - camPos.x;
+            double ry = hot.y[i] + 0.5 - camPos.y;
+            double rz = hot.z[i] + 0.5 - camPos.z;
+            if (rx * rx + ry * ry + rz * rz > blockRangeSq) {
                 continue;
             }
             if (rx * lookDir.x + ry * lookDir.y + rz * lookDir.z < -2.0) {
                 continue;
             }
-            float x0 = (float) (HOT_X[i] + HOT_MIN_X[i] - camPos.x - 0.002);
-            float y0 = (float) (HOT_Y[i] + HOT_MIN_Y[i] - camPos.y - 0.002);
-            float z0 = (float) (HOT_Z[i] + HOT_MIN_Z[i] - camPos.z - 0.002);
-            float x1 = (float) (HOT_X[i] + HOT_MAX_X[i] - camPos.x + 0.002);
-            float y1 = (float) (HOT_Y[i] + HOT_MAX_Y[i] - camPos.y + 0.002);
-            float z1 = (float) (HOT_Z[i] + HOT_MAX_Z[i] - camPos.z + 0.002);
-            emitBox(x0, y0, z0, x1, y1, z1, HOT_R[i], HOT_G[i]);
+            float x0 = (float) (hot.x[i] + hot.minX[i] - camPos.x - 0.002);
+            float y0 = (float) (hot.y[i] + hot.minY[i] - camPos.y - 0.002);
+            float z0 = (float) (hot.z[i] + hot.minZ[i] - camPos.z - 0.002);
+            float x1 = (float) (hot.x[i] + hot.maxX[i] - camPos.x + 0.002);
+            float y1 = (float) (hot.y[i] + hot.maxY[i] - camPos.y + 0.002);
+            float z1 = (float) (hot.z[i] + hot.maxZ[i] - camPos.z + 0.002);
+            emitBox(x0, y0, z0, x1, y1, z1, hot.r[i], hot.g[i]);
         }
 
         int byteCount = vertexStaging.position();
@@ -308,27 +289,9 @@ public final class ThermalEntityMaskRenderer {
             return maskView;
         }
 
-        GpuBuffer localUbo = uniformBuffer;
-        if (localUbo == null) {
-            localUbo = RenderSystem.getDevice().createBuffer(
-                    () -> "ModernWarfare Thermal Entity UBO",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
-                    64L);
-            uniformBuffer = localUbo;
-        }
-
-        GpuBuffer localVbo = vertexBuffer;
-        if (localVbo == null || byteCount > vertexBufferCapacity) {
-            if (localVbo != null) {
-                localVbo.close();
-            }
-            vertexBufferCapacity = Math.min(MAX_VBO_BYTES, Math.max(INITIAL_VBO_BYTES, byteCount * 2));
-            localVbo = RenderSystem.getDevice().createBuffer(
-                    () -> "ModernWarfare Thermal Entity VBO",
-                    GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
-                    vertexBufferCapacity);
-            vertexBuffer = localVbo;
-        }
+        GpuBuffer localUbo = view.buffer("Thermal Entity UBO", GpuBuffer.USAGE_UNIFORM, 64L);
+        GpuBuffer localVbo = view.buffer("Thermal Entity VBO", GpuBuffer.USAGE_VERTEX,
+                Math.min(MAX_VBO_BYTES, Math.max(INITIAL_VBO_BYTES, byteCount * (byteCount > INITIAL_VBO_BYTES ? 2L : 1L))));
 
         viewProj.get(MAT_FLOATS);
         UBO_STAGING.clear();
@@ -369,76 +332,61 @@ public final class ThermalEntityMaskRenderer {
         vertexStaging = grown;
     }
 
-    private static void refreshHotBlockCacheIfNeeded(ClientLevel level, int camCX, int camCZ) {
+    private static void refreshHotBlocks(ThermalView view, ClientLevel level, int camCX, int camCZ) {
+        HotBlocks hot = view.hotBlocks;
         long nowMs = System.currentTimeMillis();
-        if (cachedHotCX == camCX && cachedHotCZ == camCZ && (nowMs - lastHotScanMs) < 450L) {
+        if (hot.centreX == camCX && hot.centreZ == camCZ && (nowMs - hot.scannedMs) < 450L) {
             return;
         }
-        cachedHotCX = camCX;
-        cachedHotCZ = camCZ;
-        lastHotScanMs = nowMs;
-        cachedHotCount = 0;
+        hot.centreX = camCX;
+        hot.centreZ = camCZ;
+        hot.scannedMs = nowMs;
+        hot.count = 0;
+        view.forEachChunk(level, camCX, camCZ, chunk -> findHotBlocks(hot, level, chunk));
+    }
 
-        int minSecY = level.getMinSectionY();
-        BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-
-        for (int cz = camCZ - HOT_BLOCK_CHUNK_RADIUS; cz <= camCZ + HOT_BLOCK_CHUNK_RADIUS && cachedHotCount < MAX_CACHED_HOT_BLOCKS; cz++) {
-            for (int cx = camCX - HOT_BLOCK_CHUNK_RADIUS; cx <= camCX + HOT_BLOCK_CHUNK_RADIUS && cachedHotCount < MAX_CACHED_HOT_BLOCKS; cx++) {
-                var chunk = level.getChunkSource().getChunkNow(cx, cz);
-                if (chunk == null) {
-                    continue;
+    private static void findHotBlocks(HotBlocks hot, ClientLevel level, LevelChunk chunk) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        var sections = chunk.getSections();
+        for (int s = 0; s < sections.length; s++) {
+            var section = sections[s];
+            if (section == null || section.hasOnlyAir() || !section.maybeHas(ClientThermalWorld::isHotNonBlockEntity)) {
+                continue;
+            }
+            int baseY = (level.getMinSectionY() + s) << 4;
+            for (int i = 0; i < 4096; i++) {
+                if (hot.count >= MAX_CACHED_HOT_BLOCKS) {
+                    return;
                 }
-                var sections = chunk.getSections();
-                int baseX = cx << 4;
-                int baseZ = cz << 4;
-                for (int sIdx = 0; sIdx < sections.length && cachedHotCount < MAX_CACHED_HOT_BLOCKS; sIdx++) {
-                    var section = sections[sIdx];
-                    if (section == null || section.hasOnlyAir() || !section.maybeHas(ClientThermalWorld::isHotNonBlockEntity)) {
-                        continue;
-                    }
-                    int baseY = (minSecY + sIdx) << 4;
-                    for (int ly = 0; ly < 16 && cachedHotCount < MAX_CACHED_HOT_BLOCKS; ly++) {
-                        int wy = baseY + ly;
-                        for (int lz = 0; lz < 16 && cachedHotCount < MAX_CACHED_HOT_BLOCKS; lz++) {
-                            int wz = baseZ + lz;
-                            for (int lx = 0; lx < 16 && cachedHotCount < MAX_CACHED_HOT_BLOCKS; lx++) {
-                                BlockState st = section.getBlockState(lx, ly, lz);
-                                float tempC = ClientThermalWorld.classifyHotNonBlockEntityTempC(st);
-                                if (Float.isNaN(tempC)) {
-                                    continue;
-                                }
-                                int wx = baseX + lx;
-                                mpos.set(wx, wy, wz);
-                                var shape = st.getShape(level, mpos);
-                                int idx = cachedHotCount++;
-                                HOT_X[idx] = wx;
-                                HOT_Y[idx] = wy;
-                                HOT_Z[idx] = wz;
-                                HOT_R[idx] = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
-                                HOT_G[idx] = (byte) (tempC >= 450.0f ? 245 : (tempC >= 200.0f ? 175 : (tempC >= 110.0f ? 115 : 65)));
-                                if (shape.isEmpty()) {
-                                    // Fire / lava fluid: snug cube volume
-                                    HOT_MIN_X[idx] = 0.05f;
-                                    HOT_MIN_Y[idx] = 0.0f;
-                                    HOT_MIN_Z[idx] = 0.05f;
-                                    HOT_MAX_X[idx] = 0.95f;
-                                    HOT_MAX_Y[idx] = 0.90f;
-                                    HOT_MAX_Z[idx] = 0.95f;
-                                } else {
-                                    AABB b = shape.bounds();
-                                    HOT_MIN_X[idx] = (float) b.minX;
-                                    HOT_MIN_Y[idx] = (float) b.minY;
-                                    HOT_MIN_Z[idx] = (float) b.minZ;
-                                    HOT_MAX_X[idx] = (float) b.maxX;
-                                    HOT_MAX_Y[idx] = (float) b.maxY;
-                                    HOT_MAX_Z[idx] = (float) b.maxZ;
-                                }
-                            }
-                        }
-                    }
+                int lx = i & 15;
+                int lz = i >> 4 & 15;
+                int ly = i >> 8;
+                BlockState st = section.getBlockState(lx, ly, lz);
+                float tempC = ClientThermalWorld.classifyHotNonBlockEntityTempC(st);
+                if (!Float.isNaN(tempC)) {
+                    pos.set(chunk.getPos().getMinBlockX() + lx, baseY + ly, chunk.getPos().getMinBlockZ() + lz);
+                    addHotBlock(hot, level, pos, st, tempC);
                 }
             }
         }
+    }
+
+    private static void addHotBlock(HotBlocks hot, ClientLevel level, BlockPos pos, BlockState st, float tempC) {
+        int idx = hot.count++;
+        hot.x[idx] = pos.getX();
+        hot.y[idx] = pos.getY();
+        hot.z[idx] = pos.getZ();
+        hot.r[idx] = (byte) Mth.clamp(Math.round(ThermalPalette.encodeVoxelTemp(tempC) * 255.0f), 0, 255);
+        hot.g[idx] = (byte) (tempC >= 450.0f ? 245 : (tempC >= 200.0f ? 175 : (tempC >= 110.0f ? 115 : 65)));
+        var shape = st.getShape(level, pos);
+        // Fire / lava fluid: snug cube volume
+        AABB b = shape.isEmpty() ? new AABB(0.05, 0.0, 0.05, 0.95, 0.90, 0.95) : shape.bounds();
+        hot.minX[idx] = (float) b.minX;
+        hot.minY[idx] = (float) b.minY;
+        hot.minZ[idx] = (float) b.minZ;
+        hot.maxX[idx] = (float) b.maxX;
+        hot.maxY[idx] = (float) b.maxY;
+        hot.maxZ[idx] = (float) b.maxZ;
     }
 
     private static void emitBox(

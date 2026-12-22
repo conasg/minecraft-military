@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.cctv;
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
+import com.conasg.modernwarfare.mc.client.thermal.ThermalView;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -76,14 +77,21 @@ final class CameraFeed implements AutoCloseable {
     final TextureTarget picture;
     final Identifier textureId;
     final Map<Long, Map<ChunkSectionLayer, Mesh>> meshes = new HashMap<>();
+    /** Kept while the feed is open, so switching back and forth does not start its exposure again. */
+    final ThermalView thermal = ThermalView.forCamera();
     CameraView view;
+    FeedPayloads.Status status;
     long lastDrawn;
     long lastShown = System.nanoTime();
     boolean hasPicture;
 
+    /** The view with a margin, so turning does not run into land that is not built yet. */
+    private CameraView ready;
     private final Set<Long> chunks = new HashSet<>();
     private final Map<Long, Long> stale = new HashMap<>();
+    /** Which build of a section is wanted. Absent when it is out of date or was never built. */
     private final Map<Long, Long> versions = new HashMap<>();
+    private long nextVersion = 1;
     private final ConcurrentLinkedQueue<Built> built = new ConcurrentLinkedQueue<>();
     private int building;
     private boolean closed;
@@ -92,6 +100,8 @@ final class CameraFeed implements AutoCloseable {
         this.id = start.feedId();
         this.camera = start.camera();
         this.view = start.view();
+        this.ready = view.withMargin();
+        this.status = start.status();
         this.level = level;
         this.origin = BlockPos.containing(view.pos().x(), view.pos().y(), view.pos().z());
         int width = Math.clamp(Math.round(PICTURE_HEIGHT * view.aspect()), 64, 1280);
@@ -99,22 +109,37 @@ final class CameraFeed implements AutoCloseable {
                 GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
         this.textureId = ModernWarfare.id("dynamic/camera_feed_" + id);
         Minecraft.getInstance().getTextureManager().register(textureId, new FeedTexture(picture));
-        aim(start.view());
+        aim(start);
     }
 
-    /** Re-aims the camera, keeping what is already drawn. */
-    void aim(CameraView next) {
-        view = next;
+    /** Re-aims the camera, keeping the land that is still in or near the picture. */
+    void aim(FeedPayloads.View p) {
+        view = p.view();
+        status = p.status();
+        ready = view.withMargin();
+        thermal.lookFrom(view);
         chunks.clear();
-        for (CameraView.Chunk c : next.chunks(level.getMinY(), level.getMaxY())) {
+        for (CameraView.Chunk c : ready.chunks(level.getMinY(), level.getMaxY())) {
             chunks.add(ChunkPos.pack(c.x(), c.z()));
         }
+        // Changes to land the server no longer sends would be missed, so forget it.
+        versions.keySet().removeIf(this::isElsewhere);
+        stale.keySet().removeIf(this::isElsewhere);
+        meshes.entrySet().removeIf(e -> {
+            boolean gone = isElsewhere(e.getKey());
+            if (gone) {
+                e.getValue().values().forEach(m -> m.vertices.close());
+            }
+            return gone;
+        });
+        long now = System.nanoTime();
         for (long key : chunks) {
             int x = ChunkPos.getX(key);
             int z = ChunkPos.getZ(key);
             for (int y = level.getMinSectionY(); y <= level.getMaxSectionY(); y++) {
-                if (!versions.containsKey(SectionPos.asLong(x, y, z))) {
-                    onSectionChanged(x, y, z);
+                long section = SectionPos.asLong(x, y, z);
+                if (!versions.containsKey(section) && isNearPicture(x, y, z)) {
+                    stale.putIfAbsent(section, now);
                 }
             }
         }
@@ -125,10 +150,23 @@ final class CameraFeed implements AutoCloseable {
     }
 
     void onSectionChanged(int x, int y, int z) {
-        if (y >= level.getMinSectionY() && y <= level.getMaxSectionY() && wantsChunk(x, z) && view.seesBox(x * 16.0, y * 16.0, z * 16.0,
-                x * 16.0 + 16.0, y * 16.0 + 16.0, z * 16.0 + 16.0)) {
-            stale.put(SectionPos.asLong(x, y, z), System.nanoTime());
+        if (y < level.getMinSectionY() || y > level.getMaxSectionY() || !wantsChunk(x, z)) {
+            return;
         }
+        long section = SectionPos.asLong(x, y, z);
+        if (isNearPicture(x, y, z)) {
+            stale.put(section, System.nanoTime());
+        } else {
+            versions.remove(section); // Built again when the camera turns to it.
+        }
+    }
+
+    private boolean isNearPicture(int x, int y, int z) {
+        return ready.seesBox(x * 16.0, y * 16.0, z * 16.0, x * 16.0 + 16.0, y * 16.0 + 16.0, z * 16.0 + 16.0);
+    }
+
+    private boolean isElsewhere(long section) {
+        return !wantsChunk(SectionPos.x(section), SectionPos.z(section));
     }
 
     /** Starts builds for changed sections and takes in finished ones. Render thread only. */
@@ -154,7 +192,8 @@ final class CameraFeed implements AutoCloseable {
                 continue;
             }
             it.remove();
-            long version = versions.merge(section, 1L, Long::sum);
+            long version = nextVersion++;
+            versions.put(section, version);
             if (chunk.getSection(chunk.getSectionIndexFromSectionY(SectionPos.y(section))).hasOnlyAir()
                     || isBuried(SectionPos.of(section))) {
                 upload(new Built(section, version, Map.of()));
@@ -271,5 +310,6 @@ final class CameraFeed implements AutoCloseable {
         meshes.clear();
         Minecraft.getInstance().getTextureManager().release(textureId);
         picture.destroyBuffers();
+        thermal.close();
     }
 }

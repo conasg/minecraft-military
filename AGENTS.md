@@ -93,6 +93,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 
 ## Camera Feeds
 - `CameraRegistry` remembers every placed camera, so a `CctvMonitorBlockEntity` can list and aim them without loading their land. The screen decides which cells are live (camera exists, has power, reachable by cable or radio link) and calls `FeedSessions.watch` for players who can see it. A feed lapses a few seconds after the last call.
+- Mouse buttons are numbered from 1 in this Minecraft version. Compare with `InputConstants.MOUSE_BUTTON_LEFT`, never `0`, and use it in client tests too, or the test will agree with the bug.
+- `CameraDrive` (`:core`) is the pan, tilt and zoom motors; `CameraControl` decides who may use them (one player per camera, through a screen that shows it, freed after two quiet seconds). Turning a camera must not raise `CameraRegistry.revision()`: that makes every screen trace its cables again.
+- A camera takes the same thermal module as a drone (`MOD_THERMAL_OPTICS`) and is switched per camera, so every viewer sees the same picture. Each feed has its own `ThermalView` (exposure, scratch pictures, hot blocks); `ThermalView.PLAYER` is the player's own eyes. Code in the thermal pass that is about the player's hands or body belongs behind `view.ownEyes`.
 - What a screen shows (cells, groups, lost cameras) is `ScreenPlan` in `:core`. A destroyed camera keeps its cell and shows NO SIGNAL.
 - `FeedSessions` makes the server treat the land in a watched camera's view as if the viewer stood there, so blocks, creatures, particles and explosions arrive through the game's normal packets. `RemoteViews` (Overpressure) does the same for blast packets sent by distance.
 - `CameraFeedRenderer` draws our own land meshes, then hands the game's and every mod's renderers a stand-in camera. A new world effect shows up on feeds by itself if it draws in `LevelRenderEvents.COLLECT_SUBMITS` and takes its viewpoint from `gameRenderer.mainCamera()`.

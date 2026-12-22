@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.cctv;
 
+import com.conasg.modernwarfare.core.cctv.CameraDrive;
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.cctv.ScreenGrid;
 import com.conasg.modernwarfare.core.cctv.ScreenPlan;
@@ -28,34 +29,62 @@ public final class CameraRegistry extends SavedData {
 
     /** Distance from the pivot to the front of the lens, so the housing is never in the picture. */
     private static final double LENS_REACH = 0.42;
-    private static final double FIELD_OF_VIEW = 50.0;
-    private static final double RANGE = 96.0;
 
     /**
      * @param powered whether it had power when last loaded
+     * @param optics  what it can see by, and what it is set to
      */
-    public record Entry(BlockPos pos, String name, String group, String team, float yaw, float pitch,
-                        boolean powered) {
+    public record Entry(BlockPos pos, String name, String group, String team, CameraDrive.Aim aim,
+                        boolean powered, Optics optics) {
 
         private static final Codec<Entry> CODEC = RecordCodecBuilder.create(in -> in.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Entry::pos),
                 Codec.STRING.fieldOf("name").forGetter(Entry::name),
                 Codec.STRING.optionalFieldOf("group", "").forGetter(Entry::group),
                 Codec.STRING.optionalFieldOf("team", "").forGetter(Entry::team),
-                Codec.FLOAT.fieldOf("yaw").forGetter(Entry::yaw),
-                Codec.FLOAT.fieldOf("pitch").forGetter(Entry::pitch),
-                Codec.BOOL.optionalFieldOf("powered", true).forGetter(Entry::powered)
-        ).apply(in, Entry::new));
+                Codec.DOUBLE.fieldOf("yaw").forGetter(e -> e.aim.yaw()),
+                Codec.DOUBLE.fieldOf("pitch").forGetter(e -> e.aim.pitch()),
+                Codec.DOUBLE.optionalFieldOf("fov", CameraDrive.WIDE_FOV).forGetter(e -> e.aim.fov()),
+                Codec.BOOL.optionalFieldOf("powered", true).forGetter(Entry::powered),
+                Codec.STRING.optionalFieldOf("optics", Optics.DAYLIGHT.name()).forGetter(e -> e.optics.name())
+        ).apply(in, (pos, name, group, team, yaw, pitch, fov, powered, optics) -> new Entry(pos, name, group, team,
+                new CameraDrive.Aim(yaw, pitch, fov), powered, Optics.byName(optics))));
 
         public CameraView view() {
             Vec3 pivot = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-            CameraView atPivot = new CameraView(pivot, yaw, pitch, FIELD_OF_VIEW, ScreenGrid.PICTURE_ASPECT, RANGE);
-            return new CameraView(pivot.add(atPivot.forward().scale(LENS_REACH)), yaw, pitch,
-                    FIELD_OF_VIEW, ScreenGrid.PICTURE_ASPECT, RANGE);
+            double range = CameraDrive.rangeAt(aim.fov());
+            CameraView atPivot = new CameraView(pivot, aim.yaw(), aim.pitch(), aim.fov(),
+                    ScreenGrid.PICTURE_ASPECT, range);
+            return new CameraView(pivot.add(atPivot.forward().scale(LENS_REACH)), aim.yaw(), aim.pitch(),
+                    aim.fov(), ScreenGrid.PICTURE_ASPECT, range);
+        }
+
+        /** Whether a screen would list it the same way. Where it points changes too often to count. */
+        private boolean listsLike(Entry other) {
+            return powered == other.powered && name.equals(other.name) && group.equals(other.group)
+                    && team.equals(other.team);
         }
 
         public ScreenPlan.Camera listing() {
             return new ScreenPlan.Camera(pos.asLong(), name, group);
+        }
+    }
+
+    /** A camera sees daylight. With a thermal module fitted it can be switched to see heat instead. */
+    public enum Optics {
+        DAYLIGHT, THERMAL_OFF, THERMAL_ON;
+
+        public boolean hasThermal() {
+            return this != DAYLIGHT;
+        }
+
+        static Optics byName(String name) {
+            for (Optics o : values()) {
+                if (o.name().equals(name)) {
+                    return o;
+                }
+            }
+            return DAYLIGHT;
         }
     }
 
@@ -78,7 +107,7 @@ public final class CameraRegistry extends SavedData {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    /** Goes up whenever anything here changes, so screens can tell without comparing. */
+    /** Goes up whenever a camera comes, goes, or is listed differently, so screens can tell without comparing. */
     public int revision() {
         return revision;
     }
@@ -92,9 +121,12 @@ public final class CameraRegistry extends SavedData {
         return entries.get(pos);
     }
 
-    void put(Entry entry) {
-        if (!entry.equals(entries.put(entry.pos, entry))) {
+    public void put(Entry entry) {
+        Entry old = entries.put(entry.pos, entry);
+        if (old == null || !entry.listsLike(old)) {
             changed();
+        } else if (!entry.equals(old)) {
+            setDirty();
         }
     }
 

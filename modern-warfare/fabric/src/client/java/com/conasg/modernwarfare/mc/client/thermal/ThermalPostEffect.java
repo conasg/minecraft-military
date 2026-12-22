@@ -9,7 +9,6 @@ import com.conasg.overpressure.mc.client.ClientTraumaState;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -25,7 +24,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -131,42 +129,6 @@ public final class ThermalPostEffect {
                     .withDepthStencilState(Optional.empty())
                     .build());
 
-    @Nullable
-    private static TextureTarget scratchTarget;
-    @Nullable
-    private static TextureTarget thermalOutTarget;
-    @Nullable
-    private static TextureTarget bloomExtractTarget;
-    @Nullable
-    private static TextureTarget lwirTmpTarget;
-    @Nullable
-    private static TextureTarget lwirSmoothTarget;
-    @Nullable
-    private static TextureTarget tightTmpTarget;
-    @Nullable
-    private static TextureTarget tightOutTarget;
-    @Nullable
-    private static TextureTarget wideTmpTarget;
-    @Nullable
-    private static TextureTarget wideOutTarget;
-
-    @Nullable
-    private static GpuBuffer uniformBuffer;
-    @Nullable
-    private static GpuBuffer blurUboLwirH;
-    @Nullable
-    private static GpuBuffer blurUboLwirV;
-    @Nullable
-    private static GpuBuffer blurUboTightH;
-    @Nullable
-    private static GpuBuffer blurUboTightV;
-    @Nullable
-    private static GpuBuffer blurUboWideH;
-    @Nullable
-    private static GpuBuffer blurUboWideV;
-    @Nullable
-    private static GpuBuffer lensUbo;
-
     private static final ByteBuffer STAGING = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     private static final ByteBuffer BLUR_STAGING = ByteBuffer.allocateDirect(BLUR_UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     private static final Matrix4f TMP_VIEW_PROJ = new Matrix4f();
@@ -183,17 +145,21 @@ public final class ThermalPostEffect {
     /**
      * Redraws {@code mainTarget} as the given device shows it.
      *
+     * @param view      whose view it is, which keeps what carries over between frames
+     * @param blastHeatInAlpha whether the picture's alpha says how hot explosions are
      * @param levelProj projection the level was drawn with
      * @param viewRot   camera rotation the level was drawn with
      */
     public static void apply(
+            ThermalView view,
             VisionProfile profile,
             RenderTarget mainTarget,
             CameraRenderState camState,
             Matrix4f levelProj,
             Matrix4f viewRot,
             Vec3 camPos,
-            float partialTick) {
+            float partialTick,
+            boolean blastHeatInAlpha) {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
@@ -215,7 +181,7 @@ public final class ThermalPostEffect {
 
         // Taken from the drawn view, not the camera entity: a drone's belly camera looks down while the drone faces ahead.
         Vec3 lookDir = new Vec3(viewRot.positiveZ(new Vector3f()).negate());
-        ClientThermalWorld.updateFrame(mc, mc.level, camPos, lookDir, partialTick, profile.spotMeter());
+        ClientThermalWorld.updateFrame(mc, mc.level, camPos, lookDir, partialTick, profile.spotMeter(), view);
         boolean eyepiece = profile.display() == VisionProfile.Display.EYEPIECE;
 
         int halfW = Math.max(1, width / 2);
@@ -233,24 +199,15 @@ public final class ThermalPostEffect {
         int tubeH = eyepiece ? Math.min(height, Math.max(540, Math.min(768, (height * 3) / 4))) : height;
         int tubeW = eyepiece ? Math.max(1, Math.round(tubeH * ((float) width / height))) : width;
 
-        TextureTarget localScratch = ensureTarget(scratchTarget, "ModernWarfare Thermal Scratch", width, height);
-        scratchTarget = localScratch;
-        TextureTarget localThermalOut = ensureTarget(thermalOutTarget, "ModernWarfare Thermal Out", tubeW, tubeH);
-        thermalOutTarget = localThermalOut;
-        TextureTarget localExtract = ensureTarget(bloomExtractTarget, "ModernWarfare LWIR Extract", lwirW, lwirH);
-        bloomExtractTarget = localExtract;
-        TextureTarget localLwirTmp = ensureTarget(lwirTmpTarget, "ModernWarfare LWIR Smooth Tmp", lwirW, lwirH);
-        lwirTmpTarget = localLwirTmp;
-        TextureTarget localLwirSmooth = ensureTarget(lwirSmoothTarget, "ModernWarfare LWIR Smooth Out", lwirW, lwirH);
-        lwirSmoothTarget = localLwirSmooth;
-        TextureTarget localTightTmp = ensureTarget(tightTmpTarget, "ModernWarfare Thermal Tight Tmp", qtrW, qtrH);
-        tightTmpTarget = localTightTmp;
-        TextureTarget localTightOut = ensureTarget(tightOutTarget, "ModernWarfare Thermal Tight Out", qtrW, qtrH);
-        tightOutTarget = localTightOut;
-        TextureTarget localWideTmp = ensureTarget(wideTmpTarget, "ModernWarfare Thermal Wide Tmp", eighthW, eighthH);
-        wideTmpTarget = localWideTmp;
-        TextureTarget localWideOut = ensureTarget(wideOutTarget, "ModernWarfare Thermal Wide Out", eighthW, eighthH);
-        wideOutTarget = localWideOut;
+        TextureTarget localScratch = view.target("Thermal Scratch", width, height);
+        TextureTarget localThermalOut = view.target("Thermal Out", tubeW, tubeH);
+        TextureTarget localExtract = view.target("LWIR Extract", lwirW, lwirH);
+        TextureTarget localLwirTmp = view.target("LWIR Smooth Tmp", lwirW, lwirH);
+        TextureTarget localLwirSmooth = view.target("LWIR Smooth Out", lwirW, lwirH);
+        TextureTarget localTightTmp = view.target("Thermal Tight Tmp", qtrW, qtrH);
+        TextureTarget localTightOut = view.target("Thermal Tight Out", qtrW, qtrH);
+        TextureTarget localWideTmp = view.target("Thermal Wide Tmp", eighthW, eighthH);
+        TextureTarget localWideOut = view.target("Thermal Wide Out", eighthW, eighthH);
 
         GpuTexture scratchTex = localScratch.getColorTexture();
         GpuTextureView scratchView = localScratch.getColorTextureView();
@@ -268,30 +225,22 @@ public final class ThermalPostEffect {
             return;
         }
 
-        GpuBuffer localUniformBuffer = ensureUbo(uniformBuffer, "ModernWarfare Thermal Params", UNIFORM_BYTES);
-        uniformBuffer = localUniformBuffer;
-        GpuBuffer localLwirH = ensureUbo(blurUboLwirH, "ModernWarfare LWIR Smooth H", BLUR_UNIFORM_BYTES);
-        blurUboLwirH = localLwirH;
-        GpuBuffer localLwirV = ensureUbo(blurUboLwirV, "ModernWarfare LWIR Smooth V", BLUR_UNIFORM_BYTES);
-        blurUboLwirV = localLwirV;
-        GpuBuffer localTightH = ensureUbo(blurUboTightH, "ModernWarfare Thermal Tight H", BLUR_UNIFORM_BYTES);
-        blurUboTightH = localTightH;
-        GpuBuffer localTightV = ensureUbo(blurUboTightV, "ModernWarfare Thermal Tight V", BLUR_UNIFORM_BYTES);
-        blurUboTightV = localTightV;
-        GpuBuffer localWideH = ensureUbo(blurUboWideH, "ModernWarfare Thermal Wide H", BLUR_UNIFORM_BYTES);
-        blurUboWideH = localWideH;
-        GpuBuffer localWideV = ensureUbo(blurUboWideV, "ModernWarfare Thermal Wide V", BLUR_UNIFORM_BYTES);
-        blurUboWideV = localWideV;
-        GpuBuffer localLensUbo = ensureUbo(lensUbo, "ModernWarfare Thermal Lens", BLUR_UNIFORM_BYTES);
-        lensUbo = localLensUbo;
+        GpuBuffer localUniformBuffer = view.buffer("Thermal Params", GpuBuffer.USAGE_UNIFORM, UNIFORM_BYTES);
+        GpuBuffer localLwirH = blurUbo(view, "LWIR Smooth H");
+        GpuBuffer localLwirV = blurUbo(view, "LWIR Smooth V");
+        GpuBuffer localTightH = blurUbo(view, "Thermal Tight H");
+        GpuBuffer localTightV = blurUbo(view, "Thermal Tight V");
+        GpuBuffer localWideH = blurUbo(view, "Thermal Wide H");
+        GpuBuffer localWideV = blurUbo(view, "Thermal Wide V");
+        GpuBuffer localLensUbo = blurUbo(view, "Thermal Lens");
 
         TMP_VIEW_PROJ.set(levelProj).mul(viewRot);
         TMP_INV_VIEW_PROJ.set(TMP_VIEW_PROJ).invert();
         TMP_INV_VIEW_PROJ.get(MAT_FLOATS);
 
-        ThermalSignatureModel.SensorFrameParams frame = ClientThermalWorld.frameParams();
+        ThermalSignatureModel.SensorFrameParams frame = view.frame;
         GpuTextureView entityMaskView = ThermalEntityMaskRenderer.renderEntityMask(
-                mc, mc.level, camState, TMP_VIEW_PROJ, camPos, lookDir, partialTick,
+                view, mc, mc.level, camState, TMP_VIEW_PROJ, camPos, lookDir, partialTick,
                 frame.ambientTempC(), depthView, width, height);
         if (entityMaskView == null) {
             return;
@@ -299,15 +248,15 @@ public final class ThermalPostEffect {
 
         boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
         float timeSec = (float) ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000.0f;
-        boolean irisActive = ThermalIrisBridge.isShaderPackInUse();
+        boolean irisActive = view.ownEyes && ThermalIrisBridge.isShaderPackInUse();
         GpuTextureView noHandDepthView = irisActive ? ThermalIrisBridge.getNoHandDepthView(width, height) : null;
         float irisHandMode = (noHandDepthView != null) ? 2.0f : (irisActive ? 1.0f : 0.0f);
-        if (BlastPostEffect.didWriteThermalAlphaThisFrame()) {
+        if (blastHeatInAlpha) {
             irisHandMode += 4.0f;
         }
         float blastFlash = ClientTraumaState.dazzleAt(camPos.x, camPos.y, camPos.z);
 
-        float eyepieceEdge = eyepiece && mc.options.getCameraType().isFirstPerson() ? 1.0f : 0.0f;
+        float eyepieceEdge = eyepiece && view.ownEyes && mc.options.getCameraType().isFirstPerson() ? 1.0f : 0.0f;
 
         List<ClientThermalWorld.ThermalEmitter> emitters = ClientThermalWorld.emitters();
         int count = Math.min(ClientThermalWorld.MAX_EMITTERS, emitters.size());
@@ -340,7 +289,7 @@ public final class ThermalPostEffect {
         STAGING.putFloat(frame.atmosphericHaze());
         STAGING.putFloat(firstPersonHandTempC(mc, frame.ambientTempC()));
         STAGING.putFloat(irisHandMode);
-        STAGING.putFloat(ClientRadiationState.speckleIntensity());
+        STAGING.putFloat(view.ownEyes ? ClientRadiationState.speckleIntensity() : 0.0f);
         // vec4 DisplayParams (x=display, y=thermalGain, zw=lwirRes)
         STAGING.putFloat((float) profile.display().shaderId());
         STAGING.putFloat(profile.thermalGain());
@@ -437,24 +386,8 @@ public final class ThermalPostEffect {
         }
     }
 
-    private static TextureTarget ensureTarget(@Nullable TextureTarget existing, String name, int w, int h) {
-        if (existing != null && existing.width == w && existing.height == h) {
-            return existing;
-        }
-        if (existing != null) {
-            existing.destroyBuffers();
-        }
-        return new TextureTarget(name, w, h, GpuFormat.RGBA8_UNORM, null);
-    }
-
-    private static GpuBuffer ensureUbo(@Nullable GpuBuffer existing, String name, int bytes) {
-        if (existing != null) {
-            return existing;
-        }
-        return RenderSystem.getDevice().createBuffer(
-                () -> name,
-                GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
-                bytes);
+    private static GpuBuffer blurUbo(ThermalView view, String name) {
+        return view.buffer(name, GpuBuffer.USAGE_UNIFORM, BLUR_UNIFORM_BYTES);
     }
 
     private static void writeBlurUbo(CommandEncoder encoder, GpuBuffer ubo, float dx, float dy) {

@@ -132,8 +132,8 @@ public final class BlastPostEffect {
             Matrix4f viewRot,
             Vec3 camPos,
             float partialTick) {
-        wroteThermalAlphaThisFrame = false;
-        draw(mainTarget, levelProj, viewRot, camPos, partialTick, false);
+        wroteThermalAlphaThisFrame = draw(mainTarget, levelProj, viewRot, camPos, partialTick, false,
+                thermalActiveSupplier.getAsBoolean());
     }
 
     /**
@@ -149,39 +149,46 @@ public final class BlastPostEffect {
         }
     }
 
-    /** Draws explosions onto a remote camera's picture. Call inside {@link #forRemoteCamera}. */
-    public static void applyRemote(
-            RenderTarget target, Matrix4f projection, Matrix4f viewRot, Vec3 camPos, float partialTick) {
-        draw(target, projection, viewRot, camPos, partialTick, true);
+    /**
+     * Draws explosions onto a remote camera's picture. Call inside {@link #forRemoteCamera}.
+     *
+     * @param thermal whether to put how hot the explosions are in the picture's alpha
+     * @return whether it did; not when there is nothing to draw
+     */
+    public static boolean applyRemote(
+            RenderTarget target, Matrix4f projection, Matrix4f viewRot, Vec3 camPos, float partialTick,
+            boolean thermal) {
+        return draw(target, projection, viewRot, camPos, partialTick, true, thermal);
     }
 
-    private static void draw(
+    private static boolean draw(
             RenderTarget mainTarget,
             Matrix4f levelProj,
             Matrix4f viewRot,
             Vec3 camPos,
             float partialTick,
-            boolean remote) {
+            boolean remote,
+            boolean thermalMode) {
         List<ClientBlastInstance> activeBlasts = ClientBlastManager.active();
         boolean hasTrauma = !remote && ClientTraumaState.hasActivePostEffect();
         boolean hasRad = !remote && ClientRadiationState.hasActiveEffect();
         boolean hasGas = !ClientGasVolumeManager.isEmpty();
         List<HeatHaze.Jet> jets = HeatHaze.drain(camPos);
         if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty() && jets.isEmpty()) {
-            return;
+            return false;
         }
 
         GpuTexture mainColor = mainTarget.getColorTexture();
         GpuTextureView mainView = mainTarget.getColorTextureView();
         GpuTextureView depthView = mainTarget.getDepthTextureView();
         if (mainColor == null || mainView == null || depthView == null) {
-            return;
+            return false;
         }
 
         int width = mainTarget.width;
         int height = mainTarget.height;
         if (width <= 0 || height <= 0) {
-            return;
+            return false;
         }
 
         TextureTarget localScratch = remote ? remoteScratch : scratch;
@@ -199,7 +206,7 @@ public final class BlastPostEffect {
         GpuTexture scratchTex = localScratch.getColorTexture();
         GpuTextureView scratchView = localScratch.getColorTextureView();
         if (scratchTex == null || scratchView == null) {
-            return;
+            return false;
         }
 
         GpuBuffer localUniformBuffer = uniformBuffer;
@@ -230,7 +237,7 @@ public final class BlastPostEffect {
                 ClientGasVolumeManager.nearestVisible(camPos, MAX_GAS_VOLUMES);
 
         if (!hasTrauma && !hasRad && visible.isEmpty() && gasVolumes.isEmpty() && jets.isEmpty()) {
-            return;
+            return false;
         }
         if (visible.size() > MAX_VOLUMETRIC_BLASTS) {
             visible.sort(Comparator.comparingDouble(b -> distSq(b, camPos)));
@@ -243,7 +250,7 @@ public final class BlastPostEffect {
         DynamicTexture localGasTex = gasVolumeTex;
         DynamicTexture localNoiseTex = noiseVolumeTex;
         if (localTerrainTex == null || localGasTex == null || localNoiseTex == null) {
-            return;
+            return false;
         }
         syncTerrainHeightTexture(localTerrainTex, visible);
         syncGasVolumeTexture(localGasTex, gasVolumes);
@@ -256,7 +263,7 @@ public final class BlastPostEffect {
         GpuTextureView noiseView = localNoiseTex.getTextureView();
         GpuTextureView voxelView = BlastExposureGrid.textureView();
         if (terrainView == null || gasView == null || noiseView == null || voxelView == null) {
-            return;
+            return false;
         }
 
         TMP_VIEW_PROJ.set(levelProj).mul(viewRot);
@@ -308,13 +315,11 @@ public final class BlastPostEffect {
         STAGING.putFloat(remote ? 0.0f : ClientTraumaState.retinalWhiteout());
         STAGING.putFloat(remote ? 0.0f : ClientTraumaState.concussionBlur());
         STAGING.putFloat(remote ? 0.0f : ClientTraumaState.empFlashTint());
-        boolean thermalMode = !remote && thermalActiveSupplier.getAsBoolean();
         // 4. ShockwaveAndCounts (w packs +2.0 flag when downstream thermal pass wants exact cloud heat in alpha)
         STAGING.putFloat(remote ? 0.0f : ClientTraumaState.shockwaveRippleStrength());
         STAGING.putFloat(remote ? 0.0f : ClientTraumaState.shockwaveRippleProgress());
         STAGING.putFloat((float) visible.size());
         STAGING.putFloat(thermalMode ? (dayLight + 2.0f) : dayLight);
-        wroteThermalAlphaThisFrame |= thermalMode;
         // 5. SunAndRad (xyz = sunDir, w = ionizing radiation speckle intensity [0..1])
         STAGING.putFloat(sunX);
         STAGING.putFloat(sunY);
@@ -450,6 +455,7 @@ public final class BlastPostEffect {
             pass.setUniform("BlastParams", localUniformBuffer.slice());
             pass.draw(3, 1, 0, 0);
         }
+        return thermalMode;
     }
 
     private static void ensureAuxTextures() {

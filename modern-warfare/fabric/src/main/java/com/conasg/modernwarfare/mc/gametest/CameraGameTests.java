@@ -2,22 +2,29 @@ package com.conasg.modernwarfare.mc.gametest;
 
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.Vec3d;
+import com.conasg.modernwarfare.core.cctv.CameraDrive;
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.cctv.CameraControl;
 import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlock;
 import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlockEntity;
+import com.conasg.modernwarfare.mc.cctv.CctvNetwork;
 import com.conasg.modernwarfare.mc.cctv.FeedSessions;
 import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
+import com.conasg.modernwarfare.mc.network.ControlSessions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.*;
 
@@ -164,6 +171,98 @@ public class CameraGameTests {
             check(!FeedSessions.watches(viewer, inView.x(), inView.z()), "nothing to watch until a camera is picked");
             screen.assign(0, camera.getBlockPos().asLong());
             check(FeedSessions.watches(viewer, inView.x(), inView.z()), "a viewer in front starts the feed");
+            helper.succeed();
+        });
+    }
+
+    /** One player at a time turns and zooms a camera, only from a screen showing it, and it is freed when they go quiet. */
+    public void oneOperatorSteersACameraFromItsScreen(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos cameraAt = new BlockPos(2, 2, 2);
+        BlockPos screenAt = new BlockPos(5, 2, 2);
+        ServerPlayer first = connectedPlayer(helper);
+        ServerPlayer second = connectedPlayer(helper);
+        SecurityCameraBlockEntity camera = placeCamera(helper, cameraAt, first);
+        CctvMonitorBlockEntity screen = placeScreen(helper, screenAt);
+        connectData(helper, screenAt, cameraAt);
+        BlockPos s = helper.absolutePos(screenAt);
+        BlockPos c = camera.getBlockPos();
+        for (ServerPlayer p : new ServerPlayer[] {first, second}) {
+            p.snapTo(s.getX() + 0.5, s.getY() - 1, s.getZ() + 3.5, 180f, 0f);
+        }
+        CameraDrive.Aim start = camera.aim();
+        helper.runAfterDelay(30, () -> {
+            CameraControl.handle(first, CctvNetwork.Steer.take(s, c));
+            check(CameraControl.operatorOf(level, c).isEmpty(), "control needs the screen to be open");
+            check(ControlSessions.authorize(first, s, ControlSessions.ScreenKind.CCTV)
+                    && ControlSessions.authorize(second, s, ControlSessions.ScreenKind.CCTV), "both open the screen");
+            CameraControl.handle(first, CctvNetwork.Steer.take(s, c));
+            check(CameraControl.operatorOf(level, c).isEmpty(), "control needs the camera to be on the screen");
+            screen.assign(0, c.asLong());
+            CameraControl.handle(first, CctvNetwork.Steer.take(s, c));
+            CameraControl.handle(second, CctvNetwork.Steer.take(s, c));
+            check(CameraControl.operatorOf(level, c).equals(first.getScoreboardName()), "the first to ask has control");
+            CameraControl.handle(second, CctvNetwork.Steer.look(s, c, start.yaw() + 90, 0));
+            CameraControl.handle(first, CctvNetwork.Steer.hold(s, c, 0, 1, 0));
+            CameraControl.handle(first, CctvNetwork.Steer.zoom(s, c, 10));
+        });
+        helper.runAfterDelay(50, () -> {
+            CameraDrive.Aim now = camera.aim();
+            check(now.pitch() > start.pitch() + 5 && now.zoom() > 3, "it tilts down and zooms in, at " + now);
+            check(now.yaw() == start.yaw(), "the second player cannot turn it");
+            CameraRegistry.Entry entry = CameraRegistry.get(level).at(c);
+            check(entry != null && entry.aim().equals(now), "feeds follow the camera");
+            // Other tests place cameras too, so compare within one tick.
+            CameraRegistry registry = CameraRegistry.get(level);
+            long listed = registry.revision();
+            registry.put(new CameraRegistry.Entry(c, entry.name(), entry.group(), entry.team(), start, entry.powered(), entry.optics()));
+            check(registry.revision() == listed, "turning must not make every screen trace its cables again");
+        });
+        helper.runAfterDelay(85, () -> {
+            check(CameraControl.operatorOf(level, c).isEmpty(), "a silent operator loses control");
+            CameraControl.handle(first, CctvNetwork.Steer.hold(s, c, 1, 0, 0));
+            check(CameraControl.operatorOf(level, c).isEmpty(), "a late message does not take it back");
+            CameraControl.handle(second, CctvNetwork.Steer.take(s, c));
+            check(CameraControl.operatorOf(level, c).equals(second.getScoreboardName()), "then it is free for the next");
+            camera.applyEmpDisable(20);
+        });
+        helper.runAfterDelay(90, () -> {
+            check(CameraControl.operatorOf(level, c).isEmpty(), "control goes with the picture");
+            helper.succeed();
+        });
+    }
+
+    /** The drone's thermal module also fits a camera, is switched from the screen, and is never lost. */
+    public void cameraTakesAThermalModule(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos cameraAt = new BlockPos(2, 2, 2);
+        BlockPos screenAt = new BlockPos(5, 2, 2);
+        ServerPlayer player = connectedPlayer(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        SecurityCameraBlockEntity camera = placeCamera(helper, cameraAt, player);
+        CctvMonitorBlockEntity screen = placeScreen(helper, screenAt);
+        connectData(helper, screenAt, cameraAt);
+        BlockPos s = helper.absolutePos(screenAt);
+        BlockPos c = camera.getBlockPos();
+        player.snapTo(s.getX() + 0.5, s.getY() - 1, s.getZ() + 3.5, 180f, 0f);
+        BlockHitResult hit = new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(c), Direction.UP, c, false);
+        helper.runAfterDelay(30, () -> {
+            screen.assign(0, c.asLong());
+            ControlSessions.authorize(player, s, ControlSessions.ScreenKind.CCTV);
+            CameraControl.handle(player, CctvNetwork.Steer.thermal(s, c));
+            check(camera.optics() == CameraRegistry.Optics.DAYLIGHT, "no thermal without a module");
+            ItemStack modules = new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS, 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, modules);
+            for (int i = 0; i < 2; i++) {
+                level.getBlockState(c).useItemOn(modules, level, player, InteractionHand.MAIN_HAND, hit);
+            }
+            check(camera.optics() == CameraRegistry.Optics.THERMAL_OFF && modules.getCount() == 1, "one module is fitted, once");
+            CameraControl.handle(player, CctvNetwork.Steer.thermal(s, c));
+            CameraRegistry.Entry entry = CameraRegistry.get(level).at(c);
+            check(entry != null && entry.optics() == CameraRegistry.Optics.THERMAL_ON, "the screen switches it on");
+            helper.setBlock(cameraAt, Blocks.AIR);
+            check(CameraRegistry.get(level).at(c) == null, "a broken camera is forgotten");
+            helper.assertItemEntityPresent(ModernWarfareRegistries.MOD_THERMAL_OPTICS, cameraAt, 3.0);
             helper.succeed();
         });
     }

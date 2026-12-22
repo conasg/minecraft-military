@@ -56,7 +56,7 @@ public final class CameraFeeds {
         }
         CameraFeed feed = FEEDS.get(p.feedId());
         if (feed != null) {
-            feed.aim(p.view());
+            feed.aim(p);
             return;
         }
         feed = new CameraFeed(p, mc.level);
@@ -120,7 +120,9 @@ public final class CameraFeeds {
         }
         advanceArrivals(level);
         for (CameraFeed feed : FEEDS.values()) {
-            var middle = feed.view.pos().add(feed.view.forward().scale(20.0));
+            // Zoomed in, what it shows is far away, so spread the same effort along the view.
+            double reach = feed.view.range() > 100 ? 20.0 + level.getRandom().nextDouble() * feed.view.range() * 0.7 : 20.0;
+            var middle = feed.view.pos().add(feed.view.forward().scale(reach));
             level.animateTick(Mth.floor(middle.x()), Mth.floor(middle.y()), Mth.floor(middle.z()));
         }
     }
@@ -156,6 +158,11 @@ public final class CameraFeeds {
         }
         // A camera pointed at its own screen would be drawing to the picture it is reading.
         return feed != null && feed.hasPicture && !CameraFeedRenderer.isDrawing(feed) ? feed.textureId : null;
+    }
+
+    @Nullable
+    static CameraFeed feedOf(BlockPos camera) {
+        return BY_CAMERA.get(camera);
     }
 
     /** Redraws the feed that has waited longest, if one is due. One per frame keeps frames even. */

@@ -23,8 +23,17 @@ public final class FeedPayloads {
         PayloadTypeRegistry.clientboundPlay().register(Close.TYPE, Close.CODEC);
     }
 
-    /** Opens a camera's feed, or re-aims it. */
-    public record View(int feedId, BlockPos camera, CameraView view) implements CustomPacketPayload {
+    /**
+     * What a viewer needs to know besides the picture.
+     *
+     * @param operator name of the player steering the camera, or empty
+     */
+    public record Status(CameraRegistry.Optics optics, String operator) {
+        public static final Status IDLE = new Status(CameraRegistry.Optics.DAYLIGHT, "");
+    }
+
+    /** Opens a camera's feed, or updates where it points and how it sees. */
+    public record View(int feedId, BlockPos camera, CameraView view, Status status) implements CustomPacketPayload {
         public static final Type<View> TYPE = new Type<>(ModernWarfare.id("feed_view"));
         public static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.ofMember(
                 (p, buf) -> {
@@ -34,10 +43,13 @@ public final class FeedPayloads {
                     buf.writeDouble(v.pos().x()).writeDouble(v.pos().y()).writeDouble(v.pos().z());
                     buf.writeFloat((float) v.yawDeg()).writeFloat((float) v.pitchDeg());
                     buf.writeFloat((float) v.fovDeg()).writeFloat((float) v.aspect()).writeFloat((float) v.range());
+                    buf.writeEnum(p.status.optics);
+                    buf.writeUtf(p.status.operator);
                 },
                 buf -> new View(buf.readVarInt(), buf.readBlockPos(), new CameraView(
                         new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
-                        buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat())));
+                        buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat()),
+                        new Status(buf.readEnum(CameraRegistry.Optics.class), buf.readUtf())));
 
         @Override
         public Type<View> type() {

@@ -6,7 +6,9 @@ import com.conasg.modernwarfare.mc.client.PilotEars;
 import com.conasg.modernwarfare.mc.client.UavPostEffect;
 import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
+import com.conasg.modernwarfare.mc.client.thermal.ThermalView;
 import com.conasg.modernwarfare.mc.client.vision.ClientVision;
+import com.conasg.overpressure.mc.client.BlastPostEffect;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Camera;
@@ -118,13 +120,15 @@ public abstract class GameRendererMixin {
         LevelRenderState levelState = gameRenderState().levelRenderState;
         CameraRenderState camState = levelState.cameraRenderState;
         ThermalPostEffect.apply(
+                ThermalView.PLAYER,
                 vision,
                 mainRenderTarget(),
                 camState,
                 this.modernWarfare$capturedLevelProj,
                 camState.viewRotationMatrix,
                 camState.pos,
-                levelState.worldPartialTicks
+                levelState.worldPartialTicks,
+                BlastPostEffect.didWriteThermalAlphaThisFrame()
         );
     }
 

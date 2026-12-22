@@ -100,6 +100,9 @@ final class CameraNamingScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return super.mouseClicked(event, doubleClick);
+        }
         int mx = (int) event.x();
         int my = (int) event.y();
         if (CrtGuiPrimitives.inRect(mx, my, left() + W - 72, top() + H - 24, 60, 16)) {

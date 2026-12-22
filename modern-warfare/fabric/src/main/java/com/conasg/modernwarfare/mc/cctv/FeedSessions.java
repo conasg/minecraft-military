@@ -52,7 +52,7 @@ public final class FeedSessions {
             BuiltInRegistries.TICKET_TYPE, ModernWarfare.id("camera_feed"), new TicketType(40L,
                     TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED));
 
-    private record Feed(int id, BlockPos camera, CameraView view, int wantedUntil) {
+    private record Feed(int id, BlockPos camera, CameraView view, FeedPayloads.Status status, int wantedUntil) {
     }
 
     /** One player and every feed they are watching. */
@@ -70,13 +70,17 @@ public final class FeedSessions {
         }
 
         void refreshWanted() {
-            wanted.clear();
+            Set<Long> now = new HashSet<>();
             for (Feed feed : feeds.values()) {
-                for (CameraView.Chunk c : feed.view.chunks(level.getMinY(), level.getMaxY())) {
-                    wanted.add(ChunkPos.pack(c.x(), c.z()));
+                for (CameraView.Chunk c : feed.view.withMargin().chunks(level.getMinY(), level.getMaxY())) {
+                    now.add(ChunkPos.pack(c.x(), c.z()));
                 }
             }
-            age = 0;
+            if (!now.equals(wanted)) {
+                wanted.clear();
+                wanted.addAll(now);
+                age = 0;
+            }
         }
     }
 
@@ -95,7 +99,46 @@ public final class FeedSessions {
     }
 
     /** Keeps a camera's feed going for a player who is looking at it. Call again before it lapses. */
+    static void watch(ServerPlayer player, CameraRegistry.Entry camera) {
+        watch(player, camera.pos(), camera.view(), status(player.level(), camera));
+    }
+
     public static void watch(ServerPlayer player, BlockPos camera, CameraView view) {
+        watch(player, camera, view, FeedPayloads.Status.IDLE);
+    }
+
+    private static FeedPayloads.Status status(ServerLevel level, CameraRegistry.Entry camera) {
+        return new FeedPayloads.Status(camera.optics(), CameraControl.operatorOf(level, camera.pos()));
+    }
+
+    /** Tells everyone watching a camera that it has turned, switched sensor or changed hands. */
+    static void refresh(ServerLevel level, BlockPos camera) {
+        CameraRegistry.Entry entry = VIEWERS.isEmpty() ? null : CameraRegistry.get(level).at(camera);
+        if (entry == null) {
+            return;
+        }
+        for (Map.Entry<UUID, Viewer> watching : VIEWERS.entrySet()) {
+            Viewer viewer = watching.getValue();
+            Feed old = viewer.level == level ? viewer.feeds.get(camera) : null;
+            ServerPlayer player = old == null ? null : level.getServer().getPlayerList().getPlayer(watching.getKey());
+            if (player != null) {
+                update(player, viewer, old, new Feed(old.id, old.camera, entry.view(), status(level, entry), old.wantedUntil));
+            }
+        }
+    }
+
+    private static void update(ServerPlayer player, Viewer viewer, @Nullable Feed old, Feed feed) {
+        viewer.feeds.put(feed.camera, feed);
+        boolean aimed = old == null || !old.view.equals(feed.view);
+        if (aimed) {
+            viewer.refreshWanted();
+        }
+        if (aimed || !old.status.equals(feed.status)) {
+            ServerPlayNetworking.send(player, new FeedPayloads.View(feed.id, feed.camera, feed.view, feed.status));
+        }
+    }
+
+    private static void watch(ServerPlayer player, BlockPos camera, CameraView view, FeedPayloads.Status status) {
         Viewer viewer = VIEWERS.get(player.getUUID());
         if (viewer == null || viewer.level != player.level()) {
             closeAll(player);
@@ -107,13 +150,8 @@ public final class FeedSessions {
         if (old == null && viewer.feeds.size() >= MOST_FEEDS) {
             return;
         }
-        Feed feed = new Feed(old != null ? old.id : nextId++, at, view,
-                player.level().getServer().getTickCount() + LINGER_TICKS);
-        viewer.feeds.put(at, feed);
-        if (old == null || !old.view.equals(view)) {
-            viewer.refreshWanted();
-            ServerPlayNetworking.send(player, new FeedPayloads.View(feed.id, at, view));
-        }
+        update(player, viewer, old, new Feed(old != null ? old.id : nextId++, at, view, status,
+                player.level().getServer().getTickCount() + LINGER_TICKS));
     }
 
     private static void close(ServerPlayer player, BlockPos camera) {

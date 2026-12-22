@@ -77,7 +77,7 @@ import java.util.List;
 public final class ClientThermalWorld {
 
     public static final int MAX_EMITTERS = 48;
-    private static final double ENTITY_SCAN_RADIUS = 128.0;
+    private static final double LEAST_SCAN_RADIUS = 128.0;
     private static final double SPOT_RAY_MAX = 96.0;
 
     /**
@@ -93,10 +93,6 @@ public final class ClientThermalWorld {
     }
 
     private static final List<ThermalEmitter> EMITTERS = new ArrayList<>(MAX_EMITTERS + 8);
-    private static ThermalSignatureModel.SensorFrameParams lastFrameParams =
-            new ThermalSignatureModel.SensorFrameParams(15f, -15f, 5f, 45f, 0f, 0f, 0.1f);
-    private static boolean hasSmoothedAgc = false;
-    private static float smoothedHottestC = 40.0f;
     private static float lastSunDirX = 0f;
     private static float lastSunDirY = -1f;
     private static float lastSunDirZ = 0f;
@@ -107,13 +103,12 @@ public final class ClientThermalWorld {
 
     public static void clear() {
         EMITTERS.clear();
-        ThermalEntityMaskRenderer.clearCache();
-        hasSmoothedAgc = false;
-        smoothedHottestC = 40.0f;
+        ThermalView.PLAYER.forget();
     }
 
+    /** The sensor settings of the player's own view. */
     public static ThermalSignatureModel.SensorFrameParams frameParams() {
-        return lastFrameParams;
+        return ThermalView.PLAYER.frame;
     }
 
     public static float sunDirX() {
@@ -142,7 +137,7 @@ public final class ClientThermalWorld {
      */
     public static void updateFrame(
             Minecraft mc, ClientLevel level, Vec3 camPos, Vec3 lookDir, float partialTick,
-            boolean spotMeter) {
+            boolean spotMeter, ThermalView view) {
         updateSunVector(level, camPos);
 
         EMITTERS.clear();
@@ -161,24 +156,20 @@ public final class ClientThermalWorld {
         // Active blasts (fireballs + turbulent 3D mushroom clouds) are captured pixel-exact via BlastPostEffect;
         // EMITTERS carries flying missile/rocket exhaust plumes and flaming projectiles.
         hottestSceneC = Math.max(hottestSceneC, collectBlastAgcPeak(camPos, partialTick));
-        hottestSceneC = Math.max(hottestSceneC, collectEntityEmitters(mc, level, camPos, partialTick, ambientC));
+        hottestSceneC = Math.max(hottestSceneC, collectEntityEmitters(mc, level, camPos, partialTick, ambientC, view));
 
         if (EMITTERS.size() > MAX_EMITTERS) {
             EMITTERS.sort(Comparator.comparingDouble((ThermalEmitter e) -> -e.priority()));
             EMITTERS.subList(MAX_EMITTERS, EMITTERS.size()).clear();
         }
 
-        if (!hasSmoothedAgc) {
-            smoothedHottestC = hottestSceneC;
-            hasSmoothedAgc = true;
-        } else {
-            smoothedHottestC += (hottestSceneC - smoothedHottestC) * 0.12f;
-        }
-        lastFrameParams = ThermalSignatureModel.computeSensorFrame(
-                env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, smoothedHottestC);
+        view.hottestC = view.hottestC < 0f ? hottestSceneC
+                : view.hottestC + (hottestSceneC - view.hottestC) * 0.12f;
+        view.frame = ThermalSignatureModel.computeSensorFrame(
+                env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, view.hottestC);
 
         if (spotMeter) {
-            updateSpotPyrometer(mc, level, camPos, lookDir, lastFrameParams);
+            updateSpotPyrometer(mc, level, camPos, lookDir, view.frame);
         }
     }
 
@@ -342,13 +333,14 @@ public final class ClientThermalWorld {
     }
 
     private static float collectEntityEmitters(
-            Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick, float ambientC) {
+            Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick, float ambientC, ThermalView view) {
         float hottest = 0.0f;
         Entity camEntity = mc.getCameraEntity();
-        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+        boolean firstPerson = view.ownEyes && mc.options.getCameraType().isFirstPerson();
+        double reach = Math.max(LEAST_SCAN_RADIUS, view.entityRange);
         AABB box = new AABB(
-                camPos.x - ENTITY_SCAN_RADIUS, camPos.y - 96.0, camPos.z - ENTITY_SCAN_RADIUS,
-                camPos.x + ENTITY_SCAN_RADIUS, camPos.y + 128.0, camPos.z + ENTITY_SCAN_RADIUS
+                camPos.x - reach, camPos.y - 96.0, camPos.z - reach,
+                camPos.x + reach, camPos.y + 128.0, camPos.z + reach
         );
 
         for (Entity entity : level.getEntities((Entity) null, box, Entity::isAlive)) {
@@ -361,7 +353,7 @@ public final class ClientThermalWorld {
             double distSq = (ex - camPos.x) * (ex - camPos.x)
                     + (ey - camPos.y) * (ey - camPos.y)
                     + (ez - camPos.z) * (ez - camPos.z);
-            if (distSq > ENTITY_SCAN_RADIUS * ENTITY_SCAN_RADIUS) {
+            if (distSq > reach * reach) {
                 continue;
             }
             float dist = (float) Math.sqrt(distSq);
