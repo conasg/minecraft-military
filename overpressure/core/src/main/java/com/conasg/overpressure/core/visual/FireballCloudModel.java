@@ -13,11 +13,11 @@ import com.conasg.overpressure.core.spec.BlastSpec;
  * <ul>
  *   <li><b>Fireball radius &amp; duration</b>:
  *       <ul>
- *         <li>Pure HE afterburning: Gayle &amp; Bransford scaling (oxygen-deficient detonation
- *             products afterburn in entrained air for ~1.3–3.2 s at 30–500 kg).</li>
- *         <li>Residual hydrocarbon fuel ({@code spec.fuelMassKg() > 0}): CCPS / Roberts buoyant
- *             fuel fireball ({@code D = 5.8 M^(1/3) m}, {@code t ≈ 0.80 M^(1/3) s} for ambient-pressure
- *             liquid kerosene/petrol rupture), dominating Shahed / Storm Shadow strike footage.</li>
+ *         <li>Pure HE: a flash and a fraction of a second of fire (~0.4–0.8 s at 50–450 kg) before the
+ *             thrown earth and smoke swallow it.</li>
+ *         <li>Residual hydrocarbon fuel ({@code spec.fuelMassKg() > 0}): a rolling orange fuel fireball
+ *             ({@code D = 5.8 M^(1/3) m}) lasting ~1.4 s for a Shahed and ~2.5 s for a Storm Shadow.
+ *             This is shorter than the full-size {@code 0.80 M^(1/3) s} because the world is scaled down.</li>
  *         <li>Nuclear plasma: Glasstone &amp; Dolan double-flash &amp; incandescent plasma climb
  *             (~12.5 s for 500 t, scaling with yield) transitioning into a long-lived glowing
  *             orange-red toroidal core inside the mushroom cap.</li>
@@ -104,11 +104,10 @@ public final class FireballCloudModel {
         } else if (tinyBurst && spec.fuelMassKg() <= 0.0) {
             baseDuration = 0.45;
         } else {
-            // Bare HE + oxygen-deficient detonation afterburning (TNT/RDX): ~1.3s (35kg) .. ~3.1s (500kg)
-            double heDur = Math.max(0.45, 0.42 * Math.pow(wKg, 0.32)) * thermalStretch;
-            // Liquid hydrocarbon fuel fireball (CCPS buoyant kerosene/petrol rupture):
-            // ~2.9s for 45 kg (Shahed), ~5.0s for 240 kg (Storm Shadow).
-            double fuelDur = spec.fuelMassKg() > 0.0 ? 0.80 * Math.cbrt(spec.fuelMassKg()) : 0.0;
+            // Bare HE burns out almost at once: ~0.4 s (50 kg) .. ~0.8 s (450 kg)
+            double heDur = Math.max(0.30, 0.11 * Math.pow(wKg, 0.32)) * thermalStretch;
+            // Leftover airframe fuel rolls on for longer: ~1.3 s for 45 kg (Shahed), ~2.2 s for 240 kg (Storm Shadow)
+            double fuelDur = spec.fuelMassKg() > 0.0 ? 0.36 * Math.cbrt(spec.fuelMassKg()) : 0.0;
             baseDuration = Math.max(heDur, fuelDur + 0.35 * heDur);
         }
         this.luminousDurationSec = baseDuration;
@@ -129,7 +128,7 @@ public final class FireballCloudModel {
             this.plateauTemperatureK = (2050.0 + 420.0 * lum) * (1.0 - 0.18 * soot);
         }
         // Nuclear plasma begins as a razor-crisp radiative sphere; chemical/fuel fireballs boil immediately.
-        this.baseTurbulence = nuclear ? 0.04 : 0.48;
+        this.baseTurbulence = nuclear ? 0.04 : 0.72;
 
         this.capStartY = Math.max(1.5, fbR * 0.72);
         this.capTargetY = Math.max(capStartY + 2.0, Math.max(6.0, radii.plumeHeight() * 0.80));
@@ -249,6 +248,8 @@ public final class FireballCloudModel {
     }
 
     public double luminousDurationSec() { return luminousDurationSec; }
+    /** Fireball radius once fully expanded. */
+    public double fireballMaxRadius() { return fireballMaxR; }
     public double peakTemperatureK() { return peakTemperatureK; }
     public double soot() { return soot; }
     public double capTargetY() { return capTargetY; }

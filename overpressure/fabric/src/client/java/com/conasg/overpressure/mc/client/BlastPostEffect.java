@@ -341,9 +341,10 @@ public final class BlastPostEffect {
                 STAGING.putFloat((float) vs.soot());
                 STAGING.putFloat((float) vs.no2Tint());
 
-                // b6: cumulative toroidal roll angle, cap flatten, per-blast noise phase, fireball turbulence
+                // b6: cumulative toroidal roll angle, cap flatten (conventional blasts: full fireball
+                // radius), per-blast noise phase, fireball turbulence
                 STAGING.putFloat((float) vs.rollAngleRad());
-                STAGING.putFloat((float) vs.capFlatten());
+                STAGING.putFloat((float) (b.volumetricStyle() == 0 ? b.visualModel.fireballMaxRadius() : vs.capFlatten()));
                 STAGING.putFloat(b.noisePhase);
                 STAGING.putFloat((float) vs.fireballTurbulence());
             } else {

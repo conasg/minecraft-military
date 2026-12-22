@@ -36,7 +36,10 @@ final class ClientBlastInstance {
 
     enum PuffKind {
         EMBER,
-        WP_SMOKE
+        /** Thrown clod or fragment on a ballistic arc. */
+        DEBRIS,
+        /** Smoke left behind by a falling streamer or a fragment. */
+        SMOKE_TRAIL
     }
 
     static final class CloudPuff {
@@ -49,6 +52,7 @@ final class ClientBlastInstance {
         final float maxSize;
         final float shadeVariation;
         final PuffKind kind;
+        boolean smoking;
         int age;
         final int maxAge;
         float r, g, b;
@@ -76,6 +80,9 @@ final class ClientBlastInstance {
             float t = Math.min(1.0f, (age + partialTick) / maxAge);
             float fadeIn = Math.min(1.0f, t * 8.0f);
             float fadeOut = 1.0f - t * t;
+            if (kind == PuffKind.DEBRIS) {
+                return Math.min(1.0f, (1.0f - t) * 5.0f);
+            }
             float base = kind == PuffKind.EMBER ? 0.96f : 0.82f;
             return Math.max(0.0f, base * fadeIn * fadeOut * globalFade);
         }
@@ -83,6 +90,11 @@ final class ClientBlastInstance {
 
     static final int TERRAIN_GRID_SIZE = 64;
     static final float TERRAIN_HEIGHT_RANGE = 48.0f;
+    /** Only HE stockpile-sized blasts (~20 t TNT) roll up into a mushroom; warheads throw earth and smoke. */
+    private static final double HE_MUSHROOM_ENERGY_MJ = 84_000.0;
+    private static final int MAX_DEBRIS_PUFFS = 700;
+    /** Blocks per tick squared; 20 blocks/s^2, matching the thrown earth in {@code blast.fsh}. */
+    private static final double DEBRIS_GRAVITY = 0.05;
 
     final int blastId;
     final BlastSpec spec;
@@ -168,7 +180,7 @@ final class ClientBlastInstance {
         this.isTinyBurst = spec.profile().plumeStyle() == BlastProfile.PlumeStyle.CONVENTIONAL_HE
                 && spec.energyMJ() < 12.0;
         this.isMushroomScale = spec.profile().plumeStyle() == BlastProfile.PlumeStyle.NUCLEAR_MUSHROOM
-                || (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.CONVENTIONAL_HE && spec.energyMJ() >= 350.0);
+                || (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.CONVENTIONAL_HE && spec.energyMJ() >= HE_MUSHROOM_ENERGY_MJ);
 
         int baseLife;
         if (containedUnderground) {
@@ -182,7 +194,7 @@ final class ClientBlastInstance {
         } else if (isTinyBurst) {
             baseLife = 46; // ~2.3s crisp pop
         } else if (!isMushroomScale) {
-            baseLife = (int) Math.round(130.0 + 70.0 * plumeScale);
+            baseLife = (int) Math.round(240.0 + 180.0 * Math.pow(plumeScale, 0.8));
         } else {
             baseLife = (int) Math.round(220.0 + 185.0 * Math.pow(plumeScale, 0.80));
         }
@@ -228,6 +240,7 @@ final class ClientBlastInstance {
         }
         if (!containedUnderground && !highAltEmp) {
             spawnInitialEmbers();
+            spawnDebris();
         }
         if (clientLevel != null) {
             checkDelayedAcousticArrival();
@@ -394,6 +407,10 @@ final class ClientBlastInstance {
             float p2 = (float) Math.exp(-Math.pow((ageSec - 0.45f) / 0.65f, 2.0)) * 0.95f;
             float tail = (float) Math.exp(-ageSec * 0.45f) * 0.35f;
             return Math.min(1.0f, Math.max(Math.max(p1, p2), tail));
+        }
+        if (volumetricStyle() == 0) {
+            // A chemical detonation lights its surroundings for an instant; the fire after it is far dimmer
+            return (float) (yieldBoost * Math.min(1.15, lum) * Math.exp(-ageSec / 0.11));
         }
         return (float) (yieldBoost * Math.min(1.15, lum) * Math.exp(-ageSec * (1.35 / Math.pow(plumeScale, 0.25))));
     }
@@ -565,6 +582,80 @@ final class ClientBlastInstance {
         }
     }
 
+    /** Clods, sparks and smoking fragments thrown by conventional blasts. */
+    private void spawnDebris() {
+        if (volumetricStyle() != 0 || maritimeSteam) {
+            return;
+        }
+        double burstR = Math.max(1.0, visualModel.fireballMaxRadius());
+        double throwSpeed = Math.sqrt(2.0 * DEBRIS_GRAVITY * 2.4 * burstR);
+        boolean dirt = hasSurfaceContact();
+        int clods = dirt ? (int) Math.min(150, 26 + 14 * burstR) : 0;
+        int fragments = isTinyBurst ? 3 : (int) Math.min(9, 3 + 0.6 * burstR);
+        for (int i = 0; i < clods + fragments; i++) {
+            boolean smoking = i >= clods;
+            double az = rng.nextDouble() * Math.PI * 2.0;
+            double elev = dirt ? Math.toRadians(28.0 + 54.0 * rng.nextDouble()) : Math.asin(rng.nextDouble() * 2.0 - 1.0);
+            double speed = throwSpeed * (smoking ? 0.9 + 0.7 * rng.nextDouble() : 0.35 + 0.9 * rng.nextDouble());
+            float size = (float) ((smoking ? 0.10 : 0.07 + 0.17 * rng.nextDouble()) * Math.min(1.6, 0.6 + 0.12 * burstR));
+            CloudPuff p = new CloudPuff(spec.origin().x(), volumetricOriginY() + 0.4, spec.origin().z(),
+                    size, size, smoking ? 34 + rng.nextInt(20) : 45 + rng.nextInt(50), PuffKind.DEBRIS, rng);
+            p.smoking = smoking;
+            p.vx = Math.cos(az) * Math.cos(elev) * speed;
+            p.vy = Math.sin(elev) * speed;
+            p.vz = Math.sin(az) * Math.cos(elev) * speed;
+            float shade = (smoking ? 0.20f : 0.55f) * p.shadeVariation;
+            p.r = dustR * shade;
+            p.g = dustG * shade;
+            p.b = dustB * shade;
+            puffs.add(p);
+        }
+        boolean fiery = spec.profile().flashLuminosity() > 0.01;
+        for (int i = 0; fiery && i < (isTinyBurst ? 10 : 46); i++) {
+            double az = rng.nextDouble() * Math.PI * 2.0;
+            double elev = Math.toRadians(8.0 + 74.0 * rng.nextDouble());
+            double speed = throwSpeed * (1.2 + 1.6 * rng.nextDouble());
+            float size = (float) (0.05 + 0.08 * rng.nextDouble());
+            CloudPuff p = new CloudPuff(spec.origin().x(), volumetricOriginY() + 0.5, spec.origin().z(),
+                    size, size * 0.4f, 10 + rng.nextInt(18), PuffKind.EMBER, rng);
+            p.vx = Math.cos(az) * Math.cos(elev) * speed;
+            p.vy = Math.sin(elev) * speed;
+            p.vz = Math.sin(az) * Math.cos(elev) * speed;
+            p.r = 1.0f;
+            p.g = 0.55f + rng.nextFloat() * 0.3f;
+            p.b = 0.15f;
+            puffs.add(p);
+        }
+    }
+
+    private void updateDebris(CloudPuff p, List<CloudPuff> newSmoke) {
+        p.vx *= 0.975;
+        p.vz *= 0.975;
+        p.vy = p.vy * 0.985 - DEBRIS_GRAVITY;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null && p.vy < 0.0) {
+            int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(p.x), (int) Math.floor(p.z));
+            if (p.y <= ground) {
+                p.age = p.maxAge;
+                return;
+            }
+        }
+        if (p.smoking && p.age < 26 && puffs.size() + newSmoke.size() < MAX_DEBRIS_PUFFS) {
+            // Several overlapping puffs a tick keep the trail continuous behind a fast fragment
+            int steps = (int) Math.min(6, 1 + Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) / 0.35);
+            for (int k = 0; k < steps; k++) {
+                double f = (double) k / steps;
+                CloudPuff s = new CloudPuff(p.x - p.vx * f, p.y - p.vy * f, p.z - p.vz * f,
+                        0.26f, 0.95f, 18 + rng.nextInt(14), PuffKind.SMOKE_TRAIL, rng);
+                float grey = 0.30f * s.shadeVariation;
+                s.r = grey;
+                s.g = grey * 0.97f;
+                s.b = grey * 0.93f;
+                newSmoke.add(s);
+            }
+        }
+    }
+
     private void emitEmbersAndWpTrails(double simRate) {
         BlastProfile.PlumeStyle style = spec.profile().plumeStyle();
 
@@ -580,7 +671,7 @@ final class ClientBlastInstance {
                 }
                 Vec3 pos = st.positionAt(ageSec);
                 CloudPuff p = new CloudPuff(pos.x(), pos.y(), pos.z(),
-                        0.65f, 2.8f, 85, PuffKind.WP_SMOKE, rng);
+                        0.65f, 2.8f, 85, PuffKind.SMOKE_TRAIL, rng);
                 p.vy = 0.028;
                 p.r = 0.94f * p.shadeVariation;
                 p.g = 0.96f * p.shadeVariation;
@@ -619,6 +710,7 @@ final class ClientBlastInstance {
         double ageSec = ageTicks / BlastPhysics.TICKS_PER_SECOND;
         boolean applyWind = windField.active() && !containedUnderground && !highAltEmp
                 && ageSec <= windField.durationSeconds();
+        List<CloudPuff> newSmoke = new ArrayList<>();
         Iterator<CloudPuff> it = puffs.iterator();
         while (it.hasNext()) {
             CloudPuff p = it.next();
@@ -633,7 +725,9 @@ final class ClientBlastInstance {
             p.x += p.vx;
             p.y += p.vy;
             p.z += p.vz;
-            if (p.kind == PuffKind.EMBER) {
+            if (p.kind == PuffKind.DEBRIS) {
+                updateDebris(p, newSmoke);
+            } else if (p.kind == PuffKind.EMBER) {
                 p.vx = p.vx * 0.96 + (rng.nextDouble() - 0.5) * 0.015;
                 p.vz = p.vz * 0.96 + (rng.nextDouble() - 0.5) * 0.015;
                 p.vy = p.vy * 0.985 - 0.004;
@@ -650,6 +744,7 @@ final class ClientBlastInstance {
                 p.vy *= 0.97;
             }
         }
+        puffs.addAll(newSmoke);
     }
 
     private byte[] bakeSmoothedTerrainHeightmap(ClientLevel level, float[] minDropOut) {

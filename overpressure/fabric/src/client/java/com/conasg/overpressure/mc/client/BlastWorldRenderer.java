@@ -24,7 +24,7 @@ import java.util.List;
  * Iris-shader-native world-space VFX pass complementing {@link BlastPostEffect}'s 3D volumetric
  * raymarched clouds and toxic gas:
  * <ul>
- *   <li>White Phosphorus trailing white smoke ribbons ({@code entityShadow}, {@code depthWrite = false}
+ *   <li>Thrown debris with smoke trails, and White Phosphorus smoke ribbons ({@code entityShadow}, {@code depthWrite = false}
  *       so water behind trails never vanishes).</li>
  *   <li>Crisp rising firestorm embers, incandescent WP falling heads, EMP ionization star, and
  *       emissive fireball cores ({@code entityTranslucentEmissive}) — driving real Iris HDR bloom
@@ -84,19 +84,22 @@ public final class BlastWorldRenderer {
             return;
         }
 
-        // 1. White Phosphorus trailing white smoke ribbons (no depth write -> zero water occlusion!)
+        // 1. Thrown debris, fragment smoke and White Phosphorus smoke ribbons (no depth write -> zero water occlusion!)
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, RenderTypes.entityShadow(BlastTextures.CLOUD_PUFF), (entry, vc) -> {
             Matrix4f pose = entry.pose();
-            int dayLight = LightCoordsUtil.pack(14, 15);
             for (ClientBlastInstance blast : blasts) {
-                if (blast.wpStreamers.isEmpty() || !withinVisualRange(blast, camPos)) {
+                if (blast.puffs.isEmpty() || !withinVisualRange(blast, camPos)) {
                     continue;
                 }
+                // This render type is unlit. Burning phosphorus lights its own smoke, but ordinary debris must
+                // darken with the night around it
+                float lit = blast.wpStreamers.isEmpty() ? Math.max(0.10f, 1.0f - mc.level.getSkyDarken() * 0.082f) : 1.0f;
                 float globalFade = blast.globalFade(partialTick);
                 List<ClientBlastInstance.CloudPuff> sorted = new ArrayList<>();
                 for (ClientBlastInstance.CloudPuff p : blast.puffs) {
-                    if (p.kind == ClientBlastInstance.PuffKind.WP_SMOKE) {
+                    if (p.kind != ClientBlastInstance.PuffKind.EMBER
+                            && BlastExposureGrid.lightAt(p.x, p.y, p.z) > 0.0f) {
                         sorted.add(p);
                     }
                 }
@@ -115,7 +118,7 @@ public final class BlastWorldRenderer {
                     float spin = p.spinAngle + p.spinSpeed * (p.age + partialTick);
 
                     emitBillboard(vc, entry, pose, (float) px, (float) py, (float) pz,
-                            camRight, camUp, size, spin, p.r, p.g, p.b, alpha, dayLight);
+                            camRight, camUp, size, spin, p.r * lit, p.g * lit, p.b * lit, alpha, LightCoordsUtil.FULL_BRIGHT);
                 }
             }
         });

@@ -393,7 +393,9 @@ vec3 toneMapEmission(vec3 e) {
     float Lt = 1.0 - exp(-L * 1.15);
     vec3 c = e * (Lt / L);
     float bleach = smoothstep(1.6, 8.0, L);
-    return mix(c, vec3(Lt), bleach * 0.85);
+    c = mix(c, vec3(Lt), bleach * 0.85);
+    // Scale, never clip: clipping red while green keeps climbing turns orange fire lemon yellow
+    return c / max(1.0, max(c.r, max(c.g, c.b)));
 }
 
 // Henyey-Greenstein phase * 4pi (isotropic = 1)
@@ -648,49 +650,118 @@ vec4 sampleMushroomVolume(
     return vec4(dens, collarDensity, hint, wCap);
 }
 
-// Analytic base SDF of the conventional dust/smoke column.
-float dustColumnSdf(vec3 p, float r, float h, bool surfaceContact, float localGroundY, float skirtR, float skirtTube) {
-    vec3 center = vec3(0.0, h * 0.52, 0.0);
-    vec3 q = (p - center) / vec3(r, h * 0.58, r);
-    float d = (length(q) - 1.0) * min(r, h * 0.58);
-    if (surfaceContact) {
-        float rHoriz = length(p.xz);
-        float hAbove = p.y - localGroundY;
-        float vAbove = max(0.0, hAbove - skirtTube * 0.5);
-        float vBelow = max(0.0, -hAbove - 3.6);
-        float skirtD = length(vec2(max(0.0, rHoriz - skirtR * 0.65), max(vAbove, vBelow) * 1.5)) - skirtTube;
-        d = smin(d, skirtD, skirtTube * 0.5);
+// Clouds lean and drift the way Minecraft's own clouds travel.
+const vec3 WIND = vec3(-0.95, 0.0, 0.12);
+
+vec3 smokeDrift(float ageSec) {
+    return WIND * min(ageSec, 30.0) * 1.5;
+}
+
+// Lopsided stack of smoke lobes for conventional blasts (never a neat ball on a stem).
+float burstCloudSdf(vec3 p, float r, float h, bool surfaceContact, float phase, vec3 drift) {
+    float d = 1e5;
+    for (int k = 0; k < 5; k++) {
+        float f = (float(k) + 0.4) / 5.0;
+        float hf = surfaceContact ? f : 0.5 + (f - 0.5) * 0.4;
+        float az = phase * 6.283 + float(k) * 2.4;
+        float off = r * (0.30 + 0.62 * fract(phase * 7.3 + float(k) * 0.37)) * (surfaceContact ? 0.45 + 0.75 * f : 1.0);
+        float rad = r * mix(0.40, 0.72, smoothstep(0.0, 0.75, f)) * (0.62 + 0.76 * fract(phase * 3.1 + float(k) * 0.618));
+        vec3 c = vec3(cos(az) * off, h * hf, sin(az) * off) + drift * f;
+        d = smin(d, length((p - c) * vec3(1.0, 0.88, 1.0)) - rad, r * 0.28);
     }
     return d;
 }
 
-// Conventional dust/smoke column. Returns vec2(density, sdfSkipHint).
-vec2 sampleDustColumnVolume(
-        vec3 p, float capY, float majorR, float ageSec, float plumeScale,
+// Conventional blast: earth thrown on ballistic arcs, a ragged ground dust ring, and a leaning smoke cloud.
+// `burstR` is the fully expanded fireball radius. Returns vec3(density, sdfSkipHint, earthShare).
+vec3 sampleGroundBurst(
+        vec3 p, float capY, float majorR, float burstR, float ageSec,
         bool surfaceContact, int blastIdx, float terrainSpan, float phase, bool cheap) {
 
-    float localGroundY = surfaceContact ? sampleLocalTerrainY(p.xz, blastIdx, terrainSpan) : 0.0;
-    float r = max(1.6, majorR * 1.25);
-    float h = max(2.2, capY * 1.15);
-    float skirtR = r * 1.15 + min(ageSec, 6.0) * 1.3 + clamp(-localGroundY * 0.9, 0.0, 12.0);
-    float skirtTube = max(1.0, r * 0.36);
+    float r = max(1.4, majorR * 1.10);
+    float h = max(2.0, capY * 1.12);
+    vec3 seed = vec3(phase, phase * 1.618, phase * 0.577);
+    vec3 drift = smokeDrift(ageSec);
 
-    float dBase = dustColumnSdf(p, r, h, surfaceContact, localGroundY, skirtR, skirtTube);
-    float warpAmp = r * 0.32;
-    float billowAmp = r * 0.28;
-    float softEdge = max(0.45, r * 0.22);
-    float hint = dBase - (warpAmp * 1.35 + billowAmp * 0.65 + softEdge);
-    if (hint > 0.0) {
-        return vec2(0.0, hint);
+    float warpAmp = r * 0.62;
+    float billowAmp = r * 0.58;
+    float softEdge = max(0.40, r * 0.24);
+    float dCloud = burstCloudSdf(p, r, h, surfaceContact, phase, drift);
+    float hint = dCloud - (warpAmp * 1.2 + billowAmp * 0.6 + softEdge);
+    float cloud = 0.0;
+    if (hint <= 0.0) {
+        vec3 c = (p - drift * 0.5 - vec3(0.0, ageSec * 1.6, 0.0)) / max(4.0, r * 1.45) + seed;
+        vec4 pyro = samplePyroCurl(c, cheap);
+        float dWarped = burstCloudSdf(p + pyro.yzw * warpAmp, r, h, surfaceContact, phase, drift);
+        cloud = pyroDensity(dWarped, softEdge, billowAmp, pyro.x);
+        // The foot of the column thins first, leaving drifting smoke behind
+        float foot = smoothstep(-0.05, 0.75, p.y / h);
+        cloud *= mix(1.0, 0.08 + 0.92 * foot, smoothstep(2.0, 7.0, ageSec)) * exp(-max(0.0, ageSec - 3.5) / 3.8)
+                * smoothstep(0.05, 0.6, ageSec);
     }
 
-    float tile = max(4.2, r * 2.0);
-    vec2 xz = rot2(p.xz, ageSec * 0.08);
-    vec3 c = vec3(xz.x, p.y - ageSec * (1.8 + 0.9 * sqrt(plumeScale)), xz.y) / tile
-            + vec3(phase, phase * 1.618, phase * 0.577);
-    vec4 pyro = samplePyroCurl(c, cheap);
-    float dWarped = dustColumnSdf(p + pyro.yzw * warpAmp, r, h, surfaceContact, localGroundY, skirtR, skirtTube);
-    return vec2(pyroDensity(dWarped, softEdge, billowAmp, pyro.x), hint);
+    float earth = 0.0;
+    if (surfaceContact && !cheap) { // thrown earth and dust are too thin to be worth casting shadows from
+        float vMax = sqrt(96.0 * burstR) * 1.25;
+        float above = p.y - sampleLocalTerrainY(p.xz, blastIdx, terrainSpan);
+        if (ageSec < 3.4) {
+            // Turbulence grows with time, so no thrown shape survives long enough to be seen falling whole
+            vec3 q = p + unpackCurl(noiseVol(p / (burstR * 2.6) + seed + vec3(0.0, ageSec * 0.13, ageSec * 0.07)))
+                    * burstR * 0.75 * smoothstep(0.25, 2.2, ageSec);
+
+            // Heavy clods: work back to the launch velocity that brings one here by now, under drag and gravity
+            float travel = 1.1 * (1.0 - exp(-ageSec / 1.1));
+            vec3 launch = (q + vec3(0.0, 4.5 * ageSec * ageSec, 0.0)) / max(travel, 0.02);
+            float speed = length(launch) / vMax;
+            float heavyLife = 1.0 - smoothstep(0.55, 1.45, ageSec); // spent before the fall becomes obvious
+            if (heavyLife > 0.0) {
+                hint = min(hint, (speed - 1.45) * vMax * travel - burstR * 0.8);
+            }
+            if (heavyLife > 0.0 && speed < 1.45 && launch.y > speed * vMax * 0.12) {
+                vec3 dir = launch / max(speed * vMax, 1e-3);
+                float spikes = mix(noiseVol(dir * 0.85 + seed).r, noiseVol(dir * 2.4 + seed * 1.7).r, 0.45);
+                float reach = (0.16 + 1.9 * spikes * spikes) * smoothstep(0.10, 0.50, dir.y);
+                // Jets crumble into separate clods as they stretch, and are gone into dust by the time they land
+                float clods = noiseVol(launch / (vMax * mix(0.42, 0.24, smoothstep(0.2, 1.0, ageSec))) + seed).r;
+                float crumble = mix(-0.35, 0.75, smoothstep(0.20, 1.25, ageSec));
+                float landing = mix(1.0, smoothstep(0.0, burstR * 0.8, above), smoothstep(0.5, 1.1, ageSec));
+                earth = smoothstep(reach, reach * 0.45, speed) * smoothstep(crumble, crumble + 0.38, clods)
+                        * smoothstep(0.03, 0.22, ageSec) * heavyLife * landing * 1.6;
+            }
+
+            // Fine dust: thrown along the same jets, stops short in the air, then hangs, spreads and thins.
+            // It takes over the shape of each jet as the clods crumble out of it.
+            float fineTravel = 0.62 * (1.0 - exp(-ageSec / 0.45)) * (1.0 + 0.07 * ageSec);
+            vec3 fine = (q - drift * 0.8 + vec3(0.0, 0.8 * max(0.0, ageSec - 0.6), 0.0)) / max(fineTravel, 0.02);
+            float fineSpeed = length(fine) / vMax;
+            hint = min(hint, (fineSpeed - 1.5) * vMax * fineTravel - burstR * 0.8);
+            if (fineSpeed < 1.5 && fine.y > fineSpeed * vMax * 0.07) {
+                vec3 dir = fine / max(fineSpeed * vMax, 1e-3);
+                float jets = noiseVol(dir * 0.85 + seed).r;
+                float reach = (0.30 + 1.7 * jets * jets) * smoothstep(0.05, 0.50, dir.y);
+                float puffs = noiseVol(q / (burstR * 1.5) + seed * 1.3 + vec3(0.0, -ageSec * 0.12, 0.0)).r;
+                float thin = smoothstep(0.6, 3.4, ageSec); // holes open up until only wisps are left
+                earth += smoothstep(reach, reach * mix(0.35, 0.0, thin), fineSpeed)
+                        * smoothstep(thin * 0.75 - 0.25, thin * 0.75 + 0.35, puffs)
+                        * smoothstep(0.12, 0.8, ageSec) * (1.0 - thin) * 0.60;
+            }
+        }
+        float hAbove = above;
+        float rHoriz = length(p.xz - drift.xz * 0.15);
+        float ringMax = burstR * (1.1 + 2.7 * (1.0 - exp(-ageSec / 1.2)));
+        float ringH = burstR * (0.16 + 0.07 * min(ageSec, 5.0));
+        hint = min(hint, max(rHoriz - ringMax * 1.3, hAbove - ringH * 3.2));
+        if (rHoriz < ringMax * 1.3 && hAbove < ringH * 3.2 && ageSec < 14.0) {
+            vec2 az = p.xz / max(rHoriz, 0.1);
+            float ragged = noiseVol(vec3(az * 0.7, 0.0) + seed).r;
+            float n = noiseVol(vec3(p.xz - az * ageSec * 1.5, p.y).xzy / max(5.0, burstR * 1.8) + seed).r;
+            float ring = smoothstep(ringMax * (0.65 + 0.65 * ragged), ringMax * 0.30, rHoriz)
+                    * exp(-max(hAbove, 0.0) / ringH);
+            earth += ring * (0.12 + 1.1 * n * n) * exp(-max(0.0, ageSec - 1.5) / 3.5) * 0.75 * smoothstep(0.05, 0.5, ageSec);
+        }
+    }
+    float total = cloud + earth;
+    return vec3(total, hint, earth / max(total, 1e-4));
 }
 
 float sampleNapalmVolume(
@@ -788,13 +859,13 @@ vec3 sampleFireball(vec3 p, vec3 fc, float R, float turb, float life, float ageS
     }
 
     // Volume-preserving curl warp folds the fireball surface into buoyant boiling flame plumes & wisps
-    vec3 uW = u + curl * (0.34 * turb);
+    vec3 uW = u + curl * ((nuclear ? 0.34 : 0.62) * turb);
     uW.y *= mix(1.0, 0.85, turb * (1.0 - 0.5 * life));
     float rW = length(uW);
 
     // Cohesive shrinking into the hottest buoyant tongues during burnout (no detached noise confetti)
     float burnR = mix(0.58, 1.04, pow(max(life, 0.0), 0.42));
-    float dn = rW - burnR - (billow - 0.42) * (0.24 * turb);
+    float dn = rW - burnR - (billow - 0.42) * ((nuclear ? 0.24 : 0.55) * turb);
     float edge = 0.035 + 0.14 * turb;
     float dens = smoothstep(edge, -edge * 0.9, dn);
     if (dens <= 0.002) {
@@ -895,6 +966,12 @@ float analyticPlumeGroundShadow(
         float colH = max(6.0, min(28.0, capY * 0.85 + ageSec * 1.1));
         float colChord = analyticEllipsoidChord(p0, sunDir, vec3(0.0, colH * 0.52, 0.0), vec3(colR, colH * 0.58, colR));
         shadow = (1.0 - exp(-colChord * 1.05)) * 0.58;
+    } else if (style == 0) {
+        float colR = max(1.4, majorR * 1.10);
+        float colH = max(2.0, capY * 1.12);
+        float colChord = analyticEllipsoidChord(
+                p0, sunDir, vec3(0.0, colH * 0.55, 0.0) + smokeDrift(ageSec) * 0.55, vec3(colR, colH * 0.55, colR));
+        shadow = (1.0 - exp(-colChord * 1.05)) * 0.55 * exp(-max(0.0, ageSec - 5.0) / 11.0);
     }
 
     // Incandescent young fireballs illuminate rather than shadow; shadow deepens as the cloud cools
@@ -1208,7 +1285,7 @@ void main() {
                     vec4 b0 = Blasts[base];
                     int packed = int(b0.w + 0.5);
                     int style = packed & 15;
-                    if (style != 1 && style != 2) continue;
+                    if (style > 2) continue;
                     vec4 b1 = Blasts[base + 1];
                     vec4 b3 = Blasts[base + 3];
                     vec4 b4 = Blasts[base + 4];
@@ -1253,11 +1330,14 @@ void main() {
         float plumeScale = b4.x;
         float fbStr = b4.z;
         float skyGlow = b4.w;
-        float rawPower = max(fbStr, skyGlow * 0.85);
+        // Conventional blasts: one bright flash, then a fire that daylight easily outshines
+        bool chemical = style == 0;
+        float rawPower = chemical ? min(1.0, skyGlow + fbStr * 0.40) : max(fbStr, skyGlow * 0.85);
+        float lightBoost = chemical ? mix(4.6, 0.38, smoothstep(0.24, 0.85, dayLight)) : nightBoost;
         if (style == 3 || rawPower < 0.01) continue;
 
         // Light emanates from the (rising) fireball centre, coloured by its blackbody temperature
-        vec3 lightPos = b0.xyz + vec3(0.0, style == 4 ? 0.0 : max(1.5, b5.x), 0.0);
+        vec3 lightPos = b0.xyz + vec3(0.0, style == 4 ? 0.0 : max(style == 0 ? b1.w * 1.3 : 1.5, b5.x), 0.0);
         vec3 fireHot = b5.y > 1.0 ? blackbody(b5.y) : vec3(1.0, 0.62, 0.25);
         vec3 fireCool = b5.y > 1.0 ? blackbody(max(COOL_TEMP_K, b5.y * 0.55)) : vec3(1.0, 0.40, 0.10);
 
@@ -1271,7 +1351,7 @@ void main() {
                 float atten = exp(-dist / range) * skyGlow * surfaceOutdoors * skyFace * 0.44 * nightBoost;
                 col += vec3(0.34, 0.58, 1.0) * atten * (0.42 + 0.58 * col);
             } else {
-                float range = max(34.0, b1.w * 15.0 + plumeScale * 26.0);
+                float range = chemical ? max(16.0, b1.w * 7.0 + 8.0) : max(34.0, b1.w * 15.0 + plumeScale * 26.0);
                 float normD = dist / range;
                 float atten = (1.0 / (1.0 + pow(normD, 1.85) * 2.4)) * exp(-normD * 0.48) * rawPower;
                 if (atten > 0.004) {
@@ -1279,13 +1359,13 @@ void main() {
                             hitRel, voxRayStart, startVox, surfN, hasValidNormal, lightPos, b0.xyz,
                             i, getTerrainSpan(i), surfaceContact);
                     vec3 fireCol = mix(fireHot, fireCool, clamp(normD * 1.15, 0.0, 1.0));
-                    col += fireCol * (atten * directVis * 1.45 * nightBoost) * (0.45 + 0.55 * col);
+                    col += fireCol * (atten * directVis * 1.45 * lightBoost) * (chemical ? 0.06 + 1.10 * col + 0.26 * (1.0 - dayLight) : 0.45 + 0.55 * col);
 
                     // Light scattered off the sky and surrounding ground, arriving through any opening
                     float skyAtten = rawPower / (1.0 + pow(dist / (range * 2.2), 1.6));
                     float indoorShare = 1.0 - 0.6 * smoothstep(0.80, 1.0, surfaceOutdoors);
                     col = relight(col, mix(fireCol, vec3(1.0), 0.35),
-                            skyAtten * surfaceOutdoors * indoorShare * 0.85 * nightBoost);
+                            skyAtten * surfaceOutdoors * indoorShare * 0.85 * lightBoost);
                 }
             }
         }
@@ -1308,7 +1388,7 @@ void main() {
             float innerFlare = 1.0 / (1.0 + pow(perpDist / rInner, 2.2));
             float outerAir = 1.0 / (1.0 + pow(perpDist / rOuter, 1.8));
             vec3 airCol = fireHot * innerFlare * 0.40 + fireCool * outerAir * 0.22;
-            float airWeight = rawPower * colFrac * fwdGate * nightBoost;
+            float airWeight = rawPower * colFrac * fwdGate * lightBoost;
             col += airCol * airWeight;
             if (writeThermalAlpha && style != 3) {
                 bool isNuke = (packed & 64) != 0;
@@ -1358,6 +1438,7 @@ void main() {
         float no2Tint = b5.w;
         float rollAngle = b6.x;
         float capFlatten = b6.y;
+        float burstR = max(b6.y, 0.6); // conventional blasts reuse the slot (see BlastPostEffect)
         float phase = b6.z;
         float fbTurb = b6.w;
         float terrainSpan = getTerrainSpan(i);
@@ -1435,12 +1516,14 @@ void main() {
             boundR = r * 1.6;
             featureStep = max(0.35, r * 0.15);
         } else {
-            float r = max(1.6, majorR * 1.25) + (surfaceContact ? (min(ageSec, 6.0) * 1.3 + clamp(-minDrop * 0.9, 0.0, 12.0)) : 0.0);
-            float h = max(2.2, capY * 1.15);
-            float botY = surfaceContact ? min(-6.0, minDrop - 6.0) : -r;
-            boundCenter = b0.xyz + vec3(0.0, 0.5 * (h + botY), 0.0);
-            boundR = max(r * 1.45, (h - botY) * 0.75);
-            featureStep = max(0.25, max(1.6, majorR * 1.25) * 0.18);
+            float r = max(1.4, majorR * 1.10);
+            float h = max(2.0, capY * 1.12);
+            float reach = surfaceContact ? burstR * 4.9 : 0.0; // dust ring and highest thrown earth
+            float topReach = max(h + r, surfaceContact && ageSec < 3.4 ? burstR * 4.6 : 0.0);
+            float botY = surfaceContact ? min(-4.0, minDrop - 4.0) : -r * 1.6;
+            boundCenter = b0.xyz + vec3(0.0, 0.5 * (topReach + botY), 0.0) + smokeDrift(ageSec) * 0.4;
+            boundR = length(vec2(max(r * 2.1 + length(smokeDrift(ageSec)) * 0.6, reach), 0.5 * (topReach - botY)));
+            featureStep = max(0.25, r * 0.16);
         }
         if (fireballLive) {
             boundR = max(boundR, length(b0.xyz + fbCenterLocal - boundCenter) + fbRad * 1.80);
@@ -1483,7 +1566,8 @@ void main() {
         } else {
             // Conventional HE & dust clouds: dusty warm grey-earth with charcoal soot pockets (lighter and
             // airier than an impenetrable coal-black nuclear chimney).
-            baseAlbedo = mix(dustCol * 0.84, vec3(0.44, 0.42, 0.40), style == 1 ? 0.50 : 0.38);
+            baseAlbedo = style == 1 ? mix(dustCol * 0.84, vec3(0.44, 0.42, 0.40), 0.50)
+                    : mix(dustCol * 0.75, vec3(0.34, 0.325, 0.31), 0.60);
             baseAlbedo = mix(baseAlbedo, vec3(0.17, 0.16, 0.155), soot * (0.20 + 0.55 * coreHeat) * (style == 0 ? 0.72 : 0.45));
         }
 
@@ -1531,6 +1615,7 @@ void main() {
             float collar = 0.0;
             float hint = 0.0;
             float capW = 0.0;
+            float earthShare = 0.0;
             if (style == 1) {
                 vec4 mv = sampleMushroomVolume(p, capY, majorR, minorR, capFlatten, rollAngle, plumeScale, ageSec,
                         surfaceContact, nuclear, i, terrainSpan, phase, false);
@@ -1545,9 +1630,10 @@ void main() {
             } else if (style == 5) {
                 dens = sampleWpBurstVolume(p, majorR, ageSec, phase, false);
             } else {
-                vec2 dv = sampleDustColumnVolume(p, capY, majorR, ageSec, plumeScale, surfaceContact, i, terrainSpan, phase, false);
+                vec3 dv = sampleGroundBurst(p, capY, majorR, burstR, ageSec, surfaceContact, i, terrainSpan, phase, false);
                 dens = dv.x;
                 hint = dv.y;
+                earthShare = dv.z;
             }
 
             vec3 fb = vec3(0.0);
@@ -1576,7 +1662,8 @@ void main() {
                     float od = 0.0;
                     vec3 pS = p;
                     float ls = lightStep0;
-                    for (int k = 0; k < 3; k++) {
+                    int taps = earthShare > 0.6 ? 1 : 3;
+                    for (int k = 0; k < taps; k++) {
                         pS += sunDir * ls;
                         float sd;
                         if (style == 1) {
@@ -1589,7 +1676,7 @@ void main() {
                         } else if (style == 5) {
                             sd = sampleWpBurstVolume(pS, majorR, ageSec, phase, true);
                         } else {
-                            sd = sampleDustColumnVolume(pS, capY, majorR, ageSec, plumeScale, surfaceContact, i, terrainSpan, phase, true).x;
+                            sd = sampleGroundBurst(pS, capY, majorR, burstR, ageSec, surfaceContact, i, terrainSpan, phase, true).x;
                         }
                         od += sd * ls;
                         ls *= 2.0;
@@ -1608,6 +1695,8 @@ void main() {
                         stemDust = max(stemDust, (1.0 - capW) * 0.65);
                         litAlbedo = mix(litAlbedo, dustCol * 0.85, stemDust);
                     }
+
+                    litAlbedo = mix(litAlbedo, dustCol * 0.55, earthShare);
 
                     vec3 light = sunCol * ms * phaseFn * (0.55 + 0.45 * powder) * 1.15
                             + ambSky * (0.35 + 0.65 * heightFrac) * (0.55 + 0.45 * exp(-tau * 0.25));
@@ -1646,7 +1735,8 @@ void main() {
                 if (sigF > 0.0005) {
                     float sootVeil = clamp(soot * 1.25, 0.0, 0.92) * fb.z * (0.28 + 0.72 * fbTurb);
                     float T = fbTempK * fb.y * (1.0 - 0.22 * sootVeil);
-                    float boost = nuclear ? (1.8 + 4.5 * fbStrength) : (1.3 + 2.8 * fbStrength);
+                    float boost = nuclear ? (1.8 + 4.5 * fbStrength)
+                            : (style == 0 ? 0.35 + 0.45 * fbStrength + 7.0 * exp(-ageSec / 0.09) : 1.3 + 2.8 * fbStrength);
                     fbEmit = incandescence(T) * boost * (1.0 - 0.90 * sootVeil) * (maritime ? 0.55 : 1.0);
                     // Flame itself barely scatters; curling soot lanes are jet-black
                     fbCol = mix(vec3(0.08, 0.07, 0.06), vec3(0.015), sootVeil) * (ambSky + sunCol * 0.5);
@@ -1699,10 +1789,12 @@ void main() {
                 if (fbDepthGate > 0.002) {
                     float perpDist = length(rd * tFb - fbCenter);
                     // Nuclear plasma is blinding: much wider, stronger glare than a chemical fireball
-                    float normD = perpDist / max(0.8, fbRad * (nuclear ? 2.8 : 1.9));
+                    float normD = perpDist / max(0.8, style == 0 ? max(fbRad, burstR * 0.8) * 1.9 : fbRad * (nuclear ? 2.8 : 1.9));
                     if (normD < 2.5) {
-                        vec3 glareCol = toneMapEmission(fireRadiance * 1.2);
-                        float halo = exp(-normD * normD * 2.0) * fbStrength * (maritime ? 0.20 : (nuclear ? 0.85 : 0.42)) * fbDepthGate;
+                        vec3 glareCol = mix(toneMapEmission(fireRadiance * 1.2), vec3(1.0, 0.95, 0.86), style == 0 ? exp(-ageSec / 0.12) : 0.0)
+                                * (style == 0 ? 0.25 + 0.75 * exp(-ageSec / 0.15) : 1.0);
+                        float flashWiden = style == 0 ? exp(-ageSec / 0.10) : 0.0;
+                        float halo = exp(-normD * normD * (2.0 - 1.5 * flashWiden)) * (1.0 + 2.2 * flashWiden) * fbStrength * (maritime ? 0.20 : (nuclear ? 0.85 : 0.42)) * fbDepthGate;
                         col += glareCol * halo * (0.4 + 0.6 * transmittance);
                         if (writeThermalAlpha) {
                             float thHalo = exp(-normD * normD * (nuclear ? 1.15 : 1.75)) * fbStrength * (nuclear ? 1.65 : 0.95) * fbDepthGate;

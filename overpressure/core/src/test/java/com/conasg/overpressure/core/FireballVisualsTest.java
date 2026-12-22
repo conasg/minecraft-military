@@ -140,8 +140,8 @@ class FireballVisualsTest {
         BlastSpec bare450 = BlastSpec.builder(O).tntEquivalentKg(450).profile(BlastProfile.HIGH_EXPLOSIVE).build();
         assertEquals(13.5, 2.0 * BlastPhysics.fireballRadiusMeters(bare50), 1.5);
         assertEquals(27.3, 2.0 * BlastPhysics.fireballRadiusMeters(bare450), 2.5);
-        assertEquals(1.47, model(bare50, 10, false).luminousDurationSec(), 0.20);
-        assertEquals(2.97, model(bare450, 20, true).luminousDurationSec(), 0.30);
+        assertEquals(0.39, model(bare50, 10, false).luminousDurationSec(), 0.08);
+        assertEquals(0.78, model(bare450, 20, false).luminousDurationSec(), 0.12);
 
         // Fuel-laden airframes (Shahed ~45 kg petrol, Storm Shadow ~240 kg Jet-A1): CCPS buoyant fuel fireball
         BlastSpec shahed = BlastSpec.builder(O).tntEquivalentKg(50).fuelMassKg(45.0).profile(BlastProfile.HIGH_EXPLOSIVE).build();
@@ -151,9 +151,9 @@ class FireballVisualsTest {
         assertTrue(BlastPhysics.fireballRadiusMeters(storm) > BlastPhysics.fireballRadiusMeters(bare450) * 1.35,
                 "Storm Shadow Jet-A1 load expands fireball substantially");
         FireballCloudModel mShahed = model(shahed, 15, false);
-        FireballCloudModel mStorm = model(storm, 25, true);
-        assertTrue(mShahed.luminousDurationSec() >= 3.0, "Shahed fuel fireball burns >= 3 s");
-        assertTrue(mStorm.luminousDurationSec() >= 5.5, "Storm Shadow fuel fireball burns >= 5.5 s");
+        FireballCloudModel mStorm = model(storm, 25, false);
+        assertEquals(1.4, mShahed.luminousDurationSec(), 0.3, "Shahed fuel fireball is brief");
+        assertEquals(2.5, mStorm.luminousDurationSec(), 0.4, "Storm Shadow fuel fireball rolls on a little longer");
         // Combustion plateau stays blazing hot (>= 2000 K) halfway through the burn (not dull brown!)
         assertTrue(mStorm.sample(mStorm.luminousDurationSec() * 0.5).fireballTemperatureK() >= 2000.0);
 
