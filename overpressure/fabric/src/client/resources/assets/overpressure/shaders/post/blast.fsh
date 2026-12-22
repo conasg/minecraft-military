@@ -1138,9 +1138,13 @@ void main() {
     float camOutdoors = lightFraction(sampleExposure(vec3(0.0)).x);
     vec3 sunDir = normalize(SunAndAmbient.xyz);
 
-    // 1. 3D World-Space Shockwave Air-Refraction
+    // 1. Air refraction: compressed air at the shock front bends light like a thin glass shell, and hot
+    //    gas shimmers above the fire
     vec2 refractUv = uv;
-    float shockMistAccum = 0.0;
+    float shockGlint = 0.0;
+    float shockLine = 0.0;
+    vec3 uvRight = normalize(reconstructRelWorldPos(uv + vec2(0.01, 0.0), 0.1) - pFar);
+    vec3 uvUp = normalize(reconstructRelWorldPos(uv + vec2(0.0, 0.01), 0.1) - pFar);
     for (int i = 0; i < 4; i++) {
         if (i >= blastCount) break;
         int base = i * 7;
@@ -1150,38 +1154,58 @@ void main() {
         int packed = int(b0.w + 0.5);
         int style = packed & 15;
         bool surfaceContact = (packed & 32) != 0;
+        bool nuclear = (packed & 64) != 0;
+        float fbR = Blasts[base + 1].w;
         float shockR = b3.z;
         float shockMaxR = b3.w;
+        float tClosest = dot(b0.xyz, rd);
 
-        if (style != 4 && shockR > 2.0 && shockR < shockMaxR && b4.x > 0.45) {
+        if (style != 4 && shockR > 2.0 && shockR < shockMaxR && b4.x > 0.45 && tClosest > 0.0) {
+            // Light crossing the shell edge-on passes through the most compressed air, so the rim bends hardest
+            float thickness = max(1.2, fbR * 0.16) + shockR * 0.035;
+            vec3 fromCentre = rd * tClosest - b0.xyz;
+            float missDist = length(fromCentre);
+            float x = (shockR - missDist) / thickness;
             vec2 hit = intersectSphere(rd, b0.xyz, shockR);
-            float tShell = hit.x;
-            if (tShell > 1.5 && tShell < sceneDist) {
-                vec3 shellP = rd * tShell;
-                float groundClear = 1.0;
+            if (x > 0.0 && x < 7.0 && hit.x > 1.0 && hit.x < sceneDist) {
+                vec3 shellP = rd * hit.x;
+                float seen = 1.0;
                 if (surfaceContact) {
                     vec3 shellLocal = shellP - b0.xyz;
-                    float gY = sampleLocalTerrainY(shellLocal.xz, i, getTerrainSpan(i));
-                    groundClear = smoothstep(-0.2, 1.8, shellLocal.y - gY);
+                    seen = smoothstep(-0.2, 1.8, shellLocal.y - sampleLocalTerrainY(shellLocal.xz, i, getTerrainSpan(i)));
                 }
                 vec3 shellVox = sampleVoxelOcc(shellP);
                 if (shellVox.z > 0.5 && shellVox.y < 0.5) {
-                    groundClear = 0.0;
+                    seen = 0.0;
                 }
-                if (groundClear > 0.005) {
-                    vec3 shellN = normalize(shellP - b0.xyz);
-                    float grazing = 1.0 - abs(dot(shellN, -rd));
-                    float rim = pow(clamp(grazing, 0.0, 1.0), 3.0);
-                    float progress = shockR / max(shockMaxR, 1.0);
-                    float fade = (1.0 - progress) * (1.0 - progress);
-                    float w = groundClear;
-                    vec2 bend = (shellN.xy) * rim * fade * 0.012 * w;
-                    refractUv = clamp(refractUv + bend, 0.001, 0.999);
-                    shockMistAccum += rim * fade * (style == 1 ? 0.26 : 0.14) * w;
-                }
+                // Overpressure falls off roughly with distance from the fireball
+                float source = max(fbR, style == 0 ? Blasts[base + 6].y : 0.0);
+                float fade = min(1.0, 5.0 * source / shockR) * smoothstep(1.0, 0.60, shockR / shockMaxR);
+                // Pressure spike at the front, then the weaker suction phase behind it bends light back
+                float lens = smoothstep(0.0, 0.35, x) * (exp(-x * 1.1) - 0.10 * exp(-x * 0.35));
+                vec3 outward = fromCentre / max(missDist, 0.01);
+                vec2 dirUv = vec2(dot(outward, uvRight) / aspect, dot(outward, uvUp));
+                float strength = (nuclear ? 0.050 : 0.026) * fade * seen;
+                refractUv -= dirUv * lens * strength;
+                shockLine += smoothstep(0.0, 0.25, x) * exp(-x * 2.2) * fade * seen * (nuclear ? 0.50 : 0.28);
+                shockGlint += lens * fade * seen * (nuclear ? 0.30 : 0.15);
+            }
+        }
+
+        // Rising hot air above the fire and young smoke
+        float heat = max(b4.z, exp(-b3.x / (nuclear ? 14.0 : 2.5)) * 0.7);
+        if (style <= 2 && heat > 0.02 && fbR > 0.5 && tClosest > 1.0 && tClosest < sceneDist) {
+            vec3 q = rd * tClosest - b0.xyz - vec3(0.0, Blasts[base + 5].x, 0.0);
+            q.y *= q.y > 0.0 ? 0.45 : 1.0;
+            float amount = heat * exp(-dot(q, q) / (fbR * fbR * 3.2));
+            if (amount > 0.01) {
+                vec3 c = (rd * tClosest - b0.xyz) / (fbR * 1.6) - vec3(0.0, ScreenAndTime.z * 0.55, 0.0);
+                vec2 wobble = unpackCurl(noiseVol(c)).xy;
+                refractUv += wobble * amount * 0.45 * fbR / max(tClosest, 8.0) * vec2(0.10 / aspect, 0.10);
             }
         }
     }
+    refractUv = clamp(refractUv, 0.001, 0.999);
 
     // 2. Screen-space shockwave camera ripple
     float rippleStrength = ShockwaveAndCounts.x;
@@ -1398,9 +1422,7 @@ void main() {
         }
     }
 
-    if (shockMistAccum > 0.005) {
-        col = mix(col, vec3(0.92, 0.96, 1.0), clamp(shockMistAccum, 0.0, 0.32));
-    }
+    col = mix(col, vec3(0.92, 0.96, 1.0) * max(dayLight, 0.1), clamp(shockGlint, 0.0, 0.30));
 
     // 5. TRUE 3D VOLUMETRIC RAYMARCHING: billowed clouds, incandescent fireballs, terrain-following flow
     for (int i = 0; i < 4; i++) {
@@ -1899,6 +1921,9 @@ void main() {
         col = col + flashTint * (flashVeil * 0.85);
         col = mix(col, flashTint, clamp(flashVeil * 0.45, 0.0, 0.72));
     }
+
+    // The front itself reads as a thin dark line, even against a sky washed out by the flash
+    col = min(col, vec3(1.15)) * (1.0 - clamp(shockLine, 0.0, 0.35));
 
     // 7. Retinal flash blindness: brief dazzling whiteout -> translucent photobleached glare so
     //    blazing plasma burns straight through the afterimage as vision recovers.
