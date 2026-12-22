@@ -29,6 +29,7 @@ import com.conasg.overpressure.mc.network.OverpressureNetwork;
 import com.conasg.overpressure.mc.radiation.OverpressureEffects;
 import com.conasg.overpressure.mc.radiation.RadiationManager;
 import com.conasg.overpressure.mc.world.BlockMaterialMapper;
+import com.conasg.overpressure.mc.world.LoadedWorldView;
 import com.conasg.overpressure.mc.world.SubChunkSnapshotView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -665,7 +666,7 @@ final class ActiveBlastJob {
             net.minecraft.world.phys.Vec3 mcLook = entity.getLookAngle();
             Vec3 lookDir = new Vec3(mcLook.x, mcLook.y, mcLook.z);
 
-            boolean losVisible = CraterRaytracer.hasOpticalLineOfSight(snapshot, blastOrigin, eyePos);
+            boolean losVisible = hasLineOfSight(blastOrigin, eyePos);
             PromptExposure prompt = TraumaModel.evaluatePrompt(spec, eyePos, lookDir, losVisible);
 
             if (prompt.ignitesEntity()) {
@@ -884,6 +885,20 @@ final class ActiveBlastJob {
         return upHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
+    /**
+     * Optical line of sight from the blast to a point near an entity. The snapshot is smaller than the
+     * range of a nuclear flash and counts everything past its edge as visible, so targets out there are
+     * checked against the loaded world too. Otherwise distant players would be blinded underground.
+     */
+    private boolean hasLineOfSight(Vec3 blastOrigin, Vec3 target) {
+        if (!CraterRaytracer.hasOpticalLineOfSight(snapshot, blastOrigin, target)) {
+            return false;
+        }
+        BlockPos at = BlockPos.containing(target.x(), target.y(), target.z());
+        return snapshot.isLoaded(at.getX(), at.getY(), at.getZ())
+                || CraterRaytracer.hasOpticalLineOfSight(new LoadedWorldView(level), target, blastOrigin);
+    }
+
     private double measureEntityLosFraction(Vec3 blastOrigin, LivingEntity entity) {
         double h = entity.getBbHeight();
         double w = entity.getBbWidth() * 0.35;
@@ -895,7 +910,7 @@ final class ActiveBlastJob {
         };
         int visible = 0;
         for (Vec3 probe : probes) {
-            if (CraterRaytracer.hasOpticalLineOfSight(snapshot, blastOrigin, probe)) {
+            if (hasLineOfSight(blastOrigin, probe)) {
                 visible++;
             }
         }
@@ -996,7 +1011,7 @@ final class ActiveBlastJob {
 
             // Use solved 3D wavefront diffraction once ready; always shield underground bunkers under a roof/hatch
             BlockPos entityBlock = BlockPos.containing(ex, ey, ez);
-            boolean hasLos = CraterRaytracer.hasOpticalLineOfSight(snapshot, probeOrigin, pos);
+            boolean hasLos = hasLineOfSight(probeOrigin, pos);
             boolean openSky = hasOpenSkyOverhead(level, new net.minecraft.world.phys.Vec3(ex, ey, ez), entityBlock);
             if (!hasLos && !openSky && dist > radii.craterRadiusSoil() + 2.0) {
                 continue;
