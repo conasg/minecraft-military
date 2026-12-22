@@ -153,6 +153,7 @@ public final class ThermalEntityMaskRenderer {
             CameraRenderState camState,
             Matrix4f viewProj,
             Vec3 camPos,
+            Vec3 lookDir,
             float partialTick,
             float ambientC,
             GpuTextureView sceneDepthView,
@@ -179,7 +180,6 @@ public final class ThermalEntityMaskRenderer {
         EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
         Entity camEntity = mc.getCameraEntity();
         boolean firstPerson = mc.options.getCameraType().isFirstPerson();
-        Vec3 camForward = camEntity != null ? camEntity.getViewVector(partialTick) : Vec3.ZERO;
 
         AABB box = new AABB(
                 camPos.x - ENTITY_RENDER_RANGE, camPos.y - 96.0, camPos.z - ENTITY_RENDER_RANGE,
@@ -209,7 +209,7 @@ public final class ThermalEntityMaskRenderer {
                 continue;
             }
             // Cheap frustum half-space reject (keep generous 4m margin for large/close models)
-            if (camEntity != null && (rx * camForward.x + ry * camForward.y + rz * camForward.z) < -4.0) {
+            if (rx * lookDir.x + ry * lookDir.y + rz * lookDir.z < -4.0) {
                 continue;
             }
 
@@ -253,7 +253,7 @@ public final class ThermalEntityMaskRenderer {
                     if (rx * rx + ry * ry + rz * rz > 84.0 * 84.0) {
                         continue;
                     }
-                    if (camEntity != null && (rx * camForward.x + ry * camForward.y + rz * camForward.z) < -2.0) {
+                    if (rx * lookDir.x + ry * lookDir.y + rz * lookDir.z < -2.0) {
                         continue;
                     }
                     var shape = state.getShape(level, pos);
@@ -282,7 +282,7 @@ public final class ThermalEntityMaskRenderer {
             if (rx * rx + ry * ry + rz * rz > 84.0 * 84.0) {
                 continue;
             }
-            if (camEntity != null && (rx * camForward.x + ry * camForward.y + rz * camForward.z) < -2.0) {
+            if (rx * lookDir.x + ry * lookDir.y + rz * lookDir.z < -2.0) {
                 continue;
             }
             float x0 = (float) (HOT_X[i] + HOT_MIN_X[i] - camPos.x - 0.002);

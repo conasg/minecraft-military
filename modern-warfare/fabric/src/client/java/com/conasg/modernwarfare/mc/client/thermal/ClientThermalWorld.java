@@ -141,7 +141,8 @@ public final class ClientThermalWorld {
      * Invoked only when thermal vision is active (zero overhead when off).
      */
     public static void updateFrame(
-            Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick, boolean spotMeter) {
+            Minecraft mc, ClientLevel level, Vec3 camPos, Vec3 lookDir, float partialTick,
+            boolean spotMeter) {
         updateSunVector(level, camPos);
 
         EMITTERS.clear();
@@ -177,7 +178,7 @@ public final class ClientThermalWorld {
                 env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, smoothedHottestC);
 
         if (spotMeter) {
-            updateSpotPyrometer(mc, level, camPos, lastFrameParams);
+            updateSpotPyrometer(mc, level, camPos, lookDir, lastFrameParams);
         }
     }
 
@@ -465,13 +466,13 @@ public final class ClientThermalWorld {
     }
 
     private static void updateSpotPyrometer(
-            Minecraft mc, ClientLevel level, Vec3 camPos, ThermalSignatureModel.SensorFrameParams frame) {
+            Minecraft mc, ClientLevel level, Vec3 camPos, Vec3 look,
+            ThermalSignatureModel.SensorFrameParams frame) {
         Entity camEntity = mc.getCameraEntity();
         if (camEntity == null) {
             lastSpotTempC = frame.ambientTempC();
             return;
         }
-        Vec3 look = camEntity.getViewVector(1.0f);
         Vec3 end = camPos.add(look.scale(SPOT_RAY_MAX));
 
         BlockHitResult blockHit = level.clip(new ClipContext(

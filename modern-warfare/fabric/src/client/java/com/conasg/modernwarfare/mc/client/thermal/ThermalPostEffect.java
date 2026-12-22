@@ -27,6 +27,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -212,7 +213,9 @@ public final class ThermalPostEffect {
             return;
         }
 
-        ClientThermalWorld.updateFrame(mc, mc.level, camPos, partialTick, profile.spotMeter());
+        // Taken from the drawn view, not the camera entity: a drone's belly camera looks down while the drone faces ahead.
+        Vec3 lookDir = new Vec3(viewRot.positiveZ(new Vector3f()).negate());
+        ClientThermalWorld.updateFrame(mc, mc.level, camPos, lookDir, partialTick, profile.spotMeter());
         boolean eyepiece = profile.display() == VisionProfile.Display.EYEPIECE;
 
         int halfW = Math.max(1, width / 2);
@@ -288,7 +291,7 @@ public final class ThermalPostEffect {
 
         ThermalSignatureModel.SensorFrameParams frame = ClientThermalWorld.frameParams();
         GpuTextureView entityMaskView = ThermalEntityMaskRenderer.renderEntityMask(
-                mc, mc.level, camState, TMP_VIEW_PROJ, camPos, partialTick,
+                mc, mc.level, camState, TMP_VIEW_PROJ, camPos, lookDir, partialTick,
                 frame.ambientTempC(), depthView, width, height);
         if (entityMaskView == null) {
             return;
