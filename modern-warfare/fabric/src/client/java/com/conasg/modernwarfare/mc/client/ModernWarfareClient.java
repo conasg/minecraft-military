@@ -139,6 +139,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(ENVG_GAIN_DOWN_KEY);
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(ENVG_GAIN_UP_KEY);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            SirenSound.tick(mc);
             while (THERMAL_TOGGLE_KEY.consumeClick()) {
                 if (mc.gui.screen() == null && mc.player != null) {
                     boolean inFpv = FpvController.active();
@@ -311,6 +312,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     com.conasg.modernwarfare.mc.client.map.ClientMapStore.clear();
                     com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.clear();
                     CiwsTracerRenderer.clear();
+                    SirenSound.clear();
                     BallisticReentryRenderer.clear();
                     LaunchEffects.clear();
                     LaserTurretRenderer.clearSlewCache();

@@ -80,7 +80,7 @@
     "sounds": [
       {
         "name": "modern_warfare:siren",
-        "attenuation_distance": 107
+        "attenuation_distance": 176
       }
     ]
   },

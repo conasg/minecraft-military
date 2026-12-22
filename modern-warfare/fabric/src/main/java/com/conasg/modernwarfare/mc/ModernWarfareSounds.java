@@ -35,9 +35,7 @@ public final class ModernWarfareSounds {
 
     // --- timing / level constants ---
 
-    public static final int SIREN_PERIOD_TICKS = 14;
-    public static final float SIREN_VOLUME = 0.34f;
-    public static final float SIREN_PITCH = 1.0f;
+    public static final float SIREN_VOLUME = 0.5f;
 
     public static final float LAUNCH_VOLUME = 1.55f;
 

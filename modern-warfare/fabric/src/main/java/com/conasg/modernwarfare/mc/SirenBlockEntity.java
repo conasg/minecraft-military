@@ -6,14 +6,16 @@ import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import com.conasg.modernwarfare.core.sensing.Track;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Drives the siren: re-resolves its wired radars (all of them — the fused early-warning
@@ -23,11 +25,11 @@ import java.util.List;
  */
 public class SirenBlockEntity extends WireTerminalBlockEntity {
     private static final int RELINK_INTERVAL = 20;
+    private static final Set<SirenBlockEntity> CLIENT_SIRENS = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private boolean armed = true;
     private boolean wailing;
     private final RadarLinks radarLinks;
-    private int wailTimer;
 
     public SirenBlockEntity(BlockPos pos, BlockState state) {
         super(ModernWarfareRegistries.SIREN_BE, pos, state);
@@ -45,15 +47,9 @@ public class SirenBlockEntity extends WireTerminalBlockEntity {
                 && armed && anyHostileTracked(level, radarLinks.tickAndResolve(level));
         if (shouldWail != wailing) {
             this.wailing = shouldWail;
-            this.wailTimer = 0; // a fresh contact wails immediately
             if (state.hasProperty(SirenBlock.LIT)) {
                 level.setBlock(getBlockPos(), state.setValue(SirenBlock.LIT, shouldWail), 3);
             }
-        }
-        if (wailing && --wailTimer <= 0) {
-            wailTimer = ModernWarfareSounds.SIREN_PERIOD_TICKS;
-            level.playSound(null, getBlockPos(), ModernWarfareSounds.SIREN, SoundSource.BLOCKS,
-                    ModernWarfareSounds.SIREN_VOLUME, ModernWarfareSounds.SIREN_PITCH);
         }
     }
 
@@ -75,6 +71,25 @@ public class SirenBlockEntity extends WireTerminalBlockEntity {
             }
         }
         return false;
+    }
+
+    /** Sirens in the player's world, for the sound of them. */
+    public static List<SirenBlockEntity> clientSirens() {
+        return List.copyOf(CLIENT_SIRENS);
+    }
+
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        if (level != null && level.isClientSide()) {
+            CLIENT_SIRENS.add(this);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        CLIENT_SIRENS.remove(this);
     }
 
     /** Flip armed/disarmed (the operator's right-click); returns the new state. */
