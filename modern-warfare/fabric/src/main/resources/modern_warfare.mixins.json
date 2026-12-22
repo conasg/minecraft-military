@@ -6,6 +6,10 @@
     "AbstractContainerMenuInvoker",
     "InventoryMenuCommsSlotMixin",
     "PlayerCommsSlotMixin",
+    "ChunkMapMixin",
+    "ChunkMapTrackedEntityMixin",
+    "PlayerListMixin",
+    "ServerLevelMixin",
     "ServerPlayerCommsSlotMixin"
   ],
   "injectors": {

@@ -32,6 +32,7 @@ public final class ModernWarfare implements ModInitializer {
         IndustrialMaterials.register();
         IndustrialMachines.register();
         FlightChunkTickets.register();
+        com.conasg.modernwarfare.mc.cctv.FeedSessions.register();
         ModernWarfareStorage.register();
         ModernWarfareNetwork.register();
         ModernWarfareCommand.register();

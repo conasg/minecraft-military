@@ -32,6 +32,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare inspect <owa|cruise|ballistic> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
+  - `/modern_warfare cctv <x y z> <yaw> <pitch>` / `/modern_warfare cctv off` — prototype live camera feed on the wall monitor you are looking at (any distance; loads only the land in view, only while watched).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
@@ -72,6 +73,11 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - A device is a `VisionProfile` (`:modern-warfare:core`): one `Sensor` (intensifier, fused, fused + outline, white-hot, black-hot) viewed on one `Display` (eyepiece, screen, analogue radio link). Any pairing works.
 - To add a device (scope, camera), register a `ClientVision.Source` in `ModernWarfareClient` that returns its profile while the player looks through it, or null. The first registered source that answers wins. The helmet goggles (`EnvgState.vision`) and FPV drone (`FpvController.vision`) are the examples.
 - `ThermalPostEffect`, the lightmap boost, and the shaders read only the active profile. Keep checks for particular devices out of them.
+
+## Camera Feeds
+- `FeedSessions` makes the server treat the land in a watched camera's view as if the viewer stood there, so blocks, creatures, particles and explosions arrive through the game's normal packets. `RemoteViews` (Overpressure) does the same for blast packets sent by distance.
+- `CameraFeedRenderer` draws our own land meshes, then hands the game's and every mod's renderers a stand-in camera. A new world effect shows up on feeds by itself if it draws in `LevelRenderEvents.COLLECT_SUBMITS` and takes its viewpoint from `gameRenderer.mainCamera()`.
+- Anything new that is sent to players by distance needs the same treatment as `PlayerListMixin` or `RemoteViews`.
 
 ## Repository Hygiene
 - Commit author identity is `Conasg <hello@conasg.com>` with SSH signing enabled.

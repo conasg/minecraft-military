@@ -29,10 +29,7 @@ public final class OverpressureNetwork {
         BlastDetonatePayload payload = BlastDetonatePayload.fromSpec(blastId, spec, dustColorRgb, visualFlags);
 
         for (ServerPlayer player : level.players()) {
-            double dx = player.getX() - spec.origin().x();
-            double dy = player.getY() - spec.origin().y();
-            double dz = player.getZ() - spec.origin().z();
-            if (dx * dx + dy * dy + dz * dz <= maxDistSq
+            if (RemoteViews.distanceSq(player, spec.origin().x(), spec.origin().y(), spec.origin().z()) <= maxDistSq
                     && player.connection != null
                     && ServerPlayNetworking.canSend(player, BlastDetonatePayload.TYPE)) {
                 ServerPlayNetworking.send(player, payload);
@@ -46,7 +43,7 @@ public final class OverpressureNetwork {
         FuelMistPayload payload = new FuelMistPayload(
                 spec.origin().x(), spec.origin().y(), spec.origin().z(), spec.energyMJ(), spec.seed());
         for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(payload.x(), payload.y(), payload.z()) <= range * range
+            if (RemoteViews.distanceSq(player, payload.x(), payload.y(), payload.z()) <= range * range
                     && player.connection != null
                     && ServerPlayNetworking.canSend(player, FuelMistPayload.TYPE)) {
                 ServerPlayNetworking.send(player, payload);
@@ -57,10 +54,7 @@ public final class OverpressureNetwork {
     public static void broadcastGasVolume(ServerLevel level, Vec3 origin, GasVolumePayload payload) {
         double maxDistSq = 180.0 * 180.0;
         for (ServerPlayer player : level.players()) {
-            double dx = player.getX() - origin.x();
-            double dy = player.getY() - origin.y();
-            double dz = player.getZ() - origin.z();
-            if ((payload.remove() || dx * dx + dy * dy + dz * dz <= maxDistSq)
+            if ((payload.remove() || RemoteViews.distanceSq(player, origin.x(), origin.y(), origin.z()) <= maxDistSq)
                     && player.connection != null
                     && ServerPlayNetworking.canSend(player, GasVolumePayload.TYPE)) {
                 ServerPlayNetworking.send(player, payload);

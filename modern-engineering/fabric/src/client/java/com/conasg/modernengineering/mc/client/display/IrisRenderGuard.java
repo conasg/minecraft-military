@@ -15,23 +15,29 @@ public final class IrisRenderGuard {
 
     private static final Object IRIS_API;
     private static final MethodHandle IS_SHADOW_PASS;
+    private static final MethodHandle IS_SHADER_PACK_IN_USE;
 
     static {
         Object api = null;
         MethodHandle handle = null;
+        MethodHandle packHandle = null;
         if (FabricLoader.getInstance().isModLoaded("iris")) {
             try {
                 Class<?> apiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
                 api = apiClass.getMethod("getInstance").invoke(null);
                 handle = MethodHandles.publicLookup().findVirtual(
                         apiClass, "isRenderingShadowPass", MethodType.methodType(boolean.class));
+                packHandle = MethodHandles.publicLookup().findVirtual(
+                        apiClass, "isShaderPackInUse", MethodType.methodType(boolean.class));
             } catch (Throwable ignored) {
                 api = null;
                 handle = null;
+                packHandle = null;
             }
         }
         IRIS_API = api;
         IS_SHADOW_PASS = handle;
+        IS_SHADER_PACK_IN_USE = packHandle;
     }
 
     private IrisRenderGuard() {}
@@ -43,6 +49,18 @@ public final class IrisRenderGuard {
         }
         try {
             return (boolean) IS_SHADOW_PASS.invoke(IRIS_API);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Returns {@code true} when Iris is loaded and a shader pack is switched on. */
+    public static boolean isShaderPackInUse() {
+        if (IS_SHADER_PACK_IN_USE == null) {
+            return false;
+        }
+        try {
+            return (boolean) IS_SHADER_PACK_IN_USE.invoke(IRIS_API);
         } catch (Throwable ignored) {
             return false;
         }

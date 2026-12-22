@@ -64,7 +64,14 @@ final class BlastExposureGrid {
     /** Next Z row to scan, or -1 when no refresh is in progress. */
     private static int scanRow = -1;
 
+    /** True while drawing for a security camera: the box stays with the player, and everything counts as outdoors. */
+    private static boolean remote;
+
     private BlastExposureGrid() {}
+
+    static void setRemote(boolean drawingRemoteCamera) {
+        remote = drawingRemoteCamera;
+    }
 
     static void clear() {
         builtLevel = null;
@@ -73,6 +80,9 @@ final class BlastExposureGrid {
 
     /** Brings the box up to date around the camera. Cheap enough to call every frame. */
     static void update(ClientLevel level, Vec3 cam) {
+        if (remote) {
+            return;
+        }
         int wantX = snap(cam.x) - SIZE_X / 2;
         int wantY = snap(cam.y) - SIZE_Y / 2;
         int wantZ = snap(cam.z) - SIZE_Z / 2;
@@ -106,7 +116,7 @@ final class BlastExposureGrid {
         int lx = (int) Math.floor(x) - minX;
         int ly = (int) Math.floor(y) - minY;
         int lz = (int) Math.floor(z) - minZ;
-        if (builtLevel == null || lx < 0 || ly < 0 || lz < 0 || lx >= SIZE_X || ly >= SIZE_Y || lz >= SIZE_Z) {
+        if (remote || builtLevel == null || lx < 0 || ly < 0 || lz < 0 || lx >= SIZE_X || ly >= SIZE_Y || lz >= SIZE_Z) {
             return 1.0f;
         }
         return ExposureField.lightFraction((LIGHT[FIELD.index(lx, ly, lz)] & 0xFF) / 255.0f);

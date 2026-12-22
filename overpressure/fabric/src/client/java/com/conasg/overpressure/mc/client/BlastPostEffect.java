@@ -90,6 +90,8 @@ public final class BlastPostEffect {
     @Nullable
     private static TextureTarget scratch;
     @Nullable
+    private static TextureTarget remoteScratch;
+    @Nullable
     private static GpuBuffer uniformBuffer;
     @Nullable
     private static DynamicTexture terrainHeightTex;
@@ -130,11 +132,39 @@ public final class BlastPostEffect {
             Matrix4f viewRot,
             Vec3 camPos,
             float partialTick) {
-
         wroteThermalAlphaThisFrame = false;
+        draw(mainTarget, levelProj, viewRot, camPos, partialTick, false);
+    }
+
+    /**
+     * Runs {@code drawing} for a security camera or other view that is not the player's own. Explosions are
+     * drawn from there, but without what the player's body feels and without the shelter around the player.
+     */
+    public static void forRemoteCamera(Runnable drawing) {
+        BlastExposureGrid.setRemote(true);
+        try {
+            drawing.run();
+        } finally {
+            BlastExposureGrid.setRemote(false);
+        }
+    }
+
+    /** Draws explosions onto a remote camera's picture. Call inside {@link #forRemoteCamera}. */
+    public static void applyRemote(
+            RenderTarget target, Matrix4f projection, Matrix4f viewRot, Vec3 camPos, float partialTick) {
+        draw(target, projection, viewRot, camPos, partialTick, true);
+    }
+
+    private static void draw(
+            RenderTarget mainTarget,
+            Matrix4f levelProj,
+            Matrix4f viewRot,
+            Vec3 camPos,
+            float partialTick,
+            boolean remote) {
         List<ClientBlastInstance> activeBlasts = ClientBlastManager.active();
-        boolean hasTrauma = ClientTraumaState.hasActivePostEffect();
-        boolean hasRad = ClientRadiationState.hasActiveEffect();
+        boolean hasTrauma = !remote && ClientTraumaState.hasActivePostEffect();
+        boolean hasRad = !remote && ClientRadiationState.hasActiveEffect();
         boolean hasGas = !ClientGasVolumeManager.isEmpty();
         List<HeatHaze.Jet> jets = HeatHaze.drain(camPos);
         if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty() && jets.isEmpty()) {
@@ -154,13 +184,17 @@ public final class BlastPostEffect {
             return;
         }
 
-        TextureTarget localScratch = scratch;
+        TextureTarget localScratch = remote ? remoteScratch : scratch;
         if (localScratch == null || localScratch.width != width || localScratch.height != height) {
             if (localScratch != null) {
                 localScratch.destroyBuffers();
             }
             localScratch = new TextureTarget("Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
-            scratch = localScratch;
+            if (remote) {
+                remoteScratch = localScratch;
+            } else {
+                scratch = localScratch;
+            }
         }
         GpuTexture scratchTex = localScratch.getColorTexture();
         GpuTextureView scratchView = localScratch.getColorTextureView();
@@ -213,7 +247,7 @@ public final class BlastPostEffect {
         }
         syncTerrainHeightTexture(localTerrainTex, visible);
         syncGasVolumeTexture(localGasTex, gasVolumes);
-        boolean hasVoxelGrid = mc.level != null && (hasTrauma || !visible.isEmpty());
+        boolean hasVoxelGrid = !remote && mc.level != null && (hasTrauma || !visible.isEmpty());
         if (hasVoxelGrid) {
             BlastExposureGrid.update(mc.level, camPos);
         }
@@ -270,22 +304,22 @@ public final class BlastPostEffect {
         STAGING.putFloat(timeSec);
         STAGING.putFloat(zZeroToOne ? 1.0f : 0.0f);
         // 3. FlashAndBlur
-        STAGING.putFloat(ClientTraumaState.skyFlash());
-        STAGING.putFloat(ClientTraumaState.retinalWhiteout());
-        STAGING.putFloat(ClientTraumaState.concussionBlur());
-        STAGING.putFloat(ClientTraumaState.empFlashTint());
-        boolean thermalMode = thermalActiveSupplier.getAsBoolean();
+        STAGING.putFloat(remote ? 0.0f : ClientTraumaState.skyFlash());
+        STAGING.putFloat(remote ? 0.0f : ClientTraumaState.retinalWhiteout());
+        STAGING.putFloat(remote ? 0.0f : ClientTraumaState.concussionBlur());
+        STAGING.putFloat(remote ? 0.0f : ClientTraumaState.empFlashTint());
+        boolean thermalMode = !remote && thermalActiveSupplier.getAsBoolean();
         // 4. ShockwaveAndCounts (w packs +2.0 flag when downstream thermal pass wants exact cloud heat in alpha)
-        STAGING.putFloat(ClientTraumaState.shockwaveRippleStrength());
-        STAGING.putFloat(ClientTraumaState.shockwaveRippleProgress());
+        STAGING.putFloat(remote ? 0.0f : ClientTraumaState.shockwaveRippleStrength());
+        STAGING.putFloat(remote ? 0.0f : ClientTraumaState.shockwaveRippleProgress());
         STAGING.putFloat((float) visible.size());
         STAGING.putFloat(thermalMode ? (dayLight + 2.0f) : dayLight);
-        wroteThermalAlphaThisFrame = thermalMode;
+        wroteThermalAlphaThisFrame |= thermalMode;
         // 5. SunAndRad (xyz = sunDir, w = ionizing radiation speckle intensity [0..1])
         STAGING.putFloat(sunX);
         STAGING.putFloat(sunY);
         STAGING.putFloat(sunZ);
-        STAGING.putFloat(ClientRadiationState.speckleIntensity());
+        STAGING.putFloat(remote ? 0.0f : ClientRadiationState.speckleIntensity());
         // 6. TerrainSpans
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             STAGING.putFloat(i < visible.size() ? visible.get(i).terrainHalfSpan : 32.0f);

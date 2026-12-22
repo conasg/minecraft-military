@@ -3,10 +3,12 @@ package com.conasg.modernwarfare.mc.client.mixin;
 import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.UavPostEffect;
+import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -39,6 +41,21 @@ public abstract class GameRendererMixin {
 
     @Unique
     private final Matrix4f modernWarfare$capturedLevelProj = new Matrix4f();
+
+    /** Drawn once the main view is finished, so the two never share state. */
+    @Inject(method = "renderLevel", at = @At("TAIL"))
+    private void modernWarfare$drawCameraFeeds(CallbackInfo ci) {
+        CameraFeeds.drawDue();
+    }
+
+    /** While a feed is drawn, everything that asks where the viewer is gets the security camera. */
+    @Inject(method = "mainCamera", at = @At("HEAD"), cancellable = true)
+    private void modernWarfare$standInCamera(CallbackInfoReturnable<Camera> cir) {
+        Camera camera = CameraFeeds.standInCamera();
+        if (camera != null) {
+            cir.setReturnValue(camera);
+        }
+    }
 
     @ModifyArg(
             method = "renderLevel",

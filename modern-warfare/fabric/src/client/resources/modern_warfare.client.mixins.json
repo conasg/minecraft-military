@@ -4,7 +4,10 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AbstractContainerScreenAccessor",
+    "CameraAccessor",
     "CameraMixin",
+    "ClientChunkCacheMixin",
+    "ClientLevelMixin",
     "GameRendererMixin",
     "HudMixin",
     "InventoryScreenCommsSlotMixin",
