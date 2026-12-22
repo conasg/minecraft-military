@@ -42,7 +42,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
 - **Default Keybinds (`modern_warfare`):**
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
   - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
-  - `X` / `C` — FPV Drone: Release Control / Toggle Belly Camera
+  - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
 Client-only mods live in `modern-warfare/fabric/run/mods/` and shaderpacks in `modern-warfare/fabric/run/shaderpacks/` (both are gitignored via `run/`).
@@ -75,6 +75,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 
 ## Drone Pilots
 - While flying, a player carries the `piloting` attachment set by `FpvSessions`. Everyone nearby sees them in goggles with a controller (`FpvPilotLayer`), and `LevelExtractorMixin` lets the pilot see their own body from the drone.
+
+## Drone Flight Rules
+- `ImpactFuze` and `LandingAssist` (`:core`) decide when a strike drone explodes and when it is landing. The charge is safe within 10 blocks of its pilot; beyond that any hard hit, touching someone, or the trigger sets it off. Straight-down descents are slowed near the ground; any forward or sideways stick turns that off.
+- A drone nobody controls (pilot left, signal lost or jammed) lands itself and switches off: `loseLink`. Only `cutPower` (dead battery, EMP, shot down, kill switch) makes it fall.
+- `isResting` means on something solid and nearly still. `onGround` alone is false for a drone hovering at ground level.
+- Sound stays with the player's body while flying (`PilotEars`). Sound code should take the listener from `getSoundManager().getListenerTransform()`, not the camera.
 
 ## Camera Feeds
 - `CameraRegistry` remembers every placed camera, so a `CctvMonitorBlockEntity` can list and aim them without loading their land. The screen decides which cells are live (camera exists, has power, reachable by cable or radio link) and calls `FeedSessions.watch` for players who can see it. A feed lapses a few seconds after the last call.

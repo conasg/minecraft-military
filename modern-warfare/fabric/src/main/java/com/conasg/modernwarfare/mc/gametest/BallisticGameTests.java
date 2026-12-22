@@ -13,6 +13,7 @@ import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.MlrsBlockEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.radar.ActiveRadars;
 import com.conasg.modernwarfare.mc.flight.BallisticFlightSnapshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -31,14 +32,9 @@ public class BallisticGameTests {
 
     /** The full solve→boost→arc→impact profile on a live server (small enough to stay an entity). */
     public void ballisticArcStrikesItsMark(GameTestHelper helper) {
-        // Again during the flight: old test sites can load as the missile nears them, still armed.
-        helper.onEachTick(() -> {
-            if (helper.getTick() % 10 == 0) {
-                silenceForeignRadars(helper);
-            }
-        });
-        silenceForeignRadars(helper);
         ServerLevel level = helper.getLevel();
+        // The arc climbs into view of air defences left behind hundreds of blocks away by earlier tests.
+        helper.onEachTick(() -> ActiveRadars.allIn(level).forEach(radar -> radar.applyConfig(false, 0)));
         double footY = helper.absolutePos(new BlockPos(0, 2, 0)).getY();
         Vec3 spawn = Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 5, 6)));
         Vec3 target = Vec3.atCenterOf(helper.absolutePos(new BlockPos(41, 2, 6)));

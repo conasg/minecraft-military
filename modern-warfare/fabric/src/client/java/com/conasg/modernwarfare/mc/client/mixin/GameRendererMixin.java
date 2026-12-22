@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.PilotEars;
 import com.conasg.modernwarfare.mc.client.UavPostEffect;
 import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
@@ -48,10 +49,14 @@ public abstract class GameRendererMixin {
         CameraFeeds.drawDue();
     }
 
-    /** While a feed is drawn, everything that asks where the viewer is gets the security camera. */
+    /**
+     * While a feed is drawn, everything that asks where the viewer is gets the security camera. Sound code
+     * asking on behalf of a drone pilot gets the pilot's own head.
+     */
     @Inject(method = "mainCamera", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$standInCamera(CallbackInfoReturnable<Camera> cir) {
-        Camera camera = CameraFeeds.standInCamera();
+        Camera ears = PilotEars.forCaller();
+        Camera camera = ears != null ? ears : CameraFeeds.standInCamera();
         if (camera != null) {
             cir.setReturnValue(camera);
         }

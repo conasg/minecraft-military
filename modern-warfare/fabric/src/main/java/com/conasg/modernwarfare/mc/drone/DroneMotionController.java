@@ -12,6 +12,7 @@ import net.minecraft.world.entity.MoverType;
 public final class DroneMotionController {
 
     private static final double TICK_SECONDS = 1.0 / 20;
+    private static final double BLOCKED = 1.0e-5;
 
     private final DroneEntity drone;
     private final DroneFlightControls flight;
@@ -46,27 +47,27 @@ public final class DroneMotionController {
         setPerTickVelocity(net.minecraft.world.phys.Vec3.ZERO);
     }
 
-    /** Move with engine collision; shedding more speed than the airframe tolerates breaks it. */
+    /** Move with engine collision. A hard hit sets off a live strike charge, and breaks any other drone. */
     public void apply(DroneState wanted) {
-        drone.move(MoverType.SELF, Conv.mc(wanted.velocity()).scale(TICK_SECONDS));
+        net.minecraft.world.phys.Vec3 step = Conv.mc(wanted.velocity()).scale(TICK_SECONDS);
+        net.minecraft.world.phys.Vec3 before = drone.position();
+        drone.move(MoverType.SELF, step);
+        net.minecraft.world.phys.Vec3 missed = step.subtract(drone.position().subtract(before));
 
-        Vec3 velocity = wanted.velocity();
-        // The strike fuze is in the nose: a fast, front-on block impact detonates. Side scrapes
-        // and vertical impacts remain ordinary mechanical crashes.
-        if (combat.detonatesOnBlockImpact(
-                velocity, flight.yawRad(), drone.horizontalCollision)) {
+        DroneCollision.Result collision = DroneCollision.resolve(wanted.velocity(),
+                drone.horizontalCollision && Math.abs(missed.x) > BLOCKED,
+                drone.verticalCollision && Math.abs(missed.y) > BLOCKED,
+                drone.horizontalCollision && Math.abs(missed.z) > BLOCKED);
+        if (combat.detonatesOnHit(collision.shedSpeed())) {
             combat.detonate();
             return;
         }
-
-        DroneCollision.Result collision = DroneCollision.resolve(
-                velocity, drone.horizontalCollision, drone.verticalCollision);
         if (collision.shedSpeed() > flight.config().crashSpeed()) {
             combat.breakUp();
             return;
         }
 
-        velocity = collision.velocity();
+        Vec3 velocity = collision.velocity();
         flight.setVelocity(velocity);
         setPerTickVelocity(Conv.mc(velocity).scale(TICK_SECONDS));
 

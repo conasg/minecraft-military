@@ -4,6 +4,7 @@ import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.drone.DroneConfig;
 import com.conasg.modernwarfare.core.drone.DroneInputs;
 import com.conasg.modernwarfare.core.drone.DroneState;
+import com.conasg.modernwarfare.core.drone.ImpactFuze;
 import com.conasg.modernwarfare.core.drone.Quadcopter;
 import com.conasg.modernwarfare.mc.drone.DroneCombatController;
 import com.conasg.modernwarfare.mc.drone.DroneFlightControls;
@@ -36,6 +37,11 @@ import java.util.UUID;
 public class DroneEntity extends Entity {
 
     private static final double DT = 1.0 / 20;
+    private static final double RESTING_GAP = 0.06;
+    /** Slower than this on the ground (blocks/s) counts as landed. */
+    private static final double SETTLED_SPEED = 2.0;
+    /** How far down the landing help looks for the ground. */
+    private static final double LOOK_DOWN = 16.0;
     /** Rotors-on flag for the client (motors commanded on; also = "is this a live air target"). */
     private static final EntityDataAccessor<Boolean> DATA_FLYING =
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
@@ -64,6 +70,11 @@ public class DroneEntity extends Entity {
     private static final EntityDataAccessor<Float> DATA_VEL_Z =
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> DATA_BURNING =
+            SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Strike drone: the charge is live. */
+    private static final EntityDataAccessor<Boolean> DATA_ARMED =
+            SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_LANDING =
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Byte> DATA_COMMS =
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BYTE);
@@ -199,7 +210,7 @@ public class DroneEntity extends Entity {
     }
 
     public void setOperator(@Nullable UUID operator) {
-        flight.setOperator(operator, !onGround());
+        flight.setOperator(operator, !isResting());
     }
 
     @Nullable
@@ -207,27 +218,67 @@ public class DroneEntity extends Entity {
         return flight.operator();
     }
 
-    /** Cut the power: the drone is falling and will break on impact. */
+    /** The signal is gone: the drone brakes, lands itself where it is and switches off. */
     public void loseLink() {
-        flight.loseLink();
+        flight.loseLink(!isResting());
+    }
+
+    /** Everything on board is dead: the drone falls. */
+    public void cutPower() {
+        flight.cutPower();
     }
 
     /**
-     * The operator's off switch (kill switch): cut the motors. On the ground it just powers down
-     * where it sits — rotors stop, no buzz, and it stays recoverable / re-flyable. Airborne, it
-     * drops like a stone and breaks on impact; a live explosive load (a strike drone, or an armed
-     * bomber) cooks off rather than dudding — a deliberate scuttle, unlike an accidental crash.
+     * The operator's kill switch. On the ground it just powers down where it sits. In the air it drops
+     * like a stone, and a live explosive load goes off when it lands: a deliberate scuttle.
      */
     public void powerOff() {
-        if (!flight.powerOff(onGround())) {
+        if (isResting()) {
+            setOperator(null);
             power.stopMotors();
         } else {
+            flight.cutPower();
             combat.armScuttle();
         }
     }
 
+    /** The land and motor button. */
+    public void landOrToggleMotors() {
+        flight.landOrToggleMotors(!isResting());
+    }
+
+    /** Fire the strike charge on the operator's command. False while it is safe. */
+    public boolean detonateOnCommand() {
+        if (!isArmed()) {
+            return false;
+        }
+        detonate();
+        return true;
+    }
+
+    /** Whether the strike charge would go off on a hard hit or on command. */
+    public boolean isArmed() {
+        return entityData.get(DATA_ARMED);
+    }
+
+    /** Coming down by itself, with or without a pilot connected. */
+    public boolean isLanding() {
+        return entityData.get(DATA_LANDING);
+    }
+
+    /**
+     * Sitting on something solid, nearly still. {@link #onGround} only says so while the drone is pressing
+     * down, and a drone about to hit the ground at speed can be this close to it without having landed.
+     */
+    public boolean isResting() {
+        if (velocityPerTick().length() * 20 >= SETTLED_SPEED) {
+            return false;
+        }
+        return onGround() || !level().noCollision(this, getBoundingBox().move(0, -RESTING_GAP, 0));
+    }
+
     public boolean hasLostLink() {
-        return flight.lostLink();
+        return flight.outOfControl();
     }
 
     public void setSignal(double quality) {
@@ -263,49 +314,88 @@ public class DroneEntity extends Entity {
 
         if (DimensionInterference.isScrambled(level())) {
             setSignal(0.0);
-            if (flight.powered() && !flight.lostLink()) {
+            if (flight.operator() != null) {
                 loseLink();
             }
         }
 
-        boolean powered = flight.powered();
-        boolean airborne = !onGround();
-        // Motor spin-up. An airborne drone with the motors commanded on is already at speed (it
-        // wouldn't be up there otherwise) — only a standing start spools up from zero, and a ground
-        // power-off spools back down. Server-authoritative + synced: the client renders it as the
-        // rotor-buzz spin-up, and we gate takeoff on it just below.
-        boolean motorsReady = power.updateMotors(powered, airborne);
-
-        if (powered && motorsReady) {
+        boolean resting = isResting();
+        updateArming();
+        entityData.set(DATA_LANDING, flight.landing());
+        if (flight.operator() != null || flight.powered()) {
             FlightChunkTickets.keepDroneLoaded(this, 3);
-            DroneInputs in = flight.effectiveInputs(tickCount);
+        }
+
+        boolean powered = flight.powered();
+        // An airborne drone with the motors on is already at speed; only a standing start spools up.
+        // The client plays this as the rotor buzz, and takeoff waits for it.
+        boolean motorsReady = power.updateMotors(powered, !resting);
+
+        if (powered && resting && flight.landing()) {
+            flight.shutDown();
+            motion.stop();
+        } else if (powered && (!motorsReady || (resting && flight.idlesOnGround(tickCount)))) {
+            drainWaiting();
+            motion.stop();
+        } else if (powered) {
+            double height = flight.velocity().y() < 0.5 ? heightAboveGround() : LOOK_DOWN;
+            DroneInputs in = flight.effectiveInputs(tickCount, state(), height);
             if (!power.drainBattery(in, config())) {
-                loseLink();
+                cutPower();
                 return; // battery just died: power cut mid-step
             }
             DroneState next = Quadcopter.step(state(), in, config(), DT);
             flight.setYawRad(next.yawRad());
-            motion.apply(next);
-            if (!isRemoved()) {
-                combat.checkEntityContact(flight.velocity(), flight.yawRad());
-            }
-        } else if (powered) {
-            // Motors still winding up from a standing start: sit on the pad, rotors spooling — don't
-            // take off until the buzz is steady (the operator's throttle does nothing until then).
-            FlightChunkTickets.keepDroneLoaded(this, 3);
-            motion.stop();
-        } else if (airborne || flight.lostLink()) {
-            // Unpowered: fall (a parked drone also settles here after deployment).
+            fly(next);
+        } else if (!resting) {
             if (entityData.get(DATA_BURNING) && level() instanceof ServerLevel server) {
                 server.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
                         getX(), getY(), getZ(), 2, 0.14, 0.12, 0.14, 0.01);
                 server.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
                         getX(), getY(), getZ(), 1, 0.10, 0.10, 0.10, 0.015);
             }
-            motion.apply(Quadcopter.fall(state(), config(), DT));
+            fly(Quadcopter.fall(state(), config(), DT));
         } else {
+            if (flight.outOfControl() && !crippled) {
+                flight.shutDown(); // it survived a short drop, and can be picked up or flown again
+            }
+            if (flight.operator() != null) {
+                drainWaiting();
+            }
             motion.stop();
         }
+    }
+
+    private void drainWaiting() {
+        if (!power.drainWaiting(config())) {
+            cutPower();
+        }
+    }
+
+    private void fly(DroneState next) {
+        combat.checkContact(next.velocity());
+        if (!isRemoved()) {
+            motion.apply(next);
+        }
+    }
+
+    /** The charge follows the pilot's distance, and stays as it was once nobody is connected. */
+    private void updateArming() {
+        UUID pilotId = flight.operator();
+        Player pilot = pilotId != null ? level().getPlayerByUUID(pilotId) : null;
+        if (droneType() != DroneType.STRIKE) {
+            entityData.set(DATA_ARMED, false);
+        } else if (pilot != null) {
+            entityData.set(DATA_ARMED, ImpactFuze.armsAt(pilot.distanceTo(this)));
+        }
+    }
+
+    private double heightAboveGround() {
+        net.minecraft.world.phys.Vec3 from = position();
+        var hit = level().clip(new net.minecraft.world.level.ClipContext(from, from.subtract(0, LOOK_DOWN, 0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.ANY, this));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? LOOK_DOWN : from.y - hit.getLocation().y;
     }
 
     private DroneState state() {
@@ -396,11 +486,7 @@ public class DroneEntity extends Entity {
         combat.detonate();
     }
 
-    /**
-     * The airframe is destroyed mechanically (crash, lost-link fall): end any session, a puff of
-     * smoke, gone — a DUD, even with explosives aboard (the strike fuze is nose-only; remark 2).
-     * Being SHOT goes through {@link #hurt}, which cooks a live load off instead.
-     */
+    /** The airframe breaks without its charge going off, unless it was scuttled. Being shot is {@link #hurt}. */
     public void breakUp() {
         combat.breakUp();
     }
@@ -455,7 +541,7 @@ public class DroneEntity extends Entity {
         if (isExplosive()) {
             combat.armScuttle();
         }
-        loseLink();
+        cutPower();
         server.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
                 getX(), getY(), getZ(), 8, 0.2, 0.2, 0.2, 0.04);
         server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.ITEM_BREAK.value(),
@@ -493,6 +579,8 @@ public class DroneEntity extends Entity {
         builder.define(DATA_VEL_Y, 0f);
         builder.define(DATA_VEL_Z, 0f);
         builder.define(DATA_BURNING, false);
+        builder.define(DATA_ARMED, false);
+        builder.define(DATA_LANDING, false);
         builder.define(DATA_COMMS, (byte) 0);
         builder.define(DATA_ACTIVE_LINK, "RF-S");
         builder.define(DATA_HAS_THERMAL, false);
@@ -503,7 +591,8 @@ public class DroneEntity extends Entity {
     protected void readAdditionalSaveData(ValueInput in) {
         entityData.set(DATA_TYPE, in.getByteOr("DroneType", (byte) 0));
         payload.load(in);
-        flight.restore(in.getDoubleOr("DroneYaw", 0.0), in.getBooleanOr("HoverHold", false));
+        flight.restore(in.getDoubleOr("DroneYaw", 0.0), in.getBooleanOr("Landing", in.getBooleanOr("HoverHold", false)));
+        entityData.set(DATA_ARMED, in.getBooleanOr("Armed", false));
         this.iffCode = in.getStringOr("IffCode", "");
         this.ownerTeamId = in.getStringOr("OwnerTeamId", "");
         this.eccmHardened = in.getBooleanOr("EccmHardened", false);
@@ -519,7 +608,9 @@ public class DroneEntity extends Entity {
         out.putDouble("DroneYaw", flight.yawRad());
         out.putByte("DroneType", (byte) droneType().ordinal());
         payload.save(out);
-        out.putBoolean("HoverHold", flight.hoverHold());
+        // Nobody is flying it once the world reloads, so anything in the air comes down by itself.
+        out.putBoolean("Landing", flight.powered() && !isResting());
+        out.putBoolean("Armed", isArmed());
         if (!iffCode.isEmpty()) {
             out.putString("IffCode", iffCode);
         }

@@ -19,7 +19,8 @@ final class FpvClientSession {
     private float fpvPitch;
     private boolean viewInitialized;
     private boolean bellyCam;
-    private boolean dropQueued;
+    private boolean triggerQueued;
+    private boolean landQueued;
 
     FpvClientSession(int droneId, @Nullable LocalPlayer player) {
         this.droneId = droneId;
@@ -48,8 +49,12 @@ final class FpvClientSession {
         bellyCam = !bellyCam;
     }
 
-    void queueDrop() {
-        dropQueued = true;
+    void queueLand() {
+        landQueued = true;
+    }
+
+    void queueTrigger() {
+        triggerQueued = true;
     }
 
     void captureMovement(ClientInput input) {
@@ -77,8 +82,9 @@ final class FpvClientSession {
 
     DroneInputPayload nextInput(boolean exit) {
         DroneInputPayload payload = new DroneInputPayload(
-                droneId, stickPitch, stickRoll, stickClimb, fpvYaw, exit, dropQueued);
-        dropQueued = false;
+                droneId, stickPitch, stickRoll, stickClimb, fpvYaw, exit, triggerQueued, landQueued);
+        triggerQueued = false;
+        landQueued = false;
         return payload;
     }
 

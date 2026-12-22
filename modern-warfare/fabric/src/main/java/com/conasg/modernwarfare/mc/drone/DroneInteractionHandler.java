@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.TransponderItem;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -105,8 +106,8 @@ public final class DroneInteractionHandler {
             }
             return InteractionResult.SUCCESS;
         }
-        if (held.isEmpty() && player.isShiftKeyDown() && drone.operator() == null) {
-            if (drone.level() instanceof net.minecraft.server.level.ServerLevel server) {
+        if (held.isEmpty() && drone.operator() == null && (drone.isResting() || player.isShiftKeyDown())) {
+            if (!drone.level().isClientSide()) {
                 ItemStack repacked = new ItemStack(repackItem(drone));
                 if (drone.isEccmHardened()
                         || drone.hasThermalOptics()
@@ -117,9 +118,9 @@ public final class DroneInteractionHandler {
                                     java.util.List.of(), drone.isEccmHardened(), false, false, false,
                                     drone.commsLink(), drone.iffCode(), drone.hasThermalOptics()));
                 }
-                drone.spawnAtLocation(server, repacked);
+                player.getInventory().placeItemBackInInventory(repacked, Prediction.SERVER_ONLY);
                 if (drone.hasPayload()) {
-                    drone.spawnAtLocation(server, new ItemStack(ModernWarfareRegistries.BOMBLET_ITEM));
+                    player.getInventory().placeItemBackInInventory(new ItemStack(ModernWarfareRegistries.BOMBLET_ITEM), Prediction.SERVER_ONLY);
                 }
                 drone.discard();
             }

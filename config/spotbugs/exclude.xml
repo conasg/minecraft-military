@@ -50,7 +50,10 @@
 
     <!-- Mixin adds the accessor interface to the game's Camera class at load time, which SpotBugs cannot see -->
     <Match>
-        <Class name="com.conasg.modernwarfare.mc.client.cctv.CameraFeedRenderer"/>
+        <Or>
+            <Class name="com.conasg.modernwarfare.mc.client.cctv.CameraFeedRenderer"/>
+            <Class name="com.conasg.modernwarfare.mc.client.PilotEars"/>
+        </Or>
         <Bug pattern="BC_IMPOSSIBLE_CAST"/>
     </Match>
 </FindBugsFilter>

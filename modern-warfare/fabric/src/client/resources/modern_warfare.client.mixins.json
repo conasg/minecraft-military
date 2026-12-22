@@ -16,7 +16,8 @@
     "LevelExtractorMixin",
     "LightmapRenderStateExtractorMixin",
     "MinecraftMixin",
-    "PlayerModelMixin"
+    "PlayerModelMixin",
+    "SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 1

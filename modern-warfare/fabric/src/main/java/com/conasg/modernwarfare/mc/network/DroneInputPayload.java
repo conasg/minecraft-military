@@ -11,10 +11,10 @@ import net.minecraft.resources.Identifier;
 /**
  * Client → server, every tick while flying FPV: the operator's stick state, the view yaw
  * (absolute, degrees — the mouse drives it client-side for latency-free view), the exit flag,
- * and the bomber's payload-release trigger.
+ * the trigger (drops a bomber's payload, fires a strike drone's charge), and the land and motor button.
  */
 public record DroneInputPayload(int droneId, float pitch, float roll, float climb, float yawDeg,
-                                boolean exit, boolean drop) implements CustomPacketPayload {
+                                boolean exit, boolean trigger, boolean land) implements CustomPacketPayload {
 
     public static final Type<DroneInputPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(ModernWarfare.MOD_ID, "drone_input"));
@@ -28,10 +28,11 @@ public record DroneInputPayload(int droneId, float pitch, float roll, float clim
                 buf.writeFloat(p.climb);
                 buf.writeFloat(p.yawDeg);
                 buf.writeBoolean(p.exit);
-                buf.writeBoolean(p.drop);
+                buf.writeBoolean(p.trigger);
+                buf.writeBoolean(p.land);
             },
             buf -> new DroneInputPayload(buf.readVarInt(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readBoolean()));
+                    buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
 
     public DroneInputs sticks() {
         return new DroneInputs(pitch, roll, climb, 0);

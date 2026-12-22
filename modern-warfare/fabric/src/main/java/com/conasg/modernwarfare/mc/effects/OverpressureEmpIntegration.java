@@ -147,7 +147,7 @@ public final class OverpressureEmpIntegration {
             }
             drone.applyJamInterference((float) Math.min(1.0, intensity));
             if (!drone.isEccmHardened() || intensity >= 0.75) {
-                drone.loseLink();
+                drone.cutPower();
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                         drone.getX(), drone.getY() + 0.2, drone.getZ(), 12, 0.35, 0.3, 0.35, 0.12);
             }

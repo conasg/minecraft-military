@@ -49,6 +49,12 @@ public final class DronePowerController {
         return charge > 0;
     }
 
+    /** Consume one tick on the ground, with only the camera and radio running; false once it is empty. */
+    public boolean drainWaiting(DroneConfig config) {
+        setBatteryCharge(DroneEndurance.remainingAfterWaiting(batteryCharge(), config.batterySeconds(), DT));
+        return batteryCharge() > 0;
+    }
+
     public void stopMotors() {
         drone.getEntityData().set(flyingData, false);
     }

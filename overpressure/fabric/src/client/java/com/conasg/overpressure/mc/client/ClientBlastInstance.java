@@ -477,8 +477,8 @@ final class ClientBlastInstance {
         if (mc.gameRenderer == null) {
             return;
         }
-        net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.mainCamera().position();
-        double dist = spec.origin().distanceTo(new Vec3(cam.x, cam.y, cam.z));
+        net.minecraft.world.phys.Vec3 ears = mc.getSoundManager().getListenerTransform().position();
+        double dist = spec.origin().distanceTo(new Vec3(ears.x, ears.y, ears.z));
         if (shockwaveRadius < dist && !(ageTicks == 0 && dist <= 2.0)) {
             return;
         }
@@ -522,7 +522,7 @@ final class ClientBlastInstance {
         float rumble = (float) Math.min(0.45, distAtten * 0.14 * Math.log1p(plumeScale * 2.0));
         if (rumble > 0.04f) {
             // Little of the air blast's jolt gets into cover; the ground rumble covers the rest
-            float open = BlastExposureGrid.lightAt(cam.x, cam.y, cam.z);
+            float open = BlastExposureGrid.lightAt(ears.x, ears.y, ears.z);
             ClientTraumaState.addDistantShockwaveHit(rumble * (0.3f + 0.7f * open));
         }
     }
@@ -532,8 +532,8 @@ final class ClientBlastInstance {
         if (checkedGroundRumble) {
             return;
         }
-        net.minecraft.world.phys.Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
-        double dist = spec.origin().distanceTo(new Vec3(cam.x, cam.y, cam.z));
+        net.minecraft.world.phys.Vec3 ears = Minecraft.getInstance().getSoundManager().getListenerTransform().position();
+        double dist = spec.origin().distanceTo(new Vec3(ears.x, ears.y, ears.z));
         if (ageSeconds < GroundRumbleModel.arrivalSeconds(dist)) {
             return;
         }
@@ -542,8 +542,8 @@ final class ClientBlastInstance {
                 || spec.profile().fieldType() == BlastProfile.FieldType.TACTICAL_SMOKE) {
             return;
         }
-        BlastExposureGrid.update(level, cam);
-        double shelter = 1.0 - BlastExposureGrid.lightAt(cam.x, cam.y, cam.z);
+        BlastExposureGrid.update(level, ears);
+        double shelter = 1.0 - BlastExposureGrid.lightAt(ears.x, ears.y, ears.z);
         double strength = GroundRumbleModel.strength(spec, dist, shelter);
         if (strength > 0.0) {
             ClientTraumaState.addGroundRumble((float) strength, (float) GroundRumbleModel.durationSeconds(spec));

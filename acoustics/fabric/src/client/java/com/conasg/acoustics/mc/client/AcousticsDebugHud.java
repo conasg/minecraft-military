@@ -49,7 +49,7 @@ public final class AcousticsDebugHud {
             return;
         }
         Font font = mc.font;
-        Vec3 listener = mc.gameRenderer.mainCamera().position();
+        Vec3 listener = mc.getSoundManager().getListenerTransform().position();
         // Convert Minecraft camera yaw (0=South/+Z, 90=West/-X, 180=North/-Z, 270=East/+X)
         // to compass bearing (0=North/-Z, 90=East/+X, 180=South/+Z, 270=West/-X)
         double lookBearingDeg = (mc.gameRenderer.mainCamera().yRot() + 180.0) % 360.0;

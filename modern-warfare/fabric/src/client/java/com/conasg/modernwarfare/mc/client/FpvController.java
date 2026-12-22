@@ -18,7 +18,8 @@ import org.jetbrains.annotations.Nullable;
  * Client lifecycle and input adapter for an active FPV drone session.
  *
  * <p>Controls: W/S pitch, A/D strafe, SPACE/SHIFT climb/descend, mouse steers, C toggles belly cam,
- * left-click releases bomber payload, and X exits FPV.
+ * left-click releases a bomber's payload or fires a strike drone's charge, R lands and then switches the
+ * motors off or on, and X exits FPV.
  */
 public final class FpvController {
 
@@ -29,6 +30,9 @@ public final class FpvController {
     public static final KeyMapping CAMERA_KEY = new KeyMapping(
             "key.modern_warfare.fpv_camera", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, KEY_CATEGORY);
 
+    public static final KeyMapping LAND_KEY = new KeyMapping(
+            "key.modern_warfare.fpv_land", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, KEY_CATEGORY);
+
     @Nullable
     private static FpvClientSession session;
 
@@ -38,6 +42,7 @@ public final class FpvController {
     public static void register() {
         KeyMappingHelper.registerKeyMapping(EXIT_KEY);
         KeyMappingHelper.registerKeyMapping(CAMERA_KEY);
+        KeyMappingHelper.registerKeyMapping(LAND_KEY);
         ClientTickEvents.START_CLIENT_TICK.register(FpvController::onClientTickPre);
         ClientTickEvents.END_CLIENT_TICK.register(FpvController::onClientTickPost);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
@@ -102,9 +107,9 @@ public final class FpvController {
         }
     }
 
-    public static void queueDrop() {
+    public static void pullTrigger() {
         if (session != null) {
-            session.queueDrop();
+            session.queueTrigger();
         }
     }
 
@@ -156,6 +161,10 @@ public final class FpvController {
         }
         while (CAMERA_KEY.consumeClick()) {
             current.toggleCamera();
+        }
+
+        while (LAND_KEY.consumeClick()) {
+            current.queueLand();
         }
 
         current.foldViewAndPinBody(mc.player);

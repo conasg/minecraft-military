@@ -91,12 +91,9 @@ public final class FpvHud {
                     Component.translatable(drone.hasPayload()
                             ? "gui.modern_warfare.fpv.payload_ready" : "gui.modern_warfare.fpv.payload_released"),
                     8, 44, drone.hasPayload() ? OSD_WHITE : OSD_DIM, true);
-            case STRIKE -> {
-                boolean armed = drone.getDeltaMovement().horizontalDistance() * 20 > 6;
-                g.text(mc.font, Component.translatable(armed
-                                ? "gui.modern_warfare.fpv.armed" : "gui.modern_warfare.fpv.safe"), 8, 44,
-                        armed ? 0xFFFF5050 : OSD_DIM, true);
-            }
+            case STRIKE -> g.text(mc.font, Component.translatable(drone.isArmed()
+                            ? "gui.modern_warfare.fpv.armed" : "gui.modern_warfare.fpv.safe"), 8, 44,
+                    drone.isArmed() ? 0xFFFF5050 : OSD_DIM, true);
             case SURVEILLANCE -> {
             }
         }
@@ -145,11 +142,19 @@ public final class FpvHud {
                 String.format("%02d", seconds / 60), String.format("%02d", seconds % 60));
         g.centeredText(mc.font, t, w / 2, h - 16, OSD_DIM);
 
-        Component hints = Component.translatable(
-                drone.droneType() == DroneType.BOMBER && drone.hasPayload()
-                        ? "gui.modern_warfare.fpv.controls_drop" : "gui.modern_warfare.fpv.controls",
+        if (drone.isLanding()) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.fpv.landing"), cx, cy + 50, 0xFFFFB000);
+        } else if (!drone.isFlying()) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.fpv.motors_off",
+                    mc.options.keyJump.getTranslatedKeyMessage()), cx, cy + 50, OSD_WHITE);
+        }
+
+        Component hints = Component.translatable("gui.modern_warfare.fpv.controls",
                 FpvController.EXIT_KEY.getTranslatedKeyMessage(),
-                FpvController.CAMERA_KEY.getTranslatedKeyMessage());
+                FpvController.CAMERA_KEY.getTranslatedKeyMessage(),
+                FpvController.LAND_KEY.getTranslatedKeyMessage(),
+                Component.translatable(!drone.isResting() ? "gui.modern_warfare.fpv.land"
+                        : drone.isFlying() ? "gui.modern_warfare.fpv.motors_stop" : "gui.modern_warfare.fpv.motors_start"));
         g.centeredText(mc.font, hints, w / 2, h - 28, 0x90FFFFFF);
     }
 

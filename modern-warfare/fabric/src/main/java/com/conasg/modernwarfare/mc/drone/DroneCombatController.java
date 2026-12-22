@@ -1,24 +1,25 @@
 package com.conasg.modernwarfare.mc.drone;
 
+import com.conasg.modernwarfare.core.drone.ImpactFuze;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.mc.BombletEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.DroneType;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
+import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.LivingEntity;
 
 /** Owns strike-fuze contact checks and the drone's destructive lifecycle. */
 public final class DroneCombatController {
 
-    private static final double ARM_SPEED = 6.0;
-    private static final double FORWARD_CONTACT_DOT = 0.3;
-    private static final double FRONTAL_SPEED_RATIO = 0.7;
+    /** How close the drone has to pass to touch someone. */
+    private static final double REACH = 0.15;
 
     private final DroneEntity drone;
     private boolean detonating;
@@ -37,23 +38,28 @@ public final class DroneCombatController {
         scuttle = true;
     }
 
-    public boolean detonatesOnBlockImpact(Vec3 velocity, double yawRad, boolean horizontalCollision) {
-        return horizontalCollision && drone.droneType() == DroneType.STRIKE
-                && isFrontalImpact(velocity, yawRad);
+    /** Live, and not in the middle of setting itself down. */
+    private boolean fuzeLive() {
+        return drone.isArmed() && !drone.isLanding();
     }
 
-    /** Detonate when an armed strike drone touches a target in front of its nose. */
-    public void checkEntityContact(Vec3 velocity, double yawRad) {
-        if (drone.droneType() != DroneType.STRIKE || !isFrontalImpact(velocity, yawRad)) {
+    /** Whether hitting a block this hard sets off the charge. */
+    public boolean detonatesOnHit(double impactSpeed) {
+        return fuzeLive() && ImpactFuze.firesOnHit(impactSpeed);
+    }
+
+    /** Set off the charge if the coming tick's flight touches someone or something, from any direction. */
+    public void checkContact(Vec3 velocity) {
+        if (!fuzeLive()) {
             return;
         }
-        net.minecraft.world.phys.Vec3 forward = forward(yawRad);
-        var contactBox = drone.getBoundingBox().expandTowards(forward.scale(0.5)).inflate(0.1);
-        for (Entity hit : drone.level().getEntities(drone, contactBox,
-                entity -> entity.isAlive() && entity.isPickable())) {
-            net.minecraft.world.phys.Vec3 toTarget = hit.position().subtract(drone.position());
-            if (toTarget.horizontalDistance() < 1.0e-3
-                    || toTarget.normalize().dot(forward) > FORWARD_CONTACT_DOT) {
+        net.minecraft.world.phys.Vec3 v = Conv.mc(velocity);
+        var path = drone.getBoundingBox().expandTowards(v.scale(1.0 / 20)).inflate(REACH);
+        for (Entity hit : drone.level().getEntities(drone, path, e -> e.isAlive() && e.isPickable())) {
+            net.minecraft.world.phys.Vec3 toTarget =
+                    hit.getBoundingBox().getCenter().subtract(drone.getBoundingBox().getCenter());
+            double closing = v.dot(toTarget.normalize());
+            if (ImpactFuze.firesOnContact(closing, hit instanceof LivingEntity)) {
                 detonate();
                 return;
             }
@@ -104,15 +110,5 @@ public final class DroneCombatController {
                 breakUp();
             }
         }
-    }
-
-    private static boolean isFrontalImpact(Vec3 velocity, double yawRad) {
-        double forwardSpeed = velocity.x() * Math.sin(yawRad) + velocity.z() * Math.cos(yawRad);
-        double horizontalSpeed = Math.hypot(velocity.x(), velocity.z());
-        return forwardSpeed > ARM_SPEED && forwardSpeed > FRONTAL_SPEED_RATIO * horizontalSpeed;
-    }
-
-    private static net.minecraft.world.phys.Vec3 forward(double yawRad) {
-        return new net.minecraft.world.phys.Vec3(Math.sin(yawRad), 0, Math.cos(yawRad));
     }
 }

@@ -316,6 +316,9 @@ public class InfrastructureGameTests {
         BlockPos radarRel = new BlockPos(4, 1, 6);
         BlockPos sirenRel = new BlockPos(4, 1, 8);
         helper.setBlock(radarRel, ModernWarfareRegistries.RADAR);
+        // Drones that earlier tests left hovering would keep this siren wailing.
+        com.conasg.modernwarfare.mc.DroneEntity.activeDrones().stream()
+                .filter(drone -> drone.tickCount > 5).forEach(net.minecraft.world.entity.Entity::discard);
         helper.setBlock(sirenRel, ModernWarfareRegistries.SIREN);
         connectData(helper, radarRel, sirenRel);
 
@@ -337,7 +340,9 @@ public class InfrastructureGameTests {
                 throw assertFail("siren block entity missing");
             }
             if (siren.isWailing()) {
-                throw assertFail("siren should fall silent once the track decays");
+                RadarBlockEntity radar = (RadarBlockEntity) blockEntity(helper, radarRel);
+                throw assertFail("siren should fall silent once the track decays, still tracking " + radar.tracks()
+                        + " from " + radar.getBlockPos());
             }
             helper.succeed();
         });

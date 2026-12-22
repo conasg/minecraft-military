@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Intercepts mouse attack/use inputs while flying an FPV drone: left-click queues a
- * bomber payload release instead of swinging, and right-click use is suppressed.
+ * Intercepts mouse attack/use inputs while flying an FPV drone: left-click pulls the
+ * drone's trigger instead of swinging, and right-click use is suppressed.
  */
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
@@ -18,7 +18,7 @@ public abstract class MinecraftMixin {
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void ordnance$interceptAttack(CallbackInfoReturnable<Boolean> cir) {
         if (FpvController.active()) {
-            FpvController.queueDrop();
+            FpvController.pullTrigger();
             cir.setReturnValue(false);
         }
     }

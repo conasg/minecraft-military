@@ -72,19 +72,161 @@ public class DroneGameTests {
         });
     }
 
-    /** Releasing control mid-air is NOT a power cut: the drone holds its hover where it was. */
-    public void releasedDroneHoldsItsHover(GameTestHelper helper) {
+    /** Leaving a flying drone makes it land itself, switch off, and stay ready to fly again. */
+    public void releasedDroneLandsAndSwitchesOff(GameTestHelper helper) {
         DroneEntity drone = pilotedDrone(helper, new BlockPos(4, 7, 6));
-        double startY = drone.getY();
-        helper.runAfterDelay(10, () -> drone.setOperator(null)); // the X-key release path
-        helper.runAfterDelay(60, () -> {
+        ServerPlayer pilot = helper.getLevel().getServer().getPlayerList().getPlayer(drone.operator());
+        helper.runAfterDelay(10, () -> FpvSessions.end(pilot, ""));
+        boolean[] takenOff = {false};
+        helper.succeedWhen(() -> {
             if (!drone.isAlive()) {
                 throw assertFail("a released drone must not crash");
             }
-            if (Math.abs(drone.getY() - startY) > 1.5) {
-                throw assertFail("hover hold drifted " + (drone.getY() - startY));
+            if (!takenOff[0]) {
+                if (!drone.isResting() || drone.isFlying() || drone.spool() > 0) {
+                    throw assertFail("waiting for it to land and stop its motors");
+                }
+                FpvSessions.start(pilot, drone);
+                takenOff[0] = true;
+                throw assertFail("connected again");
             }
+            drone.acceptInputs(new com.conasg.modernwarfare.core.drone.DroneInputs(0, 0, 1, 0), 0);
+            if (drone.isResting() || drone.velocityPerTick().y <= 0) {
+                throw assertFail("waiting for it to take off again");
+            }
+            drone.discard();
+        });
+    }
+
+    /** Losing the signal, as when jammed: it lands, switches off, and anyone can pick it up. */
+    public void jammedDroneLandsAndCanBePickedUp(GameTestHelper helper) {
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(6, 8, 6));
+        ServerPlayer finder = connectedPlayer(helper);
+        drone.loseLink();
+        if (!drone.hasLostLink() || drone.operator() != null) {
+            throw assertFail("it should be out of the pilot's hands");
+        }
+        helper.succeedWhen(() -> {
+            if (!drone.isAlive()) {
+                throw assertFail("a jammed drone should land, not crash");
+            }
+            if (!drone.isResting() || drone.isFlying() || drone.hasLostLink()) {
+                throw assertFail("waiting for it to land and switch off");
+            }
+            drone.interact(finder, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+            if (!drone.isRemoved() || !finder.getInventory().contains(new ItemStack(ModernWarfareRegistries.DRONE_ITEM))) {
+                throw assertFail("an empty hand should pick up a landed drone");
+            }
+        });
+    }
+
+    /** Motors off on the ground with the pilot still watching, then set off when someone comes close. */
+    public void strikeDroneLiesInWait(GameTestHelper helper) {
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(16, 8, 6),
+                com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        var victim = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.COW, new BlockPos(19, 2, 6));
+        helper.runAfterDelay(5, drone::landOrToggleMotors);
+        helper.succeedWhen(() -> {
+            if (drone.isRemoved()) {
+                if (victim.isAlive()) {
+                    throw assertFail("the charge should have killed what was beside it");
+                }
+                return;
+            }
+            if (!drone.isResting() || drone.isFlying() || drone.spool() > 0) {
+                throw assertFail("waiting for silence");
+            }
+            if (drone.operator() == null) {
+                throw assertFail("the pilot should still be connected");
+            }
+            if (!drone.detonateOnCommand()) {
+                throw assertFail("the charge should be live this far from the pilot");
+            }
+            throw assertFail("waiting for the blast");
+        });
+    }
+
+    /** Holding descend sets a live strike drone down without setting it off. */
+    public void strikeDroneCanLand(GameTestHelper helper) {
+        BlockPos padRel = new BlockPos(16, 3, 6);
+        helper.setBlock(padRel, Blocks.DIRT);
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(16, 11, 6),
+                com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        helper.onEachTick(() -> drone.acceptInputs(
+                new com.conasg.modernwarfare.core.drone.DroneInputs(0, 0, -1, 0), 0));
+        helper.runAfterDelay(120, () -> {
+            if (!drone.isAlive() || !drone.isResting() || !drone.isArmed()) {
+                throw assertFail("it should be sitting on the pad, live: alive=" + drone.isAlive()
+                        + " resting=" + drone.isResting() + " armed=" + drone.isArmed());
+            }
+            helper.assertBlockPresent(Blocks.DIRT, padRel);
             helper.succeed();
+        });
+    }
+
+    private static void dive(GameTestHelper helper, DroneEntity drone) {
+        helper.onEachTick(() -> drone.acceptInputs(
+                new com.conasg.modernwarfare.core.drone.DroneInputs(0.4, 0, -1, 0), Math.PI / 2)); // +X
+    }
+
+    private static boolean dirtRowIntact(GameTestHelper helper, int from, int to) {
+        for (int x = from; x <= to; x++) {
+            if (!helper.getBlockState(new BlockPos(x, 3, 6)).is(Blocks.DIRT)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Diving into open ground is a hit like any other. */
+    public void strikeDroneDiveExplodes(GameTestHelper helper) {
+        for (int x = 14; x <= 34; x++) {
+            helper.setBlock(new BlockPos(x, 3, 6), Blocks.DIRT);
+        }
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(15, 11, 6),
+                com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        dive(helper, drone);
+        helper.succeedWhen(() -> {
+            if (!drone.isRemoved() || dirtRowIntact(helper, 14, 34)) {
+                throw assertFail("the dive should end in an explosion");
+            }
+        });
+    }
+
+    /** The same crash beside the pilot only breaks the drone. */
+    public void strikeDroneIsSafeNearItsPilot(GameTestHelper helper) {
+        for (int x = 2; x <= 14; x++) {
+            helper.setBlock(new BlockPos(x, 3, 6), Blocks.DIRT);
+        }
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(3, 8, 6),
+                com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        dive(helper, drone);
+        helper.runAfterDelay(2, () -> {
+            if (drone.detonateOnCommand()) {
+                throw assertFail("the trigger must be dead beside the pilot");
+            }
+        });
+        helper.succeedWhen(() -> {
+            if (!drone.isRemoved()) {
+                throw assertFail("waiting for the crash");
+            }
+            if (!dirtRowIntact(helper, 2, 14)) {
+                throw assertFail("it must not explode beside the pilot");
+            }
+        });
+    }
+
+    /** Straight down on top of someone counts, even though landing is slow. */
+    public void strikeDroneExplodesOnWhoeverIsBelow(GameTestHelper helper) {
+        var victim = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.COW, new BlockPos(16, 2, 6));
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(16, 8, 6),
+                com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        helper.onEachTick(() -> drone.acceptInputs(
+                new com.conasg.modernwarfare.core.drone.DroneInputs(0, 0, -1, 0), 0));
+        helper.succeedWhen(() -> {
+            if (!drone.isRemoved() || victim.isAlive()) {
+                throw assertFail("landing on someone should set it off");
+            }
         });
     }
 
@@ -177,7 +319,7 @@ public class DroneGameTests {
         });
     }
 
-    /** The strike fuze is in the nose: a fast front-on impact detonates (the wall gets holed). */
+    /** A fast hit on a wall detonates (the wall gets holed). */
     public void strikeDroneDetonatesFrontOn(GameTestHelper helper) {
         BlockPos wallRel = new BlockPos(14, 5, 6);
         helper.setBlock(wallRel, Blocks.DIRT);
@@ -192,24 +334,6 @@ public class DroneGameTests {
             }
             if (!helper.getBlockState(wallRel).isAir()) {
                 throw assertFail("a front-on strike should blow the wall open");
-            }
-        });
-    }
-
-    /** Other faces are duds: pancaking in vertically breaks the airframe with NO detonation. */
-    public void strikeDroneIsADudOnAVerticalCrash(GameTestHelper helper) {
-        BlockPos padRel = new BlockPos(4, 4, 6);
-        helper.setBlock(padRel, Blocks.DIRT);
-        DroneEntity drone = pilotedDrone(helper, new BlockPos(4, 9, 6),
-                com.conasg.modernwarfare.mc.DroneType.STRIKE);
-        helper.onEachTick(() -> drone.acceptInputs(
-                new com.conasg.modernwarfare.core.drone.DroneInputs(0, 0, -1, 0), 0)); // full descend
-        helper.succeedWhen(() -> {
-            if (!drone.isRemoved()) {
-                throw assertFail("drone should have pancaked by now");
-            }
-            if (!helper.getBlockState(padRel).is(Blocks.DIRT)) {
-                throw assertFail("a vertical crash must NOT detonate the charge");
             }
         });
     }

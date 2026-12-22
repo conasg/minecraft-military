@@ -35,7 +35,7 @@ final class FuelMistAudio {
         if (PENDING.isEmpty() || mc.isPaused()) {
             return;
         }
-        Vec3 listener = mc.gameRenderer.mainCamera().position();
+        Vec3 listener = mc.getSoundManager().getListenerTransform().position();
         PENDING.removeIf(p -> {
             double dist = listener.distanceTo(new Vec3(p.mist.x(), p.mist.y(), p.mist.z()));
             if (++p.ageTicks < BlastPhysics.acousticArrivalTicks(dist)) {

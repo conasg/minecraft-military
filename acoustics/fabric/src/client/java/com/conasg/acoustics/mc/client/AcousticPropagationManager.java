@@ -195,7 +195,7 @@ public final class AcousticPropagationManager {
             return;
         }
         ClientLevel level = mc.level;
-        Vec3 listener = mc.gameRenderer.mainCamera().position();
+        Vec3 listener = mc.getSoundManager().getListenerTransform().position();
         double dist = spec.distanceTo(listener.x, listener.y, listener.z);
         double maxRange = Math.max(240.0, AcousticPhysics.maxAudibleRangeBlocks(spec));
         if (dist > maxRange) {
@@ -264,7 +264,7 @@ public final class AcousticPropagationManager {
             return;
         }
         AcousticEventSpec spec = payload.toSpec();
-        Vec3 listener = mc.gameRenderer.mainCamera().position();
+        Vec3 listener = mc.getSoundManager().getListenerTransform().position();
         double dist = spec.distanceTo(listener.x, listener.y, listener.z);
         double eta = AcousticPhysics.propagationTimeSeconds(spec, dist);
         double estDb = AcousticPhysics.receivedSplDb(spec, dist);
@@ -290,7 +290,7 @@ public final class AcousticPropagationManager {
         }
         clientTick++;
         ClientLevel level = mc.level;
-        Vec3 listener = mc.gameRenderer.mainCamera().position();
+        Vec3 listener = mc.getSoundManager().getListenerTransform().position();
 
         // 1. Update cached listener polar TerrainReflectorMap strictly inside loaded chunks
         if (lastReflectorScanTick == Long.MIN_VALUE

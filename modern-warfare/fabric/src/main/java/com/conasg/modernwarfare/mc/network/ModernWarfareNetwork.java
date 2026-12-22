@@ -6,6 +6,7 @@ import com.conasg.modernengineering.api.display.WallDisplayTile;
 import com.conasg.modernengineering.core.PacketRateLimiter;
 import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.DroneType;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
@@ -114,13 +115,21 @@ public final class ModernWarfareNetwork {
             DroneEntity drone = FpvSessions.sessionDrone(player);
             if (drone != null && drone.getId() == payload.droneId()) {
                 if (payload.exit()) {
-                    FpvSessions.end(player, FpvSessions.REASON_LINK_CLOSED);
+                    FpvSessions.end(player, drone.isResting()
+                            ? FpvSessions.REASON_LINK_CLOSED : FpvSessions.REASON_LANDING);
                 } else {
                     float yawDeg = Float.isFinite(payload.yawDeg()) ? payload.yawDeg() : 0f;
                     // MC's view forward is (-sin, cos); core's is (+sin, cos) — negate yaw.
                     drone.acceptInputs(payload.sticks(), -Math.toRadians(yawDeg));
-                    if (payload.drop()) {
-                        drone.dropPayload();
+                    if (payload.land()) {
+                        drone.landOrToggleMotors();
+                    }
+                    if (payload.trigger()) {
+                        if (drone.droneType() == DroneType.STRIKE) {
+                            drone.detonateOnCommand();
+                        } else {
+                            drone.dropPayload();
+                        }
                     }
                 }
             }

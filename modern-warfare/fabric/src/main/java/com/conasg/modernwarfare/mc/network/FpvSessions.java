@@ -31,6 +31,7 @@ public final class FpvSessions {
 
     public static final String REASON_SIGNAL_LOST = "gui.modern_warfare.fpv.reason.signal_lost";
     public static final String REASON_LINK_CLOSED = "gui.modern_warfare.fpv.reason.link_closed";
+    public static final String REASON_LANDING = "gui.modern_warfare.fpv.reason.landing";
     public static final String REASON_BATTERY_DEAD = "gui.modern_warfare.fpv.reason.battery_dead";
     public static final String REASON_CONTROLLER_DOWN = "gui.modern_warfare.fpv.reason.controller_down";
     public static final String REASON_OPERATOR_HIT = "gui.modern_warfare.fpv.reason.operator_hit";
@@ -167,7 +168,7 @@ public final class FpvSessions {
             drone.loseLink();
             return closeActiveSession(player, session, REASON_SIGNAL_LOST);
         }
-        if (drone.hasLostLink()) {
+        if (drone.hasLostLink() || !playerId.equals(drone.operator())) {
             return closeActiveSession(player, session, drone.batteryCharge() <= 0
                     ? REASON_BATTERY_DEAD : REASON_SIGNAL_LOST);
         }
