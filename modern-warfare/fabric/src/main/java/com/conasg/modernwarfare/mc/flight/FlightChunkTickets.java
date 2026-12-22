@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
 import com.conasg.modernwarfare.core.warhead.NapalmWarhead;
 import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
 import com.conasg.modernwarfare.core.warhead.NuclearWarhead;
+import com.conasg.modernwarfare.core.warhead.ThermobaricWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.overpressure.mc.engine.BlastChunkTickets;
@@ -75,7 +76,8 @@ public final class FlightChunkTickets {
         }
         if (warhead instanceof BunkerBusterWarhead
                 || warhead instanceof ClusterWarhead
-                || warhead instanceof NapalmWarhead) {
+                || warhead instanceof NapalmWarhead
+                || warhead instanceof ThermobaricWarhead) {
             return 64.0;
         }
         return 0.0;

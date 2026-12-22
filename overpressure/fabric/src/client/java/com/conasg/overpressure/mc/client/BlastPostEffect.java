@@ -308,7 +308,8 @@ public final class BlastPostEffect {
                 int packedStyle = b.volumetricStyle()
                         + (b.maritimeSteam ? 16 : 0)
                         + (b.hasSurfaceContact() ? 32 : 0)
-                        + (b.isNuclear ? 64 : 0);
+                        + (b.isNuclear ? 64 : 0)
+                        + (b.spec.profile().isFuelAir() ? 128 : 0);
 
                 STAGING.putFloat(rx);
                 STAGING.putFloat(ry);
@@ -341,10 +342,10 @@ public final class BlastPostEffect {
                 STAGING.putFloat((float) vs.soot());
                 STAGING.putFloat((float) vs.no2Tint());
 
-                // b6: cumulative toroidal roll angle, cap flatten (conventional blasts: full fireball
+                // b6: cumulative toroidal roll angle, cap flatten (conventional blasts: thrown-earth
                 // radius), per-blast noise phase, fireball turbulence
                 STAGING.putFloat((float) vs.rollAngleRad());
-                STAGING.putFloat((float) (b.volumetricStyle() == 0 ? b.visualModel.fireballMaxRadius() : vs.capFlatten()));
+                STAGING.putFloat((float) (b.volumetricStyle() == 0 ? b.visualModel.earthRadius() : vs.capFlatten()));
                 STAGING.putFloat(b.noisePhase);
                 STAGING.putFloat((float) vs.fireballTurbulence());
             } else {

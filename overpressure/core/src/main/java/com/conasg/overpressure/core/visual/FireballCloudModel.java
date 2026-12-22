@@ -2,6 +2,7 @@ package com.conasg.overpressure.core.visual;
 
 import com.conasg.overpressure.core.physics.BlastRadii;
 import com.conasg.overpressure.core.spec.BlastProfile;
+import com.conasg.overpressure.core.sim.FuelAirField;
 import com.conasg.overpressure.core.spec.BlastSpec;
 
 /**
@@ -56,6 +57,7 @@ public final class FireballCloudModel {
 
     private final boolean nuclear;
     private final boolean coldDust;
+    private final boolean fuelAir;
     private final boolean mushroom;
     private final boolean surfaceContact;
     private final boolean fuelDominated;
@@ -82,6 +84,7 @@ public final class FireballCloudModel {
         BlastProfile.PlumeStyle style = profile.plumeStyle();
         this.nuclear = profile.doubleFlash();
         this.coldDust = style == BlastProfile.PlumeStyle.KINETIC_DUST || profile.flashLuminosity() <= 0.01;
+        this.fuelAir = profile.isFuelAir();
         this.mushroom = mushroom;
         this.surfaceContact = surfaceContact;
         this.fuelDominated = !nuclear && (spec.fuelMassKg() > 5.0 || style == BlastProfile.PlumeStyle.NAPALM_OILY);
@@ -89,7 +92,9 @@ public final class FireballCloudModel {
         this.plumeScale = Math.max(0.1, plumeScale);
 
         double fbR = Math.max(0.5, radii.fireballRadius());
-        this.fireballMaxR = Math.max(1.2, fbR * 1.15);
+        // A fuel-air fireball is as big as the mist that feeds it, not as the charge
+        this.fireballMaxR = Math.max(1.2, Math.max(fbR * 1.15,
+                profile.isFuelAir() ? 0.62 * FuelAirField.mistReachBlocks(spec) : 0.0));
         // Fuel fireballs expand more buoyantly/slower than a bare supersonic HE flash; nuclear
         // plasma flashes out rapidly then climbs.
         this.fireballGrowRate = nuclear ? 2.6 : (fuelDominated ? 3.8 : 6.0);
@@ -108,6 +113,9 @@ public final class FireballCloudModel {
             double heDur = Math.max(0.30, 0.11 * Math.pow(wKg, 0.32)) * thermalStretch;
             // Leftover airframe fuel rolls on for longer: ~1.3 s for 45 kg (Shahed), ~2.2 s for 240 kg (Storm Shadow)
             double fuelDur = spec.fuelMassKg() > 0.0 ? 0.36 * Math.cbrt(spec.fuelMassKg()) : 0.0;
+            if (profile.isFuelAir()) {
+                fuelDur = Math.max(fuelDur, 0.30 * Math.cbrt(wKg)); // the warhead is mostly fuel
+            }
             baseDuration = Math.max(heDur, fuelDur + 0.35 * heDur);
         }
         this.luminousDurationSec = baseDuration;
@@ -250,6 +258,8 @@ public final class FireballCloudModel {
     public double luminousDurationSec() { return luminousDurationSec; }
     /** Fireball radius once fully expanded. */
     public double fireballMaxRadius() { return fireballMaxR; }
+    /** Size of the thrown earth and ground dust: a fuel-air burst digs far less than its fire suggests. */
+    public double earthRadius() { return fuelAir ? fireballMaxR * 0.55 : fireballMaxR; }
     public double peakTemperatureK() { return peakTemperatureK; }
     public double soot() { return soot; }
     public double capTargetY() { return capTargetY; }

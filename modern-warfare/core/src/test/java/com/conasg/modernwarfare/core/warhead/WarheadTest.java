@@ -111,6 +111,16 @@ class WarheadTest {
     }
 
     @Test
+    void thermobaricComesInTwoSizes() {
+        ImpactReport light = ThermobaricWarhead.light().detonate(impactAt(Vec3.ZERO, new Vec3(0, -30, 0), true));
+        ImpactReport heavy = ThermobaricWarhead.heavy().detonate(impactAt(Vec3.ZERO, new Vec3(0, -30, 0), true));
+        assertEquals(WarheadType.THERMOBARIC, light.type());
+        assertTrue(heavy.power() > light.power() * 3);
+        assertTrue(WarheadRegistry.withDefaults().has("thermobaric"));
+        assertTrue(WarheadRegistry.withDefaults().has("thermobaric_light"));
+    }
+
+    @Test
     void napalmDescribesAFireField() {
         ImpactReport r = new NapalmWarhead(10.0, 6.0).detonate(impactAt(Vec3.ZERO, new Vec3(0, -30, 0), true));
         assertEquals(WarheadType.NAPALM, r.type());

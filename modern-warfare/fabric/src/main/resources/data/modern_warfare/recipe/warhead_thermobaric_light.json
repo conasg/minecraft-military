@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "CWC",
+    " P "
+  ],
+  "key": {
+    "G": "minecraft:gunpowder",
+    "C": "modern_engineering:pressurized_canister",
+    "W": "modern_warfare:warhead_shell",
+    "P": "modern_warfare:solid_propellant"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_thermobaric_light",
+    "count": 1
+  }
+}

@@ -115,6 +115,22 @@ public final class OverpressureBridge {
         OverpressureEngine.detonate(level, spec);
     }
 
+    /** Two-stage fuel-air warhead; {@link ImpactReport#power()} carries its TNT equivalent in kilograms. */
+    public static BlastHandle detonateThermobaric(ServerLevel level, ImpactReport report) {
+        Vec3 origin = new Vec3(report.center().x(), report.center().y(), report.center().z());
+        BlastSpec spec = BlastSpec.builder(origin)
+                .tntEquivalentKg(report.power())
+                .burstGeometry(BurstGeometry.SURFACE)
+                .profile(BlastProfile.THERMOBARIC)
+                .destroysTerrain(report.destroysTerrain())
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build();
+        BlastHandle handle = OverpressureEngine.detonateFuelAir(level, spec);
+        severCables(level, origin.x(), origin.y(), origin.z(), 5.0);
+        return handle;
+    }
+
     public static void releaseChemicalPlume(ServerLevel level, ImpactReport report) {
         double x = report.center().x();
         double z = report.center().z();

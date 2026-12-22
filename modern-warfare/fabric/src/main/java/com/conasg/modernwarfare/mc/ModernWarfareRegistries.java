@@ -242,6 +242,9 @@ public final class ModernWarfareRegistries {
     public static final WarheadItem WARHEAD_BUNKER_BUSTER = registerWarhead("warhead_bunker_buster", WarheadKind.BUNKER_BUSTER);
     public static final WarheadItem WARHEAD_DU_BUNKER_BUSTER = registerWarhead("warhead_du_bunker_buster", WarheadKind.DU_BUNKER_BUSTER);
     public static final WarheadItem WARHEAD_NAPALM = registerWarhead("warhead_napalm", WarheadKind.NAPALM);
+    public static final WarheadItem WARHEAD_THERMOBARIC_LIGHT =
+            registerWarhead("warhead_thermobaric_light", WarheadKind.THERMOBARIC_LIGHT);
+    public static final WarheadItem WARHEAD_THERMOBARIC = registerWarhead("warhead_thermobaric", WarheadKind.THERMOBARIC);
     public static final WarheadItem WARHEAD_BLISTER = registerWarhead("warhead_blister", WarheadKind.BLISTER);
     public static final WarheadItem WARHEAD_NERVE = registerWarhead("warhead_nerve", WarheadKind.NERVE);
     public static final WarheadItem WARHEAD_NUCLEAR = registerWarhead("warhead_nuclear", WarheadKind.NUCLEAR);

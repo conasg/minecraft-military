@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "overpressure:thermobaric_kills_in_open_dugout",
+  "environment": "overpressure:default",
+  "structure": "overpressure:test_arena",
+  "max_ticks": 120,
+  "sky_access": true
+}

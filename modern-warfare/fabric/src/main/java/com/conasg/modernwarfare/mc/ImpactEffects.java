@@ -129,6 +129,7 @@ public final class ImpactEffects {
             case BUNKER_BUSTER -> BunkerBusterEffects.apply(level, report);
             case CLUSTER -> ClusterEffects.apply(level, report);
             case NAPALM -> NapalmEffects.apply(level, report);
+            case THERMOBARIC -> OverpressureBridge.detonateThermobaric(level, report);
             case NUCLEAR -> OverpressureBridge.detonateNuclear(level, report);
         }
     }

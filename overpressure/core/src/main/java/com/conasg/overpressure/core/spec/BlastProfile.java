@@ -46,6 +46,11 @@ public record BlastProfile(
         NUCLEAR_MUSHROOM
     }
 
+    /** Fuel-air fill. Compares ids because clients rebuild profiles from the wire. */
+    public boolean isFuelAir() {
+        return "thermobaric".equals(id);
+    }
+
     /** Standard cased military high-explosive warhead (drones, cruise & ballistic missiles). */
     public static final BlastProfile HIGH_EXPLOSIVE = new BlastProfile(
             "high_explosive", 1.0, 1.0, 1.0, 1.0, 0.08, 1.0, false,

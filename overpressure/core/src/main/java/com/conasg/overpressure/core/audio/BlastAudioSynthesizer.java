@@ -1,6 +1,7 @@
 package com.conasg.overpressure.core.audio;
 
 import com.conasg.overpressure.core.physics.BlastPhysics;
+import com.conasg.overpressure.core.sim.FuelAirField;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 
@@ -273,6 +274,51 @@ public final class BlastAudioSynthesizer {
         for (int i = 0; i < n; i++) {
             int q = (int) Math.round(buf[i] * norm * 32767.0);
             pcm[i] = (short) Math.max(-32767, Math.min(32767, q));
+        }
+        return pcm;
+    }
+
+    /**
+     * Synthesizes a thermobaric warhead bursting open: a sharp crack of the casing, then fuel rushing out
+     * under pressure in a building hiss and whoosh that dies as the mist ignites.
+     */
+    public static short[] synthesizeFuelRelease(double distBlocks, long seed) {
+        double dist = Math.max(0.5, distBlocks);
+        double ignite = FuelAirField.IGNITION_DELAY_SEC;
+        int n = (int) Math.round((ignite + 0.45) * SAMPLE_RATE);
+        SplittableRandom rng = new SplittableRandom(seed ^ 0x5F0E_1A1AL);
+        double[] noise = new double[n];
+        for (int i = 0; i < n; i++) {
+            noise[i] = rng.nextDouble() * 2.0 - 1.0;
+        }
+        double[] hiss = biquadHighPass(noise, 1_600.0, 0.707);
+        double[] rush = biquadLowPass(noise, 520.0, 0.9);
+        double[] buf = new double[n];
+        double thumpPhase = 0.0;
+        for (int i = 0; i < n; i++) {
+            double t = (double) i / SAMPLE_RATE;
+            double onset = Math.min(1.0, t / 0.0015);
+            thumpPhase += 2.0 * Math.PI * (70.0 + 170.0 * Math.exp(-t / 0.045)) / SAMPLE_RATE;
+            double crack = onset * (noise[i] * 1.1 * Math.exp(-t / 0.016)
+                    + Math.sin(thumpPhase) * 0.95 * Math.exp(-t / 0.085)
+                    + (Math.sin(2.0 * Math.PI * 655.0 * t) + 0.6 * Math.sin(2.0 * Math.PI * 1_045.0 * t)) * 0.20 * Math.exp(-t / 0.06));
+            double swell = Math.min(1.0, t / 0.05) * (0.60 + 0.40 * Math.min(1.0, t / ignite));
+            double spent = t > ignite ? Math.exp(-(t - ignite) / 0.09) : 1.0;
+            // Sputtering keeps the jet from sounding like plain static
+            double flutter = 0.86 + 0.14 * Math.sin(2.0 * Math.PI * (23.0 * t + 6.0 * t * t));
+            buf[i] = Math.tanh(crack * 1.3 + (hiss[i] * 0.40 + rush[i] * 2.1 * swell) * swell * flutter * spent);
+        }
+        buf = biquadLowPass(buf, Math.max(420.0, 14_500.0 / (1.0 + Math.pow(dist / 55.0, 1.3))), 0.707);
+        buf = biquadHighPass(buf, 30.0, 0.707);
+        double peak = 1e-9;
+        for (double v : buf) {
+            peak = Math.max(peak, Math.abs(v));
+        }
+        int fade = (int) (0.12 * SAMPLE_RATE);
+        short[] pcm = new short[n];
+        for (int i = 0; i < n; i++) {
+            double tail = Math.min(1.0, (double) (n - 1 - i) / fade);
+            pcm[i] = (short) Math.round(buf[i] / peak * 0.66 * tail * 32767.0);
         }
         return pcm;
     }

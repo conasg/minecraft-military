@@ -587,7 +587,7 @@ final class ClientBlastInstance {
         if (volumetricStyle() != 0 || maritimeSteam) {
             return;
         }
-        double burstR = Math.max(1.0, visualModel.fireballMaxRadius());
+        double burstR = Math.max(1.0, visualModel.earthRadius());
         double throwSpeed = Math.sqrt(2.0 * DEBRIS_GRAVITY * 2.4 * burstR);
         boolean dirt = hasSurfaceContact();
         int clods = dirt ? (int) Math.min(150, 26 + 14 * burstR) : 0;

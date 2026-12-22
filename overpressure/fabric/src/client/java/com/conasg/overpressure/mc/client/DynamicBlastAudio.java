@@ -4,6 +4,7 @@ import com.conasg.acoustics.core.AcousticEventSpec;
 import com.conasg.acoustics.mc.client.AcousticPropagationManager;
 import com.conasg.overpressure.core.audio.BlastAudioSynthesizer;
 import com.conasg.overpressure.core.spec.BlastSpec;
+import com.conasg.overpressure.mc.network.FuelMistPayload;
 import net.minecraft.sounds.SoundSource;
 
 import java.util.Map;
@@ -83,6 +84,19 @@ public final class DynamicBlastAudio {
         boolean allowReflections = !containedUnderground && !highAltEmp;
         SoundSource source = highAltEmp ? SoundSource.WEATHER : SoundSource.BLOCKS;
         AcousticPropagationManager.playCustomImpulse(acousticSpec, pcm, allowReflections, source);
+    }
+
+    /** Share of a thermobaric warhead's energy heard as its casing bursts and the mist rushes out. */
+    private static final double FUEL_RELEASE_ENERGY = 0.05;
+
+    /** Plays a thermobaric warhead bursting open and hissing out its fuel. Call when the sound arrives. */
+    static void playFuelRelease(FuelMistPayload mist, double distBlocks) {
+        // Lifted off the ground so grass and the crater lip do not count as walls in the way
+        AcousticEventSpec acousticSpec = AcousticEventSpec.explosion(
+                mist.x(), mist.y() + 2.0, mist.z(),
+                Math.max(1.0, mist.energyMJ() * FUEL_RELEASE_ENERGY), mist.seed());
+        AcousticPropagationManager.playCustomImpulse(
+                acousticSpec, BlastAudioSynthesizer.synthesizeFuelRelease(distBlocks, mist.seed()), true, SoundSource.BLOCKS);
     }
 
     /** Plays the deep rumble a sheltering listener hears through the rock, scaled by felt strength. */

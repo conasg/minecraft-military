@@ -242,7 +242,11 @@ public final class OverpressureCommand {
             return 0;
         }
         ServerLevel level = ctx.getSource().getLevel();
-        OverpressureEngine.detonate(level, spec);
+        if (spec.profile().isFuelAir()) {
+            OverpressureEngine.detonateFuelAir(level, spec);
+        } else {
+            OverpressureEngine.detonate(level, spec);
+        }
         BlastRadii r = BlastPhysics.characteristicRadii(spec);
         double empR = BlastPhysics.empRadiusBlocks(spec);
         String empSuffix = empR > 0.0 ? String.format(Locale.ROOT, ", EMP %.0fm", empR) : "";

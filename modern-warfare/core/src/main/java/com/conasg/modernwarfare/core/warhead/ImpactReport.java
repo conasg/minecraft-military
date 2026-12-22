@@ -85,6 +85,11 @@ public record ImpactReport(
         return new ImpactReport(WarheadType.NAPALM, center, radius, 0, false, impactVelocity, 0, 0, ChemicalAgent.NONE);
     }
 
+    /** {@code power} carries the TNT equivalent in kilograms. */
+    public static ImpactReport thermobaric(Vec3 center, double tntKg, Vec3 impactVelocity) {
+        return new ImpactReport(WarheadType.THERMOBARIC, center, 0, tntKg, true, impactVelocity, 0, 0, ChemicalAgent.NONE);
+    }
+
     public static ImpactReport nuclear(Vec3 center, NuclearSubtype subtype, double yieldTonsTnt,
                                        double fuzeHeight, Vec3 impactVelocity) {
         boolean destroys = subtype != NuclearSubtype.EMP;

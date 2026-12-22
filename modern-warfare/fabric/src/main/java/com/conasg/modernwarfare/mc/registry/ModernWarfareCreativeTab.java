@@ -83,6 +83,8 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.WARHEAD_BUNKER_BUSTER,
                 ModernWarfareRegistries.WARHEAD_DU_BUNKER_BUSTER,
                 ModernWarfareRegistries.WARHEAD_NAPALM,
+                ModernWarfareRegistries.WARHEAD_THERMOBARIC_LIGHT,
+                ModernWarfareRegistries.WARHEAD_THERMOBARIC,
                 ModernWarfareRegistries.WARHEAD_BLISTER,
                 ModernWarfareRegistries.WARHEAD_NERVE,
                 ModernWarfareRegistries.WARHEAD_NUCLEAR,

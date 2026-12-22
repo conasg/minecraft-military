@@ -124,7 +124,7 @@ public final class ModernWarfareCommand {
     }
 
     private static final String[] FIRE_WARHEADS = {
-            "inert", "marker", "he", "cluster", "napalm", "bunker_buster", "nuke", "nuke_airburst"
+            "inert", "marker", "he", "cluster", "napalm", "thermobaric", "bunker_buster", "nuke", "nuke_airburst"
     };
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, ?> withWarheadAndChaff(
@@ -230,6 +230,8 @@ public final class ModernWarfareCommand {
             case "inert" -> new InertWarhead();
             case "cluster" -> WarheadKind.CLUSTER.createWarhead(false);
             case "napalm" -> WarheadKind.NAPALM.createWarhead(false);
+            case "thermobaric" -> ("owa".equals(airframe) ? WarheadKind.THERMOBARIC_LIGHT : WarheadKind.THERMOBARIC)
+                    .createWarhead(false);
             case "bunker_buster" -> WarheadKind.BUNKER_BUSTER.createWarhead(false);
             case "nuke" -> WarheadKind.NUCLEAR.createWarhead(false);
             case "nuke_airburst" -> WarheadKind.NUCLEAR_AIRBURST.createWarhead(false);
@@ -304,6 +306,7 @@ public final class ModernWarfareCommand {
             case "he" -> WarheadKind.HE;
             case "cluster" -> WarheadKind.CLUSTER;
             case "napalm" -> WarheadKind.NAPALM;
+            case "thermobaric" -> WarheadKind.THERMOBARIC;
             case "bunker_buster" -> WarheadKind.BUNKER_BUSTER;
             case "nuke" -> WarheadKind.NUCLEAR;
             case "nuke_airburst" -> WarheadKind.NUCLEAR_AIRBURST;

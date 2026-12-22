@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CPC",
+    "SWS",
+    "CPC"
+  ],
+  "key": {
+    "C": "modern_engineering:pressurized_canister",
+    "P": "modern_warfare:solid_propellant",
+    "S": "#c:plates/steel",
+    "W": "modern_warfare:warhead_thermobaric_light"
+  },
+  "result": {
+    "id": "modern_warfare:warhead_thermobaric",
+    "count": 1
+  }
+}

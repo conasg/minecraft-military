@@ -47,6 +47,8 @@ public final class WarheadRegistry {
         r.register(new BunkerBusterWarhead());
         r.register(new ClusterWarhead());
         r.register(new NapalmWarhead());
+        r.register(ThermobaricWarhead.light());
+        r.register(ThermobaricWarhead.heavy());
         r.register(NuclearWarhead.surface());
         r.register(NuclearWarhead.airburst());
         r.register(NuclearWarhead.emp());

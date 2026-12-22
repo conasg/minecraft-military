@@ -58,6 +58,9 @@ public final class OverpressureGameTests {
         reg("he_blast_carves_crater_and_shatters_glass", OverpressureGameTests::heBlastCarvesCraterAndShattersGlass);
         reg("wall_shields_glass_from_wavefront", OverpressureGameTests::wallShieldsGlassFromWavefront);
         reg("napalm_blast_chars_tree_and_deposits_ash", OverpressureGameTests::napalmBlastCharsTreeAndDepositsAsh);
+        reg("thermobaric_kills_in_open_dugout", h -> fuelAirAgainstDugout(h, false, true));
+        reg("thermobaric_spares_dugout_with_hatch_shut", h -> fuelAirAgainstDugout(h, true, true));
+        reg("he_spares_the_same_open_dugout", h -> fuelAirAgainstDugout(h, false, false));
         reg("nuclear_radiation_exposure_and_clear", OverpressureGameTests::nuclearRadiationExposureAndClear);
         reg("emp_pulse_spares_terrain_and_notifies_listeners", OverpressureGameTests::empPulseSparesTerrainAndNotifiesListeners);
         reg("smoke_plume_occludes_los_without_crater", OverpressureGameTests::smokePlumeOccludesLosWithoutCrater);
@@ -166,6 +169,60 @@ public final class OverpressureGameTests {
             if (!level.getBlockState(bunkerCenter).is(Blocks.GLASS)) {
                 throw fail("Expected glass inside sealed obsidian bunker at -8m to survive wavefront");
             }
+        });
+    }
+
+    /** Burst beside a one-block shaft that drops into a short tunnel with a cow at the far end. */
+    private static void fuelAirAgainstDugout(GameTestHelper helper, boolean hatchShut, boolean thermobaric) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 2, 2));
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(-6, 0, -3), base.offset(6, 5, 3))) {
+            level.setBlock(p, Blocks.STONE.defaultBlockState(), 3);
+        }
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(-3, 1, 0), base.offset(1, 2, 0))) {
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        }
+        for (int y = 3; y <= 5; y++) {
+            level.setBlock(base.offset(1, y, 0), Blocks.AIR.defaultBlockState(), 3);
+        }
+        if (hatchShut) {
+            level.setBlock(base.offset(1, 5, 0), Blocks.IRON_TRAPDOOR.defaultBlockState(), 3);
+        }
+        var cow = net.minecraft.world.entity.EntityTypes.COW.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (cow == null) {
+            throw fail("could not create the test cow");
+        }
+        cow.setNoAi(true);
+        cow.setPos(base.getX() - 1.5, base.getY() + 1.0, base.getZ() + 0.5);
+        level.addFreshEntity(cow);
+
+        BlastSpec spec = BlastSpec.builder(base.getX() + 4.5, base.getY() + 6.1, base.getZ() + 0.5)
+                .tntEquivalentKg(60.0)
+                .profile(thermobaric ? BlastProfile.THERMOBARIC : BlastProfile.HIGH_EXPLOSIVE)
+                .destroysTerrain(false)
+                .maxEffectRadiusBlocks(14.0)
+                .seed(77L)
+                .build();
+        if (thermobaric) {
+            OverpressureEngine.detonateFuelAir(level, spec);
+        } else {
+            OverpressureEngine.detonate(level, spec);
+        }
+        boolean shouldDie = thermobaric && !hatchShut;
+        helper.runAfterDelay(8, () -> {
+            if (thermobaric && cow.getHealth() < cow.getMaxHealth()) {
+                throw fail("the mist alone must not hurt before it ignites");
+            }
+        });
+        helper.runAfterDelay(50, () -> {
+            if (shouldDie && cow.isAlive()) {
+                throw fail("expected the cow in the open dugout to die, health " + cow.getHealth());
+            }
+            if (!shouldDie && cow.getHealth() < cow.getMaxHealth()) {
+                throw fail("expected the cow to be unharmed, health " + cow.getHealth());
+            }
+            cow.discard();
+            helper.succeed();
         });
     }
 

@@ -30,7 +30,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   ```
 - **In-game commands (`modern_warfare`, `overpressure` & `acoustics`):**
   - `/modern_warfare inspect <owa|cruise|ballistic> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
-  - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
+  - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.

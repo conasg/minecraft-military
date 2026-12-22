@@ -2,6 +2,7 @@ package com.conasg.overpressure.mc.client;
 
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import com.conasg.overpressure.mc.network.BlastTraumaPayload;
+import com.conasg.overpressure.mc.network.FuelMistPayload;
 import com.conasg.overpressure.mc.network.GasVolumePayload;
 import com.conasg.overpressure.mc.network.RadiationDebugPayload;
 import com.conasg.overpressure.mc.network.RadiationStatePayload;
@@ -31,10 +32,14 @@ public final class OverpressureClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(RadiationDebugPayload.TYPE, (payload, ctx) ->
                 ctx.client().execute(() -> ClientRadiationState.updateDebug(payload)));
 
+        ClientPlayNetworking.registerGlobalReceiver(FuelMistPayload.TYPE, (payload, ctx) ->
+                ctx.client().execute(() -> FuelMistAudio.handlePayload(payload)));
+
         ClientPlayNetworking.registerGlobalReceiver(GasVolumePayload.TYPE, (payload, ctx) ->
                 ctx.client().execute(() -> ClientGasVolumeManager.handlePayload(payload)));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            FuelMistAudio.tick(mc);
             if (mc.level != null) {
                 BlastTextures.ensureRegistered();
             }
@@ -49,6 +54,7 @@ public final class OverpressureClient implements ClientModInitializer {
                 mc.execute(() -> {
                     ClientBlastManager.clear();
                     BlastExposureGrid.clear();
+            FuelMistAudio.clear();
                     ClientGasVolumeManager.clear();
                     ClientRadiationState.clear();
                     DynamicBlastAudio.clear();

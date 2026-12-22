@@ -1653,9 +1653,10 @@ void main() {
                 dens = sampleWpBurstVolume(p, majorR, ageSec, phase, false);
             } else {
                 vec3 dv = sampleGroundBurst(p, capY, majorR, burstR, ageSec, surfaceContact, i, terrainSpan, phase, false);
-                dens = dv.x;
-                hint = dv.y;
                 earthShare = dv.z;
+                // A fuel-air burst burns above the ground rather than digging into it
+                dens = dv.x * ((packed & 128) != 0 ? 1.0 - 0.88 * earthShare : 1.0);
+                hint = dv.y;
             }
 
             vec3 fb = vec3(0.0);
@@ -1872,7 +1873,8 @@ void main() {
         float trans = 1.0;
         vec3 invSize = 1.0 / max(g1.xyz, vec3(1.0));
         vec3 gasCol = g2.rgb;
-        float gFade = g0.w;
+        bool burning = g0.w > 1.001; // see GasVolumePayload.BURNING
+        float gFade = burning ? g0.w - 1.0 : g0.w;
         float timeAnim = ScreenAndTime.z;
 
         for (int s = 0; s < GSTEPS; s++) {
@@ -1895,6 +1897,10 @@ void main() {
                 float sunD = sampleGasVoxelTrilinear(uvwSun, gi);
                 float sunLit = exp(-sunD * 1.7);
                 vec3 litCol = gasCol * (vec3(0.42, 0.46, 0.52) + vec3(0.95, 0.94, 0.90) * sunLit * 0.85) * dayLight;
+
+                if (burning) {
+                    litCol = mix(gasCol * vec3(0.75, 0.55, 0.35), vec3(1.0, 0.80, 0.42), smoothstep(0.35, 0.75, n)) * (0.55 + 0.75 * gFade);
+                }
 
                 // High optical extinction so tactical smoke genuinely blocks vision as solid cover!
                 float stepAlpha = 1.0 - exp(-d * 1.48 * dt);

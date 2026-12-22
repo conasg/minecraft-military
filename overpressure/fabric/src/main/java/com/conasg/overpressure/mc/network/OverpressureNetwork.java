@@ -19,6 +19,7 @@ public final class OverpressureNetwork {
         PayloadTypeRegistry.clientboundPlay().register(RadiationStatePayload.TYPE, RadiationStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RadiationDebugPayload.TYPE, RadiationDebugPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GasVolumePayload.TYPE, GasVolumePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(FuelMistPayload.TYPE, FuelMistPayload.CODEC);
     }
 
     /** Sends one compact detonation packet to every player in {@code level} within visual range. */
@@ -34,6 +35,20 @@ public final class OverpressureNetwork {
             if (dx * dx + dy * dy + dz * dz <= maxDistSq
                     && player.connection != null
                     && ServerPlayNetworking.canSend(player, BlastDetonatePayload.TYPE)) {
+                ServerPlayNetworking.send(player, payload);
+            }
+        }
+    }
+
+    /** Tells everybody who could hear it that a thermobaric warhead has started releasing its mist. */
+    public static void broadcastFuelMist(ServerLevel level, BlastSpec spec) {
+        double range = BlastPhysics.characteristicRadii(spec).visualRange();
+        FuelMistPayload payload = new FuelMistPayload(
+                spec.origin().x(), spec.origin().y(), spec.origin().z(), spec.energyMJ(), spec.seed());
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(payload.x(), payload.y(), payload.z()) <= range * range
+                    && player.connection != null
+                    && ServerPlayNetworking.canSend(player, FuelMistPayload.TYPE)) {
                 ServerPlayNetworking.send(player, payload);
             }
         }

@@ -30,6 +30,9 @@ public record GasVolumePayload(
     public static final int VOL_Z = 24;
     public static final int VOL_TOTAL = VOL_X * VOL_Y * VOL_Z; // 6,912 bytes raw
 
+    /** Added to {@code fade} for a volume that is on fire: it glows instead of being lit by the sky. */
+    public static final float BURNING = 1.0f;
+
     public static final Type<GasVolumePayload> TYPE = new Type<>(Overpressure.id("gas_volume"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, GasVolumePayload> CODEC =

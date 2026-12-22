@@ -22,6 +22,8 @@ public enum WarheadType {
     CLUSTER,
     /** Scatters incendiary fire across the area. */
     NAPALM,
+    /** Spreads a fuel mist through openings, then ignites it. */
+    THERMOBARIC,
     /** Tactical nuclear detonation (surface, airburst, EMP, salted, or neutron). */
     NUCLEAR
 }

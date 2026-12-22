@@ -1,6 +1,7 @@
 package com.conasg.overpressure.mc.engine;
 
 import com.conasg.overpressure.core.math.Vec3;
+import com.conasg.overpressure.core.sim.FuelAirField;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.PlumeSpec;
@@ -14,6 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Primary public entry point for triggering Overpressure detonations and non-explosive gas/smoke
@@ -24,6 +26,7 @@ public final class OverpressureEngine {
     private static final AtomicInteger NEXT_BLAST_ID = new AtomicInteger(1);
     private static final List<ActiveBlastJob> ACTIVE_JOBS = new CopyOnWriteArrayList<>();
     private static final List<ActivePlumeJob> ACTIVE_PLUMES = new CopyOnWriteArrayList<>();
+    private static final List<ActiveFuelAirJob> ACTIVE_FUEL_AIR = new CopyOnWriteArrayList<>();
 
     private static volatile ExecutorService workerPool;
 
@@ -60,10 +63,28 @@ public final class OverpressureEngine {
                 OverpressureConfig.maxBlastRadiusCapBlocks());
         int id = NEXT_BLAST_ID.getAndIncrement();
         BlastHandle handle = new BlastHandle(id, spec);
-        ActiveBlastJob job = new ActiveBlastJob(level, id, spec, handle, ensureWorkerPool());
+        startBlast(level, id, spec, handle, null);
+        return handle;
+    }
+
+    static void startBlast(ServerLevel level, int id, BlastSpec spec, BlastHandle handle, @Nullable FuelAirField fuelAir) {
         // Acoustic arrival is synced to the expanding shockwave on each client (ClientBlastInstance)
         // rather than broadcasting an instant server-wide explosion sound at t = 0.
-        ACTIVE_JOBS.add(job);
+        ACTIVE_JOBS.add(new ActiveBlastJob(level, id, spec, handle, ensureWorkerPool(), fuelAir));
+    }
+
+    /**
+     * Detonates a two-stage thermobaric warhead: a fuel mist spreads for three quarters of a second,
+     * seeping through open doors, shafts and gaps, and then ignites. Anyone under cover that the mist or
+     * its pressure can reach is hit hard; sealed rooms are untouched.
+     */
+    public static BlastHandle detonateFuelAir(ServerLevel level, BlastSpec requested) {
+        BlastSpec spec = seatSurfaceBurst(level, requested).withServerCaps(
+                OverpressureConfig.allowTerrainDestruction(),
+                OverpressureConfig.maxBlastRadiusCapBlocks());
+        int id = NEXT_BLAST_ID.getAndIncrement();
+        BlastHandle handle = new BlastHandle(id, spec);
+        ACTIVE_FUEL_AIR.add(new ActiveFuelAirJob(level, id, spec, handle, ensureWorkerPool()));
         return handle;
     }
 
@@ -136,6 +157,7 @@ public final class OverpressureEngine {
 
     /** Called every server tick via {@code ServerTickEvents.END_SERVER_TICK}. */
     public static void tickServer(MinecraftServer server) {
+        ACTIVE_FUEL_AIR.removeIf(ActiveFuelAirJob::tick);
         if (!ACTIVE_JOBS.isEmpty()) {
             Iterator<ActiveBlastJob> it = ACTIVE_JOBS.iterator();
             while (it.hasNext()) {
@@ -161,8 +183,12 @@ public final class OverpressureEngine {
         for (ActiveBlastJob job : ACTIVE_JOBS) {
             job.cancel();
         }
+        for (ActiveFuelAirJob job : ACTIVE_FUEL_AIR) {
+            job.cancel();
+        }
         ACTIVE_JOBS.clear();
         ACTIVE_PLUMES.clear();
+        ACTIVE_FUEL_AIR.clear();
         ExecutorService pool = workerPool;
         if (pool != null) {
             workerPool = null;
@@ -171,7 +197,7 @@ public final class OverpressureEngine {
     }
 
     public static int activeBlastCount() {
-        return ACTIVE_JOBS.size() + ACTIVE_PLUMES.size();
+        return ACTIVE_JOBS.size() + ACTIVE_PLUMES.size() + ACTIVE_FUEL_AIR.size();
     }
 
     /**

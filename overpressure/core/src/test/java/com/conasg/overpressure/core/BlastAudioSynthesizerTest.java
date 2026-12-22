@@ -66,6 +66,20 @@ class BlastAudioSynthesizerTest {
                         + String.format("%.4f", flatTailRms) + ", hills=" + String.format("%.4f", hillsTailRms) + ")");
     }
 
+    @Test
+    void fuelReleaseCracksThenHissesUntilIgnition() {
+        int rate = BlastAudioSynthesizer.SAMPLE_RATE;
+        for (double dist : new double[] {10.0, 60.0, 200.0}) {
+            short[] pcm = BlastAudioSynthesizer.synthesizeFuelRelease(dist, 5L);
+            double crack = rmsSlice(pcm, 0, rate / 20);
+            double hiss = rmsSlice(pcm, rate / 4, rate * 7 / 10);
+            double after = rmsSlice(pcm, rate * 105 / 100, pcm.length);
+            assertTrue(hiss > 0.05, "hiss must stay clearly audible at " + dist + ", got " + hiss);
+            assertTrue(crack > hiss, "the casing burst opens it at " + dist + ", " + crack + " vs " + hiss);
+            assertTrue(after < hiss * 0.2, "it is spent once the mist ignites, got " + after);
+        }
+    }
+
     private static double zeroCrossingRate(short[] pcm, int start, int len) {
         int end = Math.min(pcm.length - 1, start + len);
         int crossings = 0;

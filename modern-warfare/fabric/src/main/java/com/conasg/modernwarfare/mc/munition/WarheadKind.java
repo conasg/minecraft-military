@@ -10,6 +10,7 @@ import com.conasg.modernwarfare.core.warhead.InertWarhead;
 import com.conasg.modernwarfare.core.warhead.NapalmWarhead;
 import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
 import com.conasg.modernwarfare.core.warhead.NuclearWarhead;
+import com.conasg.modernwarfare.core.warhead.ThermobaricWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.mojang.serialization.Codec;
@@ -42,6 +43,10 @@ public enum WarheadKind {
             "Depleted-Uranium deep penetrator — pierces Obsidian & Reinforced Concrete bunkers"),
     NAPALM("napalm", "Napalm", "NAP", true, true, true,
             "Wide incendiary area-denial payload"),
+    THERMOBARIC_LIGHT("thermobaric_light", "Thermobaric (Light)", "TB-L", false, false, true,
+            "Drone-sized fuel-air charge — mist seeps into dugouts through any opening, then ignites. Shut the hatch!"),
+    THERMOBARIC("thermobaric", "Thermobaric", "TB", true, true, false,
+            "Fuel-air charge — mist floods caves and bunkers through any opening, then ignites. Sealed rooms are safe"),
     BLISTER("blister", "Blister Agent", "HD", true, true, true,
             "Persistent incapacitating chemical agent cloud"),
     NERVE("nerve", "Nerve Agent", "VX", true, true, true,
@@ -136,6 +141,8 @@ public enum WarheadKind {
             case BUNKER_BUSTER -> new BunkerBusterWarhead();
             case DU_BUNKER_BUSTER -> BunkerBusterWarhead.depletedUranium();
             case NAPALM -> ballistic ? new NapalmWarhead(16.0, 6.0) : new NapalmWarhead(12.0, 6.0);
+            case THERMOBARIC_LIGHT -> ThermobaricWarhead.light();
+            case THERMOBARIC -> ThermobaricWarhead.heavy();
             case BLISTER -> new ChemicalWarhead(ChemicalAgent.BLISTER, ballistic ? 15.0 : 10.0, 10.0);
             case NERVE -> new ChemicalWarhead(ChemicalAgent.NERVE, ballistic ? 15.0 : 10.0, 10.0);
             case NUCLEAR -> NuclearWarhead.surface();
@@ -161,6 +168,8 @@ public enum WarheadKind {
             case BUNKER_BUSTER -> ModernWarfareRegistries.WARHEAD_BUNKER_BUSTER;
             case DU_BUNKER_BUSTER -> ModernWarfareRegistries.WARHEAD_DU_BUNKER_BUSTER;
             case NAPALM -> ModernWarfareRegistries.WARHEAD_NAPALM;
+            case THERMOBARIC_LIGHT -> ModernWarfareRegistries.WARHEAD_THERMOBARIC_LIGHT;
+            case THERMOBARIC -> ModernWarfareRegistries.WARHEAD_THERMOBARIC;
             case BLISTER -> ModernWarfareRegistries.WARHEAD_BLISTER;
             case NERVE -> ModernWarfareRegistries.WARHEAD_NERVE;
             case NUCLEAR -> ModernWarfareRegistries.WARHEAD_NUCLEAR;

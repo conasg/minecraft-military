@@ -55,6 +55,17 @@ public class WarheadGameTests {
         assertWarhead(ModernWarfareRegistries.MISSILE_BUNKER_BUSTER, "bunker_buster");
         assertWarhead(ModernWarfareRegistries.MISSILE_CLUSTER, "cluster");
         assertWarhead(ModernWarfareRegistries.MISSILE_NAPALM, "napalm");
+        if (!WarheadKind.THERMOBARIC_LIGHT.fits(WarheadKind.AirframeKind.OWA)
+                || WarheadKind.THERMOBARIC_LIGHT.fits(WarheadKind.AirframeKind.CRUISE)
+                || WarheadKind.THERMOBARIC.fits(WarheadKind.AirframeKind.OWA)
+                || !WarheadKind.THERMOBARIC.fits(WarheadKind.AirframeKind.CRUISE)
+                || !WarheadKind.THERMOBARIC.fits(WarheadKind.AirframeKind.BALLISTIC)) {
+            throw assertFail("light thermobaric is for drones, the full-size one for cruise and ballistic missiles");
+        }
+        if (!helper.getLevel().getServer().getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, ModernWarfare.id("warhead_thermobaric"))).isPresent()) {
+            throw assertFail("thermobaric warhead recipe did not load");
+        }
         assertWarhead(ModernWarfareRegistries.MISSILE_INERT, "inert");
         assertWarhead(ModernWarfareRegistries.MISSILE_ITEM, "marker");
         helper.succeed();

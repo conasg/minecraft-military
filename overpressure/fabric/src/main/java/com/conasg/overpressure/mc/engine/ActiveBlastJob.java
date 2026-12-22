@@ -11,6 +11,7 @@ import com.conasg.overpressure.core.physics.ShockwaveExposure;
 import com.conasg.overpressure.core.physics.TraumaModel;
 import com.conasg.overpressure.core.sim.CraterGeologyPlanner;
 import com.conasg.overpressure.core.sim.CraterRaytracer;
+import com.conasg.overpressure.core.sim.FuelAirField;
 import com.conasg.overpressure.core.sim.GasPlumeSolver;
 import com.conasg.overpressure.core.sim.IncendiaryPlanner;
 import com.conasg.overpressure.core.sim.TreeBlastPlanner;
@@ -48,6 +49,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -114,6 +117,9 @@ final class ActiveBlastJob {
     private boolean awaitingChunks = false;
     private int chunkWaitTicks = 0;
     private SubChunkSnapshotView snapshot;
+    /** Spread of the ignited fuel mist; only thermobaric warheads have one. */
+    @Nullable
+    private final FuelAirField fuelAir;
     private CompletableFuture<PromptSolveResult> promptFuture;
     private CompletableFuture<WavefrontSolver> wavefrontOnlyFuture;
     private CompletableFuture<WavefrontEffectsResult> wavefrontEffectsFuture;
@@ -166,7 +172,9 @@ final class ActiveBlastJob {
     private GasPlumeSolver gasSolver;
     private int gasStepsTaken = 0;
 
-    ActiveBlastJob(ServerLevel level, int blastId, BlastSpec spec, BlastHandle handle, Executor workerPool) {
+    ActiveBlastJob(ServerLevel level, int blastId, BlastSpec spec, BlastHandle handle, Executor workerPool,
+                   @Nullable FuelAirField fuelAir) {
+        this.fuelAir = fuelAir;
         this.level = level;
         this.blastId = blastId;
         this.spec = spec;
@@ -859,6 +867,17 @@ final class ActiveBlastJob {
                         : (0.18 * skyExp);
                 localP = BlastPhysics.peakOverpressureKPa(spec, dist) * shelter;
                 localI = BlastPhysics.specificImpulseKPaMs(spec, dist) * shelter;
+            }
+            if (fuelAir != null && !openSky) {
+                // Under a roof the fuel burns in the room itself, and the walls hold the pressure in
+                double confined = fuelAir.confinedPressureKPa(bodyPos.x(), bodyPos.y(), bodyPos.z());
+                if (confined > localP) {
+                    localP = confined;
+                    localI = confined * BlastPhysics.positivePhaseDurationMs(spec, dist) * 0.5;
+                }
+                if (fuelAir.mistReaches(bodyPos.x(), bodyPos.y(), bodyPos.z())) {
+                    entity.igniteForSeconds(6.0f);
+                }
             }
             ShockwaveExposure exp = TraumaModel.evaluateShockwave(spec, bodyPos, localP, localI, losFrac);
             if (exp.tier() != ShockwaveExposure.TraumaTier.NONE) {
