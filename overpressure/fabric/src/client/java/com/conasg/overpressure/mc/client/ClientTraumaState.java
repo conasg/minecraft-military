@@ -34,6 +34,10 @@ public final class ClientTraumaState {
     private static float cameraShake = 0.0f;
     private static float shakeClock = 0.0f;
 
+    private static float groundRumble = 0.0f;
+    private static int groundRumbleTicks = 0;
+    private static int groundRumbleTotalTicks = 1;
+
     private ClientTraumaState() {}
 
     public static void clear() {
@@ -53,6 +57,8 @@ public final class ClientTraumaState {
         shockwaveRippleStrength = 0.0f;
         shockwaveRippleProgress = 1.0f;
         cameraShake = 0.0f;
+        groundRumble = 0.0f;
+        groundRumbleTicks = 0;
     }
 
     /** Applies a server-authored prompt flash or delayed shockwave trauma packet. */
@@ -110,6 +116,16 @@ public final class ClientTraumaState {
             shockwaveRippleStrength = Math.max(shockwaveRippleStrength, shakeStrength * 0.7f);
             shockwaveRippleProgress = 0.0f;
         }
+    }
+
+    /** Long, low shaking felt through the ground while sheltering. */
+    public static void addGroundRumble(float strength, float seconds) {
+        if (strength < groundRumbleLevel(0.0f)) {
+            return;
+        }
+        groundRumble = Mth.clamp(strength, 0.0f, 1.0f);
+        groundRumbleTotalTicks = Math.max(1, Math.round(seconds * 20.0f));
+        groundRumbleTicks = groundRumbleTotalTicks;
     }
 
     /** Advances all sensory decay curves once per client tick (20 Hz). */
@@ -187,6 +203,10 @@ public final class ClientTraumaState {
             }
         }
 
+        if (groundRumbleTicks > 0) {
+            groundRumbleTicks--;
+        }
+
         // Camera shake decay
         cameraShake = Math.max(0.0f, cameraShake * 0.87f - 0.006f);
     }
@@ -237,21 +257,33 @@ public final class ClientTraumaState {
         return cameraShake;
     }
 
-    public static float shakeYawOffset(float partialTick) {
-        if (cameraShake <= 0.004f) {
+    public static boolean isShaking() {
+        return cameraShake > 0.004f || groundRumbleTicks > 0;
+    }
+
+    /** Swells over the first quarter second, then rolls away. */
+    private static float groundRumbleLevel(float partialTick) {
+        if (groundRumbleTicks <= 0) {
             return 0.0f;
         }
+        float elapsed = groundRumbleTotalTicks - groundRumbleTicks + partialTick;
+        float remaining = Mth.clamp(1.0f - elapsed / groundRumbleTotalTicks, 0.0f, 1.0f);
+        return groundRumble * Math.min(1.0f, elapsed / 5.0f) * (float) Math.pow(remaining, 1.4);
+    }
+
+    public static float shakeYawOffset(float partialTick) {
         float t = shakeClock + partialTick;
-        float amp = cameraShake * cameraShake * 7.5f;
-        return (Mth.sin(t * 2.7f) * 0.6f + Mth.sin(t * 6.3f) * 0.4f) * amp;
+        float jolt = cameraShake * cameraShake * 7.5f;
+        float rumble = groundRumbleLevel(partialTick) * 0.45f;
+        return (Mth.sin(t * 2.7f) * 0.6f + Mth.sin(t * 6.3f) * 0.4f) * jolt
+                + (Mth.sin(t * 1.3f) * 0.6f + Mth.sin(t * 2.1f + 0.8f) * 0.4f) * rumble;
     }
 
     public static float shakePitchOffset(float partialTick) {
-        if (cameraShake <= 0.004f) {
-            return 0.0f;
-        }
         float t = shakeClock + partialTick;
-        float amp = cameraShake * cameraShake * 5.8f;
-        return (Mth.cos(t * 3.1f) * 0.55f + Mth.sin(t * 7.1f) * 0.45f) * amp;
+        float jolt = cameraShake * cameraShake * 5.8f;
+        float rumble = groundRumbleLevel(partialTick) * 0.65f;
+        return (Mth.cos(t * 3.1f) * 0.55f + Mth.sin(t * 7.1f) * 0.45f) * jolt
+                + (Mth.sin(t * 1.7f + 0.4f) * 0.6f + Mth.sin(t * 2.6f) * 0.4f) * rumble;
     }
 }

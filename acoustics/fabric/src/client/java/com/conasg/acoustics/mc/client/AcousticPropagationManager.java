@@ -173,6 +173,23 @@ public final class AcousticPropagationManager {
             short[] customDirectPcm,
             boolean allowReflections,
             SoundSource soundSource) {
+        playImpulse(spec, customDirectPcm, allowReflections, soundSource, false);
+    }
+
+    /**
+     * Plays a caller-supplied impulse that reaches the listener through the ground: surrounding walls do
+     * not muffle it, and arrival listeners are not told because the air blast is still on its way.
+     */
+    public static void playGroundBorne(AcousticEventSpec spec, short[] pcm, SoundSource soundSource) {
+        playImpulse(spec, pcm, false, soundSource, true);
+    }
+
+    private static void playImpulse(
+            AcousticEventSpec spec,
+            short[] customDirectPcm,
+            boolean allowReflections,
+            SoundSource soundSource,
+            boolean groundBorne) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || customDirectPcm == null || customDirectPcm.length == 0) {
             return;
@@ -185,14 +202,21 @@ public final class AcousticPropagationManager {
             return;
         }
 
-        notifyArrivalListeners(spec.x(), spec.y(), spec.z());
+        if (!groundBorne) {
+            notifyArrivalListeners(spec.x(), spec.y(), spec.z());
+        }
 
         double rxDb = Math.max(AcousticPhysics.AUDIBILITY_THRESHOLD_DB + 4.0,
                 AcousticPhysics.receivedSplDb(spec, dist));
         AcousticLod lod = AcousticPhysics.classifyLod(spec, dist);
-        float occlusion = (allowReflections && lod.localOcclusionProbe())
-                ? probeLocalOcclusion(level, listener, spec.x(), spec.y(), spec.z(), dist)
-                : Math.min(0.45f, cachedIndoorEnclosure * 0.55f);
+        float occlusion;
+        if (groundBorne) {
+            occlusion = 0.0f;
+        } else if (allowReflections && lod.localOcclusionProbe()) {
+            occlusion = probeLocalOcclusion(level, listener, spec.x(), spec.y(), spec.z(), dist);
+        } else {
+            occlusion = Math.min(0.45f, cachedIndoorEnclosure * 0.55f);
+        }
 
         double cutoffHz = AcousticPhysics.effectiveCutoffHz(dist, occlusion);
         float lpGain = AcousticPhysics.occlusionToEfxGain(occlusion);

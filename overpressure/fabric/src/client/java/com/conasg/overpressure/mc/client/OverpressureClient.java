@@ -48,6 +48,7 @@ public final class OverpressureClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) ->
                 mc.execute(() -> {
                     ClientBlastManager.clear();
+                    BlastExposureGrid.clear();
                     ClientGasVolumeManager.clear();
                     ClientRadiationState.clear();
                     DynamicBlastAudio.clear();

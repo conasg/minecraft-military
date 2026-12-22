@@ -28,6 +28,10 @@ layout(location = 0) out vec4 fragColor;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float TERRAIN_HEIGHT_RANGE = 48.0;
 
+// Exposure box around the camera; must match BlastExposureGrid.java
+const ivec3 VOX_DIMS = ivec3(64, 48, 64);
+const float EXPOSURE_REACH = 32.0; // blocks from outdoors at which exposure hits 0 (ExposureField.MAX_REACH)
+
 // --- Fast 3D procedural value noise & FBM ---
 
 float hash31(vec3 p) {
@@ -163,22 +167,58 @@ float sampleGasVoxelTrilinear(vec3 uvw, int slot) {
     return mix(d0, d1, fy);
 }
 
-// World-locked 48x24x48 local 3D voxel occlusion & open-sky lookup (8x3 Y-slice tiles = 384x144).
+bool insideVoxelBox(ivec3 cell) {
+    return all(greaterThanEqual(cell, ivec3(0))) && all(lessThan(cell, VOX_DIMS));
+}
+
+// R = opaque (1) or partial light blocker (0.25), G = sky directly overhead, B = light exposure, A = dust exposure.
+vec4 fetchVoxel(ivec3 cell) {
+    return texelFetch(VoxelOccSampler,
+            ivec2((cell.y & 7) * VOX_DIMS.x + cell.x, (cell.y >> 3) * VOX_DIMS.z + cell.z), 0);
+}
+
 // Returns vec3(solidOccluder, openSkyOverhead, inBounds).
 vec3 sampleVoxelOcc(vec3 relPos) {
-    if (VoxelOrigin.w < 0.5) {
+    ivec3 cell = ivec3(floor(relPos - VoxelOrigin.xyz));
+    if (VoxelOrigin.w < 0.5 || !insideVoxelBox(cell)) {
         return vec3(0.0, 1.0, 0.0);
     }
-    vec3 g = floor(relPos - VoxelOrigin.xyz);
-    if (any(lessThan(g, vec3(0.0))) || any(greaterThanEqual(g, vec3(48.0, 24.0, 48.0)))) {
-        return vec3(0.0, 1.0, 0.0);
+    return vec3(fetchVoxel(cell).rg, 1.0);
+}
+
+// Smooth vec3(lightExposure, dustExposure, inBounds). Wall blocks are left out of the average, so
+// outdoor values never bleed through a wall into the room behind it.
+vec3 sampleExposure(vec3 relPos) {
+    vec3 g = relPos - VoxelOrigin.xyz - 0.5;
+    ivec3 base = ivec3(floor(g));
+    if (VoxelOrigin.w < 0.5 || !insideVoxelBox(base) || !insideVoxelBox(base + 1)) {
+        return vec3(1.0, 1.0, 0.0);
     }
-    int lx = int(g.x);
-    int ly = int(g.y);
-    int lz = int(g.z);
-    ivec2 texel = ivec2((ly & 7) * 48 + lx, (ly >> 3) * 48 + lz);
-    vec2 rg = texelFetch(VoxelOccSampler, texel, 0).rg;
-    return vec3(rg.r, rg.g, 1.0);
+    vec3 f = g - vec3(base);
+    vec2 sum = vec2(0.0);
+    float weight = 0.0;
+    for (int k = 0; k < 8; k++) {
+        ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2);
+        vec4 v = fetchVoxel(base + o);
+        if (v.r > 0.1) {
+            continue;
+        }
+        vec3 w3 = mix(1.0 - f, f, vec3(o));
+        float w = w3.x * w3.y * w3.z;
+        sum += v.ba * w;
+        weight += w;
+    }
+    return vec3(weight > 0.02 ? sum / weight : vec2(0.0), 1.0);
+}
+
+// Fraction of outdoor light left at an exposure (mirrors ExposureField.lightFraction).
+float lightFraction(float exposure) {
+    return pow(clamp(exposure, 0.0, 1.0), 1.7);
+}
+
+// Adds light to an already-lit pixel, keeping its texture and hue. `amount` is relative illumination.
+vec3 relight(vec3 col, vec3 lightCol, float amount) {
+    return col + lightCol * col * (amount / (dot(col, LUMA) + 0.12));
 }
 
 // Compute a jitter-free air-side ray origin just off the reconstructed surface pixel.
@@ -196,7 +236,7 @@ vec3 computeVoxelRayStart(vec3 hitRel, vec3 rd, vec3 surfN, bool hasValidNormal,
     return start;
 }
 
-// Exact deterministic 3D Amanatides & Woo voxel DDA through VoxelOccSampler (48x24x48).
+// Exact deterministic 3D Amanatides & Woo voxel DDA through VoxelOccSampler.
 // Returns vec3(unblocked [0..1], exitDist, lastOpenSkyOverhead [0..1]).
 vec3 traceVoxelDda(vec3 startRel, vec3 dir, float maxDist, int maxSteps) {
     if (VoxelOrigin.w < 0.5) {
@@ -204,11 +244,11 @@ vec3 traceVoxelDda(vec3 startRel, vec3 dir, float maxDist, int maxSteps) {
     }
     vec3 p = startRel - VoxelOrigin.xyz;
     ivec3 cell = ivec3(floor(p));
-    if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, ivec3(48, 24, 48)))) {
+    if (!insideVoxelBox(cell)) {
         return vec3(1.0, 0.0, 1.0);
     }
 
-    vec2 rg0 = texelFetch(VoxelOccSampler, ivec2((cell.y & 7) * 48 + cell.x, (cell.y >> 3) * 48 + cell.z), 0).rg;
+    vec2 rg0 = fetchVoxel(cell).rg;
     if (rg0.r > 0.5) {
         return vec3(0.0, 0.0, 0.0);
     }
@@ -229,7 +269,7 @@ vec3 traceVoxelDda(vec3 startRel, vec3 dir, float maxDist, int maxSteps) {
     vec3 tMax = nextBound * invDir;
     float tCur = 0.0;
 
-    for (int s = 0; s < 48; s++) {
+    for (int s = 0; s < 96; s++) {
         if (s >= maxSteps) {
             break;
         }
@@ -249,10 +289,10 @@ vec3 traceVoxelDda(vec3 startRel, vec3 dir, float maxDist, int maxSteps) {
         if (tCur >= maxDist) {
             return vec3(1.0, maxDist, lastSky);
         }
-        if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, ivec3(48, 24, 48)))) {
+        if (!insideVoxelBox(cell)) {
             return vec3(1.0, tCur, lastSky);
         }
-        vec2 rg = texelFetch(VoxelOccSampler, ivec2((cell.y & 7) * 48 + cell.x, (cell.y >> 3) * 48 + cell.z), 0).rg;
+        vec2 rg = fetchVoxel(cell).rg;
         if (rg.r > 0.5) {
             return vec3(0.0, tCur, 0.0);
         }
@@ -888,12 +928,12 @@ float traceBlastLightVis(
     float voxelExitDist = 0.0;
     if (startVox.z > 0.5) {
         float ddaMax = max(0.0, dist - 1.0);
-        vec3 dda = traceVoxelDda(voxRayStart, lDir, ddaMax, 42);
+        vec3 dda = traceVoxelDda(voxRayStart, lDir, ddaMax, 80);
         if (dda.x < 0.5) {
             return 0.0;
         }
         voxelExitDist = dda.y;
-        if (dda.y < ddaMax && lDir.y > 0.05 && (voxRayStart.y + lDir.y * dda.y) >= (VoxelOrigin.y + 23.5) && dda.z < 0.5) {
+        if (dda.y < ddaMax && lDir.y > 0.05 && (voxRayStart.y + lDir.y * dda.y) >= (VoxelOrigin.y + float(VOX_DIMS.y) - 0.5) && dda.z < 0.5) {
             return 0.0;
         }
     }
@@ -935,6 +975,65 @@ float traceBlastLightVis(
     return lambert * vis;
 }
 
+// Dust blown into caves, tunnels and shafts by the blast wind: arrives just behind the shock front, pushes a
+// few blocks in from the opening, then hangs and settles. Returns premultiplied colour + opacity.
+vec4 marchCaveDust(
+        int blastIdx, vec3 rd, float sceneDist, float jitter, vec3 dustCol, vec3 daylightCol, vec3 fireCol) {
+    int base = blastIdx * 7;
+    vec4 b0 = Blasts[base];
+    vec4 b1 = Blasts[base + 1];
+    vec4 b3 = Blasts[base + 3];
+    vec4 b4 = Blasts[base + 4];
+    bool nuclear = (int(b0.w + 0.5) & 64) != 0;
+    float ageSec = b3.x;
+
+    float reachR = max(b3.w, 1.0); // farthest the shock front travels
+    float maxDepth = nuclear ? 11.0 : 6.0;
+
+    const int STEPS = 24;
+    float tEnd = min(sceneDist, 40.0);
+    float dt = tEnd / float(STEPS);
+    vec3 accum = vec3(0.0);
+    float trans = 1.0;
+    for (int s = 0; s < STEPS; s++) {
+        float t = (float(s) + jitter) * dt;
+        vec3 pRel = rd * t;
+        ivec3 cell = ivec3(floor(pRel - VoxelOrigin.xyz));
+        if (!insideVoxelBox(cell)) {
+            continue;
+        }
+        float nearestDust = fetchVoxel(cell).a;
+        if (nearestDust <= 0.0 || nearestDust >= 0.999) {
+            continue; // sealed off, or outdoors where the main surge volume already draws dust
+        }
+        vec3 p = pRel - b0.xyz;
+        float dist = length(p.xz);
+        float localAge = ageSec - (0.3 + dist / 343.0);
+        float gust = 1.0 - smoothstep(0.30, 0.95, dist / reachR);
+        if (localAge <= 0.0 || gust <= 0.01) {
+            continue;
+        }
+        vec3 exposure = sampleExposure(pRel);
+        float depth = (1.0 - exposure.y) * EXPOSURE_REACH;
+        float front = maxDepth * (1.0 - exp(-localAge / 1.6)) * (0.45 + 0.55 * gust);
+        float body = 1.0 - smoothstep(front * 0.25, front, depth);
+        if (body <= 0.001) {
+            continue;
+        }
+        // Scrolling the noise along the depth axis reads as dust streaming inward
+        vec3 c = p / 7.0 + vec3(0.0, 0.10 * depth - 0.16 * min(localAge, 8.0) - 0.01 * localAge, Blasts[base + 6].z);
+        float billow = noiseVol(c).r;
+        float settle = exp(-max(0.0, localAge - 5.0) / 7.0);
+        float dens = body * settle * gust * b4.y * (0.15 + 1.25 * billow * billow);
+        float stepAlpha = 1.0 - exp(-dens * (nuclear ? 0.42 : 0.26) * dt);
+        float lit = lightFraction(exposure.x);
+        vec3 dust = dustCol * (daylightCol * lit + 0.015) + dustCol * fireCol * lit;
+        accum += trans * dust * stepAlpha;
+        trans *= 1.0 - stepAlpha;
+    }
+    return vec4(accum, 1.0 - trans);
+}
+
 void main() {
     vec2 uv = texCoord;
     vec2 centered = uv - 0.5;
@@ -958,6 +1057,8 @@ void main() {
     float blastThermalHeat = 0.0;
     vec3 camVox = sampleVoxelOcc(vec3(0.0));
     bool camUnderRoof = (camVox.z > 0.5) && (camVox.y < 0.5);
+    // 1 outdoors, fading to 0 as the camera goes deeper into cover
+    float camOutdoors = lightFraction(sampleExposure(vec3(0.0)).x);
     vec3 sunDir = normalize(SunAndAmbient.xyz);
 
     // 1. 3D World-Space Shockwave Air-Refraction
@@ -972,8 +1073,6 @@ void main() {
         int packed = int(b0.w + 0.5);
         int style = packed & 15;
         bool surfaceContact = (packed & 32) != 0;
-        float ambientVis = float((packed >> 7) & 15) / 15.0;
-        if (ambientVis < 0.01) continue;
         float shockR = b3.z;
         float shockMaxR = b3.w;
 
@@ -998,7 +1097,7 @@ void main() {
                     float rim = pow(clamp(grazing, 0.0, 1.0), 3.0);
                     float progress = shockR / max(shockMaxR, 1.0);
                     float fade = (1.0 - progress) * (1.0 - progress);
-                    float w = ambientVis * groundClear;
+                    float w = groundClear;
                     vec2 bend = (shellN.xy) * rim * fade * 0.012 * w;
                     refractUv = clamp(refractUv + bend, 0.001, 0.999);
                     shockMistAccum += rim * fade * (style == 1 ? 0.26 : 0.14) * w;
@@ -1010,7 +1109,8 @@ void main() {
     // 2. Screen-space shockwave camera ripple
     float rippleStrength = ShockwaveAndCounts.x;
     float rippleProg = ShockwaveAndCounts.y;
-    if (!camUnderRoof && rippleStrength > 0.005 && rippleProg < 1.0) {
+    rippleStrength *= camOutdoors * camOutdoors; // the air shock does not follow the player into cover
+    if (rippleStrength > 0.005 && rippleProg < 1.0) {
         float ringRadius = rippleProg * 1.15;
         float ringWidth = 0.09 + 0.05 * rippleProg;
         float ring = exp(-pow((radialDist - ringRadius) / ringWidth, 2.0));
@@ -1070,6 +1170,21 @@ void main() {
     vec3 voxRayStart = hasSceneHit ? computeVoxelRayStart(hitRel, rd, surfN, hasValidNormal, sceneDist) : vec3(0.0);
     vec3 startVox = hasSceneHit ? sampleVoxelOcc(voxRayStart) : vec3(0.0, 1.0, 0.0);
 
+    // Fraction of outdoor light reaching this surface: the flash enters caves only as brighter daylight
+    float surfaceOutdoors = 1.0;
+    if (hasSceneHit && VoxelOrigin.w > 0.5) {
+        vec3 exposure = sampleExposure(hitRel + (hasValidNormal ? surfN * 0.5 : -rd * 0.3));
+        if (exposure.z > 0.5 && exposure.x <= 0.0) {
+            exposure = sampleExposure(hitRel - rd * min(0.6, sceneDist * 0.5));
+        }
+        surfaceOutdoors = lightFraction(exposure.x);
+        if (exposure.z < 0.5) {
+            // Beyond the box: from cover, trust only surfaces that daylight already reaches
+            float litByDay = smoothstep(0.05, 0.25, dot(col, LUMA));
+            surfaceOutdoors = mix(litByDay, 1.0, smoothstep(0.3, 0.8, camOutdoors));
+        }
+    }
+
     // 4a-0. Zero-cost analytic sun-directional cloud shadow on sunlit terrain, structures & water
     // (works identically in both Vanilla and Iris shaderpacks without touching the shadow map pass!)
     if (hasSceneHit && blastCount > 0) {
@@ -1080,7 +1195,7 @@ void main() {
                     : 0.78;
             bool inVoxelBox = startVox.z > 0.5;
             if (sunLitSurface > 0.01 && inVoxelBox) {
-                vec3 sunDda = traceVoxelDda(voxRayStart, sunDir, 40.0, 36);
+                vec3 sunDda = traceVoxelDda(voxRayStart, sunDir, 56.0, 80);
                 if (sunDda.x < 0.5 || sunDda.z < 0.5) {
                     sunLitSurface = 0.0;
                 }
@@ -1135,7 +1250,6 @@ void main() {
         int packed = int(b0.w + 0.5);
         int style = packed & 15;
         bool surfaceContact = (packed & 32) != 0;
-        float ambientVis = float((packed >> 7) & 15) / 15.0;
         float plumeScale = b4.x;
         float fbStr = b4.z;
         float skyGlow = b4.w;
@@ -1154,7 +1268,7 @@ void main() {
             if (style == 4) {
                 float range = max(260.0, Blasts[base + 3].w * 1.1);
                 float skyFace = hasValidNormal ? smoothstep(-0.05, 0.35, surfN.y) : 0.70;
-                float atten = exp(-dist / range) * skyGlow * ambientVis * skyFace * 0.44 * nightBoost;
+                float atten = exp(-dist / range) * skyGlow * surfaceOutdoors * skyFace * 0.44 * nightBoost;
                 col += vec3(0.34, 0.58, 1.0) * atten * (0.42 + 0.58 * col);
             } else {
                 float range = max(34.0, b1.w * 15.0 + plumeScale * 26.0);
@@ -1166,6 +1280,12 @@ void main() {
                             i, getTerrainSpan(i), surfaceContact);
                     vec3 fireCol = mix(fireHot, fireCool, clamp(normD * 1.15, 0.0, 1.0));
                     col += fireCol * (atten * directVis * 1.45 * nightBoost) * (0.45 + 0.55 * col);
+
+                    // Light scattered off the sky and surrounding ground, arriving through any opening
+                    float skyAtten = rawPower / (1.0 + pow(dist / (range * 2.2), 1.6));
+                    float indoorShare = 1.0 - 0.6 * smoothstep(0.80, 1.0, surfaceOutdoors);
+                    col = relight(col, mix(fireCol, vec3(1.0), 0.35),
+                            skyAtten * surfaceOutdoors * indoorShare * 0.85 * nightBoost);
                 }
             }
         }
@@ -1188,11 +1308,11 @@ void main() {
             float innerFlare = 1.0 / (1.0 + pow(perpDist / rInner, 2.2));
             float outerAir = 1.0 / (1.0 + pow(perpDist / rOuter, 1.8));
             vec3 airCol = fireHot * innerFlare * 0.40 + fireCool * outerAir * 0.22;
-            float airWeight = rawPower * ambientVis * colFrac * fwdGate * nightBoost;
+            float airWeight = rawPower * colFrac * fwdGate * nightBoost;
             col += airCol * airWeight;
             if (writeThermalAlpha && style != 3) {
                 bool isNuke = (packed & 64) != 0;
-                float airHeat = (innerFlare * 0.78 + outerAir * 0.38) * rawPower * ambientVis * colFrac * fwdGate * (isNuke ? 1.55 : 0.90);
+                float airHeat = (innerFlare * 0.78 + outerAir * 0.38) * rawPower * colFrac * fwdGate * (isNuke ? 1.55 : 0.90);
                 blastThermalHeat = max(blastThermalHeat, airHeat);
             }
         }
@@ -1216,8 +1336,6 @@ void main() {
 
         int packed = int(b0.w + 0.5);
         int style = packed & 15;
-        float ambientVis = float((packed >> 7) & 15) / 15.0;
-        if (ambientVis < 0.01) continue;
         bool maritime = (packed & 16) != 0;
         bool surfaceContact = (packed & 32) != 0;
         bool nuclear = (packed & 64) != 0;
@@ -1388,22 +1506,24 @@ void main() {
             }
             vec3 pRel = rd * t;
             vec3 p = pRel - b0.xyz;
-            // Use world-locked 3D voxel grid inside +/-24 blocks so rolling dust pours cleanly into
-            // open pits/holes (openSky = 1) while stopping dead at solid blocks and tunnel ceilings!
-            vec3 vox = sampleVoxelOcc(pRel);
+            // Near the camera, clouds thin out over a few blocks into cover and never enter sealed rooms
+            ivec3 voxCell = ivec3(floor(pRel - VoxelOrigin.xyz));
+            bool inVoxels = VoxelOrigin.w > 0.5 && insideVoxelBox(voxCell);
             float sampleGroundY = surfaceContact ? sampleLocalTerrainY(p.xz, i, terrainSpan) : -1e4;
             float pitAtten = 1.0;
-            if (vox.z > 0.5) {
-                if (vox.x > 0.5 || (surfaceContact && vox.y < 0.5)) {
+            if (inVoxels) {
+                float dustExposure = fetchVoxel(voxCell).a;
+                if (dustExposure <= 0.0) {
                     t += dtIn;
                     continue;
                 }
+                pitAtten = exp(-(1.0 - dustExposure) * EXPOSURE_REACH / 2.5);
             } else if (surfaceContact) {
                 if (p.y < sampleGroundY - 2.0) {
                     t += dtIn;
                     continue;
                 }
-                pitAtten = mix(1.0, ambientVis * smoothstep(-2.0, -0.4, p.y - sampleGroundY),
+                pitAtten = mix(1.0, smoothstep(-2.0, -0.4, p.y - sampleGroundY),
                         smoothstep(-0.2, -0.8, p.y - sampleGroundY));
             }
 
@@ -1435,7 +1555,7 @@ void main() {
                 float fbDist = length(p - fbCenterLocal);
                 hint = min(hint, fbDist - fbRad * 1.78);
                 fb = sampleFireball(p, fbCenterLocal, fbRad, fbTurb, fbStrength, ageSec, phase, nuclear, false);
-                fb.x *= smoothstep(0.0, 0.12, fbStrength);
+                fb.x *= smoothstep(0.0, 0.12, fbStrength) * pitAtten;
                 fb.x *= surfaceContact ? smoothstep(-1.4, 0.2, p.y - sampleGroundY) : 1.0;
                 // The fireball displaces the smoke it is made of; dark smoke coils around the outside as it burns.
                 float near = exp(-max(0.0, fbDist - fbRad) / max(0.8, fbRad * 0.85));
@@ -1573,7 +1693,7 @@ void main() {
             float tFb = dot(fbCenter, rd);
             if (tFb > 0.2) {
                 float fbDepthGate = hasSceneHit ? smoothstep(tFb - 1.5, tFb + 4.5, sceneDist) : 1.0;
-                if (camUnderRoof && hasSceneHit && dot(accumEmit, accumEmit) < 0.0001) {
+                if (camUnderRoof && hasSceneHit && surfaceOutdoors < 0.5 && dot(accumEmit, accumEmit) < 0.0001) {
                     fbDepthGate = 0.0;
                 }
                 if (fbDepthGate > 0.002) {
@@ -1591,6 +1711,25 @@ void main() {
                     }
                 }
             }
+        }
+    }
+
+    // 5a. Dust blown into caves, tunnels and shafts
+    if (VoxelOrigin.w > 0.5) {
+        for (int i = 0; i < 4; i++) {
+            if (i >= blastCount) break;
+            int base = i * 7;
+            int packed = int(Blasts[base].w + 0.5);
+            int style = packed & 15;
+            bool maritime = (packed & 16) != 0;
+            bool surfaceContact = (packed & 32) != 0;
+            if (style > 1 || maritime || !surfaceContact) continue;
+            vec4 b2 = Blasts[base + 2];
+            vec4 b4 = Blasts[base + 4];
+            vec3 dustCol = mix(vec3(dot(b2.rgb, LUMA)), b2.rgb, 0.6);
+            vec3 fireCol = blackbody(max(COOL_TEMP_K, Blasts[base + 5].y)) * max(b4.z, b4.w * 0.85) * 0.8;
+            vec4 dust = marchCaveDust(i, rd, sceneDist, jitter, dustCol, vec3(0.80, 0.82, 0.86) * dayLight, fireCol);
+            col = col * (1.0 - dust.a) + dust.rgb;
         }
     }
 
@@ -1655,12 +1794,18 @@ void main() {
 
     // 6. Sky / ambient blast flash overexposure
     float skyFlash = FlashAndBlur.x;
+    // Open sky takes the full flash and surfaces take their share of it; only a camera near the open
+    // is itself dazzled, so from deep cover the flash is just a bright hole and brighter walls.
+    // Eyes adjusted to the dark see that hole flare harder.
+    float flashVeil = skyFlash * (hasSceneHit ? camOutdoors * camOutdoors : 1.0 + 0.8 * (1.0 - camOutdoors));
+    float flashOnSurface = hasSceneHit ? skyFlash * surfaceOutdoors : skyFlash;
     if (skyFlash > 0.005) {
         vec3 warmTint = vec3(1.0, 0.94, 0.82);
         vec3 empTint = vec3(0.68, 0.84, 1.0);
         vec3 flashTint = mix(warmTint, empTint, clamp(FlashAndBlur.w, 0.0, 1.0));
-        col = col + flashTint * (skyFlash * 0.85);
-        col = mix(col, flashTint, clamp(skyFlash * 0.45, 0.0, 0.72));
+        col = relight(col, flashTint, max(0.0, flashOnSurface - flashVeil) * 1.5);
+        col = col + flashTint * (flashVeil * 0.85);
+        col = mix(col, flashTint, clamp(flashVeil * 0.45, 0.0, 0.72));
     }
 
     // 7. Retinal flash blindness: brief dazzling whiteout -> translucent photobleached glare so
@@ -1753,7 +1898,7 @@ void main() {
 
     if (writeThermalAlpha) {
         // Blinding thermal sensor whiteout on prompt detonation flash & nuclear double-flash
-        float thermalFlash = clamp(skyFlash * 1.25 + whiteout * 1.60, 0.0, 1.0);
+        float thermalFlash = clamp(max(flashVeil, flashOnSurface) * 1.25 + whiteout * 1.60, 0.0, 1.0);
         blastThermalHeat = max(blastThermalHeat, thermalFlash);
     }
 

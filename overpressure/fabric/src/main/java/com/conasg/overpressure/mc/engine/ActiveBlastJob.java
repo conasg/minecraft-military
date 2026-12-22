@@ -843,7 +843,7 @@ final class ActiveBlastJob {
             if (shelteredUnderground) {
                 // Underground bases/bunkers under a solid roof or closed hatch take zero air overpressure / knockback
                 // (prevents coarse 4x4x4 nuclear wavefront cells from leaking across 1-3 block ceilings);
-                // TraumaModel still delivers the DISTANT seismic ground rumble & camera shake!
+                // the client adds the ground-borne rumble & shake itself (see GroundRumbleModel).
                 localP = 0.0;
                 localI = 0.0;
             } else if (solvedWavefront != null) {

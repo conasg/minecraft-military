@@ -4,6 +4,7 @@ import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.physics.BlastRadii;
 import com.conasg.overpressure.core.physics.BlastWindField;
+import com.conasg.overpressure.core.physics.GroundRumbleModel;
 import com.conasg.overpressure.core.sim.IncendiaryPlanner;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
@@ -122,6 +123,7 @@ final class ClientBlastInstance {
     double shockwaveRadius = 0.0, prevShockwaveRadius = 0.0;
     final double shockwaveMaxRadius;
     boolean playedDelayedAudio = false;
+    private boolean checkedGroundRumble = false;
 
     ClientBlastInstance(BlastDetonatePayload payload) {
         this.blastId = payload.blastId();
@@ -301,6 +303,7 @@ final class ClientBlastInstance {
             // Exact closed-form match to BlastPhysics.shockwaveArrivalTicks on the server!
             shockwaveRadius = BlastPhysics.shockwaveRadiusBlocks(spec, ageSeconds);
         }
+        checkGroundRumbleArrival(level, ageSeconds);
         checkDelayedAcousticArrival();
 
         if (containedUnderground || highAltEmp) {
@@ -428,16 +431,12 @@ final class ClientBlastInstance {
         }
         net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.mainCamera().position();
         double dist = spec.origin().distanceTo(new Vec3(cam.x, cam.y, cam.z));
-        BlockPos camBlock = BlockPos.containing(cam.x, cam.y, cam.z);
-        float skyExposure = BlastWorldRenderer.hasOpenSkyOverhead(mc.level, cam, camBlock) ? 1.0f : 0.0f;
 
+        // blast.fsh dims the flash per surface by how much outdoor light reaches it, so no shelter test here
         if (highAltEmp) {
-            if (skyExposure <= 0.01f) {
-                return;
-            }
             double empR = Math.max(200.0, BlastPhysics.empRadiusBlocks(spec));
             if (dist < empR * 1.25) {
-                float strength = (float) Math.max(0.22, Math.min(0.64, 0.68 * (1.0 - dist / (empR * 1.35)))) * skyExposure;
+                float strength = (float) Math.max(0.22, Math.min(0.64, 0.68 * (1.0 - dist / (empR * 1.35))));
                 if (strength > 0.02f) {
                     ClientTraumaState.addEmpSkyFlash(strength);
                 }
@@ -446,17 +445,7 @@ final class ClientBlastInstance {
         }
         double flashIdx = BlastPhysics.opticalFlashIndex(spec, dist);
         if (flashIdx > 0.008) {
-            float vis = skyExposure;
-            if (vis < 0.95f && dist < 420.0) {
-                var to = new net.minecraft.world.phys.Vec3(spec.origin().x(), spec.origin().y() + 1.5, spec.origin().z());
-                HitResult hit = mc.level.clip(new ClipContext(
-                        cam, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE,
-                        net.minecraft.world.phys.shapes.CollisionContext.empty()));
-                if (hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(to) < 9.0) {
-                    vis = 1.0f;
-                }
-            }
-            float ambient = (float) Math.min(0.60, Math.sqrt(flashIdx) * 0.24) * vis;
+            float ambient = (float) Math.min(0.60, Math.sqrt(flashIdx) * 0.24);
             if (ambient > 0.015f) {
                 ClientTraumaState.addAmbientFlash(ambient, isNuclear);
             }
@@ -515,7 +504,33 @@ final class ClientBlastInstance {
         }
         float rumble = (float) Math.min(0.45, distAtten * 0.14 * Math.log1p(plumeScale * 2.0));
         if (rumble > 0.04f) {
-            ClientTraumaState.addDistantShockwaveHit(rumble);
+            // Little of the air blast's jolt gets into cover; the ground rumble covers the rest
+            float open = BlastExposureGrid.lightAt(cam.x, cam.y, cam.z);
+            ClientTraumaState.addDistantShockwaveHit(rumble * (0.3f + 0.7f * open));
+        }
+    }
+
+    /** Shakes and rumbles a sheltering player through the ground, ahead of the air blast. */
+    private void checkGroundRumbleArrival(ClientLevel level, double ageSeconds) {
+        if (checkedGroundRumble) {
+            return;
+        }
+        net.minecraft.world.phys.Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        double dist = spec.origin().distanceTo(new Vec3(cam.x, cam.y, cam.z));
+        if (ageSeconds < GroundRumbleModel.arrivalSeconds(dist)) {
+            return;
+        }
+        checkedGroundRumble = true;
+        if (containedUnderground || highAltEmp || spec.profile().fieldType() == BlastProfile.FieldType.TOXIC_GAS
+                || spec.profile().fieldType() == BlastProfile.FieldType.TACTICAL_SMOKE) {
+            return;
+        }
+        BlastExposureGrid.update(level, cam);
+        double shelter = 1.0 - BlastExposureGrid.lightAt(cam.x, cam.y, cam.z);
+        double strength = GroundRumbleModel.strength(spec, dist, shelter);
+        if (strength > 0.0) {
+            ClientTraumaState.addGroundRumble((float) strength, (float) GroundRumbleModel.durationSeconds(spec));
+            DynamicBlastAudio.playGroundRumble(spec, dist, strength);
         }
     }
 

@@ -24,7 +24,7 @@ public abstract class CameraMixin {
 
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void overpressure$applyBlastShake(float partialTick, CallbackInfo ci) {
-        if (ClientTraumaState.cameraShake() <= 0.004f) {
+        if (!ClientTraumaState.isShaking()) {
             return;
         }
         float yaw = yRot + ClientTraumaState.shakeYawOffset(partialTick);

@@ -122,8 +122,8 @@ public final class BlastWorldRenderer {
         poseStack.popPose();
 
         // 2. Emissive world-space highlights (sparks/embers, WP burning heads, EMP ionization star, Iris-reflective core)
-        BlockPos camBlock = BlockPos.containing(camPos.x, camPos.y, camPos.z);
-        boolean camSeesSky = hasOpenSkyOverhead(mc.level, camPos, camBlock);
+        BlastExposureGrid.update(mc.level, camPos);
+        boolean camReachesOutdoors = BlastExposureGrid.lightAt(camPos.x, camPos.y, camPos.z) > 0.0f;
 
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(BlastTextures.RADIAL_GLOW), (entry, vc) -> {
@@ -132,7 +132,7 @@ public final class BlastWorldRenderer {
                 if (blast.containedUnderground || !withinVisualRange(blast, camPos)) {
                     continue;
                 }
-                if (!camSeesSky && !hasVisualLosToBlast(mc.level, camPos, blast, partialTick)) {
+                if (!camReachesOutdoors && !hasVisualLosToBlast(mc.level, camPos, blast, partialTick)) {
                     continue;
                 }
                 float globalFade = blast.globalFade(partialTick);
@@ -146,7 +146,7 @@ public final class BlastWorldRenderer {
                         continue;
                     }
                     float alpha = p.alpha(partialTick, globalFade);
-                    if (alpha <= 0.02f) {
+                    if (alpha <= 0.02f || BlastExposureGrid.lightAt(p.x, p.y, p.z) <= 0.0f) {
                         continue;
                     }
                     double px = Mth.lerp(partialTick, p.prevX, p.x) - camPos.x;
@@ -226,58 +226,6 @@ public final class BlastWorldRenderer {
                 net.minecraft.world.level.ClipContext.Fluid.NONE,
                 net.minecraft.world.phys.shapes.CollisionContext.empty()));
         return upHit.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
-    }
-
-    /**
-     * Measures genuine sky exposure {@code [0..1]} at {@code pos}, properly distinguishing an open
-     * tunnel/shaft or doorway from a sealed underground room beneath a closed trapdoor:
-     * <ul>
-     *   <li>Outdoors ({@link #hasOpenSkyOverhead}): {@code 1.0}.</li>
-     *   <li>Sealed underground ({@code skyLight == 0}): {@code 0.0}.</li>
-     *   <li>Inside an open tunnel/shaft ({@code skyLight > 0}): walks uphill along {@code LightLayer.SKY}
-     *       to the shaft/opening and verifies {@link #hasOpenSkyOverhead} there. If a closed trapdoor
-     *       caps the shaft, returns {@code 0.0}; if genuinely open, returns {@code skyLight / 15.0}.</li>
-     * </ul>
-     */
-    static float measureSkyExposure(
-            net.minecraft.client.multiplayer.ClientLevel level, Vec3 pos, BlockPos startBlock) {
-        if (hasOpenSkyOverhead(level, pos, startBlock)) {
-            return 1.0f;
-        }
-        int startSky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, startBlock);
-        if (startSky <= 0) {
-            return 0.0f;
-        }
-        BlockPos cur = startBlock;
-        int curSky = startSky;
-        int[][] dirs = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
-        for (int step = 0; step < 14; step++) {
-            if (hasOpenSkyOverhead(level, Vec3.atCenterOf(cur), cur)) {
-                return startSky / 15.0f;
-            }
-            BlockPos best = null;
-            int bestSky = curSky;
-            for (int[] d : dirs) {
-                BlockPos nb = cur.offset(d[0], d[1], d[2]);
-                int s = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, nb);
-                if (s > bestSky) {
-                    bestSky = s;
-                    best = nb;
-                }
-            }
-            if (best == null) {
-                // Also test one block directly above the local peak (handles open shaft rims)
-                BlockPos above = cur.above();
-                if (hasOpenSkyOverhead(level, Vec3.atCenterOf(above), above)
-                        && level.getBlockState(cur).getCollisionShape(level, cur).isEmpty()) {
-                    return startSky / 15.0f;
-                }
-                return 0.0f;
-            }
-            cur = best;
-            curSky = bestSky;
-        }
-        return hasOpenSkyOverhead(level, Vec3.atCenterOf(cur), cur) ? (startSky / 15.0f) : 0.0f;
     }
 
     private static boolean hasVisualLosToBlast(

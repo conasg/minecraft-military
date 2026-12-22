@@ -85,6 +85,18 @@ public final class DynamicBlastAudio {
         AcousticPropagationManager.playCustomImpulse(acousticSpec, pcm, allowReflections, source);
     }
 
+    /** Plays the deep rumble a sheltering listener hears through the rock, scaled by felt strength. */
+    public static void playGroundRumble(BlastSpec spec, double distBlocks, double strength) {
+        short[] pcm = BlastAudioSynthesizer.synthesizeMono16(spec, distBlocks, true, false, 0.0);
+        for (int i = 0; i < pcm.length; i++) {
+            pcm[i] = (short) Math.round(pcm[i] * strength);
+        }
+        AcousticEventSpec acousticSpec = AcousticEventSpec.explosion(
+                spec.origin().x(), spec.origin().y(), spec.origin().z(),
+                Math.max(1.0, spec.energyMJ()), spec.seed());
+        AcousticPropagationManager.playGroundBorne(acousticSpec, pcm, SoundSource.BLOCKS);
+    }
+
     /** Clears bridged arrival listeners on world disconnect (Acoustics clears its own buffers). */
     public static void clear() {
         for (AcousticPropagationManager.ArrivalListener bridge : BRIDGED_LISTENERS.values()) {
