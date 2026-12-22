@@ -266,5 +266,18 @@
   "gui.modern_warfare.thermal.envg_hint": "[%s] STOW  [%s] THERMAL  [%s/%s] GAIN",
   "gui.modern_warfare.fpv.flir_on": "FLIR // W-HOT",
   "gui.modern_warfare.fpv.flir_off": "FLIR: OFF [%s]",
-  "gui.modern_warfare.fpv.flir_solar_wash": "SOLAR WASH"
+  "gui.modern_warfare.fpv.flir_solar_wash": "SOLAR WASH",
+  "block.modern_warfare.cctv_monitor": "CCTV Monitor",
+  "block.modern_warfare.security_camera": "Security Camera",
+  "cctv.modern_warfare.no_signal": "NO SIGNAL",
+  "cctv.modern_warfare.hint": "Right-click to pick cameras",
+  "screen.modern_warfare.camera_naming": "NAME CAMERA",
+  "screen.modern_warfare.camera_naming.name": "Name",
+  "screen.modern_warfare.camera_naming.group": "Group",
+  "screen.modern_warfare.camera_naming.optional": "optional",
+  "screen.modern_warfare.cctv": "CCTV",
+  "screen.modern_warfare.cctv.split": "Pictures on screen",
+  "screen.modern_warfare.cctv.show_all": "show all",
+  "screen.modern_warfare.cctv.remove": "Remove from screen",
+  "screen.modern_warfare.cctv.none": "No cameras connected. Run a data cable from a camera to this screen."
 }

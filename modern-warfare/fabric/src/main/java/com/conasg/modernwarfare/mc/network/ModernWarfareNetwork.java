@@ -1,6 +1,8 @@
 package com.conasg.modernwarfare.mc.network;
 
 import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernengineering.api.NetworkDevice;
+import com.conasg.modernengineering.api.display.WallDisplayTile;
 import com.conasg.modernengineering.core.PacketRateLimiter;
 import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
@@ -348,8 +350,9 @@ public final class ModernWarfareNetwork {
             return true;
         }
         // For multi-block wall monitors, allow control when standing near any tile of the screen.
-        if (player.level().getBlockEntity(pos) instanceof PanelBlockEntity panel && panel.isMaster()) {
-            for (BlockPos tile : panel.tilePositions()) {
+        if (player.level().getBlockEntity(pos) instanceof WallDisplayTile screen && screen.isMaster()
+                && screen instanceof NetworkDevice device) {
+            for (BlockPos tile : device.networkMultiblockTiles(pos)) {
                 if (player.distanceToSqr(Vec3.atCenterOf(tile)) <= MONITOR_CONTROL_REACH_SQ) {
                     return true;
                 }

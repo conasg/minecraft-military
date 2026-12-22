@@ -6,14 +6,20 @@ import com.conasg.modernengineering.core.RadioPropagation;
 import com.conasg.modernwarfare.core.drone.LinkQuality;
 import com.conasg.modernwarfare.mc.DroneControllerItem;
 import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -38,6 +44,10 @@ public final class FpvSessions {
         }
     }
 
+    /** On a player who is flying a drone. Sent to everyone near, who see them in goggles with a controller. */
+    private static final AttachmentType<Boolean> PILOTING = AttachmentRegistry.create(ModernWarfare.id("piloting"),
+            b -> b.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all()));
+
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 
     private FpvSessions() {
@@ -61,8 +71,14 @@ public final class FpvSessions {
         drone.setOperator(player.getUUID());
         drone.setSignal(1.0);
         SESSIONS.put(player.getUUID(), new Session(drone.getUUID()));
+        player.setAttached(PILOTING, true);
         ModernWarfareNetwork.sendToPlayer(player, new FpvStartPayload(drone.getId()));
         return true;
+    }
+
+    /** Whether this player is flying a drone. Works on both sides. */
+    public static boolean isPiloting(Player player) {
+        return player.hasAttached(PILOTING);
     }
 
     public static boolean isActive(UUID playerId) {
@@ -132,6 +148,9 @@ public final class FpvSessions {
     private static boolean tickSession(MinecraftServer server, UUID playerId, Session session) {
         ServerPlayer player = server.getPlayerList().getPlayer(playerId);
         if (player == null || player.isRemoved() || !player.isAlive()) {
+            if (player != null) {
+                player.removeAttached(PILOTING);
+            }
             releaseDrone(server, playerId, session);
             return true;
         }
@@ -230,6 +249,7 @@ public final class FpvSessions {
     }
 
     private static void notifyEnd(ServerPlayer player, String reasonKey) {
+        player.removeAttached(PILOTING);
         ModernWarfareNetwork.sendToPlayer(player, new FpvEndPayload(reasonKey));
     }
 }

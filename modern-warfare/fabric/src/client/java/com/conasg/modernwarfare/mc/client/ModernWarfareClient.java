@@ -9,6 +9,8 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.OwaDroneEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
+import com.conasg.modernwarfare.mc.client.cctv.CctvMonitorRenderer;
+import com.conasg.modernwarfare.mc.client.cctv.SecurityCameraRenderer;
 import com.conasg.modernwarfare.mc.client.monitor.MonitorAppRenderer;
 import com.conasg.modernwarfare.mc.client.monitor.MonitorFocusScreen;
 import com.conasg.modernwarfare.mc.client.monitor.MonitorPresenceTracker;
@@ -101,6 +103,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 new com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetArmorRenderer(),
                 ModernWarfareRegistries.THERMAL_HELMET);
         FpvController.register();
+        FpvPilotLayer.register();
         CameraFeeds.register();
         com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge.setLabelSupplier(() -> {
             Minecraft mc = Minecraft.getInstance();
@@ -218,8 +221,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new RadarBlockRenderer(
                         ctx, ModernWarfareModelLayers.RADAR_MEDIUM, RadarBlockRenderer.MEDIUM_TEXTURE, 120.0));
         BlockEntityRenderers.register(ModernWarfareRegistries.PANEL_BE,
-                ctx -> new WallDisplayRenderer<>(
-                        ctx, MonitorAppRenderer.CACHE, panel -> CameraFeeds.pictureOn(panel.getBlockPos())));
+                ctx -> new WallDisplayRenderer<>(ctx, MonitorAppRenderer.CACHE));
+        BlockEntityRenderers.register(ModernWarfareRegistries.CCTV_MONITOR_BE, CctvMonitorRenderer::new);
+        BlockEntityRenderers.register(ModernWarfareRegistries.SECURITY_CAMERA_BE, SecurityCameraRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.CONSOLE_BE, ConsoleBlockRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.LASER_TURRET_BE, LaserTurretRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.CIWS_BE, CiwsRenderer::new);

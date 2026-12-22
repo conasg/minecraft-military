@@ -75,51 +75,8 @@ public final class ModernWarfareCommand {
                                                 .executes(ctx -> inspect(ctx, "ballistic", 0.0f))
                                                 .then(Commands.argument("pitch", FloatArgumentType.floatArg(-85.0f, 85.0f))
                                                         .executes(ctx -> inspect(ctx, "ballistic", FloatArgumentType.getFloat(ctx, "pitch"))))))
-                                .then(Commands.literal("cctv")
-                                        .then(Commands.literal("off").executes(ModernWarfareCommand::closeFeed))
-                                        .then(Commands.argument("camera", Vec3Argument.vec3(false))
-                                                .then(Commands.argument("yaw", FloatArgumentType.floatArg(-360.0f, 360.0f))
-                                                        .then(Commands.argument("pitch", FloatArgumentType.floatArg(-90.0f, 90.0f))
-                                                                .executes(ModernWarfareCommand::showFeed)))))
                                 .then(Commands.literal("radar").executes(ModernWarfareCommand::reportRadar))
                                 .then(Commands.literal("reload").executes(ModernWarfareCommand::reloadConfig))));
-    }
-
-    /** The wall monitor the player is looking at, or null. */
-    @org.jetbrains.annotations.Nullable
-    private static BlockPos screenLookedAt(net.minecraft.server.level.ServerPlayer player) {
-        if (player.pick(48.0, 1.0f, false) instanceof net.minecraft.world.phys.BlockHitResult hit
-                && player.level().getBlockEntity(hit.getBlockPos()) instanceof PanelBlockEntity panel) {
-            PanelBlockEntity master = panel.master();
-            return master != null ? master.getBlockPos() : hit.getBlockPos();
-        }
-        return null;
-    }
-
-    private static int showFeed(CommandContext<CommandSourceStack> ctx)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        var player = ctx.getSource().getPlayerOrException();
-        BlockPos screen = screenLookedAt(player);
-        if (screen == null) {
-            ctx.getSource().sendFailure(Component.literal("Look at a wall monitor first."));
-            return 0;
-        }
-        Vec3 at = Vec3Argument.getVec3(ctx, "camera");
-        var panel = (PanelBlockEntity) player.level().getBlockEntity(screen);
-        com.conasg.modernwarfare.mc.cctv.FeedSessions.show(player, screen,
-                new com.conasg.modernwarfare.core.cctv.CameraView(
-                        new com.conasg.modernwarfare.core.math.Vec3(at.x, at.y, at.z),
-                        FloatArgumentType.getFloat(ctx, "yaw"), FloatArgumentType.getFloat(ctx, "pitch"), 50.0,
-                        (double) panel.displayWidth() / panel.displayHeight(),
-                        com.conasg.modernwarfare.mc.cctv.FeedSessions.DEFAULT_RANGE));
-        return 1;
-    }
-
-    private static int closeFeed(CommandContext<CommandSourceStack> ctx)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        var player = ctx.getSource().getPlayerOrException();
-        BlockPos screen = screenLookedAt(player);
-        return screen != null && com.conasg.modernwarfare.mc.cctv.FeedSessions.close(player, screen) ? 1 : 0;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> fireAirframeBranch(String airframe) {

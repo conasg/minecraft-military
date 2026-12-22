@@ -1,5 +1,8 @@
 package com.conasg.overpressure.mc.client;
 
+import com.conasg.overpressure.core.math.Vec3;
+import com.conasg.overpressure.core.physics.BlastPhysics;
+import com.conasg.overpressure.core.physics.MountShake;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -45,6 +48,29 @@ public final class ClientBlastManager {
 
     static List<ClientBlastInstance> active() {
         return ACTIVE;
+    }
+
+    /** How far nearby blasts are swinging a bracket-mounted device at this place, facing this way. */
+    public static MountShake mountShakeAt(double x, double y, double z, double yawDeg, float partialTick) {
+        MountShake total = MountShake.STILL;
+        Vec3 at = new Vec3(x, y, z);
+        double yaw = Math.toRadians(yawDeg);
+        for (ClientBlastInstance b : ACTIVE) {
+            if (b.containedUnderground || b.highAltEmp || b.spec.energyMJ() <= 0) {
+                continue;
+            }
+            double distance = Math.max(1.0, b.spec.origin().distanceTo(at));
+            double sinceArrival = (b.ageTicks + partialTick) / 20.0
+                    - BlastPhysics.shockwaveArrivalSeconds(b.spec, distance);
+            if (sinceArrival >= 0) {
+                Vec3 toBlast = b.spec.origin().subtract(at);
+                // Facing yaw 0 is south, whose right hand is west.
+                double fromRight = (-Math.cos(yaw) * toBlast.x() - Math.sin(yaw) * toBlast.z()) / distance;
+                total = total.plus(MountShake.at(
+                        BlastPhysics.peakOverpressureKPa(b.spec, distance), sinceArrival, fromRight));
+            }
+        }
+        return total;
     }
 
     /** Read-only thermal snapshot of an active detonation fireball &amp; rising cloud for downstream FLIR sensors. */

@@ -3,7 +3,9 @@ package com.conasg.modernwarfare.mc.client.cctv;
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.mixin.CameraAccessor;
+import com.conasg.overpressure.core.physics.MountShake;
 import com.conasg.overpressure.mc.client.BlastPostEffect;
+import com.conasg.overpressure.mc.client.ClientBlastManager;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -160,11 +162,15 @@ final class CameraFeedRenderer {
         return drawing == feed;
     }
 
+    static boolean isDrawing() {
+        return drawing != null;
+    }
+
     static void draw(CameraFeed feed) {
-        CameraView view = feed.view;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = feed.level;
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        CameraView view = shaken(feed.view, partialTick);
 
         Projection projection = new Projection();
         projection.setupPerspective(NEAR, FAR, (float) view.fovDeg(), feed.picture.width, feed.picture.height);
@@ -203,10 +209,10 @@ final class CameraFeedRenderer {
         try {
             BlastPostEffect.forRemoteCamera(() -> {
                 drawSky(level, feed, proj, rotation, eye, horizon, daylight, rain, partialTick);
-                List<Map<ChunkSectionLayer, CameraFeed.Mesh>> meshes = feed.visibleMeshes();
+                List<Map<ChunkSectionLayer, CameraFeed.Mesh>> meshes = feed.visibleMeshes(view);
                 drawLand(feed, meshes, land, ChunkSectionLayer.SOLID, SOLID);
                 drawLand(feed, meshes, land, ChunkSectionLayer.CUTOUT, CUTOUT);
-                drawScene(mc, feed, proj, rotation, eye, partialTick);
+                drawScene(mc, feed, view, proj, rotation, eye, partialTick);
                 drawLand(feed, meshes.reversed(), land, ChunkSectionLayer.TRANSLUCENT, TRANSLUCENT);
                 drawWeather(level, feed, proj, rotation, eye, partialTick);
                 BlastPostEffect.applyRemote(feed.picture, proj, rotation, eye, partialTick);
@@ -216,6 +222,15 @@ final class CameraFeedRenderer {
             drawing = null;
         }
         feed.hasPicture = true;
+    }
+
+    /** The camera swings on its bracket when a blast reaches it. */
+    private static CameraView shaken(CameraView view, float partialTick) {
+        MountShake shake = ClientBlastManager.mountShakeAt(
+                view.pos().x(), view.pos().y(), view.pos().z(), view.yawDeg(), partialTick);
+        return new CameraView(view.pos(), view.yawDeg() + shake.yawDeg(),
+                Math.clamp(view.pitchDeg() + shake.pitchDeg(), -90.0, 90.0),
+                view.fovDeg(), view.aspect(), view.range());
     }
 
     private static Camera standIn(Minecraft mc, CameraView view, Vec3 eye) {
@@ -296,13 +311,13 @@ final class CameraFeedRenderer {
     }
 
     /** Creatures, chests, signs, machines, particles, and whatever mods add to the world. */
-    private static void drawScene(Minecraft mc, CameraFeed feed, Matrix4f proj, Matrix4f rotation, Vec3 eye,
-                                  float partialTick) {
+    private static void drawScene(Minecraft mc, CameraFeed feed, CameraView view, Matrix4f proj, Matrix4f rotation,
+                                  Vec3 eye, float partialTick) {
         CameraRenderState camera = new CameraRenderState();
         camera.pos = eye;
         camera.blockPos = BlockPos.containing(eye);
-        camera.xRot = (float) feed.view.pitchDeg();
-        camera.yRot = (float) feed.view.yawDeg();
+        camera.xRot = (float) view.pitchDeg();
+        camera.yRot = (float) view.yawDeg();
         camera.initialized = true;
         camera.orientation = new Quaternionf(mc.gameRenderer.mainCamera().rotation());
         camera.projectionMatrix = proj;
@@ -314,7 +329,7 @@ final class CameraFeedRenderer {
         EntityRenderDispatcher entities = mc.getEntityRenderDispatcher();
         for (Entity entity : feed.level.entitiesForRendering()) {
             AABB box = entity.getBoundingBox().inflate(2.0);
-            if (entity.isSpectator() || !feed.view.seesBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
+            if (entity.isSpectator() || !view.seesBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
                 continue;
             }
             guarded(entity, () -> {

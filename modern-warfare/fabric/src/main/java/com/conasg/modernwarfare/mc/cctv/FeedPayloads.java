@@ -10,7 +10,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * Server to viewer: which camera a wall screen shows. The land and everything in it arrive
+ * Server to viewer: which cameras to draw live pictures for. The land and everything in it arrive
  * through the game's own packets; see {@link FeedSessions}.
  */
 public final class FeedPayloads {
@@ -23,13 +23,13 @@ public final class FeedPayloads {
         PayloadTypeRegistry.clientboundPlay().register(Close.TYPE, Close.CODEC);
     }
 
-    /** Opens a feed on a screen, or re-aims it. */
-    public record View(int feedId, BlockPos screen, CameraView view) implements CustomPacketPayload {
+    /** Opens a camera's feed, or re-aims it. */
+    public record View(int feedId, BlockPos camera, CameraView view) implements CustomPacketPayload {
         public static final Type<View> TYPE = new Type<>(ModernWarfare.id("feed_view"));
         public static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.ofMember(
                 (p, buf) -> {
                     buf.writeVarInt(p.feedId);
-                    buf.writeBlockPos(p.screen);
+                    buf.writeBlockPos(p.camera);
                     CameraView v = p.view;
                     buf.writeDouble(v.pos().x()).writeDouble(v.pos().y()).writeDouble(v.pos().z());
                     buf.writeFloat((float) v.yawDeg()).writeFloat((float) v.pitchDeg());

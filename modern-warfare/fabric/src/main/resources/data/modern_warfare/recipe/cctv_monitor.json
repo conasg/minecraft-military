@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "modern_warfare:panel",
+    "minecraft:glass_pane"
+  ],
+  "result": {
+    "id": "modern_warfare:cctv_monitor",
+    "count": 1
+  }
+}

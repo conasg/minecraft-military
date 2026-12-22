@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AbstractContainerScreenAccessor",
+    "AvatarRendererMixin",
     "CameraAccessor",
     "CameraMixin",
     "ClientChunkCacheMixin",
@@ -12,8 +13,10 @@
     "HudMixin",
     "InventoryScreenCommsSlotMixin",
     "KeyboardInputMixin",
+    "LevelExtractorMixin",
     "LightmapRenderStateExtractorMixin",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "PlayerModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -203,6 +203,9 @@ final class GameTestFixtures {
         if (!FpvSessions.start(pilot, drone)) {
             throw assertFail("FPV session should start");
         }
+        if (!FpvSessions.isPiloting(pilot)) {
+            throw assertFail("others should see the pilot in goggles");
+        }
         return drone;
     }
 }

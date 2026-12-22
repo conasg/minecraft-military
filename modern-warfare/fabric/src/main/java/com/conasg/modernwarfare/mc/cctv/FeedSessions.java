@@ -39,8 +39,9 @@ import java.util.UUID;
  */
 public final class FeedSessions {
 
-    public static final double DEFAULT_RANGE = 96.0;
-    private static final double VIEWING_DISTANCE_SQ = 64.0 * 64.0;
+    /** How long a feed outlives the last request for it, so a glance away does not unload the land. */
+    private static final int LINGER_TICKS = 100;
+    private static final int MOST_FEEDS = 24;
     /** 2 makes entities in the chunk itself tick, as they do near a player. */
     private static final int TICKET_RADIUS = 2;
     private static final int TICKET_INTERVAL = 20;
@@ -51,7 +52,7 @@ public final class FeedSessions {
             BuiltInRegistries.TICKET_TYPE, ModernWarfare.id("camera_feed"), new TicketType(40L,
                     TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED));
 
-    private record Feed(int id, BlockPos screen, CameraView view) {
+    private record Feed(int id, BlockPos camera, CameraView view, int wantedUntil) {
     }
 
     /** One player and every feed they are watching. */
@@ -93,31 +94,33 @@ public final class FeedSessions {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> VIEWERS.clear());
     }
 
-    /** Shows a camera on a screen for one viewer, or re-aims the camera already there. */
-    public static void show(ServerPlayer player, BlockPos screen, CameraView view) {
+    /** Keeps a camera's feed going for a player who is looking at it. Call again before it lapses. */
+    public static void watch(ServerPlayer player, BlockPos camera, CameraView view) {
         Viewer viewer = VIEWERS.get(player.getUUID());
         if (viewer == null || viewer.level != player.level()) {
             closeAll(player);
             viewer = new Viewer(player.level());
             VIEWERS.put(player.getUUID(), viewer);
         }
-        BlockPos at = screen.immutable();
+        BlockPos at = camera.immutable();
         Feed old = viewer.feeds.get(at);
-        boolean sameCamera = old != null && old.view.pos().equals(view.pos());
-        if (old != null && !sameCamera) {
-            ServerPlayNetworking.send(player, new FeedPayloads.Close(old.id));
+        if (old == null && viewer.feeds.size() >= MOST_FEEDS) {
+            return;
         }
-        Feed feed = new Feed(sameCamera ? old.id : nextId++, at, view);
+        Feed feed = new Feed(old != null ? old.id : nextId++, at, view,
+                player.level().getServer().getTickCount() + LINGER_TICKS);
         viewer.feeds.put(at, feed);
-        viewer.refreshWanted();
-        ServerPlayNetworking.send(player, new FeedPayloads.View(feed.id, at, view));
+        if (old == null || !old.view.equals(view)) {
+            viewer.refreshWanted();
+            ServerPlayNetworking.send(player, new FeedPayloads.View(feed.id, at, view));
+        }
     }
 
-    public static boolean close(ServerPlayer player, BlockPos screen) {
+    private static void close(ServerPlayer player, BlockPos camera) {
         Viewer viewer = VIEWERS.get(player.getUUID());
-        Feed feed = viewer == null ? null : viewer.feeds.remove(screen);
+        Feed feed = viewer == null ? null : viewer.feeds.remove(camera);
         if (feed == null) {
-            return false;
+            return;
         }
         ServerPlayNetworking.send(player, new FeedPayloads.Close(feed.id));
         viewer.refreshWanted();
@@ -125,14 +128,13 @@ public final class FeedSessions {
         if (viewer.feeds.isEmpty()) {
             VIEWERS.remove(player.getUUID());
         }
-        return true;
     }
 
     private static void closeAll(ServerPlayer player) {
         Viewer viewer = VIEWERS.get(player.getUUID());
         if (viewer != null) {
-            for (BlockPos screen : List.copyOf(viewer.feeds.keySet())) {
-                close(player, screen);
+            for (BlockPos camera : List.copyOf(viewer.feeds.keySet())) {
+                close(player, camera);
             }
         }
     }
@@ -190,9 +192,9 @@ public final class FeedSessions {
                 VIEWERS.remove(id);
                 continue;
             }
-            for (BlockPos screen : List.copyOf(viewer.feeds.keySet())) {
-                if (player.distanceToSqr(Vec3.atCenterOf(screen)) > VIEWING_DISTANCE_SQ) {
-                    close(player, screen);
+            for (Feed feed : List.copyOf(viewer.feeds.values())) {
+                if (server.getTickCount() - feed.wantedUntil > 0) {
+                    close(player, feed.camera);
                 }
             }
             if (!viewer.feeds.isEmpty()) {

@@ -20,8 +20,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-import java.util.function.Function;
-
 /**
  * Shared generic {@link BlockEntityRenderer} for all multi-block wall displays across Modern
  * Engineering and Modern Warfare. Non-master tiles skip rendering so every merged {@code W×H}
@@ -34,23 +32,10 @@ public final class WallDisplayRenderer<T extends BlockEntity & WallDisplayTile, 
     // Wall monitor slice is 3/16 blocks deep from rear wall: -0.5 + 3/16 + 0.004 = -0.3085
     private static final float SCREEN_Z = -0.3085f;
 
-    private static final int SHADER_PACK_PICTURE_SHADE = 150;
-
     private final WallDisplayCache<T, S> cache;
-    private final Function<T, @Nullable Identifier> livePicture;
 
     public WallDisplayRenderer(BlockEntityRendererProvider.Context context, WallDisplayCache<T, S> cache) {
-        this(context, cache, tile -> null);
-    }
-
-    /**
-     * @param livePicture texture of a picture rendered on the graphics card to show in place of the
-     *                    display's normal contents, or null when there is none
-     */
-    public WallDisplayRenderer(BlockEntityRendererProvider.Context context, WallDisplayCache<T, S> cache,
-                               Function<T, @Nullable Identifier> livePicture) {
         this.cache = cache;
-        this.livePicture = livePicture;
     }
 
     @Override
@@ -80,11 +65,6 @@ public final class WallDisplayRenderer<T extends BlockEntity & WallDisplayTile, 
         state.facing = tile.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
         state.width = tile.displayWidth();
         state.height = tile.displayHeight();
-        state.textureId = livePicture.apply(tile);
-        state.bottomUp = state.textureId != null;
-        if (state.bottomUp) {
-            return;
-        }
         double gameTime = tile.getLevel() != null ? tile.getLevel().getGameTime() + partialTick : 0.0;
         WallDisplayCache.Surface<S> surface = cache.getOrRender(tile, gameTime, false);
         state.textureId = surface.textureId;
@@ -107,19 +87,15 @@ public final class WallDisplayRenderer<T extends BlockEntity & WallDisplayTile, 
         int light = LightCoordsUtil.FULL_BRIGHT;
 
         collector.submitCustomGeometry(pose, RenderTypes.text(state.textureId), (entry, vc) ->
-                quad(entry.pose(), vc, x1, y1, x2, y2, SCREEN_Z, state.bottomUp, light));
+                quad(entry.pose(), vc, x1, y1, x2, y2, SCREEN_Z, light));
         pose.popPose();
     }
 
-    private static void quad(Matrix4f m, VertexConsumer vc, float x1, float y1, float x2, float y2, float z,
-                             boolean bottomUp, int light) {
-        float top = bottomUp ? 1f : 0f;
-        // Shader packs treat a bright screen as a lamp and bleach a full-colour picture, so hand it over darker.
-        int shade = bottomUp && IrisRenderGuard.isShaderPackInUse() ? SHADER_PACK_PICTURE_SHADE : 255;
-        vc.addVertex(m, x1, y1, z).setColor(shade, shade, shade, 255).setUv(0f, 1f - top).setLight(light);
-        vc.addVertex(m, x2, y1, z).setColor(shade, shade, shade, 255).setUv(1f, 1f - top).setLight(light);
-        vc.addVertex(m, x2, y2, z).setColor(shade, shade, shade, 255).setUv(1f, top).setLight(light);
-        vc.addVertex(m, x1, y2, z).setColor(shade, shade, shade, 255).setUv(0f, top).setLight(light);
+    private static void quad(Matrix4f m, VertexConsumer vc, float x1, float y1, float x2, float y2, float z, int light) {
+        vc.addVertex(m, x1, y1, z).setColor(255, 255, 255, 255).setUv(0f, 1f).setLight(light);
+        vc.addVertex(m, x2, y1, z).setColor(255, 255, 255, 255).setUv(1f, 1f).setLight(light);
+        vc.addVertex(m, x2, y2, z).setColor(255, 255, 255, 255).setUv(1f, 0f).setLight(light);
+        vc.addVertex(m, x1, y2, z).setColor(255, 255, 255, 255).setUv(0f, 0f).setLight(light);
     }
 
     public static final class DisplayRenderState extends BlockEntityRenderState {
@@ -127,8 +103,6 @@ public final class WallDisplayRenderer<T extends BlockEntity & WallDisplayTile, 
         public Direction facing = Direction.NORTH;
         public int width = 1;
         public int height = 1;
-        /** Pictures drawn on the graphics card start at the bottom row; ordinary images start at the top. */
-        public boolean bottomUp;
         @Nullable
         public Identifier textureId;
     }

@@ -9,6 +9,9 @@ import com.conasg.modernwarfare.mc.JammerBlockEntity;
 import com.conasg.modernwarfare.mc.LaserTurretBlockEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
+import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
+import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlockEntity;
+import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
 import com.conasg.modernwarfare.mc.radar.ActiveRadars;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
@@ -16,6 +19,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
+
+import java.util.List;
 
 /**
  * Listens to Overpressure's {@link OverpressureEvents#EMP_PULSE} event and temporarily knocks
@@ -100,6 +105,26 @@ public final class OverpressureEmpIntegration {
             int disableTicks = pulse.disableTicksAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
             if (disableTicks > 0) {
                 panel.applyEmpDisable(disableTicks);
+                sparkBurst(level, pos);
+            }
+        }
+
+        for (CctvMonitorBlockEntity screen : CctvMonitorBlockEntity.activeScreens()) {
+            BlockPos pos = screen.getBlockPos();
+            int disableTicks = pulse.disableTicksAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            if (screen.getLevel() == level && disableTicks > 0) {
+                screen.applyEmpDisable(disableTicks);
+                sparkBurst(level, pos);
+            }
+        }
+
+        // Security cameras. Those in unloaded land are not running, so there is nothing to knock out.
+        for (CameraRegistry.Entry entry : List.copyOf(CameraRegistry.get(level).all())) {
+            BlockPos pos = entry.pos();
+            int disableTicks = pulse.disableTicksAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            if (disableTicks > 0 && level.isLoaded(pos)
+                    && level.getBlockEntity(pos) instanceof SecurityCameraBlockEntity camera) {
+                camera.applyEmpDisable(disableTicks);
                 sparkBurst(level, pos);
             }
         }

@@ -31,6 +31,12 @@ public class BallisticGameTests {
 
     /** The full solve→boost→arc→impact profile on a live server (small enough to stay an entity). */
     public void ballisticArcStrikesItsMark(GameTestHelper helper) {
+        // Again during the flight: old test sites can load as the missile nears them, still armed.
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 10 == 0) {
+                silenceForeignRadars(helper);
+            }
+        });
         silenceForeignRadars(helper);
         ServerLevel level = helper.getLevel();
         double footY = helper.absolutePos(new BlockPos(0, 2, 0)).getY();

@@ -44,5 +44,7 @@ public final class ModernWarfareStorage {
 
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getScreenEnergy(), ModernWarfareRegistries.PANEL_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getScreenEnergy(), ModernWarfareRegistries.CONSOLE_BE);
+        EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energy(), ModernWarfareRegistries.CCTV_MONITOR_BE);
+        EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energy(), ModernWarfareRegistries.SECURITY_CAMERA_BE);
     }
 }

@@ -44,6 +44,8 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.PANEL_ITEM,
                 ModernWarfareRegistries.STRIKE_MONITOR_ITEM,
                 ModernWarfareRegistries.UAV_MONITOR_ITEM,
+                ModernWarfareRegistries.CCTV_MONITOR_ITEM,
+                ModernWarfareRegistries.SECURITY_CAMERA_ITEM,
                 // Air Defence & Sensors
                 ModernWarfareRegistries.RADAR_ITEM,
                 ModernWarfareRegistries.RADAR_MEDIUM_ITEM,

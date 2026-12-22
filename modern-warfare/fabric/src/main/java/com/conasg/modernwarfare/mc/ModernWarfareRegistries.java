@@ -10,6 +10,10 @@ import com.conasg.modernwarfare.core.warhead.InertWarhead;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.core.warhead.NapalmWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
+import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlock;
+import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlockEntity;
+import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlock;
+import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
 import com.conasg.modernwarfare.mc.munition.AssemblyBenchBlock;
 import com.conasg.modernwarfare.mc.munition.AssemblyBenchMenu;
 import com.conasg.modernwarfare.mc.munition.MirvBallisticMissileItem;
@@ -142,6 +146,20 @@ public final class ModernWarfareRegistries {
             props -> new PanelBlock(props.strength(2.5f, 1.0f).noOcclusion(),
                     com.conasg.modernwarfare.mc.monitor.MonitorMode.UAV));
     public static final BlockItem UAV_MONITOR_ITEM = registerBlockItem("uav_monitor", UAV_MONITOR);
+
+    public static final CctvMonitorBlock CCTV_MONITOR = registerBlock("cctv_monitor",
+            props -> new CctvMonitorBlock(props.strength(2.5f, 1.0f).noOcclusion()));
+    public static final BlockItem CCTV_MONITOR_ITEM = registerBlockItem("cctv_monitor", CCTV_MONITOR);
+    public static final BlockEntityType<CctvMonitorBlockEntity> CCTV_MONITOR_BE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            ModernWarfare.id("cctv_monitor"),
+            FabricBlockEntityTypeBuilder.create(CctvMonitorBlockEntity::new, CCTV_MONITOR).build());
+
+    private static final BlockEntityRegistration<SecurityCameraBlock, SecurityCameraBlockEntity> SECURITY_CAMERA_REG =
+            registerBlockEntity("security_camera", SecurityCameraBlock::new, 1.5f, 1.0f, true, SecurityCameraBlockEntity::new);
+    public static final SecurityCameraBlock SECURITY_CAMERA = SECURITY_CAMERA_REG.block();
+    public static final BlockEntityType<SecurityCameraBlockEntity> SECURITY_CAMERA_BE = SECURITY_CAMERA_REG.blockEntity();
+    public static final BlockItem SECURITY_CAMERA_ITEM = SECURITY_CAMERA_REG.item();
 
     public static final BlockEntityType<PanelBlockEntity> PANEL_BE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,

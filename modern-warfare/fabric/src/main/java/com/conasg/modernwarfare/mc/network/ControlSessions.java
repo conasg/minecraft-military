@@ -3,6 +3,8 @@ package com.conasg.modernwarfare.mc.network;
 import com.conasg.modernwarfare.mc.ConsoleBlockEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
+import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlockEntity;
+import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -22,7 +24,9 @@ public final class ControlSessions {
 
     public enum ScreenKind {
         CONSOLE,
-        RADAR
+        RADAR,
+        CAMERA,
+        CCTV
     }
 
     private record Session(ResourceKey<Level> dimension, BlockPos pos, ScreenKind kind, int expiresAt) {
@@ -58,6 +62,8 @@ public final class ControlSessions {
                 case CONSOLE -> player.level().getBlockEntity(checkPos) instanceof ConsoleBlockEntity;
                 case RADAR -> player.level().getBlockEntity(checkPos) instanceof PanelBlockEntity
                         || player.level().getBlockEntity(checkPos) instanceof RadarBlockEntity;
+                case CAMERA -> player.level().getBlockEntity(checkPos) instanceof SecurityCameraBlockEntity;
+                case CCTV -> player.level().getBlockEntity(checkPos) instanceof CctvMonitorBlockEntity;
             };
         }
     }

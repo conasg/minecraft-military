@@ -36,6 +36,7 @@ Three dedicated wall-mounted, auto-merging (`1×1` up to `6×4`) console blocks 
   - **Mid-air cook-off / airburst**, OR
   - **Guidance / propulsion kill ("tumble & crash"):** engine cuts out or control surfaces fail, trailing smoke/sparks as the crippled airframe arcs ballistically down and crashes into whatever lies ahead of it.
 
-## 6. Live Camera Feeds (UAV Downlink & Perimeter Security Cameras) — Planned
-- **RenderPearl Offscreen Camera Pipeline:** Render low-res secondary `TextureTarget` feeds (staggered ~10–15 FPS per active monitor), optionally passed through `uav.fsh` for authentic monochrome/grain downlink styling, directly onto **UAV Operations Monitors**.
-- **Perimeter Security Cameras:** Mountable on fences, watchtowers, and bunker gates with remote pan/tilt/zoom from wired monitors (and quad-split views on `2×2`+ walls).
+## 6. Live Camera Feeds & Security Cameras — In Progress
+- **Done:** live feeds anywhere in the world, wired security cameras named on placement, CCTV monitors with 1–9 pictures or a whole group, static and NO SIGNAL when a camera is destroyed, unpowered, hit by EMP or cut off, and cameras that shake when a blast reaches them.
+- **Next:** pan, tilt and zoom from the monitor, and a thermal module.
+- **Then:** field cameras with their own battery and radio, linked through relays that need no loaded land, and UAV downlinks on **UAV Operations Monitors**.

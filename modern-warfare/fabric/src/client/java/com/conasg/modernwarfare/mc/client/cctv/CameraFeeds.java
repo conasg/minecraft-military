@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.cctv;
 
+import com.conasg.modernwarfare.mc.cctv.CctvNetwork;
 import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -19,14 +20,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** All camera feeds this player is watching, and which wall screen shows each. */
+/** All camera feeds this player is being sent. */
 public final class CameraFeeds {
 
     /** Security cameras run slower than the game, which also keeps several affordable at once. */
     private static final long FRAME_NANOS = 1_000_000_000L / 12;
 
     private static final Map<Integer, CameraFeed> FEEDS = new HashMap<>();
-    private static final Map<BlockPos, CameraFeed> BY_SCREEN = new HashMap<>();
+    /** A feed no screen has shown for this long is not redrawn until one does. */
+    private static final long UNSEEN_NANOS = 300_000_000L;
+
+    private static final Map<BlockPos, CameraFeed> BY_CAMERA = new HashMap<>();
 
     private CameraFeeds() {
     }
@@ -37,6 +41,10 @@ public final class CameraFeeds {
                 (p, ctx) -> ctx.client().execute(() -> open(p)));
         ClientPlayNetworking.registerGlobalReceiver(FeedPayloads.Close.TYPE,
                 (p, ctx) -> ctx.client().execute(() -> close(p.feedId())));
+        ClientPlayNetworking.registerGlobalReceiver(CctvNetwork.OpenNaming.TYPE,
+                (p, ctx) -> ctx.client().execute(() -> ctx.client().gui.setScreen(new CameraNamingScreen(p))));
+        ClientPlayNetworking.registerGlobalReceiver(CctvNetwork.OpenScreen.TYPE,
+                (p, ctx) -> ctx.client().execute(() -> ctx.client().gui.setScreen(new CctvScreen(p))));
         ClientTickEvents.END_CLIENT_TICK.register(CameraFeeds::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> mc.execute(CameraFeeds::closeAll));
     }
@@ -53,13 +61,13 @@ public final class CameraFeeds {
         }
         feed = new CameraFeed(p, mc.level);
         FEEDS.put(feed.id, feed);
-        BY_SCREEN.put(feed.screen, feed);
+        BY_CAMERA.put(feed.camera, feed);
     }
 
     private static void close(int id) {
         CameraFeed feed = FEEDS.remove(id);
         if (feed != null) {
-            BY_SCREEN.remove(feed.screen, feed);
+            BY_CAMERA.remove(feed.camera, feed);
             feed.close();
         }
     }
@@ -67,7 +75,7 @@ public final class CameraFeeds {
     private static void closeAll() {
         FEEDS.values().forEach(CameraFeed::close);
         FEEDS.clear();
-        BY_SCREEN.clear();
+        BY_CAMERA.clear();
         FeedChunks.clear();
     }
 
@@ -139,10 +147,13 @@ public final class CameraFeeds {
         return CameraFeedRenderer.standInCamera();
     }
 
-    /** The live picture for a wall screen, or null to show its normal contents. */
+    /** A camera's live picture, or null while there is none. Asking keeps it being redrawn. */
     @Nullable
-    public static Identifier pictureOn(BlockPos screen) {
-        CameraFeed feed = BY_SCREEN.get(screen);
+    public static Identifier pictureFrom(BlockPos camera) {
+        CameraFeed feed = BY_CAMERA.get(camera);
+        if (feed != null && !CameraFeedRenderer.isDrawing()) {
+            feed.lastShown = System.nanoTime();
+        }
         // A camera pointed at its own screen would be drawing to the picture it is reading.
         return feed != null && feed.hasPicture && !CameraFeedRenderer.isDrawing(feed) ? feed.textureId : null;
     }
@@ -153,7 +164,8 @@ public final class CameraFeeds {
         CameraFeed next = null;
         for (CameraFeed feed : FEEDS.values()) {
             feed.updateMeshes();
-            if (now - feed.lastDrawn >= FRAME_NANOS && (next == null || feed.lastDrawn < next.lastDrawn)) {
+            if (now - feed.lastShown < UNSEEN_NANOS && now - feed.lastDrawn >= FRAME_NANOS
+                    && (next == null || feed.lastDrawn < next.lastDrawn)) {
                 next = feed;
             }
         }

@@ -45,6 +45,9 @@ public final class ModernWarfareGameTests {
         reg("ballistic_tube_rejects_an_out_of_envelope_shot", ballisticGameTests::ballisticTubeRejectsAnOutOfEnvelopeShot);
         CameraGameTests cameraGameTests = new CameraGameTests();
         reg("feed_loads_only_what_is_watched", cameraGameTests::feedLoadsOnlyWhatIsWatched);
+        reg("screen_follows_a_group_and_shows_lost_cameras", cameraGameTests::screenFollowsAGroupAndShowsLostCameras);
+        reg("camera_signal_needs_power_and_a_cable", cameraGameTests::cameraSignalNeedsPowerAndACable);
+        reg("screen_wakes_cameras_only_for_viewers", cameraGameTests::screenWakesCamerasOnlyForViewers);
         DroneGameTests droneGameTests = new DroneGameTests();
         reg("drone_hovers_under_neutral_input", droneGameTests::droneHoversUnderNeutralInput);
         reg("drone_flies_forward_on_stick", droneGameTests::droneFliesForwardOnStick);

@@ -9,7 +9,7 @@ Working guide for agents and developers on this repository.
   - `:acoustics` (`:core` + `:fabric`) — standalone opt-in long-range (`1,000–3,500+` blocks) speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back reflections, retarded-time moving-source tracking, and SPR-aware coexistence (`acoustics.jar`).
   - `:overpressure` (`:core` + `:fabric`) — standalone blast, shockwave, volumetric plume, kinetic impact, tree damage/felling, EMP, radiation, and decaying fallout engine (Iris-shader compatible; `overpressure.jar`).
   - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, concealed wiring tool, generators/battery banks, industrial machines (Crusher, Mixer, Induction Smelter, Gas Centrifuge), Lead/Uranium ores, wireless links & SATCOM dish, PIN-locked blast doors, reinforced concrete, lighting, monitors, and structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
-  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), OWA attack drones (Shahed-136), ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
+  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), OWA attack drones (Shahed-136), ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, security cameras + CCTV monitors, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
 
 ## Cardinal Architecture Rule
 All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, sensing, interception, acoustic propagation, energy/cable graphs) lives in each module's pure-Java **`:core`** project with **zero `net.minecraft.*` imports**, unit-tested via JUnit 5 without launching the game. The `:fabric` modules are thin Minecraft integration layers.
@@ -32,7 +32,6 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare inspect <owa|cruise|ballistic> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
-  - `/modern_warfare cctv <x y z> <yaw> <pitch>` / `/modern_warfare cctv off` — prototype live camera feed on the wall monitor you are looking at (any distance; loads only the land in view, only while watched).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
@@ -74,7 +73,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - To add a device (scope, camera), register a `ClientVision.Source` in `ModernWarfareClient` that returns its profile while the player looks through it, or null. The first registered source that answers wins. The helmet goggles (`EnvgState.vision`) and FPV drone (`FpvController.vision`) are the examples.
 - `ThermalPostEffect`, the lightmap boost, and the shaders read only the active profile. Keep checks for particular devices out of them.
 
+## Drone Pilots
+- While flying, a player carries the `piloting` attachment set by `FpvSessions`. Everyone nearby sees them in goggles with a controller (`FpvPilotLayer`), and `LevelExtractorMixin` lets the pilot see their own body from the drone.
+
 ## Camera Feeds
+- `CameraRegistry` remembers every placed camera, so a `CctvMonitorBlockEntity` can list and aim them without loading their land. The screen decides which cells are live (camera exists, has power, reachable by cable or radio link) and calls `FeedSessions.watch` for players who can see it. A feed lapses a few seconds after the last call.
+- What a screen shows (cells, groups, lost cameras) is `ScreenPlan` in `:core`. A destroyed camera keeps its cell and shows NO SIGNAL.
 - `FeedSessions` makes the server treat the land in a watched camera's view as if the viewer stood there, so blocks, creatures, particles and explosions arrive through the game's normal packets. `RemoteViews` (Overpressure) does the same for blast packets sent by distance.
 - `CameraFeedRenderer` draws our own land meshes, then hands the game's and every mod's renderers a stand-in camera. A new world effect shows up on feeds by itself if it draws in `LevelRenderEvents.COLLECT_SUBMITS` and takes its viewpoint from `gameRenderer.mainCamera()`.
 - Anything new that is sent to players by distance needs the same treatment as `PlayerListMixin` or `RemoteViews`.

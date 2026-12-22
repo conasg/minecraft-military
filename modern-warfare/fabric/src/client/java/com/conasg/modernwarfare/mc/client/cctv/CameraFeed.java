@@ -70,7 +70,7 @@ final class CameraFeed implements AutoCloseable {
     private static final long SETTLE_NANOS = 60_000_000L;
 
     final int id;
-    final BlockPos screen;
+    final BlockPos camera;
     final ClientLevel level;
     final BlockPos origin;
     final TextureTarget picture;
@@ -78,6 +78,7 @@ final class CameraFeed implements AutoCloseable {
     final Map<Long, Map<ChunkSectionLayer, Mesh>> meshes = new HashMap<>();
     CameraView view;
     long lastDrawn;
+    long lastShown = System.nanoTime();
     boolean hasPicture;
 
     private final Set<Long> chunks = new HashSet<>();
@@ -89,7 +90,7 @@ final class CameraFeed implements AutoCloseable {
 
     CameraFeed(FeedPayloads.View start, ClientLevel level) {
         this.id = start.feedId();
-        this.screen = start.screen();
+        this.camera = start.camera();
         this.view = start.view();
         this.level = level;
         this.origin = BlockPos.containing(view.pos().x(), view.pos().y(), view.pos().z());
@@ -231,6 +232,9 @@ final class CameraFeed implements AutoCloseable {
             }
             for (BlockEntity be : chunk.getBlockEntities().values()) {
                 BlockPos p = be.getBlockPos();
+                if (p.equals(camera)) {
+                    continue; // The lens cannot see its own housing.
+                }
                 if (view.seesBox(p.getX() - 2, p.getY() - 2, p.getZ() - 2, p.getX() + 3, p.getY() + 4, p.getZ() + 3)) {
                     action.accept(be);
                 }
@@ -239,11 +243,11 @@ final class CameraFeed implements AutoCloseable {
     }
 
     /** Sections in view, nearest first. */
-    List<Map<ChunkSectionLayer, Mesh>> visibleMeshes() {
+    List<Map<ChunkSectionLayer, Mesh>> visibleMeshes(CameraView from) {
         List<Long> keys = new ArrayList<>();
         for (long key : meshes.keySet()) {
             SectionPos s = SectionPos.of(key);
-            if (view.seesBox(s.minBlockX(), s.minBlockY(), s.minBlockZ(),
+            if (from.seesBox(s.minBlockX(), s.minBlockY(), s.minBlockZ(),
                     s.minBlockX() + 16.0, s.minBlockY() + 16.0, s.minBlockZ() + 16.0)) {
                 keys.add(key);
             }
@@ -256,7 +260,6 @@ final class CameraFeed implements AutoCloseable {
         }
         return out;
     }
-
 
     @Override
     public void close() {

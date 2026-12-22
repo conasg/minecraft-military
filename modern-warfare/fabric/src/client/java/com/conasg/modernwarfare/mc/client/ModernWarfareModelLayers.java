@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.client.cctv.SecurityCameraRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 
@@ -16,6 +17,9 @@ public final class ModernWarfareModelLayers {
     public static final ModelLayerLocation LASER_TURRET = layer("laser_turret");
     public static final ModelLayerLocation CIWS = layer("ciws");
     public static final ModelLayerLocation JAMMER = layer("jammer");
+    public static final ModelLayerLocation SECURITY_CAMERA = layer("security_camera");
+    public static final ModelLayerLocation FPV_GOGGLES = layer("fpv_goggles");
+    public static final ModelLayerLocation FPV_CONTROLLER = layer("fpv_controller");
     public static final ModelLayerLocation THERMAL_HELMET = layer("thermal_helmet");
 
     private ModernWarfareModelLayers() {
@@ -35,6 +39,9 @@ public final class ModernWarfareModelLayers {
         ModelLayerRegistry.registerModelLayer(LASER_TURRET, LaserTurretModel::createLayer);
         ModelLayerRegistry.registerModelLayer(CIWS, CiwsModel::createLayer);
         ModelLayerRegistry.registerModelLayer(JAMMER, JammerModel::createLayer);
+        ModelLayerRegistry.registerModelLayer(SECURITY_CAMERA, SecurityCameraRenderer::createLayer);
+        ModelLayerRegistry.registerModelLayer(FPV_GOGGLES, FpvPilotLayer::createGoggles);
+        ModelLayerRegistry.registerModelLayer(FPV_CONTROLLER, FpvPilotLayer::createController);
         ModelLayerRegistry.registerModelLayer(THERMAL_HELMET,
                 com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetModel::createLayer);
     }
