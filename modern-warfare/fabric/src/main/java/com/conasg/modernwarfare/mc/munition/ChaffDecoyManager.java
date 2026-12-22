@@ -33,7 +33,11 @@ public final class ChaffDecoyManager {
     private static final int CHAFF_LIFETIME_TICKS = 85;
     private static final double CHAFF_SIGNATURE = 1.35;
     private static final double SPOOF_RADIUS = 28.0;
-    private static final double SPOOF_CHANCE = 0.38;
+    /**
+     * Rolled for each of a burst's three clouds as the rocket closes, and once more as it bursts, so about
+     * one rocket in four gets through. A Storm Shadow is meant to be hard to stop: it takes several.
+     */
+    private static final double SPOOF_CHANCE = 0.30;
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1_500_000);
     private static final Map<ResourceKey<Level>, List<ChaffCloud>> CLOUDS = new ConcurrentHashMap<>();
