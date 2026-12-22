@@ -60,8 +60,9 @@ public final class BlastPostEffect {
     //   vec4 VoxelOrigin           =  16 bytes (xyz = gridMinWorld - camPos, w = active)
     //   vec4 Blasts[28]            = 448 bytes (4 blasts x 7 vec4)
     //   vec4 GasVolumes[6]         =  96 bytes (2 gas volumes x 3 vec4)
-    // Total                        = 720 bytes
-    private static final int UNIFORM_BYTES = 720;
+    //   vec4 HeatJets[8]           = 128 bytes (4 exhaust jets x 2 vec4)
+    // Total                        = 848 bytes
+    private static final int UNIFORM_BYTES = 848;
     private static final int VEC4_PER_BLAST = 7;
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
@@ -135,7 +136,8 @@ public final class BlastPostEffect {
         boolean hasTrauma = ClientTraumaState.hasActivePostEffect();
         boolean hasRad = ClientRadiationState.hasActiveEffect();
         boolean hasGas = !ClientGasVolumeManager.isEmpty();
-        if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty()) {
+        List<HeatHaze.Jet> jets = HeatHaze.drain(camPos);
+        if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty() && jets.isEmpty()) {
             return;
         }
 
@@ -193,7 +195,7 @@ public final class BlastPostEffect {
         List<ClientGasVolumeManager.ClientGasVolume> gasVolumes =
                 ClientGasVolumeManager.nearestVisible(camPos, MAX_GAS_VOLUMES);
 
-        if (!hasTrauma && !hasRad && visible.isEmpty() && gasVolumes.isEmpty()) {
+        if (!hasTrauma && !hasRad && visible.isEmpty() && gasVolumes.isEmpty() && jets.isEmpty()) {
             return;
         }
         if (visible.size() > MAX_VOLUMETRIC_BLASTS) {
@@ -378,6 +380,18 @@ public final class BlastPostEffect {
                     STAGING.putFloat(0.0f);
                 }
             }
+        }
+        // 10. HeatJets[8] (nozzle relative to the camera + radius, direction + length)
+        for (int i = 0; i < HeatHaze.MAX_JETS; i++) {
+            HeatHaze.Jet jet = i < jets.size() ? jets.get(i) : null;
+            STAGING.putFloat(jet != null ? (float) (jet.nozzle().x - camPos.x) : 0.0f);
+            STAGING.putFloat(jet != null ? (float) (jet.nozzle().y - camPos.y) : 0.0f);
+            STAGING.putFloat(jet != null ? (float) (jet.nozzle().z - camPos.z) : 0.0f);
+            STAGING.putFloat(jet != null ? jet.radius() : 0.0f);
+            STAGING.putFloat(jet != null ? (float) jet.direction().x : 0.0f);
+            STAGING.putFloat(jet != null ? (float) jet.direction().y : 0.0f);
+            STAGING.putFloat(jet != null ? (float) jet.direction().z : 0.0f);
+            STAGING.putFloat(jet != null ? jet.length() : 0.0f);
         }
         STAGING.flip();
 

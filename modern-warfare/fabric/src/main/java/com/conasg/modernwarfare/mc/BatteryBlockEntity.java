@@ -53,7 +53,7 @@ import java.util.Set;
 public class BatteryBlockEntity extends WireTerminalBlockEntity implements ExtendedMenuProvider<BlockPos> {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final MissileConfig INTERCEPTOR_CONFIG = MissileConfig.builder()
-            .gravity(20).maxThrustAccel(110).dragCoeff(0.010) // terminal speed ~105 blocks/s (catches 60 b/s Storm Shadows)
+            .gravity(20).maxThrustAccel(110).dragCoeff(0.010) // terminal speed ~105 blocks/s (catches 80 b/s Storm Shadows)
             .aeroTurnCoeff(0.35).maxLateralG(16)              // high-G agile terminal lead pulls
             .hitRadius(3.5).maxFlightTime(75).minWorldY(-64)  // extended engagement reach
             .build();

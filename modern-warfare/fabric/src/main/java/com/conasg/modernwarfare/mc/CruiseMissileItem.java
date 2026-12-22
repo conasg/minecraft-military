@@ -22,21 +22,21 @@ import java.util.function.Supplier;
 public class CruiseMissileItem extends Item {
 
     /**
-     * Storm Shadow / SCALP-EG flight profile: ~3x Shahed cruise speed (60 blocks/s),
+     * Storm Shadow / SCALP-EG flight profile: ~4x Shahed cruise speed (80 blocks/s),
      * low nap-of-the-earth terrain-following clearance (9 blocks), crisp high-G pop-up & terminal dive.
      */
     public static final com.conasg.modernwarfare.core.MissileConfig STORM_SHADOW_CONFIG =
             com.conasg.modernwarfare.core.MissileConfig.builder()
                     .gravity(20.0)
-                    .maxThrustAccel(36.0).dragCoeff(0.010)          // terminal speed = 60.0 blocks/s (3x Shahed)
-                    .aeroTurnCoeff(0.12).maxLateralG(10.0)          // nimble terrain-hugging turns at 60 b/s
+                    .maxThrustAccel(44.8).dragCoeff(0.007)          // terminal speed = 80 blocks/s (4x Shahed)
+                    .aeroTurnCoeff(0.12).maxLateralG(15.0)          // nimble terrain-hugging turns at 80 b/s
                     .ejectSpeed(18.0).ignitionDelay(0.25)
                     .clearanceHeight(4.0).tipOverTime(0.55)
                     .acquisitionExitSpeed(36.0)
-                    .cruiseClearance(9.0).lookAhead(32.0)           // low-level nap-of-the-earth cruise
+                    .cruiseClearance(9.0).lookAhead(42.0)           // low-level nap-of-the-earth cruise
                     .maxClimbAngleRad(Math.toRadians(35))
                     .maxDescentAngleRad(Math.toRadians(25))
-                    .terminalRange(85.0).popUpHeight(20.0).commitRange(22.0)
+                    .terminalRange(110.0).popUpHeight(24.0).commitRange(28.0)
                     .hitRadius(2.2).maxFlightTime(90.0)
                     .build();
 

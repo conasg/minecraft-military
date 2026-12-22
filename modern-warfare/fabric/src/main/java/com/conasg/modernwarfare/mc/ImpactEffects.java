@@ -38,6 +38,8 @@ import java.util.List;
  */
 public final class ImpactEffects {
 
+    /** Shahed-136 warhead: about 77 kg TNT equivalent (see {@link OverpressureBridge#powerToEnergyMJ}). */
+    private static final double SHAHED_HE_POWER = 3.0;
     private static final double WINDOW_MIN_POWER = 3;
     private static final double WINDOW_RADIUS_PER_POWER = 4.0;
 
@@ -106,6 +108,11 @@ public final class ImpactEffects {
                 BlastEffects.impactSound(level, x, y, z, SoundEvents.GENERIC_EXPLODE.value(), 1.0f, 1.0f);
             }
             case HIGH_EXPLOSIVE -> {
+                if (airframe instanceof OwaDroneEntity && report.power() > SHAHED_HE_POWER) {
+                    // A drone cannot lift what a cruise missile can
+                    report = ImpactReport.highExplosive(report.center(), report.radius(), SHAHED_HE_POWER,
+                            report.destroysTerrain(), report.impactVelocity());
+                }
                 if (report.destroysTerrain()) {
                     // Overpressure synthesizes & plays the shockwave-delayed dynamic blast audio natively.
                     // Air-breathing airframes carry unburnt hydrocarbon fuel on impact (Shahed ~45 kg petrol,

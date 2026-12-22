@@ -8,7 +8,7 @@ uniform sampler2D GasVolumeSampler;
 uniform sampler2D NoiseSampler;
 uniform sampler2D VoxelOccSampler;
 
-// std140 layout matching BlastPostEffect.java (720 bytes total)
+// std140 layout matching BlastPostEffect.java (848 bytes total)
 layout(std140) uniform BlastParams {
     mat4 InvViewProj;          // Camera-relative inverse (levelProj * viewRot)
     vec4 ScreenAndTime;        // xy = size, z = timeSec, w = isZZeroToOne (1 = [0,1], 0 = [-1,1])
@@ -20,6 +20,7 @@ layout(std140) uniform BlastParams {
     vec4 VoxelOrigin;          // xyz = gridMinWorld - camPos, w = active (1 or 0)
     vec4 Blasts[28];           // 4 blasts x 7 vec4 each (b5 = fbCenterY, fbTempK, soot, no2; b6 = roll, flatten, phase, fbTurb)
     vec4 GasVolumes[6];        // 2 indoor door-seeping 3D voxel gas/smoke volumes x 3 vec4 each
+    vec4 HeatJets[8];          // 4 exhaust jets x 2 vec4 (nozzle.xyz, radius; direction.xyz, length)
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -1230,6 +1231,25 @@ void main() {
                 vec2 wobble = unpackCurl(noiseVol(c)).xy;
                 refractUv += wobble * amount * 0.45 * fbR / max(tClosest, 8.0) * vec2(0.10 / aspect, 0.10);
             }
+        }
+    }
+    // Shimmer in the exhaust behind jet engines
+    for (int i = 0; i < 4; i++) {
+        vec4 nozzle = HeatJets[i * 2];
+        vec4 jet = HeatJets[i * 2 + 1];
+        if (nozzle.w <= 0.0) break;
+        // Closest approach between the line of sight and the jet's axis
+        float along = dot(rd, jet.xyz);
+        float s = clamp((dot(nozzle.xyz, rd) * along - dot(nozzle.xyz, jet.xyz)) / max(1.0 - along * along, 1e-3), 0.0, jet.w);
+        vec3 onAxis = nozzle.xyz + jet.xyz * s;
+        float t = dot(onAxis, rd);
+        if (t < 0.5 || t > sceneDist) continue;
+        float width = nozzle.w * (1.0 + 2.2 * s / jet.w);
+        float off = length(rd * t - onAxis) / width;
+        float amount = exp(-off * off) * (1.0 - s / jet.w) * smoothstep(0.0, 0.3, s);
+        if (amount > 0.01) {
+            vec3 c = (rd * t - onAxis) / (width * 3.0) - jet.xyz * (ScreenAndTime.z * 2.6 - s * 0.22);
+            refractUv += unpackCurl(noiseVol(c)).xy * amount * width / t * vec2(0.42 / aspect, 0.42);
         }
     }
     refractUv = clamp(refractUv, 0.001, 0.999);

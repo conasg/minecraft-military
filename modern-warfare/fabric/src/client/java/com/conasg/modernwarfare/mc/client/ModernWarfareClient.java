@@ -332,6 +332,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             LaserBeamRenderer.submit(ctx);
             CiwsTracerRenderer.submit(ctx);
             BallisticReentryRenderer.submit(ctx);
+            AirframeEffectsRenderer.submit(ctx);
             BomberSightRenderer.submit(ctx);
         });
     }
