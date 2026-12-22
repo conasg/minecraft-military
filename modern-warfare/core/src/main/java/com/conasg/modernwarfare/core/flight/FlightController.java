@@ -42,6 +42,8 @@ public final class FlightController implements Flight {
     private static final double MIN_CLIMB_SINE = 0.5;
     /** An interceptor going this fast can hold its height, so it no longer has to climb before turning in. */
     private static final double LEVEL_FLIGHT_SPEED = 35.0;
+    /** A coasting interceptor slower than this will never catch anything, so it destroys itself. */
+    private static final double SPENT_SPEED = 40.0;
 
     private final MotionModel motion;
     private final OpeningPhase opening; // null => start directly in guidance
@@ -61,6 +63,7 @@ public final class FlightController implements Flight {
     private ImpactReport impactReport; // set when the missile strikes a surface
     private double maxAltitude;
     private String currentPhaseName;
+    private double burned;        // seconds the motor has been lit
     private boolean slowIgnition; // lit while nearly hanging still, so the nozzle has to do the steering
 
     /** Convenience constructor using the v1 default warhead (inert — no explosion). */
@@ -130,6 +133,17 @@ public final class FlightController implements Flight {
         }
 
         GuidanceCommand cmd = decideAndMaybeAdvancePhase();
+        if (phaseIndex >= 0) {
+            burned += dt;
+            if (burned > ctx.config().burnTime()) {
+                cmd = GuidanceCommand.coast(cmd.desiredDirection());
+                if (fuze != null && state.speed() < SPENT_SPEED) {
+                    status = FlightStatus.EXPIRED;
+                    impactPoint = state.position();
+                    return;
+                }
+            }
+        }
         MissileState next = motion.integrate(state, cmd, ctx.config(), dt);
 
         if (checkTermination(state, next, dt)) {
@@ -293,7 +307,7 @@ public final class FlightController implements Flight {
 
     @Override
     public boolean motorBurning() {
-        return phaseIndex >= 0;
+        return phaseIndex >= 0 && burned <= ctx.config().burnTime();
     }
 
     /** Current state-machine position: -1 = the opening phase, else an index into the guidance phases. */

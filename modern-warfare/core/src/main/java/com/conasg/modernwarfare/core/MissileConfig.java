@@ -27,6 +27,11 @@ package com.conasg.modernwarfare.core;
  * @param hitRadius           swept proximity hit radius (blocks)
  * @param maxFlightTime       seconds before the missile self-expires
  * @param minWorldY           y below which the missile is considered lost
+ * @param burnTime            seconds the motor burns; after that the missile coasts
+ * @param coastDragCoeff      quadratic drag once the motor is out. While it burns, {@code dragCoeff} stands for
+ *                            whatever holds the missile at its top speed, which is far more than the air does
+ * @param turnDrag            share of its speed a missile loses for each radian it turns
+ * @param seekerLag           seconds a homing missile takes to notice that its target has turned
  */
 public record MissileConfig(
         double gravity,
@@ -48,7 +53,11 @@ public record MissileConfig(
         double commitRange,
         double hitRadius,
         double maxFlightTime,
-        double minWorldY) {
+        double minWorldY,
+        double burnTime,
+        double coastDragCoeff,
+        double turnDrag,
+        double seekerLag) {
 
     private static final MissileConfig DEFAULT = builder().build();
 
@@ -79,7 +88,8 @@ public record MissileConfig(
                 .cruiseClearance(cruiseClearance).lookAhead(lookAhead)
                 .maxClimbAngleRad(maxClimbAngleRad).maxDescentAngleRad(maxDescentAngleRad)
                 .terminalRange(terminalRange).popUpHeight(popUpHeight).commitRange(commitRange)
-                .hitRadius(hitRadius).maxFlightTime(maxFlightTime).minWorldY(minWorldY);
+                .hitRadius(hitRadius).maxFlightTime(maxFlightTime).minWorldY(minWorldY)
+                .burnTime(burnTime).coastDragCoeff(coastDragCoeff).turnDrag(turnDrag).seekerLag(seekerLag);
     }
 
     /** Mutable builder seeded with the unit-tested cruise-missile defaults. */
@@ -104,6 +114,10 @@ public record MissileConfig(
         private double hitRadius = 2.0;
         private double maxFlightTime = 90.0;
         private double minWorldY = -64.0;
+        private double burnTime = Double.POSITIVE_INFINITY;
+        private double coastDragCoeff = Double.NaN;  // -> the same as dragCoeff
+        private double turnDrag;
+        private double seekerLag;
 
         public Builder gravity(double v) { this.gravity = v; return this; }
         public Builder maxThrustAccel(double v) { this.maxThrustAccel = v; return this; }
@@ -126,11 +140,17 @@ public record MissileConfig(
         public Builder maxFlightTime(double v) { this.maxFlightTime = v; return this; }
         public Builder minWorldY(double v) { this.minWorldY = v; return this; }
 
+        public Builder burnTime(double v) { this.burnTime = v; return this; }
+        public Builder coastDragCoeff(double v) { this.coastDragCoeff = v; return this; }
+        public Builder turnDrag(double v) { this.turnDrag = v; return this; }
+        public Builder seekerLag(double v) { this.seekerLag = v; return this; }
+
         public MissileConfig build() {
             return new MissileConfig(gravity, maxThrustAccel, dragCoeff, aeroTurnCoeff, maxLateralG,
                     ejectSpeed, ignitionDelay, clearanceHeight, tipOverTime, acquisitionExitSpeed,
                     cruiseClearance, lookAhead, maxClimbAngleRad, maxDescentAngleRad, terminalRange,
-                    popUpHeight, commitRange, hitRadius, maxFlightTime, minWorldY);
+                    popUpHeight, commitRange, hitRadius, maxFlightTime, minWorldY, burnTime,
+                    Double.isNaN(coastDragCoeff) ? dragCoeff : coastDragCoeff, turnDrag, seekerLag);
         }
     }
 }

@@ -23,6 +23,7 @@ public final class ModernWarfareGameTests {
         reg("radar_glow_is_shared_across_sensors", airDefenseGameTests::radarGlowIsSharedAcrossSensors);
         reg("radar_reports_installation_ammo", airDefenseGameTests::radarReportsInstallationAmmo);
         reg("battery_intercepts_a_cruise_missile", airDefenseGameTests::batteryInterceptsACruiseMissile);
+        reg("chaff_protects_any_aircraft", airDefenseGameTests::chaffProtectsAnyAircraft);
         reg("battery_out_of_ammo_holds_fire", airDefenseGameTests::batteryOutOfAmmoHoldsFire);
         reg("networked_batteries_fire_one_rocket_per_threat", airDefenseGameTests::networkedBatteriesFireOneRocketPerThreat);
         reg("configured_aircraft_type_is_tracked", airDefenseGameTests::configuredAircraftTypeIsTracked);

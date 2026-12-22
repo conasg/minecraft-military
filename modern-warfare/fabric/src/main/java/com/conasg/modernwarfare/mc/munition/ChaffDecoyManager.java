@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Manages temporary radar-reflecting chaff clouds deployed by Storm Shadow cruise missiles and
  * chaff-equipped munitions. Chaff blooms linger ~4.25s, shed shimmering metallic strips downward,
  * appear as false contacts on nearby radars, and can actively confuse incoming SAM interceptors
- * into breaking lock and veering downward after the falling chaff cloud.
+ * into breaking lock and veering downward after the falling chaff cloud. It protects anything flying near
+ * it, so an aircraft only has to call {@link #deployBurst}.
  */
 public final class ChaffDecoyManager {
 

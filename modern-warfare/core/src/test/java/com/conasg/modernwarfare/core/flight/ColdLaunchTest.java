@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.TargetSource;
 import com.conasg.modernwarfare.core.intercept.ColdLaunch;
 import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
+import com.conasg.modernwarfare.core.intercept.InterceptorProfiles;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
@@ -21,10 +22,7 @@ class ColdLaunchTest {
     private static final double DT = 1.0 / 80.0;
     private static final Vec3 TUBE = new Vec3(0, 2, 0);
 
-    private final MissileConfig config = MissileConfig.builder()
-            .gravity(20).maxThrustAccel(110).dragCoeff(0.010).aeroTurnCoeff(0.35).maxLateralG(16)
-            .ejectSpeed(20).ignitionDelay(3).clearanceHeight(100).tipOverTime(1.6)
-            .hitRadius(3.5).maxFlightTime(75).build();
+    private final MissileConfig config = InterceptorProfiles.ANTI_AIR;
 
     private static final class Threat implements TargetSource {
         private Vec3 pos;

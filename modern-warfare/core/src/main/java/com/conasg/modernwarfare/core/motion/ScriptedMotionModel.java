@@ -49,8 +49,11 @@ public final class ScriptedMotionModel implements MotionModel {
 
         // 2) Thrust along the new body axis, minus drag.
         double thrust = command.throttle() * config.maxThrustAccel();
-        double drag = AeroLimits.dragDecel(speed, config);
-        double newSpeed = Math.max(0.0, speed + (thrust - drag) * dt);
+        double drag = command.throttle() > 0.0 ? AeroLimits.dragDecel(speed, config)
+                : config.coastDragCoeff() * speed * speed;
+        double turnLoss = config.turnDrag() > 0.0
+                ? config.turnDrag() * speed * Math.acos(Vec3.clamp(forward.dot(newForward), -1.0, 1.0)) : 0.0;
+        double newSpeed = Math.max(0.0, speed + (thrust - drag) * dt - turnLoss);
         Vec3 velAfterThrust = newForward.scale(newSpeed);
 
         // 3) Gravity (always down). Bends the path and, at low speed/low authority, wins.

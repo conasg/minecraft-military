@@ -85,9 +85,9 @@ final class MissileOutcomeReporter {
         Vec3 burst = threat != null && threat.isAlive()
                 ? threat.position() : recordedImpact != null ? recordedImpact : interceptor.position();
         airburst(server, burst);
-        // Chaff-equipped cruise missiles with active chaff clouds can decoy incoming SAM interceptors off target
-        if (threat instanceof CruiseMissileEntity missile && missile.isAlive() && missile.hasChaff()
-                && com.conasg.modernwarfare.mc.munition.ChaffDecoyManager.rollDecoySpoof(server, missile.position())) {
+        // Whatever dropped it, a chaff cloud beside the target can set the rocket off early
+        if (threat != null && threat.isAlive()
+                && com.conasg.modernwarfare.mc.munition.ChaffDecoyManager.rollDecoySpoof(server, threat.position())) {
             server.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
                     burst.x, burst.y, burst.z, 16, 1.5, 1.0, 1.5, 0.12);
             Broadcasts.nearby(server, Component.literal("SAM decoyed by hostile chaff cloud!"),

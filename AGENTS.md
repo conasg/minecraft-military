@@ -88,6 +88,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 ## Launches & Interception
 - Tube weapons launch cold: a gas charge throws them up, they slow, then the motor lights (`ColdEject`, `BallisticConfig.coastTime`). `isMotorBurning()` tells the client when. Anything that aims an interceptor must use `ColdLaunch.solve`, which allows for that delay; plain `InterceptSolver` aims too late.
 - Batteries never plan to meet a threat closer than `minimumRange()` (60 blocks AA, 90 ABM); that is the job of the CIWS and laser. `InterceptorFuze` keeps the warhead safe near the tube and self-destructs a rocket whose target is gone.
+- The anti-air rocket (`InterceptorProfiles.ANTI_AIR`) burns for 3.5 s, then coasts, slows and loses turning power. `EvasionTest` holds the balance: flying straight is fatal, a hard turn at the right moment often works, and distance favours the pilot. Change its numbers only with that test in view.
+- Chaff protects anything near the cloud: an aircraft only has to call `ChaffDecoyManager.deployBurst`.
 - GameTest arenas are smaller than that range, so call `setInterceptorTerrainForTesting`, which also removes the minimum. Use `spawnHoverTarget` when counting rockets: a fast missile that close can be missed, and the replacement shot is correct.
 - `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow.
 

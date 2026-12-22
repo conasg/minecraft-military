@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.intercept.ColdLaunch;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
+import com.conasg.modernwarfare.core.intercept.InterceptorProfiles;
 import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.mc.airdefense.BatteryInstallation;
 import com.conasg.modernwarfare.mc.airdefense.InterceptorFlights;
@@ -52,13 +53,6 @@ import java.util.Set;
  */
 public class BatteryBlockEntity extends WireTerminalBlockEntity implements ExtendedMenuProvider<BlockPos> {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final MissileConfig INTERCEPTOR_CONFIG = MissileConfig.builder()
-            .gravity(20).maxThrustAccel(110).dragCoeff(0.010) // terminal speed ~105 blocks/s (catches 80 b/s Storm Shadows)
-            .aeroTurnCoeff(0.35).maxLateralG(16)              // high-G agile terminal lead pulls
-            .ejectSpeed(20).ignitionDelay(3).clearanceHeight(100).tipOverTime(1.6)  // thrown clear, slows, then lights
-            .hitRadius(3.5).maxFlightTime(75).minWorldY(-64)  // extended engagement reach
-            .build();
-
     /** Loaded-rocket capacity (also the natural engagement cap — you can't fire more than you carry). */
     public static final int CAPACITY = 4;
     /** Maximum threats engaged at once (one live interceptor each) — bounded by loaded ammo. */
@@ -183,12 +177,9 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         ammo.dropContents(level, pos);
     }
 
-    /** The interceptor airframe: faster and far more agile than the cruise missile it kills.
-     * Long-legged (60 s ≈ 3900 blocks of reach at terminal speed) so the RADAR's range — not the
-     * rocket's fuel — is what bounds the engagement envelope; a long-range array radar therefore
-     * genuinely extends the defended bubble. */
+    /** How this battery's rocket flies. */
     public static MissileConfig interceptorConfig() {
-        return INTERCEPTOR_CONFIG;
+        return InterceptorProfiles.ANTI_AIR;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BatteryBlockEntity be) {

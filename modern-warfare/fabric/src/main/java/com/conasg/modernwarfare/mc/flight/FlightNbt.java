@@ -52,6 +52,10 @@ public final class FlightNbt {
         tag.putDouble("hitRadius", config.hitRadius());
         tag.putDouble("maxFlightTime", config.maxFlightTime());
         tag.putDouble("minWorldY", config.minWorldY());
+        tag.putDouble("burnTime", config.burnTime());
+        tag.putDouble("coastDragCoeff", config.coastDragCoeff());
+        tag.putDouble("turnDrag", config.turnDrag());
+        tag.putDouble("seekerLag", config.seekerLag());
         return tag;
     }
 
@@ -63,7 +67,10 @@ public final class FlightNbt {
                 tag.getDoubleOr("acquisitionExitSpeed", 0.0), tag.getDoubleOr("cruiseClearance", 0.0), tag.getDoubleOr("lookAhead", 0.0),
                 tag.getDoubleOr("maxClimbAngleRad", 0.0), tag.getDoubleOr("maxDescentAngleRad", 0.0), tag.getDoubleOr("terminalRange", 0.0),
                 tag.getDoubleOr("popUpHeight", 0.0), tag.getDoubleOr("commitRange", 0.0), tag.getDoubleOr("hitRadius", 0.0),
-                tag.getDoubleOr("maxFlightTime", 0.0), tag.getDoubleOr("minWorldY", 0.0));
+                tag.getDoubleOr("maxFlightTime", 0.0), tag.getDoubleOr("minWorldY", 0.0),
+                tag.getDoubleOr("burnTime", Double.POSITIVE_INFINITY),
+                tag.getDoubleOr("coastDragCoeff", tag.getDoubleOr("dragCoeff", 0.0)),
+                tag.getDoubleOr("turnDrag", 0.0), tag.getDoubleOr("seekerLag", 0.0));
     }
 
     public static CompoundTag writeBallisticConfig(BallisticConfig config) {

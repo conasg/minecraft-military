@@ -19,6 +19,8 @@ import com.conasg.modernwarfare.core.math.Vec3;
  */
 public final class ProNav implements GuidancePhase {
 
+    /** A coasting rocket will average about this share of its present speed over the rest of the way. */
+    private static final double COASTING_AVERAGE = 0.9;
     private static final double LOFT_FROM = 60.0;
     private static final double LOFT_PER_BLOCK = 0.16;
     private static final double MAX_LOFT = 36.0;
@@ -27,16 +29,20 @@ public final class ProNav implements GuidancePhase {
     private static final double GROUND_CLEARANCE = 7.0;
     private static final double PULL_UP_SINE = 0.45;
 
+    private Vec3 believed; // null => has not looked yet
+    private double believedAt;
+
     @Override
     public GuidanceCommand guide(MissileState state, FlightContext ctx, double phaseTime) {
         Vec3 pos = state.position();
         Vec3 targetPos = ctx.target().position();
-        Vec3 targetVel = ctx.target().velocity();
+        Vec3 targetVel = believedVelocity(ctx.target().velocity(), ctx.config().seekerLag(), phaseTime);
 
         // Assume the interceptor will reach (and fly at) its terminal speed for the lead estimate;
         // re-solving each tick corrects as it actually accelerates and the geometry changes. The
         // target's acceleration (gravity, for a coasting ballistic arc) rides into the solve.
-        double speed = ctx.config().terminalSpeed();
+        double speed = phaseTime <= ctx.config().burnTime() ? ctx.config().terminalSpeed()
+                : Math.max(1.0, state.speed() * COASTING_AVERAGE);
         Vec3 aimPoint = InterceptSolver.solve(pos, speed, targetPos, targetVel, ctx.target().acceleration())
                 .map(InterceptSolver.Solution::point)
                 .orElse(targetPos); // no solution -> pure pursuit at the target itself
@@ -53,6 +59,16 @@ public final class ProNav implements GuidancePhase {
             desired = Vec3.UP;
         }
         return GuidanceCommand.full(clearOfTerrain(state, ctx, desired, distance));
+    }
+
+    /** The seeker follows a turning target with a delay, so a well-timed turn throws its lead off. */
+    private Vec3 believedVelocity(Vec3 actual, double lag, double now) {
+        Vec3 before = believed;
+        double dt = now - believedAt;
+        believed = lag <= 0.0 || before == null || dt < 0.0 ? actual
+                : before.add(actual.sub(before).scale(1.0 - Math.exp(-dt / lag)));
+        believedAt = now;
+        return believed;
     }
 
     /** Never fly into a hill or a roof on the way: pull up if the ground ahead is close. */

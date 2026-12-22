@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticMissile;
@@ -755,6 +756,34 @@ public class AirDefenseGameTests {
             }
             if (!sawAbm[0]) {
                 throw assertFail("the ABM battery's interceptor should be shown as an ABM");
+            }
+        });
+    }
+
+    /** Chaff works for whoever is flying beside it. In a batch of its own, as the clouds drift. */
+    public void chaffProtectsAnyAircraft(GameTestHelper helper) {
+        BlockPos radarRel = new BlockPos(4, 1, 6);
+        BlockPos batteryRel = new BlockPos(4, 1, 7);
+        helper.setBlock(radarRel, ModernWarfareRegistries.RADAR);
+        helper.setBlock(batteryRel, ModernWarfareRegistries.BATTERY);
+        BatteryBlockEntity battery = (BatteryBlockEntity) blockEntity(helper, batteryRel);
+        loadRockets(battery, 1);
+        battery.setInterceptorTerrainForTesting(new FlatTerrain(helper.absolutePos(BlockPos.ZERO).getY()));
+        battery.relinkRadar();
+        CruiseMissileEntity target = spawnHoverTarget(helper, new BlockPos(30, 14, 6));
+        helper.onEachTick(() -> {
+            if (target.isAlive()) {
+                for (int i = 0; i < 4; i++) {
+                    ChaffDecoyManager.deployBurst(helper.getLevel(), target.position(), target.getDeltaMovement());
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            if (battery.launchCount() == 0 || !battery.engagedTargetIds().isEmpty()) {
+                throw assertFail("waiting for the rocket to finish");
+            }
+            if (!target.isAlive() || target.isCrippled()) {
+                throw assertFail("the chaff should have drawn the rocket away");
             }
         });
     }
