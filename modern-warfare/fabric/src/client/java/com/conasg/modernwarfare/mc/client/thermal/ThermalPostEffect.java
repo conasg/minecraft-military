@@ -1,11 +1,8 @@
 package com.conasg.modernwarfare.mc.client.thermal;
 
-import com.conasg.modernwarfare.core.thermal.ThermalPalette;
 import com.conasg.modernwarfare.core.thermal.ThermalSignatureModel;
-import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.ModernWarfare;
-import com.conasg.modernwarfare.mc.client.FpvController;
-import com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem;
 import com.conasg.overpressure.mc.client.BlastPostEffect;
 import com.conasg.overpressure.mc.client.ClientRadiationState;
 import com.conasg.overpressure.mc.client.ClientTraumaState;
@@ -37,7 +34,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Clean, lightweight two-layer ENVG-B (AN/PSQ-42) & FPV FLIR vision pipeline:
+ * Draws the view through any night-vision or thermal device, as described by a {@link VisionProfile}.
+ * It knows nothing of the devices themselves; see
+ * {@link com.conasg.modernwarfare.mc.client.vision.ClientVision} for where profiles come from. Passes:
  * <ol>
  *   <li><b>3D Heat Mask ({@link ThermalEntityMaskRenderer}):</b> rasterizes living entities, drones,
  *       missiles, running machines/furnaces, and palette-filtered hot blocks (smoldering charred logs,
@@ -46,11 +45,10 @@ import java.util.Optional;
  *       produces a pre-smoothed quarter-res thermal field ({@code R}) for smooth ENVG-B Sobel orange
  *       edge detection, tight + wide I² optical bloom &amp; daytime glare ({@code G}), and fiery
  *       thermal halation ({@code B}).</li>
- *   <li><b>Tube-Resolution ENVG-B / FPV Composite ({@code post/thermal}):</b> renders ENVG-B goggles at
- *       authentic lower phosphor-tube resolution (~540p) with white-phosphor I² night vision, blinding
- *       daytime overexposure, phosphor grain, smooth orange thermal outlines (gain-adjustable &amp;
- *       toggleable), volumetric Overpressure blast/mushroom cloud heat, and radiation static — while
- *       keeping FPV drones on their 240-line B&amp;W analog White-Hot FLIR path.</li>
+ *   <li><b>Sensor and Display Composite ({@code post/thermal}):</b> draws the picture the sensor
+ *       makes (intensified light, fused thermal with optional orange outlines, or a thermal camera),
+ *       then adds the flaws of the display: an eyepiece's phosphor-tube resolution (~540p) and dark
+ *       edge, or an analogue radio link's 240 lines, noise and break-up.</li>
  *   <li><b>Eyepiece Lens Optics ({@code post/thermal_lens}):</b> 9-tap optical PSF upscale from
  *       phosphor tube to full display resolution for authentic soft goggle glass with zero outline crawl.</li>
  * </ol>
@@ -181,42 +179,20 @@ public final class ThermalPostEffect {
         // Static initializer registers all thermal RenderPipelines.
     }
 
-    /** True if the active FPV drone has Thermal Optics installed AND switched ON. */
-    public static boolean isFpvThermalActive() {
-        if (!FpvController.active()) {
-            return false;
-        }
-        DroneEntity drone = FpvController.drone();
-        return drone != null && drone.isThermalEnabled();
-    }
-
-    /** True if the local player is on foot (not in FPV) with Thermal Helmet goggles flipped down. */
-    public static boolean isGogglesThermalActive() {
-        if (FpvController.active()) {
-            return false;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && ThermalHelmetItem.isThermalGogglesActive(mc.player);
-    }
-
-    /** True if ANY thermal imaging mode (color goggles or monochrome FPV FLIR) is active right now. */
-    public static boolean isAnyThermalActive() {
-        return isFpvThermalActive() || isGogglesThermalActive();
-    }
-
+    /**
+     * Redraws {@code mainTarget} as the given device shows it.
+     *
+     * @param levelProj projection the level was drawn with
+     * @param viewRot   camera rotation the level was drawn with
+     */
     public static void apply(
+            VisionProfile profile,
             RenderTarget mainTarget,
             CameraRenderState camState,
             Matrix4f levelProj,
             Matrix4f viewRot,
             Vec3 camPos,
             float partialTick) {
-
-        boolean fpvThermal = isFpvThermalActive();
-        boolean gogglesThermal = !fpvThermal && isGogglesThermalActive();
-        if (!fpvThermal && !gogglesThermal) {
-            return;
-        }
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
@@ -236,7 +212,8 @@ public final class ThermalPostEffect {
             return;
         }
 
-        ClientThermalWorld.updateFrame(mc, mc.level, camPos, partialTick);
+        ClientThermalWorld.updateFrame(mc, mc.level, camPos, partialTick, profile.spotMeter());
+        boolean eyepiece = profile.display() == VisionProfile.Display.EYEPIECE;
 
         int halfW = Math.max(1, width / 2);
         int halfH = Math.max(1, height / 2);
@@ -250,8 +227,8 @@ public final class ThermalPostEffect {
         int lwirW = Math.max(1, Math.round(lwirH * ((float) width / height)));
 
         // P45 white-phosphor I2 + SXGA micro-display combiner resolution (~768p preserving aspect ratio)
-        int tubeH = gogglesThermal ? Math.min(height, Math.max(540, Math.min(768, (height * 3) / 4))) : height;
-        int tubeW = gogglesThermal ? Math.max(1, Math.round(tubeH * ((float) width / height))) : width;
+        int tubeH = eyepiece ? Math.min(height, Math.max(540, Math.min(768, (height * 3) / 4))) : height;
+        int tubeW = eyepiece ? Math.max(1, Math.round(tubeH * ((float) width / height))) : width;
 
         TextureTarget localScratch = ensureTarget(scratchTarget, "ModernWarfare Thermal Scratch", width, height);
         scratchTarget = localScratch;
@@ -327,12 +304,7 @@ public final class ThermalPostEffect {
         }
         float blastFlash = ClientTraumaState.dazzleAt(camPos.x, camPos.y, camPos.z);
 
-        DroneEntity drone = fpvThermal ? FpvController.drone() : null;
-        float uavSignal = drone != null ? drone.signal() : 1.0f;
-        float modeId = fpvThermal
-                ? (float) ThermalPalette.Mode.MONO_WHITE_HOT.shaderId()
-                : (float) ThermalPalette.Mode.IRONBOW_COLOR.shaderId();
-        float goggleVig = gogglesThermal && mc.options.getCameraType().isFirstPerson() ? 1.0f : 0.0f;
+        float eyepieceEdge = eyepiece && mc.options.getCameraType().isFirstPerson() ? 1.0f : 0.0f;
 
         List<ClientThermalWorld.ThermalEmitter> emitters = ClientThermalWorld.emitters();
         int count = Math.min(ClientThermalWorld.MAX_EMITTERS, emitters.size());
@@ -346,10 +318,10 @@ public final class ThermalPostEffect {
         STAGING.putFloat((float) height);
         STAGING.putFloat(timeSec);
         STAGING.putFloat(zZeroToOne ? 1.0f : 0.0f);
-        // vec4 ModeAndSignal
-        STAGING.putFloat(modeId);
-        STAGING.putFloat(uavSignal);
-        STAGING.putFloat(goggleVig);
+        // vec4 SensorAndLink
+        STAGING.putFloat((float) profile.sensor().shaderId());
+        STAGING.putFloat(profile.linkSignal());
+        STAGING.putFloat(eyepieceEdge);
         STAGING.putFloat((float) count);
         // vec4 SunAndSolar
         STAGING.putFloat(ClientThermalWorld.sunDirX());
@@ -366,9 +338,9 @@ public final class ThermalPostEffect {
         STAGING.putFloat(firstPersonHandTempC(mc, frame.ambientTempC()));
         STAGING.putFloat(irisHandMode);
         STAGING.putFloat(ClientRadiationState.speckleIntensity());
-        // vec4 EnvgParams (x=envgMode 0..3, y=envgGain, zw=lwirRes)
-        STAGING.putFloat((float) EnvgState.mode().shaderId());
-        STAGING.putFloat(EnvgState.thermalGain());
+        // vec4 DisplayParams (x=display, y=thermalGain, zw=lwirRes)
+        STAGING.putFloat((float) profile.display().shaderId());
+        STAGING.putFloat(profile.thermalGain());
         STAGING.putFloat((float) lwirW);
         STAGING.putFloat((float) lwirH);
 
@@ -398,8 +370,8 @@ public final class ThermalPostEffect {
         STAGING.flip();
 
         // Eyepiece lens PSF step in UV space (~0.55 tube-texels for authentic optical glass without smudging outlines)
-        float lensStepX = gogglesThermal ? (0.55f / tubeW) : (Math.max(0.75f, height / 1100.0f) / width);
-        float lensStepY = gogglesThermal ? (0.55f / tubeH) : (Math.max(0.75f, height / 1100.0f) / height);
+        float lensStepX = eyepiece ? (0.55f / tubeW) : (Math.max(0.75f, height / 1100.0f) / width);
+        float lensStepY = eyepiece ? (0.55f / tubeH) : (Math.max(0.75f, height / 1100.0f) / height);
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);

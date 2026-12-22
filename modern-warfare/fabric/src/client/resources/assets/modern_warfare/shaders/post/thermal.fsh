@@ -13,11 +13,11 @@ uniform sampler2D WideBloomSampler;
 layout(std140) uniform ThermalParams {
     mat4 InvViewProj;
     vec4 ScreenTimeZ;          // xy = fullSize, z = timeSec, w = isZZeroToOne (1=[0,1], 0=[-1,1])
-    vec4 ModeAndSignal;        // x = mode (0=ENVG-B, 1=Mono FPV), y = uavSignal, z = goggleVig, w = emitterCount
+    vec4 SensorAndLink;        // x = SENSOR_*, y = link signal [0..1], z = 1 when worn or held to the eye in first person, w = emitterCount
     vec4 SunAndSolar;          // xyz = sunDir, w = solarWashout [0..1]
     vec4 EnvTemps;             // x = ambientC, y = blastFlash [0..1], z = minDisplayC, w = maxDisplayC
     vec4 EnvFlags;             // x = haze, y = handTempC, z = irisHandMode (+4 if BlastPostEffect wrote thermal alpha), w = radiationIntensity
-    vec4 EnvgParams;           // x = envgMode (0=Outline,1=ENVG,2=NVG), y = envgGain [0.1..1.0], zw = lwirRes
+    vec4 DisplayParams;        // x = DISPLAY_*, y = thermal gain [0.1..1.0], zw = lwirRes
     vec4 Emitters[144];        // 48 volumetric aerial emitters (missile exhaust plumes & fireballs) x 3 vec4
 };
 
@@ -29,7 +29,16 @@ const float VOXEL_MIN_C = -20.0;
 const float VOXEL_KNEE_C = 100.0;
 const float VOXEL_MAX_C = 1200.0;
 const float VOXEL_KNEE_NORM = 0.65;
-const float FPV_LINES = 240.0;
+const float LINK_LINES = 240.0;
+
+// Ids match VisionProfile.Sensor and VisionProfile.Display
+const int SENSOR_FUSED_OUTLINE = 0;
+const int SENSOR_FUSED = 1;
+const int SENSOR_INTENSIFIER = 2;
+const int SENSOR_THERMAL_WHITE_HOT = 3;
+const int SENSOR_THERMAL_BLACK_HOT = 4;
+const int DISPLAY_EYEPIECE = 0;
+const int DISPLAY_ANALOG_LINK = 2;
 
 float ignNoise(vec2 pixelPos, float frameIdx) {
     vec2 p = pixelPos + vec2(5.588238, 5.588238) * mod(frameIdx, 64.0);
@@ -142,164 +151,144 @@ float evaluateRadiationStatic(vec2 uv, float timeSec, float radIntensity) {
     return hitMax + rowBurst * rowNoise + elecStatic;
 }
 
-void main() {
-    bool isMonoFpv = ModeAndSignal.x > 0.5;
-    float signal = clamp(ModeAndSignal.y, 0.0, 1.0);
-    float degrade = 1.0 - signal;
-    float goggleVig = ModeAndSignal.z;
-    int emitterCount = int(ModeAndSignal.w + 0.5);
-    float timeSec = ScreenTimeZ.z;
+float eyepieceRadius(vec2 uv) {
+    return length((uv - 0.5) * vec2(1.12, 1.04));
+}
 
+// ============================================================================
+// SENSORS: what the device sees. uv is where to sample the scene; viewUv is the
+// same point on the display, for noise that belongs to the picture.
+// ============================================================================
+
+// Long-wave thermal camera: sees heat only, so it works in total darkness.
+vec3 thermalCamera(vec2 uv, vec2 viewUv, bool blackHot) {
     vec3 sunDir = normalize(SunAndSolar.xyz);
     float solarWashout = SunAndSolar.w;
     float blastFlash = EnvTemps.y;
-    float haze = EnvFlags.x;
-    float handTempC = EnvFlags.y;
     bool hasBlastThermal = EnvFlags.z >= 3.5;
-    float handMode = hasBlastThermal ? (EnvFlags.z - 4.0) : EnvFlags.z;
     float radIntensity = EnvFlags.w;
-    int envgMode = int(EnvgParams.x + 0.5); // 0=Outline, 1=ENVG, 2=NVG Only
-    float envgGain = clamp(EnvgParams.y, 0.10, 1.00);
-    vec2 lwirRes = max(EnvgParams.zw, vec2(1.0));
+    float timeSec = ScreenTimeZ.z;
+    float haze = EnvFlags.x;
+    int emitterCount = int(SensorAndLink.w + 0.5);
 
-    // =========================================================================
-    // PATH A: ANALOG MONOCHROME B&W WHITE-HOT FLIR (FPV DRONE DOWNLINK)
-    // =========================================================================
-    if (isMonoFpv) {
-        vec2 uv = texCoord;
-        float glitchClock = floor(timeSec * 6.0);
-        float glitchChance = mix(0.02, 0.60, degrade);
-        if (hash11(glitchClock) > 1.0 - glitchChance) {
-            vec2 cell = floor(uv * vec2(8.0, 6.0));
-            if (hash21(cell + glitchClock) > 0.60) {
-                vec2 jump = (vec2(hash21(cell + 1.3), hash21(cell + 2.7)) - 0.5) * mix(0.05, 0.26, degrade);
-                uv = clamp(uv + jump, 0.0, 1.0);
-            }
+    vec4 inCol = texture(InSampler, uv);
+    vec3 rgb = inCol.rgb;
+    float lum = dot(rgb, LUMA);
+    float rawDepth = texture(DepthSampler, uv).r;
+    bool hasSceneHit = rawDepth > 0.00001;
+
+    vec3 rd = vec3(0.0, 0.0, -1.0);
+    if (!hasSceneHit || solarWashout > 0.01 || emitterCount > 0) {
+        vec3 pNear = reconstructRelWorldPos(uv, 0.8);
+        vec3 pFar = reconstructRelWorldPos(uv, 0.1);
+        rd = normalize(pFar - pNear);
+    }
+
+    vec4 entMask = texture(EntityMaskSampler, uv);
+    bool hasEntityPixel = hasSceneHit && (entMask.a > 0.5);
+    float sig;
+
+    if (!hasSceneHit) {
+        float elev = clamp(rd.y, 0.0, 1.0);
+        sig = mix(0.11, 0.03, pow(elev, 0.55)) + solarWashout * 0.12;
+        if (sunDir.y > -0.10) {
+            float sunDot = max(0.0, dot(rd, sunDir));
+            float dayGate = smoothstep(-0.10, 0.14, sunDir.y) * (1.0 - haze * 0.65);
+            sig = clamp(sig + (smoothstep(0.9960, 0.9992, sunDot) * 0.95 + pow(sunDot, 22.0) * 0.55 + pow(sunDot, 4.0) * 0.22) * dayGate, 0.0, 1.0);
         }
-        float lines = mix(FPV_LINES, FPV_LINES * 0.35, degrade * degrade);
-        vec2 feedSize = vec2(lines * (ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0)), lines);
-        vec2 sampleUv = (floor(uv * feedSize) + 0.5) / feedSize;
+    } else if (hasEntityPixel) {
+        float entTempC = decodeVoxelTemp(entMask.r);
+        sig = clamp(0.16 + mapTempToHeat(entTempC) * 0.84 + (lum - 0.42) * 0.05, 0.0, 1.0);
+    } else {
+        float coolBlue = clamp((rgb.b - rgb.r) * 1.35, 0.0, 1.0);
+        float coolGreen = clamp((rgb.g - rgb.r) * 0.85, 0.0, 1.0);
+        float shapedLum = pow(clamp(lum, 0.0, 1.0), 0.72);
+        sig = mix(0.10, 0.32, shapedLum) - coolBlue * 0.09 - coolGreen * 0.04;
+        sig += solarWashout * mix(0.05, 0.28, shapedLum) * (1.0 - coolBlue * 0.70);
 
-        vec4 inCol = texture(InSampler, sampleUv);
-        vec3 rgb = inCol.rgb;
-        float lum = dot(rgb, LUMA);
-        float rawDepth = texture(DepthSampler, sampleUv).r;
-        bool hasSceneHit = rawDepth > 0.00001;
+        float warmPurity = clamp((rgb.r - rgb.b) / max(rgb.r, 0.06), 0.0, 1.0);
+        float fireReflect = smoothstep(0.46, 0.82, warmPurity) * smoothstep(0.09, 0.62, rgb.r) * (1.0 - solarWashout * 0.62);
+        float directFlame = smoothstep(0.62, 0.94, rgb.r) * smoothstep(0.50, 0.82, warmPurity);
+        sig = max(sig, mix(sig, 0.66, fireReflect));
+        sig = max(sig, mix(sig, 0.96, directFlame));
+    }
 
-        vec3 rd = vec3(0.0, 0.0, -1.0);
-        if (!hasSceneHit || solarWashout > 0.01 || emitterCount > 0) {
-            vec3 pNear = reconstructRelWorldPos(sampleUv, 0.8);
-            vec3 pFar = reconstructRelWorldPos(sampleUv, 0.1);
-            rd = normalize(pFar - pNear);
-        }
+    if (hasBlastThermal && inCol.a > 0.005) {
+        sig = max(sig, inCol.a);
+    }
 
-        vec4 entMask = texture(EntityMaskSampler, sampleUv);
-        bool hasEntityPixel = hasSceneHit && (entMask.a > 0.5);
-        float sig;
+    if (emitterCount > 0) {
+        float sceneDist = hasSceneHit ? length(reconstructRelWorldPos(uv, rawDepth)) : 900.0;
+        for (int i = 0; i < 48; i++) {
+            if (i >= emitterCount) break;
+            int base = i * 3;
+            vec4 e0 = Emitters[base];
+            vec4 e1 = Emitters[base + 1];
+            vec4 e2 = Emitters[base + 2];
+            int shape = int(floor(e1.w + 0.001));
+            float eSig = clamp(0.16 + mapTempToHeat(e0.w) * 0.84, 0.0, 1.0);
 
-        if (!hasSceneHit) {
-            float elev = clamp(rd.y, 0.0, 1.0);
-            sig = mix(0.11, 0.03, pow(elev, 0.55)) + solarWashout * 0.12;
-            if (sunDir.y > -0.10) {
-                float sunDot = max(0.0, dot(rd, sunDir));
-                float dayGate = smoothstep(-0.10, 0.14, sunDir.y) * (1.0 - haze * 0.65);
-                sig = clamp(sig + (smoothstep(0.9960, 0.9992, sunDot) * 0.95 + pow(sunDot, 22.0) * 0.55 + pow(sunDot, 4.0) * 0.22) * dayGate, 0.0, 1.0);
-            }
-        } else if (hasEntityPixel) {
-            float entTempC = decodeVoxelTemp(entMask.r);
-            sig = clamp(0.16 + mapTempToHeat(entTempC) * 0.84 + (lum - 0.42) * 0.05, 0.0, 1.0);
-        } else {
-            float coolBlue = clamp((rgb.b - rgb.r) * 1.35, 0.0, 1.0);
-            float coolGreen = clamp((rgb.g - rgb.r) * 0.85, 0.0, 1.0);
-            float shapedLum = pow(clamp(lum, 0.0, 1.0), 0.72);
-            sig = mix(0.10, 0.32, shapedLum) - coolBlue * 0.09 - coolGreen * 0.04;
-            sig += solarWashout * mix(0.05, 0.28, shapedLum) * (1.0 - coolBlue * 0.70);
-
-            float warmPurity = clamp((rgb.r - rgb.b) / max(rgb.r, 0.06), 0.0, 1.0);
-            float fireReflect = smoothstep(0.46, 0.82, warmPurity) * smoothstep(0.09, 0.62, rgb.r) * (1.0 - solarWashout * 0.62);
-            float directFlame = smoothstep(0.62, 0.94, rgb.r) * smoothstep(0.50, 0.82, warmPurity);
-            sig = max(sig, mix(sig, 0.66, fireReflect));
-            sig = max(sig, mix(sig, 0.96, directFlame));
-        }
-
-        if (hasBlastThermal && inCol.a > 0.005) {
-            sig = max(sig, inCol.a);
-        }
-
-        if (emitterCount > 0) {
-            float sceneDist = hasSceneHit ? length(reconstructRelWorldPos(sampleUv, rawDepth)) : 900.0;
-            for (int i = 0; i < 48; i++) {
-                if (i >= emitterCount) break;
-                int base = i * 3;
-                vec4 e0 = Emitters[base];
-                vec4 e1 = Emitters[base + 1];
-                vec4 e2 = Emitters[base + 2];
-                int shape = int(floor(e1.w + 0.001));
-                float eSig = clamp(0.16 + mapTempToHeat(e0.w) * 0.84, 0.0, 1.0);
-
-                if (shape == 1) {
-                    float boundR = max(0.5, e2.w);
-                    float tRay = dot(e0.xyz, rd);
-                    if (tRay > -boundR && tRay < sceneDist + boundR) {
-                        float normDist = length(rd * max(0.0, tRay) - e0.xyz) / boundR;
-                        if (normDist < 2.1) {
-                            float core = 1.0 - smoothstep(0.0, 1.0, normDist);
-                            float halo = exp(-pow(normDist / 1.18, 2.0));
-                            sig = max(sig, mix(sig, eSig, clamp(core * 0.92 + halo * 0.42, 0.0, 1.0)));
-                        }
+            if (shape == 1) {
+                float boundR = max(0.5, e2.w);
+                float tRay = dot(e0.xyz, rd);
+                if (tRay > -boundR && tRay < sceneDist + boundR) {
+                    float normDist = length(rd * max(0.0, tRay) - e0.xyz) / boundR;
+                    if (normDist < 2.1) {
+                        float core = 1.0 - smoothstep(0.0, 1.0, normDist);
+                        float halo = exp(-pow(normDist / 1.18, 2.0));
+                        sig = max(sig, mix(sig, eSig, clamp(core * 0.92 + halo * 0.42, 0.0, 1.0)));
                     }
-                } else if (shape == 2) {
-                    float baseR = max(0.2, e2.x);
-                    float plumeLen = max(1.0, e2.y);
-                    vec3 res = raySegmentClosest(rd, e0.xyz, normalize(e1.xyz), plumeLen);
-                    if (res.z > 0.1 && res.z < sceneDist + baseR * 1.5) {
-                        float localR = mix(baseR, baseR * 2.4, res.y);
-                        if (res.x < localR * 2.3) {
-                            float radial = exp(-pow(res.x / max(0.15, localR), 2.0));
-                            float axial = pow(max(0.0, 1.0 - res.y), 1.35);
-                            sig = max(sig, mix(sig, eSig, clamp(radial * axial, 0.0, 1.0)));
-                        }
+                }
+            } else if (shape == 2) {
+                float baseR = max(0.2, e2.x);
+                float plumeLen = max(1.0, e2.y);
+                vec3 res = raySegmentClosest(rd, e0.xyz, normalize(e1.xyz), plumeLen);
+                if (res.z > 0.1 && res.z < sceneDist + baseR * 1.5) {
+                    float localR = mix(baseR, baseR * 2.4, res.y);
+                    if (res.x < localR * 2.3) {
+                        float radial = exp(-pow(res.x / max(0.15, localR), 2.0));
+                        float axial = pow(max(0.0, 1.0 - res.y), 1.35);
+                        sig = max(sig, mix(sig, eSig, clamp(radial * axial, 0.0, 1.0)));
                     }
                 }
             }
         }
-
-        vec3 tight = texture(TightBloomSampler, sampleUv).rgb;
-        vec3 wide = texture(WideBloomSampler, sampleUv).rgb;
-        sig += tight.b * 0.56 + wide.b * 0.46;
-
-        if (blastFlash > 0.005) {
-            sig = mix(sig, 1.0, clamp(blastFlash * 0.94, 0.0, 1.0)) + blastFlash * 0.45;
-        }
-        if (solarWashout > 0.01) {
-            float lookSun = max(0.0, dot(rd, sunDir));
-            float glare = pow(lookSun, 3.0) * solarWashout * 0.52;
-            sig = mix(sig, clamp(0.26 + 0.74 * sig + glare, 0.0, 1.0), solarWashout * 0.55);
-        }
-
-        float radNoise = evaluateRadiationStatic(uv, timeSec, radIntensity);
-        sig = clamp(sig + radNoise, 0.0, 1.0);
-
-        float grainLines = mix(170.0, 68.0, degrade);
-        vec2 gcell = floor(uv * vec2(grainLines * (ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0)), grainLines));
-        float gframe = hash11(floor(timeSec * 24.0));
-        float grain = hash21(vec2(hash21(gcell), gframe)) - 0.5;
-        sig += grain * mix(0.045, 0.82, degrade);
-
-        float scanline = 1.0 - 0.045 * sin(uv.y * FPV_LINES * 6.2831853);
-        float contrast = mix(1.06, 2.5, degrade);
-        sig = clamp((sig - 0.5) * contrast + 0.5, 0.0, 1.0) * scanline;
-        float vig = 1.0 - smoothstep(0.56, 0.96, length(uv - 0.5));
-        sig *= mix(0.78, 1.0, vig);
-        fragColor = vec4(vec3(clamp(sig, 0.0, 1.0)), 1.0);
-        return;
     }
 
-    // =========================================================================
-    // PATH B: MILITARY ENVG-B (AN/PSQ-42) — P45 WHITE PHOSPHOR I2 + 640x480 LWIR
-    // =========================================================================
-    vec2 uv = texCoord;
-    vec2 lwirStep = 1.0 / lwirRes;
+    vec3 tight = texture(TightBloomSampler, uv).rgb;
+    vec3 wide = texture(WideBloomSampler, uv).rgb;
+    sig += tight.b * 0.56 + wide.b * 0.46;
+
+    if (blackHot) {
+        sig = 1.0 - clamp(sig, 0.0, 1.0); // before the flash: a dazzled detector is white either way
+    }
+    if (blastFlash > 0.005) {
+        sig = mix(sig, 1.0, clamp(blastFlash * 0.94, 0.0, 1.0)) + blastFlash * 0.45;
+    }
+    if (solarWashout > 0.01) {
+        float lookSun = max(0.0, dot(rd, sunDir));
+        float glare = pow(lookSun, 3.0) * solarWashout * 0.52;
+        sig = mix(sig, clamp(0.26 + 0.74 * sig + glare, 0.0, 1.0), solarWashout * 0.55);
+    }
+
+    float radNoise = evaluateRadiationStatic(viewUv, timeSec, radIntensity);
+    sig = clamp(sig + radNoise, 0.0, 1.0);
+    return vec3(sig);
+}
+
+// Gen 3 P45 white-phosphor image intensifier, optionally fused with a 640x480 thermal channel (AN/PSQ-42).
+vec3 imageIntensifier(vec2 uv, vec2 viewUv, vec2 grainPos, int sensor, bool eyepiece) {
+    vec3 sunDir = normalize(SunAndSolar.xyz);
+    float solarWashout = SunAndSolar.w;
+    float blastFlash = EnvTemps.y;
+    bool hasBlastThermal = EnvFlags.z >= 3.5;
+    float radIntensity = EnvFlags.w;
+    float timeSec = ScreenTimeZ.z;
+    float handTempC = EnvFlags.y;
+    float handMode = hasBlastThermal ? (EnvFlags.z - 4.0) : EnvFlags.z;
+    float firstPerson = SensorAndLink.z;
+    float thermalGain = clamp(DisplayParams.y, 0.10, 1.00);
+    vec2 lwirStep = 1.0 / max(DisplayParams.zw, vec2(1.0));
 
     // 1. Sample analog P45 I2 image-intensifier scene (gentle 5-tap optical softness)
     vec4 inCol = texture(InSampler, uv);
@@ -330,8 +319,8 @@ void main() {
     //    With Vanilla + Iris nightVision=1.0 lightmap amplification active, amplify low-light scenes
     //    into bright, clear daylight-like white-phosphor greyscale (strongest in pure NVG mode, with
     //    reserved 0.78..1.00 headroom in ENVG thermal modes so hot signatures still pop unmistakably white!).
-    float i2Gain = (envgMode == 2) ? 0.94 : 0.78;
-    float i2Gamma = (envgMode == 2) ? 0.72 : 0.78;
+    float i2Gain = (sensor == SENSOR_INTENSIFIER) ? 0.94 : 0.78;
+    float i2Gamma = (sensor == SENSOR_INTENSIFIER) ? 0.72 : 0.78;
     float i2Base = pow(clamp(lum * 1.24 + 0.045, 0.0, 1.0), i2Gamma) * i2Gain;
     if (!hasSceneHit) {
         i2Base = mix(i2Base * 0.65, i2Base, solarWashout);
@@ -353,14 +342,12 @@ void main() {
     float orangeEdge = 0.0;
     float hotHalo = 0.0;
 
-    // Real ENVG-B LWIR channel sits inside the inner ~82% of the 40-deg I2 binocular tube
-    vec2 vigD = (uv - 0.5) * vec2(1.12, 1.04);
-    float radialR = length(vigD);
-    float lwirFovMask = 1.0 - smoothstep(0.64, 0.76, radialR);
+    // In an eyepiece the thermal channel covers only the inner ~82% of the 40-deg intensifier tube
+    float lwirFovMask = eyepiece ? 1.0 - smoothstep(0.64, 0.76, eyepieceRadius(uv)) : 1.0;
 
-    if (envgMode != 2) {
+    if (sensor != SENSOR_INTENSIFIER) {
         // Slightly pull back cool I2 background so warm/hot targets pop cleanly
-        float bgScale = (envgMode == 1) ? 0.82 : 0.88;
+        float bgScale = (sensor == SENSOR_FUSED) ? 0.82 : 0.88;
         nvg *= mix(bgScale, 1.0, solarWashout);
 
         // Local pixel-exact heat (entities, hot blocks, flames, volumetric Overpressure blasts)
@@ -368,7 +355,7 @@ void main() {
         float ndcZ = (ScreenTimeZ.w > 0.5) ? rawDepth : (rawDepth * 2.0 - 1.0);
         float handNdcMin = (ScreenTimeZ.w > 0.5) ? 0.436 : 0.310;
         bool inIrisHandBand = (ndcZ >= handNdcMin) && (ndcZ <= 0.564);
-        bool isFirstPersonHand = hasSceneHit && (goggleVig > 0.5) && inIrisHandBand
+        bool isFirstPersonHand = hasSceneHit && (firstPerson > 0.5) && inIrisHandBand
                 && ((handMode > 1.5 && (rawDepth - noHandDepth) > 0.0005)
                     || (handMode > 0.5 && handMode < 1.5));
 
@@ -392,24 +379,24 @@ void main() {
         float bodyHeat = max(pixelHeat, lwirHeat * 0.90) * lwirFovMask;
 
         // Gain-driven white-hot thermal lift (10% = subtle warmth, 55% = clearly bright white, 100% = blazing white!)
-        float heatLo = mix(0.42, 0.06, envgGain);
-        float heatHi = mix(0.88, 0.38, envgGain);
+        float heatLo = mix(0.42, 0.06, thermalGain);
+        float heatHi = mix(0.88, 0.38, thermalGain);
         float heatResp = smoothstep(heatLo, heatHi, bodyHeat);
-        float thermalStrength = clamp(heatResp * mix(0.55, 1.00, envgGain), 0.0, 1.0);
+        float thermalStrength = clamp(heatResp * mix(0.55, 1.00, thermalGain), 0.0, 1.0);
         // Superheated sources (fire, lava, explosions > 0.78) ALWAYS reach peak blinding white
         float superHot = smoothstep(0.76, 0.94, bodyHeat);
         float fusedMask = max(thermalStrength, superHot);
 
-        float warmCap = mix(0.80, 0.98, envgGain);
+        float warmCap = mix(0.80, 0.98, thermalGain);
         float peakWhite = mix(warmCap, 1.00, superHot);
-        float fillWeight = (envgMode == 1) ? 1.00 : 0.95;
+        float fillWeight = (sensor == SENSOR_FUSED) ? 1.00 : 0.95;
         nvg = max(nvg, mix(nvg, peakWhite, clamp(fusedMask * fillWeight, 0.0, 1.0)));
 
         // Crisp, Constant-Thickness, Foreground-Hugging ENVG-B Orange Edge Detection (OUTLINE mode only)
         // Computed on the fixed 676x380 microbolometer so an object 1m away and 80m away share the
         // exact same goggle-space outline thickness, thickness never bloats past ~50% gain, and
         // tiny indistinct distant blobs drop their outlines to stay clean white-hot pinpoints.
-        if (envgMode == 0) {
+        if (sensor == SENSOR_FUSED_OUTLINE) {
             float tl = texture(LwirSmoothSampler, clamp(uv + vec2(-lwirStep.x,  lwirStep.y), 0.0, 1.0)).r;
             float tc = texture(LwirSmoothSampler, clamp(uv + vec2(        0.0,  lwirStep.y), 0.0, 1.0)).r;
             float tr = texture(LwirSmoothSampler, clamp(uv + vec2( lwirStep.x,  lwirStep.y), 0.0, 1.0)).r;
@@ -441,14 +428,14 @@ void main() {
             //   10-20% -> fire, lava, torches, blasts & smoldering logs
             //   40%+   -> full bright crisp glowing orange outlines on living players/animals & warm targets
             //   80-100%-> picks up faint warmth (undead, distant subtle warmth)
-            float heatThresh = mix(0.78, 0.06, pow(envgGain, 0.55));
+            float heatThresh = mix(0.78, 0.06, pow(thermalGain, 0.55));
             float heatGate = smoothstep(heatThresh, heatThresh + 0.11, localPeak);
 
             float daySuppress = mix(1.0, 0.35, solarWashout * (1.0 - superHot));
             orangeEdge = contour * fgHug * resolvable * heatGate * daySuppress * lwirFovMask;
 
             // Subtle fiery thermal halation around roaring fire, lava, rocket plumes & mushroom clouds
-            hotHalo = clamp((tight.b * 0.45 + wide.b * 0.55) * mix(0.50, 0.95, envgGain), 0.0, 1.0) * lwirFovMask;
+            hotHalo = clamp((tight.b * 0.45 + wide.b * 0.55) * mix(0.50, 0.95, thermalGain), 0.0, 1.0) * lwirFovMask;
         }
     }
 
@@ -459,13 +446,13 @@ void main() {
 
     // 5. Authentic Gen 3 microchannel-plate phosphor scintillation grain (~30 Hz, stronger in shadows)
     float grainClock = floor(timeSec * 30.0);
-    float g1 = ignNoise(gl_FragCoord.xy, grainClock) - 0.5;
-    float g2 = ignNoise(gl_FragCoord.xy * 0.5 + 17.3, grainClock * 0.5) - 0.5;
+    float g1 = ignNoise(grainPos, grainClock) - 0.5;
+    float g2 = ignNoise(grainPos * 0.5 + 17.3, grainClock * 0.5) - 0.5;
     float shadowWeight = mix(1.30, 0.42, clamp(nvg, 0.0, 1.0));
     nvg += (g1 * 0.088 + g2 * 0.048) * shadowWeight;
 
     // 6. Ionizing radiation interference on ENVG electronics
-    float radNoise = evaluateRadiationStatic(uv, timeSec, radIntensity);
+    float radNoise = evaluateRadiationStatic(viewUv, timeSec, radIntensity);
     nvg = clamp(nvg + radNoise, 0.0, 1.0);
 
     // 7. P45 White-Phosphor greyscale base color (authentic subtle cool blue-white phosphor)
@@ -473,7 +460,7 @@ void main() {
     vec3 outCol = vec3(nvg) * phosphorTint;
 
     // 8. Composite crisp foreground-hugging ENVG-B amber-orange thermal outline (OUTLINE mode)
-    if (envgMode == 0) {
+    if (sensor == SENSOR_FUSED_OUTLINE) {
         // Subtle fiery orange outer bloom around roaring fire/lava/explosions
         vec3 haloCol = vec3(1.00, 0.40, 0.04);
         outCol = clamp(outCol + haloCol * hotHalo * 0.34 * (1.0 - nvg * 0.50), 0.0, 1.0);
@@ -499,11 +486,80 @@ void main() {
         outCol = mix(outCol, vec3(1.0), clamp((radNoise - 0.32) * 1.45, 0.0, 0.94));
     }
 
-    // 10. Binocular ENVG-B optical tube vignette (40-deg optical boundary)
-    if (goggleVig > 0.5) {
-        float vig = 1.0 - smoothstep(0.46, 0.80, radialR);
-        outCol *= mix(0.24, 1.0, vig);
+    return outCol;
+}
+
+// ============================================================================
+// ANALOG LINK: the flaws of a radio video feed, whatever the sensor behind it.
+// ============================================================================
+
+// Blocks of the picture jump out of place, more often as the signal fades.
+vec2 linkGlitch(vec2 uv, float degrade) {
+    float glitchClock = floor(ScreenTimeZ.z * 6.0);
+    float glitchChance = mix(0.02, 0.60, degrade);
+    if (hash11(glitchClock) > 1.0 - glitchChance) {
+        vec2 cell = floor(uv * vec2(8.0, 6.0));
+        if (hash21(cell + glitchClock) > 0.60) {
+            vec2 jump = (vec2(hash21(cell + 1.3), hash21(cell + 2.7)) - 0.5) * mix(0.05, 0.26, degrade);
+            uv = clamp(uv + jump, 0.0, 1.0);
+        }
+    }
+    return uv;
+}
+
+vec2 linkResolution(float degrade) {
+    float lines = mix(LINK_LINES, LINK_LINES * 0.35, degrade * degrade);
+    return vec2(lines * (ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0)), lines);
+}
+
+vec3 linkNoise(vec3 col, vec2 uv, float degrade) {
+    float timeSec = ScreenTimeZ.z;
+    float grainLines = mix(170.0, 68.0, degrade);
+    vec2 gcell = floor(uv * vec2(grainLines * (ScreenTimeZ.x / max(ScreenTimeZ.y, 1.0)), grainLines));
+    float gframe = hash11(floor(timeSec * 24.0));
+    float grain = hash21(vec2(hash21(gcell), gframe)) - 0.5;
+    col += grain * mix(0.045, 0.82, degrade);
+
+    float scanline = 1.0 - 0.045 * sin(uv.y * LINK_LINES * 6.2831853);
+    float contrast = mix(1.06, 2.5, degrade);
+    col = clamp((col - 0.5) * contrast + 0.5, 0.0, 1.0) * scanline;
+    float vig = 1.0 - smoothstep(0.56, 0.96, length(uv - 0.5));
+    col *= mix(0.78, 1.0, vig);
+    return col;
+}
+
+void main() {
+    int sensor = int(SensorAndLink.x + 0.5);
+    int display = int(DisplayParams.x + 0.5);
+    bool analogLink = display == DISPLAY_ANALOG_LINK;
+    float degrade = 1.0 - clamp(SensorAndLink.y, 0.0, 1.0);
+
+    vec2 viewUv = texCoord;
+    vec2 uv = texCoord;
+    vec2 grainPos = gl_FragCoord.xy;
+    if (analogLink) {
+        viewUv = linkGlitch(texCoord, degrade);
+        vec2 feedSize = linkResolution(degrade);
+        grainPos = floor(viewUv * feedSize) + 0.5;
+        uv = grainPos / feedSize;
     }
 
-    fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
+    bool thermal = sensor == SENSOR_THERMAL_WHITE_HOT || sensor == SENSOR_THERMAL_BLACK_HOT;
+    vec3 col = thermal
+            ? thermalCamera(uv, viewUv, sensor == SENSOR_THERMAL_BLACK_HOT)
+            : imageIntensifier(uv, viewUv, grainPos, sensor, display == DISPLAY_EYEPIECE);
+
+    if (analogLink) {
+        col = linkNoise(col, viewUv, degrade);
+    } else if (thermal) {
+        // Faint detector noise; on a radio link the feed's own noise buries it.
+        col += (ignNoise(grainPos, floor(ScreenTimeZ.z * 30.0)) - 0.5) * 0.035;
+    }
+
+    // Dark edge of the eyepiece (40-deg optical boundary)
+    if (SensorAndLink.z > 0.5) {
+        col *= mix(0.24, 1.0, 1.0 - smoothstep(0.46, 0.80, eyepieceRadius(texCoord)));
+    }
+
+    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

@@ -140,7 +140,8 @@ public final class ClientThermalWorld {
      * Updates dynamic aerial emitters, sun direction, and AGC parameters for the current frame.
      * Invoked only when thermal vision is active (zero overhead when off).
      */
-    public static void updateFrame(Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick) {
+    public static void updateFrame(
+            Minecraft mc, ClientLevel level, Vec3 camPos, float partialTick, boolean spotMeter) {
         updateSunVector(level, camPos);
 
         EMITTERS.clear();
@@ -175,8 +176,7 @@ public final class ClientThermalWorld {
         lastFrameParams = ThermalSignatureModel.computeSensorFrame(
                 env, biomeTemp, camPos.y, lastSunDirY, rain, skyExposure, smoothedHottestC);
 
-        // Only run the spot pyrometer raycast for the FPV drone camera OSD
-        if (ThermalPostEffect.isFpvThermalActive()) {
+        if (spotMeter) {
             updateSpotPyrometer(mc, level, camPos, lastFrameParams);
         }
     }

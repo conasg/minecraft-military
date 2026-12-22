@@ -11,6 +11,8 @@ import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.client.monitor.MonitorAppRenderer;
 import com.conasg.modernwarfare.mc.client.monitor.MonitorFocusScreen;
 import com.conasg.modernwarfare.mc.client.monitor.MonitorPresenceTracker;
+import com.conasg.modernwarfare.mc.client.thermal.EnvgState;
+import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import com.conasg.modernwarfare.mc.network.FpvEndPayload;
 import com.conasg.modernwarfare.mc.network.FpvStartPayload;
 import com.conasg.modernwarfare.mc.network.MonitorPresencePayload;
@@ -90,8 +92,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
         UavPostEffect.register();
         com.conasg.modernwarfare.mc.client.thermal.ThermalEntityMaskRenderer.register();
         com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.register();
-        com.conasg.overpressure.mc.client.BlastPostEffect.setThermalActiveSupplier(
-                com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect::isAnyThermalActive);
+        ClientVision.register(FpvController::vision);
+        ClientVision.register(EnvgState::vision);
+        com.conasg.overpressure.mc.client.BlastPostEffect.setThermalActiveSupplier(ClientVision::isActive);
         ModernWarfareModelLayers.register();
         net.fabricmc.fabric.api.client.rendering.v1.ArmorRenderer.register(
                 new com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetArmorRenderer(),
@@ -141,21 +144,18 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 }
             }
             while (ENVG_THERMAL_MODE_KEY.consumeClick()) {
-                if (mc.gui.screen() == null
-                        && com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isGogglesThermalActive()) {
-                    com.conasg.modernwarfare.mc.client.thermal.EnvgState.toggleThermalOverlay();
+                if (mc.gui.screen() == null && EnvgState.isActive(mc)) {
+                    EnvgState.toggleThermalOverlay();
                 }
             }
             while (ENVG_GAIN_DOWN_KEY.consumeClick()) {
-                if (mc.gui.screen() == null
-                        && com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isGogglesThermalActive()) {
-                    com.conasg.modernwarfare.mc.client.thermal.EnvgState.adjustGain(-1);
+                if (mc.gui.screen() == null && EnvgState.isActive(mc)) {
+                    EnvgState.adjustGain(-1);
                 }
             }
             while (ENVG_GAIN_UP_KEY.consumeClick()) {
-                if (mc.gui.screen() == null
-                        && com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isGogglesThermalActive()) {
-                    com.conasg.modernwarfare.mc.client.thermal.EnvgState.adjustGain(1);
+                if (mc.gui.screen() == null && EnvgState.isActive(mc)) {
+                    EnvgState.adjustGain(1);
                 }
             }
             while (TACTICAL_WORKSPACE_KEY.consumeClick()) {

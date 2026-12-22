@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -62,8 +63,8 @@ public final class UavPostEffect {
     }
 
     public static void apply(RenderTarget mainTarget) {
-        if (!FpvController.active()
-                || com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.isFpvThermalActive()) {
+        // A vision device draws its own link effects.
+        if (!FpvController.active() || ClientVision.isActive()) {
             return;
         }
         GpuTexture mainColor = mainTarget.getColorTexture();

@@ -19,11 +19,8 @@ public final class ThermalHud {
     }
 
     public static void renderIfActive(GuiGraphicsExtractor g) {
-        if (!ThermalPostEffect.isGogglesThermalActive()) {
-            return;
-        }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
+        if (!EnvgState.isActive(mc)) {
             return;
         }
         int w = g.guiWidth();

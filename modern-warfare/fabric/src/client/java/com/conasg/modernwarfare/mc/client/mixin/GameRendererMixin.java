@@ -1,11 +1,12 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.UavPostEffect;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
+import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -54,14 +55,14 @@ public abstract class GameRendererMixin {
 
     /**
      * Provides Gen-3 image-intensifier light amplification to both Vanilla and Iris shaderpacks
-     * when ENVG-B goggles are flipped down. Must inject at HEAD because vanilla's
+     * while the active vision device intensifies light. Must inject at HEAD because vanilla's
      * {@code nightVisionScale} dereferences {@code getEffect(NIGHT_VISION)} and throws NPE when
      * no potion effect is active (which Iris catches and maps to 0.0).
      */
     @Inject(method = "nightVisionScale", at = @At("HEAD"), cancellable = true)
     private static void modernWarfare$envgNightVisionScale(
             LivingEntity entity, float partialTick, CallbackInfoReturnable<Float> cir) {
-        if (entity == Minecraft.getInstance().player && ThermalPostEffect.isGogglesThermalActive()) {
+        if (ClientVision.amplifiesLight()) {
             cir.setReturnValue(1.0f);
         }
     }
@@ -88,12 +89,14 @@ public abstract class GameRendererMixin {
             )
     )
     private void modernWarfare$applyThermalPostEffect(CallbackInfo ci) {
-        if (!ThermalPostEffect.isAnyThermalActive()) {
+        VisionProfile vision = ClientVision.active();
+        if (vision == null) {
             return;
         }
         LevelRenderState levelState = gameRenderState().levelRenderState;
         CameraRenderState camState = levelState.cameraRenderState;
         ThermalPostEffect.apply(
+                vision,
                 mainRenderTarget(),
                 camState,
                 this.modernWarfare$capturedLevelProj,

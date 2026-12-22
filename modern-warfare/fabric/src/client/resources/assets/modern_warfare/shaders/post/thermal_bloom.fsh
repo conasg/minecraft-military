@@ -10,11 +10,11 @@ uniform sampler2D EntityMaskSampler;
 layout(std140) uniform ThermalParams {
     mat4 InvViewProj;
     vec4 ScreenTimeZ;          // xy = fullSize, z = timeSec, w = isZZeroToOne (1=[0,1], 0=[-1,1])
-    vec4 ModeAndSignal;        // x = mode (0=ENVG-B, 1=Mono FPV), y = uavSignal, z = goggleVig, w = emitterCount
+    vec4 SensorAndLink;        // x = SENSOR_*, y = link signal, z = 1 when worn or held to the eye in first person, w = emitterCount
     vec4 SunAndSolar;          // xyz = sunDir, w = solarWashout [0..1]
     vec4 EnvTemps;             // x = ambientC, y = blastFlash [0..1], z = minDisplayC, w = maxDisplayC
     vec4 EnvFlags;             // x = haze, y = handTempC, z = irisHandMode (+4 if BlastPostEffect wrote thermal alpha), w = radiationIntensity
-    vec4 EnvgParams;           // x = envgThermalOn, y = envgGain [0.1..1.0], zw = tubeRes
+    vec4 DisplayParams;        // x = DISPLAY_*, y = thermal gain [0.1..1.0], zw = lwirRes
     vec4 Emitters[144];        // 48 volumetric aerial emitters (missile exhaust plumes & fireballs) x 3 vec4
 };
 
@@ -81,7 +81,7 @@ void main() {
     bool hasBlastThermal = EnvFlags.z >= 3.5;
     float handMode = hasBlastThermal ? (EnvFlags.z - 4.0) : EnvFlags.z;
     float solarWashout = SunAndSolar.w;
-    float goggleVig = ModeAndSignal.z;
+    float firstPerson = SensorAndLink.z;
 
     float heatVal = 0.0;
     float i2Bloom = 0.0;
@@ -113,7 +113,7 @@ void main() {
         float ndcZ = (ScreenTimeZ.w > 0.5) ? rawDepth : (rawDepth * 2.0 - 1.0);
         float handNdcMin = (ScreenTimeZ.w > 0.5) ? 0.436 : 0.310;
         bool inIrisHandBand = (ndcZ >= handNdcMin) && (ndcZ <= 0.564);
-        bool isFirstPersonHand = (goggleVig > 0.5) && inIrisHandBand
+        bool isFirstPersonHand = (firstPerson > 0.5) && inIrisHandBand
                 && ((handMode > 1.5 && (rawDepth - noHandDepth) > 0.0005)
                     || (handMode > 0.5 && handMode < 1.5));
 
@@ -162,7 +162,7 @@ void main() {
     }
 
     // Active flying missile exhaust plumes & flaming projectiles
-    int emitterCount = int(ModeAndSignal.w + 0.5);
+    int emitterCount = int(SensorAndLink.w + 0.5);
     if (emitterCount > 0) {
         vec3 pNear = reconstructRelWorldPos(texCoord, 0.8);
         vec3 pFar = reconstructRelWorldPos(texCoord, 0.1);

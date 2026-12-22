@@ -1,6 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
-import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
+import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import net.minecraft.client.renderer.LightmapRenderStateExtractor;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,7 +26,7 @@ public abstract class LightmapRenderStateExtractorMixin {
 
     @Inject(method = "extract", at = @At("HEAD"))
     private void mw$markDirtyOnEnvgToggle(LightmapRenderState state, float partialTick, CallbackInfo ci) {
-        boolean active = ThermalPostEffect.isGogglesThermalActive();
+        boolean active = ClientVision.amplifiesLight();
         if (active != mw$lastEnvgActive) {
             mw$lastEnvgActive = active;
             this.needsUpdate = true;
@@ -35,7 +35,7 @@ public abstract class LightmapRenderStateExtractorMixin {
 
     @Inject(method = "extract", at = @At("RETURN"))
     private void mw$boostNightVisionLightmap(LightmapRenderState state, float partialTick, CallbackInfo ci) {
-        if (ThermalPostEffect.isGogglesThermalActive()) {
+        if (ClientVision.amplifiesLight()) {
             state.nightVisionEffectIntensity = 1.0f;
             state.needsUpdate = true;
         }

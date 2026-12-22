@@ -9,29 +9,6 @@ package com.conasg.modernwarfare.core.thermal;
  */
 public final class ThermalPalette {
 
-    public enum Mode {
-        /** Color FLIR Ironbow palette for head-mounted thermal goggles / digital color links. */
-        IRONBOW_COLOR(0),
-        /** Monochrome analog White-Hot grayscale for FPV drone video downlinks. */
-        MONO_WHITE_HOT(1),
-        /** Inverse monochrome Black-Hot (for testing / optional polarity). */
-        MONO_BLACK_HOT(2);
-
-        private final int shaderId;
-
-        Mode(int shaderId) {
-            this.shaderId = shaderId;
-        }
-
-        public int shaderId() {
-            return shaderId;
-        }
-
-        public boolean isMonochrome() {
-            return this != IRONBOW_COLOR;
-        }
-    }
-
     /**
      * Non-linear voxel temperature encoding bounds ({@code [0..1]} packed into an 8-bit texture channel).
      * Uses a square-root-like split curve so {@code -20 °C .. +100 °C} gets fine 0.6 °C resolution for

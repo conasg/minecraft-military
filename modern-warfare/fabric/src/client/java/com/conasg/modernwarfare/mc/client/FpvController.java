@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
@@ -64,6 +65,17 @@ public final class FpvController {
             return null;
         }
         return mc.level.getEntity(session.droneId()) instanceof DroneEntity drone ? drone : null;
+    }
+
+    /** The drone's thermal camera as a {@link com.conasg.modernwarfare.mc.client.vision.ClientVision.Source}. */
+    @Nullable
+    public static VisionProfile vision(Minecraft mc) {
+        DroneEntity drone = drone();
+        return drone != null && drone.isThermalEnabled()
+                ? VisionProfile.of(VisionProfile.Sensor.THERMAL_WHITE_HOT, VisionProfile.Display.ANALOG_LINK)
+                        .withLinkSignal(drone.signal())
+                        .withSpotMeter()
+                : null;
     }
 
     public static void begin(int id) {
