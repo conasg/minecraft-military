@@ -406,6 +406,11 @@ float hg4pi(float cosT, float g) {
 
 // --- Volumetric density evaluators ---
 
+// Radius of the ring the cap rolls around. A nuclear cap opens out into a wide doughnut as it matures.
+float capRingRadius(float majorR, float flatten, bool nuclear) {
+    return majorR * (nuclear ? 1.20 + 0.65 * flatten : 1.0 + 0.35 * flatten);
+}
+
 // Analytic base SDF of the mushroom cap + hourglass/trumpet-pedestal stem (cheap ALU only,
 // safe to re-evaluate on curl-warped p). Follows buoyant-plume morphology: wide concave ground
 // suction bell -> slender accelerated waist (vena contracta) -> flared upper throat into the cap.
@@ -416,10 +421,16 @@ float mushroomCoreSdf(
     vec2 qCap = vec2(rHoriz - capMajor, (p.y - capY) / vSquash);
     float torusD = length(vec2(qCap.x, qCap.y * 1.1)) - minorR;
     float crownA = capMajor + 0.15 * minorR;
-    float crownB = minorR * 1.2 * vSquash;
+    float crownB = minorR * (nuclear ? 1.05 : 1.2) * vSquash;
     vec3 crownQ = vec3(p.x / crownA, (p.y - (capY + 0.1 * minorR)) / crownB, p.z / crownA);
     float crownD = (length(crownQ) - 1.0) * min(crownA, crownB);
     float d = smin(torusD, crownD, minorR * 0.42);
+    if (nuclear) {
+        // Hollow underside: the rim curls down and tucks in under itself around the stem
+        vec2 dent = vec2(rHoriz / (capMajor * 0.78), (p.y - (capY - minorR * 1.10 * vSquash)) / (minorR * 0.95 * vSquash));
+        float dentD = (length(dent) - 1.0) * minorR * 0.80;
+        d = -smin(-d, dentD, minorR * 0.35);
+    }
 
     if (surfaceContact) {
         float stemBottom = min(0.0, localGroundY) - 2.0;
@@ -441,7 +452,7 @@ float mushroomCoreSdf(
 
 // Mushroom cloud: singularity-free vortex-ring cap + rising dust stem + rolling terrain base surge.
 // Uses volume-preserving 3D curl-noise domain warping so edges curl into coherent fluid wisps.
-// Returns vec4(smokeDensity, collarDensity, sdfSkipHint (blocks), capWeight).
+// Returns vec4(smokeDensity, veilDensity, sdfSkipHint (blocks), capWeight).
 vec4 sampleMushroomVolume(
         vec3 p, float capY, float majorR, float minorR, float flatten, float rollAngle,
         float plumeScale, float ageSec, bool surfaceContact, bool nuclear, int blastIdx, float terrainSpan,
@@ -451,7 +462,7 @@ vec4 sampleMushroomVolume(
     vec2 radialDir = rHoriz > 1e-3 ? (p.xz / rHoriz) : vec2(1.0, 0.0);
     vec3 seedOff = vec3(phase, phase * 1.618, phase * 0.577);
 
-    float capMajor = majorR * (1.0 + 0.35 * flatten);
+    float capMajor = capRingRadius(majorR, flatten, nuclear);
     float vSquash = 1.0 - 0.40 * flatten;
 
     float localGroundY = 0.0;
@@ -505,6 +516,11 @@ vec4 sampleMushroomVolume(
             // keeping the underside permanently seated flush into the ground/water (never floating in mid-air!).
             float crestBoost = 1.0 + 0.38 * exp(-pow((rHoriz - surgeRingR) / max(2.5, surgeTube * 1.4), 2.0));
             surgeHeight = surgeTube * (0.45 + 0.65 * surgeFade) * crestBoost;
+            if (nuclear && hAboveGround < surgeTube * 3.5) {
+                // Heaped, uneven billows that slope down towards the front, not a level bank
+                float heap = noiseVol(vec3(p.xz - radialDir * ageSec * 1.6, 0.0).xzy / (surgeTube * 7.0) + seedOff).r;
+                surgeHeight *= (0.30 + 1.25 * heap) * (1.0 - 0.55 * smoothstep(0.35, 1.0, rHoriz / max(surgeRingR, 1.0)));
+            }
             float rExcess = max(0.0, rHoriz - surgeRingR);
             float vAbove = max(0.0, hAboveGround - surgeHeight * 0.22);
             float vBelow = max(0.0, -hAboveGround - 4.2);
@@ -514,29 +530,27 @@ vec4 sampleMushroomVolume(
 
     float dBase = mushroomCoreSdf(p, capY, capMajor, minorR, vSquash, surfaceContact, nuclear, localGroundY, stemTop, majorR, phase);
 
-    // Classic thin white Wilson condensation ring expanding outward around the upper stem:
-    // compute its analytic SDF BEFORE empty-space skip so the thin outer halo is never clipped!
-    float collarEnv = 0.0;
-    float collarD = 1e5;
-    float collarTube = 1.0;
-    if (plumeScale >= 1.8 && ageSec > 1.0 && ageSec < 36.0) {
-        collarEnv = smoothstep(1.0, 3.2, ageSec) * (1.0 - smoothstep(22.0, 36.0, ageSec));
-        float collarExpand = smoothstep(1.5, 28.0, ageSec);
-        float collarR = majorR * (1.20 + 0.42 * collarExpand);
-        float collarY = capY * (0.74 - 0.06 * collarExpand);
-        collarTube = max(0.85, minorR * 0.20);
-        // Scale by 1/2.8 so collarD is a conservative Euclidean lower bound for empty-space skipping
-        collarD = (length(vec2(rHoriz - collarR, (p.y - collarY) * 2.8)) - collarTube) / 2.8;
+    // Condensation veil: moist air pushed up and over by the rising cap briefly turns to thin cloud.
+    // It drapes over the crown and hangs in a loose skirt below the rim.
+    float veilEnv = 0.0;
+    float veilD = 1e5;
+    float veilThick = 1.0;
+    vec3 veilQ = vec3(0.0);
+    if (nuclear && ageSec > 5.0 && ageSec < 26.0) {
+        veilEnv = smoothstep(5.0, 10.0, ageSec) * (1.0 - smoothstep(15.0, 26.0, ageSec));
+        vec3 veilR = vec3(capMajor + minorR * 1.75, minorR * 2.35 * vSquash, capMajor + minorR * 1.75);
+        veilQ = vec3(p.x, p.y - (capY - minorR * 0.25), p.z) / veilR;
+        veilThick = minorR * 0.34;
+        veilD = abs((length(veilQ) - 1.0) * veilR.y) - veilThick * 2.0;
     }
 
     // Conservative empty-space skip envelope (bounds max stem/cap curl warp + billow + soft edge + collar)
-    float maxWarp = minorR * 0.48;
+    float maxWarp = minorR * (nuclear ? 0.64 : 0.48);
     float billowAmp = minorR * 0.30;
     float baseSoftEdge = max(0.55, minorR * (nuclear ? 0.22 : 0.28));
-    float maxShift = maxWarp * 1.35 + billowAmp * 0.65 + baseSoftEdge * 1.35;
-    float surgeShift = surgeTube * 0.72 + max(0.45, surgeTube * 0.28);
-    float collarShift = collarTube * 0.9;
-    float hint = min(min(dBase - maxShift, surgeD - surgeShift), collarD - collarShift);
+    float maxShift = maxWarp * 1.35 + billowAmp * 0.65 + baseSoftEdge * 1.35 + (nuclear ? minorR * 0.38 : 0.0);
+    float surgeShift = surgeTube * 1.05 + max(0.45, surgeTube * 0.50);
+    float hint = min(min(dBase - maxShift, surgeD - surgeShift), veilEnv > 0.005 ? veilD : 1e5);
     if (hint > 0.0) {
         return vec4(0.0, 0.0, hint, 0.0);
     }
@@ -587,7 +601,8 @@ vec4 sampleMushroomVolume(
         float updraftTiles = rollAngle * (nuclear ? 0.54 : 0.44);
         float funnelScale = 1.0 / (1.0 + 0.65 * pow(1.0 - stemFrac, 2.2));
         vec2 xz = rot2(p.xz * funnelScale, ageSec * 0.045);
-        vec3 cStem = vec3(xz.x, p.y, xz.y) / stemTile - vec3(0.0, updraftTiles, 0.0) + seedOff * 1.3;
+        // Stretched along the updraft, so the stem reads as rising streamers rather than stacked rings
+        vec3 cStem = vec3(xz.x, p.y * (nuclear ? 0.42 : 1.0), xz.y) / stemTile - vec3(0.0, updraftTiles, 0.0) + seedOff * 1.3;
         pyro += (1.0 - wCap) * samplePyroCurl(cStem, cheap);
     }
 
@@ -611,14 +626,22 @@ vec4 sampleMushroomVolume(
 
     // Domain-warp p by the divergence-free 3D curl vector and re-evaluate the analytic SDF!
     // Slightly stronger curl & softer wisps on the stem break up any geometric cylinder feel.
-    float warpAmp = mix(minorR * 0.46, minorR * 0.34, wCap);
-    float softEdge = baseSoftEdge * mix(1.28, 1.0, wCap);
+    float warpAmp = mix(minorR * (nuclear ? 0.62 : 0.46), minorR * (nuclear ? 0.42 : 0.34), wCap);
+    float softEdge = baseSoftEdge * mix(nuclear ? 2.1 : 1.28, 1.0, wCap);
     vec3 pWarped = p + curl * warpAmp;
     float dWarped = mushroomCoreSdf(pWarped, capY, capMajor, minorR, vSquash, surfaceContact, nuclear, localGroundY, stemTop, majorR, phase);
+    if (nuclear && wCap > 0.01) {
+        // Large cauliflower lobes that swell as the cap rolls
+        float lobes = noiseVol(vec3(p.x, (p.y - capY) * 1.2, p.z) / (minorR * 4.6) + seedOff * 0.8 + vec3(0.0, -rollAngle * 0.05, 0.0)).r;
+        dWarped -= (lobes - 0.48) * minorR * 0.80 * wCap;
+    }
     float dens = pyroDensity(dWarped, softEdge, billowAmp, billow);
     // Conventional HE plumes are airier in the stem/tail than a dense nuclear pyrocumulus
     if (!nuclear) {
         dens *= mix(0.62, 0.85, wCap);
+    } else {
+        // The stem is torn dust, not a solid pillar
+        dens *= mix(0.35 + 0.85 * smoothstep(0.25, 0.75, billow), 1.0, wCap);
     }
 
     if (surgeD < 1e4) {
@@ -630,7 +653,9 @@ vec4 sampleMushroomVolume(
         float vAbove = max(0.0, hSW - surgeHeight * 0.22);
         float vBelow = max(0.0, -hSW - 1.6);
         float sWarped = length(vec2(rExcess, max(vAbove, vBelow * 1.6) * 1.28)) - surgeHeight;
-        float surgeDens = pyroDensity(sWarped, max(0.55, surgeHeight * 0.32), surgeHeight * 0.36, billow);
+        float surgeDens = pyroDensity(sWarped, max(0.55, surgeHeight * 0.60), surgeHeight * 0.62, billow);
+        // Thins towards its leading edge instead of ending in a wall
+        surgeDens *= 1.0 - 0.80 * smoothstep(0.55, 1.10, rSW / max(surgeRingR + surgeHeight, 1.0));
         surgeDens *= smoothstep(0.02, 0.55, surgeFade);
         dens = max(dens, surgeDens);
     }
@@ -640,14 +665,16 @@ vec4 sampleMushroomVolume(
         dens *= mix(0.06, 1.0, smoothstep(1.2, 7.5, ageSec));
     }
 
-    // White condensation collar (Wilson ring) expanding gracefully around the upper stem
-    float collarDensity = 0.0;
-    if (!cheap && collarEnv > 0.005 && collarD < collarShift) {
-        float cNoise = (billow - 0.48) * collarTube * 0.45 + curl.y * collarTube * 0.22;
-        collarDensity = smoothstep(0.0, 1.0, clamp(-(collarD * 2.8 - cNoise) / (collarTube * 0.85), 0.0, 1.0)) * collarEnv * 0.65;
+    float veilDensity = 0.0;
+    if (!cheap && veilEnv > 0.005 && veilD < 0.0) {
+        float off = (veilD + veilThick * 2.0) / veilThick;
+        float ny = veilQ.y / max(length(veilQ), 1e-3);
+        float where = smoothstep(0.30, 0.85, ny) + 0.65 * smoothstep(-0.62, -0.38, ny) * (1.0 - smoothstep(-0.20, 0.02, ny));
+        float patches = noiseVol(vec3(p.x, (p.y - capY) * 2.2, p.z) / (minorR * 5.0) + seedOff + vec3(0.0, ageSec * 0.012, 0.0)).r;
+        veilDensity = exp(-off * off) * where * smoothstep(0.30, 0.75, patches) * veilEnv * 0.16;
     }
 
-    return vec4(dens, collarDensity, hint, wCap);
+    return vec4(dens, veilDensity, hint, wCap);
 }
 
 // Clouds lean and drift the way Minecraft's own clouds travel.
@@ -914,7 +941,7 @@ float analyticPlumeGroundShadow(
 
     float shadow = 0.0;
     if (style == 1) {
-        float capMajor = majorR * (1.0 + 0.35 * capFlatten);
+        float capMajor = capRingRadius(majorR, capFlatten, nuclear);
         float vSquash = 1.0 - 0.40 * capFlatten;
         // Penumbra gently widens with cloud height above the receiving terrain (realistic solar angular diameter)
         float hAbove = max(0.0, capY - p0.y);
@@ -1502,14 +1529,11 @@ void main() {
         float boundR;
         float featureStep;
         if (style == 1) {
-            float collarOuter = (plumeScale >= 1.8 && ageSec < 36.0)
-                    ? (majorR * (1.20 + 0.42 * smoothstep(1.5, 28.0, ageSec)) + minorR * 0.6)
-                    : 0.0;
-            float capOuter = max(majorR * (1.0 + 0.35 * capFlatten) + minorR * 1.6, collarOuter);
+            float capOuter = capRingRadius(majorR, capFlatten, nuclear) + minorR * (nuclear ? 2.5 : 1.6); // room for the veil
             if (surfaceContact) {
                 float downhillMax = clamp(-minDrop * 1.25, 0.0, 28.0) + 14.0;
                 float surgeR = (majorR * 0.85 + min(ageSec, 18.0) * (2.1 + 0.85 * sqrt(plumeScale))) * 1.38 + downhillMax + minorR * 1.6;
-                float topY = capY + minorR * 2.0;
+                float topY = capY + minorR * 2.7;
                 float botY = min(-6.0, minDrop - 6.0);
                 float midY = 0.5 * (topY + botY);
                 boundCenter = b0.xyz + vec3(0.0, midY, 0.0);
@@ -1738,7 +1762,7 @@ void main() {
 
                     // Glowing toroidal core: the cooling fireball still burns fiercely inside the cap folds
                     if (style == 1 && hasFire && coreHeat > 0.01) {
-                        vec2 qc = vec2(length(p.xz) - majorR * (1.0 + 0.35 * capFlatten), p.y - capY);
+                        vec2 qc = vec2(length(p.xz) - capRingRadius(majorR, capFlatten, nuclear), p.y - capY);
                         float core = exp(-dot(qc, qc) / max(1.0, minorR * minorR * 0.55)) * capW;
                         float emberT = mix(980.0, nuclear ? 1850.0 : 1550.0, coreHeat);
                         float coreT = max(emberT, fbTempK * 0.75);
