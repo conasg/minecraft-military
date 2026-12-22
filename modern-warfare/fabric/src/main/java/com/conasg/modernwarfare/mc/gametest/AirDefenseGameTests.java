@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
+import com.conasg.modernwarfare.mc.CiwsBlockEntity;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
@@ -756,6 +758,77 @@ public class AirDefenseGameTests {
             }
             if (!sawAbm[0]) {
                 throw assertFail("the ABM battery's interceptor should be shown as an ABM");
+            }
+        });
+    }
+
+    private record Site(RadarBlockEntity radar, BatteryBlockEntity battery, CiwsBlockEntity gun) {
+    }
+
+    /** A radar with a loaded battery and a loaded gun. */
+    private static Site placeSite(GameTestHelper helper) {
+        BlockPos radarRel = new BlockPos(4, 1, 6);
+        BlockPos batteryRel = new BlockPos(4, 1, 7);
+        BlockPos gunRel = new BlockPos(4, 1, 5);
+        helper.setBlock(radarRel, ModernWarfareRegistries.RADAR);
+        helper.setBlock(batteryRel, ModernWarfareRegistries.BATTERY);
+        helper.setBlock(gunRel, ModernWarfareRegistries.CIWS);
+        Site site = new Site((RadarBlockEntity) blockEntity(helper, radarRel),
+                (BatteryBlockEntity) blockEntity(helper, batteryRel), (CiwsBlockEntity) blockEntity(helper, gunRel));
+        loadRockets(site.battery, 2);
+        site.battery.setInterceptorTerrainForTesting(new FlatTerrain(helper.absolutePos(BlockPos.ZERO).getY()));
+        site.gun.loadDrum(CiwsBlockEntity.DRUM_ROUNDS);
+        site.battery.relinkRadar();
+        site.gun.relinkRadar();
+        return site;
+    }
+
+    /** A drone in the gun's reach is the gun's job. In a batch of its own, clear of other tests' cruise missiles. */
+    public void gunsTakeTheDroneAndSaveTheRocket(GameTestHelper helper) {
+        Site site = placeSite(helper);
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(18, 8, 7));
+        helper.succeedWhen(() -> {
+            if (site.battery.launchCount() > 0) {
+                throw assertFail("a rocket was spent on a drone the gun could reach");
+            }
+            if (drone.isAlive() && !drone.isCrippled()) {
+                throw assertFail("the gun should bring the drone down");
+            }
+        });
+    }
+
+    /** The operator can switch the saving off, and the setting survives a reload. */
+    public void operatorCanHaveEveryWeaponFire(GameTestHelper helper) {
+        Site site = placeSite(helper);
+        BlockPos monitorRel = new BlockPos(3, 1, 6);
+        helper.setBlock(monitorRel, ModernWarfareRegistries.PANEL);
+        PanelBlockEntity monitor = (PanelBlockEntity) blockEntity(helper, monitorRel);
+        monitor.relinkRadar();
+        monitor.setWeaponPriority(helper.getLevel(), WeaponPriority.ALL);
+        if (site.radar.weaponPriority() != WeaponPriority.ALL || monitor.weaponPriority() != WeaponPriority.ALL) {
+            throw assertFail("the monitor's setting should reach the radar");
+        }
+        var saved = site.radar.saveWithoutMetadata(helper.getLevel().registryAccess());
+        site.radar.setWeaponPriority(WeaponPriority.SMART);
+        loadBlockEntity(site.radar, saved, helper.getLevel().registryAccess());
+        if (site.radar.weaponPriority() != WeaponPriority.ALL) {
+            throw assertFail("the setting should be saved");
+        }
+        pilotedDrone(helper, new BlockPos(18, 8, 7));
+        helper.succeedWhen(() -> {
+            if (site.battery.launchCount() == 0) {
+                throw assertFail("with every weapon free the battery should fire too");
+            }
+        });
+    }
+
+    /** A cruise missile is worth a rocket, gun or no gun. */
+    public void bigThreatsStillGetARocket(GameTestHelper helper) {
+        Site site = placeSite(helper);
+        spawnHoverTarget(helper, new BlockPos(24, 8, 6));
+        helper.succeedWhen(() -> {
+            if (site.battery.launchCount() == 0) {
+                throw assertFail("waiting for the battery to fire");
             }
         });
     }

@@ -73,6 +73,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     private final InterceptorFlights flights = new InterceptorFlights();
     private final WarfareMagazine ammo;
     private final BatteryInstallation installation;
+    private final SamTargeting targeting = new SamTargeting();
     private com.conasg.modernwarfare.mc.airdefense.LayerMode siteMode = com.conasg.modernwarfare.mc.airdefense.LayerMode.AUTO;
     @Nullable
     private TerrainSampler interceptorTerrainOverride;
@@ -230,7 +231,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         Vec3 muzzle = muzzlePosition();
 
         Optional<SamTargeting.Engagement> selected =
-                SamTargeting.select(level, radars, this, cfg, installation);
+                targeting.select(level, radars, this, cfg, installation);
         if (selected.isEmpty()) {
             return;
         }

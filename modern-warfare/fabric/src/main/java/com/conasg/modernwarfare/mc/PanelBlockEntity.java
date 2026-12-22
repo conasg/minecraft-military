@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.ThrottledEnergyStorage;
 import com.conasg.modernengineering.api.display.WallDisplayMultiblock;
@@ -109,6 +110,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
     private LayerMode standbyLaserMode = LayerMode.AUTO;
     private LayerMode standbyCiwsMode = LayerMode.AUTO;
     private boolean standbyJammerEnabled = true;
+    private WeaponPriority standbyWeaponPriority = WeaponPriority.SMART;
 
     public PanelBlockEntity(BlockPos pos, BlockState state) {
         super(ModernWarfareRegistries.PANEL_BE, pos, state);
@@ -483,6 +485,23 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         syncNow();
     }
 
+    /** Chooses how every wired site shares targets between missiles and guns. */
+    public void setWeaponPriority(ServerLevel server, WeaponPriority priority) {
+        if (DimensionInterference.isScrambled(server)) {
+            return;
+        }
+        standbyWeaponPriority = priority;
+        if (wiredRadars.isEmpty()) {
+            wiredRadars = findAllWiredRadars(server);
+        }
+        for (RadarBlockEntity radar : resolveRadars(server)) {
+            radar.setWeaponPriority(priority);
+        }
+        server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 0.55f, 1.05f);
+        buildFusedSnapshot(server);
+        syncNow();
+    }
+
     /** Manually engage a single tracked contact, optionally forcing a specifically chosen battery, CIWS, or laser turret. */
     public boolean engageTrack(ServerLevel server, int trackId, @Nullable BlockPos preferredSite) {
         if (DimensionInterference.isScrambled(server)) {
@@ -648,7 +667,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
                     raw.iffCode(), raw.ammoLoaded(), raw.ammoCapacity(),
                     raw.requiresPower(), raw.energyStored(), raw.energyCapacity(),
                     standbyDoctrine, standbySamMode, standbyAbmMode,
-                    standbyLaserMode, standbyCiwsMode, standbyJammerEnabled,
+                    standbyLaserMode, standbyCiwsMode, standbyJammerEnabled, standbyWeaponPriority,
                     raw.assets(), List.of());
             return;
         }
@@ -789,6 +808,10 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     public LayerMode ciwsMode() {
         return snapshot.ciwsMode();
+    }
+
+    public WeaponPriority weaponPriority() {
+        return snapshot.weaponPriority();
     }
 
     public boolean jammerEnabled() {

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.sensing.Radar;
 import com.conasg.modernwarfare.core.sensing.RadarSensor;
@@ -278,6 +279,15 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
                               com.conasg.modernwarfare.mc.airdefense.LayerMode ciwsMode,
                               boolean jammerEnabled) {
         controls.applyDoctrine(doctrine, samMode, abmMode, laserMode, ciwsMode, jammerEnabled);
+        setChangedAndSync();
+    }
+
+    public WeaponPriority weaponPriority() {
+        return controls.weaponPriority();
+    }
+
+    public void setWeaponPriority(WeaponPriority priority) {
+        controls.setWeaponPriority(priority);
         setChangedAndSync();
     }
 

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.radar;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
 import net.minecraft.world.level.storage.ValueInput;
@@ -18,6 +19,7 @@ public final class RadarControlState {
     private LayerMode laserMode = LayerMode.AUTO;
     private LayerMode ciwsMode = LayerMode.AUTO;
     private boolean jammerEnabled = true;
+    private WeaponPriority weaponPriority = WeaponPriority.SMART;
     private final RadarEnergyStorage energy;
     private boolean powered = true;
     private boolean requiresPower;
@@ -99,6 +101,14 @@ public final class RadarControlState {
         this.jammerEnabled = jammerEnabled;
     }
 
+    public WeaponPriority weaponPriority() {
+        return weaponPriority;
+    }
+
+    public void setWeaponPriority(WeaponPriority priority) {
+        weaponPriority = priority;
+    }
+
     public boolean operational() {
         return active && (!requiresPower || powered);
     }
@@ -135,6 +145,7 @@ public final class RadarControlState {
         out.putString("LaserMode", laserMode.id());
         out.putString("CiwsMode", ciwsMode.id());
         out.putBoolean("JammerOn", jammerEnabled);
+        out.putString("WeaponPriority", weaponPriority.id());
         out.putInt("Energy", energy.storedInt());
     }
 
@@ -148,6 +159,7 @@ public final class RadarControlState {
         laserMode = LayerMode.byId(in.getStringOr("LaserMode", LayerMode.AUTO.id()));
         ciwsMode = LayerMode.byId(in.getStringOr("CiwsMode", LayerMode.AUTO.id()));
         jammerEnabled = in.getBooleanOr("JammerOn", true);
+        weaponPriority = WeaponPriority.byId(in.getStringOr("WeaponPriority", ""));
         energy.setStored(in.getIntOr("Energy", 0));
     }
 

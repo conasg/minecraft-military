@@ -375,6 +375,11 @@ public class LaserTurretBlockEntity extends WireTerminalBlockEntity {
         return !OverpressureQueries.isSmokeOccluded(level, rayStart, aim);
     }
 
+    /** Whether this laser would fire at it now: a proper target, in reach and in clear sight. */
+    public boolean canHit(ServerLevel level, Entity target) {
+        return isValidLaserTarget(target) && hasClearLineOfSight(level, target);
+    }
+
     private static boolean isValidLaserTarget(@Nullable Entity entity) {
         if (entity == null || !entity.isAlive() || entity.isRemoved()) {
             return false;

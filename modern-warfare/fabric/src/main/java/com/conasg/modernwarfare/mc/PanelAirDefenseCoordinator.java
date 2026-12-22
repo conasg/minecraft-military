@@ -1,8 +1,10 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.airdefense.GunCover;
 import com.conasg.modernwarfare.mc.radar.ScopeBlip;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -91,22 +93,7 @@ final class PanelAirDefenseCoordinator {
                 }
             }
         } else {
-            BatteryBlockEntity best = pickBestBattery(server, radars, batteries, trackId);
-            if (best != null) {
-                launched = best.engageTrackManually(server, radars, trackId, false);
-            }
-            if (!launched) {
-                CiwsBlockEntity bestCiws = pickBestCiws(server, radars, ciwsList, trackId);
-                if (bestCiws != null) {
-                    launched = bestCiws.engageTrackManually(server, radars, trackId, false);
-                }
-            }
-            if (!launched) {
-                LaserTurretBlockEntity bestLaser = pickBestLaser(server, radars, lasers, trackId);
-                if (bestLaser != null) {
-                    launched = bestLaser.engageTrackManually(server, radars, trackId, false);
-                }
-            }
+            launched = engageWithBest(server, radars, batteries, ciwsList, lasers, trackId);
         }
         return launched;
     }
@@ -136,25 +123,50 @@ final class PanelAirDefenseCoordinator {
             if (engaged.contains(trackId)) {
                 continue;
             }
-            BatteryBlockEntity best = pickBestBattery(server, radars, batteries, trackId);
-            if (best != null && best.engageTrackManually(server, radars, trackId, false)) {
-                engaged.add(trackId);
-                launched++;
-                continue;
-            }
-            CiwsBlockEntity bestCiws = pickBestCiws(server, radars, ciwsList, trackId);
-            if (bestCiws != null && bestCiws.engageTrackManually(server, radars, trackId, false)) {
-                engaged.add(trackId);
-                launched++;
-                continue;
-            }
-            LaserTurretBlockEntity bestLaser = pickBestLaser(server, radars, lasers, trackId);
-            if (bestLaser != null && bestLaser.engageTrackManually(server, radars, trackId, false)) {
+            if (engageWithBest(server, radars, batteries, ciwsList, lasers, trackId)) {
                 engaged.add(trackId);
                 launched++;
             }
         }
         return launched;
+    }
+
+    /**
+     * Fires the most suitable weapon that can hit the track now. A gun or laser that is used is taken off its
+     * list, because it can only shoot at one thing at a time.
+     */
+    private static boolean engageWithBest(ServerLevel server, List<RadarBlockEntity> radars,
+                                          List<BatteryBlockEntity> batteries, List<CiwsBlockEntity> ciwsList,
+                                          List<LaserTurretBlockEntity> lasers, int trackId) {
+        Entity target = trackId >= 0 ? server.getEntity(trackId) : null;
+        boolean gunsFirst = target != null && !radars.isEmpty()
+                && radars.getFirst().weaponPriority().prefersGuns(GunCover.isSmall(target));
+        return (gunsFirst && engageWithGun(server, radars, ciwsList, lasers, trackId))
+                || engageWithMissile(server, radars, batteries, trackId)
+                || (!gunsFirst && engageWithGun(server, radars, ciwsList, lasers, trackId));
+    }
+
+    private static boolean engageWithMissile(ServerLevel server, List<RadarBlockEntity> radars,
+                                             List<BatteryBlockEntity> batteries, int trackId) {
+        BatteryBlockEntity best = pickBestBattery(server, radars, batteries, trackId);
+        return best != null && best.engageTrackManually(server, radars, trackId, false);
+    }
+
+    /** Laser first, since it uses no ammunition. */
+    private static boolean engageWithGun(ServerLevel server, List<RadarBlockEntity> radars,
+                                         List<CiwsBlockEntity> ciwsList, List<LaserTurretBlockEntity> lasers,
+                                         int trackId) {
+        LaserTurretBlockEntity laser = pickBestLaser(server, radars, lasers, trackId);
+        if (laser != null && laser.engageTrackManually(server, radars, trackId, false)) {
+            lasers.remove(laser);
+            return true;
+        }
+        CiwsBlockEntity ciws = pickBestCiws(server, radars, ciwsList, trackId);
+        if (ciws != null && ciws.engageTrackManually(server, radars, trackId, false)) {
+            ciwsList.remove(ciws);
+            return true;
+        }
+        return false;
     }
 
     static boolean renameAsset(ServerLevel server, List<BlockPos> wiredRadars, BlockPos assetPos, String callsign) {

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:guns_take_the_drone_and_save_the_rocket",
+  "environment": "modern_warfare:weapon_choice",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 400,
+  "sky_access": true
+}

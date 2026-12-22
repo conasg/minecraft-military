@@ -1,9 +1,11 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
 import com.conasg.modernwarfare.core.sensing.Track;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
+import com.conasg.modernwarfare.mc.airdefense.GunCover;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.wiring.RadarLinks;
@@ -69,6 +71,7 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
     private static final double FLAK_SPLASH_RADIUS = 2.6;
 
     private static final int RELINK_INTERVAL = 20;
+    private static final double LEAVE_TO_LASER_RANGE = 35.0;
     private static final int MANUAL_LOCK_TIMEOUT = 100;
     private static final double MIN_ELEVATION_DELTA_Y = -6.0;
 
@@ -304,6 +307,7 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
             }
         }
 
+        boolean saveRounds = radars.getFirst().weaponPriority() != WeaponPriority.ALL;
         for (RadarBlockEntity radar : radars) {
             for (Track track : radar.tracks()) {
                 int id = (int) track.id();
@@ -311,7 +315,7 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
                     continue;
                 }
                 Entity candidate = level.getEntity(id);
-                if (!isValidTarget(candidate)) {
+                if (!isValidTarget(candidate) || (saveRounds && isLaserBurning(level, candidate, muzzle))) {
                     continue;
                 }
                 Vec3 lead = solveLeadWithLos(level, candidate);
@@ -344,6 +348,24 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
             }
         }
         return best;
+    }
+
+    /** A laser costs nothing to fire, so it may finish a small target alone while that is still well away. */
+    private static boolean isLaserBurning(ServerLevel level, Entity target, Vec3 muzzle) {
+        if (!GunCover.isSmall(target) || target.position().distanceTo(muzzle) < LEAVE_TO_LASER_RANGE) {
+            return false;
+        }
+        for (LaserTurretBlockEntity laser : LaserTurretBlockEntity.activeLasers()) {
+            if (laser.getLevel() == level && laser.isFiring() && laser.activeTargetId() == target.getId()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether this gun would shoot at it now: a proper target, in reach and in clear sight. */
+    public boolean canHit(ServerLevel level, Entity target) {
+        return isValidTarget(target) && solveLeadWithLos(level, target) != null;
     }
 
     @Nullable

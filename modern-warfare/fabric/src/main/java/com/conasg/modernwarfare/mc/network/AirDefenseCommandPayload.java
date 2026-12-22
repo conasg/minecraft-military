@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.network;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
@@ -30,6 +31,7 @@ public record AirDefenseCommandPayload(
     public static final int ACTION_ENGAGE_ALL = 2;
     public static final int ACTION_RENAME_ASSET = 3;
     public static final int ACTION_CYCLE_SITE_MODE = 4;
+    public static final int ACTION_SET_PRIORITY = 5;
 
     public static final Type<AirDefenseCommandPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(ModernWarfare.MOD_ID, "air_defense_cmd"));
@@ -67,6 +69,11 @@ public record AirDefenseCommandPayload(
         return new AirDefenseCommandPayload(monitor, ACTION_SET_DOCTRINE, BlockPos.ZERO,
                 doctrine.ordinal(), samMode.ordinal(), abmMode.ordinal(),
                 laserMode.id() + "," + ciwsMode.id() + "," + (jammerEnabled ? "1" : "0"));
+    }
+
+    public static AirDefenseCommandPayload setPriority(BlockPos monitor, WeaponPriority priority) {
+        return new AirDefenseCommandPayload(monitor, ACTION_SET_PRIORITY, BlockPos.ZERO,
+                priority.ordinal(), 0, 0, "");
     }
 
     public static AirDefenseCommandPayload engageTrack(BlockPos monitor, int trackId, BlockPos preferredBattery) {

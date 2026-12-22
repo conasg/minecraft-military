@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.network;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.NetworkDevice;
 import com.conasg.modernengineering.api.display.WallDisplayTile;
@@ -298,6 +299,8 @@ public final class ModernWarfareNetwork {
                 case AirDefenseCommandPayload.ACTION_ENGAGE_ALL -> master.engageAllHostiles(server);
                 case AirDefenseCommandPayload.ACTION_RENAME_ASSET -> master.renameAsset(
                         server, payload.targetPos(), payload.text());
+                case AirDefenseCommandPayload.ACTION_SET_PRIORITY -> master.setWeaponPriority(
+                        server, WeaponPriority.byOrdinal(payload.a()));
                 case AirDefenseCommandPayload.ACTION_CYCLE_SITE_MODE -> master.cycleSiteMode(
                         server, payload.targetPos());
                 default -> {

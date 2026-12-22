@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.radar;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernwarfare.mc.AbmBatteryBlockEntity;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.CiwsBlockEntity;
@@ -39,6 +40,7 @@ public record RadarInstallationSnapshot(
         LayerMode laserMode,
         LayerMode ciwsMode,
         boolean jammerEnabled,
+        WeaponPriority weaponPriority,
         List<SiteAsset> assets,
         List<CoastedBlip> coasted) {
 
@@ -63,14 +65,14 @@ public record RadarInstallationSnapshot(
                 List.of(), FALLBACK_RANGE, 0, false, true, TargetCategory.defaultMask(),
                 "", 0, 0, false, 0, 0,
                 FireDoctrine.FREE, LayerMode.AUTO, LayerMode.AUTO, LayerMode.AUTO, LayerMode.AUTO, true,
-                List.of(), List.of());
+                WeaponPriority.SMART, List.of(), List.of());
     }
 
     public RadarInstallationSnapshot withCoasted(List<CoastedBlip> nextCoasted) {
         return new RadarInstallationSnapshot(
                 blips, displayRange, radarCount, anyOperational, primaryActive, categoryMask,
                 iffCode, ammoLoaded, ammoCapacity, requiresPower, energyStored, energyCapacity,
-                doctrine, samMode, abmMode, laserMode, ciwsMode, jammerEnabled, assets, nextCoasted);
+                doctrine, samMode, abmMode, laserMode, ciwsMode, jammerEnabled, weaponPriority, assets, nextCoasted);
     }
 
     public static RadarInstallationSnapshot capture(ServerLevel level, BlockPos panelPos,
@@ -215,6 +217,7 @@ public record RadarInstallationSnapshot(
                 primary != null ? primary.laserMode() : LayerMode.AUTO,
                 primary != null ? primary.ciwsMode() : LayerMode.AUTO,
                 primary == null || primary.jammerEnabled(),
+                primary != null ? primary.weaponPriority() : WeaponPriority.SMART,
                 assets,
                 List.of());
     }
@@ -246,6 +249,7 @@ public record RadarInstallationSnapshot(
         out.putString("LaserMode", laserMode.id());
         out.putString("CiwsMode", ciwsMode.id());
         out.putBoolean("JammerOn", jammerEnabled);
+        out.putString("WeaponPriority", weaponPriority.id());
         ScopeBlip.saveAll(out, "Blips", blips);
         out.store("Assets", SiteAsset.CODEC.listOf(), assets);
         out.store("Coasted", CoastedBlip.CODEC.listOf(), coasted);
@@ -271,6 +275,7 @@ public record RadarInstallationSnapshot(
                 LayerMode.byId(in.getStringOr("LaserMode", LayerMode.AUTO.id())),
                 LayerMode.byId(in.getStringOr("CiwsMode", LayerMode.AUTO.id())),
                 in.getBooleanOr("JammerOn", true),
+                WeaponPriority.byId(in.getStringOr("WeaponPriority", "")),
                 in.read("Assets", SiteAsset.CODEC.listOf()).orElse(List.of()),
                 in.read("Coasted", CoastedBlip.CODEC.listOf()).orElse(List.of()));
     }

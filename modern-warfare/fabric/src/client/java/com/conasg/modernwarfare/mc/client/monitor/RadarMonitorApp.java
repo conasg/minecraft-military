@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.monitor;
 
+import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
@@ -51,6 +52,7 @@ public final class RadarMonitorApp {
     private static final String BTN_LAYER_LSR = "radar:layer_lsr";
     private static final String BTN_LAYER_CWS = "radar:layer_cws";
     private static final String BTN_LAYER_ECM = "radar:layer_ecm";
+    private static final String BTN_PRIORITY = "radar:priority";
     private static final int PURPLE = 0xFFC866FF;
     private static final String BTN_SITE_RENAME = "radar:site_rename";
     private static final String BTN_SITE_SAVE = "radar:site_save";
@@ -102,7 +104,7 @@ public final class RadarMonitorApp {
 
         // Row 1: Doctrine (FREE / TIGHT / HOLD) + EMCON
         FireDoctrine doc = panel.doctrine();
-        int docBtnW = (w - gap * 3) / 4;
+        int docBtnW = (w - gap * 4) / 5;
         c.button(BTN_DOC_PREFIX + FireDoctrine.FREE.ordinal(), x, sy, docBtnW, 13,
                 "FREE", GREEN, doc == FireDoctrine.FREE, state.isHovered(BTN_DOC_PREFIX + FireDoctrine.FREE.ordinal()), 1);
         c.button(BTN_DOC_PREFIX + FireDoctrine.TIGHT.ordinal(), x + docBtnW + gap, sy, docBtnW, 13,
@@ -111,8 +113,12 @@ public final class RadarMonitorApp {
                 "HOLD", RED, doc == FireDoctrine.HOLD, state.isHovered(BTN_DOC_PREFIX + FireDoctrine.HOLD.ordinal()), 1);
         boolean active = panel.primaryActive();
         int emconX = x + (docBtnW + gap) * 3;
-        c.button(BTN_EMCON, emconX, sy, x + w - emconX, 13,
+        c.button(BTN_EMCON, emconX, sy, docBtnW, 13,
                 active ? "TX" : "EMCN", active ? GREEN : AMBER, !active, state.isHovered(BTN_EMCON), 1);
+        WeaponPriority priority = panel.weaponPriority();
+        int priorityX = emconX + docBtnW + gap;
+        c.button(BTN_PRIORITY, priorityX, sy, x + w - priorityX, 13, "W:" + priority.label().charAt(0),
+                priority == WeaponPriority.ALL ? AMBER : GREEN, true, state.isHovered(BTN_PRIORITY), 1);
         sy += 16;
 
         // Row 2: SAM + ABM + LSR + CWS modes + ENGAGE ALL / ENGAGE selected
@@ -245,6 +251,10 @@ public final class RadarMonitorApp {
         c.button(BTN_LAYER_CWS, px + halfLayerW + gap, py, pw - halfLayerW - gap, 12,
                 "CIWS:" + panel.ciwsMode().shortLabel(), layerColor(panel.ciwsMode()),
                 panel.ciwsMode() != LayerMode.OFF, state.isHovered(BTN_LAYER_CWS), 1);
+        py += 14;
+        WeaponPriority priority = panel.weaponPriority();
+        c.button(BTN_PRIORITY, px, py, pw, 12, "WPN CHOICE:" + priority.label(),
+                priority == WeaponPriority.ALL ? AMBER : GREEN, true, state.isHovered(BTN_PRIORITY), 1);
         py += 15;
 
         // 3. Saturation Engagement + ECM Jammer + EMCON row
@@ -1030,6 +1040,11 @@ public final class RadarMonitorApp {
             ClientPlayNetworking.send(AirDefenseCommandPayload.setDoctrine(
                     panel.getBlockPos(), panel.doctrine(), panel.samMode(), panel.abmMode(),
                     panel.laserMode(), panel.ciwsMode().next(), panel.jammerEnabled()));
+            return true;
+        }
+        if (BTN_PRIORITY.equals(hitId)) {
+            ClientPlayNetworking.send(AirDefenseCommandPayload.setPriority(
+                    panel.getBlockPos(), panel.weaponPriority().next()));
             return true;
         }
         if (BTN_LAYER_ECM.equals(hitId)) {
