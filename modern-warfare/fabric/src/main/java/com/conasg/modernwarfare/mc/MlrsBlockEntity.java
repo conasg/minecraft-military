@@ -98,18 +98,14 @@ public class MlrsBlockEntity extends LauncherBlockEntity {
      * Fire mission: solve the flat branch once, then ripple the ENTIRE rack at it, each rocket
      * with its own loft/azimuth scatter. Returns the first rocket (the console's board entry).
      */
+    @Override
+    protected String scrambledName() {
+        return "MLRS";
+    }
+
     @Nullable
     @Override
-    public CruiseMissileEntity fireAt(@Nullable BlockPos target) {
-        if (target == null || !(getLevel() instanceof ServerLevel server) || !isLoaded()) {
-            return null;
-        }
-        if (DimensionInterference.isScrambled(server)) {
-            Broadcasts.nearby(server, DimensionInterference.scrambledMessage(server, "MLRS"),
-                    Vec3.atCenterOf(getBlockPos()));
-            server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 1.0f, 0.55f);
-            return null;
-        }
+    protected CruiseMissileEntity launch(ServerLevel server, BlockPos target) {
         Vec3 muzzle = Vec3.atCenterOf(getBlockPos().above());
         BallisticConfig config = artilleryConfig();
 
@@ -178,6 +174,7 @@ public class MlrsBlockEntity extends LauncherBlockEntity {
         if (!consumeOneRocket()) {
             return null;
         }
+        doors.keepOpen();
         // A disc of scatter around the target, scaled to range; this rocket gets a full solve
         // to its own point (falling back to the salvo's central solution at the band's edges).
         double range = Conv.core(muzzle).horizontalDistance(aim);

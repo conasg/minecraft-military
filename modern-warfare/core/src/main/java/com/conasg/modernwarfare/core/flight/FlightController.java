@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.core.math.Geometry;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.motion.MotionModel;
 import com.conasg.modernwarfare.core.opening.OpeningPhase;
+import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.core.warhead.ImpactContext;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
 import com.conasg.modernwarfare.core.warhead.Warhead;
@@ -44,6 +45,9 @@ public final class FlightController implements Flight {
     private static final double LEVEL_FLIGHT_SPEED = 35.0;
     /** A coasting interceptor slower than this will never catch anything, so it destroys itself. */
     private static final double SPENT_SPEED = 40.0;
+    /** Ground higher than this above the tube is a cliff beside it, not the mouth of a shaft. */
+    private static final double DEEPEST_SHAFT = 64.0;
+    private static final double SHAFT_CLEARANCE = 1.5;
 
     private final MotionModel motion;
     private final OpeningPhase opening; // null => start directly in guidance
@@ -52,6 +56,7 @@ public final class FlightController implements Flight {
     private final Warhead warhead;
     private final double launchY;
     private final Vec3 launchPos;
+    private final double shaftTop; // until it is above this, the walls of its shaft are right beside it
     private final InterceptorFuze fuze; // null => not an interceptor
 
     private MissileState state;
@@ -64,6 +69,7 @@ public final class FlightController implements Flight {
     private double maxAltitude;
     private String currentPhaseName;
     private double burned;        // seconds the motor has been lit
+    private boolean inShaft = true;
     private boolean slowIgnition; // lit while nearly hanging still, so the nozzle has to do the steering
 
     /** Convenience constructor using the v1 default warhead (inert — no explosion). */
@@ -91,6 +97,7 @@ public final class FlightController implements Flight {
         this.warhead = Objects.requireNonNull(warhead, "warhead");
         this.state = Objects.requireNonNull(initial, "initial");
         this.launchY = initial.position().y();
+        this.shaftTop = shaftTop(ctx.terrain(), launchPos);
         this.maxAltitude = initial.position().y();
         this.phaseIndex = opening != null ? -1 : 0;
         this.currentPhaseName = opening != null ? opening.name() : this.phases.get(0).name();
@@ -164,8 +171,10 @@ public final class FlightController implements Flight {
 
     /** Choose this substep's command and transition phases when conditions are met. */
     private GuidanceCommand decideAndMaybeAdvancePhase() {
+        inShaft = inShaft && opening != null && phaseIndex <= 0 && state.position().y() < shaftTop;
         if (phaseIndex < 0) {
-            GuidanceCommand cmd = opening.update(state, ctx, phaseTime);
+            GuidanceCommand cmd = inShaft ? GuidanceCommand.coast(Vec3.UP)
+                    : opening.update(state, ctx, phaseTime);
             if (opening.ignitionReady(state, ctx, phaseTime, launchY)) {
                 phaseIndex = 0;
                 phaseTime = 0;
@@ -177,6 +186,10 @@ public final class FlightController implements Flight {
         if (fuze != null && fuze.abandoned()) {
             return GuidanceCommand.full(state.forward().add(0.0, 2.0, 0.0).normalize());
         }
+        if (inShaft) {
+            phaseTime = 0; // turning onto its course starts once it is out
+            return GuidanceCommand.full(Vec3.UP);
+        }
         GuidancePhase phase = phases.get(phaseIndex);
         GuidanceCommand cmd = phase.guide(state, ctx, phaseTime);
         if (phase.isComplete(state, ctx, phaseTime) && phaseIndex < phases.size() - 1) {
@@ -185,6 +198,20 @@ public final class FlightController implements Flight {
             currentPhaseName = phases.get(phaseIndex).name();
         }
         return slowIgnition && phaseIndex == 0 && phaseTime < NOZZLE_SECONDS ? swingRound(cmd) : cmd;
+    }
+
+    /** How high a missile launched here must climb to be clear of the ground around its tube. */
+    private static double shaftTop(TerrainSampler terrain, Vec3 tube) {
+        double top = Double.NEGATIVE_INFINITY;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                double ground = terrain.groundHeight(tube.x() + dx, tube.z() + dz);
+                if (ground > tube.y() && ground <= tube.y() + DEEPEST_SHAFT) {
+                    top = Math.max(top, ground + SHAFT_CLEARANCE);
+                }
+            }
+        }
+        return top;
     }
 
     /** Just after a cold launch: swing towards the course on the nozzle, but keep climbing meanwhile. */

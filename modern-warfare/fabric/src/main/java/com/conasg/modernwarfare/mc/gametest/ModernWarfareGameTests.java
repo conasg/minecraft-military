@@ -47,6 +47,13 @@ public final class ModernWarfareGameTests {
         reg("ballistic_midcourse_hands_back_to_an_entity", ballisticGameTests::ballisticMidcourseHandsBackToAnEntity);
         reg("mlrs_ripples_the_whole_rack", ballisticGameTests::mlrsRipplesTheWholeRack);
         reg("ballistic_tube_rejects_an_out_of_envelope_shot", ballisticGameTests::ballisticTubeRejectsAnOutOfEnvelopeShot);
+        LaunchTubeGameTests launchTubeGameTests = new LaunchTubeGameTests();
+        reg("loaded_tube_shows_its_round", launchTubeGameTests::loadedTubeShowsItsRound);
+        reg("tube_works_its_own_doors", launchTubeGameTests::tubeWorksItsOwnDoors);
+        reg("hatch_alone_covers_a_tube", launchTubeGameTests::hatchAloneCoversATube);
+        reg("covered_tube_holds_fire", launchTubeGameTests::coveredTubeHoldsFire);
+        reg("comparator_slides_the_cover_away", launchTubeGameTests::comparatorSlidesTheCoverAway);
+        reg("battery_fires_through_its_hatch", launchTubeGameTests::batteryFiresThroughItsHatch);
         CameraGameTests cameraGameTests = new CameraGameTests();
         reg("feed_loads_only_what_is_watched", cameraGameTests::feedLoadsOnlyWhatIsWatched);
         reg("screen_follows_a_group_and_shows_lost_cameras", cameraGameTests::screenFollowsAGroupAndShowsLostCameras);

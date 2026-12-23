@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc;
 
+import java.util.function.Consumer;
+import com.conasg.modernwarfare.mc.launch.TubeDoors;
+import com.conasg.modernwarfare.mc.launch.LaunchTubeBlock;
+import com.conasg.modernwarfare.mc.launch.LaunchTube;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.mc.inventory.WarfareMagazine;
@@ -24,7 +28,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holds a launch tube's designated target, its redstone edge, and its single loaded cruise missile.
  */
-public class LauncherBlockEntity extends WireTerminalBlockEntity implements ExtendedMenuProvider<BlockPos> {
+public class LauncherBlockEntity extends WireTerminalBlockEntity
+        implements ExtendedMenuProvider<BlockPos>, LaunchTube {
 
     @Nullable
     private BlockPos target;
@@ -34,6 +39,14 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
 
     /** Loaded rounds (reload by hand, hopper, or Create belt). */
     protected final WarfareMagazine magazine;
+    protected final TubeDoors doors = new TubeDoors(this);
+    /** The launch that is waiting for the doors. */
+    @Nullable
+    private FireOrder order;
+
+    /** {@code result} is told the missile that left, or null if none did. */
+    private record FireOrder(BlockPos target, Consumer<@Nullable CruiseMissileEntity> result) {
+    }
 
     /** Which rounds this tube takes — the cruise tube rejects the (heavier) ballistic rounds. */
     public boolean acceptsRound(ItemStack stack) {
@@ -55,7 +68,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
 
     @Override
     public String networkStatusDetail() {
-        return isLoaded() ? "LOADED" : "EMPTY";
+        return doors.areStuck() ? "COVERED" : isOpening() ? "OPENING" : isLoaded() ? "LOADED" : "EMPTY";
     }
 
     @Override
@@ -99,6 +112,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
         }
     }
 
+    @Override
     public WarfareMagazine magazine() {
         return magazine;
     }
@@ -144,21 +158,78 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
     }
 
     /**
-     * Fire a missile at {@code target}, consuming the loaded round. Returns the spawned missile, or
-     * {@code null} (no-op) if there's no target, no missile loaded, or we're on the client. Shared by
-     * the redstone edge and the console (the console tags the returned missile to track its outcome).
+     * Fire at {@code target}, using up a loaded round. Returns the missile, or {@code null} if nothing left
+     * the tube, or not yet: a covered tube opens its doors first.
      */
     @Nullable
-    public CruiseMissileEntity fireAt(@Nullable BlockPos target) {
+    public final CruiseMissileEntity fireAt(@Nullable BlockPos target) {
+        return fireAt(target, missile -> { });
+    }
+
+    /** As {@link #fireAt(BlockPos)}; {@code result} hears how it ended, now or once the doors have opened. */
+    @Nullable
+    public final CruiseMissileEntity fireAt(@Nullable BlockPos target,
+                                            Consumer<@Nullable CruiseMissileEntity> result) {
         if (target == null || !(getLevel() instanceof ServerLevel server) || !isLoaded()) {
+            result.accept(null);
             return null;
         }
         if (DimensionInterference.isScrambled(server)) {
-            Broadcasts.nearby(server, DimensionInterference.scrambledMessage(server, "LAUNCHER"),
+            Broadcasts.nearby(server, DimensionInterference.scrambledMessage(server, scrambledName()),
                     Vec3.atCenterOf(getBlockPos()));
             server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 1.0f, 0.55f);
+            result.accept(null);
             return null;
         }
+        switch (doors.ask(server)) {
+            case GO -> {
+                order = null;
+                CruiseMissileEntity missile = launch(server, target);
+                result.accept(missile);
+                return missile;
+            }
+            case WAIT -> order = new FireOrder(target, result);
+            case STUCK -> {
+                doors.reportBlocked(server);
+                result.accept(null);
+            }
+        }
+        return null;
+    }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, LauncherBlockEntity tube) {
+        if (level instanceof ServerLevel server) {
+            tube.doors.tick(server);
+            FireOrder waiting = tube.order;
+            if (waiting != null) {
+                if (tube.doors.areStuck()) {
+                    tube.order = null;
+                    waiting.result.accept(null);
+                } else {
+                    tube.fireAt(waiting.target, waiting.result);
+                }
+            }
+            LaunchTubeBlock.refresh(server, pos, tube.magazine);
+        }
+    }
+
+    @Override
+    public TubeDoors doors() {
+        return doors;
+    }
+
+    /** Whether a launch is waiting for the doors. */
+    public boolean isOpening() {
+        return order != null;
+    }
+
+    protected String scrambledName() {
+        return "LAUNCHER";
+    }
+
+    /** Sends the loaded round on its way. Null if it cannot reach {@code target}. */
+    @Nullable
+    protected CruiseMissileEntity launch(ServerLevel server, BlockPos target) {
         // The loaded round decides everything: warhead AND airframe (a cruise round flies the
         // default profile; an OWA drone round flies the slow Shahed profile from the same tube).
         ItemStack round = magazine.getStackInSlot(0);
@@ -208,6 +279,9 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
     @Override
     protected void dropOwnedContents(Level level, BlockPos pos) {
         magazine.dropContents(level, pos);
+        if (level instanceof ServerLevel server) {
+            doors.shut(server);
+        }
     }
 
     @Override
@@ -223,6 +297,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
             out.putString("IffCode", iffCode);
         }
         magazine.save(out.child("Magazine"));
+        doors.save(out);
     }
 
     @Override
@@ -234,5 +309,6 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity implements Exte
         wasPowered = in.getBooleanOr("WasPowered", false);
         this.iffCode = in.getStringOr("IffCode", "");
         in.child("Magazine").ifPresent(magazine::load);
+        doors.load(in);
     }
 }

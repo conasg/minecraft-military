@@ -176,7 +176,11 @@ public final class StrikeState {
             scheduled++;
         }
         salvoSize = scheduled;
-        status = scheduled == 0 ? "NO TUBES" : ("FIRED " + salvoFired + "/" + scheduled);
+        if (scheduled == 0) {
+            status = "NO TUBES";
+        } else if (salvoFired > 0 || !"OPENING".equals(status)) {
+            status = "FIRED " + salvoFired + "/" + scheduled;
+        }
         server.playSound(null, masterPos, ModernWarfareSounds.CONSOLE_LAUNCH, SoundSource.BLOCKS, 1.2f, 1.0f);
         return scheduled;
     }
@@ -185,8 +189,23 @@ public final class StrikeState {
         if (!(server.getBlockEntity(tubePos) instanceof LauncherBlockEntity tube)) {
             return;
         }
-        CruiseMissileEntity missile = tube.fireAt(aim);
+        tube.fireAt(aim, missile -> {
+            onLaunched(masterPos, aim, missile);
+            if (server.getBlockEntity(masterPos) instanceof PanelBlockEntity panel && panel.isMaster()) {
+                panel.syncNow();
+            }
+        });
+        if (tube.isOpening()) {
+            status = "OPENING";
+        }
+    }
+
+    /** A tube has fired, or could not. */
+    private void onLaunched(BlockPos masterPos, BlockPos aim, @Nullable CruiseMissileEntity missile) {
         if (missile == null) {
+            if ("OPENING".equals(status)) {
+                status = "TUBE COVERED";
+            }
             return;
         }
         missile.setOriginConsole(masterPos);

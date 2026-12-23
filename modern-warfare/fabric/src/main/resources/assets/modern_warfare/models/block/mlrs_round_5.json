@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_warfare:block/mlrs",
+    "all": "modern_warfare:block/mlrs"
+  },
+  "elements": []
+}

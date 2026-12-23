@@ -376,6 +376,10 @@ public class CameraGameTests {
         helper.runAfterDelay(40, () -> {
             double watched = 9_000.0 - camera.charge() - spent[0];
             check(watched > spent[0] * 3, "being watched costs more, used " + watched);
+            camera.setCharge(0);
+        });
+        helper.runAfterDelay(44, () -> {
+            check(!camera.isPowered(), "a flat battery stops it");
             ItemStack panel = new ItemStack(ModernEngineeringRegistries.SOLAR_PANEL_ITEM, 2);
             player.setItemInHand(InteractionHand.MAIN_HAND, panel);
             BlockHitResult hit = new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(c), Direction.UP, c, false);
@@ -383,10 +387,6 @@ public class CameraGameTests {
                 level.getBlockState(c).useItemOn(panel, level, player, InteractionHand.MAIN_HAND, hit);
             }
             check(camera.hasSolar() && panel.getCount() == 1, "one panel is fitted, once");
-            camera.setCharge(0);
-        });
-        helper.runAfterDelay(44, () -> {
-            check(!camera.isPowered(), "a flat battery stops it");
             camera.setCharge(6_000);
         });
         helper.runAfterDelay(48, () -> {

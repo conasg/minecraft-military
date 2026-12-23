@@ -46,18 +46,14 @@ public class BallisticLauncherBlockEntity extends LauncherBlockEntity {
         return BallisticConfig.defaults();
     }
 
+    @Override
+    protected String scrambledName() {
+        return "BALLISTIC SILO";
+    }
+
     @Nullable
     @Override
-    public CruiseMissileEntity fireAt(@Nullable BlockPos target) {
-        if (target == null || !(getLevel() instanceof ServerLevel server) || !isLoaded()) {
-            return null;
-        }
-        if (DimensionInterference.isScrambled(server)) {
-            Broadcasts.nearby(server, DimensionInterference.scrambledMessage(server, "BALLISTIC SILO"),
-                    Vec3.atCenterOf(getBlockPos()));
-            server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_CLICK, SoundSource.BLOCKS, 1.0f, 0.55f);
-            return null;
-        }
+    protected CruiseMissileEntity launch(ServerLevel server, BlockPos target) {
         Vec3 muzzle = Vec3.atCenterOf(getBlockPos().above());
         BallisticConfig config = ballisticConfig();
 

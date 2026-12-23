@@ -1,6 +1,9 @@
 package com.conasg.modernwarfare.mc;
 
-import com.conasg.modernwarfare.mc.wiring.WiredEntityBlock;
+import com.conasg.modernwarfare.mc.inventory.WarfareMagazine;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.StateDefinition;
+import com.conasg.modernwarfare.mc.launch.LaunchTubeBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,10 +25,22 @@ import org.jetbrains.annotations.Nullable;
  * its block entity runs fire control every tick, launching interceptors at inbound cruise missiles
  * with no manual input. Right-click reports its link/engagement status.
  */
-public class BatteryBlock extends WiredEntityBlock {
+public class BatteryBlock extends LaunchTubeBlock {
+
+    public static final IntegerProperty ROUNDS = IntegerProperty.create("rounds", 0, BatteryBlockEntity.CAPACITY);
 
     public BatteryBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(ROUNDS);
+    }
+
+    @Override
+    protected BlockState showing(BlockState state, WarfareMagazine magazine) {
+        return state.setValue(ROUNDS, magazine.loadedCount());
     }
 
     @Override

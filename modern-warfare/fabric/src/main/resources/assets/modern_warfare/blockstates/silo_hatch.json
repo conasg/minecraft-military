@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,half=bottom": {
+      "model": "modern_warfare:block/silo_hatch"
+    },
+    "facing=east,half=bottom": {
+      "model": "modern_warfare:block/silo_hatch",
+      "y": 90
+    },
+    "facing=south,half=bottom": {
+      "model": "modern_warfare:block/silo_hatch",
+      "y": 180
+    },
+    "facing=west,half=bottom": {
+      "model": "modern_warfare:block/silo_hatch",
+      "y": 270
+    },
+    "facing=north,half=top": {
+      "model": "modern_warfare:block/silo_hatch_top"
+    },
+    "facing=east,half=top": {
+      "model": "modern_warfare:block/silo_hatch_top",
+      "y": 90
+    },
+    "facing=south,half=top": {
+      "model": "modern_warfare:block/silo_hatch_top",
+      "y": 180
+    },
+    "facing=west,half=top": {
+      "model": "modern_warfare:block/silo_hatch_top",
+      "y": 270
+    }
+  }
+}

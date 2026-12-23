@@ -69,6 +69,7 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
 
     public static void serverTickAbm(Level level, BlockPos pos, BlockState state, AbmBatteryBlockEntity be) {
         if (level instanceof ServerLevel server) {
+            be.tickTube(server);
             be.tickAbm(server);
         }
     }
@@ -113,7 +114,7 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
             return;
         }
         AbmTargeting.Engagement engagement = selected.get();
-        if (!drawLaunchPower(engagement.radar())) {
+        if (!isClearToFire(level) || !drawLaunchPower(engagement.radar())) {
             return;
         }
         fireAbm(level, muzzle, engagement.missionId(), manager, engagement.solution(),
@@ -169,8 +170,13 @@ public class AbmBatteryBlockEntity extends BatteryBlockEntity {
                 Conv.core(muzzle), cfg, minimumRange(), threatPos, threatVel,
                 manager.accelerationOf(trackId));
         if (sol.isEmpty()
-                || sol.get().point().y() <= level.getMinY()
-                || !drawLaunchPower(powerRadar)) {
+                || sol.get().point().y() <= level.getMinY()) {
+            return false;
+        }
+        if (!isClearToFire(level)) {
+            return fireWhenOpen(trackId, explicitSingleSite);
+        }
+        if (!drawLaunchPower(powerRadar)) {
             return false;
         }
         fireAbm(level, muzzle, trackId, manager, sol.get(), cfg, powerRadar.iffCode());

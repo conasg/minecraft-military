@@ -1,7 +1,41 @@
 {
-  "variants": {
-    "": {
-      "model": "modern_warfare:block/abm_battery"
+  "multipart": [
+    {
+      "apply": {
+        "model": "modern_warfare:block/abm_battery"
+      }
+    },
+    {
+      "when": {
+        "rounds": "1|2|3|4"
+      },
+      "apply": {
+        "model": "modern_warfare:block/abm_battery_round_1"
+      }
+    },
+    {
+      "when": {
+        "rounds": "2|3|4"
+      },
+      "apply": {
+        "model": "modern_warfare:block/abm_battery_round_2"
+      }
+    },
+    {
+      "when": {
+        "rounds": "3|4"
+      },
+      "apply": {
+        "model": "modern_warfare:block/abm_battery_round_3"
+      }
+    },
+    {
+      "when": {
+        "rounds": "4"
+      },
+      "apply": {
+        "model": "modern_warfare:block/abm_battery_round_4"
+      }
     }
-  }
+  ]
 }

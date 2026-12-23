@@ -230,6 +230,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModernWarfareRegistries.LASER_TURRET_BE, LaserTurretRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.CIWS_BE, CiwsRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.JAMMER_BE, JammerRenderer::new);
+        BlockEntityRenderers.register(ModernWarfareRegistries.SILO_HATCH_BE, SiloHatchRenderer::new);
     }
 
     private static void registerScreens() {

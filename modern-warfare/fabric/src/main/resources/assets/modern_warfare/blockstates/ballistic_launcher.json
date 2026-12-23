@@ -1,7 +1,17 @@
 {
-  "variants": {
-    "": {
-      "model": "modern_warfare:block/ballistic_launcher"
+  "multipart": [
+    {
+      "apply": {
+        "model": "modern_warfare:block/ballistic_launcher"
+      }
+    },
+    {
+      "when": {
+        "loaded": "true"
+      },
+      "apply": {
+        "model": "modern_warfare:block/ballistic_launcher_round"
+      }
     }
-  }
+  ]
 }

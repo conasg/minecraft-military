@@ -1,7 +1,105 @@
 {
-  "variants": {
-    "": {
-      "model": "modern_warfare:block/mlrs"
+  "multipart": [
+    {
+      "apply": {
+        "model": "modern_warfare:block/mlrs"
+      }
+    },
+    {
+      "when": {
+        "rounds": "1|2|3|4|5|6|7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_1"
+      }
+    },
+    {
+      "when": {
+        "rounds": "2|3|4|5|6|7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_2"
+      }
+    },
+    {
+      "when": {
+        "rounds": "3|4|5|6|7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_3"
+      }
+    },
+    {
+      "when": {
+        "rounds": "4|5|6|7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_4"
+      }
+    },
+    {
+      "when": {
+        "rounds": "5|6|7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_5"
+      }
+    },
+    {
+      "when": {
+        "rounds": "6|7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_6"
+      }
+    },
+    {
+      "when": {
+        "rounds": "7|8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_7"
+      }
+    },
+    {
+      "when": {
+        "rounds": "8|9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_8"
+      }
+    },
+    {
+      "when": {
+        "rounds": "9|10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_9"
+      }
+    },
+    {
+      "when": {
+        "rounds": "10|11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_10"
+      }
+    },
+    {
+      "when": {
+        "rounds": "11|12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_11"
+      }
+    },
+    {
+      "when": {
+        "rounds": "12"
+      },
+      "apply": {
+        "model": "modern_warfare:block/mlrs_round_12"
+      }
     }
-  }
+  ]
 }

@@ -92,6 +92,11 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Chaff protects anything near the cloud: an aircraft only has to call `ChaffDecoyManager.deployBurst`.
 - `WeaponPriority` (`:core`) decides whether a battery leaves a threat to the guns and lasers (`GunCover`, `SamTargeting`). Drones and creatures go to them if they will come into reach; big threats get a missile. The operator changes it with WPN CHOICE on the monitor, or picks a site by hand. Tell a new small threat apart in `GunCover.isSmall`.
 - Tests about who fires at what need a batch (`test_environment`) of their own, or they see each other's targets. Never use `silenceForeignRadars` in a shared batch.
+- A block that launches upwards extends `LaunchTubeBlock`; its block entity is a `LaunchTube` and must ask `TubeDoors` before every launch, and again each tick while the answer is WAIT. `LaunchGate` (`:core`) holds the timing. `TubeDoors` opens any trapdoor or `SiloHatchBlock` up to 48 blocks above; blocks slid by pistons are the player's job, driven by a comparator beside the tube.
+- `LauncherBlockEntity.fireAt` returns null while the doors open. Pass a callback to hear when the missile leaves.
+- The heightmap only counts blocks in the `blocks_motion_no_leaves` tag. Add every new solid block to it, or missiles and rain pass through; `EcosystemInvariantsTest` checks.
+- `LevelTerrainSampler` sees through open trapdoors, which the heightmap calls solid. A cruise missile or interceptor climbs straight up until it is out of its shaft (`FlightController.shaftTop`, `SiloLaunchTest`).
+- Tube models, the round that shows in each bore, their block states and the hatch all come from `blender/build_launch_tubes.py`.
 - The siren's sound is a client loop (`SirenSound`) made by `blender/build_siren_sound.py`; it follows the block's `LIT` state.
 - GameTest arenas are smaller than that range, so call `setInterceptorTerrainForTesting`, which also removes the minimum. Use `spawnHoverTarget` when counting rockets: a fast missile that close can be missed, and the replacement shot is correct.
 - `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow.

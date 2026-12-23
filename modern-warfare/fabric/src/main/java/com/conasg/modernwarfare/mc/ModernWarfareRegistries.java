@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.launch.SiloHatchBlockEntity;
+import com.conasg.modernwarfare.mc.launch.SiloHatchBlock;
 import com.conasg.modernwarfare.core.warhead.AirburstWarhead;
 import com.conasg.modernwarfare.core.warhead.BunkerBusterWarhead;
 import com.conasg.modernwarfare.core.warhead.ChemicalAgent;
@@ -123,6 +125,12 @@ public final class ModernWarfareRegistries {
     public static final BlockEntityType<BallisticLauncherBlockEntity> BALLISTIC_LAUNCHER_BE = BALLISTIC_LAUNCHER_REG.blockEntity();
     public static final BlockItem BALLISTIC_LAUNCHER_ITEM = BALLISTIC_LAUNCHER_REG.item();
 
+    private static final BlockEntityRegistration<SiloHatchBlock, SiloHatchBlockEntity> SILO_HATCH_REG =
+            registerBlockEntity("silo_hatch", SiloHatchBlock::new, 8.0f, 1200.0f, true, SiloHatchBlockEntity::new);
+    public static final SiloHatchBlock SILO_HATCH = SILO_HATCH_REG.block();
+    public static final BlockEntityType<SiloHatchBlockEntity> SILO_HATCH_BE = SILO_HATCH_REG.blockEntity();
+    public static final BlockItem SILO_HATCH_ITEM = SILO_HATCH_REG.item();
+
     // Radar family facade aliases
     public static final RadarBlock RADAR = RadarRegistrations.RADAR;
     public static final BlockEntityType<RadarBlockEntity> RADAR_BE = RadarRegistrations.RADAR_BE;
@@ -181,7 +189,7 @@ public final class ModernWarfareRegistries {
     public static final BlockItem BATTERY_ITEM = BATTERY_REG.item();
 
     private static final BlockEntityRegistration<MlrsBlock, MlrsBlockEntity> MLRS_REG =
-            registerBlockEntity("mlrs", MlrsBlock::new, 3.5f, 2.5f, false, MlrsBlockEntity::new);
+            registerBlockEntity("mlrs", MlrsBlock::new, 3.5f, 2.5f, true, MlrsBlockEntity::new);
     public static final MlrsBlock MLRS = MLRS_REG.block();
     public static final BlockEntityType<MlrsBlockEntity> MLRS_BE = MLRS_REG.blockEntity();
     public static final BlockItem MLRS_ITEM = MLRS_REG.item();

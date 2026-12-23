@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.inventory.WarfareMagazine;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -20,8 +23,20 @@ import net.minecraft.world.phys.BlockHitResult;
  */
 public class MlrsBlock extends LauncherBlock {
 
+    public static final IntegerProperty ROUNDS = IntegerProperty.create("rounds", 0, MlrsBlockEntity.RACK_SIZE);
+
     public MlrsBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(ROUNDS);
+    }
+
+    @Override
+    protected BlockState showing(BlockState state, WarfareMagazine magazine) {
+        return state.setValue(ROUNDS, magazine.loadedCount());
     }
 
     @Override

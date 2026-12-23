@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "modern_warfare:item/ballistic_launcher"
-  }
+  "parent": "modern_warfare:block/ballistic_launcher"
 }

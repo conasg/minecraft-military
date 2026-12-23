@@ -53,6 +53,34 @@ class EcosystemInvariantsTest {
     private static final Pattern FORMAT_PLACEHOLDER =
             Pattern.compile("%(?:\\d+\\$)?[-#+ 0,(]*(?:\\d+)?(?:\\.\\d+)?[a-zA-Z]");
 
+    /** Too thin to stop a missile or the rain. */
+    private static final Set<String> THIN_BLOCKS = Set.of(
+            "ash", "fallout_ash", "cable_insulator", "cable_rack", "conduit_gland", "emergency_light", "hv_bushing",
+            "industrial_bulb", "light_switch", "panel_light", "short_antenna", "long_antenna", "security_camera",
+            "field_camera");
+
+    /** Without this tag the game's heightmap ignores a block, so missiles and rain fall straight through it. */
+    @Test
+    void everySolidBlockStopsWhatFallsOnIt() throws IOException {
+        List<String> missing = new ArrayList<>();
+        for (ModSpec mod : MODS) {
+            Path resources = repoRoot().resolve(mod.dir()).resolve("fabric/src/main/resources");
+            Path states = resources.resolve("assets/" + mod.modId() + "/blockstates");
+            if (!Files.isDirectory(states)) continue;
+            String tag = Files.readString(
+                    resources.resolve("data/minecraft/tags/block/blocks_motion_no_leaves.json"), StandardCharsets.UTF_8);
+            try (Stream<Path> files = Files.list(states)) {
+                for (Path file : files.toList()) {
+                    String name = file.getFileName().toString().replace(".json", "");
+                    if (!THIN_BLOCKS.contains(name) && !tag.contains("\"" + mod.modId() + ":" + name + "\"")) {
+                        missing.add(mod.modId() + ":" + name);
+                    }
+                }
+            }
+        }
+        assertTrue(missing.isEmpty(), "Add to blocks_motion_no_leaves.json, or to THIN_BLOCKS: " + missing);
+    }
+
     private static Path repoRoot() {
         Path p = Path.of("").toAbsolutePath();
         while (p != null && !Files.exists(p.resolve("settings.gradle.kts"))) {

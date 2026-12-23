@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.flight;
 
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -21,7 +23,29 @@ public final class LevelTerrainSampler implements TerrainSampler {
 
     @Override
     public double groundHeight(double x, double z) {
-        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
+        int blockX = Mth.floor(x);
+        int blockZ = Mth.floor(z);
+        int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ);
+        if (height <= level.getMinY()) {
+            return height; // nothing here, or not loaded
+        }
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos(blockX, height - 1, blockZ);
+        if (!isOpenDoor(level.getBlockState(at))) {
+            return height;
+        }
+        while (at.getY() >= level.getMinY() && !stops(level.getBlockState(at))) {
+            at.move(0, -1, 0);
+        }
+        return at.getY() + 1;
+    }
+
+    /** An open trapdoor or hatch still counts as solid to the heightmap, but a missile passes through it. */
+    private static boolean isOpenDoor(BlockState state) {
+        return state.getBlock() instanceof TrapDoorBlock && state.getValue(TrapDoorBlock.OPEN);
+    }
+
+    private static boolean stops(BlockState state) {
+        return !isOpenDoor(state) && Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(state);
     }
 
     /** Convenience: the surface height at a block position. */

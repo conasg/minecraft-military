@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "overpressure:charred_log",
+    "overpressure:contaminated_rubble"
+  ]
+}

@@ -1,5 +1,25 @@
 {
-  "variants": {
-    "": { "model": "modern_warfare:block/launcher" }
-  }
+  "multipart": [
+    {
+      "apply": {
+        "model": "modern_warfare:block/launcher"
+      }
+    },
+    {
+      "when": {
+        "round": "cruise"
+      },
+      "apply": {
+        "model": "modern_warfare:block/launcher_cruise"
+      }
+    },
+    {
+      "when": {
+        "round": "drone"
+      },
+      "apply": {
+        "model": "modern_warfare:block/launcher_drone"
+      }
+    }
+  ]
 }

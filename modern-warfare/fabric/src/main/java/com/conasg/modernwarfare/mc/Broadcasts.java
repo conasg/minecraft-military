@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
  * you learn the strike location (and that your interceptors worked) by being there, or from
  * your own console's salvo board.
  */
-final class Broadcasts {
+public final class Broadcasts {
 
     /** How close a player must be to one of the event's points to receive the message. */
     private static final double RADIUS = 192.0;
@@ -20,7 +20,7 @@ final class Broadcasts {
     }
 
     /** Send {@code message} to every player within {@link #RADIUS} of ANY of {@code points}. */
-    static void nearby(ServerLevel level, Component message, Vec3... points) {
+    public static void nearby(ServerLevel level, Component message, Vec3... points) {
         for (ServerPlayer player : level.players()) {
             for (Vec3 at : points) {
                 if (player.position().closerThan(at, RADIUS)) {

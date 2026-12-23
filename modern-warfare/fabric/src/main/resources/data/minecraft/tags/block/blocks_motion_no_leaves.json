@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    "modern_warfare:abm_battery",
+    "modern_warfare:assembly_bench",
+    "modern_warfare:ballistic_launcher",
+    "modern_warfare:battery",
+    "modern_warfare:cctv_monitor",
+    "modern_warfare:ciws",
+    "modern_warfare:console",
+    "modern_warfare:field_relay",
+    "modern_warfare:jammer",
+    "modern_warfare:laser_turret",
+    "modern_warfare:launcher",
+    "modern_warfare:mlrs",
+    "modern_warfare:panel",
+    "modern_warfare:radar",
+    "modern_warfare:radar_array",
+    "modern_warfare:radar_medium",
+    "modern_warfare:silo_hatch",
+    "modern_warfare:siren",
+    "modern_warfare:strike_monitor",
+    "modern_warfare:uav_monitor"
+  ]
+}

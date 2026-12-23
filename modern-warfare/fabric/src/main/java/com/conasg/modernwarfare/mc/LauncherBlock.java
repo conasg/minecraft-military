@@ -1,7 +1,13 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.inventory.WarfareMagazine;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.util.StringRepresentable;
+import com.conasg.modernwarfare.mc.launch.LaunchTubeBlock;
 import com.conasg.modernengineering.api.DimensionInterference;
-import com.conasg.modernwarfare.mc.wiring.WiredEntityBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,10 +26,51 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-public class LauncherBlock extends WiredEntityBlock {
+public class LauncherBlock extends LaunchTubeBlock {
+
+    /** What shows in the bore. */
+    public enum Round implements StringRepresentable {
+        EMPTY("empty"), CRUISE("cruise"), DRONE("drone");
+
+        private final String id;
+
+        Round(String id) {
+            this.id = id;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return id;
+        }
+    }
+
+    public static final EnumProperty<Round> ROUND = EnumProperty.create("round", Round.class);
 
     public LauncherBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(ROUND);
+    }
+
+    @Override
+    protected BlockState showing(BlockState state, WarfareMagazine magazine) {
+        ItemStack round = magazine.getItem(0);
+        return state.setValue(ROUND, round.isEmpty() ? Round.EMPTY
+                : round.getItem() instanceof OwaDroneItem ? Round.DRONE : Round.CRUISE);
+    }
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
+                                                                  BlockEntityType<T> type) {
+        return level.isClientSide() ? null : (at, pos, now, entity) -> {
+            if (entity instanceof LauncherBlockEntity tube) {
+                LauncherBlockEntity.serverTick(at, pos, now, tube);
+            }
+        };
     }
 
     @Override
@@ -82,7 +129,7 @@ public class LauncherBlock extends WiredEntityBlock {
             }
             return InteractionResult.SUCCESS;
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
     @Override

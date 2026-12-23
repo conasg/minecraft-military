@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.launch.TubeDoors;
+import com.conasg.modernwarfare.mc.launch.LaunchTubeBlock;
+import com.conasg.modernwarfare.mc.launch.LaunchTube;
+import com.conasg.modernwarfare.core.launch.LaunchGate;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.intercept.ColdLaunch;
@@ -51,7 +55,8 @@ import java.util.Set;
  * <p>Simultaneous engagements are capped (the scarce-channel idea, design note D7) and a short reload
  * gates launches, so one battery doesn't empty itself at a single contact.
  */
-public class BatteryBlockEntity extends WireTerminalBlockEntity implements ExtendedMenuProvider<BlockPos> {
+public class BatteryBlockEntity extends WireTerminalBlockEntity
+        implements ExtendedMenuProvider<BlockPos>, LaunchTube {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Loaded-rocket capacity (also the natural engagement cap — you can't fire more than you carry). */
     public static final int CAPACITY = 4;
@@ -74,6 +79,13 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     private final WarfareMagazine ammo;
     private final BatteryInstallation installation;
     private final SamTargeting targeting = new SamTargeting();
+    private final TubeDoors doors = new TubeDoors(this);
+    /** An operator's order to fire that is waiting for the doors. */
+    @Nullable
+    private ManualOrder order;
+
+    private record ManualOrder(int trackId, boolean explicitSingleSite) {
+    }
     private com.conasg.modernwarfare.mc.airdefense.LayerMode siteMode = com.conasg.modernwarfare.mc.airdefense.LayerMode.AUTO;
     @Nullable
     private TerrainSampler interceptorTerrainOverride;
@@ -138,7 +150,8 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
 
     @Override
     public String networkStatusDetail() {
-        return siteMode.shortLabel() + "  " + loadedCount() + "/" + CAPACITY + " RKTS";
+        return siteMode.shortLabel() + "  " + loadedCount() + "/" + CAPACITY + " RKTS"
+                + (doors.areStuck() ? "  COVERED" : "");
     }
 
     @Override
@@ -146,6 +159,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         return true;
     }
 
+    @Override
     public WarfareMagazine magazine() {
         return ammo;
     }
@@ -176,6 +190,9 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     @Override
     protected void dropOwnedContents(Level level, BlockPos pos) {
         ammo.dropContents(level, pos);
+        if (level instanceof ServerLevel server) {
+            doors.shut(server);
+        }
     }
 
     /** How this battery's rocket flies. */
@@ -185,6 +202,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BatteryBlockEntity be) {
         if (level instanceof ServerLevel server) {
+            be.tickTube(server);
             be.tickServer(server);
         }
     }
@@ -218,6 +236,36 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         return explicitSingleSite || primary.samMode() != com.conasg.modernwarfare.mc.airdefense.LayerMode.OFF;
     }
 
+    /** Works the doors, shows the rounds, and carries out an order that was waiting. */
+    protected final void tickTube(ServerLevel level) {
+        doors.tick(level);
+        LaunchTubeBlock.refresh(level, getBlockPos(), ammo);
+        ManualOrder waiting = order;
+        if (waiting != null) {
+            order = null;
+            engageTrackManually(level, resolveRadars(level), waiting.trackId, waiting.explicitSingleSite);
+        }
+    }
+
+    /** Whether a rocket may leave now. If not, the doors have been told to open: ask again next tick. */
+    protected final boolean isClearToFire(ServerLevel level) {
+        return doors.ask(level) == LaunchGate.Answer.GO;
+    }
+
+    /** Remembers an operator's shot until the doors are open. False if they are not going to open. */
+    protected final boolean fireWhenOpen(int trackId, boolean explicitSingleSite) {
+        if (doors.areStuck()) {
+            return false;
+        }
+        order = new ManualOrder(trackId, explicitSingleSite);
+        return true;
+    }
+
+    @Override
+    public TubeDoors doors() {
+        return doors;
+    }
+
     private void tickServer(ServerLevel level) {
         if (DimensionInterference.isScrambled(level)) {
             return;
@@ -236,8 +284,8 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
             return;
         }
         SamTargeting.Engagement engagement = selected.get();
-        if (!drawLaunchPower(engagement.radar())) {
-            return; // installation hasn't the energy to launch right now
+        if (!isClearToFire(level) || !drawLaunchPower(engagement.radar())) {
+            return; // doors still opening, or not enough energy to launch right now
         }
         fireInterceptor(level, muzzle, engagement.threat(), engagement.solution(),
                 cfg, engagement.radar().iffCode());
@@ -287,7 +335,13 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         MissileConfig cfg = interceptorConfig();
         Vec3 muzzle = muzzlePosition();
         Optional<InterceptSolver.Solution> sol = solveIntercept(threat, cfg);
-        if (sol.isEmpty() || !drawLaunchPower(powerRadar)) {
+        if (sol.isEmpty()) {
+            return false;
+        }
+        if (!isClearToFire(level)) {
+            return fireWhenOpen(trackId, explicitSingleSite);
+        }
+        if (!drawLaunchPower(powerRadar)) {
             return false;
         }
         fireInterceptor(level, muzzle, threat, sol.get(), cfg, powerRadar.iffCode());
@@ -327,11 +381,11 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
     }
 
     public boolean readyToEngage() {
-        return flights.ready(MAX_ENGAGEMENTS, loadedCount() > 0);
+        return !doors.areStuck() && flights.ready(MAX_ENGAGEMENTS, loadedCount() > 0);
     }
 
     public boolean hasManualChannel() {
-        return flights.hasChannel(MAX_ENGAGEMENTS, loadedCount() > 0);
+        return !doors.areStuck() && flights.hasChannel(MAX_ENGAGEMENTS, loadedCount() > 0);
     }
 
     protected final Vec3 muzzlePosition() {
@@ -422,6 +476,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         out.putInt("LaunchCount", flights.launchCount());
         out.putString("SiteMode", siteMode.id());
         ammo.save(out.child("Ammo"));
+        doors.save(out);
     }
 
     @Override
@@ -432,5 +487,6 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity implements Exten
         siteMode = com.conasg.modernwarfare.mc.airdefense.LayerMode.byId(
                 in.getStringOr("SiteMode", com.conasg.modernwarfare.mc.airdefense.LayerMode.AUTO.id()));
         in.child("Ammo").ifPresent(ammo::load);
+        doors.load(in);
     }
 }

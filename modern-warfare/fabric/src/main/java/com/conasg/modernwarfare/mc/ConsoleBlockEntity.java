@@ -199,7 +199,11 @@ public class ConsoleBlockEntity extends WireTerminalBlockEntity {
             scheduled++;
         }
         this.salvoSize = scheduled;
-        this.status = scheduled == 0 ? "NO TUBES" : ("FIRED " + salvoFired + "/" + scheduled);
+        if (scheduled == 0) {
+            this.status = "NO TUBES";
+        } else if (salvoFired > 0 || !"OPENING".equals(status)) {
+            this.status = "FIRED " + salvoFired + "/" + scheduled;
+        }
         server.playSound(null, getBlockPos(), ModernWarfareSounds.CONSOLE_LAUNCH,
                 net.minecraft.sounds.SoundSource.BLOCKS, 1.2f, 1.0f);
         sync();
@@ -211,8 +215,19 @@ public class ConsoleBlockEntity extends WireTerminalBlockEntity {
         if (!(server.getBlockEntity(tubePos) instanceof LauncherBlockEntity tube)) {
             return; // tube broken since the salvo was ordered
         }
-        CruiseMissileEntity missile = tube.fireAt(aim);
+        tube.fireAt(aim, missile -> onLaunched(aim, missile));
+        if (tube.isOpening()) {
+            this.status = "OPENING";
+        }
+    }
+
+    /** A tube has fired, or could not. */
+    private void onLaunched(BlockPos aim, @Nullable CruiseMissileEntity missile) {
         if (missile == null) {
+            if ("OPENING".equals(status)) {
+                this.status = "TUBE COVERED";
+                sync();
+            }
             return;
         }
         missile.setOriginConsole(getBlockPos());
