@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
@@ -71,6 +72,11 @@ public class VehicleGameTests {
                     && helper.getLevel().noCollision(other), "they should be standing clear, at " + other.position());
             truck.nextSeat(passenger);
             check(truck.driverSeat() == passenger, "the passenger should have slid across");
+
+            other.setPos(truck.position().add(-2, 0, 0));
+            UseEntityCallback.EVENT.invoker().interact(other, helper.getLevel(), InteractionHand.MAIN_HAND, passenger, null);
+            check(truck.seatOf(other) == 1, "clicking someone inside should get you into the free seat");
+            other.stopRiding();
             passenger.stopRiding();
             truck.discard();
             helper.succeed();

@@ -54,7 +54,11 @@ Agreed. Belongs in Modern Engineering, which has no liquids of its own yet: the 
 The utility truck: four sprung wheels, driving over natural terrain, two seats, an interior with a working steering
 wheel, an engine that changes gear, fences and low branches giving way, people knocked aside, and turning it back
 over with a click. Placed by command. Not yet: fuel, damage, vehicles bumping into each other, towing, working
-dials, and a check with two players in one moving vehicle.
+dials.
+
+Checked with two real games on one server, each player driving in turn: the passenger and a bystander both see
+smooth movement, including over a connection with an uneven delay of 40 to 110 ms. Someone standing in the bed is
+left behind when the truck pulls away; only seats carry people.
 
 ## Design direction
 

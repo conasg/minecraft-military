@@ -4,11 +4,13 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.InteractionResult;
 
 /** What drivers tell the server, and what the server tells everyone else. */
 public final class VehiclePayloads {
@@ -66,6 +68,10 @@ public final class VehiclePayloads {
 
     public static void register() {
         VehicleSeats.register();
+        // Someone sitting inside is often what the crosshair finds first. Reach past them to the vehicle.
+        UseEntityCallback.EVENT.register((player, level, hand, target, hit) ->
+                target.getVehicle() instanceof VehicleEntity vehicle && !player.isPassenger()
+                        ? vehicle.interact(player, hand, vehicle.position()) : InteractionResult.PASS);
         PayloadTypeRegistry.serverboundPlay().register(Drive.TYPE, Drive.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SwitchSeat.TYPE, SwitchSeat.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Move.TYPE, Move.CODEC);
