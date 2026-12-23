@@ -6,6 +6,8 @@ import com.conasg.modernwarfare.mc.launch.LaunchTubeBlock;
 import com.conasg.modernwarfare.mc.launch.LaunchTube;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.launch.LaunchGate;
+import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.inventory.WarfareMagazine;
 import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
@@ -51,7 +53,8 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
     /** Which rounds this tube takes — the cruise tube rejects the (heavier) ballistic rounds. */
     public boolean acceptsRound(ItemStack stack) {
         return stack.getItem() instanceof CruiseMissileItem
-                && !(stack.getItem() instanceof BallisticMissileItem);
+                && !(stack.getItem() instanceof BallisticMissileItem)
+                && !(stack.getItem() instanceof OwaDroneItem);
     }
 
     @Override
@@ -181,7 +184,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
             result.accept(null);
             return null;
         }
-        switch (doors.ask(server)) {
+        switch (askToLaunch(server)) {
             case GO -> {
                 order = null;
                 CruiseMissileEntity missile = launch(server, target);
@@ -190,7 +193,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
             }
             case WAIT -> order = new FireOrder(target, result);
             case STUCK -> {
-                doors.reportBlocked(server);
+                reportBlocked(server);
                 result.accept(null);
             }
         }
@@ -223,6 +226,15 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
         return order != null;
     }
 
+    /** Whether the way out is clear. WAIT means it soon may be: ask again next tick. */
+    protected LaunchGate.Answer askToLaunch(ServerLevel server) {
+        return doors.ask(server);
+    }
+
+    protected void reportBlocked(ServerLevel server) {
+        doors.reportBlocked(server);
+    }
+
     protected String scrambledName() {
         return "LAUNCHER";
     }
@@ -230,16 +242,13 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
     /** Sends the loaded round on its way. Null if it cannot reach {@code target}. */
     @Nullable
     protected CruiseMissileEntity launch(ServerLevel server, BlockPos target) {
-        // The loaded round decides everything: warhead AND airframe (a cruise round flies the
-        // default profile; an OWA drone round flies the slow Shahed profile from the same tube).
+        // The loaded round decides everything: warhead AND airframe.
         ItemStack round = magazine.getStackInSlot(0);
         CruiseMissileItem roundItem = round.getItem() instanceof CruiseMissileItem cmi ? cmi : null;
         CruiseMissileEntity missile = roundItem != null
                 ? roundItem.spawnAirframe(server)
                 : new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, server);
-        Vec3 launchPos = Vec3.atCenterOf(getBlockPos().above());
-        missile.setPos(launchPos.x, launchPos.y, launchPos.z);
-        missile.launch(Vec3.atCenterOf(target),
+        send(missile, Vec3.atCenterOf(target),
                 roundItem != null ? roundItem.airframeConfig() : MissileConfig.defaults(),
                 CruiseMissileItem.warheadOf(round));
         com.conasg.modernwarfare.mc.munition.MunitionConfig cfg =
@@ -252,11 +261,14 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
         missile.setIffCode(resolveOutboundIff(cfg)); // hardware-required IFF: bare rounds squawk ""
         server.addFreshEntity(missile);
         magazine.extractItem(0, 1, false);
-        if (missile instanceof OwaDroneEntity) { // the rest are heard from the missile: see LaunchEffects
-            server.playSound(null, getBlockPos(), ModernWarfareSounds.OWA_LAUNCH,
-                    SoundSource.BLOCKS, ModernWarfareSounds.LAUNCH_VOLUME, 1.0f);
-        }
         return missile;
+    }
+
+    /** Puts the missile where it starts and gives it its orders. */
+    protected void send(CruiseMissileEntity missile, Vec3 target, MissileConfig config, Warhead warhead) {
+        Vec3 launchPos = Vec3.atCenterOf(getBlockPos().above());
+        missile.setPos(launchPos.x, launchPos.y, launchPos.z);
+        missile.launch(target, config, warhead);
     }
 
     // --- menu (single loading slot) ---

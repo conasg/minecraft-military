@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/block",
-  "textures": {
-    "particle": "modern_warfare:block/launcher",
-    "all": "modern_warfare:block/launcher"
-  },
-  "elements": []
-}

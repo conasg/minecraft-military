@@ -223,14 +223,12 @@ def main() -> None:
 
     s = tube_sheet(7101, "5d6749", "3b4230", "8d9296", 1)
     nose_paint(s, "cruise", "8b939a", "3a3f45")
-    nose_paint(s, "drone", "c4c6bf", "2e3134", "4a4d4c")
     base = tube("launcher", s, [(0, 0)], 0.30, 16)
     cruise = nose("launcher_cruise", s, "cruise", (0, 0), 0, 0.25, 0.42, 0.72, 8, 0.8)
-    drone = nose("launcher_drone", s, "drone", (0, 0), 0, 0.22, 0.30, 0.5, 14)
-    for p in (base, cruise, drone):
+    for p in (base, cruise):
         block_model(p, "launcher")
     write_json("blockstates", "launcher", {"multipart": [
-        part_of("launcher"), part_of("launcher_cruise", round="cruise"), part_of("launcher_drone", round="drone")]})
+        part_of("launcher"), part_of("launcher_cruise", loaded="true")]})
     show([base, cruise], s, "launcher")
 
     s = tube_sheet(7102, "474c48", "2a2e2c", "8d9296", 1, hazard=True)

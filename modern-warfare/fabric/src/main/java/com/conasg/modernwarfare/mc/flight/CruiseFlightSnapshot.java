@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.flight;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.MissileState;
 import com.conasg.modernwarfare.core.flight.FlightController;
+import com.conasg.modernwarfare.core.flight.RailLaunch;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
 import com.conasg.modernwarfare.core.warhead.Warhead;
@@ -27,7 +28,8 @@ public record CruiseFlightSnapshot(
         double maxAltitude,
         @Nullable Identifier roundId,
         @Nullable BlockPos originConsole,
-        String iffCode
+        String iffCode,
+        @Nullable Vec3 railDirection
 ) {
 
     private static final String ROOT_KEY = "OrdnanceFlight";
@@ -36,7 +38,8 @@ public record CruiseFlightSnapshot(
                                                @Nullable Item round, @Nullable BlockPos console, String iffCode) {
         Identifier roundId = round != null ? BuiltInRegistries.ITEM.getKey(round) : null;
         return new CruiseFlightSnapshot(config, target, flight.state(), flight.phaseIndex(),
-                flight.phaseTime(), flight.totalTime(), flight.maxAltitude(), roundId, console, iffCode);
+                flight.phaseTime(), flight.totalTime(), flight.maxAltitude(), roundId, console, iffCode,
+                flight.rail() != null ? flight.rail().direction() : null);
     }
 
     public void write(CompoundTag owner) {
@@ -57,6 +60,9 @@ public record CruiseFlightSnapshot(
             tag.putLong("Console", originConsole.asLong());
         }
         tag.putString("Iff", iffCode);
+        if (railDirection != null) {
+            FlightNbt.writeVec(tag, "Rail", railDirection);
+        }
         owner.put(ROOT_KEY, tag);
     }
 
@@ -76,7 +82,8 @@ public record CruiseFlightSnapshot(
                 FlightNbt.readVec(tag, "Target"),
                 new MissileState(FlightNbt.readVec(tag, "Pos"), FlightNbt.readVec(tag, "Vel")),
                 tag.getIntOr("Phase", 0), tag.getDoubleOr("PhaseTime", 0.0), tag.getDoubleOr("TotalTime", 0.0),
-                tag.getDoubleOr("MaxAlt", 0.0), roundId, console, tag.getStringOr("Iff", "")));
+                tag.getDoubleOr("MaxAlt", 0.0), roundId, console, tag.getStringOr("Iff", ""),
+                tag.contains("Rail") ? FlightNbt.readVec(tag, "Rail") : null));
     }
 
     @Nullable
@@ -88,6 +95,9 @@ public record CruiseFlightSnapshot(
         FlightController flight = LaunchScenario.coldLaunch(
                 state.position(), target, new LevelTerrainSampler(level), config, warhead);
         flight.restore(state, phase, phaseTime, totalTime, maxAltitude);
+        if (railDirection != null) {
+            flight.startOnRail(RailLaunch.resumed(state.position(), railDirection, totalTime));
+        }
         return flight;
     }
 }

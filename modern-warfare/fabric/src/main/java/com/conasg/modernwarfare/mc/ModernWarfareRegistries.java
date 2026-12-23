@@ -125,6 +125,12 @@ public final class ModernWarfareRegistries {
     public static final BlockEntityType<BallisticLauncherBlockEntity> BALLISTIC_LAUNCHER_BE = BALLISTIC_LAUNCHER_REG.blockEntity();
     public static final BlockItem BALLISTIC_LAUNCHER_ITEM = BALLISTIC_LAUNCHER_REG.item();
 
+    private static final BlockEntityRegistration<DroneRailBlock, DroneRailBlockEntity> DRONE_RAIL_REG =
+            registerBlockEntity("drone_rail", DroneRailBlock::new, 3.0f, 2.5f, true, DroneRailBlockEntity::new);
+    public static final DroneRailBlock DRONE_RAIL = DRONE_RAIL_REG.block();
+    public static final BlockEntityType<DroneRailBlockEntity> DRONE_RAIL_BE = DRONE_RAIL_REG.blockEntity();
+    public static final BlockItem DRONE_RAIL_ITEM = DRONE_RAIL_REG.item();
+
     private static final BlockEntityRegistration<SiloHatchBlock, SiloHatchBlockEntity> SILO_HATCH_REG =
             registerBlockEntity("silo_hatch", SiloHatchBlock::new, 8.0f, 1200.0f, true, SiloHatchBlockEntity::new);
     public static final SiloHatchBlock SILO_HATCH = SILO_HATCH_REG.block();

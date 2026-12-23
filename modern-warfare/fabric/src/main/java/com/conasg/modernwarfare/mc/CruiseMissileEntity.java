@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.flight.Flight;
 import com.conasg.modernwarfare.core.flight.FlightController;
+import com.conasg.modernwarfare.core.flight.RailLaunch;
 import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
 import com.conasg.modernwarfare.core.warhead.ImpactContext;
@@ -151,9 +152,27 @@ public class CruiseMissileEntity extends Entity {
         // it and "miss" by the burial depth. Resolve a sub-surface target up to the ground column
         // above it, so it cleanly strikes where you aimed (with the steep terminal dive intact).
         LevelTerrainSampler sampler = new LevelTerrainSampler(level());
+        launch(onSurface(target, sampler), config, warhead, sampler);
+    }
+
+    private static Vec3 onSurface(Vec3 target, LevelTerrainSampler sampler) {
         double surface = sampler.groundHeight(target.x, target.z);
-        Vec3 resolved = target.y < surface ? new Vec3(target.x, surface, target.z) : target;
-        launch(resolved, config, warhead, sampler);
+        return target.y < surface ? new Vec3(target.x, surface, target.z) : target;
+    }
+
+    /** Launch up an inclined rail. Position the entity on the rail first. */
+    public void launchFromRail(Vec3 direction, Vec3 target, MissileConfig config, Warhead warhead) {
+        LevelTerrainSampler sampler = new LevelTerrainSampler(level());
+        var targetPoint = Conv.core(onSurface(target, sampler));
+        persistence.setTarget(targetPoint);
+        beginConfiguredFlight(LaunchScenario.railLaunch(
+                new RailLaunch(Conv.core(position()), Conv.core(direction)), targetPoint, sampler, config, warhead),
+                config, warhead);
+    }
+
+    /** Still in its tube or on its rail, as seen by either side. */
+    public boolean isLeavingLauncher() {
+        return entityData.get(DATA_IN_TUBE);
     }
 
     /** Launch with an explicit terrain sampler — used by GameTests to fly over a synthetic, world-independent ground. */
@@ -400,6 +419,20 @@ public class CruiseMissileEntity extends Entity {
     /** Weapon name used in the impact broadcast. */
     protected String broadcastName() {
         return "Cruise missile";
+    }
+
+    /** The packet that adds an entity rounds its angles, so take the exact ones before it is first drawn. */
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_NOSE.equals(key) && tickCount == 0 && level().isClientSide()) {
+            Vector3fc nose = entityData.get(DATA_NOSE);
+            if (nose.lengthSquared() > 0.5f) {
+                applyVelocityOrientation(nose.x(), nose.y(), nose.z());
+                this.yRotO = getYRot();
+                this.xRotO = getXRot();
+            }
+        }
     }
 
     /** Points the nose where the flight says, and tells clients when that is not simply the way it is going. */

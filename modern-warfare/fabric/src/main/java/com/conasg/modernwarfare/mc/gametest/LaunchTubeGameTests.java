@@ -65,18 +65,13 @@ public class LaunchTubeGameTests {
     public void loadedTubeShowsItsRound(GameTestHelper helper) {
         LauncherBlockEntity tube = loadedTube(helper);
         helper.runAfterDelay(3, () -> {
-            check(helper.getBlockState(TUBE).getValue(LauncherBlock.ROUND) == LauncherBlock.Round.CRUISE,
+            check(helper.getBlockState(TUBE).getValue(LauncherBlock.LOADED),
                     "the cruise missile should show");
             fire(helper, tube).forEach(CruiseMissileEntity::discard);
         });
         helper.runAfterDelay(6, () -> {
-            check(helper.getBlockState(TUBE).getValue(LauncherBlock.ROUND) == LauncherBlock.Round.EMPTY,
+            check(!helper.getBlockState(TUBE).getValue(LauncherBlock.LOADED),
                     "a fired tube should look empty");
-            tube.magazine().setItem(0, new ItemStack(ModernWarfareRegistries.OWA_DRONE_ITEM));
-        });
-        helper.runAfterDelay(9, () -> {
-            check(helper.getBlockState(TUBE).getValue(LauncherBlock.ROUND) == LauncherBlock.Round.DRONE,
-                    "the drone should show");
             helper.succeed();
         });
     }

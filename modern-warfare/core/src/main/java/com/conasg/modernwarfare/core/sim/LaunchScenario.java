@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.MissileState;
 import com.conasg.modernwarfare.core.TargetSource;
 import com.conasg.modernwarfare.core.flight.FlightController;
+import com.conasg.modernwarfare.core.flight.RailLaunch;
 import com.conasg.modernwarfare.core.guidance.Acquisition;
 import com.conasg.modernwarfare.core.guidance.GuidancePhase;
 import com.conasg.modernwarfare.core.guidance.ProNav;
@@ -48,6 +49,16 @@ public final class LaunchScenario {
         MissileState initial = new MissileState(launchPos, new Vec3(0, config.ejectSpeed(), 0));
         FlightContext ctx = new FlightContext(TargetSource.fixed(target), terrain, config);
         return new FlightController(new ScriptedMotionModel(), new ColdEject(), cruisePlan(), ctx, initial, warhead);
+    }
+
+    /** A drone pushed off an inclined rail by a booster, which then flies the cruise plan to {@code target}. */
+    public static FlightController railLaunch(RailLaunch rail, Vec3 target, TerrainSampler terrain,
+                                              MissileConfig config, Warhead warhead) {
+        FlightContext ctx = new FlightContext(TargetSource.fixed(target), terrain, config);
+        FlightController flight = new FlightController(new ScriptedMotionModel(), null, cruisePlan(), ctx,
+                rail.at(0.0), warhead);
+        flight.startOnRail(rail);
+        return flight;
     }
 
     /**

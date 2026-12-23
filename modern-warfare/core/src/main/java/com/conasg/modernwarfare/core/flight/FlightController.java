@@ -75,6 +75,8 @@ public final class FlightController implements Flight {
     private boolean inShaft;
     private double leanFrom;      // time into the opening at which it was free to lean over
     private LaunchAttitude attitude; // null => the nose follows the direction of flight
+    private RailLaunch rail;      // null => not on a launch rail, or its booster is spent
+    private GentleTurn gentleTurn; // null => guidance steers directly
     private boolean slowIgnition; // lit while nearly hanging still, so the nozzle has to do the steering
 
     /** Convenience constructor using the v1 default warhead (inert — no explosion). */
@@ -110,6 +112,18 @@ public final class FlightController implements Flight {
         this.attitude = opening != null ? new LaunchAttitude(ctx.horizontalBearingTo(launchPos)) : null;
     }
 
+    /** Starts this flight from a launch rail. Call before the first step. */
+    public void startOnRail(RailLaunch start) {
+        rail = start;
+        state = start.at(totalTime);
+        currentPhaseName = "RailLaunch";
+    }
+
+    /** The launch it is still on, or null. */
+    public RailLaunch rail() {
+        return rail;
+    }
+
     /**
      * Resume a controller mid-flight from a persisted snapshot: overwrite the running state and
      * clocks so the state machine continues exactly where it left off, instead of restarting the
@@ -138,6 +152,10 @@ public final class FlightController implements Flight {
             return;
         }
 
+        if (rail != null) {
+            stepAlongRail(rail, dt);
+            return;
+        }
         if (fuze != null) {
             Vec3 at = state.position();
             if (fuze.update(at.distance(ctx.targetPos()), ctx.target().isValid(),
@@ -149,6 +167,12 @@ public final class FlightController implements Flight {
         }
 
         GuidanceCommand cmd = decideAndMaybeAdvancePhase();
+        if (gentleTurn != null) {
+            cmd = new GuidanceCommand(gentleTurn.step(cmd.desiredDirection(), dt), cmd.throttle());
+            if (gentleTurn.isDone()) {
+                gentleTurn = null;
+            }
+        }
         if (phaseIndex >= 0) {
             burned += dt;
             if (burned > ctx.config().burnTime()) {
@@ -178,6 +202,21 @@ public final class FlightController implements Flight {
         if (totalTime >= ctx.config().maxFlightTime()) {
             status = FlightStatus.EXPIRED;
             impactPoint = state.position();
+        }
+    }
+
+    private void stepAlongRail(RailLaunch start, double dt) {
+        MissileState next = start.at(totalTime + dt);
+        if (start.isLit(totalTime) && checkTermination(state, next, dt)) {
+            return;
+        }
+        state = next;
+        maxAltitude = Math.max(maxAltitude, state.position().y());
+        totalTime += dt;
+        if (start.isSpent(totalTime)) {
+            rail = null;
+            gentleTurn = new GentleTurn(start.direction());
+            currentPhaseName = phases.get(phaseIndex).name();
         }
     }
 
@@ -349,18 +388,21 @@ public final class FlightController implements Flight {
 
     @Override
     public boolean motorBurning() {
-        return phaseIndex >= 0 && burned <= ctx.config().burnTime();
+        return rail != null ? rail.isLit(totalTime) : phaseIndex >= 0 && burned <= ctx.config().burnTime();
     }
 
     @Override
     public Vec3 attitude() {
+        if (rail != null) {
+            return rail.direction();
+        }
         Vec3 nose = attitude != null ? attitude.nose() : null;
         return nose != null ? nose : state.forward();
     }
 
     @Override
     public boolean clearOfTube() {
-        return !inShaft;
+        return !inShaft && (rail == null || rail.isOffRail(totalTime));
     }
 
     /** Current state-machine position: -1 = the opening phase, else an index into the guidance phases. */

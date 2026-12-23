@@ -54,6 +54,9 @@ public final class ModernWarfareGameTests {
         reg("covered_tube_holds_fire", launchTubeGameTests::coveredTubeHoldsFire);
         reg("comparator_slides_the_cover_away", launchTubeGameTests::comparatorSlidesTheCoverAway);
         reg("battery_fires_through_its_hatch", launchTubeGameTests::batteryFiresThroughItsHatch);
+        DroneRailGameTests droneRailGameTests = new DroneRailGameTests();
+        reg("drone_launches_from_where_it_sits", droneRailGameTests::droneLaunchesFromWhereItSits);
+        reg("blocked_rail_holds_fire", droneRailGameTests::blockedRailHoldsFire);
         CameraGameTests cameraGameTests = new CameraGameTests();
         reg("feed_loads_only_what_is_watched", cameraGameTests::feedLoadsOnlyWhatIsWatched);
         reg("screen_follows_a_group_and_shows_lost_cameras", cameraGameTests::screenFollowsAGroupAndShowsLostCameras);
@@ -92,7 +95,6 @@ public final class ModernWarfareGameTests {
         reg("cruise_missile_strikes_target", flightGameTests::cruiseMissileStrikesTarget);
         reg("cruise_missile_survives_save_and_reload", flightGameTests::cruiseMissileSurvivesSaveAndReload);
         reg("terrain_sampler_reads_heightmap", flightGameTests::terrainSamplerReadsHeightmap);
-        reg("owa_round_flies_from_the_cruise_tube", flightGameTests::owaRoundFliesFromTheCruiseTube);
         InfrastructureGameTests infrastructureGameTests = new InfrastructureGameTests();
         reg("panel_mid_run_does_not_break_the_link", infrastructureGameTests::panelMidRunDoesNotBreakTheLink);
         reg("channel_mismatch_severs_the_link", infrastructureGameTests::channelMismatchSeversTheLink);

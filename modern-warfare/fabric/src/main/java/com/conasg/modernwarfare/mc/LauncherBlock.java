@@ -1,11 +1,10 @@
 package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernwarfare.mc.inventory.WarfareMagazine;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.util.StringRepresentable;
 import com.conasg.modernwarfare.mc.launch.LaunchTubeBlock;
 import com.conasg.modernengineering.api.DimensionInterference;
 import net.minecraft.core.BlockPos;
@@ -28,38 +27,21 @@ import org.jetbrains.annotations.Nullable;
 
 public class LauncherBlock extends LaunchTubeBlock {
 
-    /** What shows in the bore. */
-    public enum Round implements StringRepresentable {
-        EMPTY("empty"), CRUISE("cruise"), DRONE("drone");
-
-        private final String id;
-
-        Round(String id) {
-            this.id = id;
-        }
-
-        @Override
-        public String getSerializedName() {
-            return id;
-        }
-    }
-
-    public static final EnumProperty<Round> ROUND = EnumProperty.create("round", Round.class);
+    public static final BooleanProperty LOADED = BooleanProperty.create("loaded");
 
     public LauncherBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().trySetValue(LOADED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(ROUND);
+        builder.add(LOADED);
     }
 
     @Override
     protected BlockState showing(BlockState state, WarfareMagazine magazine) {
-        ItemStack round = magazine.getItem(0);
-        return state.setValue(ROUND, round.isEmpty() ? Round.EMPTY
-                : round.getItem() instanceof OwaDroneItem ? Round.DRONE : Round.CRUISE);
+        return state.setValue(LOADED, !magazine.isEmpty());
     }
 
     @Nullable
@@ -76,6 +58,14 @@ public class LauncherBlock extends LaunchTubeBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new LauncherBlockEntity(pos, state);
+    }
+
+    protected Component loadedMessage() {
+        return Component.translatable("message.modern_warfare.launcher.loaded");
+    }
+
+    protected Component alreadyLoadedMessage() {
+        return Component.translatable("message.modern_warfare.launcher.already_loaded");
     }
 
     @Override
@@ -113,17 +103,18 @@ public class LauncherBlock extends LaunchTubeBlock {
                 && level.getBlockEntity(pos) instanceof LauncherBlockEntity be) {
             if (!level.isClientSide()) {
                 if (!be.acceptsRound(stack)) {
-                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.wrong_round"));
+                    player.sendOverlayMessage(Component.translatable(stack.getItem() instanceof OwaDroneItem
+                            ? "message.modern_warfare.launcher.needs_rail"
+                            : "message.modern_warfare.launcher.wrong_round"));
                 } else {
                     ItemStack leftover = be.getItemHandler().insertItem(0, stack.copyWithCount(1), false);
                     if (leftover.isEmpty()) {
                         if (!player.getAbilities().instabuild) {
                             stack.shrink(1);
                         }
-                        player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.loaded"));
+                        player.sendOverlayMessage(loadedMessage());
                     } else {
-                        player.sendOverlayMessage(Component.translatable(
-                                "message.modern_warfare.launcher.already_loaded"));
+                        player.sendOverlayMessage(alreadyLoadedMessage());
                     }
                 }
             }

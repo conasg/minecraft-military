@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modern_warfare:block/drone_rail"
+    },
+    "facing=east": {
+      "model": "modern_warfare:block/drone_rail",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modern_warfare:block/drone_rail",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modern_warfare:block/drone_rail",
+      "y": 270
+    }
+  }
+}

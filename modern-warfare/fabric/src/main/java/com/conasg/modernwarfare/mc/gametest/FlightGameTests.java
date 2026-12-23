@@ -5,15 +5,12 @@ import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
-import com.conasg.modernwarfare.mc.LauncherBlockEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -107,25 +104,6 @@ public class FlightGameTests {
             throw assertFail("sampler=" + measured + " expected=" + expected
                     + " (baseline=" + baseline + ")");
         }
-        helper.succeed();
-    }
-
-    /** The OWA round fires from the STANDARD cruise tube and flies its own slow airframe. */
-    public void owaRoundFliesFromTheCruiseTube(GameTestHelper helper) {
-        BlockPos tubeRel = new BlockPos(4, 1, 6);
-        helper.setBlock(tubeRel, ModernWarfareRegistries.LAUNCHER);
-        if (!(blockEntity(helper, tubeRel) instanceof LauncherBlockEntity tube)) {
-            throw assertFail("launcher block entity missing");
-        }
-        tube.magazine().setItem(0, new ItemStack(ModernWarfareRegistries.OWA_DRONE_ITEM));
-        CruiseMissileEntity fired = tube.fireAt(helper.absolutePos(tubeRel.offset(200, 0, 0)));
-        if (!(fired instanceof com.conasg.modernwarfare.mc.OwaDroneEntity)) {
-            throw assertFail("the OWA round should fly the OWA airframe");
-        }
-        if (tube.isLoaded()) {
-            throw assertFail("firing should consume the round");
-        }
-        fired.discard(); // don't leave a six-minute sortie running behind the suite
         helper.succeed();
     }
 }

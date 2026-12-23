@@ -41,6 +41,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.LAUNCHER_ITEM,
                 ModernWarfareRegistries.BALLISTIC_LAUNCHER_ITEM,
                 ModernWarfareRegistries.SILO_HATCH_ITEM,
+                ModernWarfareRegistries.DRONE_RAIL_ITEM,
                 ModernWarfareRegistries.CONSOLE_ITEM,
                 ModernWarfareRegistries.PANEL_ITEM,
                 ModernWarfareRegistries.STRIKE_MONITOR_ITEM,

@@ -172,14 +172,20 @@ final class LaunchEffects {
                                Vec3 camera, List<Glow> glows) {
         Vec3 perTick = missile.getDeltaMovement();
         double speed = perTick.length();
-        if (speed < 0.02) {
-            return; // a display model
-        }
         Vec3 forward = missile.nose(partialTick);
         Vec3 nozzle = missile.getPosition(partialTick).add(0.0, motor.lift, 0.0).subtract(forward.scale(motor.tail));
         boolean lit = missile.isMotorBurning();
 
         Track track = TRACKS.get(missile.getId());
+        if (speed < 0.02) { // waiting on its rail, or a display model
+            if (track == null) {
+                track = new Track();
+                TRACKS.put(missile.getId(), track);
+            }
+            track.nozzle = nozzle;
+            track.lastSeen = now;
+            return;
+        }
         if (track == null) {
             track = new Track();
             track.nozzle = nozzle;
@@ -306,7 +312,7 @@ final class LaunchEffects {
             case ARTILLERY -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 0.9f, 1.2f);
             case BALLISTIC -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 1.0f, 0.62f);
             case CRUISE -> play(ModernWarfareSounds.MISSILE_LAUNCH, nozzle, 1.0f, 1.0f);
-            case ATTACK_DRONE -> { } // its launch sound is played at the tube
+            case ATTACK_DRONE -> play(ModernWarfareSounds.OWA_LAUNCH, nozzle, 1.0f, 1.0f);
         }
         double distance = ears().distanceTo(nozzle);
         double shakeRange = 34.0 * motor.size;

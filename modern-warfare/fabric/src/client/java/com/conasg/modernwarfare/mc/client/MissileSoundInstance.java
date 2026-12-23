@@ -65,7 +65,7 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
     private record AcousticSample(
             double x, double y, double z,
             double vx, double vy, double vz,
-            float ballisticDive, float owaDive) {
+            float ballisticDive, float owaDive, float engine) {
         Vec3 pos() {
             return new Vec3(x, y, z);
         }
@@ -245,8 +245,9 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
                     // Two-stroke boxer + pusher prop: steady moped buzz in cruise, surging in RPM & loudness in dive.
                     float horizonFade = smoothstep(OWA_FAR_END, OWA_FAR_START, distance);
                     float diveGain = 0.50f + 0.14f * owaDive;
-                    this.volume = diveGain * fadeIn * speedFactor * horizonFade;
-                    pitchScale = 1.0 + 0.62 * owaDive;
+                    float running = Math.max(fadeIn * speedFactor, 0.8f * s.engine);
+                    this.volume = diveGain * running * horizonFade;
+                    pitchScale = (0.65 + 0.35 * s.engine) * (1.0 + 0.62 * owaDive);
                 } else {
                     // Interceptors & ballistic boost phase (vanilla event attenuation).
                     this.volume = ModernWarfareSounds.FLIGHT_VOLUME * fadeIn * (1.0f - ballisticDive) * speedFactor;
@@ -278,7 +279,8 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
         history[nowTick & HISTORY_MASK] = new AcousticSample(
                 missile.getX(), missile.getY(), missile.getZ(),
                 velocity.x, velocity.y, velocity.z,
-                liveBallisticDive, liveOwaDive);
+                liveBallisticDive, liveOwaDive,
+                missile instanceof OwaDroneEntity drone ? drone.engineSpool() : 1.0f);
         lastRecordedTick = nowTick;
     }
 
@@ -304,7 +306,8 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
                 Mth.lerp(frac, a.vy, b.vy),
                 Mth.lerp(frac, a.vz, b.vz),
                 Mth.lerp((float) frac, a.ballisticDive, b.ballisticDive),
-                Mth.lerp((float) frac, a.owaDive, b.owaDive));
+                Mth.lerp((float) frac, a.owaDive, b.owaDive),
+                Mth.lerp((float) frac, a.engine, b.engine));
     }
 
     private void stopAndCleanup() {

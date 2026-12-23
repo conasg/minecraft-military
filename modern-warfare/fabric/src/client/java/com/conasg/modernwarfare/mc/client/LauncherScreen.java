@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
-/** Ruggedized phosphor-CRT loading bay screen for cruise and ballistic launch tubes. */
+/** Ruggedized phosphor-CRT loading screen for launch tubes and the drone rail. */
 public class LauncherScreen extends AbstractContainerScreen<LauncherMenu> {
 
     public LauncherScreen(LauncherMenu menu, Inventory inventory, Component title) {
@@ -47,7 +47,7 @@ public class LauncherScreen extends AbstractContainerScreen<LauncherMenu> {
         }
 
         boolean scrambled = minecraft != null && DimensionInterference.isScrambled(minecraft.level);
-        String status = scrambled ? "GUIDANCE SCRAMBLED" : (loaded ? "TUBE LOADED" : "TUBE EMPTY");
+        String status = scrambled ? "GUIDANCE SCRAMBLED" : (loaded ? "LOADED" : "EMPTY");
         int col = scrambled ? CrtGuiPrimitives.RED : (loaded ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.MUTED);
         g.text(font, status, x + (imageWidth - font.width(status)) / 2, y + 48, col, false);
 

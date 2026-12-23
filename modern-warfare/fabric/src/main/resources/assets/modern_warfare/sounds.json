@@ -116,7 +116,8 @@
     "subtitle": "subtitles.modern_warfare.owa_launch",
     "sounds": [
       {
-        "name": "modern_warfare:owa_launch"
+        "name": "modern_warfare:owa_launch",
+        "attenuation_distance": 96
       }
     ]
   },

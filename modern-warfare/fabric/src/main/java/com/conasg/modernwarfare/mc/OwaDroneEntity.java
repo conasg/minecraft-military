@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * The one-way attack drone (Shahed-136 style): a slow, cheap, long-legged member of the cruise-missile
- * family — same tubes, console salvos, guidance core and warhead seam; only the airframe differs
+ * family — launched from a rail; same console salvos, guidance core and warhead seam; only the airframe differs
  * (see {@link OwaDroneItem#airframeConfig()}). Slow cruise means minutes of exposure to air defence
  * and small-arms fire; the fragile composite airframe can be shot down by players (bows, crossbows,
  * or gun mods) as well as CIWS/HEL/SAMs.
@@ -23,9 +23,14 @@ public class OwaDroneEntity extends CruiseMissileEntity {
     /** Base pusher-propeller spin rate in cruise (revolutions per tick). */
     private static final float BASE_PROP_REV_PER_TICK = 1.25f;
 
+    /** How the propeller stands while the engine is off (radians). */
+    public static final float PARKED_PROP = (float) Math.toRadians(28.0);
+    private static final float SPOOL_STEP = 1.0f / 18.0f;
+
     /** Client-side integrated propeller phase (radians) so RPM surges smoothly during terminal dive. */
-    private float propSpinRad = (float) Math.toRadians(28.0);
-    private float prevPropSpinRad = (float) Math.toRadians(28.0);
+    private float propSpinRad = PARKED_PROP;
+    private float prevPropSpinRad = PARKED_PROP;
+    private float spool = -1.0f;
 
     public OwaDroneEntity(EntityType<? extends OwaDroneEntity> type, Level level) {
         super(type, level);
@@ -37,11 +42,21 @@ public class OwaDroneEntity extends CruiseMissileEntity {
         if (level().isClientSide()) {
             prevPropSpinRad = propSpinRad;
             double speedBps = getDeltaMovement().length() * 20.0;
-            if (speedBps > 0.06) {
+            boolean running = speedBps > 0.06 || isLeavingLauncher();
+            if (spool < 0.0f) { // first seen: starting up on the launcher, or already flying
+                spool = running && !isLeavingLauncher() ? 1.0f : 0.0f;
+            }
+            if (running) {
+                spool = Math.min(1.0f, spool + SPOOL_STEP);
                 double rpmMult = 1.0 + Math.clamp((speedBps - 20.0) / 16.0, 0.0, 0.95);
-                propSpinRad += (float) (BASE_PROP_REV_PER_TICK * rpmMult * Math.PI * 2.0);
+                propSpinRad += (float) (BASE_PROP_REV_PER_TICK * spool * rpmMult * Math.PI * 2.0);
             }
         }
+    }
+
+    /** How far the engine has run up: 0 stopped, 1 full speed. */
+    public float engineSpool() {
+        return Math.max(0.0f, spool);
     }
 
     public float propSpinRad(float partialTick) {

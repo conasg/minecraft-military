@@ -22,6 +22,7 @@
     "modern_warfare:siren",
     "modern_warfare:console",
     "modern_warfare:assembly_bench",
-    "modern_warfare:field_relay"
+    "modern_warfare:field_relay",
+    "modern_warfare:drone_rail"
   ]
 }

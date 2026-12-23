@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.function.Supplier;
 
 /**
- * The long-range strike drone round: loads into the standard cruise tube, flies the OWA airframe.
+ * The long-range strike drone round: sits on a {@link DroneRailBlock}, flies the OWA airframe.
  * Deliberately cheap relative to a cruise round — the trade is exposure: at ~20 blocks/s it
  * spends minutes inside radar coverage that a cruise missile dashes through.
  */

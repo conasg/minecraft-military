@@ -26,6 +26,9 @@ public final class ModernWarfareStorage {
                 ModernWarfareRegistries.LAUNCHER_BE);
         ItemStorage.SIDED.registerForBlockEntity(
                 (be, side) -> ContainerStorage.of(be.magazine(), side),
+                ModernWarfareRegistries.DRONE_RAIL_BE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (be, side) -> ContainerStorage.of(be.magazine(), side),
                 ModernWarfareRegistries.BALLISTIC_LAUNCHER_BE);
         ItemStorage.SIDED.registerForBlockEntity(
                 (be, side) -> ContainerStorage.of(be.magazine(), side),
