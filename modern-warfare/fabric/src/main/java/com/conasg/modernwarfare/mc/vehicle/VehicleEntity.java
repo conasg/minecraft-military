@@ -5,23 +5,40 @@ import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
+import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.SeatSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
+import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
+import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.overpressure.core.physics.BlastPhysics;
+import com.conasg.overpressure.core.spec.BlastSpec;
+import com.conasg.overpressure.mc.api.BlastReceiver;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.PositionAndRotation;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -32,8 +49,12 @@ import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PositionPath;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -45,6 +66,7 @@ import org.joml.Quaternionfc;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 
@@ -55,7 +77,7 @@ import java.util.List;
  * vehicle has got to. With nobody driving, the server runs the same physics. Everyone else glides from one report
  * to the next, one tick behind. The game's own movement packets are ignored: they know nothing of tilting.
  */
-public final class VehicleEntity extends Entity {
+public final class VehicleEntity extends Entity implements BlastReceiver {
 
     /** What only a player's own game can do. Set by the client. */
     public interface Driver {
@@ -76,6 +98,8 @@ public final class VehicleEntity extends Entity {
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.QUATERNION);
     private static final EntityDataAccessor<List<Integer>> DATA_SEATS =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    private static final EntityDataAccessor<List<Integer>> DATA_DAMAGE =
+            SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     private static final ResourceKey<DamageType> RUN_OVER =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("run_over"));
 
@@ -90,15 +114,35 @@ public final class VehicleEntity extends Entity {
     private static final double TEARING_SPEED = 0.5;
     private static final double HURTING_SPEED = 4.0;
     private static final int GLIDE_QUEUE = 4;
+    private static final DriverInput ABANDONED = new DriverInput(0, 0, true);
+
+    /** Work done by one stroke of the wrench. Held down, there are five a second. */
+    private static final double REPAIR_STROKE = 0.8;
+    /** Work in breaking up a wreck. An iron pickaxe does 6 a stroke, four strokes a second. */
+    private static final double SCRAP_WORK = 400;
+    private static final int SCRAP_PIECES = 8;
+    private static final int TICKS_PER_STROKE = 4;
+    /** Square blocks that catch a blast, and how much more it moves things here than in life. */
+    private static final double SIDE_AREA = 8.0;
+    private static final double SHOVE = 6.0;
+    private static final double MOST_SHOVE = 14.0;
+    /** How long to ignore jolts after we moved it ourselves, while the driver's game catches up. */
+    private static final int JOLT_PAUSE = 12;
+    private static final double CREW_HURT_BY = 6.0;
+    private static final double CAB_EXPOSURE = 0.5;
 
     private final VehicleSpec spec;
     private final VehicleBody body;
+    private final VehicleDamage damage;
 
     // Server
     private int stillTicks;
     private int restingOn;
     private int wantedSeat = VehicleSeats.EMPTY;
     private int leftSeat;
+    private int joltPause;
+    private double scrapped;
+    private int lastStroke;
 
     // Client
     private final Deque<VehicleState> reports = new ArrayDeque<>();
@@ -112,10 +156,12 @@ public final class VehicleEntity extends Entity {
         super(type, level);
         this.spec = spec;
         this.body = new VehicleBody(spec, VehicleState.parked(Conv.core(position()), Quat.IDENTITY));
+        this.damage = new VehicleDamage(spec);
         this.before = body.state();
         this.wheels = new double[spec.wheels().size()];
         this.wheelsBefore = new double[wheels.length];
         entityData.set(DATA_SEATS, VehicleSeats.empty(spec.seats().size()));
+        entityData.set(DATA_DAMAGE, damage.packed());
         setBoundingBox(makeBoundingBox(position()));
     }
 
@@ -129,6 +175,11 @@ public final class VehicleEntity extends Entity {
 
     public VehicleState state() {
         return body.state();
+    }
+
+    /** How badly hurt it is. */
+    public VehicleDamage damage() {
+        return damage;
     }
 
     /** Where to draw it, part of the way through a tick. */
@@ -155,10 +206,13 @@ public final class VehicleEntity extends Entity {
 
     /** Shoves it at a point in the world, in kilogram blocks per second: recoil, a blast, a tow. */
     public void push(Vec3 impulse, Vec3 at) {
-        body.push(Conv.core(impulse), Conv.core(at));
+        joltPause = JOLT_PAUSE;
         stillTicks = 0;
-        if (driverSeat() != null) {
-            tell(true);
+        if (!level().isClientSide() && driverSeat() instanceof ServerPlayer player) {
+            ServerPlayNetworking.send(player, new VehiclePayloads.Push(getId(), Conv.core(impulse),
+                    body.state().toLocal(Conv.core(at))));
+        } else {
+            body.push(Conv.core(impulse), Conv.core(at));
         }
     }
 
@@ -186,6 +240,8 @@ public final class VehicleEntity extends Entity {
     }
 
     private void tickServer(ServerLevel level) {
+        joltPause = Math.max(0, joltPause - 1);
+        wearOn(level);
         if (driverSeat() instanceof ServerPlayer) {
             stillTicks = 0;
             if (tickCount % 20 == 0) {
@@ -206,8 +262,9 @@ public final class VehicleEntity extends Entity {
         if (ground == null) {
             return;
         }
-        body.tick(DriverInput.PARKED, ground);
+        body.tick(damage.isWreck() ? ABANDONED : DriverInput.PARKED, ground);
         settle();
+        crash(level, before, body.state());
         sweep(level, null);
         VehicleState s = body.state();
         boolean still = s.velocity().length() < STILL && s.spin().length() < STILL;
@@ -238,7 +295,7 @@ public final class VehicleEntity extends Entity {
         settle();
         if (ground != null) {
             double[] now = new double[wheels.length];
-            VehicleBody.restWheels(spec, body.state(), ground, now);
+            VehicleBody.restWheels(spec, body.state(), ground, damage.flatWheels(), now);
             for (int i = 0; i < now.length; i++) {
                 wheels[i] += (now[i] - wheels[i]) * 0.7;
             }
@@ -275,8 +332,10 @@ public final class VehicleEntity extends Entity {
             ServerPlayNetworking.send(player, new VehiclePayloads.Move(getId(), body.state(), true));
             return;
         }
+        VehicleState last = body.state();
         body.set(next);
         settle();
+        crash(level, last, next);
         sweep(level, player);
         tell(false);
     }
@@ -309,6 +368,10 @@ public final class VehicleEntity extends Entity {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> data) {
         super.onSyncedDataUpdated(data);
+        if (DATA_DAMAGE.equals(data) && level().isClientSide() && damage != null) {
+            damage.unpack(entityData.get(DATA_DAMAGE));
+            body.handle(damage.power(), damage.flatWheels());
+        }
         if (DATA_ROTATION.equals(data) && level().isClientSide() && body != null && reports.isEmpty()
                 && (tickCount == 0 || body.state().velocity().length() < STILL)
                 && (driver == null || driver.input(this) == null)) {
@@ -393,6 +456,197 @@ public final class VehicleEntity extends Entity {
         }
     }
 
+    // --- Being hurt and mended ------------------------------------------------------------------
+
+    /** Fire, and whatever burns around it. */
+    private void wearOn(ServerLevel level) {
+        if (tickCount % 20 == 0 && !damage.isWreck() && level.getBlockStates(getBoundingBox().inflate(0.1))
+                .anyMatch(block -> block.is(BlockTags.FIRE))) {
+            hurt(level, () -> damage.scorch(1.5));
+        }
+        if (!damage.isBurning()) {
+            return;
+        }
+        hurt(level, () -> damage.tick(isInWater()));
+        if (tickCount % 20 == 0) {
+            for (Entity occupant : getPassengers()) {
+                occupant.hurtServer(level, level.damageSources().inFire(), 1.0f);
+            }
+        }
+    }
+
+    /** Does something that may damage it, and then everything that follows from that. */
+    private void hurt(ServerLevel level, Runnable what) {
+        boolean wasWreck = damage.isWreck();
+        boolean[] was = new boolean[spec.parts().size()];
+        for (int i = 0; i < was.length; i++) {
+            was[i] = damage.isBroken(i);
+        }
+        what.run();
+        for (int i = 0; i < was.length; i++) {
+            if (!was[i] && damage.isBroken(i)) {
+                stillTicks = 0;
+                breakSound(level, spec.parts().get(i));
+            }
+        }
+        shareDamage();
+        if (!wasWreck && damage.isWreck()) {
+            ruin(level);
+        }
+    }
+
+    private void shareDamage() {
+        entityData.set(DATA_DAMAGE, damage.packed());
+        body.handle(damage.power(), damage.flatWheels());
+    }
+
+    private void breakSound(ServerLevel level, PartSpec part) {
+        Vec3 at = Conv.mc(body.state().toWorld(part.box().middle()));
+        SoundEvent sound = switch (part.kind()) {
+            case WINDOW -> SoundEvents.GLASS_BREAK;
+            case WHEEL -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
+            case ENGINE, FUEL_TANK -> SoundEvents.ITEM_BREAK.value();
+        };
+        level.playSound(null, at.x, at.y, at.z, sound, SoundSource.NEUTRAL, 1.0f,
+                part.kind() == PartSpec.Kind.WINDOW ? 0.8f : 0.6f);
+    }
+
+    /** The fuel goes up, and everybody is thrown clear. */
+    private void ruin(ServerLevel level) {
+        stillTicks = 0;
+        for (Entity occupant : List.copyOf(getPassengers())) {
+            occupant.stopRiding();
+            occupant.hurtServer(level, level.damageSources().explosion(this, null), 8.0f);
+            occupant.igniteForSeconds(4.0f);
+        }
+        Vec3 middle = getBoundingBox().getCenter();
+        OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z);
+    }
+
+    /** Compares two states a tick apart: only hitting something changes speed that quickly. */
+    private void crash(ServerLevel level, VehicleState was, VehicleState now) {
+        if (joltPause > 0) {
+            return;
+        }
+        com.conasg.modernwarfare.core.math.Vec3 change =
+                now.rotation().inverse().rotate(now.velocity().sub(was.velocity()));
+        double[] hard = new double[1];
+        hurt(level, () -> hard[0] = damage.jolt(change));
+        if (hard[0] <= 0) {
+            return;
+        }
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL,
+                (float) Math.min(1.0, 0.25 + hard[0] * 0.05), 0.55f);
+        if (hard[0] > CREW_HURT_BY) {
+            for (Entity occupant : List.copyOf(getPassengers())) {
+                occupant.hurtServer(level, level.damageSources().flyIntoWall(), (float) ((hard[0] - CREW_HURT_BY) * 0.8));
+            }
+        }
+    }
+
+    @Override
+    public void receiveBlast(ServerLevel level, BlastSpec blast, double openness) {
+        if (openness <= 0) {
+            return;
+        }
+        VehicleState s = body.state();
+        com.conasg.modernwarfare.core.math.Vec3 origin = new com.conasg.modernwarfare.core.math.Vec3(
+                blast.origin().x(), blast.origin().y(), blast.origin().z());
+        com.conasg.modernwarfare.core.math.Vec3 local = s.toLocal(origin);
+        com.conasg.modernwarfare.core.math.Vec3 middle = s.toWorld(spec.balance());
+        com.conasg.modernwarfare.core.math.Vec3 away = middle.sub(origin);
+        double reach = Math.max(0.3, spec.bounds().distance(local));
+        double speed = Math.min(MOST_SHOVE, BlastPhysics.specificImpulseKPaMs(blast, reach) * openness
+                * SIDE_AREA * SHOVE / spec.mass());
+        if (speed > 0.05 && away.length() > 0.01) {
+            // Caught on the near side, so it rocks as well as moving.
+            com.conasg.modernwarfare.core.math.Vec3 at = middle.sub(away.scale(Math.min(0.8 / away.length(), 1)));
+            push(Conv.mc(away.scale(spec.mass() * speed / away.length())), Conv.mc(at));
+        }
+        hurt(level, () -> damage.blast(local, d -> BlastPhysics.peakOverpressureKPa(blast, d) * openness));
+    }
+
+    /** The cab keeps out some of a blast. The open bed does not. */
+    @Override
+    public double exposure(Entity rider) {
+        int seat = seatOf(rider);
+        return seat >= 0 && spec.hull().stream().anyMatch(b -> b.contains(spec.seats().get(seat).eyes()))
+                ? CAB_EXPOSURE : 1.0;
+    }
+
+    /** Which way someone is looking, in the vehicle's space. */
+    private com.conasg.modernwarfare.core.math.Vec3 localWay(Vec3 way) {
+        return body.state().rotation().inverse().rotate(Conv.core(way));
+    }
+
+    private void work(ServerLevel level, Player player) {
+        VehicleState s = body.state();
+        if (damage.isBurning()) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.burning"));
+            return;
+        }
+        if (damage.isWreck()) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.beyond_repair"));
+            return;
+        } else if (damage.isUnhurt()) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.unhurt"));
+            return;
+        } else {
+            int part = damage.repair(s.toLocal(Conv.core(player.getEyePosition())), localWay(player.getLookAngle()),
+                    REPAIR_STROKE);
+            shareDamage();
+            stillTicks = 0;
+            player.sendOverlayMessage(part >= 0
+                    ? Component.translatable("message.modern_warfare.vehicle.repairing_part",
+                            Component.translatable("vehicle_part.modern_warfare." + spec.parts().get(part).id()),
+                            (int) (damage.part(part) * 100))
+                    : Component.translatable("message.modern_warfare.vehicle.repairing", (int) (damage.health() * 100)));
+        }
+        if (tickCount % 3 == 0) {
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SMITHING_TABLE_USE,
+                    SoundSource.PLAYERS, 0.35f, 1.1f + level.getRandom().nextFloat() * 0.3f);
+        }
+    }
+
+    /** Breaks up a wreck with a pickaxe. Pieces come off along the way, and a better pickaxe is quicker. */
+    private void scrap(ServerLevel level, LivingEntity miner, ItemStack pickaxe) {
+        if (tickCount - lastStroke < TICKS_PER_STROKE) {
+            return;
+        }
+        lastStroke = tickCount;
+        int before = (int) (scrapped / SCRAP_WORK * SCRAP_PIECES);
+        scrapped += pickaxe.getDestroySpeed(Blocks.IRON_BLOCK.defaultBlockState());
+        int after = Math.min(SCRAP_PIECES, (int) (scrapped / SCRAP_WORK * SCRAP_PIECES));
+        pickaxe.hurtAndBreak(1, miner, InteractionHand.MAIN_HAND);
+
+        // Where the pickaxe lands, or near enough
+        Vec3 at = getBoundingBox().clip(miner.getEyePosition(),
+                        miner.getEyePosition().add(miner.getLookAngle().scale(6)))
+                .orElse(getBoundingBox().getCenter());
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ANVIL.defaultBlockState()),
+                at.x, at.y, at.z, 4, 0.15, 0.15, 0.15, 0.05);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.NETHERITE_BLOCK_HIT, SoundSource.BLOCKS, 0.8f, 0.8f);
+        for (int piece = before; piece < after; piece++) {
+            drop(level, at, new ItemStack(Items.IRON_INGOT, 2));
+            if (piece % 2 != 0) {
+                drop(level, at, new ItemStack(EngineeringMaterials.STEEL_INGOT));
+            }
+            level.playSound(null, at.x, at.y, at.z, SoundEvents.ITEM_BREAK.value(), SoundSource.BLOCKS, 0.8f, 0.7f);
+        }
+        if (scrapped >= SCRAP_WORK) {
+            discard();
+        } else if (miner instanceof Player player) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.scrapping",
+                    (int) (scrapped * 100 / SCRAP_WORK)));
+        }
+    }
+
+    private static void drop(ServerLevel level, Vec3 at, ItemStack stack) {
+        ItemEntity item = new ItemEntity(level, at.x, at.y, at.z, stack);
+        item.setDefaultPickUpDelay();
+        level.addFreshEntity(item);
+    }
+
     // --- Seats ---------------------------------------------------------------------------------
 
     /** The seat this occupant is in, or -1. */
@@ -423,12 +677,12 @@ public final class VehicleEntity extends Entity {
         entityData.set(DATA_SEATS, List.copyOf(seats));
     }
 
-    /** Moves someone along to the next free seat, if there is one. */
+    /** Moves someone to the next free seat, if there is one. Counts down, so the front passenger gets the wheel. */
     public void nextSeat(Entity occupant) {
         int from = seatOf(occupant);
         int count = spec.seats().size();
         for (int i = 1; from >= 0 && i < count; i++) {
-            int to = (from + i) % count;
+            int to = (from - i + count) % count;
             if (isFree(to)) {
                 setSeat(from, VehicleSeats.EMPTY);
                 setSeat(to, occupant.getId());
@@ -443,8 +697,16 @@ public final class VehicleEntity extends Entity {
         if (player.isSecondaryUseActive() || player.isPassenger()) {
             return InteractionResult.PASS;
         }
-        if (level().isClientSide()) {
+        if (!(level() instanceof ServerLevel level)) {
             return InteractionResult.SUCCESS;
+        }
+        // With a wrench in hand you never climb in, so that finishing a repair does not put you at the wheel.
+        if (player.getItemInHand(hand).is(ModernEngineeringRegistries.WRENCH)) {
+            work(level, player);
+            return InteractionResult.SUCCESS;
+        }
+        if (damage.isWreck()) {
+            return InteractionResult.PASS;
         }
         if (body.isOnItsSide()) {
             body.turnUpright();
@@ -469,7 +731,7 @@ public final class VehicleEntity extends Entity {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return getPassengers().size() < spec.seats().size();
+        return !damage.isWreck() && getPassengers().size() < spec.seats().size();
     }
 
     @Override
@@ -480,6 +742,7 @@ public final class VehicleEntity extends Entity {
             wantedSeat = VehicleSeats.EMPTY;
             if (seat >= 0) {
                 setSeat(seat, passenger.getId());
+                joltPause = JOLT_PAUSE;
             }
         }
     }
@@ -504,7 +767,7 @@ public final class VehicleEntity extends Entity {
         Vec3 feet = Conv.mc(body.state().toWorld(hips.add(0, -SITTING_HIPS, 0)));
         move.accept(passenger, feet.x, feet.y, feet.z);
         if (passenger instanceof LivingEntity living) {
-            living.yBodyRot = getYRot();
+            living.yBodyRot = getYRot() + (float) spec.seats().get(seat).facing();
         }
     }
 
@@ -546,7 +809,7 @@ public final class VehicleEntity extends Entity {
         if (body == null) {
             return super.makeBoundingBox(at);
         }
-        Box b = VehicleBody.worldBounds(body.state().rotation(), Conv.core(at), spec.bounds());
+        Box b = VehicleBody.worldBounds(body.state().rotation(), Conv.core(at), spec.outline());
         return new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
     }
 
@@ -562,12 +825,50 @@ public final class VehicleEntity extends Entity {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
-        // Damage comes later. Until then, this is how to get rid of one.
         if (source.getEntity() instanceof Player player && player.isCreative() && source.isDirect()) {
             ejectPassengers();
             discard();
             return true;
         }
+        if (damage.isWreck()) {
+            if (source.isDirect() && source.getEntity() instanceof LivingEntity miner
+                    && miner.getMainHandItem().is(ItemTags.PICKAXES)) {
+                scrap(level, miner, miner.getMainHandItem());
+                return true;
+            }
+            return false;
+        }
+        if (source.is(DamageTypeTags.IS_FIRE)) {
+            hurt(level, () -> damage.scorch(amount * 0.5));
+            return true;
+        }
+        Vec3 from = source.getSourcePosition();
+        if (from == null || amount <= 0) {
+            return false;
+        }
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) {
+            com.conasg.modernwarfare.core.math.Vec3 centre = body.state().toLocal(Conv.core(from));
+            hurt(level, () -> damage.blast(centre, d -> amount * 10));
+            return true;
+        }
+        Entity direct = source.getDirectEntity();
+        Vec3 way = getBoundingBox().getCenter().subtract(from);
+        if (direct instanceof LivingEntity attacker) {
+            from = attacker.getEyePosition();
+            way = attacker.getLookAngle();
+        } else if (direct != null && direct.getDeltaMovement().lengthSqr() > 0.01) {
+            way = direct.getDeltaMovement();
+            from = direct.position().subtract(way);
+        }
+        com.conasg.modernwarfare.core.math.Vec3 start = body.state().toLocal(Conv.core(from));
+        com.conasg.modernwarfare.core.math.Vec3 along = localWay(way);
+        hurt(level, () -> damage.hit(start, along, amount));
+        return true;
+    }
+
+    /** Its own flames are drawn where the fire is. */
+    @Override
+    public boolean displayFireAnimation() {
         return false;
     }
 
@@ -575,11 +876,14 @@ public final class VehicleEntity extends Entity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_ROTATION, new Quaternionf());
         builder.define(DATA_SEATS, List.of());
+        builder.define(DATA_DAMAGE, List.of());
     }
 
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
         Quat q = body.state().rotation();
+        out.putIntArray("Damage", damage.packed().stream().mapToInt(Integer::intValue).toArray());
+        out.putDouble("Scrapped", scrapped);
         out.putDouble("TurnX", q.x());
         out.putDouble("TurnY", q.y());
         out.putDouble("TurnZ", q.z());
@@ -590,6 +894,9 @@ public final class VehicleEntity extends Entity {
     protected void readAdditionalSaveData(ValueInput in) {
         Quat q = new Quat(in.getDoubleOr("TurnX", 0), in.getDoubleOr("TurnY", 0), in.getDoubleOr("TurnZ", 0),
                 in.getDoubleOr("TurnW", 1)).normalize();
+        in.getIntArray("Damage").ifPresent(saved -> damage.unpack(Arrays.stream(saved).boxed().toList()));
+        scrapped = in.getDoubleOr("Scrapped", 0);
+        shareDamage();
         body.set(VehicleState.parked(Conv.core(position()), q));
         before = body.state();
         settle();

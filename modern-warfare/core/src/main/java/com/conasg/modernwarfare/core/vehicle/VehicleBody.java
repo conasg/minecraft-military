@@ -21,6 +21,10 @@ public final class VehicleBody {
     private static final double STEEP = 0.72;
     private static final double TOO_STEEP = 0.86;
     private static final double RIGHTING_SECONDS = 2.0;
+    /** How much smaller a wheel is without its tyre, how much worse it holds, and how it drags. */
+    public static final double TYRE = 0.17;
+    private static final double RIM_GRIP = 0.5;
+    private static final double RIM_DRAG = 4;
 
     private final VehicleSpec spec;
     private final List<Vec3> hullPoints;
@@ -37,6 +41,8 @@ public final class VehicleBody {
     private double righting;
     private double knock;
     private int wheelsDown;
+    private double power = 1;
+    private int bare;
 
     public VehicleBody(VehicleSpec spec, VehicleState state) {
         this.spec = spec;
@@ -67,6 +73,21 @@ public final class VehicleBody {
         velocity = next.velocity();
         spin = next.spin();
         steer = next.steer();
+    }
+
+    /**
+     * How damage changes the way it drives.
+     *
+     * @param enginePower 1 is all of it
+     * @param flatWheels  one bit for each wheel without a tyre
+     */
+    public void handle(double enginePower, int flatWheels) {
+        power = enginePower;
+        bare = flatWheels;
+    }
+
+    private static double radius(WheelSpec wheel, int i, int flatWheels) {
+        return (flatWheels & 1 << i) != 0 ? wheel.radius() - TYRE : wheel.radius();
     }
 
     /** How far each wheel is pressed in, from 0 hanging free. */
@@ -164,7 +185,9 @@ public final class VehicleBody {
             Vec3 heading = rotation.rotate(new Vec3(Math.sin(angle * wheel.steering()), 0,
                     Math.cos(angle * wheel.steering())));
             Vec3 flat = heading.horizontalUnit();
-            double bottom = hub.y() - wheel.radius();
+            boolean rim = (bare & 1 << i) != 0;
+            double radius = radius(wheel, i, bare);
+            double bottom = hub.y() - radius;
             WheelSupport under = up.y() < 0.45 ? null
                     : WheelSupport.under(hub, flat, bottom + s.climb() + 0.2, s, ground);
             if (under == null || under.height() < bottom) {
@@ -184,7 +207,7 @@ public final class VehicleBody {
             wheelsDown++;
 
             Vec3 normal = new Vec3(-flat.x() * under.slope(), 1, -flat.z() * under.slope()).normalize();
-            Vec3 touch = hub.add(up.scale(pressed - wheel.radius()));
+            Vec3 touch = hub.add(up.scale(pressed - radius));
             Vec3 moving = velocityAt(touch);
             double closing = -moving.dot(normal);
             double load = stiffness * pressed + damper * closing;
@@ -198,9 +221,9 @@ public final class VehicleBody {
             Vec3 across = normal.cross(along);
             Vec3 high = touch.add(up.scale(centre.sub(touch).dot(up) * STEADYING));
             moving = velocityAt(high);
-            double hold = spec.grip() * ground.grip() * Math.max(load, share * GRAVITY * 0.3);
+            double hold = spec.grip() * ground.grip() * Math.max(load, share * GRAVITY * 0.3) * (rim ? RIM_GRIP : 1);
             double wanted = drive(input, along, speed, spec.mass() * wheel.drive() * lent);
-            double stopping = braking(input, speed) * share;
+            double stopping = (braking(input, speed) + (rim ? RIM_DRAG : 0)) * share;
             double roll = moving.dot(along);
             wanted -= Vec3.clamp(roll * share * 0.5 / dt, -stopping, stopping);
             double slide = -moving.dot(across) * share * 0.35 / dt;
@@ -223,7 +246,7 @@ public final class VehicleBody {
         double hill = Math.max(0, Math.max(along.y(), rotation.rotate(new Vec3(0, 0, 1)).y()) * Math.signum(throttle)) * GRAVITY * 1.1 * Math.min(1, fade * 1.2);
         double steepness = rotation.rotate(new Vec3(0, 0, 1)).y() * Math.signum(throttle);
         double pull = Vec3.clamp((TOO_STEEP - steepness) / (TOO_STEEP - STEEP), 0, 1);
-        return mass * pull * (throttle * push + Math.signum(throttle) * hill);
+        return power * mass * pull * (throttle * push + Math.signum(throttle) * hill);
     }
 
     private double braking(DriverInput input, double speed) {
@@ -339,12 +362,13 @@ public final class VehicleBody {
      * How far each wheel is pressed in when it rests on the ground as drawn. The body starts to rise before a
      * ledge, and this lets the wheels hang down to meet the ground meanwhile.
      */
-    public static void restWheels(VehicleSpec spec, VehicleState state, Ground ground, double[] pressed) {
+    public static void restWheels(VehicleSpec spec, VehicleState state, Ground ground, int flatWheels,
+                                  double[] pressed) {
         Vec3 up = state.up();
         for (int i = 0; i < pressed.length; i++) {
             WheelSpec wheel = spec.wheels().get(i);
             Vec3 hub = state.toWorld(wheel.hub());
-            double r = wheel.radius();
+            double r = radius(wheel, i, flatWheels);
             double need = Double.NEGATIVE_INFINITY;
             for (int b = 0; b < ground.boxes().size(); b++) {
                 Box box = ground.boxes().get(b);

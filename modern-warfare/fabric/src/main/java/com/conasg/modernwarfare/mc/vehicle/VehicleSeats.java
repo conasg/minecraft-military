@@ -21,6 +21,7 @@ final class VehicleSeats {
     private VehicleSeats() {
     }
 
+    /** Also carries how badly a vehicle is hurt, which is a list of numbers too. */
     static void register() {
         FabricEntityDataRegistry.register(ModernWarfare.id("vehicle_seats"), SERIALIZER);
     }

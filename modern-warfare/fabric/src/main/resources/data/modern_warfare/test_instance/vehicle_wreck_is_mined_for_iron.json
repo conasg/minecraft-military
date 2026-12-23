@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:vehicle_wreck_is_mined_for_iron",
+  "environment": "modern_warfare:infrastructure",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 400,
+  "sky_access": true
+}

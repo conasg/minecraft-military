@@ -1,5 +1,6 @@
 """
-Builds the utility truck: body with a hollow cab, glass, one wheel, and the steering wheel.
+Builds the utility truck: body with a hollow cab, each window, one wheel with and without its tyre, the
+steering wheel, and the burnt-out wreck.
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
         --python modern-warfare/blender/build_utility_truck.py [-- preview]
@@ -14,11 +15,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
-from mathutils import Matrix  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
 
 TRACK, AXLE, TYRE = 1.08, 1.62, 0.56
+RIM = TYRE - 0.17  # VehicleBody.TYRE
 SEAT_X = 0.5
 STEERING_HUB = (SEAT_X, 1.46, 0.56)
 STEERING_TILT = 32.0
@@ -78,11 +81,35 @@ def paint() -> Sheet:
     s.region("can", 128, 152, 32, 32, "4c5a3a", 0.03).panel(4, 4, 24, 24, 0.9)
     s.region("bench", 160, 152, 64, 16, "6a5a3e", 0.06).rows([5, 10], 0.6)
     s.region("glass", 224, 152, 32, 32, "9fb4b4", 0.03)
+    s.region("rim", 0, 216, 40, 40, DARK_OLIVE, 0.05).radial([
+        (1.0, "1b1c1c"), (0.92, OLIVE), (0.76, DARK_OLIVE), (0.55, OLIVE), (0.24, STEEL)]).dots(
+        [(20, 8), (20, 31), (8, 20), (31, 20)], 0.3)
     return s
 
 
-def body(s: Sheet) -> Part:
-    p = Part("utility_truck", s)
+def burn(s: Sheet) -> Sheet:
+    """The same paintwork after a fire: soot, bare grey metal, and rust where the paint went."""
+    b = Sheet(918, s.size)
+    b.regions = s.regions
+    grey = s.px.mean(axis=2, keepdims=True)
+    # Broad blotches: coarse noise, smoothed up to full size and broken up a little at the edges
+    coarse = b.rng.random((s.size // 16 + 2, s.size // 16 + 2))
+    at = np.arange(s.size) / 16
+    rows = np.array([np.interp(at, np.arange(coarse.shape[1]), row) for row in coarse])
+    patches = np.array([np.interp(at, np.arange(coarse.shape[0]), col) for col in rows.T]).T
+    speckle = np.repeat(np.repeat(b.rng.random((s.size // 2, s.size // 2)), 2, 0), 2, 1)
+    patches = (patches + 0.16 * speckle)[..., None]
+    fine = b.rng.random((s.size, s.size, 1))
+    b.px = np.clip(grey * 0.34 * np.array([1.0, 0.96, 0.92]) + 0.02, 0, 1)
+    rust = np.array([0.30, 0.17, 0.10]) * (0.6 + 0.9 * grey)
+    b.px = np.where(patches > 0.80, rust, b.px)
+    b.px = np.where((patches < 0.40), b.px * 0.55, b.px) * (0.88 + 0.24 * fine)
+    b.px = b.px.astype(np.float32)
+    return b
+
+
+def body(s: Sheet, name: str = "utility_truck", burnt: bool = False) -> Part:
+    p = Part(name, s)
     # Frame and running boards
     p.box((-0.72, 0.52, -2.5), (0.72, 0.76, 2.45), "chassis")
     for side in (1, -1):
@@ -146,6 +173,8 @@ def body(s: Sheet) -> Part:
     # Seats
     for x in (SEAT_X, -SEAT_X):
         p.box((x - 0.27, 0.8, -0.42), (x + 0.27, 0.92, 0.14), "chassis")
+        if burnt:
+            continue
         p.box((x - 0.29, 0.92, -0.45), (x + 0.29, 1.04, 0.2), "seat", "seat", 0.04)
         back = Matrix.Translation((x, 1.0, -0.46)) @ Matrix.Rotation(math.radians(-9), 4, "X")
         p.box((-0.28, 0.0, -0.1), (0.28, 0.72, 0.02), "seat", "seat", at=back)
@@ -163,20 +192,57 @@ def body(s: Sheet) -> Part:
     return p
 
 
-def glass(s: Sheet) -> Part:
-    """Seen from both sides, so every pane is drawn twice."""
-    p = Part("utility_truck_glass", s)
+def wreck(s: Sheet) -> Part:
+    """What a fire leaves, in one piece: buckled, on its rims, with the soft parts gone."""
+    p = body(s, "utility_truck_wreck", burnt=True)
+    rng = np.random.default_rng(77)
+    moved: dict[tuple, Vector] = {}
 
-    def pane(a, b, c, d):
+    def buckle(v: Vector) -> Vector:
+        key = tuple(round(c, 2) for c in v)
+        if key not in moved:
+            out = Vector(rng.uniform(-0.028, 0.028, 3))
+            if v.y > 2.05:
+                out.y -= 0.16 * max(0.0, 1.0 - abs(v.x + 0.35)) + 0.05
+            if v.z > 1.0 and v.y > 1.45:
+                out.y += 0.07 * math.sin(v.z * 3.1)
+            moved[key] = v + out
+        return moved[key]
+
+    p.faces = [([buckle(v) for v in pts], uvs) for pts, uvs in p.faces]
+    for i, (x, z) in enumerate(((TRACK, AXLE), (-TRACK, AXLE), (TRACK, -AXLE), (-TRACK, -AXLE))):
+        turn = Matrix.Rotation(0 if x > 0 else math.pi, 4, "Y") @ Matrix.Rotation(math.radians((7, -5, 3, 9)[i]), 4, "Z")
+        p.faces += [([Matrix.Translation((x, TYRE, z)) @ turn @ v for v in pts], uvs) for pts, uvs in rim(s).faces]
+    return p
+
+
+def windows() -> list[Part]:
+    """Each breaks by itself, so each is a mesh. Seen from both sides, so every pane is drawn twice."""
+    s = Sheet(1, 32)
+    s.region("glass", 0, 0, 32, 32, "9fb4b4")
+    panes = {f"windscreen_{side}": [(x0, 1.56, 0.97), (x1, 1.56, 0.97), (x1, 2.18, 0.97), (x0, 2.18, 0.97)]
+             for side, x0, x1 in (("right", -1.08, -0.035), ("left", 0.035, 1.08))}
+    panes["window_rear"] = [(-1.0, 1.62, -0.785), (1.0, 1.62, -0.785), (1.0, 2.1, -0.785), (-1.0, 2.1, -0.785)]
+    for side, x in (("right", -1.14), ("left", 1.14)):
+        panes[f"window_{side}"] = [(x, 1.52, -0.65), (x, 1.52, 0.92), (x, 2.2, 0.92), (x, 2.2, -0.65)]
+    parts = []
+    for name, corners in panes.items():
+        p = Part(f"utility_truck_{name}", s)
         uv = [(0, 1), (1, 1), (1, 0), (0, 0)]
-        p.face([a, b, c, d], uv, "glass", Matrix.Identity(4))
-        p.face([d, c, b, a], uv[::-1], "glass", Matrix.Identity(4))
+        p.face(corners, uv, "glass", Matrix.Identity(4))
+        p.face(corners[::-1], uv[::-1], "glass", Matrix.Identity(4))
+        parts.append(p)
+    return parts
 
-    for x0, x1 in ((-1.08, -0.035), (0.035, 1.08)):
-        pane((x0, 1.56, 0.97), (x1, 1.56, 0.97), (x1, 2.18, 0.97), (x0, 2.18, 0.97))
-    pane((-1.0, 1.62, -0.785), (1.0, 1.62, -0.785), (1.0, 2.1, -0.785), (-1.0, 2.1, -0.785))
-    for x in (-1.14, 1.14):
-        pane((x, 1.52, -0.65), (x, 1.52, 0.92), (x, 2.2, 0.92), (x, 2.2, -0.65))
+
+def rim(s: Sheet) -> Part:
+    """A wheel that has lost its tyre. Turns about X like the whole one."""
+    p = Part("utility_truck_rim", s)
+    at = frame((0, 0, 0), "x")
+    p.lathe([("chassis", [(RIM, -0.12), (RIM - 0.04, -0.09), (RIM - 0.04, 0.09), (RIM, 0.12)])], at, 16)
+    p.disc("rim", RIM, 0.12, at, 16, bulge=-0.05)
+    p.disc("rim", RIM, 0.12, frame((0, 0, 0), "-x"), 16)
+    p.lathe([("chassis", [(0.09, 0.08), (0.09, 0.15), (0.0, 0.15)])], at, 8)
     return p
 
 
@@ -213,40 +279,72 @@ def steering(s: Sheet) -> Part:
     return p
 
 
-def save_glass(pane: Sheet) -> None:
-    """The same as any other texture, but see-through."""
-    image = bpy.data.images.new("utility_truck_glass", 16, 16, alpha=True)
-    image.colorspace_settings.name = "sRGB"
-    image.alpha_mode = "CHANNEL_PACKED"
-    image.pixels.foreach_set([c for row in pane.px[::-1] for ink in row for c in (*(float(v) for v in ink), 0.16)])
-    image.filepath_raw = str(ASSETS / "textures" / "entity" / "utility_truck_glass.png")
-    image.file_format = "PNG"
-    image.save()
+def save_glass() -> None:
+    """The panes' texture whole, cracked and broken. See-through, unlike the others."""
+    n = 32
+    rng = np.random.default_rng(12)
+    clear = np.zeros((n, n, 4), np.float32)
+    clear[...] = (0.66, 0.74, 0.74, 0.16)
+    clear[4:13, 5:7] = clear[6:13, 7:8] = (0.80, 0.86, 0.86, 0.20)
+
+    cracked = clear.copy()
+    cx, cy = 19.0, 13.0
+    for k in range(11):
+        angle, x, y = k / 11 * math.tau + rng.uniform(-0.2, 0.2), cx, cy
+        for _ in range(int(rng.uniform(9, 26))):
+            x, y = x + math.cos(angle), y + math.sin(angle)
+            angle += rng.uniform(-0.22, 0.22)
+            if 0 <= x < n and 0 <= y < n:
+                cracked[int(y), int(x)] = (0.88, 0.93, 0.93, 0.72)
+    for r in (3.5, 7.5):
+        for a in np.arange(0, math.tau, 0.09):
+            if rng.random() < 0.6:
+                x, y = int(cx + math.cos(a) * r), int(cy + math.sin(a) * r)
+                cracked[y, x] = (0.88, 0.93, 0.93, 0.62)
+    cracked[12:15, 18:21] = (0.94, 0.97, 0.97, 0.8)
+
+    broken = np.zeros_like(clear)
+    for side in range(4):
+        edge = np.interp(np.arange(n), np.arange(0, n + 4, 4), rng.uniform(0, 8, 9) * (np.arange(9) % 2) + 1)
+        for i in range(n):
+            deep = int(edge[i])
+            for d in range(deep + 1):
+                at = [(d, i), (n - 1 - d, i), (i, d), (i, n - 1 - d)][side]
+                broken[at] = (0.86, 0.92, 0.92, 0.6) if d == deep else (0.66, 0.74, 0.74, 0.26)
+
+    for name, px in (("glass", clear), ("glass_cracked", cracked), ("glass_broken", broken)):
+        image = bpy.data.images.new(f"utility_truck_{name}", n, n, alpha=True)
+        image.colorspace_settings.name = "sRGB"
+        image.alpha_mode = "CHANNEL_PACKED"
+        image.pixels.foreach_set(px[::-1].ravel())
+        image.filepath_raw = str(ASSETS / "textures" / "entity" / f"utility_truck_{name}.png")
+        image.file_format = "PNG"
+        image.save()
 
 
 def main() -> None:
     sheet = paint()
-    parts = [body(sheet), glass(sheet), wheel(sheet), steering(sheet)]
-    for part in parts:
+    burnt = burn(sheet)
+    parts = [body(sheet), wheel(sheet), steering(sheet), rim(sheet), wreck(burnt)]
+    for part in parts + windows():
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()
-    pane = Sheet(5, 16)
-    pane.region("glass", 0, 0, 16, 16, "a9bdbd", 0.03).rect(3, 2, 1, 5, "c8d6d6").rect(4, 1, 1, 4, "c8d6d6")
-    save_glass(pane)
+    save_glass()
     image = sheet.save(ASSETS / "textures" / "entity" / "utility_truck.png")
+    scorched = burnt.save(ASSETS / "textures" / "entity" / "utility_truck_wreck.png")
     if "preview" in sys.argv:
         mat = material(image)
         place(parts[0], mat)
         for x in (1, -1):
             for z in (AXLE, -AXLE):
                 turn = Matrix.Identity(4) if x > 0 else Matrix.Rotation(math.pi, 4, "Y")
-                place(parts[2], mat, Matrix.Translation((x * TRACK, TYRE, z)) @ turn)
-        place(parts[3], mat, Matrix.Translation(STEERING_HUB) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X"))
+                place(parts[3 if x > 0 and z > 0 else 1], mat, Matrix.Translation((x * TRACK, TYRE, z)) @ turn)
+        place(parts[2], mat, Matrix.Translation(STEERING_HUB) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X"))
+        place(parts[4], material(scorched), Matrix.Translation((5.5, -0.17, 0)))
         render("utility_truck", [
-            ((5.2, 3.0, 5.6), (0, 1.1, 0), 40), ((-5.6, 3.2, -5.2), (0, 1.1, 0), 40),
-            ((SEAT_X, 1.86, 0.0), (SEAT_X, 1.55, 1.0), 18), ((SEAT_X, 1.86, 0.0), (-0.7, 1.3, 0.8), 18),
-            ((7.5, 1.2, 0), (0, 1.1, 0), 45)])
+            ((5.2, 3.0, 5.6), (0, 1.1, 0), 40), ((SEAT_X, 1.86, 0.0), (SEAT_X, 1.55, 1.0), 18),
+            ((10.2, 3.0, 5.6), (5.5, 0.9, 0), 40), ((0.6, 3.4, -5.4), (5.5, 0.9, 0), 40)])
 
 
 main()

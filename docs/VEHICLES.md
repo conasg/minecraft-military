@@ -37,8 +37,8 @@ Agreed with the project owner.
 - **Detection:** engine and exhaust show on thermal, and radar can see a vehicle.
 - **Sound:** engine, tracks and gunfire, muffled for those inside.
 - **Comfort:** a setting that reduces how far the view tilts and shakes with the vehicle.
-- **Saving:** a parked, disabled or wrecked vehicle survives a restart. Wrecks can be salvaged, so they do not
-  pile up for ever.
+- **Saving:** a parked, disabled or wrecked vehicle survives a restart. Wrecks are mined for iron, so they do
+  not pile up for ever.
 
 ## Fuel
 
@@ -51,18 +51,26 @@ Agreed. Belongs in Modern Engineering, which has no liquids of its own yet: the 
 
 ## Built so far
 
-The utility truck: four sprung wheels, driving over natural terrain, two seats, an interior with a working steering
-wheel, an engine that changes gear, fences and low branches giving way, people knocked aside, and turning it back
-over with a click. Placed by command. Not yet: fuel, damage, vehicles bumping into each other, towing, working
-dials.
+The utility truck: four sprung wheels, driving over natural terrain, two seats in the cab and four on benches in the
+bed, an interior with a working steering wheel, an engine that changes gear, fences and low branches giving way,
+people knocked aside, and turning it back over with a click. Placed by command. Not yet: fuel, vehicles bumping into each other, towing, working dials.
+
+Damage: health, plus an engine, fuel tank, four tyres and five windows that break by themselves. Arrows break glass
+and tyres but not steel; bullets, when they come, use the same rules. Blasts, crashes, long falls and fire hurt
+everything. As health falls: a little white smoke (75%), a lot of white smoke (50%), black smoke and a dead engine
+(30%), fire (12%, or 25% with a broken tank), then the explosion and the wreck. A blow that ought to destroy it leaves
+it burning instead, unless it is overwhelming, so there are about 20 seconds to get out or put it out with water.
+
+A held wrench mends the part you look at, then the worst one, then the bodywork. A wreck cannot be mended: hold a
+pickaxe to it and it comes apart into iron and a little steel. An iron pickaxe takes about 17 seconds.
 
 Checked with two real games on one server, each player driving in turn: the passenger and a bystander both see
 smooth movement, including over a connection with an uneven delay of 40 to 110 ms. Someone standing in the bed is
-left behind when the truck pulls away; only seats carry people.
+left behind when the truck pulls away; only seats carry people. That check was made before damage was added.
 
 ## Design direction
 
-Built and working in the prototype, apart from damage, tracks and reuse, which are proposed.
+Built and working in the prototype, apart from tracks and reuse, which are proposed.
 
 - **A vehicle is data:** a definition lists its hull, running gear, seats, parts, performance and recipe. Code
   that asks "is this a tank?" is a mistake.
@@ -78,6 +86,18 @@ Built and working in the prototype, apart from damage, tracks and reuse, which a
 - **Reuse:** vehicle cameras use the camera feed system, night sights are `VisionProfile`s, and blasts come from
   Overpressure.
 
+## Open question: controls outside the vehicle
+
+An MLRS or howitzer should not be fired from the cab, but right-clicking a vehicle already means getting in. Not
+decided. Two ideas, which could share one set of controls:
+
+- **A paired controller:** an item linked to one vehicle. Holding it up shows that vehicle's own controls, such as
+  raise, lower and fire. No clash with getting in, and the crew can stand clear. The project owner's suggestion.
+- **A panel on the hull:** the vehicle already knows which part a player is looking at, so clicking a panel could
+  open it while clicking anywhere else gets in.
+
+A wrench in hand already means "work on it" and never "get in".
+
 ## Main risks
 
 - **One-block steps:** Minecraft's ground is all sharp ledges. Suspension has to smooth them without the vehicle
@@ -90,7 +110,7 @@ Built and working in the prototype, apart from damage, tracks and reuse, which a
 
 1. Prototype (built): a plain four-wheeled vehicle, placed by command. Suspension, driving over terrain, two
    seats, switching seats, and a simple interior.
-2. Damage: hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
+2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. A turret worked by a second player, with recoil. Eight wheels and tracks, to prove nothing assumes four.
 4. The spawn controller.
 5. Real vehicles, including the long-range surveillance drone.

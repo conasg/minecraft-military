@@ -2,8 +2,11 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
@@ -21,6 +24,9 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Quaternionf;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /** Draws a vehicle from the meshes made by {@code blender/build_utility_truck.py}. */
 public final class VehicleRenderer extends EntityRenderer<VehicleEntity, VehicleRenderer.State> {
 
@@ -29,22 +35,35 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             RenderStateDataKey.create(() -> "modern_warfare:seat_tilt");
 
     private static final RenderType BODY = RenderTypes.entityCutoutCull(texture("utility_truck"));
-    private static final RenderType GLASS = RenderTypes.entityTranslucentCull(texture("utility_truck_glass"));
+    private static final RenderType WRECK = RenderTypes.entityCutoutCull(texture("utility_truck_wreck"));
+    /** Whole, cracked, broken. */
+    private static final RenderType[] GLASS = {
+            RenderTypes.entityTranslucentCull(texture("utility_truck_glass")),
+            RenderTypes.entityTranslucentCull(texture("utility_truck_glass_cracked")),
+            RenderTypes.entityTranslucentCull(texture("utility_truck_glass_broken"))};
     /** From the model script. */
     private static final Vec3 STEERING_HUB = new Vec3(0.5, 1.46, 0.56);
     private static final float STEERING_TILT = 32.0f;
     private static final float STEERING_LOCK = 2.6f;
 
     private final ObjEntityMesh body;
-    private final ObjEntityMesh glass;
+    private final Map<String, ObjEntityMesh> windows = new HashMap<>();
     private final ObjEntityMesh wheel;
+    private final ObjEntityMesh rim;
+    private final ObjEntityMesh wreck;
     private final ObjEntityMesh steering;
 
     public VehicleRenderer(EntityRendererProvider.Context context) {
         super(context);
         ResourceManager resources = context.getResourceManager();
         body = mesh(resources, "utility_truck");
-        glass = mesh(resources, "utility_truck_glass");
+        for (PartSpec part : Vehicles.UTILITY_TRUCK.parts()) {
+            if (part.kind() == PartSpec.Kind.WINDOW) {
+                windows.put(part.id(), mesh(resources, "utility_truck_" + part.id()));
+            }
+        }
+        rim = mesh(resources, "utility_truck_rim");
+        wreck = mesh(resources, "utility_truck_wreck");
         wheel = mesh(resources, "utility_truck_wheel");
         steering = mesh(resources, "utility_truck_steering");
         shadowRadius = 1.6f;
@@ -81,6 +100,12 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         state.steer = (float) now.steer();
         state.turned = (float) (now.steer() * state.spec.steering().angle());
         state.rolled = vehicle.rolled(partialTick);
+        state.wreck = vehicle.damage().isWreck();
+        state.flat = vehicle.damage().flatWheels();
+        state.glass = new int[state.spec.parts().size()];
+        for (int i = 0; i < state.glass.length; i++) {
+            state.glass[i] = vehicle.damage().isBroken(i) ? 2 : vehicle.damage().part(i) < 1 ? 1 : 0;
+        }
         state.pressed = new float[state.spec.wheels().size()];
         for (int i = 0; i < state.pressed.length; i++) {
             state.pressed[i] = (float) vehicle.wheelPressed(i, partialTick);
@@ -91,6 +116,12 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
         poseStack.rotate(state.rotation);
+        if (state.wreck) {
+            wreck.submit(poseStack, collector, WRECK, state.lightCoords);
+            poseStack.popPose();
+            super.submit(state, poseStack, collector, camera);
+            return;
+        }
         body.submit(poseStack, collector, BODY, state.lightCoords);
 
         for (int i = 0; i < state.pressed.length; i++) {
@@ -99,13 +130,14 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             poseStack.pushPose();
             poseStack.translate(hub.x(), hub.y() + state.pressed[i], hub.z());
             poseStack.rotate(Axis.YP.rotation(state.turned * (float) spec.steering()));
-            float spin = (float) (state.rolled / spec.radius() % (Math.PI * 2));
+            double radius = (state.flat & 1 << i) != 0 ? spec.radius() - VehicleBody.TYRE : spec.radius();
+            float spin = (float) (state.rolled / radius % (Math.PI * 2));
             if (hub.x() < 0) {
                 poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
                 spin = -spin;
             }
             poseStack.rotate(Axis.XP.rotation(spin));
-            wheel.submit(poseStack, collector, BODY, state.lightCoords);
+            ((state.flat & 1 << i) != 0 ? rim : wheel).submit(poseStack, collector, BODY, state.lightCoords);
             poseStack.popPose();
         }
 
@@ -116,7 +148,12 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         steering.submit(poseStack, collector, BODY, state.lightCoords);
         poseStack.popPose();
 
-        glass.submit(poseStack, collector, GLASS, state.lightCoords);
+        for (int i = 0; i < state.glass.length; i++) {
+            PartSpec part = state.spec.parts().get(i);
+            if (part.kind() == PartSpec.Kind.WINDOW) {
+                windows.get(part.id()).submit(poseStack, collector, GLASS[state.glass[i]], state.lightCoords);
+            }
+        }
         poseStack.popPose();
         super.submit(state, poseStack, collector, camera);
     }
@@ -129,5 +166,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private float turned;
         private double rolled;
         private float[] pressed = new float[0];
+        private int[] glass = new int[0];
+        private int flat;
+        private boolean wreck;
     }
 }

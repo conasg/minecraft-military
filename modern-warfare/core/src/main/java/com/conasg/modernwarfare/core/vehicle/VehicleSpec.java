@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.core.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -10,10 +11,12 @@ import java.util.List;
  *
  * @param balance the centre of mass
  * @param hull    boxes that bump into things
+ * @param health  how much damage makes it a wreck
+ * @param parts   what can break by itself
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, Steering steering, double grip, double wading,
-                          List<SeatSpec> seats) {
+                          List<SeatSpec> seats, double health, List<PartSpec> parts) {
 
     /**
      * @param bounce  how often the body would bob on its springs, per second: low is soft
@@ -48,13 +51,25 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         hull = List.copyOf(hull);
         wheels = List.copyOf(wheels);
         seats = List.copyOf(seats);
+        parts = List.copyOf(parts);
     }
 
     /** One box around the whole hull. */
     public Box bounds() {
+        return around(hull);
+    }
+
+    /** One box around everything that can be hit, wheels included. */
+    public Box outline() {
+        List<Box> all = new ArrayList<>(hull);
+        parts.forEach(part -> all.add(part.box()));
+        return around(all);
+    }
+
+    private static Box around(List<Box> boxes) {
         double[] lo = {1e9, 1e9, 1e9};
         double[] hi = {-1e9, -1e9, -1e9};
-        for (Box b : hull) {
+        for (Box b : boxes) {
             lo[0] = Math.min(lo[0], b.minX());
             lo[1] = Math.min(lo[1], b.minY());
             lo[2] = Math.min(lo[2], b.minZ());

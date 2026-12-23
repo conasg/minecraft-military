@@ -104,7 +104,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Tube models, the round that shows in each bore, their block states and the hatch all come from `blender/build_launch_tubes.py`.
 - The siren's sound is a client loop (`SirenSound`) made by `blender/build_siren_sound.py`; it follows the block's `LIT` state.
 - GameTest arenas are smaller than that range, so call `setInterceptorTerrainForTesting`, which also removes the minimum. Use `spawnHoverTarget` when counting rockets: a fast missile that close can be missed, and the replacement shot is correct.
-- `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow.
+- `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow, and draws dark puffs on an ordinary layer there, because a glow cannot darken.
 
 ## Vehicles
 - Read `docs/VEHICLES.md` before any vehicle work: it holds the agreed requirements, the design and the order of work. Update it when something is decided.
@@ -112,6 +112,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `VehicleBody` (`:core`) is all the physics. Wheels rise in a smooth S before a ledge (`WheelSupport`); `restWheels` then draws them hanging down to the real ground, so the body seems to ride on its springs. To shove a vehicle call `VehicleEntity.push`, never `setDeltaMovement`.
 - The driver's own game runs the physics and reports to the server (`VehiclePayloads.Drive`). With nobody driving, the server runs it and lets the vehicle sleep once still. The game's own movement packets are ignored, and `getControllingPassenger` stays null on purpose: otherwise the game sends its own and rejects climbing.
 - The entity's box is only the upright box around the turned hull. Use `HullShape` to ask whether something really touches it.
+- `VehicleDamage` (`:core`) holds every damage rule; a vehicle's `PartSpec` boxes must match its model. In `VehicleEntity`, change damage only through `hurt(...)`, which also plays sounds, tells players and makes the wreck. `crash` finds impacts by comparing speed a tick apart, so anything that moves a vehicle by itself must set `joltPause`.
+- Overpressure reaches vehicles through `BlastReceiver` (`mc/api`). Implement it on any other entity that is not alive but should feel explosions.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 
 ## Camera Feeds

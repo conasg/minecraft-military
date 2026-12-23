@@ -320,5 +320,22 @@
   "gui.modern_warfare.fpv.motors_start": "MOTORS ON",
   "gui.modern_warfare.fpv.landing": "LANDING",
   "gui.modern_warfare.fpv.motors_off": "MOTORS OFF  -  [%s] TO TAKE OFF",
-  "gui.modern_warfare.fpv.reason.landing": "LEFT DRONE - IT IS LANDING ITSELF"
+  "gui.modern_warfare.fpv.reason.landing": "LEFT DRONE - IT IS LANDING ITSELF",
+  "message.modern_warfare.vehicle.burning": "It is on fire \u2014 put it out with water first",
+  "message.modern_warfare.vehicle.repairing": "Repairing bodywork: %s%%",
+  "message.modern_warfare.vehicle.repairing_part": "Repairing %s: %s%%",
+  "message.modern_warfare.vehicle.beyond_repair": "Beyond repair \u2014 break it up with a pickaxe",
+  "message.modern_warfare.vehicle.scrapping": "Breaking up wreck: %s%%",
+  "message.modern_warfare.vehicle.unhurt": "Nothing to repair",
+  "vehicle_part.modern_warfare.engine": "engine",
+  "vehicle_part.modern_warfare.fuel_tank": "fuel tank",
+  "vehicle_part.modern_warfare.wheel_front_left": "front left wheel",
+  "vehicle_part.modern_warfare.wheel_front_right": "front right wheel",
+  "vehicle_part.modern_warfare.wheel_rear_left": "rear left wheel",
+  "vehicle_part.modern_warfare.wheel_rear_right": "rear right wheel",
+  "vehicle_part.modern_warfare.windscreen_left": "left windscreen",
+  "vehicle_part.modern_warfare.windscreen_right": "right windscreen",
+  "vehicle_part.modern_warfare.window_rear": "rear window",
+  "vehicle_part.modern_warfare.window_left": "left window",
+  "vehicle_part.modern_warfare.window_right": "right window"
 }

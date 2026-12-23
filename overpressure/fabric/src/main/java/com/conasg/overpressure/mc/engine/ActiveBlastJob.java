@@ -20,6 +20,7 @@ import com.conasg.overpressure.core.sim.WavefrontSolver;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.BurstGeometry;
+import com.conasg.overpressure.mc.api.BlastReceiver;
 import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.OverpressureConfig;
 import com.conasg.overpressure.mc.api.EmpPulse;
@@ -807,7 +808,8 @@ final class ActiveBlastJob {
                 spec.origin().x() + entityRange, spec.origin().y() + entityRange, spec.origin().z() + entityRange
         );
         List<PendingEntityHit> pending = new ArrayList<>();
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, box)) {
+        for (Entity entity : level.getEntitiesOfClass(Entity.class, box,
+                e -> e instanceof LivingEntity || e instanceof BlastReceiver)) {
             if (!entity.isAlive()) {
                 continue;
             }
@@ -836,6 +838,10 @@ final class ActiveBlastJob {
             }
             entityCursor++;
             Entity raw = level.getEntity(pending.entityId());
+            if (raw instanceof BlastReceiver receiver && raw.isAlive()) {
+                receiver.receiveBlast(level, spec, openness(raw, probeOrigin));
+                continue;
+            }
             if (!(raw instanceof LivingEntity entity) || !entity.isAlive()) {
                 continue;
             }
@@ -879,11 +885,36 @@ final class ActiveBlastJob {
                     entity.igniteForSeconds(6.0f);
                 }
             }
+            if (entity.getVehicle() instanceof BlastReceiver ride) {
+                double exposed = ride.exposure(entity);
+                localP *= exposed;
+                localI *= exposed;
+                losFrac *= exposed;
+            }
             ShockwaveExposure exp = TraumaModel.evaluateShockwave(spec, bodyPos, localP, localI, losFrac);
             if (exp.tier() != ShockwaveExposure.TraumaTier.NONE) {
                 deliverShockwaveToEntity(entity, exp);
             }
         }
+    }
+
+    /** What share of the blast in the open reaches an entity: walls and roofs take the rest. */
+    private double openness(Entity entity, Vec3 probeOrigin) {
+        Vec3 at = new Vec3(entity.getX(), entity.getY() + entity.getBbHeight() * 0.5, entity.getZ());
+        double seen = measureEntityLosFraction(probeOrigin, entity);
+        BlockPos block = BlockPos.containing(at.x(), at.y(), at.z());
+        boolean openSky = hasOpenSkyOverhead(level, new net.minecraft.world.phys.Vec3(at.x(), at.y(), at.z()), block);
+        double dist = spec.origin().distanceTo(at);
+        if (seen <= 0.0 && !openSky && dist > radii.craterRadiusSoil() + 2.0) {
+            return 0.0;
+        }
+        if (solvedWavefront != null) {
+            double free = BlastPhysics.peakOverpressureKPa(spec, dist);
+            return free > 1e-4
+                    ? Math.clamp(solvedWavefront.sampleOverpressureKPa(at.x(), at.y(), at.z()) / free, seen * 0.5, 1.0)
+                    : seen;
+        }
+        return Math.max(seen, openSky ? 0.18 : 0.0);
     }
 
     /**
@@ -918,7 +949,7 @@ final class ActiveBlastJob {
                 || CraterRaytracer.hasOpticalLineOfSight(new LoadedWorldView(level), target, blastOrigin);
     }
 
-    private double measureEntityLosFraction(Vec3 blastOrigin, LivingEntity entity) {
+    private double measureEntityLosFraction(Vec3 blastOrigin, Entity entity) {
         double h = entity.getBbHeight();
         double w = entity.getBbWidth() * 0.35;
         Vec3[] probes = {

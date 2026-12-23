@@ -263,4 +263,47 @@ class VehicleBodyTest {
         assertTrue(lean < 0.998 && lean > 0.8, "leaned to " + lean);
         assertTrue(body.state().up().y() > 0.999);
     }
+
+    /** The hardest change of speed in one tick, which is what damage goes by. */
+    private static double hardestJolt(VehicleBody body, DriverInput input, int ticks, IntBinaryOperator height) {
+        double jolt = 0;
+        for (int i = 0; i < ticks; i++) {
+            Vec3 before = body.state().velocity();
+            run(body, input, 1, height);
+            jolt = Math.max(jolt, body.state().velocity().sub(before).length());
+        }
+        return jolt;
+    }
+
+    @Test
+    void ordinaryDrivingDoesNotHurtIt() {
+        double[] jolts = {
+            hardestJolt(truck(0.5, 0, 0.5, 0), GO, 160, (x, z) -> z >= 8 ? 1 : 0),
+            hardestJolt(truck(0.5, 0, 0.5, 0), GO, 200, (x, z) -> Math.clamp(Math.floorDiv(z - 6, 2), 0, 20)),
+            hardestJolt(truck(0.5, 0, 0.5, 0), GO, 240, (x, z) -> (int) Math.round(1.4 * Math.sin(z * 0.35) + Math.sin(x * 0.5))),
+            hardestJolt(truck(0.5, 3, 0.5, 0), DriverInput.PARKED, 60, (x, z) -> 0)};
+        for (double jolt : jolts) {
+            assertTrue(new VehicleDamage(Vehicles.UTILITY_TRUCK).jolt(new Vec3(0, jolt, 0)) < 0.5,
+                    "jolts " + java.util.Arrays.toString(jolts));
+        }
+        double fall = hardestJolt(truck(0.5, 60, 0.5, 0), DriverInput.PARKED, 100, (x, z) -> 0);
+        VehicleDamage after = new VehicleDamage(Vehicles.UTILITY_TRUCK);
+        after.jolt(new Vec3(0, fall, 0));
+        assertTrue(after.isWreck() || after.isBurning(), "a fall of 60 blocks gave " + fall);
+    }
+
+    @Test
+    void aFlatTyreMakesItLeanAndPull() {
+        VehicleBody body = truck(0.5, 0, 0.5, 0);
+        body.handle(1, 1);
+        run(body, DriverInput.PARKED, 60, (x, z) -> 0);
+        assertTrue(body.state().up().y() < 0.9995 && body.state().up().y() > 0.98, "up " + body.state().up());
+        run(body, GO, 100, (x, z) -> 0);
+        assertTrue(Math.abs(body.state().yawDegrees()) > 1.5, "heading " + body.state().yawDegrees());
+        assertTrue(body.state().forwardSpeed() > 5);
+        VehicleBody dead = truck(0.5, 0, 0.5, 0);
+        dead.handle(0, 0);
+        run(dead, GO, 60, (x, z) -> 0);
+        assertTrue(Math.abs(dead.state().forwardSpeed()) < 0.3);
+    }
 }

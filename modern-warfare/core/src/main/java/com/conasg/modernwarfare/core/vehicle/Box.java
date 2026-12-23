@@ -13,6 +13,41 @@ public record Box(double minX, double minY, double minZ, double maxX, double max
         return maxX > o.minX && minX < o.maxX && maxY > o.minY && minY < o.maxY && maxZ > o.minZ && minZ < o.maxZ;
     }
 
+    public Vec3 middle() {
+        return new Vec3((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+    }
+
+    /** From a point to the nearest part of the box. 0 inside it. */
+    public double distance(Vec3 p) {
+        double x = Math.max(0, Math.max(minX - p.x(), p.x() - maxX));
+        double y = Math.max(0, Math.max(minY - p.y(), p.y() - maxY));
+        double z = Math.max(0, Math.max(minZ - p.z(), p.z() - maxZ));
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
+    /** How many times {@code toward} along a line it enters the box, or infinity if it never does. */
+    public double enteredAt(Vec3 from, Vec3 toward) {
+        double[] at = {from.x(), from.y(), from.z()};
+        double[] way = {toward.x(), toward.y(), toward.z()};
+        double[] lo = {minX, minY, minZ};
+        double[] hi = {maxX, maxY, maxZ};
+        double enter = 0;
+        double leave = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(way[i]) < 1e-9) {
+                if (at[i] < lo[i] || at[i] > hi[i]) {
+                    return Double.POSITIVE_INFINITY;
+                }
+                continue;
+            }
+            double a = (lo[i] - at[i]) / way[i];
+            double b = (hi[i] - at[i]) / way[i];
+            enter = Math.max(enter, Math.min(a, b));
+            leave = Math.min(leave, Math.max(a, b));
+        }
+        return enter <= leave ? enter : Double.POSITIVE_INFINITY;
+    }
+
     public Box grow(double by) {
         return new Box(minX - by, minY - by, minZ - by, maxX + by, maxY + by, maxZ + by);
     }

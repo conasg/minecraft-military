@@ -57,7 +57,7 @@ public final class VehicleSound extends AbstractTickableSoundInstance {
         }
         follow();
         VehicleState state = vehicle.state();
-        boolean on = vehicle.driverSeat() != null;
+        boolean on = vehicle.driverSeat() != null && vehicle.damage().power() > 0;
         running += ((on ? 1 : 0) - running) * (on ? 0.12 : 0.2);
         double target = EngineNote.revs(vehicle.spec().engine(), state.forwardSpeed(), state.throttle());
         revs += (target - revs) * FLYWHEEL;

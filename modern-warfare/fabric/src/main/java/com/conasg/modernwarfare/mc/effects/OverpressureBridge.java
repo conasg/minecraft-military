@@ -271,6 +271,19 @@ public final class OverpressureBridge {
         severCables(level, x, y, z, 6.0);
     }
 
+    /** A vehicle's tank going up: mostly flame, with little behind it. */
+    public static void burnFuel(ServerLevel level, double x, double y, double z) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .tntEquivalentKg(0.6)
+                .burstGeometry(BurstGeometry.SURFACE)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .fuelMassKg(25.0)
+                .destroysTerrain(false)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
     /** An interceptor that lost its target, blowing itself up high above the ground. */
     public static void selfDestruct(ServerLevel level, double x, double y, double z) {
         int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));

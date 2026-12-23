@@ -144,6 +144,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(ENVG_GAIN_UP_KEY);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             SirenSound.tick(mc);
+            if (mc.level != null && mc.player != null && !mc.isPaused()) {
+                VehicleSmoke.tick(mc.level, mc.player);
+            }
             while (THERMAL_TOGGLE_KEY.consumeClick()) {
                 if (mc.gui.screen() == null && mc.player != null) {
                     boolean inFpv = FpvController.active();

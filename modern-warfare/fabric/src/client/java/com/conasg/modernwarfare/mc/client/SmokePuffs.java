@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -35,6 +36,8 @@ final class SmokePuffs {
     private static final float SWELL_RATE = 1.15f;
     private static final float PACK_BRIGHTNESS = 0.45f;
     private static final float PACK_OPACITY = 1.45f;
+    /** Darker than this, a puff cannot show on a glowing layer. */
+    private static final float DARK = 0.42f;
 
     static final Random RNG = new Random();
 
@@ -200,10 +203,25 @@ final class SmokePuffs {
         boolean pack = IrisRenderGuard.isShaderPackInUse();
         float shade = pack ? brightness * PACK_BRIGHTNESS : brightness;
         float opacity = pack ? PACK_OPACITY : 1f;
-        collector.submitCustomGeometry(new PoseStack(), RenderTypes.entityTranslucentEmissive(TEXTURE), (entry, vc) -> {
+        if (pack) {
+            // A glow can only brighten what is behind it there, so dark smoke needs the ordinary layer
+            submit(collector, RenderTypes.entityTranslucent(TEXTURE), drawn, true, camera, brightness, 1f);
+        }
+        submit(collector, RenderTypes.entityTranslucentEmissive(TEXTURE), drawn, !pack, camera, shade, opacity);
+    }
+
+    /** @param dark whether to draw the dark puffs; the ordinary layer draws nothing else */
+    private static void submit(SubmitNodeCollector collector, RenderType layer, int[] drawn, boolean dark, Vec3 camera,
+                               float shade, float opacity) {
+        boolean onlyDark = dark && IrisRenderGuard.isShaderPackInUse();
+        collector.submitCustomGeometry(new PoseStack(), layer, (entry, vc) -> {
             for (int index : drawn) {
                 Puff p = PUFFS[index];
-                if (p != null) {
+                if (p == null) {
+                    continue;
+                }
+                boolean isDark = p.red < DARK && p.heat * Math.exp(-p.age * 7f) < 0.15;
+                if (isDark ? dark : !onlyDark) {
                     draw(p, entry, vc, camera, shade, opacity);
                 }
             }

@@ -55,6 +55,25 @@ public final class VehiclePayloads {
         }
     }
 
+    /** Server to driver, whose game runs the physics: something shoved you. {@code at} is in the vehicle's space. */
+    public record Push(int vehicle, Vec3 impulse, Vec3 at) implements CustomPacketPayload {
+        public static final Type<Push> TYPE = new Type<>(ModernWarfare.id("vehicle_push"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Push> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.vehicle);
+                    for (double v : new double[] {p.impulse.x(), p.impulse.y(), p.impulse.z(), p.at.x(), p.at.y(), p.at.z()}) {
+                        buf.writeFloat((float) v);
+                    }
+                },
+                buf -> new Push(buf.readVarInt(), new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat()),
+                        new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat())));
+
+        @Override
+        public Type<Push> type() {
+            return TYPE;
+        }
+    }
+
     /** Occupant to server: move me to the next free seat. */
     public record SwitchSeat() implements CustomPacketPayload {
         public static final Type<SwitchSeat> TYPE = new Type<>(ModernWarfare.id("vehicle_switch_seat"));
@@ -75,6 +94,7 @@ public final class VehiclePayloads {
         PayloadTypeRegistry.serverboundPlay().register(Drive.TYPE, Drive.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SwitchSeat.TYPE, SwitchSeat.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Move.TYPE, Move.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Push.TYPE, Push.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Drive.TYPE, (payload, ctx) -> {
             if (ctx.player().getVehicle() instanceof VehicleEntity vehicle && vehicle.getId() == payload.vehicle()) {
                 vehicle.driveTo(ctx.player(), payload.state());
