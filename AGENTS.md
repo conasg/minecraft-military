@@ -114,6 +114,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The entity's box is only the upright box around the turned hull. Use `HullShape` to ask whether something really touches it.
 - `VehicleDamage` (`:core`) holds every damage rule; a vehicle's `PartSpec` boxes must match its model. In `VehicleEntity`, change damage only through `hurt(...)`, which also plays sounds, tells players and makes the wreck. `crash` finds impacts by comparing speed a tick apart, so anything that moves a vehicle by itself must set `joltPause`.
 - Overpressure reaches vehicles through `BlastReceiver` (`mc/api`). Implement it on any other entity that is not alive but should feel explosions.
+- The truck's paint is four flat views projected onto the model (`views` in `build_utility_truck.py`). Panels made with `Hide` get it; other parts use ordinary texture regions.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 
 ## Camera Feeds

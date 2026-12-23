@@ -49,11 +49,11 @@ public final class Vehicles {
             parts.add(new PartSpec("wheel_" + wheels[i], PartSpec.Kind.WHEEL,
                     new Box(x - 0.17, 0, z - TRUCK_TYRE, x + 0.17, 2 * TRUCK_TYRE, z + TRUCK_TYRE), 14, i));
         }
-        parts.add(window("windscreen_left", 0.035, 1.08, 1.56, 2.18, 0.97, 0.97));
-        parts.add(window("windscreen_right", -1.08, -0.035, 1.56, 2.18, 0.97, 0.97));
-        parts.add(window("window_rear", -1.0, 1.0, 1.62, 2.1, -0.785, -0.785));
-        parts.add(window("window_left", 1.14, 1.14, 1.52, 2.2, -0.65, 0.92));
-        parts.add(window("window_right", -1.14, -1.14, 1.52, 2.2, -0.65, 0.92));
+        parts.add(window("windscreen_left", 0.04, 1.05, 1.6, 2.19, 0.875, 0.965));
+        parts.add(window("windscreen_right", -1.05, -0.04, 1.6, 2.19, 0.875, 0.965));
+        parts.add(window("window_rear", -0.98, 0.98, 1.62, 2.1, -0.8, -0.8));
+        parts.add(window("window_left", 1.14, 1.14, 1.55, 2.19, -0.64, 0.91));
+        parts.add(window("window_right", -1.14, -1.14, 1.55, 2.19, -0.64, 0.91));
         return parts;
     }
 

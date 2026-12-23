@@ -55,6 +55,8 @@ The utility truck: four sprung wheels, driving over natural terrain, two seats i
 bed, an interior with a working steering wheel, an engine that changes gear, fences and low branches giving way,
 people knocked aside, and turning it back over with a click. Placed by command. Not yet: fuel, vehicles bumping into each other, towing, working dials.
 
+It is modelled on the cargo Humvee, in woodland camouflage.
+
 Damage: health, plus an engine, fuel tank, four tyres and five windows that break by themselves. Arrows break glass
 and tyres but not steel; bullets, when they come, use the same rules. Blasts, crashes, long falls and fire hurt
 everything. As health falls: a little white smoke (75%), a lot of white smoke (50%), black smoke and a dead engine

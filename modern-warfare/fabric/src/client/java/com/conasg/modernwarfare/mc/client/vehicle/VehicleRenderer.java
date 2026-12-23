@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.SeatSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
@@ -52,6 +53,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     private final ObjEntityMesh rim;
     private final ObjEntityMesh wreck;
     private final ObjEntityMesh steering;
+    private final ObjEntityMesh bench;
 
     public VehicleRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -66,6 +68,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         wreck = mesh(resources, "utility_truck_wreck");
         wheel = mesh(resources, "utility_truck_wheel");
         steering = mesh(resources, "utility_truck_steering");
+        bench = mesh(resources, "utility_truck_bench");
         shadowRadius = 1.6f;
     }
 
@@ -147,6 +150,18 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         poseStack.rotate(Axis.ZP.rotation(-state.steer * STEERING_LOCK));
         steering.submit(poseStack, collector, BODY, state.lightCoords);
         poseStack.popPose();
+
+        for (SeatSpec seat : state.spec.seats()) {
+            if (seat.facing() != 0) {
+                poseStack.pushPose();
+                poseStack.translate(0, 0, seat.hips().z());
+                if (seat.hips().x() < 0) {
+                    poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
+                }
+                bench.submit(poseStack, collector, BODY, state.lightCoords);
+                poseStack.popPose();
+            }
+        }
 
         for (int i = 0; i < state.glass.length; i++) {
             PartSpec part = state.spec.parts().get(i);
