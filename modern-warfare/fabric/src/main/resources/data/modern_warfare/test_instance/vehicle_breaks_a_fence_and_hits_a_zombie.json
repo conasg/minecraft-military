@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:vehicle_breaks_a_fence_and_hits_a_zombie",
+  "environment": "modern_warfare:infrastructure",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 400,
+  "sky_access": true
+}

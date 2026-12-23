@@ -1,0 +1,151 @@
+package com.conasg.modernwarfare.mc.vehicle;
+
+import com.conasg.modernwarfare.core.vehicle.Box;
+import com.conasg.modernwarfare.core.vehicle.Ground;
+import com.conasg.modernwarfare.core.vehicle.VehicleBody;
+import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
+import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.mc.ModernWarfare;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Reads the blocks around a vehicle into the shapes its wheels and hull can touch. */
+public final class VehicleGround {
+
+    /** Fences and the like, which a moving vehicle goes straight through. */
+    public static final TagKey<Block> BREAKS = TagKey.create(Registries.BLOCK, ModernWarfare.id("vehicle_breaks"));
+    /** Leaves and tall plants, which would otherwise poke through the cab. */
+    public static final TagKey<Block> FLATTENS = TagKey.create(Registries.BLOCK, ModernWarfare.id("vehicle_flattens"));
+    /** Mud, snow and sand. */
+    public static final TagKey<Block> SOFT = TagKey.create(Registries.BLOCK, ModernWarfare.id("vehicle_soft_ground"));
+    /** Fast enough to break a fence, blocks per second. */
+    public static final double BREAKING_SPEED = 2.0;
+
+    private static final double SOFT_GRIP = 0.7;
+    private static final double ICE_GRIP = 0.3;
+
+    private VehicleGround() {
+    }
+
+    /** Null if part of it is not loaded, in which case the vehicle should wait. */
+    @Nullable
+    public static Ground around(Level level, VehicleSpec spec, VehicleState state) {
+        Box hull = VehicleBody.worldBounds(state.rotation(), state.position(), spec.bounds());
+        int x0 = (int) Math.floor(hull.minX() - 1.8);
+        int y0 = Math.max((int) Math.floor(hull.minY() - 2.0), level.getMinY());
+        int z0 = (int) Math.floor(hull.minZ() - 1.8);
+        int x1 = (int) Math.floor(hull.maxX() + 1.8);
+        int y1 = Math.min((int) Math.floor(hull.maxY() + 1.0), level.getMaxY());
+        int z1 = (int) Math.floor(hull.maxZ() + 1.8);
+        if (!level.hasChunksAt(x0, z0, x1, z1)) {
+            return null;
+        }
+        boolean breaking = state.velocity().length() > BREAKING_SPEED;
+        int nx = x1 - x0 + 1;
+        int nz = z1 - z0 + 1;
+        // Shapes of three layers at a time, so that each block can ask about the ones beside and above it.
+        VoxelShape[] below = null;
+        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking);
+        List<Box> boxes = new ArrayList<>();
+        List<Boolean> open = new ArrayList<>();
+        for (int y = y0; y <= y1; y++) {
+            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking);
+            for (int i = 0; i < here.length; i++) {
+                VoxelShape shape = here[i];
+                if (shape.isEmpty() || isBuried(below, here, above, i, nx, nz)) {
+                    continue;
+                }
+                boolean roofed = !above[i].isEmpty() && above[i].min(net.minecraft.core.Direction.Axis.Y) < 0.01;
+                for (AABB b : shape.toAabbs()) {
+                    int x = x0 + i % nx;
+                    int z = z0 + i / nx;
+                    boxes.add(new Box(x + b.minX, y + b.minY, z + b.minZ, x + b.maxX, y + b.maxY, z + b.maxZ));
+                    open.add(!(roofed && b.maxY > 0.99) && isTop(shape, b));
+                }
+            }
+            below = here;
+            here = above;
+        }
+        boolean[] tops = new boolean[open.size()];
+        for (int i = 0; i < tops.length; i++) {
+            tops[i] = open.get(i);
+        }
+        BlockPos middle = BlockPos.containing(state.position().x(), state.position().y() + 0.2, state.position().z());
+        return new Ground(boxes, tops, grip(level, middle), waterLevel(level, middle));
+    }
+
+    private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking) {
+        VoxelShape[] shapes = new VoxelShape[nx * nz];
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < shapes.length; i++) {
+            BlockState block = level.getBlockState(at.set(x0 + i % nx, y, z0 + i / nx));
+            shapes[i] = block.is(FLATTENS) || (breaking && block.is(BREAKS))
+                    ? net.minecraft.world.phys.shapes.Shapes.empty() : block.getCollisionShape(level, at);
+        }
+        return shapes;
+    }
+
+    /** Whether it has solid blocks above and on every side, so that nothing could touch it. */
+    private static boolean isBuried(VoxelShape @Nullable [] below, VoxelShape[] here, VoxelShape[] above, int i,
+                                    int nx, int nz) {
+        int x = i % nx;
+        int z = i / nx;
+        return isFull(above[i]) && (below == null || isFull(below[i]))
+                && (x == 0 || isFull(here[i - 1])) && (x == nx - 1 || isFull(here[i + 1]))
+                && (z == 0 || isFull(here[i - nx])) && (z == nz - 1 || isFull(here[i + nx]));
+    }
+
+    private static boolean isFull(VoxelShape shape) {
+        return Block.isShapeFullBlock(shape);
+    }
+
+    /** Whether nothing else in the same block sits on this piece, as the back of a stair does on its foot. */
+    private static boolean isTop(VoxelShape shape, AABB piece) {
+        double x = (piece.minX + piece.maxX) / 2;
+        double z = (piece.minZ + piece.maxZ) / 2;
+        for (AABB o : shape.toAabbs()) {
+            if (o.minY >= piece.maxY - 0.01 && x > o.minX && x < o.maxX && z > o.minZ && z < o.maxZ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static double grip(Level level, BlockPos at) {
+        for (BlockPos pos : List.of(at, at.below())) {
+            BlockState block = level.getBlockState(pos);
+            if (block.is(SOFT)) {
+                return SOFT_GRIP;
+            }
+            if (block.getBlock().getFriction() > 0.9f) {
+                return ICE_GRIP;
+            }
+        }
+        return 1.0;
+    }
+
+    private static double waterLevel(Level level, BlockPos from) {
+        double surface = Double.NEGATIVE_INFINITY;
+        for (int up = 0; up < 5; up++) {
+            BlockPos at = from.above(up);
+            FluidState fluid = level.getFluidState(at);
+            if (!fluid.is(FluidTags.WATER)) {
+                break;
+            }
+            surface = at.getY() + fluid.getHeight(level, at);
+        }
+        return surface;
+    }
+}

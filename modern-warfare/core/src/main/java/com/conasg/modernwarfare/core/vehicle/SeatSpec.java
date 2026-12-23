@@ -1,0 +1,14 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import com.conasg.modernwarfare.core.math.Vec3;
+
+/**
+ * A place to sit.
+ *
+ * @param hips  where the occupant's hips rest, in the vehicle's space
+ * @param eyes  where they see from
+ * @param exit  where they stand after getting out, at ground level
+ * @param drives whether this seat has the controls
+ */
+public record SeatSpec(Vec3 hips, Vec3 eyes, Vec3 exit, boolean drives) {
+}

@@ -57,6 +57,10 @@ public final class ModernWarfareGameTests {
         DroneRailGameTests droneRailGameTests = new DroneRailGameTests();
         reg("drone_launches_from_where_it_sits", droneRailGameTests::droneLaunchesFromWhereItSits);
         reg("blocked_rail_holds_fire", droneRailGameTests::blockedRailHoldsFire);
+        VehicleGameTests vehicleGameTests = new VehicleGameTests();
+        reg("vehicle_seats_two_and_lets_them_swap", vehicleGameTests::vehicleSeatsTwoAndLetsThemSwap);
+        reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);
+        reg("vehicle_is_turned_back_onto_its_wheels", vehicleGameTests::vehicleIsTurnedBackOntoItsWheels);
         CameraGameTests cameraGameTests = new CameraGameTests();
         reg("feed_loads_only_what_is_watched", cameraGameTests::feedLoadsOnlyWhatIsWatched);
         reg("screen_follows_a_group_and_shows_lost_cameras", cameraGameTests::screenFollowsAGroupAndShowsLostCameras);

@@ -1,0 +1,266 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import com.conasg.modernwarfare.core.math.Quat;
+import com.conasg.modernwarfare.core.math.Vec3;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntBinaryOperator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class VehicleBodyTest {
+
+    private static final DriverInput GO = new DriverInput(1, 0, false);
+
+    /** Columns of blocks around the truck whose tops are at the given heights. */
+    private static Ground around(VehicleState s, IntBinaryOperator height) {
+        List<Box> boxes = new ArrayList<>();
+        int cx = (int) Math.floor(s.position().x());
+        int cy = (int) Math.floor(s.position().y());
+        int cz = (int) Math.floor(s.position().z());
+        for (int x = cx - 5; x <= cx + 5; x++) {
+            for (int z = cz - 5; z <= cz + 5; z++) {
+                int top = height.applyAsInt(x, z);
+                for (int y = Math.min(top, cy) - 4; y < top; y++) {
+                    boxes.add(new Box(x, y, z, x + 1, y + 1, z + 1));
+                }
+            }
+        }
+        return Ground.of(boxes);
+    }
+
+    private static VehicleBody truck(double x, double y, double z, double yaw) {
+        return new VehicleBody(Vehicles.UTILITY_TRUCK,
+                VehicleState.parked(new Vec3(x, y, z), VehicleState.facing(yaw)));
+    }
+
+    private static void run(VehicleBody body, DriverInput input, int ticks, IntBinaryOperator height) {
+        for (int i = 0; i < ticks; i++) {
+            body.tick(input, around(body.state(), height));
+        }
+    }
+
+    @Test
+    void sitsStillOnItsSprings() {
+        VehicleBody body = truck(0.5, 0.5, 0.5, 30);
+        run(body, DriverInput.PARKED, 80, (x, z) -> 0);
+        assertEquals(4, body.wheelsDown());
+        assertTrue(body.state().velocity().length() < 0.02, "still moving " + body.state().velocity());
+        assertEquals(0, body.state().position().y(), 0.08);
+        assertTrue(body.state().up().y() > 0.9995);
+        for (int i = 0; i < 4; i++) {
+            assertTrue(body.compression(i) > 0.05 && body.compression(i) < 0.35, "wheel " + body.compression(i));
+        }
+    }
+
+    @Test
+    void picksUpSpeedStopsAndReverses() {
+        VehicleBody body = truck(0.5, 0, 0.5, 0);
+        run(body, GO, 60, (x, z) -> 0);
+        double three = body.state().forwardSpeed();
+        assertTrue(three > 9 && three < 16, "after 3 s: " + three);
+        run(body, GO, 400, (x, z) -> 0);
+        assertTrue(body.state().forwardSpeed() > 18, "top speed " + body.state().forwardSpeed());
+        double from = body.state().position().z();
+        run(body, new DriverInput(-1, 0, false), 45, (x, z) -> 0);
+        double stopped = body.state().position().z() - from;
+        assertTrue(stopped > 8 && stopped < 28, "stopped in " + stopped);
+        run(body, new DriverInput(-1, 0, false), 80, (x, z) -> 0);
+        assertTrue(body.state().forwardSpeed() < -3 && body.state().forwardSpeed() > -7);
+    }
+
+    @Test
+    void turnsLeftWithoutTippingOver() {
+        VehicleBody body = truck(0.5, 0, 0.5, 0);
+        run(body, GO, 60, (x, z) -> 0);
+        double yaw = body.state().yawDegrees();
+        double lean = 1;
+        for (int i = 0; i < 30; i++) {
+            run(body, new DriverInput(1, 1, false), 1, (x, z) -> 0);
+            lean = Math.min(lean, body.state().up().y());
+        }
+        double turned = yaw - body.state().yawDegrees();
+        assertTrue(turned > 30 && turned < 170, "turned " + turned);
+        assertTrue(lean > 0.95 && lean < 0.9999, "leaned to " + lean);
+    }
+
+    @Test
+    void ridesOverOneBlockLedges() {
+        for (double yaw : new double[] {0, 20, 45}) {
+            VehicleBody body = truck(0.5, 0, 0.5, yaw);
+            IntBinaryOperator ledge = (x, z) -> z >= 8 ? 1 : 0;
+            double hardest = 0;
+            double jolt = 0;
+            Vec3 last = body.state().velocity();
+            for (int i = 0; i < 120; i++) {
+                run(body, new DriverInput(0.5, 0, false), 1, ledge);
+                hardest = Math.max(hardest, body.knock());
+                jolt = Math.max(jolt, body.state().velocity().sub(last).length() * 20);
+                last = body.state().velocity();
+            }
+            assertTrue(body.state().position().z() > 12, yaw + " got to " + body.state().position());
+            assertEquals(1, body.state().position().y(), 0.1);
+            assertTrue(hardest < 2, "hull hit at " + hardest);
+            assertTrue(jolt < 60, "jolt " + jolt);
+        }
+    }
+
+    @Test
+    void climbsAHillOfBlockSteps() {
+        VehicleBody body = truck(0.5, 0, 0.5, 0);
+        run(body, GO, 240, (x, z) -> Math.clamp(Math.floorDiv(z - 6, 2), 0, 20));
+        assertTrue(body.state().position().y() > 15, "climbed to " + body.state().position());
+        assertTrue(body.state().up().y() > 0.6);
+    }
+
+    @Test
+    void doesNotClimbACliffAndFallOverBackwards() {
+        for (int steps = 0; steps <= 4; steps++) {
+            int foot = steps;
+            VehicleBody body = truck(0.5, 0, 0.5, 8);
+            double lean = 1;
+            for (int i = 0; i < 160; i++) {
+                run(body, GO, 1, (x, z) -> z < 10 ? 0 : z >= 10 + foot ? 12 : z - 9);
+                lean = Math.min(lean, body.state().up().y());
+            }
+            assertTrue(lean > 0.5, steps + " steps: leaned to " + lean);
+            assertTrue(body.state().position().y() < 6, steps + " steps: got to " + body.state().position());
+        }
+    }
+
+    @Test
+    void staysCalmOverHills() {
+        double lean = driveAcross((x, z) -> (int) Math.round(1.6 * Math.sin(x * 0.2) + 1.6 * Math.cos(z * 0.15)));
+        assertTrue(lean > 0.6, "leaned to " + lean);
+    }
+
+    @Test
+    void doesNotRollOverOnRoughGround() {
+        double lean = driveAcross((x, z) -> (int) Math.round(1.6 * Math.sin(x * 0.35) + 1.6 * Math.cos(z * 0.27)));
+        assertTrue(lean > 0.5, "leaned to " + lean);
+    }
+
+    private static double driveAcross(IntBinaryOperator rough) {
+        VehicleBody body = truck(0.5, 2, 0.5, 15);
+        double worst = 1;
+        double highest = 0;
+        for (int i = 0; i < 400; i++) {
+            run(body, new DriverInput(1, Math.sin(i * 0.03) * 0.5, false), 1, rough);
+            worst = Math.min(worst, body.state().up().y());
+            double above = body.state().position().y()
+                    - rough.applyAsInt((int) Math.floor(body.state().position().x()), (int) Math.floor(body.state().position().z()));
+            highest = Math.max(highest, above);
+        }
+        assertTrue(highest < 3.5, "flew to " + highest);
+        assertTrue(body.state().position().horizontalLength() > 60, "drove " + body.state().position());
+        return worst;
+    }
+
+    @Test
+    void wallStopsIt() {
+        VehicleBody body = truck(0.5, 0, 0.5, 0);
+        double hardest = 0;
+        for (int i = 0; i < 120; i++) {
+            run(body, GO, 1, (x, z) -> z >= 14 ? 4 : 0);
+            hardest = Math.max(hardest, body.knock());
+        }
+        assertTrue(hardest > 5, "hit at " + hardest);
+        assertTrue(body.state().position().z() < 11.7, "went in to " + body.state().position());
+        assertTrue(body.state().up().y() > 0.85, "ended at " + body.state().up());
+    }
+
+    @Test
+    void doesNotClimbALedgeItOnlyPassesBeside() {
+        VehicleBody body = truck(0.5, 0, 0.5, 0);
+        run(body, GO, 60, (x, z) -> x >= 2 ? 1 : 0);
+        assertTrue(body.state().up().y() > 0.999, "tilted " + body.state().up());
+        assertEquals(0, body.state().position().y(), 0.1);
+    }
+
+    @Test
+    void headingStaysSteadyOnItsNose() {
+        Quat noseDown = VehicleState.facing(40).times(Quat.aroundAxis(new Vec3(1, 0, 0), Math.PI / 2));
+        for (double wobble : new double[] {-0.02, 0.02}) {
+            VehicleState s = VehicleState.parked(Vec3.ZERO, Quat.aroundAxis(new Vec3(0.6, 0, 0.8), wobble).times(noseDown));
+            assertEquals(40, s.yawDegrees(), 3);
+        }
+        assertEquals(-170, VehicleState.parked(Vec3.ZERO, VehicleState.facing(190)).yawDegrees(), 1e-6);
+    }
+
+    @Test
+    void peopleAreKeptOutOfTheBodywork() {
+        VehicleState s = VehicleState.parked(new Vec3(10, 0, 0), VehicleState.facing(90));
+        VehicleSpec spec = Vehicles.UTILITY_TRUCK;
+        assertEquals(Vec3.ZERO, HullShape.clear(spec, s, new Vec3(10, 0, 2), 0.3, 1.8));
+        Vec3 out = HullShape.clear(spec, s, new Vec3(10, 0, 1.4), 0.3, 1.8);
+        assertTrue(out.z() > 0.05 && Math.abs(out.x()) < 1e-6, "pushed " + out);
+        assertTrue(HullShape.clear(spec, s, new Vec3(12, 1.3, 0), 0.3, 1.8).y() > 0.1, "stands in the bed");
+    }
+
+    @Test
+    void engineChangesGear() {
+        VehicleSpec.Engine engine = Vehicles.UTILITY_TRUCK.engine();
+        int changes = 0;
+        double last = 0;
+        for (double v = 0; v <= engine.topSpeed(); v += 0.1) {
+            double revs = EngineNote.revs(engine, v, 1);
+            assertTrue(revs > 0.1 && revs <= 1);
+            changes += revs < last - 0.2 ? 1 : 0;
+            last = revs;
+        }
+        assertEquals(engine.gears() - 1, changes);
+    }
+
+    @Test
+    void engineRecordingsAreNeverStretchedFar() {
+        List<EngineLayer> layers = List.of(new EngineLayer(0, 28, 50), new EngineLayer(28, 50, 88), new EngineLayer(50, 88, 0));
+        for (double revs = 0.18; revs <= 1; revs += 0.01) {
+            double speed = EngineLayer.firingAt(revs);
+            double power = 0;
+            for (EngineLayer layer : layers) {
+                double gain = layer.gain(speed);
+                power += gain * gain;
+                assertTrue(gain < 0.05 || (layer.pitch(speed) > 0.5 && layer.pitch(speed) < 1.85));
+            }
+            assertEquals(1, power, 1e-6, "loudness at revs " + revs);
+        }
+    }
+
+    @Test
+    void landsAfterADrop() {
+        VehicleBody body = truck(0.5, 4, 0.5, 0);
+        run(body, DriverInput.PARKED, 120, (x, z) -> 0);
+        assertEquals(0, body.state().position().y(), 0.1);
+        assertTrue(body.state().velocity().length() < 0.05);
+    }
+
+    @Test
+    void canBeTurnedBackOntoItsWheels() {
+        VehicleBody body = new VehicleBody(Vehicles.UTILITY_TRUCK, VehicleState.parked(new Vec3(0.5, 2.6, 0.5),
+                Quat.aroundAxis(new Vec3(0, 0, 1), Math.PI)));
+        run(body, DriverInput.PARKED, 80, (x, z) -> 0);
+        assertTrue(body.isOnItsSide());
+        assertTrue(body.state().position().y() > 2, "sank to " + body.state().position());
+        body.turnUpright();
+        run(body, DriverInput.PARKED, 120, (x, z) -> 0);
+        assertTrue(body.state().up().y() > 0.99, "ended " + body.state().up());
+        assertEquals(0, body.state().position().y(), 0.1);
+    }
+
+    @Test
+    void aPushOnOneSideRocksIt() {
+        VehicleBody body = truck(0.5, 0, 0.5, 0);
+        run(body, DriverInput.PARKED, 60, (x, z) -> 0);
+        body.push(new Vec3(-4200 * 3, 0, 0), body.state().toWorld(new Vec3(1.2, 2, 0)));
+        double lean = 1;
+        for (int i = 0; i < 60; i++) {
+            run(body, DriverInput.PARKED, 1, (x, z) -> 0);
+            lean = Math.min(lean, body.state().up().y());
+        }
+        assertTrue(lean < 0.998 && lean > 0.8, "leaned to " + lean);
+        assertTrue(body.state().up().y() > 0.999);
+    }
+}

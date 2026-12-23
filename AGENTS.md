@@ -32,6 +32,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare inspect <owa|cruise|ballistic|sam|abm|artillery> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
+  - `/modern_warfare vehicle utility_truck` — park a truck in front of you (hit it in creative mode to remove it).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
@@ -42,6 +43,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
 - **Default Keybinds (`modern_warfare`):**
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
   - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
+  - `Z` — change seat in a vehicle. Movement keys drive, jump is the handbrake, sneak gets out.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -103,6 +105,14 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The siren's sound is a client loop (`SirenSound`) made by `blender/build_siren_sound.py`; it follows the block's `LIT` state.
 - GameTest arenas are smaller than that range, so call `setInterceptorTerrainForTesting`, which also removes the minimum. Use `spawnHoverTarget` when counting rockets: a fast missile that close can be missed, and the replacement shot is correct.
 - `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow.
+
+## Vehicles
+- Read `docs/VEHICLES.md` before any vehicle work: it holds the agreed requirements, the design and the order of work. Update it when something is decided.
+- A vehicle is a `VehicleSpec` in `Vehicles` (`:core`). Vehicle space is +Z forward, +X left, origin on the ground. Its numbers must match the model script (`build_utility_truck.py`).
+- `VehicleBody` (`:core`) is all the physics. Wheels rise in a smooth S before a ledge (`WheelSupport`); `restWheels` then draws them hanging down to the real ground, so the body seems to ride on its springs. To shove a vehicle call `VehicleEntity.push`, never `setDeltaMovement`.
+- The driver's own game runs the physics and reports to the server (`VehiclePayloads.Drive`). With nobody driving, the server runs it and lets the vehicle sleep once still. The game's own movement packets are ignored, and `getControllingPassenger` stays null on purpose: otherwise the game sends its own and rejects climbing.
+- The entity's box is only the upright box around the turned hull. Use `HullShape` to ask whether something really touches it.
+- Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 
 ## Camera Feeds
 - `CameraRegistry` remembers every placed camera, so a `CctvMonitorBlockEntity` can list and aim them without loading their land. The screen decides which cells are live (camera exists, has power, reachable by cable or radio link) and calls `FeedSessions.watch` for players who can see it. A feed lapses a few seconds after the last call.

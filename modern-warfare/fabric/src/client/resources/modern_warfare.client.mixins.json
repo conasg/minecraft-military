@@ -9,6 +9,7 @@
     "CameraMixin",
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
+    "FirstPersonHandsMixin",
     "GameRendererMixin",
     "HudMixin",
     "InventoryScreenCommsSlotMixin",

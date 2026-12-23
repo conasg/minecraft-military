@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
@@ -63,6 +65,7 @@ public final class ModernWarfareCommand {
                                                         Commands.argument("to", Vec3Argument.vec3()),
                                                         "cruise", true))))
                                 .then(inspectBranch())
+                                .then(vehicleBranch())
                                 .then(Commands.literal("radar").executes(ModernWarfareCommand::reportRadar))
                                 .then(Commands.literal("reload").executes(ModernWarfareCommand::reloadConfig))));
     }
@@ -146,6 +149,22 @@ public final class ModernWarfareCommand {
                             .executes(ctx -> inspect(ctx, kind, FloatArgumentType.getFloat(ctx, "pitch")))));
         }
         return node;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> vehicleBranch() {
+        return Commands.literal("vehicle").then(Commands.literal(Vehicles.UTILITY_TRUCK.id())
+                .executes(ctx -> spawnVehicle(ctx.getSource())));
+    }
+
+    /** Sets one down in front of the player, side on, until there is a proper way to build them. */
+    private static int spawnVehicle(CommandSourceStack src) {
+        ServerLevel level = src.getLevel();
+        float yaw = src.getRotation().y;
+        VehicleEntity truck = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, level, Vehicles.UTILITY_TRUCK);
+        truck.park(src.getPosition().add(Vec3.directionFromRotation(0.0f, yaw).scale(4.5)).add(0.0, 0.3, 0.0), yaw - 90.0f);
+        level.addFreshEntity(truck);
+        src.sendSuccess(() -> Component.translatable("command.modern_warfare.vehicle", truck.getDisplayName()), false);
+        return 1;
     }
 
     private static int inspect(CommandContext<CommandSourceStack> ctx, String kind, float pitchDeg) {

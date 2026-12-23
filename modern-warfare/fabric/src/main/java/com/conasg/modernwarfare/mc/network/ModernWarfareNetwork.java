@@ -53,6 +53,7 @@ public final class ModernWarfareNetwork {
             POI_LIMITER.clear();
             TEAM_LIMITER.clear();
         });
+        com.conasg.modernwarfare.mc.vehicle.VehiclePayloads.register();
         // S2C payload types
         PayloadTypeRegistry.clientboundPlay().register(OpenRadarPayload.TYPE, OpenRadarPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenConsolePayload.TYPE, OpenConsolePayload.CODEC);

@@ -2,6 +2,10 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
+import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import org.joml.Quaternionf;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -27,6 +31,24 @@ public abstract class AvatarRendererMixin {
             if (avatar instanceof LocalPlayer) {
                 state.nameTag = null;
             }
+        }
+    }
+
+    @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
+            at = @At("TAIL"))
+    private void modernWarfare$leanWithVehicle(Avatar avatar, AvatarRenderState state, float partialTick,
+                                               CallbackInfo ci) {
+        state.setData(VehicleRenderer.SEAT_TILT, avatar.getVehicle() instanceof VehicleEntity vehicle
+                ? VehicleRenderer.tilt(vehicle.state(partialTick)) : null);
+    }
+
+    @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+            at = @At("HEAD"))
+    private void modernWarfare$tiltInSeat(AvatarRenderState state, PoseStack poseStack, float bodyYaw, float scale,
+                                          CallbackInfo ci) {
+        Quaternionf tilt = state.getData(VehicleRenderer.SEAT_TILT);
+        if (tilt != null) {
+            poseStack.rotate(tilt);
         }
     }
 }

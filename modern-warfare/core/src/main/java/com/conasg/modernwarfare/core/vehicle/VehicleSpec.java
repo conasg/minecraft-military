@@ -1,0 +1,67 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import com.conasg.modernwarfare.core.math.Vec3;
+
+import java.util.List;
+
+/**
+ * Everything that makes one kind of vehicle different from another. Vehicle space has +Z forward, +X to the left
+ * and +Y up, with the origin on the ground below its middle. Lengths are blocks, masses kilograms.
+ *
+ * @param balance the centre of mass
+ * @param hull    boxes that bump into things
+ */
+public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
+                          Suspension suspension, Engine engine, Steering steering, double grip, double wading,
+                          List<SeatSpec> seats) {
+
+    /**
+     * @param bounce  how often the body would bob on its springs, per second: low is soft
+     * @param damping 0 bobs for ever, 1 does not bob at all
+     * @param travel  how far a wheel moves between hanging free and fully pressed in
+     * @param climb   the tallest ledge the wheels ride up
+     * @param reach   how far ahead a wheel starts to rise for a ledge. Longer is smoother and less exact
+     */
+    public record Suspension(double bounce, double damping, double travel, double climb, double reach) {
+    }
+
+    /**
+     * @param pull     acceleration from rest
+     * @param power    how much of that is left at speed: pull falls off above this speed
+     * @param topSpeed forwards, blocks per second
+     * @param reverse  top speed backwards
+     * @param brakes   deceleration
+     * @param gears    forward gears, for the engine's note
+     */
+    public record Engine(double pull, double power, double topSpeed, double reverse, double brakes, int gears) {
+    }
+
+    /**
+     * @param angle  the most the wheels turn, radians
+     * @param steady speed at which half of that is left
+     * @param rate   full locks per second
+     */
+    public record Steering(double angle, double steady, double rate) {
+    }
+
+    public VehicleSpec {
+        hull = List.copyOf(hull);
+        wheels = List.copyOf(wheels);
+        seats = List.copyOf(seats);
+    }
+
+    /** One box around the whole hull. */
+    public Box bounds() {
+        double[] lo = {1e9, 1e9, 1e9};
+        double[] hi = {-1e9, -1e9, -1e9};
+        for (Box b : hull) {
+            lo[0] = Math.min(lo[0], b.minX());
+            lo[1] = Math.min(lo[1], b.minY());
+            lo[2] = Math.min(lo[2], b.minZ());
+            hi[0] = Math.max(hi[0], b.maxX());
+            hi[1] = Math.max(hi[1], b.maxY());
+            hi[2] = Math.max(hi[2], b.maxZ());
+        }
+        return new Box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+    }
+}

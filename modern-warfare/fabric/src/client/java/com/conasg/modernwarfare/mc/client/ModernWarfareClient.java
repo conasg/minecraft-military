@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
+import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
+import com.conasg.modernwarfare.mc.client.vehicle.VehicleSound;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.WallDisplayRenderer;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
@@ -199,6 +203,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             }
         });
 
+        VehicleDriver.register();
         registerEntityRenderers();
         registerBlockEntityRenderers();
         registerScreens();
@@ -211,6 +216,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.BALLISTIC_MISSILE, CruiseMissileRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.OWA_DRONE, OwaDroneRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.DRONE, DroneRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.UTILITY_TRUCK, VehicleRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
     }
 
@@ -327,6 +333,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
 
         ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             Minecraft mc = Minecraft.getInstance();
+            if (entity instanceof VehicleEntity vehicle) {
+                VehicleSound.start(mc.getSoundManager(), vehicle);
+            }
             if (entity instanceof CruiseMissileEntity missile) {
                 mc.getSoundManager().play(new MissileSoundInstance(missile));
                 if (missile instanceof BallisticMissileEntity ballistic) {

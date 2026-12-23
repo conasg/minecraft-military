@@ -32,6 +32,8 @@ import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.BlockPos;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.Registry;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
@@ -110,6 +112,8 @@ public final class ModernWarfareRegistries {
             registerEntity("owa_drone", OwaDroneEntity::new, 2.5f, 0.65f, 24, 1);
     public static final EntityType<BallisticMissileEntity> BALLISTIC_MISSILE =
             registerEntity("ballistic_missile", BallisticMissileEntity::new, 0.6f, 0.6f, 32, 1);
+    public static final EntityType<VehicleEntity> UTILITY_TRUCK = registerEntity("utility_truck",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.UTILITY_TRUCK), 2.4f, 2.4f, 16, 20);
 
     // --- Blocks, BlockEntities & BlockItems ---
 

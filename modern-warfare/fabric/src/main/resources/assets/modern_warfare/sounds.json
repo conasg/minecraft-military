@@ -84,6 +84,33 @@
       }
     ]
   },
+  "truck_engine_idle": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:truck_engine_idle",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "truck_engine_mid": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:truck_engine_mid",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "truck_engine_high": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:truck_engine_high",
+        "attenuation_distance": 64
+      }
+    ]
+  },
   "drone_rotor": {
     "subtitle": "subtitles.modern_warfare.drone_rotor",
     "sounds": [

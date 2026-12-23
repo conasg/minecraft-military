@@ -1,0 +1,405 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import com.conasg.modernwarfare.core.math.Quat;
+import com.conasg.modernwarfare.core.math.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A vehicle's body, carried on independently sprung wheels. Every push, from an engine to an explosion, is an
+ * impulse at a point, so the springs answer all of them without being told what happened.
+ */
+public final class VehicleBody {
+
+    /** Heavier than Earth's, to match how things fall in Minecraft. */
+    static final double GRAVITY = 18.0;
+    private static final int STEPS = 10;
+    /** Below this the tyres push from higher up than they touch, so that a tight turn does not tip it over. */
+    private static final double STEADYING = 0.65;
+    /** Block stairs rise at 0.71. Nosed up more than this it starts to lose its pull, so it cannot climb a cliff. */
+    private static final double STEEP = 0.72;
+    private static final double TOO_STEEP = 0.86;
+    private static final double RIGHTING_SECONDS = 2.0;
+
+    private final VehicleSpec spec;
+    private final List<Vec3> hullPoints;
+    private final Vec3 inertia;
+    private final double[] compression;
+    private final double[] support;
+
+    private VehicleState state;
+    private Vec3 centre;
+    private Vec3 velocity;
+    private Vec3 spin;
+    private Quat rotation;
+    private double steer;
+    private double righting;
+    private double knock;
+    private int wheelsDown;
+
+    public VehicleBody(VehicleSpec spec, VehicleState state) {
+        this.spec = spec;
+        this.hullPoints = surfacePoints(spec.hull());
+        Box b = spec.bounds();
+        double x = b.maxX() - b.minX();
+        double y = b.maxY() - b.minY();
+        double z = b.maxZ() - b.minZ();
+        this.inertia = new Vec3(y * y + z * z, x * x + z * z, x * x + y * y).scale(spec.mass() / 12);
+        this.compression = new double[spec.wheels().size()];
+        this.support = new double[compression.length];
+        java.util.Arrays.fill(support, Double.NaN);
+        set(state);
+    }
+
+    public VehicleSpec spec() {
+        return spec;
+    }
+
+    public VehicleState state() {
+        return state;
+    }
+
+    public void set(VehicleState next) {
+        state = next;
+        rotation = next.rotation().normalize();
+        centre = next.position().add(rotation.rotate(spec.balance()));
+        velocity = next.velocity();
+        spin = next.spin();
+        steer = next.steer();
+    }
+
+    /** How far each wheel is pressed in, from 0 hanging free. */
+    public double compression(int wheel) {
+        return compression[wheel];
+    }
+
+    public int wheelsDown() {
+        return wheelsDown;
+    }
+
+    /** The hardest the hull was hit by the ground in the last tick, as a change of speed. */
+    public double knock() {
+        return knock;
+    }
+
+    /** Starts turning it back onto its wheels. */
+    public void turnUpright() {
+        righting = RIGHTING_SECONDS;
+    }
+
+    public boolean isOnItsSide() {
+        return state.up().y() < 0.45;
+    }
+
+    /** Pushes at a point in the world, in kilogram blocks per second. */
+    public void push(Vec3 impulse, Vec3 at) {
+        velocity = velocity.add(impulse.scale(1 / spec.mass()));
+        spin = spin.add(turnFrom(at.sub(centre).cross(impulse)));
+        state = capture(state.throttle());
+    }
+
+    /** Moves on by one game tick. */
+    public void tick(DriverInput input, Ground ground) {
+        double dt = 0.05 / STEPS;
+        knock = 0;
+        double wantSteer = Vec3.clamp(input.steer(), -1, 1);
+        double turn = spec.steering().rate() * 0.05 * (wantSteer * steer <= 0 ? 1.6 : 1);
+        steer += Vec3.clamp(wantSteer - steer, -turn, turn);
+        for (int i = 0; i < STEPS; i++) {
+            step(input, ground, dt);
+        }
+        state = capture(input.throttle());
+    }
+
+    private VehicleState capture(double throttle) {
+        return new VehicleState(centre.sub(rotation.rotate(spec.balance())), rotation, velocity, spin, steer,
+                throttle);
+    }
+
+    private void step(DriverInput input, Ground ground, double dt) {
+        Vec3 up = rotation.rotate(Vec3.UP);
+        velocity = velocity.add(0, -GRAVITY * dt, 0);
+        double depth = Vec3.clamp((ground.water() - (centre.y() - spec.balance().y())) / spec.wading(), 0, 2);
+        velocity = velocity.scale(1 - (0.02 + 1.2 * depth) * dt);
+        Vec3 turning = up.scale(spin.dot(up));
+        double calm = (wheelsDown > 0 ? 3.0 : 1.2) + depth;
+        spin = turning.scale(1 - (0.6 + depth) * dt).add(spin.sub(turning).scale(1 - calm * dt));
+
+        if (righting > 0) {
+            righting -= dt;
+            if (up.y() > 0.97) {
+                righting = 0;
+            } else {
+                Vec3 axis = up.cross(Vec3.UP);
+                axis = axis.length() < 0.05 ? rotation.rotate(new Vec3(0, 0, 1)) : axis.normalize();
+                spin = axis.scale(2.4);
+                velocity = new Vec3(velocity.x() * 0.98, up.y() < 0.6 ? 0.8 : -0.5, velocity.z() * 0.98);
+            }
+        }
+
+        rollOnWheels(depth > 1 ? new DriverInput(0, input.steer(), input.handbrake()) : input, ground, up, dt);
+        bump(ground);
+
+        centre = centre.add(velocity.scale(dt));
+        rotation = rotation.spun(spin, dt);
+    }
+
+    private void rollOnWheels(DriverInput input, Ground ground, Vec3 up, double dt) {
+        // Every wheel is driven, so those in the air pass their share to the rest.
+        double lent = Math.min(2.5, (double) spec.wheels().size() / Math.max(1, wheelsDown));
+        wheelsDown = 0;
+        VehicleSpec.Suspension s = spec.suspension();
+        int count = spec.wheels().size();
+        double share = spec.mass() / count;
+        double omega = 2 * Math.PI * s.bounce();
+        double stiffness = share * omega * omega;
+        double damper = 2 * s.damping() * share * omega;
+        double speed = velocity.dot(rotation.rotate(new Vec3(0, 0, 1)));
+        double angle = steer * spec.steering().angle() / (1 + Math.abs(speed) / spec.steering().steady());
+
+        for (int i = 0; i < count; i++) {
+            WheelSpec wheel = spec.wheels().get(i);
+            Vec3 hub = centre.add(rotation.rotate(wheel.hub().sub(spec.balance())));
+            Vec3 heading = rotation.rotate(new Vec3(Math.sin(angle * wheel.steering()), 0,
+                    Math.cos(angle * wheel.steering())));
+            Vec3 flat = heading.horizontalUnit();
+            double bottom = hub.y() - wheel.radius();
+            WheelSupport under = up.y() < 0.45 ? null
+                    : WheelSupport.under(hub, flat, bottom + s.climb() + 0.2, s, ground);
+            if (under == null || under.height() < bottom) {
+                compression[i] = 0;
+                support[i] = Double.NaN;
+                continue;
+            }
+            // A ledge met side-on has no smooth way up, so limit how fast the ground can seem to rise.
+            double before = Double.isNaN(support[i]) ? Math.min(under.height(), bottom + s.travel()) : support[i];
+            double rise = (5 + 1.3 * Math.abs(speed)) * dt;
+            support[i] = Math.min(under.height(), before + rise);
+            double pressed = (support[i] - bottom) / up.y();
+            compression[i] = Vec3.clamp(pressed, 0, s.travel());
+            if (pressed <= 0) {
+                continue;
+            }
+            wheelsDown++;
+
+            Vec3 normal = new Vec3(-flat.x() * under.slope(), 1, -flat.z() * under.slope()).normalize();
+            Vec3 touch = hub.add(up.scale(pressed - wheel.radius()));
+            Vec3 moving = velocityAt(touch);
+            double closing = -moving.dot(normal);
+            double load = stiffness * pressed + damper * closing;
+            if (pressed > s.travel()) {
+                load += stiffness * 5 * (pressed - s.travel());
+            }
+            load = Vec3.clamp(load, 0, share * GRAVITY * 5);
+            pushFor(normal.scale(load), touch, dt);
+
+            Vec3 along = heading.sub(normal.scale(heading.dot(normal))).normalize();
+            Vec3 across = normal.cross(along);
+            Vec3 high = touch.add(up.scale(centre.sub(touch).dot(up) * STEADYING));
+            moving = velocityAt(high);
+            double hold = spec.grip() * ground.grip() * Math.max(load, share * GRAVITY * 0.3);
+            double wanted = drive(input, along, speed, spec.mass() * wheel.drive() * lent);
+            double stopping = braking(input, speed) * share;
+            double roll = moving.dot(along);
+            wanted -= Vec3.clamp(roll * share * 0.5 / dt, -stopping, stopping);
+            double slide = -moving.dot(across) * share * 0.35 / dt;
+            double total = Math.hypot(wanted, slide);
+            double keep = total > hold ? hold / total : 1;
+            pushFor(along.scale(wanted * keep).add(across.scale(slide * keep)), high, dt);
+        }
+    }
+
+    /** The engine's push. In low gear it also makes up for the hill, so a loaded truck can climb block steps. */
+    private double drive(DriverInput input, Vec3 along, double speed, double mass) {
+        VehicleSpec.Engine e = spec.engine();
+        double throttle = Vec3.clamp(input.throttle(), -1, 1);
+        if (throttle == 0 || input.handbrake() || throttle * speed < -0.5) {
+            return 0;
+        }
+        double limit = throttle > 0 ? e.topSpeed() : e.reverse();
+        double fade = Math.min(1, e.power() / Math.max(Math.abs(speed), 0.1));
+        double push = e.pull() * fade * Math.max(0, 1 - Math.pow(Math.abs(speed) / limit, 4));
+        double hill = Math.max(0, Math.max(along.y(), rotation.rotate(new Vec3(0, 0, 1)).y()) * Math.signum(throttle)) * GRAVITY * 1.1 * Math.min(1, fade * 1.2);
+        double steepness = rotation.rotate(new Vec3(0, 0, 1)).y() * Math.signum(throttle);
+        double pull = Vec3.clamp((TOO_STEEP - steepness) / (TOO_STEEP - STEEP), 0, 1);
+        return mass * pull * (throttle * push + Math.signum(throttle) * hill);
+    }
+
+    private double braking(DriverInput input, double speed) {
+        double most = spec.engine().brakes();
+        if (input.handbrake()) {
+            return most * 1.4;
+        }
+        if (input.throttle() * speed < -0.5) {
+            return most * Math.abs(input.throttle());
+        }
+        // Off the pedals it rolls gently to a stop, and then holds.
+        return input.throttle() != 0 ? 0.1 : Math.abs(speed) < 0.6 ? most : 1.4;
+    }
+
+    /** Keeps the bodywork out of the blocks. */
+    private void bump(Ground ground) {
+        if (righting > 0) {
+            return;
+        }
+        double reach = 4;
+        Box near = new Box(centre.x() - reach, centre.y() - reach, centre.z() - reach,
+                centre.x() + reach, centre.y() + reach, centre.z() + reach);
+        List<Box> boxes = new ArrayList<>();
+        Box hull = worldBounds(rotation, centre.sub(rotation.rotate(spec.balance())), spec.bounds());
+        for (Box box : ground.boxes()) {
+            if (box.overlaps(hull) && box.overlaps(near.grow(4))) {
+                boxes.add(box);
+            }
+        }
+        if (boxes.isEmpty()) {
+            return;
+        }
+        for (Vec3 local : hullPoints) {
+            Vec3 at = centre.add(rotation.rotate(local.sub(spec.balance())));
+            for (Box box : boxes) {
+                if (box.contains(at)) {
+                    pushOut(at, box, boxes);
+                    break;
+                }
+            }
+        }
+    }
+
+    private void pushOut(Vec3 at, Box box, List<Box> boxes) {
+        double up = box.maxY() - at.y();
+        double[] depth = {up, at.x() - box.minX(), box.maxX() - at.x(), at.z() - box.minZ(), box.maxZ() - at.z(),
+                at.y() - box.minY()};
+        Vec3[] ways = {Vec3.UP, new Vec3(-1, 0, 0), new Vec3(1, 0, 0), new Vec3(0, 0, -1), new Vec3(0, 0, 1),
+                new Vec3(0, -1, 0)};
+        int best = -1;
+        for (int i = 0; i < ways.length; i++) {
+            if ((best < 0 || depth[i] < depth[best]) && isClear(at.add(ways[i].scale(depth[i] + 0.02)), boxes)) {
+                best = i;
+                if (i == 0 && up < 0.5) {
+                    break; // it can slide over a low edge instead of stopping dead
+                }
+            }
+        }
+        if (best < 0) {
+            return;
+        }
+        Vec3 normal = ways[best];
+        Vec3 arm = at.sub(centre);
+        Vec3 moving = velocityAt(at);
+        double into = -moving.dot(normal);
+        double part = Math.min(depth[best] * 8, 1.8);
+        if (into + part <= 0) {
+            return;
+        }
+        double yields = 1 / spec.mass() + turnFrom(arm.cross(normal)).cross(arm).dot(normal);
+        double impulse = (into + part) / yields;
+        if (best != 0) {
+            knock = Math.max(knock, into);
+        }
+        applyImpulse(normal.scale(impulse), arm);
+        Vec3 along = velocityAt(at);
+        along = along.sub(normal.scale(along.dot(normal)));
+        double sliding = along.length();
+        if (sliding > 1e-3) {
+            applyImpulse(along.scale(-Math.min(impulse * 0.35, sliding / yields * 0.5) / sliding), arm);
+        }
+    }
+
+    private static boolean isClear(Vec3 at, List<Box> boxes) {
+        for (Box box : boxes) {
+            if (box.contains(at)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Vec3 velocityAt(Vec3 at) {
+        return velocity.add(spin.cross(at.sub(centre)));
+    }
+
+    private void pushFor(Vec3 force, Vec3 at, double dt) {
+        applyImpulse(force.scale(dt), at.sub(centre));
+    }
+
+    private void applyImpulse(Vec3 impulse, Vec3 arm) {
+        velocity = velocity.add(impulse.scale(1 / spec.mass()));
+        spin = spin.add(turnFrom(arm.cross(impulse)));
+    }
+
+    /** The change of spin a turning impulse gives, which depends on which way the vehicle lies. */
+    private Vec3 turnFrom(Vec3 twist) {
+        Vec3 local = rotation.inverse().rotate(twist);
+        return rotation.rotate(new Vec3(local.x() / inertia.x(), local.y() / inertia.y(), local.z() / inertia.z()));
+    }
+
+    /**
+     * How far each wheel is pressed in when it rests on the ground as drawn. The body starts to rise before a
+     * ledge, and this lets the wheels hang down to meet the ground meanwhile.
+     */
+    public static void restWheels(VehicleSpec spec, VehicleState state, Ground ground, double[] pressed) {
+        Vec3 up = state.up();
+        for (int i = 0; i < pressed.length; i++) {
+            WheelSpec wheel = spec.wheels().get(i);
+            Vec3 hub = state.toWorld(wheel.hub());
+            double r = wheel.radius();
+            double need = Double.NEGATIVE_INFINITY;
+            for (int b = 0; b < ground.boxes().size(); b++) {
+                Box box = ground.boxes().get(b);
+                if (!ground.open()[b] || box.maxY() > hub.y() + spec.suspension().travel() + r) {
+                    continue;
+                }
+                double dx = Math.max(0, Math.max(box.minX() - hub.x(), hub.x() - box.maxX()));
+                double dz = Math.max(0, Math.max(box.minZ() - hub.z(), hub.z() - box.maxZ()));
+                double off = dx * dx + dz * dz;
+                if (off < r * r) {
+                    need = Math.max(need, box.maxY() + Math.sqrt(r * r - off));
+                }
+            }
+            pressed[i] = Vec3.clamp((need - hub.y()) / Math.max(0.4, up.y()), 0, spec.suspension().travel());
+        }
+    }
+
+    /** The upright box around a turned one. */
+    public static Box worldBounds(Quat rotation, Vec3 origin, Box box) {
+        double x = (box.maxX() - box.minX()) / 2;
+        double y = (box.maxY() - box.minY()) / 2;
+        double z = (box.maxZ() - box.minZ()) / 2;
+        Vec3 mid = origin.add(rotation.rotate(new Vec3(box.minX() + x, box.minY() + y, box.minZ() + z)));
+        Vec3 a = rotation.rotate(new Vec3(x, 0, 0));
+        Vec3 b = rotation.rotate(new Vec3(0, y, 0));
+        Vec3 c = rotation.rotate(new Vec3(0, 0, z));
+        double rx = Math.abs(a.x()) + Math.abs(b.x()) + Math.abs(c.x());
+        double ry = Math.abs(a.y()) + Math.abs(b.y()) + Math.abs(c.y());
+        double rz = Math.abs(a.z()) + Math.abs(b.z()) + Math.abs(c.z());
+        return new Box(mid.x() - rx, mid.y() - ry, mid.z() - rz, mid.x() + rx, mid.y() + ry, mid.z() + rz);
+    }
+
+    /** Points over the skin of the hull, close enough together that no block fits between them. */
+    private static List<Vec3> surfacePoints(List<Box> hull) {
+        List<Vec3> points = new ArrayList<>();
+        for (Box b : hull) {
+            int nx = cells(b.maxX() - b.minX());
+            int ny = cells(b.maxY() - b.minY());
+            int nz = cells(b.maxZ() - b.minZ());
+            for (int i = 0; i <= nx; i++) {
+                for (int j = 0; j <= ny; j++) {
+                    for (int k = 0; k <= nz; k++) {
+                        if (i == 0 || i == nx || j == 0 || j == ny || k == 0 || k == nz) {
+                            points.add(new Vec3(b.minX() + (b.maxX() - b.minX()) * i / nx,
+                                    b.minY() + (b.maxY() - b.minY()) * j / ny,
+                                    b.minZ() + (b.maxZ() - b.minZ()) * k / nz));
+                        }
+                    }
+                }
+            }
+        }
+        return List.copyOf(points);
+    }
+
+    private static int cells(double length) {
+        return Math.max(1, (int) Math.ceil(length / 0.8));
+    }
+}

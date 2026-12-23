@@ -21,6 +21,9 @@ public final class ModernWarfareSounds {
     public static final SoundEvent CONSOLE_LAUNCH = registerSound("console_launch");
     public static final SoundEvent SIREN = registerSound("siren");
     public static final SoundEvent DRONE_ROTOR = registerSound("drone_rotor");
+    public static final SoundEvent TRUCK_ENGINE_IDLE = registerSound("truck_engine_idle");
+    public static final SoundEvent TRUCK_ENGINE_MID = registerSound("truck_engine_mid");
+    public static final SoundEvent TRUCK_ENGINE_HIGH = registerSound("truck_engine_high");
     public static final SoundEvent OWA_FLIGHT = registerSound("owa_flight");
     public static final SoundEvent OWA_DIVE = registerSound("owa_dive");
     public static final SoundEvent OWA_LAUNCH = registerSound("owa_launch");

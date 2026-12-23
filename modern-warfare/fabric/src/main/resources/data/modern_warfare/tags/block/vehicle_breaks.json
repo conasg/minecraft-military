@@ -1,0 +1,12 @@
+{
+  "values": [
+    "#minecraft:wooden_fences",
+    "#minecraft:fence_gates",
+    "minecraft:bamboo",
+    "minecraft:sugar_cane",
+    "minecraft:cactus",
+    "minecraft:pumpkin",
+    "minecraft:melon",
+    "minecraft:hay_block"
+  ]
+}
