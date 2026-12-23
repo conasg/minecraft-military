@@ -58,10 +58,11 @@ final class AirframeEffectsRenderer {
             }
             Vec3 velocity = missile.getDeltaMovement().scale(20.0);
             Vec3 body = missile.getPosition(partialTick).add(0.0, CENTRELINE, 0.0);
-            if (velocity.length() < MIN_FLIGHT_SPEED || !body.closerThan(camera, VIEW_DISTANCE)) {
+            if (!missile.isMotorBurning() || velocity.length() < MIN_FLIGHT_SPEED
+                    || !body.closerThan(camera, VIEW_DISTANCE)) {
                 continue;
             }
-            Vec3 forward = velocity.normalize();
+            Vec3 forward = missile.nose(partialTick);
             boolean jet = !(missile instanceof OwaDroneEntity);
             Vec3 tail = body.subtract(forward.scale(jet ? CRUISE_TAIL : OWA_TAIL));
             HeatHaze.addJet(tail, forward.reverse(), jet ? 0.42f : 0.20f, jet ? 9.0f : 2.5f);

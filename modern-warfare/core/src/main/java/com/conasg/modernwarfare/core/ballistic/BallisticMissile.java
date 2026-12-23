@@ -29,6 +29,8 @@ public final class BallisticMissile implements Flight {
 
     public enum Phase { BOOST, MIDCOURSE }
 
+    private static final double TUBE_SECONDS = 0.35;
+
     private final BallisticConfig cfg;
     private final Warhead warhead;
     private final TerrainSampler terrain;
@@ -347,6 +349,18 @@ public final class BallisticMissile implements Flight {
 
     public Warhead warhead() {
         return warhead;
+    }
+
+    /** Before it pitches over, it leans a hair towards its course so that it never has to roll to face it. */
+    @Override
+    public Vec3 attitude() {
+        return state.velocity().normalize().add(new Vec3(Math.sin(azimuthRad), 0, Math.cos(azimuthRad)).scale(0.003))
+                .normalize();
+    }
+
+    @Override
+    public boolean clearOfTube() {
+        return cfg.railLaunch() || totalTime >= TUBE_SECONDS;
     }
 
     @Override

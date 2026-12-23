@@ -14,6 +14,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
 import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -57,6 +58,36 @@ class SiloLaunchTest {
             flight.step(DT);
         }
         assertTrue(flight.status() == FlightStatus.HIT, "ended " + flight.status() + " at " + flight.impactPoint());
+    }
+
+    /** Its tail is two blocks behind its middle and an open hatch stands a block above the tube. */
+    @Test
+    void risesStraightUntilItsTailIsClear() {
+        FlightController flight = LaunchScenario.coldLaunch(tube(0), TARGET, shaft(0), coldCruise());
+        while (flight.state().position().y() < tube(0).y() + 3.9) {
+            flight.step(DT);
+            assertTrue(!flight.clearOfTube(), "wings may not open yet");
+            assertTrue(Math.abs(flight.state().position().x() - 0.5) < 0.01, "drifted sideways in the tube");
+            assertTrue(flight.attitude().y() > 0.999, "leaned over in the tube");
+        }
+    }
+
+    @Test
+    void noseSwingsOverSmoothly() {
+        FlightController flight = LaunchScenario.coldLaunch(tube(0), TARGET, shaft(0), coldCruise());
+        Vec3 before = flight.attitude();
+        double turnedBefore = 0;
+        for (int tick = 0; tick < 60; tick++) {
+            for (int i = 0; i < 4; i++) {
+                flight.step(DT);
+            }
+            Vec3 nose = flight.attitude();
+            double turned = Math.toDegrees(Math.acos(Math.min(1.0, before.dot(nose))));
+            assertTrue(turned < 9.0, "snapped round by " + turned + " degrees in tick " + tick);
+            assertTrue(Math.abs(turned - turnedBefore) < 5.0, "jerked in tick " + tick);
+            before = nose;
+            turnedBefore = turned;
+        }
     }
 
     @ParameterizedTest

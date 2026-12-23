@@ -31,6 +31,19 @@ public interface Flight {
         return true;
     }
 
+    /**
+     * Which way the nose points. That is the direction of flight, except just out of the tube, where a
+     * missile hangs almost still and swings round on its nozzle.
+     */
+    default Vec3 attitude() {
+        return state().forward();
+    }
+
+    /** Whether it is clear of the tube it was launched from, so that wings may open. */
+    default boolean clearOfTube() {
+        return true;
+    }
+
     double totalTime();
 
     double maxAltitude();

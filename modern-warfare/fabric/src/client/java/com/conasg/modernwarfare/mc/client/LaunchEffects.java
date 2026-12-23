@@ -175,7 +175,7 @@ final class LaunchEffects {
         if (speed < 0.02) {
             return; // a display model
         }
-        Vec3 forward = perTick.scale(1.0 / speed);
+        Vec3 forward = missile.nose(partialTick);
         Vec3 nozzle = missile.getPosition(partialTick).add(0.0, motor.lift, 0.0).subtract(forward.scale(motor.tail));
         boolean lit = missile.isMotorBurning();
 

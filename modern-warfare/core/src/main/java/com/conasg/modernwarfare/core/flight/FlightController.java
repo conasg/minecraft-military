@@ -40,6 +40,8 @@ public final class FlightController implements Flight {
     private static final double SLOW_IGNITION_SPEED = 10.0;
     private static final double NOZZLE_SECONDS = 1.2;
     private static final double NOZZLE_TURN_RATE = 3.2;
+    /** Anything that is not chasing something swings over at leisure. */
+    private static final double CRUISE_TURN_RATE = 1.5;
     private static final double MIN_CLIMB_SINE = 0.5;
     /** An interceptor going this fast can hold its height, so it no longer has to climb before turning in. */
     private static final double LEVEL_FLIGHT_SPEED = 35.0;
@@ -47,7 +49,8 @@ public final class FlightController implements Flight {
     private static final double SPENT_SPEED = 40.0;
     /** Ground higher than this above the tube is a cliff beside it, not the mouth of a shaft. */
     private static final double DEEPEST_SHAFT = 64.0;
-    private static final double SHAFT_CLEARANCE = 1.5;
+    /** How far above the tube, or the mouth of its shaft, before the tail is clear of it and of an open hatch. */
+    private static final double TUBE_CLEARANCE = 4.0;
 
     private final MotionModel motion;
     private final OpeningPhase opening; // null => start directly in guidance
@@ -56,7 +59,7 @@ public final class FlightController implements Flight {
     private final Warhead warhead;
     private final double launchY;
     private final Vec3 launchPos;
-    private final double shaftTop; // until it is above this, the walls of its shaft are right beside it
+    private final double shaftTop; // until it is above this, it is still leaving its tube or shaft
     private final InterceptorFuze fuze; // null => not an interceptor
 
     private MissileState state;
@@ -69,7 +72,9 @@ public final class FlightController implements Flight {
     private double maxAltitude;
     private String currentPhaseName;
     private double burned;        // seconds the motor has been lit
-    private boolean inShaft = true;
+    private boolean inShaft;
+    private double leanFrom;      // time into the opening at which it was free to lean over
+    private LaunchAttitude attitude; // null => the nose follows the direction of flight
     private boolean slowIgnition; // lit while nearly hanging still, so the nozzle has to do the steering
 
     /** Convenience constructor using the v1 default warhead (inert — no explosion). */
@@ -101,6 +106,8 @@ public final class FlightController implements Flight {
         this.maxAltitude = initial.position().y();
         this.phaseIndex = opening != null ? -1 : 0;
         this.currentPhaseName = opening != null ? opening.name() : this.phases.get(0).name();
+        this.inShaft = opening != null;
+        this.attitude = opening != null ? new LaunchAttitude(ctx.horizontalBearingTo(launchPos)) : null;
     }
 
     /**
@@ -116,6 +123,8 @@ public final class FlightController implements Flight {
         this.phaseIndex = Math.max(-1, Math.min(phaseIndex, phases.size() - 1));
         this.phaseTime = phaseTime;
         this.totalTime = totalTime;
+        this.inShaft = false;
+        this.attitude = null;
         this.maxAltitude = maxAltitude;
         this.currentPhaseName = this.phaseIndex < 0
                 ? (opening != null ? opening.name() : phases.get(0).name())
@@ -151,6 +160,9 @@ public final class FlightController implements Flight {
                 }
             }
         }
+        if (attitude != null) {
+            attitude.step(state.velocity(), cmd.desiredDirection(), dt);
+        }
         MissileState next = motion.integrate(state, cmd, ctx.config(), dt);
 
         if (checkTermination(state, next, dt)) {
@@ -171,10 +183,13 @@ public final class FlightController implements Flight {
 
     /** Choose this substep's command and transition phases when conditions are met. */
     private GuidanceCommand decideAndMaybeAdvancePhase() {
-        inShaft = inShaft && opening != null && phaseIndex <= 0 && state.position().y() < shaftTop;
+        if (inShaft && state.position().y() >= shaftTop) {
+            inShaft = false;
+            leanFrom = phaseTime;
+        }
         if (phaseIndex < 0) {
             GuidanceCommand cmd = inShaft ? GuidanceCommand.coast(Vec3.UP)
-                    : opening.update(state, ctx, phaseTime);
+                    : opening.update(state, ctx, phaseTime - leanFrom);
             if (opening.ignitionReady(state, ctx, phaseTime, launchY)) {
                 phaseIndex = 0;
                 phaseTime = 0;
@@ -200,14 +215,14 @@ public final class FlightController implements Flight {
         return slowIgnition && phaseIndex == 0 && phaseTime < NOZZLE_SECONDS ? swingRound(cmd) : cmd;
     }
 
-    /** How high a missile launched here must climb to be clear of the ground around its tube. */
+    /** How high a missile launched here must climb to be clear of its tube and of the ground around it. */
     private static double shaftTop(TerrainSampler terrain, Vec3 tube) {
-        double top = Double.NEGATIVE_INFINITY;
+        double top = tube.y() + TUBE_CLEARANCE;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 double ground = terrain.groundHeight(tube.x() + dx, tube.z() + dz);
                 if (ground > tube.y() && ground <= tube.y() + DEEPEST_SHAFT) {
-                    top = Math.max(top, ground + SHAFT_CLEARANCE);
+                    top = Math.max(top, ground + TUBE_CLEARANCE);
                 }
             }
         }
@@ -224,7 +239,7 @@ public final class FlightController implements Flight {
             Vec3 flat = wanted.horizontalUnit();
             wanted = flat.scale(Math.sqrt(1.0 - climb * climb)).add(0.0, climb, 0.0);
         }
-        return new GuidanceCommand(wanted, cmd.throttle(), NOZZLE_TURN_RATE);
+        return new GuidanceCommand(wanted, cmd.throttle(), fuze == null ? CRUISE_TURN_RATE : NOZZLE_TURN_RATE);
     }
 
     /** Returns true (and sets a terminal status) if the missile's flight ends this substep. */
@@ -335,6 +350,17 @@ public final class FlightController implements Flight {
     @Override
     public boolean motorBurning() {
         return phaseIndex >= 0 && burned <= ctx.config().burnTime();
+    }
+
+    @Override
+    public Vec3 attitude() {
+        Vec3 nose = attitude != null ? attitude.nose() : null;
+        return nose != null ? nose : state.forward();
+    }
+
+    @Override
+    public boolean clearOfTube() {
+        return !inShaft;
     }
 
     /** Current state-machine position: -1 = the opening phase, else an index into the guidance phases. */

@@ -26,23 +26,28 @@ import java.util.Map;
 public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         extends EntityRenderer<T, CruiseMissileRenderer.MissileRenderState> {
 
-    /** What the missile looks like. {@code lift} raises the model's centreline above the entity's feet. */
+    /**
+     * What the missile looks like. {@code lift} raises the model's centreline above the entity's feet;
+     * {@code reach} is how far the nose is above the mouth of the tube as the missile appears.
+     */
     enum Airframe {
-        CRUISE("storm_shadow", "storm_shadow", 0.288f),
-        SAM("sam_interceptor", "sam_interceptor", 0f),
-        ABM("abm_interceptor", "abm_interceptor", 0f),
-        BALLISTIC("ballistic_missile", "ballistic_missile", 0f),
-        REENTRY("reentry_vehicle", "ballistic_missile", 0f),
-        ARTILLERY("artillery_rocket", "artillery_rocket", 0f);
+        CRUISE("storm_shadow", "storm_shadow", 0.288f, 2.54f),
+        SAM("sam_interceptor", "sam_interceptor", 0f, 2.24f),
+        ABM("abm_interceptor", "abm_interceptor", 0f, 3.06f),
+        BALLISTIC("ballistic_missile", "ballistic_missile", 0f, 2.92f),
+        REENTRY("reentry_vehicle", "ballistic_missile", 0f, 0f),
+        ARTILLERY("artillery_rocket", "artillery_rocket", 0f, 0f);
 
         private final Identifier mesh;
         private final RenderType renderType;
         private final float lift;
+        private final float reach;
 
-        Airframe(String mesh, String texture, float lift) {
+        Airframe(String mesh, String texture, float lift, float reach) {
             this.mesh = ModernWarfare.id("models/entity/" + mesh + ".obj");
             this.renderType = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + texture + ".png"));
             this.lift = lift;
+            this.reach = reach;
         }
 
         static Airframe of(CruiseMissileEntity missile) {
@@ -62,13 +67,28 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
     /** The longest model reaches this far from its entity, whose own box is much smaller. */
     private static final double CULLING_REACH = 2.5;
 
+    /** The cruise missile's wing hinges, as in {@code build_cruise_missile.py}. */
+    private static final float HINGE_X = 0.096f;
+    private static final float HINGE_Y = 0.132f;
+    private static final float HINGE_Z = -0.192f;
+    /** Folded, a wing is this fraction of its chord, lies along the spine and hides inside the hull. */
+    private static final float FOLDED_CHORD = 0.45f;
+    private static final float WING_SWEEP = 0.57f / 1.38f;
+    private static final float FOLDED_TAIL = 0.48f;
+
     private final Map<Airframe, ObjEntityMesh> meshes = new EnumMap<>(Airframe.class);
+    private final ObjEntityMesh leftWing;
+    private final ObjEntityMesh rightWing;
+    private final ObjEntityMesh tail;
 
     public CruiseMissileRenderer(EntityRendererProvider.Context context) {
         super(context);
         for (Airframe airframe : Airframe.values()) {
             meshes.put(airframe, ObjEntityMesh.load(context.getResourceManager(), airframe.mesh));
         }
+        leftWing = TurretMeshes.load("storm_shadow_wing_left");
+        rightWing = TurretMeshes.load("storm_shadow_wing_right");
+        tail = TurretMeshes.load("storm_shadow_tail");
     }
 
     @Override
@@ -87,18 +107,41 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         state.yaw = Mth.rotLerp(partialTick, missile.yRotO, missile.getYRot());
         state.pitch = Mth.lerp(partialTick, missile.xRotO, missile.getXRot());
         state.airframe = Airframe.of(missile);
+        state.unfolded = missile.unfolded(partialTick);
+        state.sunk = missile.emerging(partialTick) * state.airframe.reach;
     }
 
     @Override
     public void submit(MissileRenderState state, PoseStack poseStack,
                        SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
-        poseStack.translate(0.0f, state.airframe.lift, 0.0f);
+        poseStack.translate(0.0f, state.airframe.lift - state.sunk, 0.0f);
         poseStack.rotate(Axis.YP.rotationDegrees(180f + state.yaw));
         poseStack.rotate(Axis.XP.rotationDegrees(state.pitch));
-        meshes.get(state.airframe).submit(poseStack, collector, state.airframe.renderType, state.lightCoords);
+        RenderType renderType = state.airframe.renderType;
+        meshes.get(state.airframe).submit(poseStack, collector, renderType, state.lightCoords);
+        if (state.airframe == Airframe.CRUISE) {
+            float open = Mth.smoothstep(state.unfolded);
+            submitWing(rightWing, 1.0f, open, poseStack, collector, renderType, state.lightCoords);
+            submitWing(leftWing, -1.0f, open, poseStack, collector, renderType, state.lightCoords);
+            float spread = Mth.lerp(open, FOLDED_TAIL, 1.0f);
+            poseStack.scale(spread, spread, 1.0f);
+            tail.submit(poseStack, collector, renderType, state.lightCoords);
+        }
         poseStack.popPose();
         super.submit(state, poseStack, collector, camera);
+    }
+
+    private static void submitWing(ObjEntityMesh wing, float side, float open, PoseStack poseStack,
+                                   SubmitNodeCollector collector, RenderType renderType, int light) {
+        float chord = Mth.lerp(open, FOLDED_CHORD, 1.0f);
+        float folded = Mth.HALF_PI - (float) Math.atan(WING_SWEEP * chord);
+        poseStack.pushPose();
+        poseStack.translate(side * HINGE_X, HINGE_Y, HINGE_Z);
+        poseStack.rotate(Axis.YP.rotation(-side * folded * (1.0f - open)));
+        poseStack.scale(1.0f, 1.0f, chord);
+        wing.submit(poseStack, collector, renderType, light);
+        poseStack.popPose();
     }
 
     public static final class MissileRenderState extends EntityRenderState {
@@ -106,5 +149,7 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         public float pitch;
         public float propSpinRad;
         Airframe airframe = Airframe.CRUISE;
+        private float unfolded = 1.0f;
+        private float sunk;
     }
 }

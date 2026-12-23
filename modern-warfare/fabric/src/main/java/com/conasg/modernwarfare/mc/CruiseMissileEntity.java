@@ -35,6 +35,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -67,6 +69,11 @@ public class CruiseMissileEntity extends Entity {
     private static final EntityDataAccessor<Boolean> DATA_MOTOR =
             SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
     /** Synced when control/propulsion is shot out and the missile is arcing down to crash. */
+    private static final EntityDataAccessor<Boolean> DATA_IN_TUBE =
+            SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Where the nose points while that is not the direction of flight, otherwise zero. */
+    private static final EntityDataAccessor<Vector3fc> DATA_NOSE =
+            SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> DATA_CRIPPLED =
             SynchedEntityData.defineId(CruiseMissileEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -80,6 +87,13 @@ public class CruiseMissileEntity extends Entity {
     protected MissileConfig config = MissileConfig.defaults();
     protected Warhead warhead = WarheadRegistry.defaultWarhead();
     private float airframeHealth = maxAirframeHealth();
+
+    private static final float UNFOLD_STEP = 0.14f;
+    private static final float EMERGE_TICKS = 9.0f;
+    private boolean fromTube;
+    private float unfolded = 1.0f;
+    private float lastUnfolded = 1.0f;
+
     private boolean crippled;
     private Vec3 crippledVelocity = Vec3.ZERO;
     private int crippledTicks;
@@ -218,9 +232,13 @@ public class CruiseMissileEntity extends Entity {
             double dx = getX() - prevX;
             double dy = getY() - prevY;
             double dz = getZ() - prevZ;
-            if (dx * dx + dy * dy + dz * dz > 1.0E-6) {
+            Vector3fc nose = entityData.get(DATA_NOSE);
+            if (nose.lengthSquared() > 0.5f) {
+                applyVelocityOrientation(nose.x(), nose.y(), nose.z());
+            } else if (dx * dx + dy * dy + dz * dz > 1.0E-6) {
                 applyVelocityOrientation(dx, dy, dz);
             }
+            tickUnfolding();
             return;
         }
         if (crippled) {
@@ -276,7 +294,7 @@ public class CruiseMissileEntity extends Entity {
         setDeltaMovement(v.x() * FlightTickRunner.TICK_SECONDS,
                 v.y() * FlightTickRunner.TICK_SECONDS,
                 v.z() * FlightTickRunner.TICK_SECONDS);
-        applyVelocityOrientation(v.x(), v.y(), v.z());
+        showAttitude(activeController);
 
         if (level() instanceof ServerLevel server) {
             if (!isInterceptor()) {
@@ -339,7 +357,7 @@ public class CruiseMissileEntity extends Entity {
         // Seed the entity transform so the first rendered frame already points the way it is going.
         Vec3 velocity = Conv.mc(flight.state().velocity());
         setDeltaMovement(velocity.scale(FlightTickRunner.TICK_SECONDS));
-        applyVelocityOrientation(velocity.x, velocity.y, velocity.z);
+        showAttitude(flight);
         this.yRotO = getYRot();
         this.xRotO = getXRot();
         entityData.set(DATA_MOTOR, flight.motorBurning());
@@ -384,7 +402,55 @@ public class CruiseMissileEntity extends Entity {
         return "Cruise missile";
     }
 
-    /** Point the nose along the velocity vector (vanilla projectile convention). */
+    /** Points the nose where the flight says, and tells clients when that is not simply the way it is going. */
+    private void showAttitude(Flight flight) {
+        var nose = flight.attitude();
+        applyVelocityOrientation(nose.x(), nose.y(), nose.z());
+        boolean inTube = !flight.clearOfTube();
+        boolean leading = inTube || nose.dot(flight.state().forward()) < 0.99999;
+        entityData.set(DATA_IN_TUBE, inTube);
+        entityData.set(DATA_NOSE, leading
+                ? new Vector3f((float) nose.x(), (float) nose.y(), (float) nose.z()) : new Vector3f());
+    }
+
+    // --- Leaving the tube, as seen by the client ---
+
+    private void tickUnfolding() {
+        if (tickCount <= 1) {
+            fromTube = entityData.get(DATA_IN_TUBE);
+            unfolded = fromTube ? 0.0f : 1.0f;
+        }
+        lastUnfolded = unfolded;
+        if (!entityData.get(DATA_IN_TUBE)) {
+            unfolded = Math.min(1.0f, unfolded + UNFOLD_STEP);
+        }
+    }
+
+    /** How far wings and fins have opened: 0 folded in the tube, 1 in flight. */
+    public float unfolded(float partialTick) {
+        if (tickCount == 0) {
+            return entityData.get(DATA_IN_TUBE) ? 0.0f : 1.0f;
+        }
+        return Mth.lerp(partialTick, lastUnfolded, unfolded);
+    }
+
+    /** How much of the missile is still down in the tube: 1 as it appears, 0 a moment later. */
+    public float emerging(float partialTick) {
+        if (tickCount == 0 ? !entityData.get(DATA_IN_TUBE) : !fromTube) {
+            return 0.0f;
+        }
+        float left = Mth.clamp(1.0f - (tickCount + partialTick) / EMERGE_TICKS, 0.0f, 1.0f);
+        return left * left;
+    }
+
+    /** The way the nose points, which just after launch is not the way it is moving. */
+    public Vec3 nose(float partialTick) {
+        double yaw = Math.toRadians(Mth.rotLerp(partialTick, yRotO, getYRot()));
+        double pitch = Math.toRadians(Mth.lerp(partialTick, xRotO, getXRot()));
+        return new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    }
+
+    /** Point the nose along a direction (vanilla projectile convention). */
     private void applyVelocityOrientation(double vx, double vy, double vz) {
         double horiz = Math.sqrt(vx * vx + vz * vz);
         if (horiz < 1e-4 && Math.abs(vy) < 1e-4) {
@@ -392,7 +458,9 @@ public class CruiseMissileEntity extends Entity {
         }
         this.yRotO = getYRot();
         this.xRotO = getXRot();
-        setYRot((float) (Mth.atan2(vx, vz) * (180.0 / Math.PI)));
+        if (horiz > Math.abs(vy) * 1.0e-3) { // straight up or down has no heading, so keep the last one
+            setYRot((float) (Mth.atan2(vx, vz) * (180.0 / Math.PI)));
+        }
         setXRot((float) (Mth.atan2(vy, horiz) * (180.0 / Math.PI)));
     }
 
@@ -843,6 +911,8 @@ public class CruiseMissileEntity extends Entity {
         builder.define(DATA_ANTI_BALLISTIC, false);
         builder.define(DATA_CRIPPLED, false);
         builder.define(DATA_MOTOR, false);
+        builder.define(DATA_IN_TUBE, false);
+        builder.define(DATA_NOSE, new Vector3f());
     }
 
     @Override

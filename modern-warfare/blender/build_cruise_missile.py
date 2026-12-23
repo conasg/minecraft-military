@@ -59,7 +59,6 @@ RENDERS_DIR = BLENDER_DIR / "renders_storm_shadow"
 
 BLEND_OUT = BLENDER_DIR / "storm_shadow.blend"
 TEX_OUT = TEXTURES_ENTITY_DIR / "storm_shadow.png"
-BODY_OBJ_OUT = MODELS_ENTITY_DIR / "storm_shadow.obj"
 
 # 80% of real-world Storm Shadow / SCALP-EG (5.10m long x 3.00m wingspan -> 4.08 x 2.40 blocks)
 SCALE = 0.80
@@ -490,23 +489,6 @@ def build_storm_shadow_bm() -> bmesh.types.BMesh:
         cap_back_region="nozzle_core",
     )
 
-    # 2. High-Mounted Swept Pop-Out Stealth Wings (3.00m total span -> x = ±1.50m = 2.40 blocks at 80%!)
-    #    Mounted high on the dorsal shoulder (y = +0.165), swept back cleanly with slight stealth anhedral
-    for side in (-1.0, 1.0):
-        add_swept_airfoil_fin(
-            bm,
-            root_le=(side * 0.12,  0.165, -0.58),
-            root_te=(side * 0.12,  0.165,  0.10),
-            tip_le= (side * 1.50,  0.120,  0.16),
-            tip_te= (side * 1.50,  0.120,  0.50),
-            normal_axis=(0.0, 1.0, 0.0),
-            root_thick=0.078,
-            tip_thick=0.036,
-            uv_layer=uv_layer,
-            surface_region="wing",
-            le_region="ram_dark",
-        )
-
     # Subtle dorsal wing-pivot fairing blister along the top deck where the folding wings stow
     pivot_stations = [
         (-0.82, chined_stealth_ring(0.120, 0.070, 0.150, 0.265, 0.250, 0.235), "hull"),
@@ -547,7 +529,33 @@ def build_storm_shadow_bm() -> bmesh.types.BMesh:
         cap_front_region="intake", cap_back_region="hull",
     )
 
-    # 4. Iconic Storm Shadow 4-Fin Swept Rear Tail Empennage (z = +1.70 .. +2.44)
+    return bm
+
+
+# The wings and tail are separate meshes because they open in flight: see CruiseMissileRenderer.
+WING_HINGE = (0.12, 0.165, -0.24)
+
+
+def build_wing_bm(side: float) -> bmesh.types.BMesh:
+    """One pop-out wing, modelled about its hinge. 3.00m total span -> 2.40 blocks at 80%, swept, slight anhedral."""
+    bm = bmesh.new()
+    hx, hy, hz = WING_HINGE
+
+    def at(x: float, y: float, z: float) -> tuple[float, float, float]:
+        return side * (x - hx), y - hy, z - hz
+
+    add_swept_airfoil_fin(
+        bm, at(0.12, 0.165, -0.58), at(0.12, 0.165, 0.10), at(1.50, 0.120, 0.16), at(1.50, 0.120, 0.50),
+        normal_axis=(0.0, 1.0, 0.0), root_thick=0.078, tip_thick=0.036,
+        uv_layer=ensure_uv_layer(bm), surface_region="wing", le_region="ram_dark",
+    )
+    return bm
+
+
+def build_tail_bm() -> bmesh.types.BMesh:
+    bm = bmesh.new()
+    uv_layer = ensure_uv_layer(bm)
+    # Iconic Storm Shadow 4-Fin Swept Rear Tail Empennage (z = +1.70 .. +2.44)
     #    - Left & right horizontal swept stabilizers (slightly downward-canted stealth dihedral)
     for side in (-1.0, 1.0):
         add_swept_airfoil_fin(
@@ -690,7 +698,7 @@ def export_entity_obj(obj: bpy.types.Object, out_path: Path) -> tuple[int, int]:
     return len(verts_mc), len(faces)
 
 
-def setup_studio_and_render(body_obj: bpy.types.Object) -> None:
+def setup_studio_and_render(parts: Sequence[bpy.types.Object]) -> None:
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 1200
@@ -712,9 +720,10 @@ def setup_studio_and_render(body_obj: bpy.types.Object) -> None:
     scene.collection.children.link(preview_col)
     scene.collection.children.link(steve_col)
 
-    inst = bpy.data.objects.new("Preview_StormShadow", body_obj.data)
-    inst.location = Vector((0.0, 0.0, 0.90))
-    preview_col.objects.link(inst)
+    for part in parts:
+        inst = bpy.data.objects.new(f"Preview_{part.name}", part.data)
+        inst.location = Vector((0.0, 0.0, 0.90)) + part.location
+        preview_col.objects.link(inst)
 
     # Studio floor
     bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0.0, 0.0, 0.0))
@@ -777,7 +786,7 @@ def setup_studio_and_render(body_obj: bpy.types.Object) -> None:
     tr.up_axis = "UP_Y"
     scene.camera = cam_obj
 
-    for c in list(body_obj.users_collection):
+    for c in list(parts[0].users_collection):
         c.hide_render = True
         c.hide_viewport = True
 
@@ -816,18 +825,17 @@ def main() -> None:
     export_col = bpy.data.collections.new("ExportMeshes")
     scene.collection.children.link(export_col)
 
-    body_obj = bmesh_to_object(build_storm_shadow_bm(), "storm_shadow", mat, export_col)
-    bv, bf = export_entity_obj(body_obj, BODY_OBJ_OUT)
+    parts = [bmesh_to_object(build_storm_shadow_bm(), "storm_shadow", mat, export_col),
+             bmesh_to_object(build_wing_bm(-1.0), "storm_shadow_wing_left", mat, export_col),
+             bmesh_to_object(build_wing_bm(1.0), "storm_shadow_wing_right", mat, export_col),
+             bmesh_to_object(build_tail_bm(), "storm_shadow_tail", mat, export_col)]
+    for part in parts:
+        verts, faces = export_entity_obj(part, MODELS_ENTITY_DIR / f"{part.name}.obj")
+        print(f"Exported {part.name}.obj: {verts} verts, {faces} faces")
+    for side, wing in ((-1.0, parts[1]), (1.0, parts[2])):
+        wing.location = mc_to_bl(side * WING_HINGE[0], WING_HINGE[1], WING_HINGE[2])
 
-    xs = [bl_to_mc(v.co)[0] for v in body_obj.data.vertices]
-    ys = [bl_to_mc(v.co)[1] for v in body_obj.data.vertices]
-    zs = [bl_to_mc(v.co)[2] for v in body_obj.data.vertices]
-    print(f"Exported storm_shadow.obj: {bv} verts, {bf} faces | "
-          f"X=[{min(xs):.3f},{max(xs):.3f}] ({max(xs)-min(xs):.3f}) "
-          f"Y=[{min(ys):.3f},{max(ys):.3f}] ({max(ys)-min(ys):.3f}) "
-          f"Z=[{min(zs):.3f},{max(zs):.3f}] ({max(zs)-min(zs):.3f})")
-
-    setup_studio_and_render(body_obj)
+    setup_studio_and_render(parts)
     print("All Storm Shadow previews rendered successfully.")
 
 
