@@ -1,5 +1,6 @@
 package com.conasg.modernengineering.mc.industrial;
 
+import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
@@ -27,6 +28,7 @@ public final class IndustrialMachineMenu extends AbstractContainerMenu {
         CRUSHER,
         MIXER,
         SMELTER,
+        REFINERY,
         CENTRIFUGE
     }
 
@@ -86,6 +88,16 @@ public final class IndustrialMachineMenu extends AbstractContainerMenu {
                 }
             });
             this.machineSlotCount = 3;
+        } else if (kind == MachineKind.REFINERY) {
+            addSlot(inputSlot(inv, 0, 40, 42));
+            addSlot(new Slot(inv, RefineryBlockEntity.CAN_SLOT, 158, 42) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return stack.getItem() instanceof JerrycanItem;
+                }
+            });
+            this.machineSlotCount = 2;
+            this.bucketSlotIndex = -1;
         } else {
             // Dual-output centrifuge layout (1 input + 2 outputs)
             addSlot(inputSlot(inv, 0, 46, 44));
@@ -237,6 +249,10 @@ public final class IndustrialMachineMenu extends AbstractContainerMenu {
         } else {
             if (bucketSlotIndex >= 0 && stack.is(Items.WATER_BUCKET)) {
                 if (!moveItemStackTo(stack, bucketSlotIndex, bucketSlotIndex + 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (kind == MachineKind.REFINERY && stack.getItem() instanceof JerrycanItem) {
+                if (!moveItemStackTo(stack, RefineryBlockEntity.CAN_SLOT, RefineryBlockEntity.CAN_SLOT + 1, false)) {
                     return ItemStack.EMPTY;
                 }
             } else if (machine != null && machine.canAcceptInput(stack)) {

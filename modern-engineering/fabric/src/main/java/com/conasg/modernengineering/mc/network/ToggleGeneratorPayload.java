@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** C2S: Toggles a Coal Generator's master ON/OFF power switch. */
+/** C2S: Toggles a generator's master ON/OFF power switch. */
 public record ToggleGeneratorPayload(BlockPos pos) implements CustomPacketPayload {
 
     public static final Type<ToggleGeneratorPayload> TYPE = new Type<>(ModernEngineering.id("toggle_generator"));

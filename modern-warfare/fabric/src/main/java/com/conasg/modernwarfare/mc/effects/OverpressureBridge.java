@@ -28,6 +28,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
  */
 public final class OverpressureBridge {
 
+    /** A burning load of jerrycans gets no worse than this. */
+    private static final double MOST_LITRES = 240.0;
     private static final int COLOUR_BLISTER = 0xB6C423;
     private static final int COLOUR_NERVE = 0x7A2F9C;
 
@@ -271,13 +273,14 @@ public final class OverpressureBridge {
         severCables(level, x, y, z, 6.0);
     }
 
-    /** A vehicle's tank going up: mostly flame, with little behind it. */
-    public static void burnFuel(ServerLevel level, double x, double y, double z) {
+    /** A vehicle going up: mostly flame, with little behind it. The more diesel aboard, the worse. */
+    public static void burnFuel(ServerLevel level, double x, double y, double z, double litres) {
+        double burnt = Math.min(litres, MOST_LITRES);
         OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
-                .tntEquivalentKg(0.6)
+                .tntEquivalentKg(0.25 + burnt * 0.005)
                 .burstGeometry(BurstGeometry.SURFACE)
                 .profile(BlastProfile.HIGH_EXPLOSIVE)
-                .fuelMassKg(25.0)
+                .fuelMassKg(4.0 + burnt * 0.3)
                 .destroysTerrain(false)
                 .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
                 .seed(level.getRandom().nextLong())

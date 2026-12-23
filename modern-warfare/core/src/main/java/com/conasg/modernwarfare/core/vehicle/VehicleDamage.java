@@ -24,7 +24,9 @@ public final class VehicleDamage {
     private static final double BURNS_BELOW = 0.12;
     /** Spilt fuel catches sooner. */
     private static final double BURNS_LEAKING_BELOW = 0.25;
-    private static final double FIRE_PER_SECOND = 0.004;
+    /** How fast a fire eats it with a dry tank, and what a full one adds. */
+    private static final double FIRE_PER_SECOND = 0.0025;
+    private static final double FUEL_FIRE_PER_SECOND = 0.002;
     /** A blow that ought to finish it leaves this much and a fire instead, so there is time to get out. */
     private static final double LAST_LEGS = 0.08;
     /** Unless it is this many times what the whole vehicle can take. */
@@ -47,6 +49,7 @@ public final class VehicleDamage {
     private final double[] parts;
     private double health;
     private double fire;
+    private double fuel = 1;
 
     public VehicleDamage(VehicleSpec spec) {
         this.spec = spec;
@@ -55,6 +58,11 @@ public final class VehicleDamage {
         for (int i = 0; i < parts.length; i++) {
             parts[i] = spec.parts().get(i).toughness();
         }
+    }
+
+    /** How full the tank is, from 0 to 1. Fuel feeds a fire. */
+    public void setFuel(double share) {
+        fuel = share;
     }
 
     /** From 1, as new, to 0. */
@@ -110,8 +118,6 @@ public final class VehicleDamage {
             PartSpec.Kind kind = spec.parts().get(i).kind();
             if (kind == PartSpec.Kind.ENGINE) {
                 power *= isBroken(i) ? 0 : 0.35 + 0.65 * part(i);
-            } else if (kind == PartSpec.Kind.FUEL_TANK && isBroken(i)) {
-                power = 0;
             }
         }
         return power;
@@ -229,7 +235,13 @@ public final class VehicleDamage {
         }
     }
 
-    private boolean isLeaking() {
+    /** Whether there is a hole in the tank and something left to come out. */
+    public boolean isLeaking() {
+        return fuel > 0 && isHoled();
+    }
+
+    /** Whether the tank can hold anything. */
+    public boolean isHoled() {
         for (int i = 0; i < parts.length; i++) {
             if (spec.parts().get(i).kind() == PartSpec.Kind.FUEL_TANK && isBroken(i)) {
                 return true;
@@ -248,7 +260,7 @@ public final class VehicleDamage {
         } else if (isWreck()) {
             fire = Math.max(0, fire - 0.05);
         } else {
-            hurt(spec.health() * FIRE_PER_SECOND * 0.05);
+            hurt(spec.health() * (FIRE_PER_SECOND + FUEL_FIRE_PER_SECOND * fuel) * 0.05);
         }
     }
 

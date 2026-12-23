@@ -7,7 +7,7 @@ import com.conasg.modernengineering.core.NetworkIdentity;
 import com.conasg.modernengineering.core.PacketRateLimiter;
 import com.conasg.modernengineering.mc.BlastDoorBlockEntity;
 import com.conasg.modernengineering.mc.CableWorldManager;
-import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
+import com.conasg.modernengineering.mc.GeneratorBlockEntity;
 import com.conasg.modernengineering.mc.ConfiguratorProfile;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.EngineeringMonitorBlockEntity;
@@ -162,7 +162,7 @@ public final class ModernEngineeringNetwork {
             if (!canInteractBlock(level, player, pos, INTERACT_REACH_SQ)) {
                 return;
             }
-            if (level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity gen) {
+            if (level.getBlockEntity(pos) instanceof GeneratorBlockEntity gen) {
                 boolean next = !gen.isEnabled();
                 gen.setEnabled(next);
                 level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.7f, next ? 1.2f : 0.8f);

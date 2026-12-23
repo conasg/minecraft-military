@@ -57,6 +57,7 @@ public final class IndustrialMachineScreen extends AbstractContainerScreen<Indus
             case MIXER -> drawMixerBay(g, x, y);
             case SMELTER -> drawSmelterBay(g, x, y);
             case CENTRIFUGE -> drawCentrifugeBay(g, x, y);
+            case REFINERY -> drawRefineryBay(g, x, y);
         }
 
         String pwrText = menu.isEmpDisabled()
@@ -131,6 +132,25 @@ public final class IndustrialMachineScreen extends AbstractContainerScreen<Indus
                 menu.waterMb(), menu.maxWaterMb());
         g.text(font, waterLine, x + 68, y + 68,
                 menu.waterMb() < 100 ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.CYAN, false);
+    }
+
+    private void drawRefineryBay(GuiGraphicsExtractor g, int x, int y) {
+        g.text(font, "IN", x + 43, y + 31, CrtGuiPrimitives.DIM, false);
+        g.text(font, "CAN", x + 157, y + 31, CrtGuiPrimitives.DIM, false);
+        CrtGuiPrimitives.drawSlotFrame(g, x + 40, y + 42, CrtGuiPrimitives.BORDER);
+        CrtGuiPrimitives.drawSlotFrame(g, x + 158, y + 42, CrtGuiPrimitives.AMBER);
+
+        int pct = menu.progressPercent();
+        CrtGuiPrimitives.drawHorizontalBar(g, x + 63, y + 46, 48, 8, pct,
+                menu.isActive() ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.AMBER_DIM);
+        String pctText = pct + "%";
+        g.text(font, pctText, x + 87 - font.width(pctText) / 2, y + 34,
+                menu.isActive() ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.DIM, false);
+        CrtGuiPrimitives.drawVerticalGauge(g, font, x + 128, y + 31, 12, 49, menu.waterMb(), Math.max(1, menu.maxWaterMb()),
+                CrtGuiPrimitives.AMBER, 0xFF21140B, "L");
+        boolean full = menu.waterMb() >= menu.maxWaterMb();
+        String tank = full ? "TANK FULL" : "DIESEL " + menu.waterMb() + " L";
+        g.text(font, tank, x + 40, y + 68, full ? CrtGuiPrimitives.CYAN : CrtGuiPrimitives.AMBER, false);
     }
 
     private void drawCentrifugeBay(GuiGraphicsExtractor g, int x, int y) {

@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
+import com.conasg.modernwarfare.core.vehicle.FuelTank;
 import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
@@ -12,8 +13,10 @@ import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
+import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.overpressure.core.physics.BlastPhysics;
@@ -107,6 +110,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Which block stands at each cargo place, as its state number, or 0. */
     private static final EntityDataAccessor<List<Integer>> DATA_CARGO =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** Tenths of a litre in the tank. */
+    private static final EntityDataAccessor<Integer> DATA_FUEL =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final ResourceKey<DamageType> RUN_OVER =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("run_over"));
 
@@ -125,6 +131,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Work done by one stroke of the wrench. Held down, there are five a second. */
     private static final double REPAIR_STROKE = 0.8;
+    /** Litres poured at a time. Held down, that is ten a second. */
+    private static final int POUR = 2;
     /** Work in breaking up a wreck. An iron pickaxe does 6 a stroke, four strokes a second. */
     private static final double SCRAP_WORK = 400;
     private static final int SCRAP_PIECES = 8;
@@ -142,6 +150,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private final VehicleBody body;
     private final VehicleDamage damage;
     private final VehicleCargo cargo;
+    private final FuelTank fuel;
 
     // Server
     private int stillTicks;
@@ -166,12 +175,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         this.body = new VehicleBody(spec, VehicleState.parked(Conv.core(position()), Quat.IDENTITY));
         this.damage = new VehicleDamage(spec);
         this.cargo = new VehicleCargo(this, spec.cargo().size());
+        this.fuel = new FuelTank(spec);
         this.before = body.state();
         this.wheels = new double[spec.wheels().size()];
         this.wheelsBefore = new double[wheels.length];
         entityData.set(DATA_SEATS, VehicleSeats.empty(spec.seats().size()));
         entityData.set(DATA_DAMAGE, damage.packed());
         shareCargo();
+        shareFuel();
         setBoundingBox(makeBoundingBox(position()));
     }
 
@@ -197,6 +208,20 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How badly hurt it is. */
     public VehicleDamage damage() {
         return damage;
+    }
+
+    /** How much is in its tank. */
+    public FuelTank fuel() {
+        return fuel;
+    }
+
+    /** Whether the engine is turning over. */
+    public boolean isRunning() {
+        return driverSeat() != null && enginePower() > 0;
+    }
+
+    private double enginePower() {
+        return fuel.isEmpty() ? 0 : damage.power();
     }
 
     /** Where to draw it, part of the way through a tick. */
@@ -259,6 +284,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private void tickServer(ServerLevel level) {
         joltPause = Math.max(0, joltPause - 1);
         wearOn(level);
+        useFuel(level);
         if (driverSeat() instanceof ServerPlayer) {
             stillTicks = 0;
             if (tickCount % 20 == 0) {
@@ -387,7 +413,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         super.onSyncedDataUpdated(data);
         if (DATA_DAMAGE.equals(data) && level().isClientSide() && damage != null) {
             damage.unpack(entityData.get(DATA_DAMAGE));
-            body.handle(damage.power(), damage.flatWheels());
+            body.handle(enginePower(), damage.flatWheels());
+        }
+        if (DATA_FUEL.equals(data) && level().isClientSide() && fuel != null) {
+            fuel.set(entityData.get(DATA_FUEL) / 10.0);
+            damage.setFuel(fuel.share());
+            body.handle(enginePower(), damage.flatWheels());
         }
         if (DATA_ROTATION.equals(data) && level().isClientSide() && body != null && reports.isEmpty()
                 && (tickCount == 0 || body.state().velocity().length() < STILL)
@@ -514,7 +545,88 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     private void shareDamage() {
         entityData.set(DATA_DAMAGE, damage.packed());
-        body.handle(damage.power(), damage.flatWheels());
+        body.handle(enginePower(), damage.flatWheels());
+    }
+
+    // --- Fuel ----------------------------------------------------------------------------------
+
+    private void useFuel(ServerLevel level) {
+        if (damage.isWreck()) {
+            return;
+        }
+        if (!ModernWarfareConfig.vehiclesNeedFuel()) {
+            fuel.set(spec.fuel().litres());
+            shareFuel();
+            return;
+        }
+        double before = fuel.share();
+        if (damage.isLeaking()) {
+            fuel.leak();
+        }
+        if (isRunning()) {
+            fuel.burn(body.state().forwardSpeed(), body.state().throttle());
+        }
+        if (fuel.share() == before) {
+            return;
+        }
+        shareFuel();
+        if (fuel.isEmpty()) {
+            level.playSound(null, getX(), getY() + 1, getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.NEUTRAL, 0.5f, 0.5f);
+            tellDriver("message.modern_warfare.vehicle.out_of_fuel");
+        } else if (before > FuelTank.LOW && fuel.share() <= FuelTank.LOW) {
+            tellDriver("message.modern_warfare.vehicle.low_fuel");
+        }
+    }
+
+    private void tellDriver(String message) {
+        if (driverSeat() instanceof Player player) {
+            player.sendOverlayMessage(Component.translatable(message));
+        }
+    }
+
+    private void shareFuel() {
+        entityData.set(DATA_FUEL, (int) Math.ceil(fuel.litres() * 10));
+        damage.setFuel(fuel.share());
+        body.handle(enginePower(), damage.flatWheels());
+    }
+
+    public void fillUp() {
+        fuel.set(spec.fuel().litres());
+        shareFuel();
+    }
+
+    /** Pours from a jerrycan into the tank, or the other way for someone sneaking. */
+    private void refuel(ServerLevel level, Player player, ItemStack can) {
+        boolean out = player.isSecondaryUseActive();
+        if (damage.isBurning()) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.burning"));
+            return;
+        }
+        if (!out && damage.isHoled()) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.holed_tank"));
+            return;
+        }
+        if (!out && JerrycanItem.litres(can) == 0) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.empty_can"));
+            return;
+        }
+        int moved;
+        if (out) {
+            moved = fuel.draw(Math.min(POUR, JerrycanItem.space(can)));
+            JerrycanItem.setLitres(can, JerrycanItem.litres(can) + moved);
+        } else {
+            moved = Math.min(Math.min(POUR, JerrycanItem.litres(can)), fuel.space());
+            fuel.fill(moved);
+            if (!player.hasInfiniteMaterials()) {
+                JerrycanItem.setLitres(can, JerrycanItem.litres(can) - moved);
+            }
+        }
+        if (moved > 0) {
+            shareFuel();
+            stillTicks = 0;
+            JerrycanItem.gurgle(level, player.blockPosition());
+        }
+        player.sendOverlayMessage(JerrycanItem.level(getName(), (int) Math.round(fuel.litres()), (int) spec.fuel().litres()));
     }
 
     private void breakSound(ServerLevel level, PartSpec part) {
@@ -536,10 +648,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             occupant.hurtServer(level, level.damageSources().explosion(this, null), 8.0f);
             occupant.igniteForSeconds(4.0f);
         }
+        double litres = fuel.litres() + cargo.diesel();
+        fuel.set(0);
+        shareFuel();
         cargo.unloadAll(); // lost with it
         shareCargo();
         Vec3 middle = getBoundingBox().getCenter();
-        OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z);
+        OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z, litres);
     }
 
     /** Compares two states a tick apart: only hitting something changes speed that quickly. */
@@ -790,8 +905,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (player.isPassenger()) {
             return InteractionResult.PASS;
         }
+        boolean jerrycan = player.getItemInHand(hand).is(ModernEngineeringRegistries.JERRYCAN) && !damage.isWreck();
         if (!(level() instanceof ServerLevel level)) {
-            return player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()
+            return !jerrycan && player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()
                     && !VehicleCargo.carries(player.getItemInHand(hand)) ? InteractionResult.PASS : InteractionResult.SUCCESS;
         }
         // With a wrench in hand you never climb in, so that finishing a repair does not put you at the wheel.
@@ -800,6 +916,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             return InteractionResult.SUCCESS;
         }
         if (!damage.isWreck() && handleCargo(player, hand)) {
+            return InteractionResult.SUCCESS;
+        }
+        if (jerrycan) {
+            refuel(level, player, player.getItemInHand(hand));
             return InteractionResult.SUCCESS;
         }
         if (player.isSecondaryUseActive()) {
@@ -981,6 +1101,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_SEATS, List.of());
         builder.define(DATA_DAMAGE, List.of());
         builder.define(DATA_CARGO, List.of());
+        builder.define(DATA_FUEL, 0);
     }
 
     @Override
@@ -988,6 +1109,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         Quat q = body.state().rotation();
         out.putIntArray("Damage", damage.packed().stream().mapToInt(Integer::intValue).toArray());
         out.putDouble("Scrapped", scrapped);
+        out.putDouble("Fuel", fuel.litres());
         cargo.save(out);
         out.putDouble("TurnX", q.x());
         out.putDouble("TurnY", q.y());
@@ -1001,6 +1123,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 in.getDoubleOr("TurnW", 1)).normalize();
         in.getIntArray("Damage").ifPresent(saved -> damage.unpack(Arrays.stream(saved).boxed().toList()));
         scrapped = in.getDoubleOr("Scrapped", 0);
+        fuel.set(in.getDoubleOr("Fuel", spec.fuel().litres())); // full, if saved before there was fuel
+        shareFuel();
         shareDamage();
         cargo.load(in);
         shareCargo();

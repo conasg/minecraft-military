@@ -1,6 +1,11 @@
 package com.conasg.modernengineering.api.industrial;
 
+import com.conasg.modernengineering.core.Diesel;
+import com.conasg.modernengineering.mc.ModernEngineering;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -23,7 +28,7 @@ import java.util.function.Supplier;
 
 /**
  * Extensible recipe registry for Modern Engineering's general-purpose industrial machines
- * (Ore Crusher, Chemical Mixer, Induction Smelter).
+ * (Ore Crusher, Chemical Mixer, Induction Smelter, Fuel Refinery).
  *
  * <p>Uses lazy {@link Supplier}&lt;{@link ItemStack}&gt; output factories so recipes can be safely
  * registered during {@code ModInitializer.onInitialize()} before MC 26.3 binds item components.
@@ -83,6 +88,13 @@ public final class IndustrialRecipes {
         }
     }
 
+    public record RefineRecipe(Predicate<ItemStack> matcher, int inputCount, int litres, int ticks) {
+    }
+
+    private static final TagKey<Item> BIODIESEL_CROPS =
+            TagKey.create(Registries.ITEM, ModernEngineering.id("biodiesel_crops"));
+
+    private static final List<RefineRecipe> REFINERY = new CopyOnWriteArrayList<>();
     private static final List<CrushRecipe> CRUSHER = new CopyOnWriteArrayList<>();
     private static final List<MixRecipe> MIXER = new CopyOnWriteArrayList<>();
     private static final List<SmeltRecipe> SMELTER = new CopyOnWriteArrayList<>();
@@ -121,6 +133,10 @@ public final class IndustrialRecipes {
 
     public static void registerSmelter(Predicate<ItemStack> matcher, Supplier<ItemStack> outputFactory, int ticks) {
         SMELTER.add(new SmeltRecipe(matcher, outputFactory, Math.max(1, ticks)));
+    }
+
+    public static void registerRefinery(Predicate<ItemStack> matcher, int inputCount, int litres, int ticks) {
+        REFINERY.add(new RefineRecipe(matcher, Math.max(1, inputCount), Math.max(1, litres), Math.max(1, ticks)));
     }
 
     public static void registerCentrifuge(Item input, int inputCount,
@@ -174,6 +190,20 @@ public final class IndustrialRecipes {
     }
 
     // --- Lookup ---
+
+    @Nullable
+    public static RefineRecipe matchRefinery(ItemStack input) {
+        if (input.isEmpty()) {
+            return null;
+        }
+        ensureDefaults();
+        for (RefineRecipe r : REFINERY) {
+            if (r.matcher().test(input)) {
+                return r;
+            }
+        }
+        return null;
+    }
 
     @Nullable
     public static CrushRecipe matchCrusher(ItemStack input) {
@@ -301,6 +331,11 @@ public final class IndustrialRecipes {
             registerMixer(Items.GRAVEL, 1, 100, Items.FLINT, 1, 50);
             registerMixer(Items.SAND, 1, 100, Items.CLAY_BALL, 1, 50);
             registerMixer(Items.SPONGE, 1, 250, Items.WET_SPONGE, 1, 30);
+
+            // === FUEL REFINERY: diesel from coal, or biodiesel from crops ===
+            registerRefinery(stack -> stack.is(ItemTags.COALS), 1, Diesel.LITRES_PER_COAL, Diesel.BATCH_TICKS);
+            registerRefinery(stack -> stack.is(Items.COAL_BLOCK), 1, 9 * Diesel.LITRES_PER_COAL, 9 * Diesel.BATCH_TICKS);
+            registerRefinery(stack -> stack.is(BIODIESEL_CROPS), Diesel.CROPS_PER_LITRE, 1, Diesel.BATCH_TICKS);
 
             // === INDUCTION SMELTER: fast explicit metallic ore recipes + automatic vanilla RecipeType.SMELTING fallback ===
             registerSmelter(Items.RAW_IRON, Items.IRON_INGOT, 1, 60);

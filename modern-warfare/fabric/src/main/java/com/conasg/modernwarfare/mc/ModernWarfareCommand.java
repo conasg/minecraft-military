@@ -161,6 +161,7 @@ public final class ModernWarfareCommand {
         ServerLevel level = src.getLevel();
         float yaw = src.getRotation().y;
         VehicleEntity truck = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, level, Vehicles.UTILITY_TRUCK);
+        truck.fillUp();
         truck.park(src.getPosition().add(Vec3.directionFromRotation(0.0f, yaw).scale(4.5)).add(0.0, 0.3, 0.0), yaw - 90.0f);
         level.addFreshEntity(truck);
         src.sendSuccess(() -> Component.translatable("command.modern_warfare.vehicle", truck.getDisplayName()), false);

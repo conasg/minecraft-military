@@ -62,7 +62,7 @@ public final class LevelTopologyContext implements CircuitGraph.TopologyContext 
                 || block instanceof WirelessTransceiverBlock
                 || block instanceof SolarPanelBlock
                 || block instanceof BatteryBankBlock
-                || block instanceof CoalGeneratorBlock
+                || block instanceof GeneratorBlock
                 || block instanceof IndustrialMachineBlock
                 || block instanceof LightFixtureBlock
                 || block instanceof LightSwitchBlock
@@ -189,7 +189,7 @@ public final class LevelTopologyContext implements CircuitGraph.TopologyContext 
         }
         if (block instanceof BatteryBankBlock
                 || block instanceof SolarPanelBlock
-                || block instanceof CoalGeneratorBlock
+                || block instanceof GeneratorBlock
                 || block instanceof IndustrialMachineBlock
                 || block instanceof WirelessTransceiverBlock
                 || block instanceof AbstractWallDisplayBlock) {

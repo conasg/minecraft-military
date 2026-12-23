@@ -3,9 +3,10 @@ package com.conasg.modernengineering.mc;
 import com.conasg.modernengineering.api.CablePortProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -23,14 +24,17 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.BiFunction;
+import java.util.function.Supplier;
+
 /**
- * Coal-fired field generator owned by Modern Engineering: burns furnace fuel (+40 E/t) and
- * supplies Team Reborn Energy across Power &amp; Combined cables while reporting live Power &amp;
- * Data telemetry to monitors.
+ * A generator: burns fuel and supplies Team Reborn Energy across Power &amp; Combined cables while reporting live
+ * Power &amp; Data telemetry to monitors. What it burns is up to its {@link GeneratorBlockEntity}.
  */
-public final class CoalGeneratorBlock extends Block implements EntityBlock, CablePortProvider {
+public final class GeneratorBlock extends Block implements EntityBlock, CablePortProvider {
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -45,8 +49,18 @@ public final class CoalGeneratorBlock extends Block implements EntityBlock, Cabl
         return clickedFace == state.getValue(FACING);
     }
 
-    public CoalGeneratorBlock(Properties properties) {
+    private final Supplier<BlockEntityType<? extends GeneratorBlockEntity>> type;
+    private final BiFunction<BlockPos, BlockState, GeneratorBlockEntity> factory;
+    /** Where smoke comes out, for one facing north, or null. */
+    @Nullable
+    private final Vec3 exhaust;
+
+    public GeneratorBlock(Properties properties, Supplier<BlockEntityType<? extends GeneratorBlockEntity>> type,
+                          BiFunction<BlockPos, BlockState, GeneratorBlockEntity> factory, @Nullable Vec3 exhaust) {
         super(properties);
+        this.type = type;
+        this.factory = factory;
+        this.exhaust = exhaust;
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(LIT, false));
     }
 
@@ -62,17 +76,17 @@ public final class CoalGeneratorBlock extends Block implements EntityBlock, Cabl
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new CoalGeneratorBlockEntity(pos, state);
+        return factory.apply(pos, state);
     }
 
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
-                                                                  BlockEntityType<T> type) {
-        if (level.isClientSide() || type != ModernEngineeringRegistries.COAL_GENERATOR_BE) {
+                                                                  BlockEntityType<T> asked) {
+        if (level.isClientSide() || asked != type.get()) {
             return null;
         }
-        return (lvl, p, st, be) -> CoalGeneratorBlockEntity.serverTick(lvl, p, st, (CoalGeneratorBlockEntity) be);
+        return (lvl, p, st, be) -> GeneratorBlockEntity.serverTick(lvl, p, st, (GeneratorBlockEntity) be);
     }
 
     @Override
@@ -81,43 +95,25 @@ public final class CoalGeneratorBlock extends Block implements EntityBlock, Cabl
         if (ModernEngineeringTools.isHoldingWiringTool(player)) {
             return InteractionResult.PASS;
         }
-        if (stack.has(DataComponents.COOKING_FUEL)
-                && level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity gen) {
+        if (level.getBlockEntity(pos) instanceof GeneratorBlockEntity gen && gen.isFuel(stack)) {
             if (!level.isClientSide()) {
-                int taken = insertFuel(gen, stack);
-                if (taken > 0) {
-                    if (!player.getAbilities().instabuild) {
-                        stack.shrink(taken);
-                    }
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.modern_engineering.generator.fuel_loaded", taken));
-                } else {
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.modern_engineering.generator.firebox_full"));
-                }
+                player.sendOverlayMessage(gen.load(player, stack));
             }
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
-    private static int insertFuel(CoalGeneratorBlockEntity gen, ItemStack stack) {
-        ItemStack existing = gen.fuelContainer().getItem(0);
-        if (existing.isEmpty()) {
-            int moved = Math.min(stack.getCount(), stack.getMaxStackSize());
-            gen.fuelContainer().setItem(0, stack.copyWithCount(moved));
-            return moved;
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (exhaust == null || !state.getValue(LIT)) {
+            return;
         }
-        if (ItemStack.isSameItemSameComponents(existing, stack)) {
-            int space = existing.getMaxStackSize() - existing.getCount();
-            int moved = Math.min(stack.getCount(), space);
-            if (moved > 0) {
-                existing.grow(moved);
-                gen.fuelContainer().setChanged();
-            }
-            return moved;
+        Vec3 turned = exhaust.subtract(0.5, 0, 0.5).yRot((float) Math.toRadians(180 - state.getValue(FACING).toYRot()));
+        for (int i = 0; i < 2; i++) {
+            level.addParticle(i == 0 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE, pos.getX() + 0.5 + turned.x,
+                    pos.getY() + turned.y, pos.getZ() + 0.5 + turned.z, 0, 0.05 + random.nextDouble() * 0.03, 0);
         }
-        return 0;
     }
 
     @Override
@@ -126,13 +122,13 @@ public final class CoalGeneratorBlock extends Block implements EntityBlock, Cabl
         if (ModernEngineeringTools.isHoldingWiringTool(player)) {
             return InteractionResult.PASS;
         }
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity gen) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof GeneratorBlockEntity gen) {
             if (player.isShiftKeyDown()) {
                 Component stateText = Component.translatable(gen.isEmpDisabled()
                         ? "status.modern_engineering.generator.emp"
                         : (!gen.isEnabled() ? "status.modern_engineering.generator.off"
                         : (gen.isBurning() ? "status.modern_engineering.generator.burning" : "status.modern_engineering.generator.idle")));
-                player.sendOverlayMessage(Component.translatable("message.modern_engineering.generator.status",
+                player.sendOverlayMessage(Component.translatable("message.modern_engineering.generator.status", getName(),
                         stateText, gen.energyStored(), gen.burnTicksLeft() / 20));
             } else if (player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.openMenu(gen);

@@ -6,7 +6,7 @@ import com.conasg.modernwarfare.core.warhead.NuclearWarhead;
 import com.conasg.modernwarfare.mc.BombletEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
-import com.conasg.modernengineering.mc.CoalGeneratorMenu;
+import com.conasg.modernengineering.mc.GeneratorMenu;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.industrial.CrusherBlockEntity;
 import com.conasg.modernengineering.mc.industrial.GasCentrifugeBlockEntity;
@@ -477,7 +477,7 @@ public class WarheadGameTests {
                 || !mixerMenu.slots.get(mixerMenu.bucketSlotIndex()).getItem().is(Items.BUCKET)) {
             throw assertFail("Mixer GUI bucket slot must drain 1,000 mB water and return empty bucket");
         }
-        CoalGeneratorMenu genMenu = (CoalGeneratorMenu) generator.createMenu(3, player.getInventory(), player);
+        GeneratorMenu genMenu = (GeneratorMenu) generator.createMenu(3, player.getInventory(), player);
         if (genMenu.energyCapacity() != 40_000 || !genMenu.isBurning() || genMenu.drawFePerTick() <= 0 || !genMenu.isEnabled()) {
             throw assertFail("Generator menu must report 40,000 FE capacity, active burn, enabled=true, and live draw rate");
         }
@@ -485,7 +485,7 @@ public class WarheadGameTests {
         if (genTag.getIntOr("DrawRate", 0) <= 0 || genTag.getIntOr("Consumers", 0) < 2) {
             throw assertFail("Generator client sync tag must expose live DrawRate and Consumers for in-world LCD");
         }
-        genMenu.clickMenuButton(player, CoalGeneratorMenu.BTN_TOGGLE_POWER);
+        genMenu.clickMenuButton(player, GeneratorMenu.BTN_TOGGLE_POWER);
         if (generator.isEnabled() || generator.isBurning()
                 || generator.generationPerTick() != 0L
                 || !"SWITCHED OFF".equals(generator.powerStatusDetail())
@@ -493,7 +493,7 @@ public class WarheadGameTests {
                 || generator.getUpdateTag(level.registryAccess()).getBooleanOr("Enabled", true)) {
             throw assertFail("Coal Generator power switch must shut off burning, zero telemetry, and sync Enabled=false immediately");
         }
-        genMenu.clickMenuButton(player, CoalGeneratorMenu.BTN_TOGGLE_POWER);
+        genMenu.clickMenuButton(player, GeneratorMenu.BTN_TOGGLE_POWER);
         IndustrialMachineMenu smelterMenu = (IndustrialMachineMenu) smelter.createMenu(4, player.getInventory(), player);
         if (smelterMenu.kind() != IndustrialMachineMenu.MachineKind.SMELTER || smelterMenu.energyCapacity() != 30_000) {
             throw assertFail("Induction Smelter menu must expose SMELTER kind and 30,000 FE capacity");

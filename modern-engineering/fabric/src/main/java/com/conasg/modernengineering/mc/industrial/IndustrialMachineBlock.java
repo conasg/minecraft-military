@@ -1,6 +1,7 @@
 package com.conasg.modernengineering.mc.industrial;
 
 import com.conasg.modernengineering.api.CablePortProvider;
+import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringTools;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,7 +36,7 @@ import java.util.function.Supplier;
 
 /**
  * Shared directional + {@code LIT} block for all FE-powered industrial processing machines across
- * Modern Engineering (Ore Crusher, Chemical Mixer, Induction Smelter) and downstream mods
+ * Modern Engineering (Ore Crusher, Chemical Mixer, Induction Smelter, Fuel Refinery) and downstream mods
  * (e.g. Modern Warfare's Gas Centrifuge).
  */
 public final class IndustrialMachineBlock extends Block implements EntityBlock, CablePortProvider {
@@ -117,6 +118,12 @@ public final class IndustrialMachineBlock extends Block implements EntityBlock, 
                 } else {
                     player.sendOverlayMessage(Component.literal("[Mixer] Water tank full (4000/4000 mB)."));
                 }
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (machine instanceof RefineryBlockEntity refinery && JerrycanItem.space(stack) > 0) {
+            if (!level.isClientSide()) {
+                player.sendOverlayMessage(refinery.fillByHand(stack));
             }
             return InteractionResult.SUCCESS;
         }

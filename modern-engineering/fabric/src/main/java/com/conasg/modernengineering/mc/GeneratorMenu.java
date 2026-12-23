@@ -1,7 +1,6 @@
 package com.conasg.modernengineering.mc;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
@@ -16,22 +15,22 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-/** Container menu for the Modern Engineering Coal Generator. */
-public final class CoalGeneratorMenu extends AbstractContainerMenu {
+/** Container menu for the generators. */
+public final class GeneratorMenu extends AbstractContainerMenu {
 
-    public static final int DATA_COUNT = 12;
+    public static final int DATA_COUNT = 15;
     public static final int BTN_TOGGLE_POWER = 0;
 
     private final BlockPos pos;
     @Nullable
-    private final CoalGeneratorBlockEntity generator;
+    private final GeneratorBlockEntity generator;
     private final ContainerData data;
 
-    public CoalGeneratorMenu(int containerId, Inventory playerInventory, BlockPos pos) {
-        super(ModernEngineeringRegistries.COAL_GENERATOR_MENU, containerId);
+    public GeneratorMenu(int containerId, Inventory playerInventory, BlockPos pos) {
+        super(ModernEngineeringRegistries.GENERATOR_MENU, containerId);
         this.pos = pos.immutable();
         Level level = playerInventory.player.level();
-        this.generator = level.getBlockEntity(pos) instanceof CoalGeneratorBlockEntity be ? be : null;
+        this.generator = level.getBlockEntity(pos) instanceof GeneratorBlockEntity be ? be : null;
         Container fuelInv = generator != null ? generator.fuelContainer() : new SimpleContainer(1);
 
         if (generator != null && !level.isClientSide()) {
@@ -44,7 +43,7 @@ public final class CoalGeneratorMenu extends AbstractContainerMenu {
         addSlot(new Slot(fuelInv, 0, 56, 44) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.has(DataComponents.COOKING_FUEL);
+                return generator == null || generator.isFuel(stack);
             }
         });
 
@@ -102,7 +101,21 @@ public final class CoalGeneratorMenu extends AbstractContainerMenu {
     }
 
     public boolean isBurning() {
-        return !isEmpDisabled() && isEnabled() && burnTicksLeft() > 0;
+        return !isEmpDisabled() && isEnabled() && data.get(12) != 0;
+    }
+
+    /** What it makes while it runs, per tick. */
+    public int generationRate() {
+        return data.get(13);
+    }
+
+    public int fuelCount() {
+        return data.get(14);
+    }
+
+    /** Whether the fuel is counted in litres. */
+    public boolean burnsDiesel() {
+        return generator instanceof DieselGeneratorBlockEntity;
     }
 
     @Override
@@ -135,7 +148,7 @@ public final class CoalGeneratorMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, 1, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (stack.has(DataComponents.COOKING_FUEL)) {
+        } else if (generator != null && generator.isFuel(stack)) {
             if (!moveItemStackTo(stack, 0, 1, false)) {
                 return ItemStack.EMPTY;
             }
@@ -171,9 +184,9 @@ public final class CoalGeneratorMenu extends AbstractContainerMenu {
     }
 
     private static final class LiveGeneratorData implements ContainerData {
-        private final CoalGeneratorBlockEntity be;
+        private final GeneratorBlockEntity be;
 
-        LiveGeneratorData(CoalGeneratorBlockEntity be) {
+        LiveGeneratorData(GeneratorBlockEntity be) {
             this.be = be;
         }
 
@@ -192,6 +205,9 @@ public final class CoalGeneratorMenu extends AbstractContainerMenu {
                 case 9 -> be.drawFePerTick();
                 case 10 -> be.isEmpDisabled() ? 1 : 0;
                 case 11 -> be.isEnabled() ? 1 : 0;
+                case 12 -> be.isBurning() ? 1 : 0;
+                case 13 -> be.generationRate();
+                case 14 -> be.fuelCount();
                 default -> 0;
             };
         }

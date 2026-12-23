@@ -28,12 +28,14 @@ public final class ModernEngineeringClient implements ClientModInitializer {
         ModernEngineeringRenderTypes.register();
         BlockEntityRenderers.register(ModernEngineeringRegistries.FLEX_MONITOR_BE,
                 ctx -> new WallDisplayRenderer<>(ctx, EngineeringMonitorApps.CACHE));
-        BlockEntityRenderers.register(ModernEngineeringRegistries.COAL_GENERATOR_BE, CoalGeneratorBlockRenderer::new);
+        BlockEntityRenderers.register(ModernEngineeringRegistries.COAL_GENERATOR_BE, GeneratorBlockRenderer::new);
+        BlockEntityRenderers.register(ModernEngineeringRegistries.DIESEL_GENERATOR_BE, GeneratorBlockRenderer::new);
+        BlockEntityRenderers.register(ModernEngineeringRegistries.FUEL_REFINERY_BE, IndustrialMachineRenderer::new);
         BlockEntityRenderers.register(ModernEngineeringRegistries.CRUSHER_BE, IndustrialMachineRenderer::new);
         BlockEntityRenderers.register(ModernEngineeringRegistries.MIXER_BE, IndustrialMachineRenderer::new);
         BlockEntityRenderers.register(ModernEngineeringRegistries.SMELTER_BE, IndustrialMachineRenderer::new);
         BlockEntityRenderers.register(ModernEngineeringRegistries.GAS_CENTRIFUGE_BE, IndustrialMachineRenderer::new);
-        MenuScreens.register(ModernEngineeringRegistries.COAL_GENERATOR_MENU, CoalGeneratorScreen::new);
+        MenuScreens.register(ModernEngineeringRegistries.GENERATOR_MENU, GeneratorScreen::new);
         MenuScreens.register(ModernEngineeringRegistries.INDUSTRIAL_MACHINE_MENU, IndustrialMachineScreen::new);
 
         ClientPlayNetworking.registerGlobalReceiver(CableSyncPayload.TYPE, (payload, ctx) ->
@@ -83,7 +85,7 @@ public final class ModernEngineeringClient implements ClientModInitializer {
                     CableWorldRenderer.clearPreview();
                     EngineeringMonitorApps.CACHE.clearAll();
                     com.conasg.modernengineering.mc.client.display.TacticalChromeCache.clearAll();
-                    CoalGeneratorBlockRenderer.clearAll();
+                    GeneratorBlockRenderer.clearAll();
                     IndustrialMachineRenderer.clearAll();
                 }));
 

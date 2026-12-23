@@ -8,7 +8,7 @@ Working guide for agents and developers on this repository.
 - **Multi-project Gradle workspace (`settings.gradle.kts`):**
   - `:acoustics` (`:core` + `:fabric`) — standalone opt-in long-range (`1,000–3,500+` blocks) speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back reflections, retarded-time moving-source tracking, and SPR-aware coexistence (`acoustics.jar`).
   - `:overpressure` (`:core` + `:fabric`) — standalone blast, shockwave, volumetric plume, kinetic impact, tree damage/felling, EMP, radiation, and decaying fallout engine (Iris-shader compatible; `overpressure.jar`).
-  - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, concealed wiring tool, generators/battery banks, industrial machines (Crusher, Mixer, Induction Smelter, Gas Centrifuge), Lead/Uranium ores, wireless links & SATCOM dish, PIN-locked blast doors, reinforced concrete, lighting, monitors, and structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
+  - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, concealed wiring tool, generators/battery banks, industrial machines (Crusher, Mixer, Induction Smelter, Fuel Refinery, Gas Centrifuge), Lead/Uranium ores, wireless links & SATCOM dish, PIN-locked blast doors, reinforced concrete, lighting, monitors, and structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
   - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), OWA attack drones (Shahed-136), ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, security cameras + CCTV monitors, solar-powered radio field cameras, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
 
 ## Cardinal Architecture Rule
@@ -121,6 +121,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `VehicleCargo` holds the boxes on a vehicle; `CargoSpec` (`:core`) says where they go and which seat each one takes. The block tag `vehicle_cargo` decides what can be loaded. Entities that carry radioactive things implement Overpressure's `RadiationSource`.
 - The truck's paint is four flat views projected onto the model (`views` in `build_utility_truck.py`). Panels made with `Hide` get it; other parts use ordinary texture regions.
 - What a vehicle costs to build is a `Blueprint` (`:core`); add one there and it appears at the Vehicle Bay Controller. `BuildZone` and `BuildJob` (`:core`) hold the rules, `VehicleBayBlockEntity` checks the world. `VehicleMeshes` loads a vehicle's meshes by its id and draws it whole or half built.
+- Fuel is whole litres of diesel, not a Minecraft fluid. `Diesel` (`modern-engineering:core`) holds the amounts, `JerrycanItem` moves them, and `FuelTank` (`modern-warfare:core`) is a vehicle's tank. Ask `VehicleEntity.isRunning()` whether an engine is on, not `damage().power()`, which ignores an empty tank.
+- Both generators share `GeneratorBlock` and `GeneratorBlockEntity`; a new one only says what it burns. Models and the jerrycan icon come from `modern-engineering/blender/build_diesel.py`.
+- The big dashboard dials have moving needles (`VehicleMeshes.submitDials`), whose centres must match the dials painted by `build_utility_truck.py`.
 - To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 

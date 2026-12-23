@@ -38,7 +38,7 @@ class VehicleDamageTest {
     }
 
     @Test
-    void aDeadEngineOrLeakingTankStopsIt() {
+    void aDeadEngineStopsItButALeakingTankDoesNot() {
         VehicleDamage d = new VehicleDamage(TRUCK);
         d.hit(new Vec3(0, 1.1, 6), new Vec3(0, 0, -1), 20);
         assertTrue(d.power() > 0.5 && d.power() < 0.8, "half an engine gives " + d.power());
@@ -46,9 +46,30 @@ class VehicleDamageTest {
         assertEquals(0, d.power());
         VehicleDamage e = new VehicleDamage(TRUCK);
         e.hit(new Vec3(-6, 0.75, -0.6), new Vec3(1, 0, 0), 30);
-        assertTrue(e.power() == 0 && !e.isBurning(), "a leak alone does not burn");
-        e.blast(new Vec3(0, 1, 5), r -> 700);
+        assertTrue(e.isLeaking() && e.power() == 1 && !e.isBurning(), "it runs until the tank is dry");
+        e.blast(new Vec3(0, 1, 5), r -> 600);
         assertTrue(e.isBurning() && !e.isWreck(), "but it catches sooner, at " + e.health());
+        VehicleDamage dry = new VehicleDamage(TRUCK);
+        dry.setFuel(0);
+        dry.hit(new Vec3(-6, 0.75, -0.6), new Vec3(1, 0, 0), 30);
+        dry.blast(new Vec3(0, 1, 5), r -> 600);
+        assertTrue(dry.isHoled() && !dry.isLeaking() && !dry.isBurning(), "nothing left to catch");
+    }
+
+    @Test
+    void aFullTankBurnsFaster() {
+        int[] lasted = new int[2];
+        for (int full = 0; full < 2; full++) {
+            VehicleDamage d = new VehicleDamage(TRUCK);
+            d.setFuel(full);
+            d.blast(Vec3.ZERO, r -> 2500);
+            while (!d.isWreck()) {
+                d.tick(false);
+                lasted[full]++;
+            }
+        }
+        assertTrue(lasted[0] > lasted[1] * 1.5, "dry " + lasted[0] + " ticks, full " + lasted[1]);
+        assertTrue(lasted[1] > 300, "still time to get out");
     }
 
     @Test

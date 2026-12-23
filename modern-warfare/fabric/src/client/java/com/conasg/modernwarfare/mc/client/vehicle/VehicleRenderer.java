@@ -96,6 +96,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         state.spec = vehicle.spec();
         state.rotation = joml(now.rotation());
         state.steer = (float) now.steer();
+        state.speed = (float) (Math.abs(now.forwardSpeed()) / state.spec.engine().topSpeed());
+        state.fuel = (float) vehicle.fuel().share();
         state.turned = (float) (now.steer() * state.spec.steering().angle());
         state.rolled = vehicle.rolled(partialTick);
         state.wreck = vehicle.damage().isWreck();
@@ -148,6 +150,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         }
 
         meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer * STEERING_LOCK);
+        meshes.submitDials(poseStack, collector, state.lightCoords, state.speed, state.fuel);
 
         for (int i = 0; i < state.cargo.length; i++) {
             submitCargo(state, i, poseStack, collector);
@@ -184,6 +187,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private VehicleSpec spec;
         private Quaternionf rotation = new Quaternionf();
         private float steer;
+        private float speed;
+        private float fuel;
         private float turned;
         private double rolled;
         private float[] pressed = new float[0];

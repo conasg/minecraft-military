@@ -11,12 +11,13 @@ import java.util.List;
  *
  * @param balance the centre of mass
  * @param hull    boxes that bump into things
+ * @param fuel    its tank
  * @param health  how much damage makes it a wreck
  * @param parts   what can break by itself
  * @param cargo   where chests can go
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
-                          Suspension suspension, Engine engine, Steering steering, double grip, double wading,
+                          Suspension suspension, Engine engine, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
                           List<CargoSpec> cargo) {
 
@@ -48,6 +49,17 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
      * @param rate   full locks per second
      */
     public record Steering(double angle, double steady, double rate) {
+    }
+
+    /**
+     * Amounts are litres, rates litres per second.
+     *
+     * @param litres  a full tank
+     * @param idle    burnt with the engine ticking over
+     * @param flatOut burnt with the pedal down at high revs
+     * @param leak    lost through a hole
+     */
+    public record Fuel(double litres, double idle, double flatOut, double leak) {
     }
 
     public VehicleSpec {

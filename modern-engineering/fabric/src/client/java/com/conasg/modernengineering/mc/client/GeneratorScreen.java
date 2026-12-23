@@ -1,6 +1,6 @@
 package com.conasg.modernengineering.mc.client;
 
-import com.conasg.modernengineering.mc.CoalGeneratorMenu;
+import com.conasg.modernengineering.mc.GeneratorMenu;
 import com.conasg.modernengineering.mc.client.display.CrtGuiPrimitives;
 import com.conasg.modernengineering.mc.network.ToggleGeneratorPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -15,8 +15,8 @@ import net.minecraft.world.inventory.Slot;
 
 import java.util.Locale;
 
-/** Ruggedized phosphor-CRT control panel for the Coal Generator. */
-public final class CoalGeneratorScreen extends AbstractContainerScreen<CoalGeneratorMenu> {
+/** Ruggedized phosphor-CRT control panel for the generators. */
+public final class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
 
     private static final int FLAME = 0xFFE86A24;
     private static final int BTN_X = 10;
@@ -24,7 +24,7 @@ public final class CoalGeneratorScreen extends AbstractContainerScreen<CoalGener
     private static final int BTN_W = 38;
     private static final int BTN_H = 18;
 
-    public CoalGeneratorScreen(CoalGeneratorMenu menu, Inventory inventory, Component title) {
+    public GeneratorScreen(GeneratorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 196, 188);
     }
 
@@ -66,7 +66,8 @@ public final class CoalGeneratorScreen extends AbstractContainerScreen<CoalGener
         g.text(font, "PWR", x + BTN_X + (BTN_W - font.width("PWR")) / 2, y + 32, CrtGuiPrimitives.DIM, false);
 
         // Fuel feed bay
-        g.text(font, "FUEL", x + 56 + (16 - font.width("FUEL")) / 2, y + 32, CrtGuiPrimitives.DIM, false);
+        String fuelLabel = menu.burnsDiesel() ? "CAN" : "FUEL";
+        g.text(font, fuelLabel, x + 56 + (16 - font.width(fuelLabel)) / 2, y + 32, CrtGuiPrimitives.DIM, false);
         CrtGuiPrimitives.drawSlotFrame(g, x + 56, y + 44, burning ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.SLOT_BORDER);
 
         int burnBarX = x + 56;
@@ -75,7 +76,7 @@ public final class CoalGeneratorScreen extends AbstractContainerScreen<CoalGener
         int burnBarH = 12;
         g.fill(burnBarX - 1, burnBarY - 1, burnBarX + burnBarW + 1, burnBarY + burnBarH + 1, CrtGuiPrimitives.BORDER_DIM);
         g.fill(burnBarX, burnBarY, burnBarX + burnBarW, burnBarY + burnBarH, CrtGuiPrimitives.PANEL_BG);
-        if (burning && menu.burnTicksTotal() > 0) {
+        if ((burning || menu.burnsDiesel()) && menu.burnTicksTotal() > 0 && menu.burnTicksLeft() > 0) {
             int filled = Math.max(1, (burnBarH * menu.burnTicksLeft()) / menu.burnTicksTotal());
             g.fill(burnBarX, burnBarY + burnBarH - filled, burnBarX + burnBarW, burnBarY + burnBarH, FLAME);
             g.fill(burnBarX + 2, burnBarY + burnBarH - filled, burnBarX + burnBarW - 2,
@@ -91,10 +92,10 @@ public final class CoalGeneratorScreen extends AbstractContainerScreen<CoalGener
         CrtGuiPrimitives.drawBorder(g, px, py, pw, ph,
                 emp ? CrtGuiPrimitives.RED : (burning ? CrtGuiPrimitives.BORDER : CrtGuiPrimitives.BORDER_DIM));
 
-        String genLine = burning ? "OUT +40" : "OUT +0";
+        String genLine = "OUT +" + (burning ? menu.generationRate() : 0);
         String useLine = "LD " + menu.drawFePerTick();
         g.text(font, genLine, px + 6, py + 6, burning ? CrtGuiPrimitives.GREEN : CrtGuiPrimitives.DIM, false);
-        int useCol = menu.drawFePerTick() > 40 ? CrtGuiPrimitives.RED
+        int useCol = menu.drawFePerTick() > menu.generationRate() ? CrtGuiPrimitives.RED
                 : (menu.drawFePerTick() > 0 ? CrtGuiPrimitives.AMBER : CrtGuiPrimitives.DIM);
         g.text(font, useLine, px + pw - 6 - font.width(useLine), py + 6, useCol, false);
 
@@ -110,6 +111,9 @@ public final class CoalGeneratorScreen extends AbstractContainerScreen<CoalGener
 
         int burnSec = menu.burnTicksLeft() / 20;
         String fuelStr = String.format(Locale.ROOT, "FUEL %02d:%02d", burnSec / 60, burnSec % 60);
+        if (menu.burnsDiesel()) {
+            fuelStr = menu.fuelCount() + " L " + fuelStr.substring("FUEL ".length());
+        }
         String nodesStr = "N:" + menu.connectedConsumers();
         g.text(font, fuelStr, px + 6, py + 46, CrtGuiPrimitives.DIM, false);
         g.text(font, nodesStr, px + pw - 6 - font.width(nodesStr), py + 46, CrtGuiPrimitives.DIM, false);

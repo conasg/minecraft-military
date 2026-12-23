@@ -42,18 +42,26 @@ Agreed with the project owner.
 
 ## Fuel
 
-Agreed. Belongs in Modern Engineering, which has no liquids of its own yet: the Mixer only counts water.
+Built, in Modern Engineering. It counts whole litres; there is no liquid block. The numbers are in `Diesel` (`:core`), and
+`DieselTest` checks that refining never makes power from nothing.
 
 - One fuel, diesel, for every vehicle and generator, made two ways: from coal, or from crops (biodiesel).
-- A Fuel Refinery does both. It needs power, so the coal generator stays as the first source of power and a
-  stronger diesel generator joins it.
-- Jerrycans carry fuel by hand. Tanks, a pump and pipes can follow.
+- A Fuel Refinery does both: one coal makes 2 L, four crops make 1 L. It needs power, so the coal generator stays as
+  the first source of power, and a diesel generator four times as strong joins it.
+- Jerrycans carry 20 L by hand, or in a chest in the back. Hoppers put empty ones into a refinery and take full ones on to a
+  generator. Tanks, a pump and pipes can follow.
+- The truck holds 80 L: about 11 minutes flat out, or 14 km. New ones from the bay have a quarter of a tank. Hold a
+  jerrycan and click to pour, sneak to draw fuel out. With one in hand you never climb in.
+- A holed tank empties in under a minute, and the engine runs until it does. The fuller the tank, the faster a fire
+  spreads and the bigger the explosion; jerrycans in the back add to it.
+- `vehiclesNeedFuel` in `config/modern_warfare.json` turns all this off.
 
 ## Built so far
 
 The utility truck: four sprung wheels, driving over natural terrain, two seats in the cab and four on benches in the
 bed, an interior with a working steering wheel, an engine that changes gear, fences and low branches giving way,
-people knocked aside, and turning it back over with a click. Built by a Vehicle Bay Controller, or placed by command. Not yet: fuel, vehicles bumping into each other, towing, working dials.
+people knocked aside, and turning it back over with a click. Built by a Vehicle Bay Controller, or placed by command. Not yet: vehicles bumping into each
+other, towing.
 
 It is modelled on the cargo Humvee, in woodland camouflage. The bed has four places, and each takes a person or a
 box: chest, barrel, copper chest, shulker box, lead chest or waste barrel. Click the bed with a box to load it, click

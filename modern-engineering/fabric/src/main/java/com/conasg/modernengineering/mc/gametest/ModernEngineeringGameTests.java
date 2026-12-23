@@ -6,6 +6,7 @@ import com.conasg.modernengineering.core.BlockCoord;
 import com.conasg.modernengineering.core.CableEndpoint;
 import com.conasg.modernengineering.core.CableTension;
 import com.conasg.modernengineering.core.CableType;
+import com.conasg.modernengineering.core.Diesel;
 import com.conasg.modernengineering.core.NetworkIdentity;
 import com.conasg.modernengineering.core.Vec3d;
 import com.conasg.modernengineering.mc.BatteryBankBlockEntity;
@@ -13,11 +14,16 @@ import com.conasg.modernengineering.mc.BlastDoorBlockEntity;
 import com.conasg.modernengineering.mc.BreakerPanelBlock;
 import com.conasg.modernengineering.mc.CableWorldManager;
 import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
+import com.conasg.modernengineering.mc.DieselGeneratorBlockEntity;
+import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineering;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.industrial.CrusherBlockEntity;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
+import com.conasg.modernengineering.mc.industrial.RefineryBlockEntity;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -26,6 +32,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -39,6 +47,8 @@ public final class ModernEngineeringGameTests {
     private ModernEngineeringGameTests() {}
 
     public static void register() {
+        reg("refinery_feeds_a_diesel_generator_by_hopper",
+                ModernEngineeringGameTests::refineryFeedsADieselGeneratorByHopper);
         reg("coal_generator_charges_battery_over_cable_and_breaker_isolates",
                 ModernEngineeringGameTests::coalGeneratorChargesBatteryOverCableAndBreakerIsolates);
         reg("cable_blast_severing_breaks_data_circuit",
@@ -55,6 +65,68 @@ public final class ModernEngineeringGameTests {
 
     private static void reg(String name, Consumer<GameTestHelper> test) {
         Registry.register(BuiltInRegistries.TEST_FUNCTION, ModernEngineering.id(name), test);
+    }
+
+    /** Coal and crops become diesel, a can fills, and a hopper carries it to the generator and never takes it early. */
+    private static void refineryFeedsADieselGeneratorByHopper(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos refineryPos = helper.absolutePos(new BlockPos(2, 4, 2));
+        BlockPos hopperPos = refineryPos.below();
+        BlockPos generatorPos = hopperPos.east();
+        level.setBlock(refineryPos, ModernEngineeringRegistries.FUEL_REFINERY.defaultBlockState(), 3);
+        level.setBlock(generatorPos, ModernEngineeringRegistries.DIESEL_GENERATOR.defaultBlockState(), 3);
+        level.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST), 3);
+        if (!(level.getBlockEntity(refineryPos) instanceof RefineryBlockEntity refinery)
+                || !(level.getBlockEntity(generatorPos) instanceof DieselGeneratorBlockEntity generator)) {
+            throw fail("Missing refinery or generator block entity");
+        }
+        refinery.setItem(0, new ItemStack(Items.COAL));
+        for (int i = 0; i < Diesel.BATCH_TICKS; i++) {
+            refinery.tickServer(level, refinery.getBlockState());
+        }
+        if (refinery.tank().litres() != 0) {
+            throw fail("A refinery without power made " + refinery.tank().litres() + " L");
+        }
+        try (Transaction tx = Transaction.openOuter()) {
+            for (int i = 0; i < 40; i++) {
+                refinery.getEnergy().insert(512, tx);
+            }
+            tx.commit();
+        }
+        runOneBatch(refinery, level);
+        if (refinery.tank().litres() != Diesel.LITRES_PER_COAL || !refinery.getItem(0).isEmpty()) {
+            throw fail("One coal should make " + Diesel.LITRES_PER_COAL + " L, not " + refinery.tank().litres());
+        }
+        refinery.setItem(0, new ItemStack(Items.WHEAT, Diesel.CROPS_PER_LITRE + 1));
+        runOneBatch(refinery, level);
+        runOneBatch(refinery, level);
+        if (refinery.tank().litres() != Diesel.LITRES_PER_COAL + 1 || refinery.getItem(0).getCount() != 1) {
+            throw fail("Four crops should make one litre and the fifth should wait");
+        }
+        refinery.setItem(RefineryBlockEntity.CAN_SLOT, new ItemStack(ModernEngineeringRegistries.JERRYCAN));
+        helper.runAfterDelay(30, () -> {
+            if (JerrycanItem.litres(refinery.getItem(RefineryBlockEntity.CAN_SLOT)) != 3) {
+                throw fail("The can should hold the 3 L there were, and still be in the refinery");
+            }
+            refinery.tank().fill(Diesel.JERRYCAN_LITRES);
+        });
+        helper.runAfterDelay(90, () -> {
+            int litres = generator.tank().litres();
+            if (!refinery.getItem(RefineryBlockEntity.CAN_SLOT).isEmpty() || litres < Diesel.JERRYCAN_LITRES - 2) {
+                throw fail("The full can should have gone through the hopper: the generator has " + litres + " L");
+            }
+            if (!generator.isBurning() || generator.energyStored() < Diesel.GENERATOR_POWER * 5
+                    || !ModernEngineeringRegistries.JERRYCAN.equals(generator.fuelContainer().getItem(0).getItem())) {
+                throw fail("The generator should be running, with the empty can waiting: " + generator.powerStatusDetail());
+            }
+            helper.succeed();
+        });
+    }
+
+    private static void runOneBatch(RefineryBlockEntity refinery, ServerLevel level) {
+        for (int i = 0; i < Diesel.BATCH_TICKS; i++) {
+            refinery.tickServer(level, refinery.getBlockState());
+        }
     }
 
     /**

@@ -412,7 +412,7 @@ public final class CableWorldManager extends SavedData {
         boolean isGland = blockState.getBlock() instanceof ConduitGlandBlock;
         boolean isDeviceBlock = blockState.getBlock() instanceof com.conasg.modernengineering.api.CablePortProvider
                 || blockState.getBlock() instanceof BreakerPanelBlock
-                || blockState.getBlock() instanceof CoalGeneratorBlock
+                || blockState.getBlock() instanceof GeneratorBlock
                 || blockState.getBlock() instanceof SolarPanelBlock
                 || blockState.getBlock() instanceof BatteryBankBlock
                 || blockState.getBlock() instanceof WirelessTransceiverBlock

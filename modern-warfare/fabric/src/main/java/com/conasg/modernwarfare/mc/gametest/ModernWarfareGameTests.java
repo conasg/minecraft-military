@@ -66,6 +66,7 @@ public final class ModernWarfareGameTests {
         reg("vehicle_bay_builds_a_truck", vehicleGameTests::vehicleBayBuildsATruck);
         reg("vehicle_bay_runs_off_a_generator", vehicleGameTests::vehicleBayRunsOffAGenerator);
         reg("vehicle_is_wrecked_by_a_long_fall", vehicleGameTests::vehicleIsWreckedByALongFall);
+        reg("vehicle_runs_dry_and_is_refilled", vehicleGameTests::vehicleRunsDryAndIsRefilled);
         reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);
         reg("vehicle_is_turned_back_onto_its_wheels", vehicleGameTests::vehicleIsTurnedBackOntoItsWheels);
         CameraGameTests cameraGameTests = new CameraGameTests();

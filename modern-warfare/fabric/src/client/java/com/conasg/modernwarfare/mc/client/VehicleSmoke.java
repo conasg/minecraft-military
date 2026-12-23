@@ -29,6 +29,7 @@ final class VehicleSmoke {
                     burn(level, vehicle);
                 } else if (!vehicle.damage().isWreck()) {
                     smoke(vehicle);
+                    drip(level, vehicle);
                 }
             }
         }
@@ -57,6 +58,20 @@ final class VehicleSmoke {
                         SmokePuffs.Look.grey(WHITE, 0.62f));
                 default -> puff(vehicle, at, new Vec3(0, 2.1, 0), 0.28f, 0.24f, 1.9f, 4.5f + 2.0f * vary,
                         SmokePuffs.Look.grey(0.13f, 0.46f));
+            }
+        }
+    }
+
+    /** Diesel running out of a holed tank. */
+    private static void drip(ClientLevel level, VehicleEntity vehicle) {
+        if (!vehicle.damage().isLeaking()) {
+            return;
+        }
+        for (PartSpec part : vehicle.spec().parts()) {
+            if (part.kind() == PartSpec.Kind.FUEL_TANK) {
+                com.conasg.modernwarfare.core.math.Vec3 at = within(part.box(), 0.6);
+                Vec3 world = world(vehicle, new com.conasg.modernwarfare.core.math.Vec3(at.x(), part.box().minY(), at.z()));
+                level.addParticle(ParticleTypes.FALLING_HONEY, world.x, world.y, world.z, 0, 0, 0);
             }
         }
     }

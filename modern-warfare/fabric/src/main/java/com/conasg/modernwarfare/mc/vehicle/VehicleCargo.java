@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
 import com.conasg.overpressure.mc.radiation.RadiationManager;
@@ -115,6 +116,19 @@ final class VehicleCargo {
             }
         }
         return total;
+    }
+
+    /** Litres of diesel aboard in jerrycans. */
+    int diesel() {
+        int litres = 0;
+        for (Load load : loads) {
+            if (load != null) {
+                for (ItemStack stack : load.getItems()) {
+                    litres += JerrycanItem.litres(stack);
+                }
+            }
+        }
+        return litres;
     }
 
     void save(ValueOutput out) {

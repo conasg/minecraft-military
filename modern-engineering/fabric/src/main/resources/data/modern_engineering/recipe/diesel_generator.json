@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SCS",
+    "PRP",
+    "SGS"
+  ],
+  "key": {
+    "S": "modern_engineering:steel_ingot",
+    "C": "minecraft:copper_ingot",
+    "P": "minecraft:piston",
+    "R": "minecraft:redstone_block",
+    "G": "modern_engineering:coal_generator"
+  },
+  "result": {
+    "id": "modern_engineering:diesel_generator",
+    "count": 1
+  }
+}

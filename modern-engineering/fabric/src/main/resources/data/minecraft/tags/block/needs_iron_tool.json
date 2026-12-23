@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "modern_engineering:coal_generator",
+    "modern_engineering:diesel_generator",
+    "modern_engineering:fuel_refinery",
     "modern_engineering:crusher",
     "modern_engineering:mixer",
     "modern_engineering:induction_smelter",

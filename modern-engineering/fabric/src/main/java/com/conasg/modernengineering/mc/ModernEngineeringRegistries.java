@@ -2,12 +2,14 @@ package com.conasg.modernengineering.mc;
 
 import com.conasg.modernengineering.core.CableTension;
 import com.conasg.modernengineering.core.CableType;
+import com.conasg.modernengineering.core.Diesel;
 import com.conasg.modernengineering.mc.industrial.CrusherBlockEntity;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
 import com.conasg.modernengineering.mc.industrial.GasCentrifugeBlockEntity;
 import com.conasg.modernengineering.mc.industrial.IndustrialMachineBlock;
 import com.conasg.modernengineering.mc.industrial.IndustrialMachineMenu;
 import com.conasg.modernengineering.mc.industrial.MixerBlockEntity;
+import com.conasg.modernengineering.mc.industrial.RefineryBlockEntity;
 import com.conasg.modernengineering.mc.industrial.ShieldedContainerBlock;
 import com.conasg.modernengineering.mc.industrial.ShieldedContainerBlockEntity;
 import com.conasg.modernengineering.mc.industrial.SmelterBlockEntity;
@@ -46,6 +48,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.Vec3;
 import team.reborn.energy.api.EnergyStorage;
 
 import java.util.function.Consumer;
@@ -74,6 +77,10 @@ public final class ModernEngineeringRegistries {
 
     public static final DataComponentType<ConfiguratorProfile> CONFIGURATOR_PROFILE =
             registerDataComponent("configurator_profile", ConfiguratorProfile.CODEC, ConfiguratorProfile.STREAM_CODEC);
+
+    /** What is in a jerrycan. An empty one has none. */
+    public static final DataComponentType<Integer> DIESEL_LITRES =
+            registerDataComponent("diesel_litres", Codec.INT, ByteBufCodecs.VAR_INT);
 
     // --- Routing & Switching Blocks ---
 
@@ -289,15 +296,29 @@ public final class ModernEngineeringRegistries {
             registerBlockEntity("solar_panel", SolarPanelBlockEntity::new, SOLAR_PANEL);
     public static final BlockItem SOLAR_PANEL_ITEM = registerBlockItem("solar_panel", SOLAR_PANEL);
 
-    public static final CoalGeneratorBlock COAL_GENERATOR =
-            registerBlock("coal_generator", props -> new CoalGeneratorBlock(
-                    props.strength(3.5f, 4.5f).sound(SoundType.METAL).requiresCorrectToolForDrops()));
+    public static final GeneratorBlock COAL_GENERATOR =
+            registerBlock("coal_generator", props -> new GeneratorBlock(
+                    props.strength(3.5f, 4.5f).sound(SoundType.METAL).requiresCorrectToolForDrops(),
+                    () -> ModernEngineeringRegistries.COAL_GENERATOR_BE, CoalGeneratorBlockEntity::new, null));
     public static final BlockEntityType<CoalGeneratorBlockEntity> COAL_GENERATOR_BE =
             registerBlockEntity("coal_generator", CoalGeneratorBlockEntity::new, COAL_GENERATOR);
     public static final BlockItem COAL_GENERATOR_ITEM = registerBlockItem("coal_generator", COAL_GENERATOR);
-    public static final MenuType<CoalGeneratorMenu> COAL_GENERATOR_MENU =
-            Registry.register(BuiltInRegistries.MENU, ModernEngineering.id("coal_generator"),
-                    new ExtendedMenuType<>(CoalGeneratorMenu::new, BlockPos.STREAM_CODEC));
+
+    public static final GeneratorBlock DIESEL_GENERATOR =
+            registerBlock("diesel_generator", props -> new GeneratorBlock(
+                    props.mapColor(MapColor.COLOR_YELLOW).strength(4.0f, 6.0f).sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops().noOcclusion(),
+                    () -> ModernEngineeringRegistries.DIESEL_GENERATOR_BE, DieselGeneratorBlockEntity::new,
+                    new Vec3(0.24, 1.02, 0.72)));
+    public static final BlockEntityType<DieselGeneratorBlockEntity> DIESEL_GENERATOR_BE =
+            registerBlockEntity("diesel_generator", DieselGeneratorBlockEntity::new, DIESEL_GENERATOR);
+    public static final BlockItem DIESEL_GENERATOR_ITEM = registerTooltipBlockItem("diesel_generator", DIESEL_GENERATOR,
+            "Four times the power of a Coal Generator (160 E/t)",
+            "Holds 200 L of diesel · Click with a Jerrycan, or feed them by hopper");
+
+    public static final MenuType<GeneratorMenu> GENERATOR_MENU =
+            Registry.register(BuiltInRegistries.MENU, ModernEngineering.id("generator"),
+                    new ExtendedMenuType<>(GeneratorMenu::new, BlockPos.STREAM_CODEC));
 
     public static final BatteryBankBlock BATTERY_BANK =
             registerBlock("battery_bank", props -> new BatteryBankBlock(
@@ -380,6 +401,17 @@ public final class ModernEngineeringRegistries {
     public static final BlockEntityType<SmelterBlockEntity> SMELTER_BE =
             registerBlockEntity("induction_smelter", SmelterBlockEntity::new, SMELTER);
 
+    public static final IndustrialMachineBlock FUEL_REFINERY =
+            registerBlock("fuel_refinery", props -> new IndustrialMachineBlock(
+                    props.mapColor(MapColor.METAL).requiresCorrectToolForDrops().strength(4.5f, 6.0f).sound(SoundType.METAL)
+                            .noOcclusion(),
+                    () -> ModernEngineeringRegistries.FUEL_REFINERY_BE, RefineryBlockEntity::new));
+    public static final BlockItem FUEL_REFINERY_ITEM = registerTooltipBlockItem("fuel_refinery", FUEL_REFINERY,
+            "Turns coal or crops into diesel · 1 coal = 2 L, 4 crops = 1 L",
+            "Electric (40 E/t) · Holds 100 L · Fill Jerrycans by hand or hopper");
+    public static final BlockEntityType<RefineryBlockEntity> FUEL_REFINERY_BE =
+            registerBlockEntity("fuel_refinery", RefineryBlockEntity::new, FUEL_REFINERY);
+
     public static final IndustrialMachineBlock GAS_CENTRIFUGE =
             registerBlock("gas_centrifuge", props -> new IndustrialMachineBlock(
                     props.mapColor(MapColor.METAL).requiresCorrectToolForDrops().strength(5.5f, 9.0f).sound(SoundType.METAL),
@@ -436,6 +468,9 @@ public final class ModernEngineeringRegistries {
     public static final WrenchItem WRENCH =
             registerItem("wrench", props -> new WrenchItem(props.stacksTo(1)));
 
+    public static final JerrycanItem JERRYCAN =
+            registerItem("jerrycan", props -> new JerrycanItem(props.stacksTo(1)));
+
     public static final NetworkConfiguratorItem NETWORK_CONFIGURATOR =
             registerItem("network_configurator", props -> new NetworkConfiguratorItem(props.stacksTo(1)));
 
@@ -466,11 +501,15 @@ public final class ModernEngineeringRegistries {
                                 output.accept(SUBSTATION_TRANSFORMER_ITEM);
                                 // Power, Machines & Shielded Storage
                                 output.accept(COAL_GENERATOR_ITEM);
+                                output.accept(DIESEL_GENERATOR_ITEM);
                                 output.accept(SOLAR_PANEL_ITEM);
                                 output.accept(BATTERY_BANK_ITEM);
                                 output.accept(CRUSHER_ITEM);
                                 output.accept(MIXER_ITEM);
                                 output.accept(SMELTER_ITEM);
+                                output.accept(FUEL_REFINERY_ITEM);
+                                output.accept(JERRYCAN);
+                                output.accept(JerrycanItem.holding(Diesel.JERRYCAN_LITRES));
                                 output.accept(GAS_CENTRIFUGE_ITEM);
                                 output.accept(LEAD_CHEST_ITEM);
                                 output.accept(WASTE_BARREL_ITEM);
@@ -547,18 +586,22 @@ public final class ModernEngineeringRegistries {
         // Expose Team Reborn Energy & Transfer storage for native interop with Modern Warfare, Create, and PowerGridRouter
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energyStorage(), SOLAR_PANEL_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getEnergy(), COAL_GENERATOR_BE);
+        EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getEnergy(), DIESEL_GENERATOR_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energyStorage(), BATTERY_BANK_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energyStorage(), WIRELESS_TRANSCEIVER_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energyStorage(), FLEX_MONITOR_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getEnergy(), CRUSHER_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getEnergy(), MIXER_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getEnergy(), SMELTER_BE);
+        EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getEnergy(), FUEL_REFINERY_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getEnergy(), GAS_CENTRIFUGE_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energyStorage(), LIGHT_FIXTURE_BE);
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be.fuelContainer(), side), COAL_GENERATOR_BE);
+        ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be.fuelContainer(), side), DIESEL_GENERATOR_BE);
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be, side), CRUSHER_BE);
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be, side), MIXER_BE);
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be, side), SMELTER_BE);
+        ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be, side), FUEL_REFINERY_BE);
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be, side), GAS_CENTRIFUGE_BE);
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be, side), LEAD_CHEST_BE);
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> ContainerStorage.of(be, side), WASTE_BARREL_BE);

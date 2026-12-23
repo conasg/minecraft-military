@@ -398,7 +398,7 @@ public final class EngineeringNetworkApi {
                         bat.drainByEmp();
                         empSpark(level, pos);
                         affected++;
-                    } else if (be instanceof com.conasg.modernengineering.mc.CoalGeneratorBlockEntity gen) {
+                    } else if (be instanceof com.conasg.modernengineering.mc.GeneratorBlockEntity gen) {
                         gen.applyEmpDisable(durationTicks);
                         empSpark(level, pos);
                         affected++;

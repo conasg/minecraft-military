@@ -2,6 +2,8 @@ package com.conasg.modernwarfare.mc.gametest;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 
+import com.conasg.modernengineering.core.Diesel;
+import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
@@ -118,6 +120,47 @@ public class VehicleGameTests {
             passenger.stopRiding();
             truck.discard();
             helper.succeed();
+        });
+    }
+
+    public void vehicleRunsDryAndIsRefilled(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity truck = truck(helper, 0.0f);
+        double half = Vehicles.UTILITY_TRUCK.fuel().litres() / 2;
+        helper.runAfterDelay(5, () -> {
+            Player driver = walkUp(helper, truck, 2);
+            truck.fuel().set(0.02);
+            check(truck.isRunning(), "there is a drop left");
+            helper.runAfterDelay(60, () -> {
+                check(truck.fuel().isEmpty() && !truck.isRunning(), "the drop should be gone, not " + truck.fuel().litres());
+                driver.stopRiding();
+                ItemStack can = JerrycanItem.holding(Diesel.JERRYCAN_LITRES);
+                driver.setItemInHand(InteractionHand.MAIN_HAND, can);
+                driver.setPos(truck.position().add(3, 0, 0));
+                truck.interact(driver, InteractionHand.MAIN_HAND, truck.position());
+                check(!driver.isPassenger() && truck.fuel().litres() > 0, "a can in hand pours, and does not climb in");
+                for (int i = 0; i < 20; i++) {
+                    truck.interact(driver, InteractionHand.MAIN_HAND, truck.position());
+                }
+                check(truck.fuel().litres() == Diesel.JERRYCAN_LITRES && JerrycanItem.litres(can) == 0,
+                        "the whole can should be in the tank, not " + truck.fuel().litres());
+                driver.setShiftKeyDown(true);
+                truck.interact(driver, InteractionHand.MAIN_HAND, truck.position());
+                driver.setShiftKeyDown(false);
+                check(JerrycanItem.litres(can) == 2 && truck.fuel().litres() == Diesel.JERRYCAN_LITRES - 2,
+                        "sneaking should draw it back out");
+
+                driver.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                truck.fuel().set(half);
+                truck.damage().hit(new com.conasg.modernwarfare.core.math.Vec3(-6, 0.75, -0.6),
+                        new com.conasg.modernwarfare.core.math.Vec3(1, 0, 0), 30);
+                helper.runAfterDelay(40, () -> {
+                    double left = truck.fuel().litres();
+                    check(left < half - 2 && left > half - 5, "a hole should lose about 3 L in two seconds, but left " + left);
+                    truck.discard();
+                    helper.succeed();
+                });
+            });
         });
     }
 

@@ -125,7 +125,7 @@ public final class IndustrialMachineRenderer
         } else if (active) {
             accent = switch (kind) {
                 case MIXER -> CrtCanvas.CYAN;
-                case SMELTER -> CrtCanvas.AMBER;
+                case SMELTER, REFINERY -> CrtCanvas.AMBER;
                 default -> CrtCanvas.GREEN;
             };
             statusText = "RUN";
@@ -141,6 +141,7 @@ public final class IndustrialMachineRenderer
             case CRUSHER -> "CRUSH";
             case MIXER -> "MIX";
             case SMELTER -> "SMELT";
+            case REFINERY -> "REFIN";
             case CENTRIFUGE -> "CENTR";
         };
 
@@ -153,7 +154,7 @@ public final class IndustrialMachineRenderer
         c.drawText(15, 7, statusText, accent, 1);
         c.drawRightText(TEX_W - 6, 7, unitTag, CrtCanvas.MUTED, 1);
 
-        int displayPct = (!active && hasOut && pct == 0) ? 100 : pct;
+        int displayPct = (!active && hasOut && pct == 0 && kind != MachineKind.REFINERY) ? 100 : pct;
         String pctStr = displayPct + "%";
         int pctCol = starved ? CrtCanvas.RED
                 : (active ? CrtCanvas.WHITE : (hasOut ? CrtCanvas.CYAN : 0xFF6E8A7C));
@@ -190,6 +191,9 @@ public final class IndustrialMachineRenderer
             c.drawText(8, 62, "H2O", CrtCanvas.CYAN, 1);
             c.drawBar(30, 62, 56, 7, waterPct / 100f,
                     CrtCanvas.CYAN, 0xFF0E232B, CrtCanvas.BORDER_DIM);
+        } else if (kind == MachineKind.REFINERY) {
+            c.drawText(8, 62, "DSL", CrtCanvas.AMBER, 1);
+            c.drawBar(30, 62, 56, 7, waterPct / 100f, CrtCanvas.AMBER, 0xFF21140B, CrtCanvas.BORDER_DIM);
         } else if (kind == MachineKind.SMELTER) {
             String footer = starved ? "NO PWR" : (active ? "1450 C" : (hasOut ? "OUT READY" : "22 C"));
             int fCol = starved ? CrtCanvas.RED : (active ? CrtCanvas.AMBER : (hasOut ? CrtCanvas.CYAN : CrtCanvas.MUTED));

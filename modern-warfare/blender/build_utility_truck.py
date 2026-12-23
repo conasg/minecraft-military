@@ -70,10 +70,15 @@ def paint() -> Sheet:
                 if d <= r:
                     dash.rect(cx + x, 15 + y, 1, 1, "8b8d86" if d > r - 1.6 else "0f100f")
         for a in range(-210, 31, 40):
+            # The model shows this mirrored, so the low end of a dial is the last tick, not the first.
+            low = cx == 85 and a >= -10
             dash.rect(round(cx + math.cos(math.radians(a)) * (r - 3) * SQUASH),
-                      round(15 + math.sin(math.radians(a)) * (r - 3)), 1, 1, "d9dccb")
-        for k in range(6):
+                      round(15 + math.sin(math.radians(a)) * (r - 3)), 1, 2 if low else 1, "e0402c" if low else "d9dccb")
+        # The big ones, speed and fuel, have needles that move: see VehicleMeshes.submitDials.
+        for k in range(6 if r < 11 else 0):
             dash.rect(round(cx + tip[0] * SQUASH * k / 5), round(15 + tip[1] * k / 5), 1, 1, "d8622c")
+    # A fuel pump on the gauge
+    dash.rect(83, 8, 3, 5, "e0b23a").rect(84, 9, 1, 1, "0f100f").rect(87, 9, 1, 3, "e0b23a")
     dash.panel(6, 5, 38, 22, 1.15, 0.6)
     for i, c in enumerate(("b23a2a", "c9a02c", "4f8a3c", "8b8d86")):
         dash.rect(76 + i * 7, 27, 3, 2, c)
@@ -94,6 +99,7 @@ def paint() -> Sheet:
         (1.0, "1b1c1c"), (0.92, OLIVE), (0.76, DARK_OLIVE), (0.55, OLIVE), (0.24, STEEL)]).dots(
         [(20, 8), (20, 31), (8, 20), (31, 20)], 0.3)
     views(s)
+    s.region("needle", 48, 216, 8, 8, "ff7a2c", 0)
     return s
 
 
@@ -561,6 +567,13 @@ def wheel(s: Sheet) -> Part:
     return p
 
 
+def needle(s: Sheet) -> Part:
+    """Points up and faces the driver, turning about Z."""
+    p = Part("utility_truck_needle", s)
+    p.box((-0.005, -0.018, -0.003), (0.005, 0.082, 0.0), "needle")
+    return p
+
+
 def steering(s: Sheet) -> Part:
     """Faces the driver along -Z and turns about Z."""
     p = Part("utility_truck_steering", s)
@@ -630,7 +643,7 @@ def main() -> None:
     sheet = paint()
     burnt = burn(sheet)
     parts = [body(sheet), wheel(sheet), steering(sheet), rim(sheet), wreck(burnt)]
-    for part in parts + [bench(sheet)] + windows():
+    for part in parts + [bench(sheet), needle(sheet)] + windows():
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()

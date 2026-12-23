@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IS",
+    "SS"
+  ],
+  "key": {
+    "S": "modern_engineering:steel_ingot",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "modern_engineering:jerrycan",
+    "count": 1
+  }
+}

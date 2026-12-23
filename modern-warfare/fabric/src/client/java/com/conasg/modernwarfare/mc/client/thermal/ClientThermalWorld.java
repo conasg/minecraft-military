@@ -1,6 +1,6 @@
 package com.conasg.modernwarfare.mc.client.thermal;
 
-import com.conasg.modernengineering.mc.CoalGeneratorBlock;
+import com.conasg.modernengineering.mc.GeneratorBlock;
 import com.conasg.modernengineering.mc.LightFixtureBlock;
 import com.conasg.modernengineering.mc.industrial.IndustrialMachineBlock;
 import com.conasg.modernwarfare.core.thermal.ThermalPalette;
@@ -259,7 +259,7 @@ public final class ClientThermalWorld {
             boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
             return lit ? 540.0f : Float.NaN;
         }
-        if (block instanceof CoalGeneratorBlock) {
+        if (block instanceof GeneratorBlock) {
             boolean lit = state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
             return lit ? 240.0f : Float.NaN;
         }

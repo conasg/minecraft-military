@@ -20,6 +20,7 @@ public final class Vehicles {
             new VehicleSpec.Suspension(1.6, 0.5, 0.42, 1.1, 1.6),
             new VehicleSpec.Engine(5.0, 9.0, 22.0, 6.0, 11.0, 5),
             new VehicleSpec.Steering(0.62, 11.0, 2.6), 1.25, 1.3,
+            new VehicleSpec.Fuel(80, 0.01, 0.12, 1.5),
             List.of(seat(0.5, true), seat(-0.5, false),
                     bench(1, -1.25), bench(-1, -1.25), bench(1, -2.05), bench(-1, -2.05)),
             100, truckParts(),

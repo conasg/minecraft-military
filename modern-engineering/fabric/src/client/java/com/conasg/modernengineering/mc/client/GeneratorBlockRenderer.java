@@ -1,7 +1,7 @@
 package com.conasg.modernengineering.mc.client;
 
-import com.conasg.modernengineering.mc.CoalGeneratorBlock;
-import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
+import com.conasg.modernengineering.mc.GeneratorBlock;
+import com.conasg.modernengineering.mc.GeneratorBlockEntity;
 import com.conasg.modernengineering.mc.ModernEngineering;
 import com.conasg.modernengineering.mc.client.display.BlockFaceLcdCache;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
@@ -20,11 +20,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Full-bright CRT telemetry panel on the front face of the Modern Engineering Coal Generator,
+ * Full-bright CRT telemetry panel on the front face of the Modern Engineering generators,
  * built on the shared {@link BlockFaceLcdCache} and {@link CrtCanvas}.
  */
-public final class CoalGeneratorBlockRenderer
-        implements BlockEntityRenderer<CoalGeneratorBlockEntity, CoalGeneratorBlockRenderer.GenRenderState> {
+public final class GeneratorBlockRenderer
+        implements BlockEntityRenderer<GeneratorBlockEntity, GeneratorBlockRenderer.GenRenderState> {
 
     private static final int TEX_W = 96;
     private static final int TEX_H = 80;
@@ -34,7 +34,7 @@ public final class CoalGeneratorBlockRenderer
     private static final BlockFaceLcdCache LCD_CACHE =
             new BlockFaceLcdCache(ModernEngineering.MOD_ID, "gen_lcd", TEX_W, TEX_H, ACTIVE_REDRAW_MS);
 
-    public CoalGeneratorBlockRenderer(BlockEntityRendererProvider.Context context) {
+    public GeneratorBlockRenderer(BlockEntityRendererProvider.Context context) {
     }
 
     public static void clearAll() {
@@ -52,16 +52,17 @@ public final class CoalGeneratorBlockRenderer
     }
 
     @Override
-    public void extractRenderState(CoalGeneratorBlockEntity gen, GenRenderState state, float partialTick,
+    public void extractRenderState(GeneratorBlockEntity gen, GenRenderState state, float partialTick,
                                    Vec3 cameraPos, @Nullable ModelFeatureRenderer.CrumblingOverlay crumbling) {
         BlockEntityRenderState.extractBase(gen, state, crumbling);
-        state.facing = gen.getBlockState().hasProperty(CoalGeneratorBlock.FACING)
-                ? gen.getBlockState().getValue(CoalGeneratorBlock.FACING)
+        state.facing = gen.getBlockState().hasProperty(GeneratorBlock.FACING)
+                ? gen.getBlockState().getValue(GeneratorBlock.FACING)
                 : Direction.NORTH;
 
         boolean emp = gen.isEmpDisabled();
         boolean enabled = gen.isEnabled();
         boolean burning = enabled && gen.isBurning();
+        int rate = gen.generationRate();
         int energyPct = Math.min(100, (int) Math.round((gen.energyStored() * 100.0) / gen.energyCapacity()));
         int burnLeft = gen.burnTicksLeft();
         int burnTotal = Math.max(1, gen.burnTicksTotal());
@@ -78,7 +79,7 @@ public final class CoalGeneratorBlockRenderer
         state.textureId = LCD_CACHE.getOrUpdate(gen.getBlockPos(), hash, animate, c -> {
             long now = System.currentTimeMillis();
             boolean pulse = ((now / ACTIVE_REDRAW_MS) & 1L) == 0L;
-            renderDisplay(c, emp, enabled, burning, energyPct, burnPct, burnSec, drawRate, fuelCount, pulse, now);
+            renderDisplay(c, rate, emp, enabled, burning, energyPct, burnPct, burnSec, drawRate, fuelCount, pulse, now);
         });
     }
 
@@ -92,7 +93,7 @@ public final class CoalGeneratorBlockRenderer
                 -0.34f, -0.26f, 0.34f, 0.30f, FRONT_Z);
     }
 
-    private static void renderDisplay(CrtCanvas c, boolean emp, boolean enabled, boolean burning, int energyPct, int burnPct,
+    private static void renderDisplay(CrtCanvas c, int rate, boolean emp, boolean enabled, boolean burning, int energyPct, int burnPct,
                                       int burnSec, int drawRate, int fuelCount, boolean pulse, long now) {
         c.clear(0xFF151C18);
         c.drawRect(0, 0, TEX_W, TEX_H, 0xFF33473C);
@@ -114,7 +115,7 @@ public final class CoalGeneratorBlockRenderer
             return;
         }
 
-        boolean overload = drawRate > 40 || (!burning && drawRate > 0 && energyPct < 15);
+        boolean overload = drawRate > rate || (!burning && drawRate > 0 && energyPct < 15);
         boolean noFuel = !burning && fuelCount == 0 && energyPct < 95;
 
         int accent;
@@ -143,13 +144,13 @@ public final class CoalGeneratorBlockRenderer
         c.drawText(header, 15, 7, accent);
         c.drawRightText(TEX_W - 6, 7, "GEN", CrtCanvas.MUTED, 1);
 
-        String genStr = burning ? "+40/T" : "+0/T";
+        String genStr = "+" + (burning ? rate : 0) + "/T";
         String useStr = "-" + drawRate + "/T";
         c.drawText("OUT", 7, 21, CrtCanvas.MUTED);
         c.drawText(genStr, 28, 21, burning ? CrtCanvas.GREEN : CrtCanvas.MUTED);
 
         c.drawText("LD", 7, 32, CrtCanvas.MUTED);
-        int useCol = drawRate > 40 ? CrtCanvas.RED
+        int useCol = drawRate > rate ? CrtCanvas.RED
                 : (drawRate > 0 ? CrtCanvas.AMBER : CrtCanvas.MUTED);
         c.drawText(useStr, 28, 32, useCol);
 
