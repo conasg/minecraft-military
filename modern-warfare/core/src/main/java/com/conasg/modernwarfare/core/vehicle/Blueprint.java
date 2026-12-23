@@ -1,0 +1,45 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import java.util.List;
+
+/**
+ * What it takes to build a vehicle.
+ *
+ * @param seconds how long it takes with enough power
+ * @param power   energy used per tick
+ */
+public record Blueprint(VehicleSpec vehicle, Kind kind, List<Material> materials, int seconds, int power) {
+
+    /** Every vehicle players can build, in the order the controller lists them. */
+    public static final List<Blueprint> ALL = List.of(new Blueprint(Vehicles.UTILITY_TRUCK, Kind.LAND, List.of(
+            new Material("modern_engineering:steel_plate", 32),
+            new Material("modern_engineering:steel_ingot", 16),
+            new Material("minecraft:iron_ingot", 16),
+            new Material("modern_engineering:high_speed_rotor", 1),
+            new Material("modern_engineering:servo_actuator", 4),
+            new Material("modern_engineering:circuit_board", 2),
+            new Material("minecraft:glass_pane", 6),
+            new Material("minecraft:leather", 8)), 60, 80));
+
+    /** What sort of vehicle it is. The controller has a tab for each. */
+    public enum Kind {
+        LAND, SEA, AIR
+    }
+
+    /** @param item an item's full name */
+    public record Material(String item, int count) {
+    }
+
+    public Blueprint {
+        materials = List.copyOf(materials);
+    }
+
+    /** Whether it can be built in a zone on water, or one on land. Aircraft are built on land. */
+    public boolean suits(boolean water) {
+        return water == (kind == Kind.SEA);
+    }
+
+    public int ticks() {
+        return seconds * 20;
+    }
+}

@@ -2,14 +2,19 @@ package com.conasg.modernwarfare.mc.gametest;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 
+import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
 import com.conasg.modernwarfare.mc.registry.IndustrialMaterials;
 import com.conasg.modernwarfare.core.math.Quat;
+import com.conasg.modernwarfare.core.vehicle.Blueprint;
+import com.conasg.modernwarfare.core.vehicle.BuildJob.Snag;
+import com.conasg.modernwarfare.core.vehicle.BuildZone;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
@@ -20,8 +25,10 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -338,6 +345,122 @@ public class VehicleGameTests {
             check(truck.cargo(2).isAir(), "it should be lost with the truck");
             truck.discard();
             helper.succeed();
+        });
+    }
+
+    private static void fill(VehicleBayBlockEntity bay) {
+        for (Blueprint.Material material : bay.job().blueprint().materials()) {
+            ((SimpleContainer) bay.store()).addItem(new ItemStack(VehicleBayBlockEntity.item(material), material.count()));
+        }
+    }
+
+    private static BuildZone zone(GameTestHelper helper, BlockPos a, BlockPos b) {
+        BlockPos from = helper.absolutePos(a);
+        BlockPos to = helper.absolutePos(b);
+        return BuildZone.between(from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ());
+    }
+
+    private static void expect(VehicleBayBlockEntity bay, Snag wanted) {
+        bay.start();
+        check(bay.snag() == wanted, "it should say " + wanted + ", not " + bay.snag());
+    }
+
+    /** Runs the controller for a number of ticks at once, with as much power as it can take. */
+    private static void run(GameTestHelper helper, VehicleBayBlockEntity bay, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            GameTestFixtures.insertEnergy(bay.energy(), 256);
+            VehicleBayBlockEntity.tick(helper.getLevel(), bay.getBlockPos(), bay.getBlockState(), bay);
+        }
+    }
+
+    public void vehicleBayBuildsATruck(GameTestHelper helper) {
+        floor(helper);
+        BlockPos desk = new BlockPos(3, 1, 6);
+        helper.setBlock(desk, ModernWarfareRegistries.VEHICLE_BAY);
+        VehicleBayBlockEntity bay = (VehicleBayBlockEntity) GameTestFixtures.blockEntity(helper, desk);
+        bay.needPowerForTesting();
+        expect(bay, Snag.NO_ZONE);
+        check(!bay.mark(zone(helper, new BlockPos(6, 0, 3), new BlockPos(60, 0, 8)), 0), "that is far too long");
+        check(bay.mark(zone(helper, new BlockPos(6, 0, 3), new BlockPos(8, 0, 5)), 0), "a small zone is allowed");
+        expect(bay, Snag.TOO_SMALL);
+        check(bay.mark(zone(helper, new BlockPos(13, 0, 8), new BlockPos(6, 0, 4)), 0), "corners in any order");
+        check(bay.turns() == 1, "it should have turned to fit");
+        check(bay.mark(zone(helper, new BlockPos(13, 0, 8), new BlockPos(6, 0, 4)), 3) && bay.turns() == 3,
+                "it should face the way that was asked for when it fits");
+        BlockPos middle = new BlockPos(10, 0, 6);
+        helper.setBlock(middle, Blocks.WATER);
+        expect(bay, Snag.WRONG_PLACE);
+        check(bay.isOnWater(), "the zone is on water now");
+        helper.setBlock(middle, Blocks.STONE);
+
+        helper.setBlock(new BlockPos(10, 2, 6), Blocks.STONE);
+        expect(bay, Snag.BLOCKED);
+        helper.setBlock(new BlockPos(10, 2, 6), Blocks.AIR);
+        helper.setBlock(new BlockPos(8, 0, 5), Blocks.AIR);
+        expect(bay, Snag.NO_GROUND);
+        helper.setBlock(new BlockPos(8, 0, 5), Blocks.STONE);
+        expect(bay, Snag.MATERIALS);
+        check(!bay.store().canPlaceItem(0, new ItemStack(Items.DIRT)), "it has no use for dirt");
+        fill(bay);
+        expect(bay, Snag.NO_POWER);
+        GameTestFixtures.insertEnergy(bay.energy(), 256);
+        check(!bay.job().isRunning(), "that is not enough to start on");
+        for (int i = 0; i < 10; i++) {
+            GameTestFixtures.insertEnergy(bay.energy(), 256);
+        }
+        var husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(10, 1, 6));
+        expect(bay, Snag.OCCUPIED);
+        husk.discard();
+
+        check(bay.start() && bay.store().isEmpty(), "now it should start, and use the materials");
+        bay.cancel();
+        check(!bay.job().isRunning() && !bay.store().isEmpty(), "stopping should give them back");
+        check(bay.start(), "all of them");
+        run(helper, bay, 600);
+        check(bay.job().done() == 600 && bay.snag() == Snag.NONE, "halfway, not " + bay.job().done());
+
+        CompoundTag saved = bay.saveWithoutMetadata(helper.getLevel().registryAccess());
+        VehicleBayBlockEntity copy = new VehicleBayBlockEntity(bay.getBlockPos(), bay.getBlockState());
+        GameTestFixtures.loadBlockEntity(copy, saved, helper.getLevel().registryAccess());
+        check(copy.job().isRunning() && copy.job().done() == 600 && bay.zone().equals(copy.zone()),
+                "a restart should not lose the work");
+
+        run(helper, bay, 600);
+        check(!bay.job().isRunning(), "it should be finished");
+        List<VehicleEntity> built = helper.getLevel().getEntitiesOfClass(VehicleEntity.class,
+                new AABB(helper.absolutePos(new BlockPos(10, 1, 6))).inflate(5));
+        check(built.size() == 1, "there should be one truck, not " + built.size());
+        fill(bay);
+        expect(bay, Snag.OCCUPIED);
+        VehicleEntity truck = built.getFirst();
+        helper.runAfterDelay(40, () -> {
+            check(truck.damage().isUnhurt() && truck.state().up().y() > 0.98 && Math.abs(truck.getY()
+                    - helper.absolutePos(START).getY()) < 0.2, "it should be standing there undamaged");
+            check(truck.getZ() > helper.absolutePos(new BlockPos(0, 0, 4)).getZ()
+                    && truck.getZ() < helper.absolutePos(new BlockPos(0, 0, 9)).getZ(), "in its zone");
+            truck.discard();
+            helper.succeed();
+        });
+    }
+
+    /** One coal generator makes half of what the work needs, so it goes in bursts. */
+    public void vehicleBayRunsOffAGenerator(GameTestHelper helper) {
+        floor(helper);
+        BlockPos desk = new BlockPos(3, 1, 6);
+        BlockPos generator = new BlockPos(3, 1, 9);
+        helper.setBlock(desk, ModernWarfareRegistries.VEHICLE_BAY);
+        helper.setBlock(generator, ModernEngineeringRegistries.COAL_GENERATOR);
+        GameTestFixtures.connectPower(helper, generator, desk);
+        ((CoalGeneratorBlockEntity) GameTestFixtures.blockEntity(helper, generator)).fuelContainer().setItem(0, new ItemStack(Items.COAL, 16));
+        VehicleBayBlockEntity bay = (VehicleBayBlockEntity) GameTestFixtures.blockEntity(helper, desk);
+        bay.needPowerForTesting();
+        bay.mark(zone(helper, new BlockPos(6, 0, 4), new BlockPos(13, 0, 8)), 0);
+        fill(bay);
+        helper.succeedWhen(() -> {
+            bay.start();
+            check(bay.job().isRunning() && bay.job().done() > 40, "it should be working by now: " + bay.snag()
+                    + ", " + bay.powerStored() + " E");
+            bay.cancel();
         });
     }
 }

@@ -34,6 +34,10 @@ public final class ModernWarfareStorage {
                 (be, side) -> ContainerStorage.of(be.magazine(), side),
                 ModernWarfareRegistries.MLRS_BE);
 
+        ItemStorage.SIDED.registerForBlockEntity(
+                (be, side) -> ContainerStorage.of(be.store(), side),
+                ModernWarfareRegistries.VEHICLE_BAY_BE);
+
         // Every radar tier and command monitor can receive power from ModernEngineering or external conduits.
         EnergyStorage.SIDED.registerForBlockEntity(
                 (be, side) -> be.getEnergy(),
@@ -47,6 +51,7 @@ public final class ModernWarfareStorage {
 
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getScreenEnergy(), ModernWarfareRegistries.PANEL_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.getScreenEnergy(), ModernWarfareRegistries.CONSOLE_BE);
+        EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energy(), ModernWarfareRegistries.VEHICLE_BAY_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energy(), ModernWarfareRegistries.CCTV_MONITOR_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energy(), ModernWarfareRegistries.SECURITY_CAMERA_BE);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energy(), ModernWarfareRegistries.FIELD_CAMERA_BE);

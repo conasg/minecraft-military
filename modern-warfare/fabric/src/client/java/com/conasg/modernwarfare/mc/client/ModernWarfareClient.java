@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
+import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayRenderer;
+import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleSound;
@@ -144,6 +147,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(ENVG_GAIN_UP_KEY);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             SirenSound.tick(mc);
+            VehicleBayMarker.tick(mc);
             if (mc.level != null && mc.player != null && !mc.isPaused()) {
                 VehicleSmoke.tick(mc.level, mc.player);
             }
@@ -240,11 +244,13 @@ public final class ModernWarfareClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModernWarfareRegistries.CIWS_BE, CiwsRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.JAMMER_BE, JammerRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.DRONE_RAIL_BE, DroneRailRenderer::new);
+        BlockEntityRenderers.register(ModernWarfareRegistries.VEHICLE_BAY_BE, VehicleBayRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.SILO_HATCH_BE, SiloHatchRenderer::new);
     }
 
     private static void registerScreens() {
         MenuScreens.register(ModernWarfareRegistries.BATTERY_MENU, BatteryScreen::new);
+        MenuScreens.register(ModernWarfareRegistries.VEHICLE_BAY_MENU, VehicleBayScreen::new);
         MenuScreens.register(ModernWarfareRegistries.LAUNCHER_MENU, LauncherScreen::new);
         MenuScreens.register(ModernWarfareRegistries.ASSEMBLY_BENCH_MENU, AssemblyBenchScreen::new);
     }
@@ -363,6 +369,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             AirframeEffectsRenderer.submit(ctx);
             LaunchEffects.submit(ctx);
             BomberSightRenderer.submit(ctx);
+            VehicleBayMarker.submit(ctx);
         });
     }
 }

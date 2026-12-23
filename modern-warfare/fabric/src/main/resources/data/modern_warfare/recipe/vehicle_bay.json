@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PBP",
+    "AMA",
+    "PCP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "B": "modern_engineering:optical_assembly",
+    "A": "modern_engineering:servo_actuator",
+    "C": "modern_engineering:steel_casing",
+    "M": "modern_warfare:assembly_bench"
+  },
+  "result": {
+    "id": "modern_warfare:vehicle_bay",
+    "count": 1
+  }
+}

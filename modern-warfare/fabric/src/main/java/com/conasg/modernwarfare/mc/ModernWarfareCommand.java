@@ -156,7 +156,7 @@ public final class ModernWarfareCommand {
                 .executes(ctx -> spawnVehicle(ctx.getSource())));
     }
 
-    /** Sets one down in front of the player, side on, until there is a proper way to build them. */
+    /** Sets one down in front of the player, side on, without building it at a vehicle bay. */
     private static int spawnVehicle(CommandSourceStack src) {
         ServerLevel level = src.getLevel();
         float yaw = src.getRotation().y;

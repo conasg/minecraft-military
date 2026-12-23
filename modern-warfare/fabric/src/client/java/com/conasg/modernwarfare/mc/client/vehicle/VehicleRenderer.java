@@ -41,7 +41,6 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     public static final RenderStateDataKey<Quaternionf> SEAT_TILT =
             RenderStateDataKey.create(() -> "modern_warfare:seat_tilt");
 
-    private static final RenderType BODY = RenderTypes.entityCutoutCull(texture("utility_truck"));
     private static final RenderType WRECK = RenderTypes.entityCutoutCull(texture("utility_truck_wreck"));
     /** Whole, cracked, broken. */
     private static final RenderType[] GLASS = {
@@ -49,44 +48,31 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_cracked")),
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_broken"))};
     private static final BlockDisplayContext CARGO = BlockDisplayContext.create();
-    /** From the model script. */
-    private static final Vec3 STEERING_HUB = new Vec3(0.5, 1.46, 0.56);
-    private static final float STEERING_TILT = 32.0f;
     private static final float STEERING_LOCK = 2.6f;
 
-    private final ObjEntityMesh body;
+    private final VehicleMeshes meshes;
     private final Map<String, ObjEntityMesh> windows = new HashMap<>();
-    private final ObjEntityMesh wheel;
     private final ObjEntityMesh rim;
     private final ObjEntityMesh wreck;
-    private final ObjEntityMesh steering;
-    private final ObjEntityMesh bench;
     private final BlockModelResolver blocks;
 
     public VehicleRenderer(EntityRendererProvider.Context context) {
         super(context);
         ResourceManager resources = context.getResourceManager();
-        body = mesh(resources, "utility_truck");
+        meshes = new VehicleMeshes(resources, Vehicles.UTILITY_TRUCK);
         for (PartSpec part : Vehicles.UTILITY_TRUCK.parts()) {
             if (part.kind() == PartSpec.Kind.WINDOW) {
-                windows.put(part.id(), mesh(resources, "utility_truck_" + part.id()));
+                windows.put(part.id(), VehicleMeshes.load(resources, "utility_truck_" + part.id()));
             }
         }
-        rim = mesh(resources, "utility_truck_rim");
-        wreck = mesh(resources, "utility_truck_wreck");
-        wheel = mesh(resources, "utility_truck_wheel");
-        steering = mesh(resources, "utility_truck_steering");
-        bench = mesh(resources, "utility_truck_bench");
+        rim = VehicleMeshes.load(resources, "utility_truck_rim");
+        wreck = VehicleMeshes.load(resources, "utility_truck_wreck");
         blocks = context.getBlockModelResolver();
         shadowRadius = 1.6f;
     }
 
     private static net.minecraft.resources.Identifier texture(String name) {
         return ModernWarfare.id("textures/entity/" + name + ".png");
-    }
-
-    private static ObjEntityMesh mesh(ResourceManager resources, String name) {
-        return ObjEntityMesh.load(resources, ModernWarfare.id("models/entity/" + name + ".obj"));
     }
 
     /** The part of a vehicle's rotation that is not its heading, for things that already face the right way. */
@@ -142,7 +128,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             super.submit(state, poseStack, collector, camera);
             return;
         }
-        body.submit(poseStack, collector, BODY, state.lightCoords);
+        meshes.body.submit(poseStack, collector, meshes.paint, state.lightCoords);
 
         for (int i = 0; i < state.pressed.length; i++) {
             WheelSpec spec = state.spec.wheels().get(i);
@@ -157,16 +143,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 spin = -spin;
             }
             poseStack.rotate(Axis.XP.rotation(spin));
-            ((state.flat & 1 << i) != 0 ? rim : wheel).submit(poseStack, collector, BODY, state.lightCoords);
+            ((state.flat & 1 << i) != 0 ? rim : meshes.wheel).submit(poseStack, collector, meshes.paint, state.lightCoords);
             poseStack.popPose();
         }
 
-        poseStack.pushPose();
-        poseStack.translate(STEERING_HUB.x(), STEERING_HUB.y(), STEERING_HUB.z());
-        poseStack.rotate(Axis.XP.rotationDegrees(STEERING_TILT));
-        poseStack.rotate(Axis.ZP.rotation(-state.steer * STEERING_LOCK));
-        steering.submit(poseStack, collector, BODY, state.lightCoords);
-        poseStack.popPose();
+        meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer * STEERING_LOCK);
 
         for (int i = 0; i < state.cargo.length; i++) {
             submitCargo(state, i, poseStack, collector);
@@ -185,21 +166,16 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     /** The chest at a cargo place, or the bench that folds away to make room for it. */
     private void submitCargo(State state, int place, PoseStack poseStack, SubmitNodeCollector collector) {
         CargoSpec spec = state.spec.cargo().get(place);
-        poseStack.pushPose();
-        if (state.cargo[place] != null) {
-            Box box = spec.box();
-            float size = (float) (box.maxX() - box.minX());
-            poseStack.translate(box.minX(), box.minY(), box.minZ());
-            poseStack.scale(size, size, size);
-            state.cargo[place].submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
-        } else {
-            Vec3 hips = state.spec.seats().get(spec.seat()).hips();
-            poseStack.translate(0, 0, hips.z());
-            if (hips.x() < 0) {
-                poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
-            }
-            bench.submit(poseStack, collector, BODY, state.lightCoords);
+        if (state.cargo[place] == null) {
+            meshes.submitBench(poseStack, collector, state.lightCoords, state.spec, spec);
+            return;
         }
+        Box box = spec.box();
+        float size = (float) (box.maxX() - box.minX());
+        poseStack.pushPose();
+        poseStack.translate(box.minX(), box.minY(), box.minZ());
+        poseStack.scale(size, size, size);
+        state.cargo[place].submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();
     }
 

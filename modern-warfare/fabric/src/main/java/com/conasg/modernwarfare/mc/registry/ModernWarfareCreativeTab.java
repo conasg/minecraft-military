@@ -38,6 +38,7 @@ public final class ModernWarfareCreativeTab {
         return List.of(
                 // Launchers & Command
                 ModernWarfareRegistries.ASSEMBLY_BENCH_ITEM,
+                ModernWarfareRegistries.VEHICLE_BAY_ITEM,
                 ModernWarfareRegistries.LAUNCHER_ITEM,
                 ModernWarfareRegistries.BALLISTIC_LAUNCHER_ITEM,
                 ModernWarfareRegistries.SILO_HATCH_ITEM,

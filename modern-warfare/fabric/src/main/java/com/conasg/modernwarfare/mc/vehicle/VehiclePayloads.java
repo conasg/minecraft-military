@@ -2,18 +2,26 @@ package com.conasg.modernwarfare.mc.vehicle;
 
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.BuildZone;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 
 /** What drivers tell the server, and what the server tells everyone else. */
 public final class VehiclePayloads {
+
+    /** How far a player may stray from a controller while marking its zone. */
+    public static final double MARKING_REACH = 64.0;
 
     private VehiclePayloads() {
     }
@@ -85,6 +93,40 @@ public final class VehiclePayloads {
         }
     }
 
+    /** Player to server: the controller at {@code bay} should build between these two corners, facing this way. */
+    public record MarkZone(BlockPos bay, BlockPos from, BlockPos to, int turns) implements CustomPacketPayload {
+        public static final Type<MarkZone> TYPE = new Type<>(ModernWarfare.id("vehicle_mark_zone"));
+        static final StreamCodec<RegistryFriendlyByteBuf, MarkZone> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, MarkZone::bay, BlockPos.STREAM_CODEC, MarkZone::from,
+                BlockPos.STREAM_CODEC, MarkZone::to, ByteBufCodecs.VAR_INT, MarkZone::turns, MarkZone::new);
+
+        @Override
+        public Type<MarkZone> type() {
+            return TYPE;
+        }
+    }
+
+    private static void markZone(ServerPlayer player, MarkZone asked) {
+        if (player.isSpectator() || !player.mayBuild() || !player.level().isLoaded(asked.bay())
+                || player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(asked.bay())) > MARKING_REACH * MARKING_REACH
+                || !player.level().mayInteract(player, asked.from()) || !player.level().mayInteract(player, asked.to())
+                || !(player.level().getBlockEntity(asked.bay()) instanceof VehicleBayBlockEntity bay)) {
+            return;
+        }
+        BuildZone zone = BuildZone.between(asked.from().getX(), asked.from().getY(), asked.from().getZ(),
+                asked.to().getX(), asked.to().getY(), asked.to().getZ());
+        if (!bay.mark(zone, Math.floorMod(asked.turns(), 4))) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle_bay.out_of_reach",
+                    BuildZone.LONGEST_SIDE));
+            return;
+        }
+        player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle_bay.marked",
+                zone.width(), zone.length()));
+        if (VehicleBayMenu.isInReach(player, bay)) {
+            player.openMenu(bay); // straight back to choosing what to build
+        }
+    }
+
     public static void register() {
         VehicleSeats.register();
         // Someone sitting inside is often what the crosshair finds first. Reach past them to the vehicle.
@@ -93,6 +135,8 @@ public final class VehiclePayloads {
                         ? vehicle.interact(player, hand, vehicle.position()) : InteractionResult.PASS);
         PayloadTypeRegistry.serverboundPlay().register(Drive.TYPE, Drive.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SwitchSeat.TYPE, SwitchSeat.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(MarkZone.TYPE, MarkZone.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(MarkZone.TYPE, (payload, ctx) -> markZone(ctx.player(), payload));
         PayloadTypeRegistry.clientboundPlay().register(Move.TYPE, Move.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Push.TYPE, Push.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Drive.TYPE, (payload, ctx) -> {

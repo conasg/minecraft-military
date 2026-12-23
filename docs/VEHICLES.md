@@ -53,7 +53,7 @@ Agreed. Belongs in Modern Engineering, which has no liquids of its own yet: the 
 
 The utility truck: four sprung wheels, driving over natural terrain, two seats in the cab and four on benches in the
 bed, an interior with a working steering wheel, an engine that changes gear, fences and low branches giving way,
-people knocked aside, and turning it back over with a click. Placed by command. Not yet: fuel, vehicles bumping into each other, towing, working dials.
+people knocked aside, and turning it back over with a click. Built by a Vehicle Bay Controller, or placed by command. Not yet: fuel, vehicles bumping into each other, towing, working dials.
 
 It is modelled on the cargo Humvee, in woodland camouflage. The bed has four places, and each takes a person or a
 box: chest, barrel, copper chest, shulker box, lead chest or waste barrel. Click the bed with a box to load it, click
@@ -111,11 +111,22 @@ A wrench in hand already means "work on it" and never "get in".
 - **Lag:** several players in one moving vehicle must each see it, and each other, move smoothly.
 - **Interiors:** seats, view and body have to turn with the vehicle, with and without shaders.
 
+## Building vehicles
+The Vehicle Bay Controller is a desk. With no zone yet, its screen offers only MARK ZONE: the player clicks two corners
+of the ground up to 48 blocks away, and the vehicle will face the way they are looking. The zone may be 32 blocks long
+and must be within 40 of the desk. After that the zone's settings are behind the cog, with a plan drawn the way round
+the player sees it; never ask players to work in compass directions.
+
+The main screen lists vehicles under a tab for each `Blueprint.Kind`. Boats need a zone on water, everything else one on
+land; those that do not suit the zone are greyed but can still be looked at. Materials go in when work starts and come
+back if it is cancelled or the desk is broken. A truck takes 60 seconds and 80 E/t (only where the config requires
+power) and costs far more than its wreck returns. Work pauses when something is in the way or power runs out.
+
 ## Order of work
 
 1. Prototype (built): a plain four-wheeled vehicle, placed by command. Suspension, driving over terrain, two
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
-3. A turret worked by a second player, with recoil. Eight wheels and tracks, to prove nothing assumes four.
-4. The spawn controller.
+3. The spawn controller (built): see "Building vehicles".
+4. A turret worked by a second player, with recoil. Eight wheels and tracks, to prove nothing assumes four.
 5. Real vehicles, including the long-range surveillance drone.

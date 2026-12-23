@@ -33,6 +33,9 @@ import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.BlockPos;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlock;
+import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleBayMenu;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.Registry;
 import net.minecraft.core.UUIDUtil;
@@ -242,6 +245,12 @@ public final class ModernWarfareRegistries {
     public static final BlockEntityType<ConsoleBlockEntity> CONSOLE_BE = CONSOLE_REG.blockEntity();
     public static final BlockItem CONSOLE_ITEM = CONSOLE_REG.item();
 
+    private static final BlockEntityRegistration<VehicleBayBlock, VehicleBayBlockEntity> VEHICLE_BAY_REG =
+            registerBlockEntity("vehicle_bay", VehicleBayBlock::new, 3.0f, 3.0f, true, VehicleBayBlockEntity::new);
+    public static final VehicleBayBlock VEHICLE_BAY = VEHICLE_BAY_REG.block();
+    public static final BlockEntityType<VehicleBayBlockEntity> VEHICLE_BAY_BE = VEHICLE_BAY_REG.blockEntity();
+    public static final BlockItem VEHICLE_BAY_ITEM = VEHICLE_BAY_REG.item();
+
     public static final AssemblyBenchBlock ASSEMBLY_BENCH = registerBlock("assembly_bench",
             props -> new AssemblyBenchBlock(props.strength(3.0f, 3.0f).requiresCorrectToolForDrops()));
     public static final BlockItem ASSEMBLY_BENCH_ITEM = registerBlockItem("assembly_bench", ASSEMBLY_BENCH);
@@ -366,6 +375,9 @@ public final class ModernWarfareRegistries {
             registerBlockMenu("launcher", LauncherMenu::new);
     public static final MenuType<AssemblyBenchMenu> ASSEMBLY_BENCH_MENU =
             registerBlockMenu("assembly_bench", AssemblyBenchMenu::new);
+
+    public static final MenuType<VehicleBayMenu> VEHICLE_BAY_MENU =
+            registerBlockMenu("vehicle_bay", VehicleBayMenu::new);
 
     // --- Creative Tab ---
 

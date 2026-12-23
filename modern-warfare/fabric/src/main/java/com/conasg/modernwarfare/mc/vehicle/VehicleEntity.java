@@ -26,6 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.PositionAndRotation;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -45,6 +46,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
@@ -171,6 +173,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         entityData.set(DATA_DAMAGE, damage.packed());
         shareCargo();
         setBoundingBox(makeBoundingBox(position()));
+    }
+
+    /** A new vehicle of this kind, not yet in the world. */
+    @Nullable
+    public static VehicleEntity create(Level level, VehicleSpec spec) {
+        return BuiltInRegistries.ENTITY_TYPE.getValue(ModernWarfare.id(spec.id()))
+                .create(level, EntitySpawnReason.TRIGGERED) instanceof VehicleEntity vehicle ? vehicle : null;
     }
 
     public static void setDriver(Driver value) {

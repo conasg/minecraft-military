@@ -63,6 +63,8 @@ public final class ModernWarfareGameTests {
         reg("vehicle_feels_a_blast", vehicleGameTests::vehicleFeelsABlast);
         reg("vehicle_wreck_is_mined_for_iron", vehicleGameTests::vehicleWreckIsMinedForIron);
         reg("vehicle_carries_cargo", vehicleGameTests::vehicleCarriesCargo);
+        reg("vehicle_bay_builds_a_truck", vehicleGameTests::vehicleBayBuildsATruck);
+        reg("vehicle_bay_runs_off_a_generator", vehicleGameTests::vehicleBayRunsOffAGenerator);
         reg("vehicle_is_wrecked_by_a_long_fall", vehicleGameTests::vehicleIsWreckedByALongFall);
         reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);
         reg("vehicle_is_turned_back_onto_its_wheels", vehicleGameTests::vehicleIsTurnedBackOntoItsWheels);

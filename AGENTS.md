@@ -120,6 +120,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Overpressure reaches vehicles through `BlastReceiver` (`mc/api`). Implement it on any other entity that is not alive but should feel explosions.
 - `VehicleCargo` holds the boxes on a vehicle; `CargoSpec` (`:core`) says where they go and which seat each one takes. The block tag `vehicle_cargo` decides what can be loaded. Entities that carry radioactive things implement Overpressure's `RadiationSource`.
 - The truck's paint is four flat views projected onto the model (`views` in `build_utility_truck.py`). Panels made with `Hide` get it; other parts use ordinary texture regions.
+- What a vehicle costs to build is a `Blueprint` (`:core`); add one there and it appears at the Vehicle Bay Controller. `BuildZone` and `BuildJob` (`:core`) hold the rules, `VehicleBayBlockEntity` checks the world. `VehicleMeshes` loads a vehicle's meshes by its id and draws it whole or half built.
+- To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 
 ## Camera Feeds

@@ -69,6 +69,14 @@ public final class ObjEntityMesh {
         }
     }
 
+    /** Queues only the faces that begin below {@code height}, for something being built from the ground up. */
+    public void submitBelow(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int packedLight,
+                            float height) {
+        List<Face> built = faces.stream().filter(f -> Math.min(Math.min(positions[f.p0 * 3 + 1], positions[f.p1 * 3 + 1]),
+                Math.min(positions[f.p2 * 3 + 1], positions[f.p3 * 3 + 1])) < height).toList();
+        new ObjEntityMesh(positions, uvs, normals, built).submit(poseStack, collector, renderType, packedLight);
+    }
+
     public boolean isEmpty() {
         return faces.isEmpty();
     }
