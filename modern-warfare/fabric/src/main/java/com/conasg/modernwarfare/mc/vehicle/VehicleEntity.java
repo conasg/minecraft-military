@@ -19,6 +19,7 @@ import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.mc.api.BlastReceiver;
+import com.conasg.overpressure.mc.api.RadiationSource;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -54,6 +55,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -77,7 +79,7 @@ import java.util.List;
  * vehicle has got to. With nobody driving, the server runs the same physics. Everyone else glides from one report
  * to the next, one tick behind. The game's own movement packets are ignored: they know nothing of tilting.
  */
-public final class VehicleEntity extends Entity implements BlastReceiver {
+public final class VehicleEntity extends Entity implements BlastReceiver, RadiationSource {
 
     /** What only a player's own game can do. Set by the client. */
     public interface Driver {
@@ -99,6 +101,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
     private static final EntityDataAccessor<List<Integer>> DATA_SEATS =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     private static final EntityDataAccessor<List<Integer>> DATA_DAMAGE =
+            SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** Which block stands at each cargo place, as its state number, or 0. */
+    private static final EntityDataAccessor<List<Integer>> DATA_CARGO =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     private static final ResourceKey<DamageType> RUN_OVER =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("run_over"));
@@ -134,6 +139,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
     private final VehicleSpec spec;
     private final VehicleBody body;
     private final VehicleDamage damage;
+    private final VehicleCargo cargo;
 
     // Server
     private int stillTicks;
@@ -157,11 +163,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
         this.spec = spec;
         this.body = new VehicleBody(spec, VehicleState.parked(Conv.core(position()), Quat.IDENTITY));
         this.damage = new VehicleDamage(spec);
+        this.cargo = new VehicleCargo(this, spec.cargo().size());
         this.before = body.state();
         this.wheels = new double[spec.wheels().size()];
         this.wheelsBefore = new double[wheels.length];
         entityData.set(DATA_SEATS, VehicleSeats.empty(spec.seats().size()));
         entityData.set(DATA_DAMAGE, damage.packed());
+        shareCargo();
         setBoundingBox(makeBoundingBox(position()));
     }
 
@@ -519,6 +527,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
             occupant.hurtServer(level, level.damageSources().explosion(this, null), 8.0f);
             occupant.igniteForSeconds(4.0f);
         }
+        cargo.unloadAll(); // lost with it
+        shareCargo();
         Vec3 middle = getBoundingBox().getCenter();
         OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z);
     }
@@ -647,6 +657,75 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
         level.addFreshEntity(item);
     }
 
+    // --- Cargo ---------------------------------------------------------------------------------
+
+    private void shareCargo() {
+        entityData.set(DATA_CARGO, cargo.packed());
+    }
+
+    /** What stands at a cargo place, or air. */
+    public BlockState cargo(int place) {
+        List<Integer> shown = entityData.get(DATA_CARGO);
+        return place < shown.size() ? Block.stateById(shown.get(place)) : Blocks.AIR.defaultBlockState();
+    }
+
+    @Override
+    public float radiationUSvH() {
+        return cargo.radiation();
+    }
+
+    /**
+     * Loads, opens or lifts off a chest, if that is what someone clicking here wants.
+     *
+     * @return whether it was
+     */
+    private boolean handleCargo(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (body.isOnItsSide()) {
+            return false;
+        }
+        int place = spec.cargoAt(body.state().toLocal(Conv.core(player.getEyePosition())), localWay(player.getLookAngle()));
+        if (place < 0) {
+            return false;
+        }
+        boolean there = !cargo(place).isAir();
+        boolean sneaking = player.isSecondaryUseActive();
+        if (VehicleCargo.carries(held) && (sneaking || !there)) {
+            int free = freeCargoPlace(place);
+            if (free < 0) {
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.no_room"));
+                return true;
+            }
+            cargo.put(free, held);
+            held.consume(1, player);
+        } else if (there && !sneaking) {
+            cargo.open(place, player);
+        } else if (there && held.isEmpty()) {
+            ItemStack box = cargo.take(place);
+            if (box == null) {
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.empty_it_first"));
+                return true;
+            }
+            player.setItemInHand(hand, box);
+        } else {
+            return false;
+        }
+        shareCargo();
+        return true;
+    }
+
+    /** The wanted place if nothing and nobody is there, otherwise any other, otherwise -1. */
+    private int freeCargoPlace(int wanted) {
+        for (int i = 0; i < spec.cargo().size(); i++) {
+            int place = (wanted + i) % spec.cargo().size();
+            int seat = spec.cargo().get(place).seat();
+            if (cargo(place).isAir() && (seat < 0 || isFree(seat))) {
+                return place;
+            }
+        }
+        return -1;
+    }
+
     // --- Seats ---------------------------------------------------------------------------------
 
     /** The seat this occupant is in, or -1. */
@@ -668,6 +747,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
     }
 
     private boolean isFree(int seat) {
+        for (int i = 0; i < spec.cargo().size(); i++) {
+            if (spec.cargo().get(i).seat() == seat && !cargo(i).isAir()) {
+                return false;
+            }
+        }
         return entityData.get(DATA_SEATS).get(seat) == VehicleSeats.EMPTY;
     }
 
@@ -694,16 +778,23 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 where) {
-        if (player.isSecondaryUseActive() || player.isPassenger()) {
+        if (player.isPassenger()) {
             return InteractionResult.PASS;
         }
         if (!(level() instanceof ServerLevel level)) {
-            return InteractionResult.SUCCESS;
+            return player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()
+                    && !VehicleCargo.carries(player.getItemInHand(hand)) ? InteractionResult.PASS : InteractionResult.SUCCESS;
         }
         // With a wrench in hand you never climb in, so that finishing a repair does not put you at the wheel.
-        if (player.getItemInHand(hand).is(ModernEngineeringRegistries.WRENCH)) {
+        if (player.getItemInHand(hand).is(ModernEngineeringRegistries.WRENCH) && !player.isSecondaryUseActive()) {
             work(level, player);
             return InteractionResult.SUCCESS;
+        }
+        if (!damage.isWreck() && handleCargo(player, hand)) {
+            return InteractionResult.SUCCESS;
+        }
+        if (player.isSecondaryUseActive()) {
+            return InteractionResult.PASS;
         }
         if (damage.isWreck()) {
             return InteractionResult.PASS;
@@ -731,7 +822,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return !damage.isWreck() && getPassengers().size() < spec.seats().size();
+        return !damage.isWreck() && nearestFreeSeat(passenger) >= 0;
     }
 
     @Override
@@ -827,6 +918,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         if (source.getEntity() instanceof Player player && player.isCreative() && source.isDirect()) {
             ejectPassengers();
+            for (ItemStack stack : cargo.unloadAll()) {
+                drop(level, position().add(0, 1, 0), stack);
+            }
             discard();
             return true;
         }
@@ -877,6 +971,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
         builder.define(DATA_ROTATION, new Quaternionf());
         builder.define(DATA_SEATS, List.of());
         builder.define(DATA_DAMAGE, List.of());
+        builder.define(DATA_CARGO, List.of());
     }
 
     @Override
@@ -884,6 +979,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
         Quat q = body.state().rotation();
         out.putIntArray("Damage", damage.packed().stream().mapToInt(Integer::intValue).toArray());
         out.putDouble("Scrapped", scrapped);
+        cargo.save(out);
         out.putDouble("TurnX", q.x());
         out.putDouble("TurnY", q.y());
         out.putDouble("TurnZ", q.z());
@@ -897,6 +993,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver {
         in.getIntArray("Damage").ifPresent(saved -> damage.unpack(Arrays.stream(saved).boxed().toList()));
         scrapped = in.getDoubleOr("Scrapped", 0);
         shareDamage();
+        cargo.load(in);
+        shareCargo();
         body.set(VehicleState.parked(Conv.core(position()), q));
         before = body.state();
         settle();

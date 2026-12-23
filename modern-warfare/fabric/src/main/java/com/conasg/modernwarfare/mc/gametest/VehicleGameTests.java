@@ -3,6 +3,8 @@ package com.conasg.modernwarfare.mc.gametest;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
+import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
+import com.conasg.modernwarfare.mc.registry.IndustrialMaterials;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
@@ -14,7 +16,9 @@ import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
@@ -24,12 +28,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 
 /** In-engine tests for vehicles. How they drive is tested in {@code VehicleBodyTest}. */
 public class VehicleGameTests {
@@ -270,5 +277,67 @@ public class VehicleGameTests {
         VehicleEntity copy = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, helper.getLevel(), Vehicles.UTILITY_TRUCK);
         copy.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), out.buildResult()));
         return copy;
+    }
+
+    private static void click(VehicleEntity truck, Player player, int place, ItemStack held, boolean sneaking) {
+        Vec3 target = Conv.mc(truck.state().toWorld(Vehicles.UTILITY_TRUCK.cargo().get(place).box().middle()));
+        player.setPos(truck.position().add(Math.signum(target.x - truck.getX()) * 2.4, 0, target.z - truck.getZ()));
+        player.setShiftKeyDown(sneaking);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, target.add(0, 0.15, 0));
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        truck.interact(player, InteractionHand.MAIN_HAND, truck.position());
+    }
+
+    private static ItemStack holding(ItemStack box) {
+        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(
+                List.of(new ItemStack(IndustrialMaterials.ENRICHED_URANIUM_INGOT))));
+        return box;
+    }
+
+    public void vehicleCarriesCargo(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity truck = truck(helper, 0.0f);
+        helper.runAfterDelay(5, () -> {
+            Player loader = helper.makeMockPlayer(GameType.SURVIVAL);
+            ItemStack chests = new ItemStack(Items.CHEST, 3);
+            click(truck, loader, 2, chests, false);
+            check(truck.cargo(2).is(Blocks.CHEST) && chests.getCount() == 2, "the chest should be aboard");
+            check(!loader.isPassenger(), "and nobody should have got in");
+
+            ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+            shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 7))));
+            click(truck, loader, 0, shulker, false);
+            check(truck.cargo(0).is(Blocks.SHULKER_BOX), "the shulker box should be aboard");
+            click(truck, loader, 0, ItemStack.EMPTY, true);
+            check(truck.cargo(0).isAir(), "it should come off again");
+            check(loader.getMainHandItem().is(Items.SHULKER_BOX) && loader.getMainHandItem().getOrDefault(
+                    DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyOne().is(Items.DIAMOND),
+                    "with the diamonds still inside");
+
+            click(truck, loader, 0, holding(new ItemStack(IndustrialMachines.LEAD_CHEST)), false);
+            check(!truck.cargo(0).isAir() && truck.radiationUSvH() == 0, "lead should keep the radiation in");
+            click(truck, loader, 0, ItemStack.EMPTY, true);
+            check(!truck.cargo(0).isAir(), "a chest with something in it stays put");
+            click(truck, loader, 1, holding(new ItemStack(Items.SHULKER_BOX)), false);
+            check(truck.radiationUSvH() > 1000, "uranium in an ordinary box should not be safe");
+
+            VehicleEntity copy = copyOf(helper, truck);
+            check(copy.cargo(2).is(Blocks.CHEST), "cargo should survive a restart");
+
+            for (int i = 0; i < 4; i++) {
+                click(truck, loader, 2, new ItemStack(Items.BARREL), true);
+            }
+            for (int i = 0; i < 4; i++) {
+                check(!truck.cargo(i).isAir(), "every place should be full");
+            }
+            for (int i = 0; i < 2; i++) {
+                check(truck.seatOf(walkUp(helper, truck, 2)) >= 0, "the cab still has room");
+            }
+            check(!walkUp(helper, truck, 2).isPassenger(), "but there is nowhere to sit in the back");
+            truck.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lava(), 1000);
+            check(truck.cargo(2).isAir(), "it should be lost with the truck");
+            truck.discard();
+            helper.succeed();
+        });
     }
 }

@@ -1,0 +1,11 @@
+{
+  "values": [
+    "minecraft:chest",
+    "minecraft:trapped_chest",
+    "minecraft:barrel",
+    "#minecraft:copper_chests",
+    "#minecraft:shulker_boxes",
+    "modern_engineering:lead_chest",
+    "modern_engineering:waste_barrel"
+  ]
+}

@@ -326,6 +326,8 @@
   "message.modern_warfare.vehicle.repairing_part": "Repairing %s: %s%%",
   "message.modern_warfare.vehicle.beyond_repair": "Beyond repair \u2014 break it up with a pickaxe",
   "message.modern_warfare.vehicle.scrapping": "Breaking up wreck: %s%%",
+  "message.modern_warfare.vehicle.empty_it_first": "Empty it before lifting it off",
+  "message.modern_warfare.vehicle.no_room": "No room in the back",
   "message.modern_warfare.vehicle.unhurt": "Nothing to repair",
   "vehicle_part.modern_warfare.engine": "engine",
   "vehicle_part.modern_warfare.fuel_tank": "fuel tank",

@@ -6,6 +6,7 @@ import com.conasg.overpressure.mc.OverpressureConfig;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
 import com.conasg.overpressure.mc.api.OverpressureEvents.BlastModificationKind;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
+import com.conasg.overpressure.mc.api.RadiationSource;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
 import com.conasg.overpressure.mc.network.RadiationDebugPayload;
 import com.conasg.overpressure.mc.network.RadiationStatePayload;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -671,6 +673,25 @@ public final class RadiationManager {
                         }
                     }
                 }
+            }
+        }
+
+        // 5. Vehicles and other entities carrying something radioactive
+        for (Entity entity : level.getEntities(player, player.getBoundingBox().inflate(EXPOSURE_RADIUS),
+                e -> e instanceof RadiationSource)) {
+            float rate = ((RadiationSource) entity).radiationUSvH();
+            net.minecraft.world.phys.Vec3 middle = entity.getBoundingBox().getCenter();
+            BlockPos at = BlockPos.containing(middle);
+            if (rate <= 0.0f || !hasRadiationLineOfSight(level, at, px, py, pz)) {
+                continue;
+            }
+            float contrib = (float) (rate / (1.0 + middle.distanceToSqr(px, py, pz) * 0.45));
+            rawExposed += contrib;
+            geigerRate += contrib;
+            exposedCount++;
+            if (contrib > bestHotScore) {
+                bestHotScore = contrib;
+                bestHotspot = at;
             }
         }
 

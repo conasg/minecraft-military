@@ -55,7 +55,10 @@ The utility truck: four sprung wheels, driving over natural terrain, two seats i
 bed, an interior with a working steering wheel, an engine that changes gear, fences and low branches giving way,
 people knocked aside, and turning it back over with a click. Placed by command. Not yet: fuel, vehicles bumping into each other, towing, working dials.
 
-It is modelled on the cargo Humvee, in woodland camouflage.
+It is modelled on the cargo Humvee, in woodland camouflage. The bed has four places, and each takes a person or a
+box: chest, barrel, copper chest, shulker box, lead chest or waste barrel. Click the bed with a box to load it, click
+a box to open it, sneak and click with an empty hand to lift it off. Only shulker boxes come off full. Boxes and
+contents are lost if the truck is destroyed. Uranium in the back irradiates people nearby unless it is in lead.
 
 Damage: health, plus an engine, fuel tank, four tyres and five windows that break by themselves. Arrows break glass
 and tyres but not steel; bullets, when they come, use the same rules. Blasts, crashes, long falls and fire hurt

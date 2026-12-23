@@ -13,10 +13,13 @@ import java.util.List;
  * @param hull    boxes that bump into things
  * @param health  how much damage makes it a wreck
  * @param parts   what can break by itself
+ * @param cargo   where chests can go
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, Steering steering, double grip, double wading,
-                          List<SeatSpec> seats, double health, List<PartSpec> parts) {
+                          List<SeatSpec> seats, double health, List<PartSpec> parts,
+                          List<CargoSpec> cargo) {
+
 
     /**
      * @param bounce  how often the body would bob on its springs, per second: low is soft
@@ -52,6 +55,28 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         wheels = List.copyOf(wheels);
         seats = List.copyOf(seats);
         parts = List.copyOf(parts);
+        cargo = List.copyOf(cargo);
+    }
+
+    /**
+     * Which cargo place someone is looking at, if the hull is not in the way, or -1.
+     *
+     * @param from where they look from, in the vehicle's space
+     */
+    public int cargoAt(Vec3 from, Vec3 toward) {
+        int best = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (Box b : hull) {
+            nearest = Math.min(nearest, b.enteredAt(from, toward));
+        }
+        for (int i = 0; i < cargo.size(); i++) {
+            double at = cargo.get(i).box().enteredAt(from, toward);
+            if (at < nearest) {
+                nearest = at;
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** One box around the whole hull. */

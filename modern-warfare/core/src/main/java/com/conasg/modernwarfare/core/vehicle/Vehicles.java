@@ -12,7 +12,7 @@ public final class Vehicles {
     private static final double TRUCK_AXLE = 1.62;
     private static final double TRUCK_TYRE = 0.56;
 
-    /** A four-wheel-drive army truck with two seats in the cab and four on the benches in its open bed. */
+    /** A four-wheel-drive army truck with two seats in the cab and room for four people or chests in its open bed. */
     public static final VehicleSpec UTILITY_TRUCK = new VehicleSpec("utility_truck", 4200,
             new Vec3(0, 0.95, 0.05),
             List.of(new Box(-1.2, 0.62, -2.6, 1.2, 1.45, 2.55), new Box(-1.1, 1.45, -0.75, 1.1, 2.4, 1.0)),
@@ -22,7 +22,8 @@ public final class Vehicles {
             new VehicleSpec.Steering(0.62, 11.0, 2.6), 1.25, 1.3,
             List.of(seat(0.5, true), seat(-0.5, false),
                     bench(1, -1.25), bench(-1, -1.25), bench(1, -2.05), bench(-1, -2.05)),
-            100, truckParts());
+            100, truckParts(),
+            List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)));
 
     private Vehicles() {
     }
@@ -36,6 +37,12 @@ public final class Vehicles {
     private static SeatSpec bench(int side, double z) {
         return new SeatSpec(new Vec3(side * 0.93, 1.66, z), new Vec3(side * 0.8, 2.59, z),
                 new Vec3(side * 1.75, 0, z), side * 90, false);
+    }
+
+    /** A chest in the bed takes up the place on the bench beside it. */
+    private static CargoSpec chest(int side, double z, int seat) {
+        double x = side * 0.5;
+        return new CargoSpec(new Box(x - 0.39, 1.46, z - 0.39, x + 0.39, 2.24, z + 0.39), seat);
     }
 
     private static List<PartSpec> truckParts() {
