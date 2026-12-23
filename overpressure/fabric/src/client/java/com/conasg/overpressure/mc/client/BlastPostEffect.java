@@ -35,6 +35,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Minecraft 26.3 RenderPearl depth-aware volumetric &amp; sensory post-process pass:
@@ -65,32 +66,75 @@ public final class BlastPostEffect {
     private static final int UNIFORM_BYTES = 848;
     private static final int VEC4_PER_BLAST = 7;
 
-    private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
-            .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform("TerrainSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform("GasVolumeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform("NoiseSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform("VoxelOccSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-            .withUniform("BlastParams", UniformType.UNIFORM_BUFFER)
+    /** Clouds are soft, so they are drawn no taller than this and enlarged. It keeps their cost off the screen size. */
+    private static final int SMOKE_HEIGHT = 600;
+
+    private static final BindGroupLayout SMOKE_LAYOUT = sceneInputs().build();
+    private static final BindGroupLayout LAYOUT = sceneInputs()
+            .withUniform("SmokeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("HeatSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .build();
 
-    public static final RenderPipeline PIPELINE = RenderPipelines.register(
-            RenderPipeline.builder()
-                    .withLocation(Overpressure.id("pipeline/blast_post"))
-                    .withVertexShader("core/screenquad")
-                    .withFragmentShader(Overpressure.id("post/blast"))
-                    .withBindGroupLayout(LAYOUT)
-                    .withCull(false)
-                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                    .withColorTargetState(ColorTargetState.DEFAULT)
-                    .withDepthStencilState(Optional.empty())
-                    .build());
+    private static BindGroupLayout.Builder sceneInputs() {
+        return BindGroupLayout.builder()
+                .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("TerrainSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("GasVolumeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("NoiseSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("VoxelOccSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("BlastParams", UniformType.UNIFORM_BUFFER);
+    }
 
-    @Nullable
-    private static TextureTarget scratch;
-    @Nullable
-    private static TextureTarget remoteScratch;
+    public static final RenderPipeline PIPELINE = RenderPipelines.register(
+            pipeline("pipeline/blast_post", LAYOUT, ColorTargetState.DEFAULT).build());
+    /** The clouds: their light, and in alpha how much of the scene shows through them. */
+    private static final RenderPipeline SMOKE_PIPELINE = RenderPipelines.register(
+            pipeline("pipeline/blast_smoke", SMOKE_LAYOUT, writing(GpuFormat.RGBA16_FLOAT))
+                    .withShaderDefine("SMOKE_PASS").build());
+    /** The clouds as a thermal camera sees them. */
+    private static final RenderPipeline HEAT_PIPELINE = RenderPipelines.register(
+            pipeline("pipeline/blast_heat", SMOKE_LAYOUT, writing(GpuFormat.RGBA8_UNORM))
+                    .withShaderDefine("SMOKE_PASS").withShaderDefine("HEAT").build());
+
+    private static RenderPipeline.Builder pipeline(String name, BindGroupLayout inputs, ColorTargetState output) {
+        return RenderPipeline.builder()
+                .withLocation(Overpressure.id(name))
+                .withVertexShader("core/screenquad")
+                .withFragmentShader(Overpressure.id("post/blast"))
+                .withBindGroupLayout(inputs)
+                .withCull(false)
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withColorTargetState(output)
+                .withDepthStencilState(Optional.empty());
+    }
+
+    private static ColorTargetState writing(GpuFormat format) {
+        return new ColorTargetState(Optional.empty(), format, ColorTargetState.DEFAULT.writeMask());
+    }
+
+    /** The pictures one view needs along the way. */
+    private static final class Canvases {
+        @Nullable
+        private TextureTarget scene;
+        @Nullable
+        private TextureTarget smoke;
+        @Nullable
+        private TextureTarget heat;
+
+        private static TextureTarget fit(@Nullable TextureTarget old, String name, int width, int height, GpuFormat format) {
+            if (old != null && old.width == width && old.height == height) {
+                return old;
+            }
+            if (old != null) {
+                old.destroyBuffers();
+            }
+            return new TextureTarget(name, width, height, format, null);
+        }
+    }
+
+    private static final Canvases PLAYER = new Canvases();
+    private static final Canvases REMOTE = new Canvases();
     @Nullable
     private static GpuBuffer uniformBuffer;
     @Nullable
@@ -191,20 +235,11 @@ public final class BlastPostEffect {
             return false;
         }
 
-        TextureTarget localScratch = remote ? remoteScratch : scratch;
-        if (localScratch == null || localScratch.width != width || localScratch.height != height) {
-            if (localScratch != null) {
-                localScratch.destroyBuffers();
-            }
-            localScratch = new TextureTarget("Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM, null);
-            if (remote) {
-                remoteScratch = localScratch;
-            } else {
-                scratch = localScratch;
-            }
-        }
-        GpuTexture scratchTex = localScratch.getColorTexture();
-        GpuTextureView scratchView = localScratch.getColorTextureView();
+        Canvases canvases = remote ? REMOTE : PLAYER;
+        TextureTarget scene = Canvases.fit(canvases.scene, "Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM);
+        canvases.scene = scene;
+        GpuTexture scratchTex = scene.getColorTexture();
+        GpuTextureView scratchView = scene.getColorTextureView();
         if (scratchTex == null || scratchView == null) {
             return false;
         }
@@ -438,24 +473,57 @@ public final class BlastPostEffect {
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
         encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
 
+        GpuBuffer params = localUniformBuffer;
+        Consumer<RenderPass> sceneInputs = pass -> {
+            pass.setUniform("InSampler", scratchView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("DepthSampler", depthView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("TerrainSampler", terrainView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("GasVolumeSampler", gasView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("NoiseSampler", noiseView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("VoxelOccSampler", voxelView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("BlastParams", params.slice());
+        };
+
+        // With nothing to lay over the scene, any picture will do
+        GpuTextureView smokeView = scratchView;
+        GpuTextureView heatView = scratchView;
+        if (!visible.isEmpty() || !gasVolumes.isEmpty()) {
+            int shrink = (height + SMOKE_HEIGHT - 1) / SMOKE_HEIGHT;
+            int smokeWidth = Math.max(1, width / shrink);
+            int smokeHeight = Math.max(1, height / shrink);
+            canvases.smoke = Canvases.fit(canvases.smoke, "Overpressure Blast Smoke", smokeWidth, smokeHeight,
+                    GpuFormat.RGBA16_FLOAT);
+            smokeView = drawClouds(encoder, SMOKE_PIPELINE, canvases.smoke, sceneInputs, scratchView);
+            if (thermalMode) {
+                canvases.heat = Canvases.fit(canvases.heat, "Overpressure Blast Heat", smokeWidth, smokeHeight,
+                        GpuFormat.RGBA8_UNORM);
+                heatView = drawClouds(encoder, HEAT_PIPELINE, canvases.heat, sceneInputs, scratchView);
+            }
+        }
+
         try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Blast PostFX", mainView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
-            pass.setUniform("InSampler", scratchView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setUniform("DepthSampler", depthView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("TerrainSampler", terrainView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setUniform("GasVolumeSampler", gasView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setUniform("NoiseSampler", noiseView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.setUniform("VoxelOccSampler", voxelView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("BlastParams", localUniformBuffer.slice());
+            sceneInputs.accept(pass);
+            pass.setUniform("SmokeSampler", smokeView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("HeatSampler", heatView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(3, 1, 0, 0);
         }
         return thermalMode;
+    }
+
+    /** @return the finished picture, or {@code otherwise} if there is none */
+    private static GpuTextureView drawClouds(CommandEncoder encoder, RenderPipeline pipeline, TextureTarget target,
+                                             Consumer<RenderPass> sceneInputs, GpuTextureView otherwise) {
+        GpuTextureView view = target.getColorTextureView();
+        if (view == null) {
+            return otherwise;
+        }
+        try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Blast Clouds", view, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            sceneInputs.accept(pass);
+            pass.draw(3, 1, 0, 0);
+        }
+        return view;
     }
 
     private static void ensureAuxTextures() {

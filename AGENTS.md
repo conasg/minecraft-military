@@ -73,6 +73,10 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Overpressure (`BlastPhysics.shockwaveRadiusBlocks` / `shockwaveArrivalTicks`) and Modern Warfare (`BlastEffects.impactSound`) share one exact analytic shockwave front (`343 blocks/s` far-field, supersonic near the fireball).
 - All explosion sounds play at their **true world origin (`spec.origin()`)** on `SoundSource.BLOCKS` (except high-altitude EMP on `WEATHER`) so Sound Physics Remastered computes accurate occlusion and reflections from the real crater/detonation site.
 
+## Explosion Smoke
+- `blast.fsh` is compiled three times by `BlastPostEffect`: the clouds go into a small picture (`SMOKE_PASS`, and `HEAT` for thermal), then the full-size pass lays it over the scene. Anything that marches through a volume belongs in the small one.
+- Its cost is steps times pixels. Skipping texture reads inside a step gains almost nothing, because pixels are worked on in groups. After changing a cloud, time it at 1920x1080 against the version before, with one game running and vsync off.
+
 ## Night Vision & Thermal Devices
 - A device is a `VisionProfile` (`:modern-warfare:core`): one `Sensor` (intensifier, fused, fused + outline, white-hot, black-hot) viewed on one `Display` (eyepiece, screen, analogue radio link). Any pairing works.
 - To add a device (scope, camera), register a `ClientVision.Source` in `ModernWarfareClient` that returns its profile while the player looks through it, or null. The first registered source that answers wins. The helmet goggles (`EnvgState.vision`) and FPV drone (`FpvController.vision`) are the examples.

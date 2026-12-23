@@ -7,6 +7,13 @@ uniform sampler2D TerrainSampler;
 uniform sampler2D GasVolumeSampler;
 uniform sampler2D NoiseSampler;
 uniform sampler2D VoxelOccSampler;
+// This file is compiled three times. With SMOKE_PASS it draws only the clouds, into a small picture: light in rgb
+// and how much of the scene still shows through in a. With HEAT as well, it draws how hot they look to a thermal
+// camera. Without either it draws everything else at full size and lays those pictures over it.
+#ifndef SMOKE_PASS
+uniform sampler2D SmokeSampler;
+uniform sampler2D HeatSampler;
+#endif
 
 // std140 layout matching BlastPostEffect.java (848 bytes total)
 layout(std140) uniform BlastParams {
@@ -109,6 +116,33 @@ vec3 reconstructRelWorldPos(vec2 uv, float rawDepth) {
     vec4 world = InvViewProj * clip;
     return world.xyz / max(abs(world.w), 1e-6);
 }
+
+float distanceAt(vec2 uv) {
+    float depth = textureLod(DepthSampler, uv, 0.0).r;
+    return depth > 0.00001 ? length(reconstructRelWorldPos(uv, depth)) : 1200.0;
+}
+
+#ifndef SMOKE_PASS
+// The small smoke picture at this pixel. Neighbours that looked at something nearer or farther count for little,
+// so smoke behind a wall does not leak over its edge.
+vec4 smokeWeights(vec2 uv, float sceneDist, vec2 size, out vec2 corner) {
+    vec2 at = uv * size - 0.5;
+    corner = floor(at);
+    vec2 f = at - corner;
+    vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    vec4 d = vec4(distanceAt((corner + vec2(0.5, 0.5)) / size), distanceAt((corner + vec2(1.5, 0.5)) / size),
+            distanceAt((corner + vec2(0.5, 1.5)) / size), distanceAt((corner + vec2(1.5, 1.5)) / size));
+    w = w / (0.03 + abs(d - sceneDist) / min(d, vec4(sceneDist))) + 1e-5;
+    return w / (w.x + w.y + w.z + w.w);
+}
+
+vec4 blendTexels(sampler2D tex, vec2 corner, vec4 w) {
+    ivec2 last = textureSize(tex, 0) - 1;
+    ivec2 c = ivec2(corner);
+    return texelFetch(tex, clamp(c, ivec2(0), last), 0) * w.x + texelFetch(tex, clamp(c + ivec2(1, 0), ivec2(0), last), 0) * w.y
+            + texelFetch(tex, clamp(c + ivec2(0, 1), ivec2(0), last), 0) * w.z + texelFetch(tex, clamp(c + ivec2(1, 1), ivec2(0), last), 0) * w.w;
+}
+#endif
 
 float getTerrainSpan(int idx) {
     if (idx == 0) return TerrainSpans.x;
@@ -685,19 +719,30 @@ vec3 smokeDrift(float ageSec) {
     return WIND * min(ageSec, 30.0) * 1.5;
 }
 
-// Lopsided stack of smoke lobes for conventional blasts (never a neat ball on a stem).
-float burstCloudSdf(vec3 p, float r, float h, bool surfaceContact, float phase, vec3 drift) {
-    float d = 1e5;
+// Lopsided stack of smoke lobes for conventional blasts (never a neat ball on a stem). Worked out once per
+// blast: doing it for every sample made these the slowest thing on screen.
+vec4 burstLobes[5]; // centre, radius
+float burstCloudGap = 0.0; // from the last sample to the smoke cloud, at least
+
+void placeBurstLobes(float r, float h, bool surfaceContact, float phase, vec3 drift) {
     for (int k = 0; k < 5; k++) {
         float f = (float(k) + 0.4) / 5.0;
         float hf = surfaceContact ? f : 0.5 + (f - 0.5) * 0.4;
         float az = phase * 6.283 + float(k) * 2.4;
         float off = r * (0.30 + 0.62 * fract(phase * 7.3 + float(k) * 0.37)) * (surfaceContact ? 0.45 + 0.75 * f : 1.0);
         float rad = r * mix(0.40, 0.72, smoothstep(0.0, 0.75, f)) * (0.62 + 0.76 * fract(phase * 3.1 + float(k) * 0.618));
-        vec3 c = vec3(cos(az) * off, h * hf, sin(az) * off) + drift * f;
-        d = smin(d, length((p - c) * vec3(1.0, 0.88, 1.0)) - rad, r * 0.28);
+        burstLobes[k] = vec4(vec3(cos(az) * off, h * hf, sin(az) * off) + drift * f, rad);
     }
-    return d;
+}
+
+float burstCloudSdf(vec3 p, float r) {
+    const vec3 SQUASH = vec3(1.0, 0.88, 1.0);
+    float k = r * 0.28;
+    float d = length((p - burstLobes[0].xyz) * SQUASH) - burstLobes[0].w;
+    d = smin(d, length((p - burstLobes[1].xyz) * SQUASH) - burstLobes[1].w, k);
+    d = smin(d, length((p - burstLobes[2].xyz) * SQUASH) - burstLobes[2].w, k);
+    d = smin(d, length((p - burstLobes[3].xyz) * SQUASH) - burstLobes[3].w, k);
+    return smin(d, length((p - burstLobes[4].xyz) * SQUASH) - burstLobes[4].w, k);
 }
 
 // Conventional blast: earth thrown on ballistic arcs, a ragged ground dust ring, and a leaning smoke cloud.
@@ -714,13 +759,14 @@ vec3 sampleGroundBurst(
     float warpAmp = r * 0.62;
     float billowAmp = r * 0.58;
     float softEdge = max(0.40, r * 0.24);
-    float dCloud = burstCloudSdf(p, r, h, surfaceContact, phase, drift);
+    float dCloud = burstCloudSdf(p, r);
     float hint = dCloud - (warpAmp * 1.2 + billowAmp * 0.6 + softEdge);
+    burstCloudGap = cheap ? burstCloudGap : hint;
     float cloud = 0.0;
     if (hint <= 0.0) {
         vec3 c = (p - drift * 0.5 - vec3(0.0, ageSec * 1.6, 0.0)) / max(4.0, r * 1.45) + seed;
         vec4 pyro = samplePyroCurl(c, cheap);
-        float dWarped = burstCloudSdf(p + pyro.yzw * warpAmp, r, h, surfaceContact, phase, drift);
+        float dWarped = burstCloudSdf(p + pyro.yzw * warpAmp, r);
         cloud = pyroDensity(dWarped, softEdge, billowAmp, pyro.x);
         // The foot of the column thins first, leaving drifting smoke behind
         float foot = smoothstep(-0.05, 0.75, p.y / h);
@@ -1166,6 +1212,9 @@ void main() {
     float camOutdoors = lightFraction(sampleExposure(vec3(0.0)).x);
     vec3 sunDir = normalize(SunAndAmbient.xyz);
 
+#ifdef SMOKE_PASS
+    vec3 col = textureLod(InSampler, uv, 0.0).rgb;
+#else
     // 1. Air refraction: compressed air at the shock front bends light like a thin glass shell, and hot
     //    gas shimmers above the fire
     vec2 refractUv = uv;
@@ -1293,6 +1342,8 @@ void main() {
         col = texture(InSampler, refractUv).rgb;
     }
 
+#endif
+
     // 4. Dynamic 3D Global Illumination (Terrain, Cliffs, Water & Structures) + Aerial Atmospheric Glow
     float nightBoost = mix(2.25, 1.05, clamp(dayLight, 0.24, 1.0));
     vec3 surfN = vec3(0.0, 1.0, 0.0);
@@ -1333,6 +1384,7 @@ void main() {
         }
     }
 
+#ifndef SMOKE_PASS
     // 4a-0. Zero-cost analytic sun-directional cloud shadow on sunlit terrain, structures & water
     // (works identically in both Vanilla and Iris shaderpacks without touching the shadow map pass!)
     if (hasSceneHit && blastCount > 0) {
@@ -1385,8 +1437,6 @@ void main() {
             }
         }
     }
-
-    float jitter = ign(gl_FragCoord.xy + fract(ScreenAndTime.z) * 19.7);
 
     for (int i = 0; i < 4; i++) {
         if (i >= blastCount) break;
@@ -1470,6 +1520,22 @@ void main() {
     }
 
     col = mix(col, vec3(0.92, 0.96, 1.0) * max(dayLight, 0.1), clamp(shockGlint, 0.0, 0.30));
+
+    // 5. Lay the clouds over the scene
+    if (blastCount > 0 || GasVolumes[1].w > 0.5 || GasVolumes[4].w > 0.5) {
+        vec2 corner;
+        vec4 w = smokeWeights(uv, sceneDist, vec2(textureSize(SmokeSampler, 0)), corner);
+        vec4 smoke = blendTexels(SmokeSampler, corner, w);
+        col = col * smoke.a + smoke.rgb;
+        if (writeThermalAlpha) {
+            blastThermalHeat = max(blastThermalHeat, blendTexels(HeatSampler, corner, w).r);
+        }
+    }
+#else
+    float jitter = ign(gl_FragCoord.xy + fract(ScreenAndTime.z) * 19.7);
+
+    col = vec3(0.0);
+    float sceneShows = 1.0;
 
     // 5. TRUE 3D VOLUMETRIC RAYMARCHING: billowed clouds, incandescent fireballs, terrain-following flow
     for (int i = 0; i < 4; i++) {
@@ -1590,6 +1656,7 @@ void main() {
             boundCenter = b0.xyz + vec3(0.0, 0.5 * (topReach + botY), 0.0) + smokeDrift(ageSec) * 0.4;
             boundR = length(vec2(max(r * 2.1 + length(smokeDrift(ageSec)) * 0.6, reach), 0.5 * (topReach - botY)));
             featureStep = max(0.25, r * 0.16);
+            placeBurstLobes(r, h, surfaceContact, phase, smokeDrift(ageSec));
         }
         if (fireballLive) {
             boundR = max(boundR, length(b0.xyz + fbCenterLocal - boundCenter) + fbRad * 1.80);
@@ -1716,6 +1783,8 @@ void main() {
             }
             dens *= pitAtten;
 
+            // Dust is thin and soft, so it does not need the short steps that the cloud does
+            float dt = style == 0 ? clamp(burstCloudGap, dtIn, dtIn * 1.6) : dtIn;
             float depthEdge = clamp((sceneDist - t) / max(0.8, dtIn * 1.4), 0.0, 1.0);
             float sigS = (dens + collar) * globalFade * densityScale * depthEdge;
             float sigF = fb.x * fbExt * depthEdge;
@@ -1813,7 +1882,7 @@ void main() {
                 vec3 sampleScatter = (smokeCol * sigS + fbCol * sigF) * invSig;
                 vec3 sampleEmit = (smokeEmit * sigS + fbEmit * sigF) * invSig;
 
-                float stepAlpha = 1.0 - exp(-sigT * dtIn);
+                float stepAlpha = 1.0 - exp(-sigT * dt);
                 accumLight += transmittance * sampleScatter * stepAlpha;
                 accumEmit += transmittance * sampleEmit * stepAlpha;
                 if (writeThermalAlpha && isThermalCloud) {
@@ -1832,14 +1901,15 @@ void main() {
                     accumThermal += transmittance * sampleHeat * stepAlpha;
                 }
                 transmittance *= (1.0 - stepAlpha);
-                t += dtIn;
+                t += dt;
             } else {
                 // Empty-space skipping via the conservative SDF hint
-                t += max(dtIn, hint * 0.8);
+                t += max(dt, hint * 0.8);
             }
         }
 
         col = col * transmittance + accumLight + toneMapEmission(accumEmit);
+        sceneShows *= transmittance;
         if (writeThermalAlpha && isThermalCloud) {
             blastThermalHeat = max(blastThermalHeat, clamp(accumThermal, 0.0, 1.0));
         }
@@ -1889,6 +1959,7 @@ void main() {
             vec3 fireCol = blackbody(max(COOL_TEMP_K, Blasts[base + 5].y)) * max(b4.z, b4.w * 0.85) * 0.8;
             vec4 dust = marchCaveDust(i, rd, sceneDist, jitter, dustCol, vec3(0.80, 0.82, 0.86) * dayLight, fireCol);
             col = col * (1.0 - dust.a) + dust.rgb;
+            sceneShows *= 1.0 - dust.a;
         }
     }
 
@@ -1954,7 +2025,16 @@ void main() {
             t += dt;
         }
         col = col * trans + accum;
+        sceneShows *= trans;
     }
+
+#ifdef HEAT
+    fragColor = vec4(clamp(blastThermalHeat, 0.0, 1.0));
+#else
+    fragColor = vec4(col, sceneShows);
+#endif
+#endif
+#ifndef SMOKE_PASS
 
     // 6. Sky / ambient blast flash overexposure
     float skyFlash = FlashAndBlur.x;
@@ -2072,4 +2152,5 @@ void main() {
     col = col / (1.0 + max(vec3(0.0), col - 0.85) * 0.35);
 
     fragColor = vec4(clamp(col, 0.0, 1.0), writeThermalAlpha ? clamp(blastThermalHeat, 0.0, 1.0) : 1.0);
+#endif
 }
