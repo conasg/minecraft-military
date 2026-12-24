@@ -21,15 +21,18 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Stateless server-thread world block mutator for one detonation: executes crater excavation,
+ * Server-thread world block mutator for one detonation: executes crater excavation,
  * water/ice evaporation, crater geology (floor alteration, rim piling, scorching), whole-tree
  * blast actions, fragile shattering, and thermal fire ignition — all consistently guarded by
  * {@link OverpressureEvents#BLOCK_MODIFICATION}.
@@ -38,6 +41,8 @@ final class BlastTerrainMutator {
 
     static final int BULK_SET_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
+    /** Rubble thrown up round the crater. What lands on a wall comes down with it. */
+    private final Set<BlockPos> heaped = new HashSet<>();
     private final ServerLevel level;
     private final BlastSpec spec;
 
@@ -129,11 +134,16 @@ final class BlastTerrainMutator {
             } else {
                 level.setBlock(pos, state.setValue(AshLayerBlock.LAYERS, remaining), BULK_SET_FLAGS);
             }
-        } else if (BlockMaterialMapper.isFragile(state)) {
+        } else if (BlockMaterialMapper.classify(state).breaksUnderPressure()
+                // Rubble the crater made of part of a wall goes down with the rest of it
+                || state.getBlock() instanceof FallingBlock) {
             if (hugeFragile) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             } else {
                 level.destroyBlock(pos, false);
+            }
+            for (BlockPos up = pos.above(); heaped.remove(up); up = up.above()) {
+                level.setBlock(up, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             }
         }
     }
@@ -215,6 +225,7 @@ final class BlastTerrainMutator {
                     : (h < 75 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState());
         };
         level.setBlock(pos, placed, BULK_SET_FLAGS);
+        heaped.add(pos);
     }
 
     void applySurfaceScorch(CraterGeologyPlanner.SurfaceScorch sc) {

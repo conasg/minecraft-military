@@ -27,6 +27,7 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
     private static final class LazySection {
         final boolean hasFragile;
         final boolean hasFlammable;
+        final boolean breaks;
         @Nullable
         private volatile PalettedContainer<BlockState> rawStates;
         @Nullable
@@ -34,16 +35,19 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
         @Nullable
         private volatile VoxelMaterial[] cells;
 
-        LazySection(PalettedContainer<BlockState> rawStates, boolean hasFragile, boolean hasFlammable) {
+        LazySection(PalettedContainer<BlockState> rawStates, boolean hasFragile, boolean hasFlammable,
+                    boolean breaks) {
             this.rawStates = rawStates;
             this.hasFragile = hasFragile;
             this.hasFlammable = hasFlammable;
+            this.breaks = breaks;
         }
 
         private LazySection(VoxelMaterial uniform) {
             this.uniform = uniform;
             this.hasFragile = uniform.isFragile();
             this.hasFlammable = uniform.flammable();
+            this.breaks = uniform.breaksUnderPressure();
         }
 
         VoxelMaterial get(int lx, int ly, int lz) {
@@ -213,7 +217,8 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
                     }
                     boolean maybeFragile = sec.maybeHas(BlockMaterialMapper::isFragile);
                     boolean maybeFlammable = sec.maybeHas(BlockMaterialMapper::isFlammable);
-                    grid[flatIdx] = new LazySection(sec.getStates().copy(), maybeFragile, maybeFlammable);
+                    grid[flatIdx] = new LazySection(sec.getStates().copy(), maybeFragile, maybeFlammable,
+                            sec.maybeHas(state -> BlockMaterialMapper.classify(state).breaksUnderPressure()));
                     captured++;
                 }
             }
@@ -266,6 +271,12 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
     public boolean sectionMaybeHasFragile(int chunkX, int sectionY, int chunkZ) {
         LazySection sec = sectionAt(chunkX, sectionY, chunkZ);
         return sec != null && sec.hasFragile;
+    }
+
+    @Override
+    public boolean sectionMaybeBreaks(int chunkX, int sectionY, int chunkZ) {
+        LazySection sec = sectionAt(chunkX, sectionY, chunkZ);
+        return sec != null && sec.breaks;
     }
 
     @Override

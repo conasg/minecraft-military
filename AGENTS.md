@@ -74,6 +74,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Overpressure (`BlastPhysics.shockwaveRadiusBlocks` / `shockwaveArrivalTicks`) and Modern Warfare (`BlastEffects.impactSound`) share one exact analytic shockwave front (`343 blocks/s` far-field, supersonic near the fireball).
 - All explosion sounds play at their **true world origin (`spec.origin()`)** on `SoundSource.BLOCKS` (except high-altitude EMP on `WEATHER`) so Sound Physics Remastered computes accurate occlusion and reflections from the real crater/detonation site.
 
+## Explosion Damage
+- A blast breaks blocks three ways: the crater (`BlastProfile` coupling), fragile blocks met by the shock wave, and `StructuralCollapse` (`:core`), which brings down walls and roofs. Each `VoxelMaterial` has a `collapseKPa`; `BlockMaterialMapper` says which blocks get which material.
+- `natural` materials (stone, soil) only collapse where they are thin with air on both sides, so hills stay and caves keep their roofs. Built stone uses `MASONRY`.
+- Large craters in soil must not mean open bunkers: `CraterRaytracer` makes blocks of `BUNKER_RESISTANCE` and up cost more for warheads that dig well.
+- `StructuralCollapseTest` holds the balance on a village house: a cruise missile levels it, and TNT opens a hole.
+
 ## Explosion Smoke
 - `blast.fsh` is compiled three times by `BlastPostEffect`: the clouds go into a small picture (`SMOKE_PASS`, and `HEAT` for thermal), then the full-size pass lays it over the scene. Anything that marches through a volume belongs in the small one.
 - Its cost is steps times pixels. Skipping texture reads inside a step gains almost nothing, because pixels are worked on in groups. After changing a cloud, time it at 1920x1080 against the version before, with one game running and vsync off.

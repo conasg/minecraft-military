@@ -16,6 +16,7 @@ import com.conasg.overpressure.core.sim.GasPlumeSolver;
 import com.conasg.overpressure.core.sim.IncendiaryPlanner;
 import com.conasg.overpressure.core.sim.TreeBlastPlanner;
 import com.conasg.overpressure.core.sim.WaterEvaporationPlanner;
+import com.conasg.overpressure.core.sim.StructuralCollapse;
 import com.conasg.overpressure.core.sim.WavefrontSolver;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
@@ -301,8 +302,8 @@ final class ActiveBlastJob {
                     }
                     return null;
                 });
-        this.wavefrontEffectsFuture = this.wavefrontOnlyFuture.thenApplyAsync(
-                        wf -> (cancelled || wf == null) ? null : solveWavefrontEffectsOffThread(wf), workerPool)
+        this.wavefrontEffectsFuture = this.wavefrontOnlyFuture.thenCombineAsync(this.promptFuture,
+                        (wf, prompt) -> (cancelled || wf == null) ? null : solveWavefrontEffectsOffThread(wf, prompt), workerPool)
                 .exceptionally(err -> {
                     if (!cancelled && !isShutdownInterruption(err)) {
                         Overpressure.LOGGER.error("Wavefront effects solver failed for blast {}", blastId, err);
@@ -389,12 +390,15 @@ final class ActiveBlastJob {
         return new PromptSolveResult(crater, geology, water, napalm, wp);
     }
 
-    private WavefrontEffectsResult solveWavefrontEffectsOffThread(WavefrontSolver wf) {
+    private WavefrontEffectsResult solveWavefrontEffectsOffThread(WavefrontSolver wf, @Nullable PromptSolveResult prompt) {
         if (cancelled || Thread.currentThread().isInterrupted()) {
             return null;
         }
         TreeBlastPlanner.TreePlanResult treePlan = TreeBlastPlanner.plan(snapshot, spec, wf, null);
-        List<WavefrontSolver.FragileHit> fragile = wf.findFragileBlocks(snapshot, treePlan.claimedBlocks());
+        List<WavefrontSolver.FragileHit> fragile = StructuralCollapse.merge(
+                wf.findFragileBlocks(snapshot, treePlan.claimedBlocks()),
+                StructuralCollapse.plan(snapshot, spec, treePlan.claimedBlocks(),
+                        prompt == null ? List.of() : prompt.crater().destroyedBlocks()));
         GasPlumeSolver gas = null;
         if (spec.profile().fieldType() == BlastProfile.FieldType.TOXIC_GAS) {
             int gasR = Math.max(10, Math.min(40, (int) Math.round(6.0 + 4.0 * spec.cubeRootMass() * spec.worldScale())));
@@ -575,7 +579,7 @@ final class ActiveBlastJob {
             mutator.applyTreeAction(action);
         }
 
-        // 3. Fragile block shattering (glass, pottery, lanterns, tall grass) synced to shockwave arrival
+        // 3. Fragile blocks shattering (glass, pottery, lanterns, tall grass) and walls coming down, synced to shockwave arrival
         boolean hugeFragile = fragileQueue.size() > 400;
         while (fragileCursor < fragileQueue.size() && System.nanoTime() < deadline) {
             WavefrontSolver.FragileHit hit = fragileQueue.get(fragileCursor);

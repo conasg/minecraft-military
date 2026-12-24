@@ -51,9 +51,12 @@ public record BlastProfile(
         return "thermobaric".equals(id);
     }
 
-    /** Standard cased military high-explosive warhead (drones, cruise & ballistic missiles). */
+    /**
+     * Standard cased military high-explosive warhead (drones, cruise & ballistic missiles). Its crater is close to
+     * real size, not shrunk with the rest of the blast: otherwise a block of TNT digs more than a cruise missile.
+     */
     public static final BlastProfile HIGH_EXPLOSIVE = new BlastProfile(
-            "high_explosive", 1.0, 1.0, 1.0, 1.0, 0.08, 1.0, false,
+            "high_explosive", 3.4, 1.0, 1.0, 1.0, 0.08, 1.0, false,
             FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
 
     /**
@@ -62,7 +65,7 @@ public record BlastProfile(
      * and a dense cold dust plume — zero fireball, zero flash blindness, zero thermal scorch/fire.
      */
     public static final BlastProfile KINETIC_IMPACT = new BlastProfile(
-            "kinetic_impact", 2.05, 0.42, 1.25, 0.30, 0.0, 0.0, false,
+            "kinetic_impact", 4.2, 0.42, 1.25, 0.30, 0.0, 0.0, false,
             FieldType.NONE, PlumeStyle.KINETIC_DUST);
 
     /** High-fragmentation anti-personnel mine or cluster bomblet. */
@@ -72,7 +75,7 @@ public record BlastProfile(
 
     /** Penetrating hardened-target charge (strong crater/internal blast, lower surface frag). */
     public static final BlastProfile BUNKER_BUSTER = new BlastProfile(
-            "bunker_buster", 1.75, 1.15, 1.25, 0.4, 0.06, 0.6, false,
+            "bunker_buster", 4.0, 1.15, 1.25, 0.4, 0.06, 0.6, false,
             FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
 
     /** Fuel-air / volumetric blast: long overpressure pulse, strong corner-wrap, intense flash heat. */

@@ -22,9 +22,11 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -65,6 +67,7 @@ public final class OverpressureGameTests {
         reg("emp_pulse_spares_terrain_and_notifies_listeners", OverpressureGameTests::empPulseSparesTerrainAndNotifiesListeners);
         reg("smoke_plume_occludes_los_without_crater", OverpressureGameTests::smokePlumeOccludesLosWithoutCrater);
         reg("protected_region_vetoes_blast_block_changes", OverpressureGameTests::protectedRegionVetoesBlastBlockChanges);
+        reg("cruise_missile_levels_a_village_house", OverpressureGameTests::cruiseMissileLevelsAVillageHouse);
         reg("distant_blast_async_loads_chunks_and_completes", OverpressureGameTests::distantBlastAsyncLoadsChunksAndCompletes);
     }
 
@@ -118,6 +121,39 @@ public final class OverpressureGameTests {
             }
             if (!level.getBlockState(glassA).isAir() && !level.getBlockState(glassB).isAir()) {
                 throw fail("Expected nearby glass windows to shatter from overpressure wavefront");
+            }
+        });
+    }
+
+    /** A 420 kg warhead on the roof of a house made of the blocks villagers use. */
+    private static void cruiseMissileLevelsAVillageHouse(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(2, 4, 2));
+        List<BlockPos> house = new ArrayList<>();
+        for (int x = -2; x < 11; x++) {
+            for (int z = -2; z < 11; z++) {
+                level.setBlock(corner.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+                level.setBlock(corner.offset(x, -2, z), Blocks.DIRT.defaultBlockState(), 3);
+                for (int y = 0; y < 6; y++) {
+                    boolean edgeX = x == 0 || x == 8;
+                    boolean edgeZ = z == 0 || z == 8;
+                    if (x < 0 || z < 0 || x > 8 || z > 8 || !(edgeX || edgeZ || y == 5)) {
+                        continue;
+                    }
+                    Block block = y == 5 ? Blocks.OAK_PLANKS : edgeX && edgeZ ? Blocks.OAK_LOG
+                            : y == 2 && (x == 4 || z == 4) ? Blocks.GLASS : y < 2 ? Blocks.COBBLESTONE : Blocks.STONE_BRICKS;
+                    level.setBlock(corner.offset(x, y, z), block.defaultBlockState(), 3);
+                    house.add(corner.offset(x, y, z));
+                }
+            }
+        }
+        OverpressureEngine.detonate(level, BlastSpec.builder(corner.getX() + 4.5, corner.getY() + 6.1, corner.getZ() + 4.5)
+                .tntEquivalentKg(420).profile(BlastProfile.HIGH_EXPLOSIVE).seed(5L).build());
+        OverpressureEngine.awaitPendingSolvers(5_000L);
+        helper.succeedWhen(() -> {
+            long left = house.stream().filter(p -> !level.getBlockState(p).isAir()).count();
+            if (left > house.size() / 5) {
+                throw fail(left + " of " + house.size() + " blocks still stand");
             }
         });
     }

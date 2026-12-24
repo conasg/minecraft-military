@@ -36,6 +36,10 @@ public final class BlockMaterialMapper {
     private static final VoxelMaterial METAL_FORTIFIED = new VoxelMaterial(
             "metal_fortified", 42.0f, 0.0f, 0.0f, false, 0.0f, true, true);
 
+    private static final float CONCRETE_KPA = 95.0f;
+    /** Terracotta, sandstone and other soft walls. */
+    private static final float SOFT_WALL_KPA = 40.0f;
+
     private BlockMaterialMapper() {}
 
     public static VoxelMaterial classify(BlockState state) {
@@ -238,18 +242,35 @@ public final class BlockMaterialMapper {
         // Concrete & masonry / stone
         if (block.getDescriptionId().contains("concrete")) {
             return new VoxelMaterial("concrete", Math.max(8.0f, explosionRes * 1.4f),
-                    0.01f, 0.0f, false, 0.0f, true, true);
+                    0.01f, 0.0f, false, 0.0f, true, true).collapsingAt(CONCRETE_KPA, false);
         }
+        boolean natural = isNatural(state);
         if (explosionRes >= 5.0f) {
-            return VoxelMaterial.STONE;
+            return natural ? VoxelMaterial.STONE : VoxelMaterial.MASONRY;
         }
-        if (explosionRes >= 2.5f) {
+        if (explosionRes >= 2.5f && !natural) {
             return VoxelMaterial.BRICK;
         }
 
         // Generic solid fallback mapped cleanly from Minecraft's own explosion resistance
         float res = Math.max(0.4f, explosionRes);
         float porosity = res < 1.5f ? 0.12f : 0.03f;
-        return new VoxelMaterial("generic_" + (int) (res * 10), res, porosity, 0.0f, false, 0.0f, true, true);
+        return new VoxelMaterial("generic_" + (int) (res * 10), res, porosity, 0.0f, false, 0.0f, true, true)
+                .collapsingAt(res < 1.5f ? SOFT_WALL_KPA : VoxelMaterial.BRICK.collapseKPa(), natural);
+    }
+
+    /** Whether the ground is made of this too, and not only buildings. */
+    private static boolean isNatural(BlockState state) {
+        Block block = state.getBlock();
+        return state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.BASE_STONE_NETHER)
+                || state.is(BlockTags.TERRACOTTA) || state.is(ConventionalBlockTags.ORES)
+                || block == Blocks.SANDSTONE || block == Blocks.RED_SANDSTONE || block == Blocks.CALCITE
+                || block == Blocks.DRIPSTONE_BLOCK || block == Blocks.AMETHYST_BLOCK
+                || block == Blocks.BUDDING_AMETHYST || block == Blocks.END_STONE || block == Blocks.MAGMA_BLOCK
+                || block == Blocks.INFESTED_STONE || block == Blocks.INFESTED_DEEPSLATE
+                || block == Blocks.SCULK || block == Blocks.SOUL_SOIL || block == Blocks.SOUL_SAND
+                || block == Blocks.RAW_IRON_BLOCK || block == Blocks.RAW_COPPER_BLOCK || block == Blocks.CINNABAR
+                || block == Blocks.SULFUR || block == Blocks.MOSS_BLOCK || block == Blocks.SNOW_BLOCK
+                || state.is(BlockTags.NYLIUM) || state.is(BlockTags.WART_BLOCKS);
     }
 }

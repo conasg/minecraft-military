@@ -22,6 +22,11 @@ public interface VoxelWorldView {
         return true;
     }
 
+    /** Whether this section may hold anything a shockwave can break, whether glass or a wall. */
+    default boolean sectionMaybeBreaks(int chunkX, int sectionY, int chunkZ) {
+        return true;
+    }
+
     /**
      * Fast coarse-section skip hint for prompt thermal-ignition sweeps (maps directly to
      * {@code LevelChunkSection.maybeHas(isFlammable)} in Minecraft).

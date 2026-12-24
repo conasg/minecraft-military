@@ -29,6 +29,10 @@ import java.util.Set;
 public final class CraterRaytracer {
 
     private static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
+    /** The most any warhead couples into blocks made to resist bombs, however well it digs in soil. */
+    private static final double BUNKER_COUPLING = 1.75;
+    /** Blast resistance from which a block counts as one of those. */
+    private static final float BUNKER_RESISTANCE = 30.0f;
     private static final int[] DX = {1, -1, 0, 0, 0, 0};
     private static final int[] DY = {0, 0, 1, -1, 0, 0};
     private static final int[] DZ = {0, 0, 0, 0, 1, -1};
@@ -75,6 +79,10 @@ public final class CraterRaytracer {
             int rayCount = computeDenseRayCount(maxCarveRadius);
             double baseEnergy = Math.max(0.28, bowlRadius * 1.28 * Math.pow(coupling, 0.18));
 
+            // Energy grows with coupling both here and through the bowl's radius; bunkers must not feel all of that
+            double bunkerCost = Math.pow(
+                    Math.max(1.0, spec.profile().craterCoupling() / BUNKER_COUPLING), 0.18 + 1.0 / 3.0);
+
             // Contact-fuzed SURFACE bursts often detonate a block or two above the ground (proximity hit on
             // a diving airframe). The bowl envelope is measured from the burst point, so seat it on the
             // actual ground beneath; otherwise a hovering origin carves nothing at all.
@@ -104,7 +112,7 @@ public final class CraterRaytracer {
                 traceCraterRay(
                         world, rayOrigin, effectiveCenter,
                         Math.cos(theta) * dirR, dirY, Math.sin(theta) * dirR,
-                        baseEnergy, maxCarveRadius, maxBowlDepth, isSubsurface, spec.seed(),
+                        baseEnergy, bunkerCost, maxCarveRadius, maxBowlDepth, isSubsurface, spec.seed(),
                         grid
                 );
                 raysCast++;
@@ -231,6 +239,7 @@ public final class CraterRaytracer {
             Vec3 blastCenter,
             double dirX, double dirY, double dirZ,
             double startEnergy,
+            double bunkerCost,
             double maxRadius,
             double maxDepth,
             boolean sphericalSubsurface,
@@ -319,7 +328,8 @@ public final class CraterRaytracer {
                     break;
                 }
                 double rimDrag = 0.72 + 1.55 * bowlEnvelope;
-                double matCost = Math.pow(mat.blastResistance() + 0.45, 0.76) * rimDrag;
+                double matCost = Math.pow(mat.blastResistance() + 0.45, 0.76) * rimDrag
+                        * (mat.blastResistance() >= BUNKER_RESISTANCE ? bunkerCost : 1.0);
                 double minBreakEnergy = matCost * 0.42;
                 if (energy < minBreakEnergy) {
                     if (mat.solid()) {
