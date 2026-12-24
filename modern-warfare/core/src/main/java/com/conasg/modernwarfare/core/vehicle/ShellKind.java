@@ -3,30 +3,30 @@ package com.conasg.modernwarfare.core.vehicle;
 /** What a turret's guns fire. Real ones fly two or three times as fast, too quick to see over a view this short. */
 public enum ShellKind {
     /** A dense dart. Goes through walls and armour, and only hurts what it hits. */
-    ARMOUR_PIERCING(500, 70, 100, 2.5, 0.5, 0, 25),
+    ARMOUR_PIERCING(500, 70, 75, 100, 2.5, 0.5, 0, 25),
     /** Bursts on the first thing it meets, and wears walls down. */
-    EXPLOSIVE(400, 24, 100, 0, 1, 3.5, 25),
+    EXPLOSIVE(400, 24, 12, 100, 0, 1, 3.5, 25),
     /** From the machine gun beside the cannon. Goes through a plank or a car door, but only rattles on armour. */
-    BULLET(500, 8, 9, 1.2, 0.05, 0, 200);
+    BULLET(500, 8, 8, 9, 1.2, 0.05, 0, 200);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
     /** What the splash does to someone right beside it. */
     private static final double SPLASH = 26;
-    /** What a bullet does to an armoured vehicle. Enough for its glass and tyres, too little for the rest. */
-    private static final double RATTLE = 4;
 
     private final double speed;
     private final double onVehicles;
+    private final double pierces;
     private final double onBodies;
     private final double punch;
     private final double wear;
     private final double reach;
     private final int inBox;
 
-    ShellKind(double speed, double onVehicles, double onBodies, double punch, double wear, double reach, int inBox) {
+    ShellKind(double speed, double onVehicles, double pierces, double onBodies, double punch, double wear, double reach, int inBox) {
         this.speed = speed;
         this.onVehicles = onVehicles;
+        this.pierces = pierces;
         this.onBodies = onBodies;
         this.punch = punch;
         this.wear = wear;
@@ -39,8 +39,13 @@ public enum ShellKind {
         return speed;
     }
 
-    public double onVehicles(boolean armoured) {
-        return armoured && this == BULLET ? Math.min(onVehicles, RATTLE) : onVehicles;
+    public double onVehicles() {
+        return onVehicles;
+    }
+
+    /** How much steel it goes through, struck square on, in millimetres. */
+    public double pierces() {
+        return pierces;
     }
 
     /** Any shell kills whoever it strikes, whatever they wear. */

@@ -208,7 +208,7 @@ How ours works.
 - **Seats:** you sit where you look when you right click, or in the nearest free seat.
 - **Windows:** B opens or shuts the window beside your own seat. A lowered window cannot be broken.
 - **Shelter:** arrows and claws reach the people inside only through a broken or lowered window, or an open ramp. A
-  truck's cab halves a blast; a shut Bradley keeps out nearly all of it. The Bradley's small windows are armoured glass.
+  truck's cab halves a blast; a shut Bradley keeps out nearly all of it. The Bradley's small windows are armoured glass, which can be shot out.
 - **Head lamps:** H, from the driver's seat. Blocks cast shadows in the light; creatures and vehicles do not yet.
 - **Smoke grenades** (if it has tubes): N, by any of the crew, fires all that are loaded. Load them by hand from outside.
   A vehicle from the Vehicle Bay comes without any.
@@ -237,5 +237,10 @@ Four stages, each playable:
    the cannon fires with the jump key, 750 a minute from a belt of 800 (boxes of 200). It kills in about three hits and
    goes through a car door, but does nothing to armour. Z goes from the wheel straight to the gunner's seat and back.
    Not built: the commander taking over the sight.
-3. Armour that depends on where it is hit.
+3. **Armour by side (built).** Steel has a thickness on each side: 60 mm in front, 30 at the sides, 25 behind and 15 on top.
+   A shell must get through it, and one that comes in at a slant has more to cross, so turning the nose about 20 degrees
+   aside helps and turning it further shows the thin side. The turret's armour turns with the gun. About 46 armour-piercing
+   shells in the front wreck a Bradley, against 16 in the side. One that gets through also hurts whoever is behind it.
+   Every small window is armoured glass that breaks after five bullets; shots then come in until its shutter is closed. A
+   wrench mends it.
 4. TOW missiles, steered by the sight and reloaded by hand.

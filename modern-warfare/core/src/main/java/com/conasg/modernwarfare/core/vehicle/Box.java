@@ -61,6 +61,17 @@ public record Box(double minX, double minY, double minZ, double maxX, double max
         return new Vec3(nearest < 2 ? way : 0, nearest / 2 == 1 ? way : 0, nearest > 3 ? way : 0);
     }
 
+    /** Which side a place outside the box looks at. */
+    public Vec3 sideToward(Vec3 p) {
+        double x = Math.max(minX - p.x(), p.x() - maxX);
+        double y = Math.max(minY - p.y(), p.y() - maxY);
+        double z = Math.max(minZ - p.z(), p.z() - maxZ);
+        if (y > x && y > z) {
+            return new Vec3(0, p.y() > maxY ? 1 : -1, 0);
+        }
+        return x > z ? new Vec3(p.x() > maxX ? 1 : -1, 0, 0) : new Vec3(0, 0, p.z() > maxZ ? 1 : -1);
+    }
+
     public Box grow(double by) {
         return new Box(minX - by, minY - by, minZ - by, maxX + by, maxY + by, maxZ + by);
     }

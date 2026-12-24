@@ -970,6 +970,54 @@ public class VehicleGameTests {
                 }).thenSucceed();
     }
 
+    /** Shells bounce off the front and go in at the side, and bullets come in through a broken window until it is shuttered. */
+    public void vehicleArmourDependsOnTheSide(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        VehicleEntity shooter = gunship(helper, gunner);
+        shooter.fillUp();
+        VehicleEntity facing = VehicleEntity.create(level, Vehicles.BRADLEY);
+        VehicleEntity sideOn = VehicleEntity.create(level, Vehicles.BRADLEY);
+        if (facing == null || sideOn == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        facing.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(24, 1, 6))), 90.0f);
+        sideOn.park(facing.position(), 180.0f);
+        level.addFreshEntity(facing);
+        Villager soldier = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, new BlockPos(20, 1, 10));
+        int window = sideOn.spec().parts().stream().map(PartSpec::id).toList().indexOf("glass_troop_1");
+        double[] left = new double[2];
+        helper.startSequence().thenExecuteAfter(15, () -> sitAsGunner(gunner, shooter))
+                .thenExecuteFor(40, () -> aim(gunner, shooter, facing.position().add(-3, 1.2, 0), false, ShellKind.ARMOUR_PIERCING))
+                .thenExecuteFor(20, () -> aim(gunner, shooter, facing.position().add(-3, 1.2, 0), true, ShellKind.ARMOUR_PIERCING))
+                .thenIdle(5).thenExecute(() -> {
+                    left[0] = facing.damage().health();
+                    facing.discard();
+                    level.addFreshEntity(sideOn);
+                }).thenExecuteFor(20, () -> aim(gunner, shooter, sideOn.position().add(-1.6, 1.3, 1.7), false, ShellKind.ARMOUR_PIERCING))
+                .thenExecuteFor(20, () -> aim(gunner, shooter, sideOn.position().add(-1.6, 1.3, 1.7), true, ShellKind.ARMOUR_PIERCING))
+                .thenIdle(5).thenExecute(() -> {
+                    left[1] = sideOn.damage().health();
+                    check(left[0] < 1 && left[0] > 0.85, "a few in the front do little, leaving " + left[0]);
+                    check(1 - left[1] > 2 * (1 - left[0]), "in the side they do much more, leaving " + left[1] + " against " + left[0]);
+                    soldier.setPos(sideOn.position().add(-0.5, 0, 4.1));
+                    check(soldier.startRiding(sideOn, true, true), "there is room");
+                    check(sideOn.seatOf(soldier) == 3, "beside that window, not in seat " + sideOn.seatOf(soldier));
+                    left[1] = sideOn.damage().health();
+                }).thenExecuteFor(15, () -> aim(gunner, shooter, part(sideOn, window), false, ShellKind.EXPLOSIVE))
+                .thenExecuteFor(30, () -> aim(gunner, shooter, part(sideOn, window), true, ShellKind.BULLET))
+                .thenIdle(5).thenExecute(() -> {
+                    check(sideOn.damage().isBroken(window), "bullets break the glass");
+                    check(sideOn.damage().health() == left[1], "but do nothing to the steel");
+                    check(!soldier.isAlive(), "and come in through the hole, not leaving " + soldier.getHealth());
+                    soldier.discard();
+                    sideOn.discard();
+                    shooter.discard();
+                    gunner.discard();
+                }).thenSucceed();
+    }
+
     private static Vec3 part(VehicleEntity vehicle, int part) {
         return Conv.mc(vehicle.state().toWorld(vehicle.spec().parts().get(part).box().middle()));
     }

@@ -149,10 +149,57 @@ class TurretTest {
         VehicleDamage damage = new VehicleDamage(spec);
         int shots = 0;
         while (!damage.isWreck() && shots < 1000) {
-            damage.hit(new Vec3(10, 1.3, -1.2), new Vec3(-1, 0, 0), kind.onVehicles(spec.fittings().armoured()));
+            damage.shell(new Vec3(10, 1.3, -1.2), new Vec3(-1, 0, 0), kind);
             shots++;
         }
         return shots;
+    }
+
+    /** How many armour-piercing shells a Bradley takes from this way round, counted from its nose, with the turret turned. */
+    private static int from(double degrees, double height, double turret) {
+        VehicleDamage damage = new VehicleDamage(Vehicles.BRADLEY);
+        damage.setTurretTurn(turret);
+        Vec3 way = LauncherSpec.direction(degrees, 0).scale(-1);
+        int shots = 0;
+        while (!damage.isWreck() && shots < 1000) {
+            damage.shell(way.scale(-10).add(0, height, 0), way, ShellKind.ARMOUR_PIERCING);
+            shots++;
+        }
+        return shots;
+    }
+
+    @Test
+    void theFrontOfABradleyIsTough() {
+        int front = from(0, 1.2, 0);
+        int side = from(90, 1.4, 0);
+        int rear = from(180, 1.4, 0);
+        assertTrue(front >= 40 && front <= 60, "front " + front);
+        assertTrue(side >= 12 && side <= 20, "side " + side);
+        assertTrue(rear >= 10 && rear < side, "rear " + rear);
+        assertTrue(from(20, 1.2, 0) > front, "turning the nose a little aside helps");
+        assertTrue(from(45, 1.2, 0) < front, "but too far shows them the side");
+        assertTrue(from(60, 1.4, 0) > side, "a shot from the side is weaker at a slant");
+        assertEquals(from(90, 1.4, 0), from(-90, 1.4, 0));
+    }
+
+    @Test
+    void theTurretsArmourTurnsWithIt() {
+        assertTrue(from(90, 2.4, 0) < from(90, 2.4, 90) / 2, "facing the enemy, " + from(90, 2.4, 0) + " " + from(90, 2.4, 90));
+    }
+
+    @Test
+    void aBlastHurtsLessThroughThickSteel() {
+        double[] left = new double[3];
+        Vec3[] places = {new Vec3(0, 1.1, 5), new Vec3(3.35, 1.3, 0), new Vec3(-0.2, 4.6, 0)};
+        for (int i = 0; i < 3; i++) {
+            VehicleDamage damage = new VehicleDamage(Vehicles.BRADLEY);
+            damage.blast(places[i], d -> 1000 / (1 + d));
+            left[i] = damage.health();
+        }
+        assertTrue(left[0] > left[1] && left[1] > left[2] && left[2] > 0.4, left[0] + " " + left[1] + " " + left[2]);
+        VehicleDamage truck = new VehicleDamage(Vehicles.UTILITY_TRUCK);
+        truck.blast(new Vec3(0, 1.1, 5), d -> 1000 / (1 + d));
+        assertTrue(truck.health() < left[2]);
     }
 
     @Test
@@ -161,7 +208,7 @@ class TurretTest {
         int bradley = shots(Vehicles.BRADLEY, ShellKind.ARMOUR_PIERCING);
         int scratched = shots(Vehicles.BRADLEY, ShellKind.EXPLOSIVE);
         assertTrue(truck >= 4 && truck <= 10, "truck " + truck);
-        assertTrue(bradley >= 25 && bradley <= 50, "Bradley " + bradley);
+        assertTrue(bradley >= 12 && bradley <= 20, "Bradley " + bradley);
         assertTrue(scratched > 3 * bradley, "explosive shells are for softer things, " + scratched);
     }
 

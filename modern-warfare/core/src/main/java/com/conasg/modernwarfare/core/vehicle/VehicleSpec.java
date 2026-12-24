@@ -144,4 +144,30 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         }
         return -1;
     }
+
+    /** Whether a part turns with the turret. */
+    public boolean isOnTurret(PartSpec part) {
+        if (turret.isEmpty() || part.kind() == PartSpec.Kind.TURRET) {
+            return turret.isPresent();
+        }
+        WindowSpec window = window(part);
+        return window != null && turret.orElseThrow().carries(window.seats().getFirst());
+    }
+
+    /** The window that a pane of glass belongs to, or null if it cannot be opened or covered. */
+    public WindowSpec window(PartSpec part) {
+        if (part.kind() == PartSpec.Kind.WINDOW) {
+            for (WindowSpec window : fittings.windows()) {
+                if (window.panes().contains(part.box())) {
+                    return window;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Where a place would be if the turret, and it with it, had not turned this far. */
+    Vec3 unswung(Vec3 place, double turn) {
+        return turn == 0 ? place : turret.orElseThrow().swing(place, -turn);
+    }
 }

@@ -247,7 +247,12 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         for (int i = 0; i < state.glass.length; i++) {
             PartSpec part = state.spec.parts().get(i);
             if (part.kind() == PartSpec.Kind.WINDOW) {
+                poseStack.pushPose();
+                if (meshes.turret != null && state.spec.isOnTurret(part)) {
+                    meshes.turret.swing(poseStack, state.turret);
+                }
                 submitGlass(state, part, windows.get(part.id()), GLASS[state.glass[i]], poseStack, collector);
+                poseStack.popPose();
             }
         }
         poseStack.popPose();

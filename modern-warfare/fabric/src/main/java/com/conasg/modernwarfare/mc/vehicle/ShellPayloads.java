@@ -62,14 +62,16 @@ public final class ShellPayloads {
      * @param block   the state number of the block it struck, or 0
      * @param flesh   whether it struck a creature
      * @param stopped whether that was the end of it
+     * @param through whether it got through a vehicle's side
      */
-    public record Burst(int id, ShellKind kind, Vec3 at, Vec3 out, int block, boolean flesh, boolean stopped)
+    public record Burst(int id, ShellKind kind, Vec3 at, Vec3 out, int block, boolean flesh, boolean stopped,
+                        boolean through)
             implements CustomPacketPayload {
         public static final Type<Burst> TYPE = new Type<>(ModernWarfare.id("shell_burst"));
         static final StreamCodec<RegistryFriendlyByteBuf, Burst> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Burst::id, KIND, Burst::kind, Vec3.STREAM_CODEC, Burst::at,
                 Vec3.STREAM_CODEC, Burst::out, ByteBufCodecs.VAR_INT, Burst::block, ByteBufCodecs.BOOL, Burst::flesh,
-                ByteBufCodecs.BOOL, Burst::stopped, Burst::new);
+                ByteBufCodecs.BOOL, Burst::stopped, ByteBufCodecs.BOOL, Burst::through, Burst::new);
 
         @Override
         public Type<Burst> type() {

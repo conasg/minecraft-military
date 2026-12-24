@@ -186,6 +186,7 @@ public final class VehicleTurret {
     void tick(ServerLevel level) {
         turnBefore = turret.turn();
         raiseBefore = turret.raise();
+        vehicle.damage().setTurretTurn(turret.turn());
         ServerPlayer hands = gunner;
         if (handTicks > 0) {
             handTicks--;

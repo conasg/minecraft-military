@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.core.vehicle.FuelTank;
 import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
+import com.conasg.modernwarfare.core.vehicle.Opening;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
@@ -141,6 +142,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     private static final int LIGHTS = 0;
     private static final int WINDOWS = 1;
+    /** What flies about inside when a shell just gets through armour. */
+    private static final double SPALL = 16;
     private static final int SMOKE = 2;
     private static final ResourceKey<DamageType> RUN_OVER =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("run_over"));
@@ -1143,7 +1146,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return other.getVehicle() == this || (other instanceof Player && !other.isPassenger() && isAboard(other));
     }
 
-    private List<Box> openings() {
+    private List<Opening> openings() {
         return Shelter.openings(spec, damage, fitting(WINDOWS), isRampDown());
     }
 
@@ -1186,21 +1189,33 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return 0;
     }
 
-    /** An autocannon shell strikes the outside. Thin doors do not stop one, so it may go on into somebody. */
-    void takeShell(ServerLevel level, ShellKind kind, Vec3 at, Vec3 way, DamageSource source) {
+    /**
+     * An autocannon shell strikes the outside. Thin doors do not stop one, so it may go on into somebody. Armour takes
+     * the worst out of it, but one that gets through throws splinters at whoever is behind.
+     *
+     * @return what it did, with the way the surface faces in the world
+     */
+    VehicleDamage.Strike takeShell(ServerLevel level, ShellKind kind, Vec3 at, Vec3 way, DamageSource source) {
         com.conasg.modernwarfare.core.math.Vec3 along = localWay(way);
         com.conasg.modernwarfare.core.math.Vec3 start = body.state().toLocal(Conv.core(at)).sub(along.scale(0.1));
-        LivingEntity behind = inLine(start, along, !spec.fittings().armoured());
+        boolean armoured = spec.fittings().armoured();
+        LivingEntity behind = inLine(start, along, !armoured);
         if (behind != null) {
             behind.hurtServer(level, source, (float) kind.onBodies());
         }
+        LivingEntity crew = armoured && behind == null ? inLine(start, along, true) : null;
+        VehicleDamage.Strike[] strike = new VehicleDamage.Strike[1];
         hurt(level, () -> {
-            damage.hit(start, along, kind.onVehicles(spec.fittings().armoured()));
+            strike[0] = damage.shell(start, along, kind);
             if (kind.bursts()) {
                 damage.splinters(start);
             }
         });
+        if (crew != null && strike[0].through() > 0) {
+            crew.hurtServer(level, source, (float) (SPALL * strike[0].through()));
+        }
         stillTicks = 0;
+        return new VehicleDamage.Strike(strike[0].part(), strike[0].through(), body.state().rotation().rotate(strike[0].out()));
     }
 
     /** Loads a box of shells into the turret's racks. */
@@ -1241,7 +1256,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     @Nullable
     private LivingEntity inLine(com.conasg.modernwarfare.core.math.Vec3 from, com.conasg.modernwarfare.core.math.Vec3 way,
                                 boolean throughWalls) {
-        List<Box> openings = openings();
+        List<Opening> openings = openings();
         LivingEntity first = null;
         double nearest = Double.POSITIVE_INFINITY;
         for (Entity other : level().getEntities(this, getBoundingBox(), this::holds)) {
@@ -1706,7 +1721,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (source.is(DamageTypeTags.IS_EXPLOSION)) {
             com.conasg.modernwarfare.core.math.Vec3 centre = body.state().toLocal(Conv.core(from));
-            hurt(level, () -> damage.blast(centre, d -> amount * 10));
+            double near = spec.bounds().distance(centre) + 0.5;
+            hurt(level, () -> damage.blast(centre, d -> amount * 10 * Math.min(1, Math.pow(near / (d + 0.5), 2))));
             return true;
         }
         return struck(level, source, from, amount);

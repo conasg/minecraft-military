@@ -19,7 +19,7 @@ import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 from mesh_kit import ASSETS, Part, Sheet, face_normal, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import (CANVAS, RUBBER, STEEL, Hide, Livery, buckle, burn, dashboard, needle)  # noqa: E402
+from vehicle_kit import (CANVAS, RUBBER, STEEL, Hide, Livery, buckle, burn, dashboard, needle, window_panes)  # noqa: E402
 
 GREEN, DARK, LIGHT = "59633f", "424a31", "6b7550"
 TRACK, WHEELS, WHEEL = 1.32, (1.9, 1.14, 0.38, -0.38, -1.14, -1.9), 0.30
@@ -237,6 +237,8 @@ def outside(p: Part, hide: Hide) -> None:
         # Firing ports and vision blocks for the troops
         for z in TROOPS:
             p.box((side * 1.40 - 0.02, 2.0, z - 0.17), (side * 1.40 + 0.02, 2.06, z + 0.17), "edge")
+    for i in range(6):
+        block(p, f"troop_{i + 1}")
     hide.quad([(-1.02, 0.46, -3.10), (1.02, 0.46, -3.10), (1.02, 0.46, 2.46), (-1.02, 0.46, 2.46)], (0, -1, 0))
     hide.quad([(-1.38, 2.05, -3.10), (1.38, 2.05, -3.10), (1.38, 2.05, 1.55), (-1.38, 2.05, 1.55)], (0, 1, 0))
     # The big hatch over the back, its hinges, and lifting eyes
@@ -417,6 +419,62 @@ def shutters(s: Sheet) -> list[Part]:
     return parts
 
 
+def blocks() -> dict:
+    """The small windows as they look from outside: for each, its four corners and which way it faces."""
+    out = {}
+    for i in range(6):
+        side, z = 1 if i % 2 == 0 else -1, TROOPS[i // 2]
+        lean = Matrix.Translation((side * 1.585, 1.50, 0)) @ Matrix.Rotation(math.radians(19.2 * side), 4, "Z")
+        out[f"troop_{i + 1}"] = [lean @ Vector((side * 0.066, y, z + dz)) for y, dz in ((0.11, -0.18), (0.11, 0.18), (0.33, 0.18), (0.33, -0.18))], (side, 0.3, 0)
+    cx, base, cz = TURRET
+
+    def share(y):
+        return (y - base - 0.06) / (2.80 - base - 0.06)
+
+    def ahead(x, y):
+        return Vector((x, y, cz + LOWER[0][1] + (UPPER[0][1] - LOWER[0][1]) * share(y) + 0.014))
+
+    def aside(z, y):
+        return Vector((cx - 1.02 + (1.02 - 0.86) * share(y) - 0.014, y, z))
+
+    for name, x0, x1 in (("gunner", 0.05, 0.30), ("commander", -0.80, -0.55)):
+        out[name] = [ahead(x0, 2.40), ahead(x1, 2.40), ahead(x1, 2.56), ahead(x0, 2.56)], (0, 0.4, 1)
+    out["commander_side"] = [aside(-0.14, 2.40), aside(0.20, 2.40), aside(0.20, 2.56), aside(-0.14, 2.56)], (-1, 0.2, 0)
+    return out
+
+
+def block(p: Part, name: str) -> None:
+    """What is behind the glass of one: a black rim, and the dark inside."""
+    corners, out = blocks()[name]
+    middle = sum(corners, Vector()) / 4
+    away = Vector(out).normalized()
+    quad(p, [middle + (c - middle) * 1.22 - away * 0.007 for c in corners], "rubber", out)
+    quad(p, [c - away * 0.003 for c in corners], "glass", out)
+
+
+def glass() -> list[Part]:
+    """A pane behind each shutter. Which corner comes first does not matter: they are drawn from both sides."""
+    def facing(x0, x1, y0, y1, z):
+        return [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+
+    def beside(x, y0, y1, z0, z1):
+        return [(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)]
+
+    panes = {"driver": facing(0.24, 1.20, 1.70, 1.92, 1.665),
+             "gunner": facing(0.06, 0.46, 2.35, 2.61, 0.415), "gunner_side": beside(0.475, 2.35, 2.61, -0.24, 0.30),
+             "commander": facing(-0.96, -0.56, 2.35, 2.61, 0.415), "commander_side": beside(-0.995, 2.35, 2.61, -0.24, 0.30)}
+    for i in range(6):
+        z = TROOPS[i // 2]
+        panes[f"troop_{i + 1}"] = beside(1.25 if i % 2 == 0 else -1.25, 1.60, 1.84, z - 0.20, z + 0.20)
+    parts = window_panes("bradley", {f"glass_{name}": [Vector(c) for c in corners] for name, corners in panes.items()})
+    outside_too = blocks()
+    for p in parts:
+        name = p.name.removeprefix("bradley_glass_")
+        if name in outside_too:
+            quad(p, outside_too[name][0], "glass", outside_too[name][1])
+    return parts
+
+
 # --- The turret ---------------------------------------------------------------------------------
 
 LOWER = [(-0.62, 1.08), (0.62, 1.08), (1.02, 0.55), (1.02, -0.75), (0.60, -1.08), (-0.60, -1.08), (-1.02, -0.75), (-1.02, 0.55)]
@@ -477,6 +535,8 @@ def turret(p: Part, hide: Hide, burnt: bool) -> None:
     hide.box((0.06, hi - 0.10, 0.18), (0.50, hi + 0.20, 0.62), "-y")
     p.face([(0.12, hi - 0.02, 0.622), (0.44, hi - 0.02, 0.622), (0.44, hi + 0.15, 0.622), (0.12, hi + 0.15, 0.622)],
            [(0, 1), (1, 1), (1, 0), (0, 0)], "glass", FLAT)
+    for name in ("gunner", "commander", "commander_side"):
+        block(p, name)
     # The missile launcher folded against the left side
     p.box((0.80, 2.18, -0.72), (1.18, 2.66, 0.62), "plain", "plain", 0.03)
     for y in (2.30, 2.54):
@@ -710,7 +770,7 @@ def main() -> None:
     burnt = burn(sheet)
     whole, door, steer, gear, wrecked = hull(sheet), ramp(sheet), yoke(sheet), running_gear(sheet), wreck(burnt)
     top, scorched_top = turret_parts(sheet), turret_parts(burnt, True)
-    for part in [whole, door, steer, *gear.values(), wrecked, *top, *scorched_top, needle(sheet, "bradley_needle"), *shutters(sheet)]:
+    for part in [whole, door, steer, *gear.values(), wrecked, *top, *scorched_top, needle(sheet, "bradley_needle"), *shutters(sheet), *glass()]:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()

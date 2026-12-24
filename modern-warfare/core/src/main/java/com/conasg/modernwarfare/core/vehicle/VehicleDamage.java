@@ -49,10 +49,36 @@ public final class VehicleDamage {
 
     /** How near a small shell must burst to break glass or a tyre. */
     private static final double SPLINTERS = 0.8;
+    /** What that does to armoured glass, which takes two. */
+    private static final double ON_ARMOURED_GLASS = 20;
+    /** How many times more pressure armoured glass stands than a car's. */
+    private static final double THICK_GLASS = 6;
+
+    /** What a shell does inside armour, as a share of its strength, and how far in it gets. */
+    private static final double INSIDE = 0.95;
+    private static final double DEPTH = 2.5;
+    /** One that is stopped still knocks things about. */
+    private static final double KNOCK = 0.02;
+    /** How far behind the face of the armour a window can sit, and a track. */
+    private static final double SLOT = 1.0;
+    private static final double GEAR = 0.4;
+    /** What a track and its wheels are worth as armour, in millimetres. */
+    private static final double RUNNING_GEAR = 15;
+
+    /**
+     * What a shell did.
+     *
+     * @param part    the part it struck, or -1
+     * @param through how well it got through the outside, from 0 to 1
+     * @param out     which way the surface it struck faces, in the vehicle's space
+     */
+    public record Strike(int part, double through, Vec3 out) {
+    }
 
     private final VehicleSpec spec;
     private final double[] parts;
     private int openWindows;
+    private double turretTurn;
     private double health;
     private double fire;
     private double fuel = 1;
@@ -61,6 +87,7 @@ public final class VehicleDamage {
         this.spec = spec;
         this.parts = new double[spec.parts().size()];
         this.health = spec.health();
+        this.openWindows = WindowSpec.asNew(spec);
         for (int i = 0; i < parts.length; i++) {
             parts[i] = spec.parts().get(i).toughness();
         }
@@ -144,21 +171,35 @@ public final class VehicleDamage {
         return flat;
     }
 
-    /** @param mask one bit for each of the spec's windows. Glass that is wound down cannot be hit. */
+    /** @param mask one bit for each of the spec's windows. Glass that is wound down cannot be hit, nor behind a shutter. */
     public void setOpenWindows(int mask) {
         openWindows = mask;
     }
 
-    private boolean isLowered(int part) {
-        if (openWindows == 0 || spec.parts().get(part).kind() != PartSpec.Kind.WINDOW) {
+    /** Which way the turret points, in degrees. Its armour and windows go with it. */
+    public void setTurretTurn(double degrees) {
+        turretTurn = degrees;
+    }
+
+    double turretTurn() {
+        return turretTurn;
+    }
+
+    /** Glass that is wound down, or behind a steel shutter. */
+    private boolean isOutOfReach(int part) {
+        WindowSpec window = spec.window(spec.parts().get(part));
+        if (window == null) {
             return false;
         }
-        for (int i = 0; i < spec.fittings().windows().size(); i++) {
-            if ((openWindows & 1 << i) != 0 && spec.fittings().windows().get(i).id().equals(spec.parts().get(part).id())) {
-                return true;
-            }
-        }
-        return false;
+        boolean open = (openWindows & 1 << spec.fittings().windows().indexOf(window)) != 0;
+        return window.shutter() != open;
+    }
+
+    /** How far along a line it meets a part, wherever the turret has taken that. */
+    private double metAt(int part, Vec3 from, Vec3 toward) {
+        PartSpec it = spec.parts().get(part);
+        double turn = spec.isOnTurret(it) ? turretTurn : 0;
+        return it.box().grow(0.04).enteredAt(spec.unswung(from, turn), TurretSpec.turned(toward, -turn));
     }
 
     // --- Being hurt ----------------------------------------------------------------------------
@@ -173,6 +214,12 @@ public final class VehicleDamage {
     public int hit(Vec3 from, Vec3 toward, double amount) {
         int struck = partAlong(from, toward);
         PartSpec.Kind kind = struck < 0 ? null : spec.parts().get(struck).kind();
+        if (spec.fittings().armoured()) {
+            if (kind == PartSpec.Kind.TRACK) {
+                hurtPart(struck, amount - SKIN);
+            }
+            return struck;
+        }
         boolean soft = kind == PartSpec.Kind.WINDOW || kind == PartSpec.Kind.WHEEL;
         double through = Math.max(0, amount - SKIN);
         if (struck >= 0) {
@@ -182,13 +229,87 @@ public final class VehicleDamage {
         return struck;
     }
 
+    /** A shell or bullet. Thin bodywork hardly slows one; armour stops it unless it is strong enough there. */
+    public Strike shell(Vec3 from, Vec3 toward, ShellKind shell) {
+        Armour armour = spec.fittings().armour().orElse(null);
+        if (armour == null) {
+            return new Strike(hit(from, toward, shell.onVehicles()), 1, toward.scale(-1));
+        }
+        Face face = faceAlong(from, toward);
+        int outside = -1;
+        int inside = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        double deepest = face.at + DEPTH;
+        for (int i = 0; i < parts.length; i++) {
+            double at = isOutOfReach(i) ? Double.POSITIVE_INFINITY : metAt(i, from, toward);
+            if (isBehindArmour(spec.parts().get(i).kind())) {
+                if (at < deepest) {
+                    deepest = at;
+                    inside = i;
+                }
+            } else if (at < nearest && at < face.at + (isGlass(i) ? SLOT : GEAR) && !(isGlass(i) && isBroken(i))) {
+                nearest = at;
+                outside = i;
+            }
+        }
+        double extra = 0;
+        if (outside >= 0) {
+            hurtPart(outside, shell.onVehicles());
+            if (isGlass(outside)) {
+                return new Strike(outside, isBroken(outside) && shell.pierces() > armour.side() ? 1 : 0, face.out);
+            }
+            extra = RUNNING_GEAR;
+        }
+        double turn = face.turret ? turretTurn : 0;
+        double through = armour.through(TurretSpec.turned(face.out, -turn), TurretSpec.turned(toward, -turn), extra, shell.pierces());
+        if (inside >= 0) {
+            hurtPart(inside, shell.onVehicles() * through);
+        }
+        hurt(shell == ShellKind.BULLET ? 0 : shell.onVehicles() * Math.max(KNOCK, INSIDE * through));
+        return new Strike(outside >= 0 ? outside : through > 0 ? inside : -1, through, face.out);
+    }
+
+    /** A piece of the outside: how far along the line it is, which way it faces, and whether it turns. */
+    private record Face(double at, Vec3 out, boolean turret) {
+    }
+
+    private boolean isGlass(int part) {
+        return spec.parts().get(part).kind() == PartSpec.Kind.WINDOW;
+    }
+
+    private static boolean isBehindArmour(PartSpec.Kind kind) {
+        return kind == PartSpec.Kind.ENGINE || kind == PartSpec.Kind.FUEL_TANK || kind == PartSpec.Kind.TURRET;
+    }
+
+    private Face faceAlong(Vec3 from, Vec3 toward) {
+        Box turret = turretBox();
+        Face face = new Face(Double.POSITIVE_INFINITY, toward.scale(-1), false);
+        for (Box box : spec.hull()) {
+            boolean turns = box.equals(turret);
+            double turn = turns ? turretTurn : 0;
+            Vec3 start = spec.unswung(from, turn);
+            Vec3 way = TurretSpec.turned(toward, -turn);
+            double at = box.enteredAt(start, way);
+            if (at < face.at) {
+                face = new Face(at, TurretSpec.turned(box.sideAt(start.add(way.scale(at))), turn), turns);
+            }
+        }
+        // Past the corner of the turret's real shape, or already inside
+        return face.at < Double.POSITIVE_INFINITY ? face : new Face(0, spec.bounds().sideAt(from), false);
+    }
+
+    /** The turret's piece of the hull, with it facing forwards. Null if there is no turret. */
+    private Box turretBox() {
+        return spec.parts().stream().filter(p -> p.kind() == PartSpec.Kind.TURRET).map(PartSpec::box).findFirst().orElse(null);
+    }
+
     /** Splinters from a small shell that burst here, in the vehicle's space. Glass and tyres near it go. */
     public void splinters(Vec3 at) {
         for (int i = 0; i < parts.length; i++) {
             PartSpec part = spec.parts().get(i);
             boolean soft = part.kind() == PartSpec.Kind.WINDOW || part.kind() == PartSpec.Kind.WHEEL;
-            if (soft && part.box().distance(at) < SPLINTERS) {
-                hurtPart(i, part.toughness());
+            if (soft && part.box().distance(spec.unswung(at, spec.isOnTurret(part) ? turretTurn : 0)) < SPLINTERS) {
+                hurtPart(i, spec.fittings().armoured() && part.kind() == PartSpec.Kind.WINDOW ? ON_ARMOURED_GLASS : part.toughness());
             }
         }
     }
@@ -201,23 +322,37 @@ public final class VehicleDamage {
      */
     public void blast(Vec3 at, DoubleUnaryOperator pressure) {
         double nearest = Double.MAX_VALUE;
+        double steel = 0;
+        Box turret = turretBox();
         for (Box box : spec.hull()) {
-            nearest = Math.min(nearest, box.distance(at));
+            double turn = box.equals(turret) ? turretTurn : 0;
+            Vec3 from = spec.unswung(at, turn);
+            if (box.distance(from) < nearest) {
+                nearest = box.distance(from);
+                steel = spec.fittings().armour().map(armour -> armour.thickness(box.sideToward(from))).orElse(0.0);
+            }
         }
-        double strain = strain(pressure.applyAsDouble(nearest));
+        double strain = strain(pressure.applyAsDouble(nearest), steel);
+        double glass = spec.fittings().armoured() ? THICK_GLASS : 1;
         for (int i = 0; i < parts.length; i++) {
             PartSpec part = spec.parts().get(i);
-            double here = pressure.applyAsDouble(part.box().distance(at));
+            double here = pressure.applyAsDouble(part.box().distance(spec.unswung(at, spec.isOnTurret(part) ? turretTurn : 0)));
             hurtPart(i, part.kind() == PartSpec.Kind.WINDOW
-                    ? part.toughness() * Math.max(0, here - CRACKS_GLASS) / (BREAKS_GLASS - CRACKS_GLASS)
-                    : spec.health() * strain(here) * 0.35);
+                    ? part.toughness() * Math.max(0, here / glass - CRACKS_GLASS) / (BREAKS_GLASS - CRACKS_GLASS)
+                    : spec.health() * strain(here, isBehindArmour(part.kind()) ? steel : 0) * 0.35);
         }
         hurt(spec.health() * strain);
     }
 
-    /** What share of the bodywork a pressure ruins. */
-    private static double strain(double kPa) {
-        return kPa <= BENDS_STEEL ? 0 : Math.pow((kPa - BENDS_STEEL) / (WRECKS - BENDS_STEEL), 0.6);
+    /**
+     * What share of the bodywork a pressure ruins.
+     *
+     * @param steel its armour, in millimetres
+     */
+    private static double strain(double kPa, double steel) {
+        double bends = BENDS_STEEL * (1 + steel / 15);
+        double wrecks = WRECKS * (1 + steel / 30);
+        return kPa <= bends ? 0 : Math.pow((kPa - bends) / (wrecks - bends), 0.6);
     }
 
     /**
@@ -257,7 +392,7 @@ public final class VehicleDamage {
     }
 
     private void hurtPart(int i, double amount) {
-        if (amount <= 0 || isBroken(i) || isLowered(i)) {
+        if (amount <= 0 || isBroken(i) || isOutOfReach(i)) {
             return;
         }
         parts[i] = Math.max(0, parts[i] - amount);
@@ -345,10 +480,10 @@ public final class VehicleDamage {
         int first = -1;
         double nearest = Double.MAX_VALUE;
         for (int i = 0; i < parts.length; i++) {
-            if (isLowered(i)) {
+            if (isOutOfReach(i)) {
                 continue;
             }
-            double t = spec.parts().get(i).box().grow(0.04).enteredAt(from, toward);
+            double t = metAt(i, from, toward);
             if (t < nearest) {
                 nearest = t;
                 first = i;

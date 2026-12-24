@@ -42,6 +42,9 @@ final class ShellEffects {
     private static final double BURST_SECONDS = 0.10;
     private static final double LONGEST = 2.0;
     private static final double STREAK = 7.0;
+    /** How square on a shell can strike and still be flung off, as a cosine, and for how many seconds it is seen. */
+    private static final double GLANCING = 0.85;
+    private static final double FLUNG = 0.35;
     /** Only one bullet in this many glows. */
     private static final int GLOWING = 5;
     private static final float WHITE = 1.3f;
@@ -49,6 +52,8 @@ final class ShellEffects {
     private static final Map<Integer, Tracer> TRACERS = new HashMap<>();
     private static final List<Flash> FLASHES = new ArrayList<>();
     private static long lastFrameNanos;
+    /** Numbers below 0 are not used by the server. */
+    private static int flungOff;
 
     private ShellEffects() {
     }
@@ -61,11 +66,13 @@ final class ShellEffects {
         /** How far it gets, once that is known. */
         double end = Double.POSITIVE_INFINITY;
         final ShellKind kind;
+        final double longest;
 
-        Tracer(Vec3 at, Vec3 velocity, ShellKind kind) {
+        Tracer(Vec3 at, Vec3 velocity, ShellKind kind, double longest) {
             this.at = at;
             this.velocity = velocity;
             this.kind = kind;
+            this.longest = longest;
         }
     }
 
@@ -112,7 +119,7 @@ final class ShellEffects {
         }
         boolean bullet = shot.kind() == ShellKind.BULLET;
         if (!bullet || shot.id() % GLOWING == 0) {
-            TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind()));
+            TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind(), LONGEST));
         }
         boolean inside = false;
         VehicleTurret gun = mc.level.getEntity(shot.vehicle()) instanceof VehicleEntity vehicle ? vehicle.turret() : null;
@@ -178,6 +185,9 @@ final class ShellEffects {
             FLASHES.add(new Flash(null, burst.at().add(out.scale(0.05)), steel ? 1.1f : 0.45f, false));
             play(steel ? ModernWarfareSounds.SHELL_CLANG : ModernWarfareSounds.SHELL_THUD, burst.at(), 1.0f, away);
         }
+        if (steel && burst.kind() != ShellKind.EXPLOSIVE) {
+            onSteel(burst, tracer);
+        }
         if (!block.isAir()) {
             dust(level, block, burst);
         } else if (steel) {
@@ -191,6 +201,23 @@ final class ShellEffects {
                 SmokePuffs.add(burst.at().add(out.scale(0.2)).add(SmokePuffs.jitter(0.15)),
                         out.scale(1.6).add(SmokePuffs.jitter(1.3)).add(0, 0.6, 0), 2.2f, 0.18f, 0.95f,
                         1.1f + SmokePuffs.RNG.nextFloat() * 0.9f, SmokePuffs.Look.grey(0.28f, 0.42f).hot(0.5f), 0f, 0);
+            }
+        }
+    }
+
+    /** One that gets through leaves a dark puff at the hole. One that comes in flat and does not is flung off again. */
+    private static void onSteel(ShellPayloads.Burst burst, @Nullable Tracer tracer) {
+        if (burst.through()) {
+            for (int i = 0; i < (burst.kind() == ShellKind.BULLET ? 1 : 4); i++) {
+                SmokePuffs.add(burst.at().add(burst.out().scale(0.1)), burst.out().scale(1.4).add(SmokePuffs.jitter(0.5)).add(0, 0.5, 0),
+                        2.4f, 0.12f, 0.7f, 1.0f + SmokePuffs.RNG.nextFloat() * 0.6f, SmokePuffs.Look.grey(0.16f, 0.5f).hot(0.7f), 0f, 0);
+            }
+        } else if (tracer != null) {
+            Vec3 way = tracer.velocity.normalize();
+            double into = way.dot(burst.out());
+            if (into < 0 && into > -GLANCING) {
+                Vec3 off = way.subtract(burst.out().scale(1.7 * into)).add(SmokePuffs.jitter(0.12)).normalize();
+                TRACERS.put(--flungOff, new Tracer(burst.at(), off.scale(tracer.velocity.length() * 0.3), tracer.kind, FLUNG));
             }
         }
     }
@@ -303,7 +330,7 @@ final class ShellEffects {
     private static void move(double dt) {
         for (Iterator<Tracer> it = TRACERS.values().iterator(); it.hasNext();) {
             Tracer t = it.next();
-            if (t.flown >= t.end || t.age > LONGEST) {
+            if (t.flown >= t.end || t.age > t.longest) {
                 it.remove();
                 continue;
             }

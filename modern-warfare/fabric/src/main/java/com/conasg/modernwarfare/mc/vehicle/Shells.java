@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Wall;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -217,10 +218,10 @@ public final class Shells {
     /** A dart meets something. @return whether it comes out of the other side */
     private static boolean pierce(Flight shell, Obstacle o, Vec3 where) {
         if (o.entity != null) {
-            strike(shell, o.entity, where);
+            VehicleDamage.Strike strike = strike(shell, o.entity, where);
             shell.punch -= BODY;
             boolean stopped = o.entity instanceof VehicleEntity || shell.punch < 0;
-            tellBurst(shell, o, where, stopped);
+            tellBurst(shell, o, where, stopped, strike);
             return !stopped;
         }
         BlockPos pos = o.block;
@@ -231,17 +232,14 @@ public final class Shells {
         shell.inside = pos;
         boolean stopped = shell.punch < wall.thickness();
         shell.punch -= wall.thickness();
-        tellBurst(shell, o, where, stopped);
+        tellBurst(shell, o, where, stopped, null);
         wear(shell, pos, shell.kind.wear());
         return !stopped;
     }
 
     private static void burst(Flight shell, Obstacle o, Vec3 where) {
         ServerLevel level = shell.level;
-        tellBurst(shell, o, where, true);
-        if (o.entity != null) {
-            strike(shell, o.entity, where);
-        }
+        tellBurst(shell, o, where, true, o.entity == null ? null : strike(shell, o.entity, where));
         // A little way back out, or the wall it struck would hide everyone from it
         Vec3 middle = where.subtract(shell.velocity.normalize().scale(0.15));
         ShellDamage splinters = damage(shell, SPLINTERS, middle);
@@ -268,13 +266,15 @@ public final class Shells {
                 == HitResult.Type.MISS;
     }
 
-    private static void strike(Flight shell, Entity other, Vec3 where) {
+    /** @return what it did to a vehicle, or null if it is not one */
+    @Nullable
+    private static VehicleDamage.Strike strike(Flight shell, Entity other, Vec3 where) {
         DamageSource source = damage(shell, shell.kind == ShellKind.BULLET ? BULLET : HIT, where.subtract(shell.velocity.normalize()));
         if (other instanceof VehicleEntity vehicle) {
-            vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
-        } else {
-            other.hurtServer(shell.level, source, (float) shell.kind.onBodies());
+            return vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
         }
+        other.hurtServer(shell.level, source, (float) shell.kind.onBodies());
+        return null;
     }
 
     private static ShellDamage damage(Flight shell, ResourceKey<DamageType> type, Vec3 from) {
@@ -282,11 +282,12 @@ public final class Shells {
                 shell.gunner, from);
     }
 
-    private static void tellBurst(Flight shell, Obstacle o, Vec3 where, boolean stopped) {
+    private static void tellBurst(Flight shell, Obstacle o, Vec3 where, boolean stopped,
+                                  @Nullable VehicleDamage.Strike strike) {
         int block = o.block == null ? 0 : Block.getId(shell.level.getBlockState(o.block));
-        Vec3 out = o.block == null ? shell.velocity.normalize().scale(-1) : Vec3.atLowerCornerOf(o.side.getUnitVec3i());
+        Vec3 out = strike != null ? Conv.mc(strike.out()) : o.block == null ? shell.velocity.normalize().scale(-1) : Vec3.atLowerCornerOf(o.side.getUnitVec3i());
         ShellPayloads.tell(shell.level, where, new ShellPayloads.Burst(shell.id, shell.kind, where, out, block,
-                o.entity instanceof LivingEntity, stopped));
+                o.entity instanceof LivingEntity, stopped, strike != null && strike.through() > 0));
     }
 
     // --- Walls ---------------------------------------------------------------------------------

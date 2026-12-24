@@ -108,6 +108,8 @@ public final class Vehicles {
     /** Six road wheels a side, front first. */
     private static final double[] BRADLEY_WHEELS = {1.9, 1.14, 0.38, -0.38, -1.14, -1.9};
     private static final double BRADLEY_WHEEL = 0.36;
+    /** Takes a few bullets, or one shell. */
+    private static final double ARMOURED_GLASS = 40;
     /** The soldiers' places along each side, front first. */
     private static final double[] BRADLEY_BENCH = {-1.4, -2.05, -2.7};
 
@@ -139,7 +141,7 @@ public final class Vehicles {
                     -9, -6, 59, 60, 60, 1, List.of(1, 2), List.of(75, 225, 800), 6, new Vec3(-0.17, -0.04, 0.78), 1.6)),
             new Fittings(List.of(lamp(1.185, 1.546, 2.66, 0.065), lamp(-1.335, 1.546, 2.66, 0.065),
                     lamp(1.335, 1.546, 2.66, 0.05), lamp(-1.185, 1.546, 2.66, 0.05)),
-                    shutters(), Optional.of(new SmokeSpec(smokeTubes())), 0.02));
+                    shutters(), Optional.of(new SmokeSpec(smokeTubes())), 0.02, Optional.of(new Armour(60, 30, 25, 15))));
 
     private Vehicles() {
     }
@@ -228,6 +230,12 @@ public final class Vehicles {
             double x = side == 0 ? BRADLEY_TRACK : -BRADLEY_TRACK;
             parts.add(new PartSpec(side == 0 ? "track_left" : "track_right", PartSpec.Kind.TRACK,
                     new Box(x - 0.27, 0, -3.0, x + 0.27, 1.1, 3.05), 90, side));
+        }
+        for (WindowSpec window : shutters()) {
+            for (int i = 0; i < window.panes().size(); i++) {
+                parts.add(new PartSpec("glass_" + window.id() + (i > 0 ? "_side" : ""), PartSpec.Kind.WINDOW,
+                        window.panes().get(i), ARMOURED_GLASS));
+            }
         }
         return parts;
     }
