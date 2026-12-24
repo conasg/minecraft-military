@@ -93,29 +93,110 @@
       }
     ]
   },
-  "truck_engine_idle": {
+  "utility_truck_engine_idle": {
     "subtitle": "subtitles.modern_warfare.truck_engine",
     "sounds": [
       {
-        "name": "modern_warfare:truck_engine_idle",
+        "name": "modern_warfare:utility_truck_engine_idle",
         "attenuation_distance": 64
       }
     ]
   },
-  "truck_engine_mid": {
+  "utility_truck_engine_idle_off": {
     "subtitle": "subtitles.modern_warfare.truck_engine",
     "sounds": [
       {
-        "name": "modern_warfare:truck_engine_mid",
+        "name": "modern_warfare:utility_truck_engine_idle_off",
         "attenuation_distance": 64
       }
     ]
   },
-  "truck_engine_high": {
+  "utility_truck_engine_mid": {
     "subtitle": "subtitles.modern_warfare.truck_engine",
     "sounds": [
       {
-        "name": "modern_warfare:truck_engine_high",
+        "name": "modern_warfare:utility_truck_engine_mid",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "utility_truck_engine_mid_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:utility_truck_engine_mid_off",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "utility_truck_engine_high": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:utility_truck_engine_high",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "utility_truck_engine_high_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:utility_truck_engine_high_off",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "lars_engine_idle": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:lars_engine_idle",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "lars_engine_idle_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:lars_engine_idle_off",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "lars_engine_mid": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:lars_engine_mid",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "lars_engine_mid_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:lars_engine_mid_off",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "lars_engine_high": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:lars_engine_high",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "lars_engine_high_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:lars_engine_high_off",
         "attenuation_distance": 64
       }
     ]

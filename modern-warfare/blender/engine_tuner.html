@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine tuner</title>
+<style>
+:root { --ground: #1d211c; --panel: #282d26; --line: #434a3e; --text: #e8e6da; --dim: #a8ab9a; --mark: #f0a830; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 60px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0; }
+p { margin: 0; }
+.dim { color: var(--dim); font-size: 13px; }
+button { font: inherit; color: var(--text); background: #3a4136; border: 1px solid var(--line); border-radius: 5px; padding: 8px 13px; cursor: pointer; }
+button:hover { background: #474f42; }
+button.on { background: var(--mark); border-color: var(--mark); color: #201a0c; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+#cab { position: sticky; top: 0; z-index: 2; background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 8px 8px; padding: 14px 16px; margin: 14px 0 12px; }
+#setup { margin-bottom: 20px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row + .row { margin-top: 10px; }
+.dials { display: flex; gap: 22px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.dials div { min-width: 62px; }
+.dials b { display: block; font-size: 24px; line-height: 1.1; }
+#pedal, #brake { min-width: 120px; padding: 12px; user-select: none; touch-action: none; }
+#bar { height: 6px; background: #14170f; border-radius: 3px; overflow: hidden; margin-top: 12px; }
+#fill { height: 100%; width: 100%; background: var(--mark); transform-origin: left; transform: scaleX(0); }
+#groups { columns: 340px 3; column-gap: 16px; }
+.group { break-inside: avoid; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.head button { padding: 3px 9px; font-size: 13px; }
+.knob { margin-top: 11px; }
+.knob label { display: flex; justify-content: space-between; gap: 8px; }
+.knob output { font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+.knob.changed output { color: var(--mark); }
+input[type=range] { width: 100%; accent-color: var(--mark); margin: 4px 0 0; }
+textarea { width: 100%; height: 150px; margin-top: 10px; background: #14170f; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 10px; font: 12px/1.4 ui-monospace, monospace; }
+#out { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+@media (max-width: 700px) {
+  main { padding: 12px 12px 40px; }
+  button { padding: 5px 9px; font-size: 13px; }
+  #cab { padding: 10px; }
+  #pedal, #brake { min-width: 0; padding: 9px; }
+  .dials { margin-left: 0; gap: 14px; }
+  .dials div { display: flex; gap: 5px; align-items: baseline; }
+  .dials b { font-size: 16px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Engine tuner</h1>
+<p class="dim">Drive, move sliders, and listen. When you like it, press Copy settings and paste them to Claude.</p>
+
+<section id="cab">
+  <div class="row">
+    <button id="start">Start engine</button>
+    <button id="pedal">Accelerate (W)</button>
+    <button id="brake">Brake (S)</button>
+    <button id="trip">Drive for me</button>
+    <div class="dials">
+      <div><b id="gear">1</b><span class="dim">gear</span></div>
+      <div><b id="rpm">0</b><span class="dim">rpm</span></div>
+      <div><b id="speed">0</b><span class="dim">blocks/s</span></div>
+    </div>
+  </div>
+  <div id="bar"><div id="fill"></div></div>
+</section>
+<section id="setup">
+  <div class="row">
+    <button id="hold">Hold the revs</button>
+    <input id="holdAt" type="range" min="0" max="1" step="0.01" value="0" aria-label="Revs to hold" style="width:180px">
+    <select id="vehicle" aria-label="Vehicle"><option value="truck">Truck</option><option value="lars">LARS-2</option></select>
+    <label class="dim">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6" style="width:110px;vertical-align:middle"></label>
+    <button id="compare" title="Switches between your settings and the sound in the game">Hear the game's sound</button>
+    <span id="busy" class="dim" role="status"></span>
+  </div>
+  <div class="row">
+    <span class="dim">Start from</span><span id="presets" class="row"></span>
+    <span class="dim">or</span>
+    <button id="vary">Try a variation</button>
+    <button id="back">Go back a step</button>
+  </div>
+</section>
+
+<div id="groups"></div>
+
+<section id="out">
+  <div class="head"><h2>Your settings</h2><div class="row"><button id="copy">Copy settings</button><button id="load">Use the text below</button></div></div>
+  <p class="dim" id="note" role="status">To come back to some settings later, paste them here and press "Use the text below".</p>
+  <textarea id="text" spellcheck="false" aria-label="Settings as text"></textarea>
+</section>
+</main>
+
+<script id="synth">
+// The recipe for the engine loops. build_truck_sounds.py holds the same one, and the two must give the same wave.
+"use strict";
+const RATE = 44100, N = 131072;
+const UNEVEN = { 4: [0.2, -0.15, 0.08, -0.13], 6: [0.22, -0.12, 0.05, -0.20, 0.13, -0.08],
+  8: [0.20, -0.14, 0.09, -0.21, 0.16, -0.10, 0.06, -0.06] };
+const EXHAUST = [[62, 60, 1.0], [125, 110, 1.0], [240, 200, 0.75], [430, 360, 0.5]];
+const DRONE = [[0.5, 0.25], [1, 1], [1.5, 0.2], [2, 0.6], [3, 0.35], [4, 0.22], [6, 0.1]];
+
+const COS = new Float64Array(N / 2), SIN = new Float64Array(N / 2), FLIP = new Uint32Array(N);
+for (let i = 0; i < N / 2; i++) { COS[i] = Math.cos(2 * Math.PI * i / N); SIN[i] = Math.sin(2 * Math.PI * i / N); }
+for (let i = 1; i < N; i++) FLIP[i] = (FLIP[i >> 1] >> 1) | (i & 1 ? N >> 1 : 0);
+
+function fft(re, im) {
+  for (let i = 0; i < N; i++) {
+    const j = FLIP[i];
+    if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let half = 1, step = N / 2; half < N; half *= 2, step /= 2) {
+    for (let at = 0; at < N; at += 2 * half) {
+      for (let k = 0, w = 0; k < half; k++, w += step) {
+        const a = at + k, b = a + half, c = COS[w], s = SIN[w];
+        const x = re[b] * c + im[b] * s, y = im[b] * c - re[b] * s;
+        re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
+      }
+    }
+  }
+}
+function forward(signal) {
+  const re = Float64Array.from(signal), im = new Float64Array(N);
+  fft(re, im);
+  return [re, im];
+}
+/** The signal with each pitch turned up or down by gain(hertz), which may return [real, imaginary]. */
+function filtered([re0, im0], gain) {
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for (let i = 0; i <= N / 2; i++) {
+    const g = gain(i * RATE / N);
+    const a = Array.isArray(g) ? g[0] : g, b = Array.isArray(g) ? g[1] : 0;
+    const x = re0[i] * a - im0[i] * b, y = re0[i] * b + im0[i] * a;
+    const edge = i === 0 || i === N / 2;
+    re[i] = x / N; im[i] = edge ? 0 : -y / N;
+    if (!edge) { re[N - i] = x / N; im[N - i] = y / N; }
+  }
+  fft(re, im);
+  return re;
+}
+function random(seed, count) {
+  const out = new Float64Array(count);
+  let a = seed | 0;
+  for (let i = 0; i < count; i++) {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    out[i] = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  return out;
+}
+function normal(seed, count) {
+  const u = random(seed, count * 2), out = new Float64Array(count);
+  for (let i = 0; i < count; i++) out[i] = Math.sqrt(-2 * Math.log(1 - u[2 * i])) * Math.cos(2 * Math.PI * u[2 * i + 1]);
+  return out;
+}
+function spread(signal) {
+  let sum = 0, squares = 0;
+  for (const v of signal) sum += v;
+  const mean = sum / signal.length;
+  for (const v of signal) squares += (v - mean) * (v - mean);
+  return Math.sqrt(squares / signal.length);
+}
+function level(signal) { const s = spread(signal) || 1; return signal.map(v => v / s); }
+
+const kept = new Map();
+function keep(key, make) {
+  if (!kept.has(key)) { if (kept.size > 160) kept.delete(kept.keys().next().value); kept.set(key, make()); }
+  return kept.get(key);
+}
+function shaped(seed, lo, hi) {
+  return keep(`s${seed}/${lo}/${hi}`, () => level(filtered(keep(`w${seed}`, () => forward(normal(seed, N))),
+    f => 1 / (1 + (lo / Math.max(f, 1)) ** 4) / (1 + (f / hi) ** 4))));
+}
+/** Convolution that wraps round, so that the loop has no seam. */
+function around(signal, response) {
+  const padded = new Float64Array(N);
+  for (let i = 0; i < 5292; i++) padded[i] = response(i / RATE);
+  const [a, b] = forward(padded), half = N / 2;
+  return filtered(forward(signal), f => { const i = Math.min(half, Math.round(f * N / RATE)); return [a[i], b[i]]; });
+}
+function bands(list, move, width) {
+  return f => { let g = 0; for (const [hz, w, loud] of list) g += loud / (1 + ((f - hz * move) / (w * move * width / 2)) ** 2); return g; };
+}
+
+/** The sound of one piece of metal being struck: many notes at once, each dying away. The high ones die first. */
+function clang(...how) { return keep(`c${how}`, () => cast(...how)); }
+function cast(seed, notes, lo, hi, ring, soft) {
+  const u = random(seed, notes * 2), out = new Float64Array(5292);
+  for (let k = 0; k < notes; k++) {
+    const hz = lo * (hi / lo) ** ((k + u[2 * k]) / notes), loud = (1000 / hz) ** 0.7, dies = ring / 1000 * Math.sqrt(1000 / hz);
+    for (let i = 0; i < 5292; i++) {
+      const t = i / RATE;
+      out[i] += loud * Math.sin(2 * Math.PI * (hz * t + u[2 * k + 1])) * Math.exp(-t / dies) * (1 - Math.exp(-t * 1000 / soft));
+    }
+  }
+  return level(out);
+}
+/** Strikes the metals in turn, over and over. */
+function struck(metals, at, strength) {
+  const out = new Float64Array(N);
+  for (let i = 0; i < at.length; i++) {
+    const metal = metals[i % metals.length], from = ((Math.floor(at[i] + 0.5) % N) + N) % N;
+    for (let k = 0; k < 5292; k++) out[(from + k) % N] += metal[k] * strength[i];
+  }
+  return level(out);
+}
+
+/** The three speeds the loops are made at, in bangs per second. Each is nudged so that a whole number of turns fits. */
+function speeds(p) {
+  const top = p.topSpeed * 0.978;
+  return [p.idleSpeed, Math.sqrt(p.idleSpeed * top), top].map(f => Math.max(1, Math.round(N * f / RATE / p.cylinders)) * p.cylinders * RATE / N);
+}
+
+/** One loop. off is 1 with the driver's foot off the pedal. only, if given, names the single part to be heard. */
+function engine(p, index, off, only) {
+  const firing = speeds(p)[index], cyl = p.cylinders, seed = 1000 * (index + 1);
+  const bangs = Math.round(N * firing / RATE), ease = off * p.coast;
+  const load = Math.min(1.2, Math.max(0, (firing - 28) / 60));
+  // Parts are kept and used again until a setting that they depend on changes
+  const once = (name, needs, make) => keep([name, index, cyl, bangs, ...needs.map(k => p[k])].join("/"), make);
+  const strong = normal(seed + 1, bangs), late = normal(seed + 2, bangs);
+  const beats = new Float64Array(N);
+  for (let i = 0; i < bangs; i++) {
+    const at = Math.floor((i + late[i] * p.jitter) * N / bangs + 0.5);
+    beats[((at % N) + N) % N] += (1 + UNEVEN[cyl][i % cyl] * p.uneven) * (1 + strong[i] * p.flutter);
+  }
+
+  // The exhaust valve opens: a steep front, then the pressure drops away
+  const bang = ["uneven", "flutter", "jitter", "pulse", "attack"];
+  const push = once("push", bang, () => {
+    const raw = around(beats, t => Math.exp(-t * 1000 / p.pulse) * (1 - Math.exp(-t * 1000 / p.attack)));
+    let mean = 0; for (const v of raw) mean += v / N;
+    return raw.map(v => v - mean);
+  });
+  const hiss = shaped(seed + 3, 40, p.gritTone), grit = p.grit * (1 - 0.5 * ease);
+  const tone = bands(EXHAUST, p.exhaustPitch, p.exhaustWidth), trip = 2 * p.pipeLength / 500;
+  // The far end of the pipe sends each bang back upside down, which gives a steady note of its own
+  const exhaust = once(`exhaust${ease}`, [...bang, "grit", "gritTone", "exhaustPitch", "exhaustWidth", "pipe", "pipeLength", "muffler"], () => level(filtered(forward(push.map((v, i) => v * (1 + grit * hiss[i]))), f => {
+    const back = p.pipe / (1 + (f / 800) ** 2), turn = 2 * Math.PI * f * trip;
+    const a = 1 + back * Math.cos(turn), b = -back * Math.sin(turn), g = tone(f) / (1 + (f / p.muffler) ** 4) / (a * a + b * b);
+    return [g * a, -g * b];
+  })));
+
+  const hum = once("hum", [], () => {
+    const drone = new Float64Array(N);
+    for (const [times, loud] of DRONE) for (let i = 0; i < N; i++) drone[i] += loud * Math.sin(2 * Math.PI * ((times * bangs * i / N) % 1) + times);
+    return level(drone);
+  });
+
+  // The fuel lights and the block rings. Each cylinder has its own clang, and it is the same one every turn.
+  const clatter = once("clatter", ["clatterPitch", "clatterRing", "clatterSoft", "clatterVary", "uneven", "jitter"], () => {
+    const share = clang(700, 26, 450 * p.clatterPitch, 4200 * p.clatterPitch, p.clatterRing, p.clatterSoft);
+    const clangs = UNEVEN[cyl].map((_, c) => clang(710 + c, 26, 450 * p.clatterPitch, 4200 * p.clatterPitch, p.clatterRing, p.clatterSoft)
+      .map((v, i) => v * p.clatterVary + share[i] * (1 - p.clatterVary)));
+    const each = i => 1 + UNEVEN[cyl][(i + 2) % cyl] * p.uneven;
+    return struck(clangs, Array.from(late, (v, i) => (i + v * p.jitter) * N / bangs - 176), Array.from(strong, (v, i) => each(i) * (1 + v * 0.1)));
+  });
+  // The body is the middle of the sound, shaped by measuring a real diesel V8. Every note of the turning engine is there,
+  // not only the ones in step with the bangs. Low notes repeat from turn to turn, and high ones are never the same twice.
+  const sway = shaped(seed + 11, 2, 14), turns = bangs / cyl;
+  const pattern = once("pattern", [], () => {
+    const re = new Float64Array(N), im = new Float64Array(N), u = random(760, 82);
+    for (let m = 1; m <= 40; m++) {
+      const a = 1 / (1 + (m / 15) ** 2);
+      re[m * turns] = a * Math.cos(2 * Math.PI * u[2 * m]); im[m * turns] = a * Math.sin(2 * Math.PI * u[2 * m]);
+    }
+    fft(re, im);
+    return level(re);
+  });
+  const throb = (depth, i) => Math.max(0.1, 1 + depth * pattern[i]);
+  const body = once("body", ["bodyPitch", "bodyUneven", "bodyLoose", "bodyThrob"], () => {
+    const shape = f => Math.sqrt(100 / Math.max(f, 1)) / (1 + (140 / Math.max(f, 1)) ** 4) / (1 + (f / p.bodyPitch) ** 2);
+    const same = f => 0.8 / (1 + (f * p.bodyLoose / 1400) ** 2.5);
+    const re = new Float64Array(N), im = new Float64Array(N), u = random(750, 8192);
+    for (let m = 1; m < 4096 && m * turns * RATE / N < 12000; m++) {
+      const f = m * turns * RATE / N, a = (m % cyl === 0 ? 1 : p.bodyUneven) * (0.4 + 1.2 * u[2 * m]) * shape(f) * Math.sqrt(same(f));
+      re[m * turns] = a * Math.cos(2 * Math.PI * u[2 * m + 1]); im[m * turns] = a * Math.sin(2 * Math.PI * u[2 * m + 1]);
+    }
+    fft(re, im);
+    // The part that changes gets its right share, whatever the number of notes in the part that repeats
+    const loose = filtered(keep(`w${seed + 12}`, () => forward(normal(seed + 12, N))), f => shape(f) * Math.sqrt(1 - same(f)));
+    const share = Math.sqrt(4 / N * turns);
+    return level(re.map((v, i) => v + loose[i] / share * throb(p.bodyThrob, i)));
+  });
+  // Belts, injectors and valve gear: too many small sounds to tell apart, so a soft rustle and not taps
+  const rustle = once("rustle", ["rustlePitch", "rustleThrob"], () =>
+    level(shaped(seed + 7, 1800 * p.rustlePitch, 5000 * p.rustlePitch).map((v, i) => v * throb(p.rustleThrob, i))));
+  // Air is drawn in gulps, one for each bang, and has little hiss
+  const breath = once("breath", ["airPitch"], () => level(filtered(keep(`w${seed + 8}`, () => forward(normal(seed + 8, N))), f => 1 / (1 + (120 / Math.max(f, 1)) ** 4) / (1 + (f / p.airPitch) ** 2))));
+  const gulp = i => 1 + p.airPulse * Math.sin(2 * Math.PI * ((bangs * i / N) % 1));
+  // Gears whine in tune with the revs
+  const gear = once("gear", ["whinePitch"], () => {
+    const whine = new Float64Array(N);
+    for (const [times, loud] of [[1, 1], [2, 0.4], [3, 0.2]]) {
+      const cycles = Math.round(5.2 * p.whinePitch * bangs) * times;
+      for (let i = 0; i < N; i++) whine[i] += loud * Math.sin(2 * Math.PI * ((cycles * i / N) % 1) + 0.35 * times * sway[i]);
+    }
+    return level(whine);
+  });
+
+  const rumble = shaped(seed + 9, 30, 140);
+  const turbo = shaped(seed + 10, (2600 + 1800 * load) * p.turboPitch, (3000 + 2000 * load) * p.turboPitch);
+  const loud = {
+    exhaust: p.exhaust * (1 - 0.6 * ease), drone: p.drone * (1 - 0.3 * ease), rumble: p.rumble,
+    clatter: p.clatter * (1 - 0.25 * load) * (1 - 0.7 * ease), rustle: p.rustle * (1 - 0.2 * ease),
+    body: p.body * (1 - 0.35 * ease), whine: p.whine * (0.3 + 0.7 * load),
+    air: p.air * (0.10 + 0.20 * load) * (1 + 0.3 * ease), turbo: p.turbo * load * (1 - 0.9 * ease),
+  };
+  const part = {
+    exhaust: i => exhaust[i], drone: i => hum[i], rumble: i => rumble[i],
+    clatter: i => clatter[i], rustle: i => rustle[i], body: i => body[i], whine: i => gear[i],
+    air: i => breath[i] * gulp(i), turbo: i => turbo[i],
+  };
+  const mix = names => {
+    const wave = new Float64Array(N);
+    for (const name of names) if (loud[name]) for (let i = 0; i < N; i++) wave[i] += loud[name] * part[name](i);
+    let middle = 0; for (const v of wave) middle += v / N;
+    for (let i = 0; i < N; i++) wave[i] -= middle;
+    const low = 10 ** (p.bass / 20) - 1, high = 10 ** (p.treble / 20) - 1;
+    return low || high ? filtered(forward(wave), f => (1 + low / (1 + (f / 150) ** 2)) * (1 + high * f * f / (f * f + 6250000))) : wave;
+  };
+  const whole = mix(Object.keys(loud)), size = spread(whole) || 1;
+  const pressed = whole.map(v => Math.tanh(v / size * p.drive));
+  let peak = 0; for (const v of pressed) peak = Math.max(peak, Math.abs(v));
+  const gain = Math.min(0.40 / (spread(pressed) || 1), 0.95 / (peak || 1));
+  const heard = only ? mix([only]).map(v => Math.tanh(v / size * p.drive)) : pressed;
+  return Float32Array.from(heard, v => v * gain);
+}
+</script>
+
+<script>
+"use strict";
+// key, name, what it does, least, most, step, value in the game now
+const GROUPS = [
+  ["Bangs", null, [
+    ["cylinders", "Cylinders", "How often the uneven pattern repeats", 4, 8, 2, 6],
+    ["idleSpeed", "Idle speed", "Bangs a second. Slower ones are heard one by one", 18, 60, 0.5, 27.7],
+    ["topSpeed", "Top speed", "Bangs a second, flat out", 60, 180, 1, 90],
+    ["uneven", "Uneven cylinders", "A lope that repeats each turn", 0, 2, 0.05, 1],
+    ["flutter", "Random strength", "Bangs that differ by chance. Too much splutters", 0, 0.25, 0.005, 0.07],
+    ["jitter", "Random timing", "Bangs that come early or late. Too much splutters", 0, 0.06, 0.001, 0.018],
+  ]],
+  ["Exhaust", "exhaust", [
+    ["exhaust", "Loudness", "", 0, 2, 0.05, 1],
+    ["pulse", "Bang length", "Milliseconds. Longer is softer and deeper", 1, 20, 0.5, 4.5],
+    ["attack", "Bang softness", "Milliseconds to open. Lower is sharper", 0.1, 5, 0.1, 0.4],
+    ["grit", "Rasp", "Hiss inside each bang. The wet part", 0, 1.5, 0.05, 0.55],
+    ["gritTone", "Rasp pitch", "Hertz", 150, 4000, 50, 900],
+    ["exhaustPitch", "Pitch", "Lower is a bigger exhaust", 0.4, 2, 0.05, 1],
+    ["exhaustWidth", "Bluntness", "Low rings like a drum, high is a dull thud", 0.3, 4, 0.1, 1],
+    ["pipe", "Pipe echo", "The pipe's own steady note", 0, 0.92, 0.02, 0],
+    ["pipeLength", "Pipe length", "Blocks. Longer is deeper", 0.5, 6, 0.1, 2.5],
+    ["muffler", "Silencer", "Hertz. Lower muffles more", 150, 20000, 50, 20000],
+  ]],
+  ["Drone", "drone", [["drone", "Loudness", "A smooth hum that follows the revs, with no splutter", 0, 2, 0.05, 0]]],
+  ["Rumble", "rumble", [["rumble", "Loudness", "Low, steady shaking", 0, 1.5, 0.05, 0]]],
+  ["Body", "body", [
+    ["body", "Loudness", "The middle of the sound. Stops it being muffled", 0, 1, 0.01, 0],
+    ["bodyPitch", "Brightness", "Hertz. Higher is closer and more open. The real one measured about 1800", 300, 6000, 50, 1800],
+    ["bodyUneven", "Unevenness", "0 hums like an organ. A real engine measures 1", 0, 1.5, 0.05, 1],
+    ["bodyLoose", "Looseness", "How much changes from turn to turn. A real engine measures 1", 0.2, 5, 0.1, 1],
+    ["bodyThrob", "Throb", "How much it swells and fades within each turn", 0, 1, 0.05, 0.3],
+  ]],
+  ["Diesel clatter", "clatter", [
+    ["clatter", "Loudness", "The block ringing as the fuel lights", 0, 1.5, 0.02, 0],
+    ["clatterRing", "Ring", "Milliseconds. Longer runs the knocks together", 2, 40, 1, 14],
+    ["clatterSoft", "Softness", "Milliseconds. Raise this if it is too sharp", 0.1, 6, 0.1, 1.2],
+    ["clatterPitch", "Pitch", "Lower is a bigger, heavier block", 0.3, 2, 0.05, 0.8],
+    ["clatterVary", "Cylinders differ", "Low is one knock repeated, high is a jumble", 0, 1, 0.05, 0.6],
+  ]],
+  ["Rustle", "rustle", [
+    ["rustle", "Loudness", "Belts, injectors and valve gear", 0, 0.4, 0.005, 0],
+    ["rustlePitch", "Pitch", "", 0.4, 2, 0.05, 1],
+    ["rustleThrob", "Throb", "Low is steady, high chatters", 0, 1, 0.05, 0.1],
+  ]],
+  ["Air", "air", [
+    ["air", "Loudness", "The intake, louder with revs", 0, 4, 0.1, 1],
+    ["airPitch", "Hiss", "Hertz. Lower is a roar, higher is an airliner", 150, 4000, 50, 450],
+    ["airPulse", "Gulping", "How much the air pulses with the engine", 0, 1, 0.05, 0.6],
+  ]],
+  ["Gear whine", "whine", [
+    ["whine", "Loudness", "A thin note that climbs with the revs", 0, 0.5, 0.01, 0],
+    ["whinePitch", "Pitch", "", 0.4, 3, 0.05, 1],
+  ]],
+  ["Turbo", "turbo", [
+    ["turbo", "Loudness", "Whistle that comes in with revs", 0, 0.8, 0.01, 0.05],
+    ["turboPitch", "Pitch", "", 0.4, 2, 0.05, 1],
+  ]],
+  ["Whole sound", null, [
+    ["bass", "Bass", "Decibels", -12, 12, 0.5, 0],
+    ["treble", "Treble", "Decibels", -18, 12, 0.5, 0],
+    ["drive", "Crunch", "Squashes the sound, as a loud engine does to your ears", 0.1, 3, 0.05, 0.55],
+    ["coast", "Quieter off the pedal", "Takes the bite out when you lift off", 0, 1, 0.05, 0],
+  ]],
+  ["Driving", null, [
+    ["flywheel", "Rev response", "Low is a heavy engine, slow to rev", 0.03, 0.6, 0.01, 0.16],
+    ["pullAway", "Revs from the pedal", "How far it revs before the truck moves", 0, 0.6, 0.01, 0.22],
+    ["gears", "Gears", "Fewer means longer pulls between changes", 2, 8, 1, 5],
+    ["shiftDrop", "Gear spacing", "Lower means the revs fall further at a change", 0.4, 0.85, 0.01, 0.55],
+    ["shiftTime", "Gear change time", "Seconds with the power off", 0, 1.2, 0.05, 0],
+    ["shiftGap", "Change down later", "Stops it hunting between two gears", 0, 0.5, 0.02, 0],
+    ["pedalEase", "Pedal softness", "Low eases the power in, 1 is at once", 0.05, 1, 0.05, 1],
+    ["revVolume", "Louder with revs", "", 0, 0.6, 0.01, 0.15],
+    ["pedalVolume", "Louder with the pedal", "", 0, 0.6, 0.01, 0.30],
+  ]],
+];
+const KNOBS = GROUPS.flatMap(g => g[2]);
+const DRIVING = GROUPS.at(-1)[2].map(k => k[0]);
+const START = Object.fromEntries(KNOBS.map(k => [k[0], k[6]]));
+// What each vehicle has in the game. The same as the files in engines/
+const GAME = {
+  truck: {"cylinders": 8, "idleSpeed": 45, "topSpeed": 175, "uneven": 1.6, "flutter": 0.1, "jitter": 0.01, "exhaust": 1, "pulse": 3, "attack": 1, "grit": 0.5, "gritTone": 1350, "exhaustPitch": 1.55, "exhaustWidth": 1, "pipe": 0, "pipeLength": 2.5, "muffler": 20000, "drone": 0.25, "rumble": 0.15, "body": 0.26, "bodyPitch": 1800, "bodyUneven": 1, "bodyLoose": 1, "bodyThrob": 0.3, "clatter": 0.2, "clatterRing": 14, "clatterSoft": 0.5, "clatterPitch": 0.8, "clatterVary": 0.6, "rustle": 0.035, "rustlePitch": 1, "rustleThrob": 0.1, "air": 0.5, "airPitch": 450, "airPulse": 0.6, "whine": 0.03, "whinePitch": 1, "turbo": 0.05, "turboPitch": 1, "bass": 0, "treble": -2, "drive": 0.75, "coast": 0.6, "flywheel": 0.12, "pullAway": 0.22, "gears": 4, "shiftDrop": 0.66, "shiftTime": 0.4, "shiftGap": 0.18, "pedalEase": 0.3, "revVolume": 0.2, "pedalVolume": 0.4},
+  lars: {"cylinders": 6, "idleSpeed": 27.7, "topSpeed": 100, "uneven": 1.1, "flutter": 0.1, "jitter": 0.01, "exhaust": 1, "pulse": 3, "attack": 1, "grit": 0.5, "gritTone": 1350, "exhaustPitch": 0.95, "exhaustWidth": 1, "pipe": 0, "pipeLength": 2.5, "muffler": 20000, "drone": 0.8, "rumble": 0.25, "body": 0.4, "bodyPitch": 1800, "bodyUneven": 1, "bodyLoose": 1, "bodyThrob": 0.3, "clatter": 0.26, "clatterRing": 14, "clatterSoft": 0.5, "clatterPitch": 0.8, "clatterVary": 0.6, "rustle": 0.05, "rustlePitch": 1, "rustleThrob": 0.1, "air": 0.5, "airPitch": 450, "airPulse": 0.6, "whine": 0.03, "whinePitch": 1, "turbo": 0.05, "turboPitch": 1, "bass": 0, "treble": -2, "drive": 0.75, "coast": 0.15, "flywheel": 0.16, "pullAway": 0.22, "gears": 6, "shiftDrop": 0.55, "shiftTime": 0, "shiftGap": 0, "pedalEase": 1, "revVolume": 0.15, "pedalVolume": 0.3},
+};
+const PRESETS = { "The truck's V8": GAME.truck, "The LARS-2's six": GAME.lars };
+const VEHICLES = { truck: { pull: 5, power: 9, top: 22, brakes: 11 }, lars: { pull: 3.6, power: 8, top: 20, brakes: 10 } };
+const IDLE = 0.18, $ = id => document.getElementById(id);
+
+let mine = { ...GAME.truck }, base = mine, comparing = false, only = null, past = [];
+const current = () => comparing ? GAME[$("vehicle").value] : mine;
+
+// --- Making the loops, away from the page so that the sliders stay smooth
+const worker = new Worker(URL.createObjectURL(new Blob([$("synth").textContent + `
+  onmessage = e => { const { id, p, only } = e.data, loops = [];
+    try { for (const off of p.coast > 0 ? [0, 1] : [0]) for (let i = 0; i < 3; i++) loops.push(engine(p, i, off, only));
+      postMessage({ id, loops, speeds: speeds(p) }, loops.map(l => l.buffer)); } catch (fault) { postMessage({ id, fault: String(fault) }); } };`], { type: "text/javascript" })));
+let asked = 0, working = false, waiting = false, timer = 0;
+function render() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (working) { waiting = true; return; }
+    working = true;
+    $("busy").textContent = "Making the sound…";
+    const p = current();
+    worker.postMessage({ id: ++asked, p, only: comparing ? null : only });
+    worker.settings = p;
+  }, 90);
+}
+let made = null;
+worker.onmessage = e => {
+  working = false;
+  $("busy").textContent = e.data.fault ? "That went wrong: " + e.data.fault : "";
+  if (!e.data.fault) { made = { ...e.data, p: worker.settings }; if (audio) swap(); }
+  if (waiting) { waiting = false; render(); }
+};
+
+// --- Playing them as the game does: every loop runs all the time, and 20 times a second each gets a pitch and a loudness
+let audio = null, master = null, playing = null;
+function swap() {
+  const now = audio.currentTime, old = playing;
+  const fade = audio.createGain();
+  fade.gain.setValueAtTime(0, now); fade.gain.linearRampToValueAtTime(1, now + 0.06); fade.connect(master);
+  const voices = made.loops.map(data => {
+    const buffer = audio.createBuffer(1, data.length, RATE);
+    buffer.copyToChannel(data, 0);
+    const source = audio.createBufferSource(), gain = audio.createGain();
+    source.buffer = buffer; source.loop = true; gain.gain.value = 0;
+    source.connect(gain).connect(fade); source.start();
+    return { source, gain };
+  });
+  playing = { voices, fade, speeds: made.speeds };
+  if (old) {
+    old.fade.gain.cancelScheduledValues(now); old.fade.gain.setValueAtTime(old.fade.gain.value, now); old.fade.gain.linearRampToValueAtTime(0, now + 0.06);
+    old.voices.forEach(v => v.source.stop(now + 0.1));
+  }
+  voice(true);
+}
+const layerGain = (s, i, speed) => {
+  const next = speed < s[i] ? s[i - 1] : s[i + 1];
+  if (!next) return 1;
+  return Math.cos(Math.min(1, Math.max(0, Math.log(speed / s[i]) / Math.log(next / s[i]))) * Math.PI / 2);
+};
+
+// --- The truck
+const car = { speed: 0, gear: 1, revs: 0, running: 0, on: false, pedal: 0, power: 0, shifting: 0, firing: 0, volume: 0 };
+const keys = { go: false, stop: false };
+let trip = 0, holding = false;
+function voice(atOnce) {
+  if (!playing) return;
+  const now = audio.currentTime;
+  playing.voices.forEach((v, i) => {
+    const s = playing.speeds, k = i % 3;
+    const foot = playing.voices.length > 3 ? (i < 3 ? car.power : 1 - car.power) : 1;
+    const loud = car.volume * layerGain(s, k, car.firing) * foot;
+    v.source.playbackRate.setValueAtTime(Math.min(2, Math.max(0.5, car.firing / s[k])), now);
+    if (atOnce) v.gain.gain.setValueAtTime(loud, now); else v.gain.gain.setTargetAtTime(loud, now, 0.01);
+  });
+}
+function tick() {
+  const p = current(), e = VEHICLES[$("vehicle").value], dt = 0.05;
+  let go = keys.go, stop = keys.stop;
+  if (trip) {
+    trip += dt;
+    go = trip > 2.5 && trip < 16 || trip > 18.5 && trip < 21.5;
+    stop = trip > 23.5;
+    if (trip > 28) endTrip();
+  }
+  if (!car.on) go = false;
+  if (holding) { go = stop = false; car.speed = 0; }
+  const fade = Math.min(1, e.power / Math.max(car.speed, 0.1));
+  car.speed = Math.max(0, car.speed + dt * (stop ? -e.brakes : go ? e.pull * fade * (1 - (car.speed / e.top) ** 4) : -1.4));
+
+  const gears = p.gears, topOf = gear => e.top * p.shiftDrop ** (gears - gear), was = car.gear;
+  while (car.gear > gears) car.gear--;
+  while (car.shifting <= 0 && car.gear < gears && car.speed > topOf(car.gear) * 0.92) car.gear++;
+  while (car.shifting <= 0 && car.gear > 1 && car.speed <= topOf(car.gear - 1) * 0.92 * (1 - p.shiftGap)) car.gear--;
+  if (car.gear !== was) car.shifting = p.shiftTime;
+  car.shifting = Math.max(0, car.shifting - dt);
+  const pedal = go && car.shifting <= 0 ? 1 : 0;
+  car.power += ((holding ? 1 : pedal) - car.power) * p.pedalEase;
+  let target = Math.min(1, Math.max(IDLE + p.pullAway * pedal, car.speed / topOf(car.gear), IDLE));
+  if (holding) target = IDLE + (1 - IDLE) * +$("holdAt").value;
+  car.running += ((car.on ? 1 : 0) - car.running) * (car.on ? 0.12 : 0.2);
+  car.revs += (target - car.revs) * p.flywheel;
+  const revs = Math.max(IDLE, car.revs);
+  car.firing = (p.idleSpeed + (p.topSpeed - p.idleSpeed) * (revs - IDLE) / (1 - IDLE)) * (0.5 + 0.5 * car.running);
+  car.volume = car.running < 0.01 ? 0 : car.running * (1 - p.revVolume - p.pedalVolume + p.revVolume * car.revs + p.pedalVolume * car.power);
+  voice(false);
+
+  $("gear").textContent = car.gear;
+  $("rpm").textContent = car.running < 0.05 ? 0 : Math.round(car.firing * 120 / p.cylinders / 10) * 10;
+  $("speed").textContent = car.speed.toFixed(1);
+  $("fill").style.transform = `scaleX(${(car.revs * car.running).toFixed(3)})`;
+}
+setInterval(tick, 50);
+
+async function engineOn(on) {
+  if (on && !audio) {
+    audio = new AudioContext();
+    master = audio.createGain();
+    master.gain.value = +$("volume").value;
+    master.connect(audio.destination);
+    if (made) swap();
+  }
+  if (on) await audio.resume();
+  car.on = on;
+  $("start").textContent = on ? "Stop engine" : "Start engine";
+  $("start").classList.toggle("on", on);
+  if (!on) endTrip();
+}
+function endTrip() { trip = 0; $("trip").classList.remove("on"); }
+function holdRevs(on) { holding = on; $("hold").classList.toggle("on", on); }
+
+$("start").onclick = () => engineOn(!car.on);
+$("trip").onclick = async () => {
+  if (trip) return endTrip();
+  holdRevs(false);
+  await engineOn(true);
+  car.speed = 0; trip = 0.01; $("trip").classList.add("on");
+};
+$("hold").onclick = async () => { if (!holding) { endTrip(); await engineOn(true); } holdRevs(!holding); };
+$("holdAt").oninput = async () => { if (!holding) { endTrip(); holdRevs(true); await engineOn(true); } };
+$("volume").oninput = () => { if (master) master.gain.setTargetAtTime(+$("volume").value, audio.currentTime, 0.02); };
+function press(what, down) {
+  if (down) { endTrip(); holdRevs(false); if (!car.on) engineOn(true); }
+  keys[what] = down;
+  $(what === "go" ? "pedal" : "brake").classList.toggle("on", down);
+}
+for (const [id, what] of [["pedal", "go"], ["brake", "stop"]]) {
+  $(id).onpointerdown = e => { $(id).setPointerCapture(e.pointerId); press(what, true); };
+  $(id).onpointerup = $(id).onpointercancel = () => press(what, false);
+}
+const PEDALS = { KeyW: "go", KeyS: "stop" };
+addEventListener("keydown", e => { if (PEDALS[e.code] && !e.repeat && !e.metaKey && !e.ctrlKey && e.target.tagName !== "TEXTAREA") press(PEDALS[e.code], true); });
+addEventListener("keyup", e => { if (PEDALS[e.code] && keys[PEDALS[e.code]]) press(PEDALS[e.code], false); });
+addEventListener("blur", () => { for (const w of ["go", "stop"]) if (keys[w]) press(w, false); });
+
+// --- The sliders
+const boxes = {};
+for (const [title, part, knobs] of GROUPS) {
+  const group = document.createElement("section");
+  group.className = "group";
+  group.innerHTML = `<div class="head"><h2>${title}</h2></div>`;
+  if (part) {
+    const solo = document.createElement("button");
+    solo.textContent = "Only this";
+    solo.dataset.part = part;
+    solo.onclick = () => { only = only === part ? null : part; compare(false); render();
+      document.querySelectorAll("[data-part]").forEach(b => b.classList.toggle("on", b.dataset.part === only)); };
+    group.firstChild.append(solo);
+  }
+  for (const [key, name, hint, min, max, step] of knobs) {
+    const box = document.createElement("div");
+    box.className = "knob";
+    // The silencer covers a huge range, so its slider moves in even steps of pitch
+    const log = key === "muffler", to = v => log ? Math.log(v) : v, from = v => log ? Math.round(Math.exp(v) / 50) * 50 : +v;
+    box.innerHTML = `<label for="${key}"><span>${name}</span><output for="${key}"></output></label>
+      <input type="range" id="${key}" min="${to(min)}" max="${to(max)}" step="${log ? 0.01 : step}"><div class="dim">${hint}</div>`;
+    const input = box.querySelector("input");
+    input.onpointerdown = input.onkeydown = e => { if (e.type === "pointerdown" || /Arrow|Page|Home|End/.test(e.key)) remember(); };
+    input.oninput = () => { mine = { ...mine, [key]: Math.min(max, Math.max(min, from(input.value))) }; compare(false); show(); if (!DRIVING.includes(key)) render(); };
+    boxes[key] = { box, input, output: box.querySelector("output"), to };
+    group.append(box);
+  }
+  $("groups").append(group);
+}
+function remember() { const last = past.at(-1); if (!last || JSON.stringify(last) !== JSON.stringify(mine)) past.push(mine); if (past.length > 100) past.shift(); }
+function show() {
+  for (const [key] of KNOBS) {
+    const { box, input, output, to } = boxes[key];
+    input.value = to(mine[key]);
+    output.textContent = +mine[key].toFixed(3);
+    box.classList.toggle("changed", mine[key] !== base[key]);
+  }
+  $("text").value = JSON.stringify(mine, null, 1);
+  $("back").disabled = !past.length;
+}
+function use(next) { remember(); mine = { ...next }; compare(false); show(); render(); }
+function compare(on) {
+  if (on === comparing) return;
+  comparing = on;
+  $("compare").classList.toggle("on", on);
+  $("compare").textContent = on ? "Back to my sound" : "Hear the game's sound";
+  render();
+}
+$("compare").onclick = () => compare(!comparing);
+$("vehicle").onchange = () => { base = GAME[$("vehicle").value]; use(base); };
+for (const name in PRESETS) {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => { base = PRESETS[name]; use(base); };
+  $("presets").append(b);
+}
+$("vary").onclick = () => {
+  const next = { ...mine };
+  for (const [key, , , min, max, step] of KNOBS) {
+    if (key === "cylinders" || DRIVING.includes(key) || Math.random() < 0.5) continue;
+    let v = key === "muffler" ? next[key] * Math.exp((Math.random() - 0.5) * 1.2) : next[key] + (Math.random() - 0.5) * 0.24 * (max - min);
+    next[key] = +Math.min(max, Math.max(min, Math.round(v / step) * step)).toFixed(3);
+  }
+  use(next);
+};
+$("back").onclick = () => { if (past.length) { mine = past.pop(); compare(false); show(); render(); } };
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("text").value); $("note").textContent = "Copied. Paste it to Claude."; }
+  catch { $("text").focus(); $("text").select(); $("note").textContent = document.execCommand("copy") ? "Copied. Paste it to Claude." : "Selected. Press Cmd+C to copy."; }
+};
+$("load").onclick = () => {
+  try {
+    const given = JSON.parse($("text").value), next = { ...mine };
+    for (const [key, , , min, max] of KNOBS) if (Number.isFinite(given[key])) next[key] = Math.min(max, Math.max(min, given[key]));
+    if (![4, 6, 8].includes(next.cylinders)) next.cylinders = 6;
+    use(next);
+    $("note").textContent = "Loaded.";
+  } catch { $("note").textContent = "That text is not a full set of settings. Copy it again, with both curly brackets."; }
+};
+show();
+render();
+</script>
+</body>
+</html>

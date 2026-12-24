@@ -1,6 +1,6 @@
 package com.conasg.modernwarfare.core.vehicle;
 
-/** Turns road speed into engine speed, so that you can hear it change gear. */
+/** Turns road speed into engine speed, for how much it burns. What it sounds like is {@link EngineRunner}. */
 public final class EngineNote {
 
     private static final double IDLE = 0.18;

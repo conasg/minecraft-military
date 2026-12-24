@@ -1,9 +1,15 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Every mod sound event, plus the volume/pitch/timing constants that shape them.
@@ -22,9 +28,9 @@ public final class ModernWarfareSounds {
     public static final SoundEvent SIREN = registerSound("siren");
     public static final SoundEvent DRONE_ROTOR = registerSound("drone_rotor");
     public static final SoundEvent LAUNCHER_MOTOR = registerSound("launcher_motor");
-    public static final SoundEvent TRUCK_ENGINE_IDLE = registerSound("truck_engine_idle");
-    public static final SoundEvent TRUCK_ENGINE_MID = registerSound("truck_engine_mid");
-    public static final SoundEvent TRUCK_ENGINE_HIGH = registerSound("truck_engine_high");
+    /** By vehicle: idling, pulling and flat out, then the same three with the driver's foot off the pedal. */
+    public static final Map<String, List<SoundEvent>> ENGINES = Map.of(
+            Vehicles.UTILITY_TRUCK.id(), engine(Vehicles.UTILITY_TRUCK), Vehicles.LARS.id(), engine(Vehicles.LARS));
     public static final SoundEvent OWA_FLIGHT = registerSound("owa_flight");
     public static final SoundEvent OWA_DIVE = registerSound("owa_dive");
     public static final SoundEvent OWA_LAUNCH = registerSound("owa_launch");
@@ -78,6 +84,11 @@ public final class ModernWarfareSounds {
 
     public static void register() {
         // Static initializers perform registration.
+    }
+
+    private static List<SoundEvent> engine(VehicleSpec vehicle) {
+        return Stream.of("idle", "mid", "high", "idle_off", "mid_off", "high_off")
+                .map(loop -> registerSound(vehicle.id() + "_engine_" + loop)).toList();
     }
 
     private static SoundEvent registerSound(String name) {

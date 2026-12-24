@@ -12,6 +12,7 @@ import java.util.Optional;
  *
  * @param balance the centre of mass
  * @param hull    boxes that bump into things
+ * @param voice   how its engine sounds
  * @param fuel    its tank
  * @param health  how much damage makes it a wreck
  * @param parts   what can break by itself
@@ -19,7 +20,7 @@ import java.util.Optional;
  * @param launcher the rocket launcher on its back, if it has one
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
-                          Suspension suspension, Engine engine, Steering steering, double grip, double wading, Fuel fuel,
+                          Suspension suspension, Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
                           List<CargoSpec> cargo, Optional<LauncherSpec> launcher) {
 
@@ -39,7 +40,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
      * @param topSpeed forwards, blocks per second
      * @param reverse  top speed backwards
      * @param brakes   deceleration
-     * @param gears    forward gears, for the engine's note
+     * @param gears    forward gears, for how much it burns
      */
     public record Engine(double pull, double power, double topSpeed, double reverse, double brakes, int gears) {
     }

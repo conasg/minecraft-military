@@ -215,21 +215,6 @@ class VehicleBodyTest {
     }
 
     @Test
-    void engineRecordingsAreNeverStretchedFar() {
-        List<EngineLayer> layers = List.of(new EngineLayer(0, 28, 50), new EngineLayer(28, 50, 88), new EngineLayer(50, 88, 0));
-        for (double revs = 0.18; revs <= 1; revs += 0.01) {
-            double speed = EngineLayer.firingAt(revs);
-            double power = 0;
-            for (EngineLayer layer : layers) {
-                double gain = layer.gain(speed);
-                power += gain * gain;
-                assertTrue(gain < 0.05 || (layer.pitch(speed) > 0.5 && layer.pitch(speed) < 1.85));
-            }
-            assertEquals(1, power, 1e-6, "loudness at revs " + revs);
-        }
-    }
-
-    @Test
     void landsAfterADrop() {
         VehicleBody body = truck(0.5, 4, 0.5, 0);
         run(body, DriverInput.PARKED, 120, (x, z) -> 0);

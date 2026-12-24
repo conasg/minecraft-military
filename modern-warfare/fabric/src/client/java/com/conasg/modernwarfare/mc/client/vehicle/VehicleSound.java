@@ -1,7 +1,7 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.vehicle.EngineLayer;
-import com.conasg.modernwarfare.core.vehicle.EngineNote;
+import com.conasg.modernwarfare.core.vehicle.EngineRunner;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -11,33 +11,34 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 
+import java.util.List;
+
 /**
  * One layer of a vehicle's engine, which runs while somebody is at the wheel and rises and falls with the gears.
  * The layers are made by {@code blender/build_truck_sounds.py}.
  */
 public final class VehicleSound extends AbstractTickableSoundInstance {
 
-    private static final double IDLE = 28;
-    private static final double MID = 50;
-    private static final double HIGH = 88;
-    /** A heavy flywheel: how quickly the revs follow the pedal. */
-    private static final double FLYWHEEL = 0.16;
-
     private final VehicleEntity vehicle;
+    private final Engine engine;
     private final EngineLayer layer;
-    private double revs;
-    private double running;
+    private final boolean pulling;
 
     public static void start(SoundManager sounds, VehicleEntity vehicle) {
-        sounds.play(new VehicleSound(vehicle, ModernWarfareSounds.TRUCK_ENGINE_IDLE, new EngineLayer(0, IDLE, MID)));
-        sounds.play(new VehicleSound(vehicle, ModernWarfareSounds.TRUCK_ENGINE_MID, new EngineLayer(IDLE, MID, HIGH)));
-        sounds.play(new VehicleSound(vehicle, ModernWarfareSounds.TRUCK_ENGINE_HIGH, new EngineLayer(MID, HIGH, 0)));
+        List<SoundEvent> loops = ModernWarfareSounds.ENGINES.getOrDefault(vehicle.spec().id(), List.of());
+        List<EngineLayer> layers = vehicle.spec().voice().layers();
+        Engine engine = new Engine(vehicle);
+        for (int i = 0; i < loops.size(); i++) {
+            sounds.play(new VehicleSound(vehicle, engine, loops.get(i), layers.get(i % layers.size()), i < layers.size()));
+        }
     }
 
-    private VehicleSound(VehicleEntity vehicle, SoundEvent sound, EngineLayer layer) {
+    private VehicleSound(VehicleEntity vehicle, Engine engine, SoundEvent sound, EngineLayer layer, boolean pulling) {
         super(sound, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
         this.vehicle = vehicle;
+        this.engine = engine;
         this.layer = layer;
+        this.pulling = pulling;
         this.looping = true;
         this.delay = 0;
         this.volume = 0.0f;
@@ -56,14 +57,10 @@ public final class VehicleSound extends AbstractTickableSoundInstance {
             return;
         }
         follow();
-        VehicleState state = vehicle.state();
-        boolean on = vehicle.isRunning();
-        running += ((on ? 1 : 0) - running) * (on ? 0.12 : 0.2);
-        double target = EngineNote.revs(vehicle.spec().engine(), state.forwardSpeed(), state.throttle());
-        revs += (target - revs) * FLYWHEEL;
-        double speed = EngineLayer.firingAt(revs * running);
-        double load = 0.55 + 0.15 * revs + 0.30 * Math.abs(state.throttle());
-        volume = running < 0.01 ? 0.0f : (float) (running * load * layer.gain(speed));
+        EngineRunner runner = engine.now();
+        double speed = runner.firing();
+        double share = pulling ? runner.power() : 1 - runner.power();
+        volume = (float) (runner.loudness() * layer.gain(speed) * share);
         pitch = (float) Math.clamp(layer.pitch(speed), 0.5, 2.0);
     }
 
@@ -71,5 +68,27 @@ public final class VehicleSound extends AbstractTickableSoundInstance {
         x = vehicle.getX();
         y = vehicle.getY() + 1.0;
         z = vehicle.getZ();
+    }
+
+    /** The one engine that all the layers of a vehicle listen to. Whichever asks first in a tick moves it on. */
+    private static final class Engine {
+
+        private final VehicleEntity vehicle;
+        private final EngineRunner runner;
+        private int age = -1;
+
+        Engine(VehicleEntity vehicle) {
+            this.vehicle = vehicle;
+            this.runner = new EngineRunner(vehicle.spec());
+        }
+
+        EngineRunner now() {
+            if (vehicle.tickCount != age) {
+                age = vehicle.tickCount;
+                VehicleState state = vehicle.state();
+                runner.tick(vehicle.isRunning(), state.forwardSpeed(), state.throttle());
+            }
+            return runner;
+        }
     }
 }

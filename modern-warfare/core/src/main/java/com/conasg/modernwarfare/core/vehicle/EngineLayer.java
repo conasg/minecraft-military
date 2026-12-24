@@ -10,14 +10,6 @@ package com.conasg.modernwarfare.core.vehicle;
  */
 public record EngineLayer(double below, double firing, double above) {
 
-    private static final double STOPPED = 14;
-    private static final double RANGE = 76;
-
-    /** Bangs per second at the given revs, from 0 to 1. */
-    public static double firingAt(double revs) {
-        return STOPPED + RANGE * revs;
-    }
-
     /** How loud this recording is when the engine runs at {@code speed}. The parts always add up to a steady level. */
     public double gain(double speed) {
         double next = speed < firing ? below : above;
