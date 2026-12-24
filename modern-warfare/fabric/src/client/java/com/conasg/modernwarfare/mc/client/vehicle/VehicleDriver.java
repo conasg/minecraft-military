@@ -62,6 +62,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         KeyMappingHelper.registerKeyMapping(LIGHTS);
         KeyMappingHelper.registerKeyMapping(WINDOW);
         KeyMappingHelper.registerKeyMapping(SMOKE);
+        GunnerSight.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean pressed = false;
             while (SWITCH_SEAT.consumeClick()) {
@@ -205,6 +206,9 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             player.xRotO = down;
         } else {
             heading += (float) turned;
+            if (GunnerSight.isOn(vehicle)) {
+                return; // the sight does not turn with the vehicle
+            }
             float swung = (float) (turned + vehicle.seatTurned(Math.max(0, vehicle.seatOf(player))));
             player.setYRot(player.getYRot() + swung);
             player.yRotO += swung;

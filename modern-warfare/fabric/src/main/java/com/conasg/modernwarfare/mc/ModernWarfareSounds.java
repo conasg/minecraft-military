@@ -44,6 +44,15 @@ public final class ModernWarfareSounds {
     public static final SoundEvent IMPACT_CHEMICAL = registerSound("impact_chemical");
     public static final SoundEvent CIWS_FIRE = registerSound("ciws_fire");
     public static final SoundEvent CIWS_TAIL = registerSound("ciws_tail");
+    public static final SoundEvent CANNON_FIRE = registerSound("cannon_fire");
+    public static final SoundEvent CANNON_FAR = registerSound("cannon_far");
+    public static final SoundEvent CANNON_INSIDE = registerSound("cannon_inside");
+    public static final SoundEvent MACHINE_GUN = registerSound("machine_gun");
+    public static final SoundEvent MACHINE_GUN_INSIDE = registerSound("machine_gun_inside");
+    public static final SoundEvent MACHINE_GUN_END = registerSound("machine_gun_end");
+    public static final SoundEvent SHELL_BURST = registerSound("shell_burst");
+    public static final SoundEvent SHELL_CLANG = registerSound("shell_clang");
+    public static final SoundEvent SHELL_THUD = registerSound("shell_thud");
 
     // --- timing / level constants ---
 

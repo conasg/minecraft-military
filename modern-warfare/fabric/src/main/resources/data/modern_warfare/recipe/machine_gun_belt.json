@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "NNN",
+    "CGC"
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:gunpowder"
+  },
+  "result": {
+    "id": "modern_warfare:machine_gun_belt",
+    "count": 2
+  }
+}

@@ -73,6 +73,9 @@ public final class ModernWarfareGameTests {
         reg("vehicle_carries_troops", vehicleGameTests::vehicleCarriesTroops);
         reg("vehicle_fittings_work", vehicleGameTests::vehicleFittingsWork);
         reg("vehicle_shelters_its_crew", vehicleGameTests::vehicleSheltersItsCrew);
+        reg("vehicle_turret_hits_what_it_looks_at", vehicleGameTests::vehicleTurretHitsWhatItLooksAt);
+        reg("vehicle_shells_go_through_and_burst", vehicleGameTests::vehicleShellsGoThroughAndBurst);
+        reg("vehicle_guns_kill_a_pillager", vehicleGameTests::vehicleGunsKillAPillager);
         reg("vehicle_crane_swaps_pods", vehicleGameTests::vehicleCraneSwapsPods);
         reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);
         reg("vehicle_shoves_another_vehicle", vehicleGameTests::vehicleShovesAnotherVehicle);

@@ -1,0 +1,190 @@
+"""
+Synthesises the Bradley's 25 mm cannon and machine gun, heard close by, from far off and from inside, and its shells
+landing. Needs only what Blender ships with:
+
+    /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
+        --python modern-warfare/blender/build_cannon_sounds.py
+
+A shot follows measured ones (R. C. Maher, "Summary of Gun Shot Acoustics", 2006): the pressure jumps up at once, falls
+through nothing into a longer, shallower suck, and comes again off the ground a few thousandths of a second later. The
+whole blast of a rifle is over in 3 to 5 ms, and a bigger charge makes it longer by the cube root of its weight, so about
+three times longer here. Everything after that is the country round about answering.
+"""
+
+from pathlib import Path
+
+import aud
+import numpy as np
+
+RATE = 44100
+OUT = Path(__file__).resolve().parents[1] / "fabric/src/main/resources/assets/modern_warfare/sounds"
+rng = np.random.default_rng(242)
+
+
+def seconds(length: float) -> np.ndarray:
+    return np.arange(int(RATE * length)) / RATE
+
+
+def band(wave: np.ndarray, low: float, high: float, order: int = 2) -> np.ndarray:
+    """Keeps what lies between two pitches, with soft shoulders."""
+    freqs = np.maximum(np.fft.rfftfreq(2 * len(wave), 1 / RATE), 1e-3)
+    keep = 1 / np.sqrt(1 + (freqs / high) ** (2 * order)) / np.sqrt(1 + (low / freqs) ** (2 * order))
+    return np.fft.irfft(np.fft.rfft(wave, 2 * len(wave)) * keep)[:len(wave)]
+
+
+def hiss(t: np.ndarray, low: float, high: float, fade: float, start: float = 0.0, attack: float = 0.0004) -> np.ndarray:
+    """A burst of noise that dies away. ``fade`` is how long it takes to fall to a third."""
+    noise = band(rng.standard_normal(len(t)), low, high)
+    noise /= np.std(noise)
+    since = t - start
+    return np.where(since > 0, noise * (1 - np.exp(-np.maximum(since, 0) / attack)) * np.exp(-np.maximum(since, 0) / fade), 0)
+
+
+def thump(t: np.ndarray, top: float, bottom: float, fall: float, fade: float) -> np.ndarray:
+    """A drum note that drops in pitch, as the air rushes back."""
+    pitch = bottom + (top - bottom) * np.exp(-t / fall)
+    return np.sin(2 * np.pi * np.cumsum(pitch) / RATE) * np.exp(-t / fade) * (1 - np.exp(-t / 0.0008))
+
+
+def clink(t: np.ndarray, start: float, notes, fade: float) -> np.ndarray:
+    """A piece of steel knocked against another."""
+    since = np.maximum(t - start, 0)
+    ring = sum(np.sin(2 * np.pi * f * since + i) * np.exp(-since * (1 + i * 0.6) / fade) for i, f in enumerate(notes))
+    return np.where(t >= start, ring * (1 - np.exp(-since / 0.0003)), 0)
+
+
+def save(name: str, wave: np.ndarray, level: float = 0.9, drive: float = 1.0) -> None:
+    wave = np.tanh(wave / np.max(np.abs(wave)) * drive) / np.tanh(drive)
+    end = int(RATE * 0.03)
+    wave[-end:] *= np.linspace(1, 0, end)
+    wave = (wave / np.max(np.abs(wave)) * level).astype(np.float32).reshape(-1, 1)
+    aud.Sound.buffer(wave, RATE).write(str(OUT / f"{name}.ogg"), RATE, aud.CHANNELS_MONO, aud.FORMAT_FLOAT32,
+                                       aud.CONTAINER_OGG, aud.CODEC_VORBIS, 128000)
+    print(name, round(len(wave) / RATE, 2), "s")
+
+
+def blast(t: np.ndarray, start: float, push: float) -> np.ndarray:
+    """The pressure of an explosion passing by. ``push`` is how long it pushes before it starts to suck."""
+    since = np.maximum(t - start, 0) / push
+    return np.where(t >= start, (1 - since) * np.exp(-0.9 * since), 0)
+
+
+def shot(t: np.ndarray, push: float, bounce: float, harsh: float, vary: float = 0.0) -> np.ndarray:
+    """One shot in the open: the blast, its bounce off the ground and off the hull, and the gas tearing out behind it."""
+    push *= 1 + vary * rng.uniform(-1, 1)
+    bounce *= 1 + vary * rng.uniform(-1, 1)
+    hit = blast(t, 0, push) + 0.7 * band(blast(t, bounce, push * 1.15), 20, 5000, 1) + 0.35 * band(blast(t, bounce * 2.7, push * 1.4), 20, 2200, 1)
+    # The front is torn, not smooth: that is what makes it crack
+    torn = hiss(t, 1500, 15000, push * 0.55, attack=0.00005) + 0.55 * hiss(t, 500, 6000, push * 2.6, attack=0.0002)
+    return hit + harsh * torn + 0.22 * hiss(t, 120, 1800, push * 9, push, push)
+
+
+def country(wave: np.ndarray, length: float, slaps, level: float, dull: float = 900) -> np.ndarray:
+    """What comes back from the land around: a few separate slaps, then a roll that gets duller as it dies."""
+    n = int(RATE * length)
+    t = np.arange(n) / RATE
+    roll = np.zeros(n)
+    for low, high, fade in ((60, 260, 0.42), (200, dull, 0.27), (700, 3200, 0.10)):
+        part = band(rng.standard_normal(n), low, high)
+        roll += part / np.std(part) * np.exp(-t / fade * 1.2)
+    roll *= (1 - np.exp(-t / 0.012)) * level / np.sqrt(RATE * 0.02)
+    for at, strength in slaps:
+        k = int(at * rng.uniform(0.93, 1.07) * RATE)
+        # A hillside is not a wall: its answer swells and fades, and the further it came the softer it is
+        spread = int((0.035 + 0.45 * at) * RATE)
+        burst = band(rng.standard_normal(spread), 60, dull * 0.8) * np.hanning(spread)
+        end = min(n, k + spread)
+        roll[k:end] += (burst * 0.45 * strength / np.sqrt(np.sum(burst ** 2)))[:end - k]
+    size = len(wave) + n
+    back = np.fft.irfft(np.fft.rfft(wave, size) * np.fft.rfft(roll, size))[:len(wave)]
+    return wave + back
+
+
+def loud(wave: np.ndarray, drive: float, rest: float = 0.12) -> np.ndarray:
+    """Ears and microphones both give way under a gun: the peak is squashed and what follows seems louder."""
+    wave = wave / np.max(np.abs(wave))
+    window = int(rest * RATE)
+    level = np.sqrt(np.convolve(wave ** 2, np.exp(-np.arange(window) / window * 5), "full")[:len(wave)] / (window / 5))
+    wave = wave / (0.10 + level) ** 0.32
+    return np.tanh(wave / np.max(np.abs(wave)) * drive)
+
+
+def bright(wave: np.ndarray, amount: float) -> np.ndarray:
+    return wave + amount * band(wave, 1800, 9000, 1)
+
+
+PUSH = 0.0030
+t = seconds(1.25)
+for i in range(1, 4):
+    near = country(shot(t, PUSH, 0.0052, 1.3, 0.10), 1.1, ((0.031, 0.5), (0.068, 0.4), (0.115, 0.28), (0.19, 0.2)), 0.13)
+    near += 0.40 * np.max(np.abs(near)) * thump(t, 135, 62, 0.03, 0.065)
+    save(f"cannon_fire{i}", loud(band(bright(near, 1.6), 48, 20000), 5.0), 0.98)
+
+t = seconds(1.7)
+far = country(band(shot(t, PUSH * 1.9, 0.009, 0.35), 25, 1100, 1), 1.6, ((0.05, 0.5), (0.13, 0.45), (0.24, 0.35), (0.41, 0.22)), 0.14, 600)
+save("cannon_far", loud(band(far, 28, 1000, 1), 2.8), 0.95)
+
+# Inside, the hull booms round the blast. No clinks from the breech: separate taps sound like dropped sticks
+t = seconds(0.75)
+for i in range(1, 4):
+    hull = band(shot(t, PUSH * 1.3, 0.0045, 0.9, 0.10), 25, 4200, 1)
+    hull = country(hull, 0.5, ((0.007, 0.8), (0.012, 0.7), (0.019, 0.55), (0.028, 0.4)), 0.09, 1800)
+    hull += np.max(np.abs(hull)) * (0.42 * thump(t, 120, 64, 0.03, 0.08) + 0.16 * thump(t, 171, 168, 0.1, 0.07))
+    save(f"cannon_inside{i}", loud(band(bright(hull, 0.8), 45, 20000), 4.5), 0.98)
+
+# The machine gun: 750 a minute, so ten shots fill 0.8 seconds, and what still rings at the end runs on into the start
+SHOTS, EVERY = 10, 0.08
+RIFLE = 0.0010
+
+
+def burst(make) -> np.ndarray:
+    n = int(RATE * EVERY)
+    out = np.zeros(SHOTS * n)
+    for k in range(SHOTS):
+        one = make()
+        np.add.at(out, (k * n + int(rng.uniform(0, 0.0015) * RATE) + np.arange(len(one))) % len(out), one * rng.uniform(0.9, 1.0))
+    return out
+
+
+def ring(wave: np.ndarray, drive: float) -> np.ndarray:
+    """Squashed the same all the way round, so that the loop has no seam."""
+    return np.tanh(wave / np.max(np.abs(wave)) * drive)
+
+
+def loop(name: str, wave: np.ndarray, level: float) -> None:
+    wave = (wave / np.max(np.abs(wave)) * level).astype(np.float32).reshape(-1, 1)
+    aud.Sound.buffer(wave, RATE).write(str(OUT / f"{name}.ogg"), RATE, aud.CHANNELS_MONO, aud.FORMAT_FLOAT32,
+                                       aud.CONTAINER_OGG, aud.CODEC_VORBIS, 128000)
+    print(name, round(len(wave) / RATE, 3), "s, going round")
+
+
+t = seconds(0.6)
+
+
+def rifle() -> np.ndarray:
+    one = country(shot(t, RIFLE, 0.0045, 0.7, 0.12), 0.5, ((0.027, 0.35), (0.061, 0.22)), 0.12)
+    return one / np.max(np.abs(one)) + 0.25 * thump(t, 170, 85, 0.012, 0.022)
+
+
+def rifle_inside() -> np.ndarray:
+    one = band(country(shot(t, RIFLE * 1.4, 0.004, 0.5, 0.12), 0.2, ((0.006, 0.6), (0.013, 0.5)), 0.12, 1400), 40, 2600, 1)
+    return one / np.max(np.abs(one)) + 0.35 * thump(t, 150, 90, 0.012, 0.025)
+
+
+loop("machine_gun", ring(burst(rifle), 3.0), 0.85)
+loop("machine_gun_inside", ring(burst(rifle_inside), 2.4), 0.7)
+t = seconds(0.9)
+save("machine_gun_end", band(country(shot(t, RIFLE, 0.0045, 0.6), 0.85, ((0.04, 0.5), (0.09, 0.4), (0.16, 0.3)), 0.35)
+                             * np.where(t < 0.012, t / 0.012 * 0.3, 1), 60, 5000, 1), 0.5, 2.0)
+
+t = seconds(0.8)
+save("shell_burst", 1.0 * hiss(t, 900, 10000, 0.010) + 0.8 * hiss(t, 200, 2600, 0.040) + 1.5 * thump(t, 260, 85, 0.014, 0.055)
+     + 0.12 * hiss(t, 150, 1400, 0.20, 0.03, 0.03) + 0.05 * hiss(t, 2500, 9000, 0.12, 0.05, 0.02), drive=2.0)
+
+t = seconds(0.7)
+save("shell_clang", 0.8 * hiss(t, 1200, 11000, 0.007) + 0.9 * clink(t, 0, (410, 930, 1610, 2480, 3790), 0.12)
+     + 0.7 * thump(t, 240, 110, 0.01, 0.04), drive=1.5)
+
+t = seconds(0.45)
+save("shell_thud", 0.7 * hiss(t, 500, 6000, 0.008) + 1.4 * thump(t, 220, 80, 0.012, 0.045) + 0.18 * hiss(t, 900, 5000, 0.07, 0.02, 0.01),
+     drive=1.5)

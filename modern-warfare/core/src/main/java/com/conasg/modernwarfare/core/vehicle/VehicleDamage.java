@@ -47,6 +47,9 @@ public final class VehicleDamage {
     /** A shot weaker than this only marks the steel, so nobody destroys a truck with arrows. */
     private static final double SKIN = 5;
 
+    /** How near a small shell must burst to break glass or a tyre. */
+    private static final double SPLINTERS = 0.8;
+
     private final VehicleSpec spec;
     private final double[] parts;
     private int openWindows;
@@ -177,6 +180,17 @@ public final class VehicleDamage {
         }
         hurt(kind == PartSpec.Kind.WINDOW ? 0 : through * 0.25);
         return struck;
+    }
+
+    /** Splinters from a small shell that burst here, in the vehicle's space. Glass and tyres near it go. */
+    public void splinters(Vec3 at) {
+        for (int i = 0; i < parts.length; i++) {
+            PartSpec part = spec.parts().get(i);
+            boolean soft = part.kind() == PartSpec.Kind.WINDOW || part.kind() == PartSpec.Kind.WHEEL;
+            if (soft && part.box().distance(at) < SPLINTERS) {
+                hurtPart(i, part.toughness());
+            }
+        }
     }
 
     /**

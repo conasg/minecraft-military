@@ -148,6 +148,7 @@ public final class VehiclePayloads {
         VehicleSeats.register();
         FirePayloads.register();
         RocketTracks.register();
+        ShellPayloads.register();
         // Someone sitting inside is often what the crosshair finds first. Reach past them to the vehicle.
         UseEntityCallback.EVENT.register((player, level, hand, target, hit) ->
                 target.getVehicle() instanceof VehicleEntity vehicle && !player.isPassenger()

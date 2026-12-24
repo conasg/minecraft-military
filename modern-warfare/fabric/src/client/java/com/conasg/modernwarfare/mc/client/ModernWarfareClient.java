@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
 import com.conasg.modernwarfare.mc.client.vehicle.Headlights;
+import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.LauncherSound;
 import com.conasg.modernwarfare.mc.client.vehicle.TrackSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
@@ -111,6 +112,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         com.conasg.modernwarfare.mc.client.thermal.ThermalEntityMaskRenderer.register();
         com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.register();
         ClientVision.register(FpvController::vision);
+        ClientVision.register(GunnerSight::vision);
         ClientVision.register(EnvgState::vision);
         com.conasg.overpressure.mc.client.BlastPostEffect.setThermalActiveSupplier(ClientVision::isActive);
         ModernWarfareModelLayers.register();
@@ -217,6 +219,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         });
 
         VehicleDriver.register();
+        ShellEffects.register();
         registerEntityRenderers();
         registerBlockEntityRenderers();
         registerScreens();
@@ -348,6 +351,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     SirenSound.clear();
                     BallisticReentryRenderer.clear();
                     LaunchEffects.clear();
+                    ShellEffects.clear();
                     LaserTurretRenderer.clearSlewCache();
                     ConsoleBlockRenderer.clearAll();
                     TabletFireApp.clear();
@@ -365,7 +369,10 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     mc.getSoundManager().play(new TrackSound(vehicle));
                 }
                 if (vehicle.launcher() != null) {
-                    mc.getSoundManager().play(new LauncherSound(vehicle, vehicle.launcher()));
+                    mc.getSoundManager().play(new LauncherSound(vehicle, vehicle.launcher()::effort));
+                }
+                if (vehicle.turret() != null) {
+                    mc.getSoundManager().play(new LauncherSound(vehicle, vehicle.turret()::effort));
                 }
             }
             if (entity instanceof CruiseMissileEntity missile) {
@@ -388,6 +395,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             }
             LaserBeamRenderer.submit(ctx);
             CiwsTracerRenderer.submit(ctx);
+            ShellEffects.submit(ctx);
             BallisticReentryRenderer.submit(ctx);
             AirframeEffectsRenderer.submit(ctx);
             LaunchEffects.submit(ctx);

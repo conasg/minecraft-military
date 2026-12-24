@@ -43,7 +43,8 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
 - **Default Keybinds (`modern_warfare`):**
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
   - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
-  - `Z` — change seat in a vehicle. Movement keys drive, jump is the handbrake, sneak gets out.
+  - `Z` — change seat in a vehicle; from the wheel it goes to the gunner's seat first (`VehicleSpec.seatAfter`). Movement keys drive, jump is the handbrake, sneak gets out.
+  - `R` / `C` — at a turret's sight: change shells / thermal view. Left click fires the cannon, jump the machine gun beside it. Right click opens and closes the sight, the wheel zooms.
   - `H` / `B` / `N` — in a vehicle: head lamps (driver) / your own window / fire the smoke grenades (crew).
   - `G` — lower or raise a rocket launcher's jacks, work the HIMARS's crane, or move a ramp. In its gunner's seat the movement keys aim and jump fires.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
@@ -148,6 +149,10 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
 - `Fittings` (`:core`) holds a vehicle's lamps, windows and smoke tubes. `SeatPicker` decides which seat somebody is looking at. `VehicleEntity.work` does what the keys ask, on the server.
 - A shutter's mesh is `<vehicle>_shutter_<window id>`. Ordinary windows are glass that winds down.
+- A turret is a `TurretSpec` (`:core`), whose numbers must match `build_bradley.py`. `Turret` turns it toward a direction in the world, not on the vehicle; that is what steadies the gun. `VehicleTurret` shares that direction and every game turns its own copy, so never send only the angles. Anything that belongs to a seat must go through `VehicleEntity.atSeat`, as some seats turn.
+- `ShellKind` and `Wall` (`:core`) say what shells do to vehicles, people and blocks; `TurretTest` holds the balance. `Shells` moves every shell and is where a new gun fires from (`Shells.fire`). `ShellEffects` draws and sounds them, each sound as late as the distance makes it. Any direct hit from a shell kills. Their sounds come from `build_cannon_sounds.py`, which builds each shot from the pressure of a real one.
+- `ShellKind.BULLET` is the machine gun beside the cannon (`TurretSpec.port`), with its own belt and trigger (`Cannon.tickBeside`). It fires faster than the game can start sounds evenly, so `MachineGunSound` plays one loop for each burst and an echo after it.
+- `GunnerSight` is the gunner's eye, `SightHud` what they read. While it is on, the player's own angles are directions in the world and do not turn with the vehicle.
 - `Shelter` (`:core`) says what gets to the people inside: shots and blows only through a broken or lowered window or the open ramp, and blasts by how much is open (`Fittings.muffled` when all is shut). Shuttered windows are armoured glass and count as wall. The game itself would hit riders straight through the hull; `LivingEntityMixin` asks `VehicleEntity.reaching` first.
 - `RampSpec.walk` is the floor for somebody walking about in the back, and `VehicleEntity.carryInside` takes them along. `PlayerMixin` makes them crouch under the low roof, and `ServerGamePacketListenerMixin` stops the server throwing them out for flying.
 - `Headlights` lays the light over the finished picture, for the player's view and for camera feeds. It follows every beam through the blocks each tick, so its cost does not depend on the shader pack. It asks `BlastPostEffect` for the solid depth, or the light would land on the windscreen.

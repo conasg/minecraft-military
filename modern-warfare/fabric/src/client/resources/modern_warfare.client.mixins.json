@@ -17,6 +17,7 @@
     "LevelExtractorMixin",
     "LightmapRenderStateExtractorMixin",
     "MinecraftMixin",
+    "MouseHandlerMixin",
     "PlayerModelMixin",
     "SoundEngineMixin"
   ],

@@ -1,0 +1,100 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+/** What a turret's guns fire. Real ones fly two or three times as fast, too quick to see over a view this short. */
+public enum ShellKind {
+    /** A dense dart. Goes through walls and armour, and only hurts what it hits. */
+    ARMOUR_PIERCING(500, 70, 100, 2.5, 0.5, 0, 25),
+    /** Bursts on the first thing it meets, and wears walls down. */
+    EXPLOSIVE(400, 24, 100, 0, 1, 3.5, 25),
+    /** From the machine gun beside the cannon. Goes through a plank or a car door, but only rattles on armour. */
+    BULLET(500, 8, 9, 1.2, 0.05, 0, 200);
+
+    /** Blocks per second, each second. */
+    public static final double GRAVITY = 9.81;
+    /** What the splash does to someone right beside it. */
+    private static final double SPLASH = 26;
+    /** What a bullet does to an armoured vehicle. Enough for its glass and tyres, too little for the rest. */
+    private static final double RATTLE = 4;
+
+    private final double speed;
+    private final double onVehicles;
+    private final double onBodies;
+    private final double punch;
+    private final double wear;
+    private final double reach;
+    private final int inBox;
+
+    ShellKind(double speed, double onVehicles, double onBodies, double punch, double wear, double reach, int inBox) {
+        this.speed = speed;
+        this.onVehicles = onVehicles;
+        this.onBodies = onBodies;
+        this.punch = punch;
+        this.wear = wear;
+        this.reach = reach;
+        this.inBox = inBox;
+    }
+
+    /** Blocks per second. */
+    public double speed() {
+        return speed;
+    }
+
+    public double onVehicles(boolean armoured) {
+        return armoured && this == BULLET ? Math.min(onVehicles, RATTLE) : onVehicles;
+    }
+
+    /** Any shell kills whoever it strikes, whatever they wear. */
+    public double onBodies() {
+        return onBodies;
+    }
+
+    /** How much wall it can go through: see {@link Wall#thickness}. */
+    public double punch() {
+        return punch;
+    }
+
+    /** How much it does to a block it strikes: see {@link Wall#toughness}. */
+    public double wear() {
+        return wear;
+    }
+
+    /** How far its splinters fly, or 0 if it does not burst. */
+    public double reach() {
+        return reach;
+    }
+
+    /** How many come in a box. */
+    public int inBox() {
+        return inBox;
+    }
+
+    public boolean bursts() {
+        return reach > 0;
+    }
+
+    /** What its splinters do to someone this far away in the open. */
+    public double splash(double distance) {
+        return distance >= reach ? 0 : SPLASH * (1 - distance / reach);
+    }
+
+    /**
+     * How steeply to fire to hit something, in radians above level.
+     *
+     * @param across how far away it is over the ground
+     * @param up     how much higher it is
+     */
+    public double raiseFor(double across, double up) {
+        if (across < 1e-6) {
+            return up >= 0 ? Math.PI / 2 : -Math.PI / 2;
+        }
+        double v2 = speed * speed;
+        double root = v2 * v2 - GRAVITY * (GRAVITY * across * across + 2 * up * v2);
+        return Math.atan2(v2 - Math.sqrt(Math.max(0, root)), GRAVITY * across);
+    }
+
+    /** How far it has fallen below its line after flying this far. */
+    public double drop(double distance) {
+        double t = distance / speed;
+        return GRAVITY * t * t / 2;
+    }
+}

@@ -229,7 +229,13 @@ Four stages, each playable:
    ramp opens and shuts with a right click from outside or G from any seat, and shuts itself when it drives off. You can
    walk up it into the back (crouching, as the roof is low), are carried along while it drives, and sit in whichever seat
    you click. Every seat has a window with its own armoured shutter. Eight smoke grenades make one wall of smoke in front.
-2. Turret and autocannon: a stabilised gun, a sight, and bullets that break glass and tyres on every vehicle. For now the
-   turret is part of the hull and does not turn.
+2. **Turret and autocannon (built).** Right click in the gunner's seat puts an eye to the sight. The mouse aims, the left
+   button fires, the wheel zooms (2, 4 and 12 times), C is thermal and R changes shells. The gun stays on its line while
+   the vehicle moves, and allows for range and fall by itself; leading a moving target is up to the gunner. Marks round
+   the cross show where the gun really points. It holds 75 armour-piercing and 225 explosive shells, in boxes of 25,
+   loaded by clicking it or from any seat. A new one from the Vehicle Bay comes empty. The machine gun beside
+   the cannon fires with the jump key, 750 a minute from a belt of 800 (boxes of 200). It kills in about three hits and
+   goes through a car door, but does nothing to armour. Z goes from the wheel straight to the gunner's seat and back.
+   Not built: the commander taking over the sight.
 3. Armour that depends on where it is hit.
 4. TOW missiles, steered by the sight and reloaded by hand.

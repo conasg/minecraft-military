@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvHud;
 import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
+import com.conasg.modernwarfare.mc.client.vehicle.SightHud;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -25,7 +26,8 @@ public abstract class HudMixin {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void ordnance$extractFpvHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
                                         CallbackInfo ci) {
-        if (FpvHud.extractIfActive(graphics)) {
+        if (FpvHud.extractIfActive(graphics)
+                || SightHud.extractIfActive(graphics, deltaTracker.getGameTimeDeltaPartialTick(true))) {
             ci.cancel();
         }
     }

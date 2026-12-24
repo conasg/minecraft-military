@@ -58,6 +58,8 @@ final class VehicleMeshes {
     @Nullable
     private final ObjEntityMesh ramp;
     private final ObjEntityMesh needle;
+    @Nullable
+    final TurretGunMeshes turret;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + ".png"));
@@ -70,6 +72,8 @@ final class VehicleMeshes {
         tracks = spec.tracks().map(t -> new TrackMeshes(resources, spec, t, paint)).orElse(null);
         ramp = spec.ramp().isPresent() ? load(resources, spec.id() + "_ramp") : null;
         needle = load(resources, spec.id() + "_needle");
+        turret = spec.turret().map(t -> new TurretGunMeshes(resources, spec.id(), t, paint,
+                RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + "_wreck.png")))).orElse(null);
     }
 
     static ObjEntityMesh load(ResourceManager resources, String name) {
@@ -161,6 +165,9 @@ final class VehicleMeshes {
         if (height > controls.steering.y() + 0.2) {
             submitSteering(poseStack, collector, light, 0);
             submitDials(poseStack, collector, light, 0, 0);
+        }
+        if (turret != null) {
+            turret.submitUnfinished(poseStack, collector, light, height);
         }
         if (launcher != null && height > spec.launcher().orElseThrow().turntable().y() + 1.2) {
             launcher.submitStowed(poseStack, collector, light);

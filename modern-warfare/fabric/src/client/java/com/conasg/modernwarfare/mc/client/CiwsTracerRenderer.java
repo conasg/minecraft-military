@@ -209,7 +209,7 @@ final class CiwsTracerRenderer {
      * Draws a directional tapered 20mm Vulcan flame plume along the barrel axis plus short radial
      * star petals at the muzzle tip — completely organic and cube-free.
      */
-    private static void drawMuzzleFlash(VertexConsumer vc, Matrix4f pose,
+    static void drawMuzzleFlash(VertexConsumer vc, Matrix4f pose,
                                         float ux, float uy, float uz,
                                         float scale, float baseRoll) {
         // Build orthonormal basis (rx, ry, rz) and (sx, sy, sz) perpendicular to barrel dir u
@@ -313,7 +313,7 @@ final class CiwsTracerRenderer {
     }
 
     /** Draws a 3D M940 self-destruct sky flak starburst with expanding tapered spark rays. */
-    private static void drawAirburstStar(VertexConsumer vc, Matrix4f pose,
+    static void drawAirburstStar(VertexConsumer vc, Matrix4f pose,
                                          float cx, float cy, float cz,
                                          long seed, float life) {
         float expand = 0.22f + 0.42f * (1.0f - life);
@@ -358,7 +358,7 @@ final class CiwsTracerRenderer {
         }
     }
 
-    private static void drawStreak(VertexConsumer vc, Matrix4f pose,
+    static void drawStreak(VertexConsumer vc, Matrix4f pose,
                                    float x0, float y0, float z0,
                                    float x1, float y1, float z1,
                                    float halfW, float r, float g, float b, float a) {

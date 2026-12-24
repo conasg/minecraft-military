@@ -2,22 +2,24 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
-import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 
-/** The hydraulic whine of a launcher turning, rising, or going up on its jacks. */
+import java.util.function.DoubleSupplier;
+
+/** The hydraulic whine of a launcher or a turret moving. */
 public final class LauncherSound extends AbstractTickableSoundInstance {
 
     private final VehicleEntity vehicle;
-    private final VehicleLauncher launcher;
+    private final DoubleSupplier motors;
     private double effort;
 
-    public LauncherSound(VehicleEntity vehicle, VehicleLauncher launcher) {
+    /** @param motors how hard they work, from 0 to 1 */
+    public LauncherSound(VehicleEntity vehicle, DoubleSupplier motors) {
         super(ModernWarfareSounds.LAUNCHER_MOTOR, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
         this.vehicle = vehicle;
-        this.launcher = launcher;
+        this.motors = motors;
         this.looping = true;
         this.delay = 0;
         this.volume = 0.0f;
@@ -38,7 +40,7 @@ public final class LauncherSound extends AbstractTickableSoundInstance {
         x = vehicle.getX();
         y = vehicle.getY() + 1.5;
         z = vehicle.getZ();
-        effort += (launcher.effort() - effort) * 0.3;
+        effort += (motors.getAsDouble() - effort) * 0.3;
         volume = effort < 0.02 ? 0.0f : (float) (0.55 * Math.min(1, effort * 1.6));
         pitch = (float) (0.75 + 0.3 * effort);
     }

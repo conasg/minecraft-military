@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.IntPredicate;
 
 /**
  * Everything that makes one kind of vehicle different from another. Vehicle space has +Z forward, +X to the left
@@ -20,13 +21,14 @@ import java.util.Optional;
  * @param launcher the rocket launcher on its back, if it has one
  * @param tracks   if it has those, its wheels are the road wheels inside them
  * @param ramp     the door at its back, if it folds down
+ * @param turret   the turret with a gun on its roof, if it has one
  * @param fittings its lamps, windows that open and smoke grenades
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
                           List<CargoSpec> cargo, Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks,
-                          Optional<RampSpec> ramp, Fittings fittings) {
+                          Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings) {
 
     /**
      * @param bounce  how often the body would bob on its springs, per second: low is soft
@@ -121,5 +123,25 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
             hi[2] = Math.max(hi[2], b.maxZ());
         }
         return new Box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+    }
+
+    /**
+     * Where someone goes when they change seat. From the wheel it is the gunner's seat first, so that one person can
+     * stop and shoot; otherwise the next one down that is free.
+     *
+     * @return the seat, or -1 if there is none
+     */
+    public int seatAfter(int from, IntPredicate free) {
+        int gunner = turret.map(TurretSpec::gunner).or(() -> launcher.map(LauncherSpec::gunner)).orElse(from);
+        if (seats.get(from).drives() && gunner != from && free.test(gunner)) {
+            return gunner;
+        }
+        for (int i = 1; i < seats.size(); i++) {
+            int to = (from - i + seats.size()) % seats.size();
+            if (free.test(to)) {
+                return to;
+            }
+        }
+        return -1;
     }
 }

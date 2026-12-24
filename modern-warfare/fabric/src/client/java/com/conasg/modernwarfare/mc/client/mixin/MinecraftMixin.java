@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,6 +23,10 @@ public abstract class MinecraftMixin {
     @Unique
     private static final int MARKER_CLICK_DELAY = 8;
 
+    /** Held down, the game presses it again and again. */
+    @Unique
+    private static final int SIGHT_CLICK_DELAY = 12;
+
     @Shadow
     private int rightClickDelay;
 
@@ -33,12 +38,14 @@ public abstract class MinecraftMixin {
         } else if (VehicleBayMarker.active()) {
             VehicleBayMarker.stop();
             cir.setReturnValue(false);
+        } else if (GunnerSight.isOn()) {
+            cir.setReturnValue(false); // the sight looks at the button itself
         }
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void ordnance$suppressContinueAttack(boolean leftClick, CallbackInfo ci) {
-        if (FpvController.active()) {
+        if (FpvController.active() || GunnerSight.isOn()) {
             ci.cancel();
         }
     }
@@ -53,6 +60,11 @@ public abstract class MinecraftMixin {
                 rightClickDelay = MARKER_CLICK_DELAY;
                 VehicleBayMarker.click();
             }
+            ci.cancel();
+        } else if (rightClickDelay == 0 && GunnerSight.toggle()) {
+            rightClickDelay = SIGHT_CLICK_DELAY;
+            ci.cancel();
+        } else if (GunnerSight.isOn()) {
             ci.cancel();
         }
     }

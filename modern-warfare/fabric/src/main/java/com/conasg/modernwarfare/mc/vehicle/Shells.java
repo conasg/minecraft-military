@@ -1,0 +1,338 @@
+package com.conasg.modernwarfare.mc.vehicle;
+
+import com.conasg.modernwarfare.core.vehicle.Box;
+import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.core.vehicle.Wall;
+import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.overpressure.core.world.VoxelMaterial;
+import com.conasg.overpressure.mc.world.BlockMaterialMapper;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/** Autocannon shells and machine-gun bullets in flight. They are too many and too quick to be entities, so this moves them all. */
+public final class Shells {
+
+    private static final double TICK = 0.05;
+    private static final int LONGEST_FLIGHT = 40;
+    /** What going through a body costs a shell. */
+    private static final double BODY = 1.0;
+    /** How much of a burst reaches the blocks beside the one it struck. */
+    private static final double BESIDE = 0.35;
+    /** A damaged block is as good as new after this many ticks without another hit. */
+    private static final int FORGET = 1200;
+    /** Being struck by one. If somebody in a vehicle is, it has been through the wall already. */
+    private static final ResourceKey<DamageType> HIT = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell"));
+    private static final ResourceKey<DamageType> BULLET = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("bullet"));
+    private static final ResourceKey<DamageType> SPLINTERS =
+            ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell_burst"));
+
+    private static final List<Flight> FLYING = new ArrayList<>();
+    private static final Map<ServerLevel, Map<BlockPos, Damage>> WORN = new HashMap<>();
+    private static int nextId;
+
+    private Shells() {
+    }
+
+    private static final class Flight {
+        final int id = nextId++;
+        final ServerLevel level;
+        final VehicleEntity gun;
+        final Entity gunner;
+        final ShellKind kind;
+        Vec3 at;
+        Vec3 velocity;
+        double punch;
+        int age;
+        @Nullable
+        BlockPos inside;
+
+        Flight(ServerLevel level, VehicleEntity gun, Entity gunner, ShellKind kind, Vec3 at, Vec3 velocity) {
+            this.level = level;
+            this.gun = gun;
+            this.gunner = gunner;
+            this.kind = kind;
+            this.at = at;
+            this.velocity = velocity;
+            this.punch = kind.punch();
+        }
+    }
+
+    private static final class Damage {
+        double wear;
+        long last;
+    }
+
+    /** Something in the way. One of the two is set. */
+    private record Obstacle(double along, @Nullable Entity entity, @Nullable BlockPos block, Direction side) {
+    }
+
+    /** Knows where it came from without there being anything left to point at. */
+    private static final class ShellDamage extends DamageSource {
+        private final Vec3 from;
+
+        ShellDamage(Holder<DamageType> type, Entity gunner, Vec3 from) {
+            super(type, null, gunner);
+            this.from = from;
+        }
+
+        @Override
+        public Vec3 getSourcePosition() {
+            return from;
+        }
+    }
+
+    static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> tick());
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            FLYING.clear();
+            WORN.clear();
+        });
+    }
+
+    /** @param way one block long */
+    static void fire(ServerLevel level, VehicleEntity gun, Entity gunner, ShellKind kind, Vec3 muzzle, Vec3 way) {
+        Flight shell = new Flight(level, gun, gunner, kind, muzzle, way.scale(kind.speed()));
+        FLYING.add(shell);
+        ShellPayloads.tell(level, muzzle, new ShellPayloads.Shot(shell.id, gun.getId(), kind, muzzle, shell.velocity));
+    }
+
+    static boolean isShot(DamageSource source) {
+        return source.is(HIT) || source.is(BULLET);
+    }
+
+    /** Whether a shell from this vehicle stops for something. */
+    static boolean canHit(VehicleEntity gun, Entity other) {
+        return other != gun && !other.isSpectator() && other.isPickable() && !(other instanceof ItemEntity)
+                && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity) && !gun.holds(other);
+    }
+
+    /** What share of the way from one point to the other it meets an entity. More than 1 if it does not. */
+    static double strikes(Entity other, Vec3 from, Vec3 to) {
+        if (other instanceof VehicleEntity vehicle) {
+            VehicleState s = vehicle.state();
+            var start = s.toLocal(Conv.core(from));
+            var along = s.toLocal(Conv.core(to)).sub(start);
+            double nearest = Double.POSITIVE_INFINITY;
+            for (Box hull : vehicle.spec().hull()) {
+                nearest = Math.min(nearest, hull.enteredAt(start, along));
+            }
+            for (PartSpec part : vehicle.spec().parts()) {
+                nearest = Math.min(nearest, part.box().enteredAt(start, along));
+            }
+            return nearest;
+        }
+        AABB box = other.getBoundingBox().inflate(0.1);
+        return box.contains(from) ? 0 : box.clip(from, to).map(hit -> hit.distanceTo(from) / to.distanceTo(from))
+                .orElse(Double.POSITIVE_INFINITY);
+    }
+
+    private static void tick() {
+        // A burst can set off something that fires again
+        for (Flight shell : List.copyOf(FLYING)) {
+            if (!fly(shell)) {
+                FLYING.remove(shell);
+            }
+        }
+        WORN.forEach(Shells::forget);
+    }
+
+    /** @return whether it is still going */
+    private static boolean fly(Flight shell) {
+        ServerLevel level = shell.level;
+        Vec3 from = shell.at;
+        Vec3 to = from.add(shell.velocity.scale(TICK));
+        if (++shell.age > LONGEST_FLIGHT || !level.isLoaded(BlockPos.containing(to))) {
+            return false;
+        }
+        for (Obstacle o : inTheWay(shell, from, to)) {
+            Vec3 where = from.lerp(to, o.along);
+            if (shell.kind.bursts()) {
+                burst(shell, o, where);
+                return false;
+            }
+            if (!pierce(shell, o, where)) {
+                return false;
+            }
+        }
+        shell.at = to;
+        shell.velocity = shell.velocity.add(0, -ShellKind.GRAVITY * TICK, 0);
+        return true;
+    }
+
+    /** Everything along this stretch, nearest first. */
+    private static List<Obstacle> inTheWay(Flight shell, Vec3 from, Vec3 to) {
+        List<Obstacle> found = new ArrayList<>();
+        double length = from.distanceTo(to);
+        BlockGetter.traverseBlocks(from, to, found, (list, pos) -> {
+            BlockState state = shell.level.getBlockState(pos);
+            if (!state.isAir() && !pos.equals(shell.inside)) {
+                BlockHitResult hit = state.getCollisionShape(shell.level, pos).clip(from, to, pos);
+                if (hit != null) {
+                    list.add(new Obstacle(hit.getLocation().distanceTo(from) / length, null, pos.immutable(), hit.getDirection()));
+                }
+            }
+            return null;
+        }, list -> null);
+        for (Entity other : shell.level.getEntities(shell.gun, new AABB(from, to).inflate(1), e -> canHit(shell.gun, e))) {
+            double along = strikes(other, from, to);
+            if (along <= 1) {
+                found.add(new Obstacle(along, other, null, Direction.UP));
+            }
+        }
+        found.sort(Comparator.comparingDouble(Obstacle::along));
+        return found;
+    }
+
+    /** A dart meets something. @return whether it comes out of the other side */
+    private static boolean pierce(Flight shell, Obstacle o, Vec3 where) {
+        if (o.entity != null) {
+            strike(shell, o.entity, where);
+            shell.punch -= BODY;
+            boolean stopped = o.entity instanceof VehicleEntity || shell.punch < 0;
+            tellBurst(shell, o, where, stopped);
+            return !stopped;
+        }
+        BlockPos pos = o.block;
+        if (pos == null) {
+            return true;
+        }
+        Wall wall = wall(shell.level.getBlockState(pos));
+        shell.inside = pos;
+        boolean stopped = shell.punch < wall.thickness();
+        shell.punch -= wall.thickness();
+        tellBurst(shell, o, where, stopped);
+        wear(shell, pos, shell.kind.wear());
+        return !stopped;
+    }
+
+    private static void burst(Flight shell, Obstacle o, Vec3 where) {
+        ServerLevel level = shell.level;
+        tellBurst(shell, o, where, true);
+        if (o.entity != null) {
+            strike(shell, o.entity, where);
+        }
+        // A little way back out, or the wall it struck would hide everyone from it
+        Vec3 middle = where.subtract(shell.velocity.normalize().scale(0.15));
+        ShellDamage splinters = damage(shell, SPLINTERS, middle);
+        double reach = shell.kind.reach();
+        for (Entity other : level.getEntities(o.entity, new AABB(middle, middle).inflate(reach),
+                e -> e.isAlive() && !(e instanceof VehicleEntity) && !(e instanceof ItemEntity) && !e.isSpectator())) {
+            Vec3 body = other.getBoundingBox().getCenter();
+            double away = Math.sqrt(other.getBoundingBox().distanceToSqr(middle));
+            double hurt = shell.kind.splash(away);
+            if (hurt > 0 && (sees(level, middle, body, other) || sees(level, middle, other.getEyePosition(), other))) {
+                other.hurtServer(level, splinters, (float) hurt);
+            }
+        }
+        if (o.block != null) {
+            wear(shell, o.block, shell.kind.wear());
+            for (Direction way : Direction.values()) {
+                wear(shell, o.block.relative(way), shell.kind.wear() * BESIDE);
+            }
+        }
+    }
+
+    private static boolean sees(ServerLevel level, Vec3 from, Vec3 to, Entity who) {
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, who)).getType()
+                == HitResult.Type.MISS;
+    }
+
+    private static void strike(Flight shell, Entity other, Vec3 where) {
+        DamageSource source = damage(shell, shell.kind == ShellKind.BULLET ? BULLET : HIT, where.subtract(shell.velocity.normalize()));
+        if (other instanceof VehicleEntity vehicle) {
+            vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
+        } else {
+            other.hurtServer(shell.level, source, (float) shell.kind.onBodies());
+        }
+    }
+
+    private static ShellDamage damage(Flight shell, ResourceKey<DamageType> type, Vec3 from) {
+        return new ShellDamage(shell.level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type),
+                shell.gunner, from);
+    }
+
+    private static void tellBurst(Flight shell, Obstacle o, Vec3 where, boolean stopped) {
+        int block = o.block == null ? 0 : Block.getId(shell.level.getBlockState(o.block));
+        Vec3 out = o.block == null ? shell.velocity.normalize().scale(-1) : Vec3.atLowerCornerOf(o.side.getUnitVec3i());
+        ShellPayloads.tell(shell.level, where, new ShellPayloads.Burst(shell.id, shell.kind, where, out, block,
+                o.entity instanceof LivingEntity, stopped));
+    }
+
+    // --- Walls ---------------------------------------------------------------------------------
+
+    private static Wall wall(BlockState state) {
+        VoxelMaterial material = BlockMaterialMapper.classify(state);
+        return Wall.of(material.blastResistance(), material.isFragile());
+    }
+
+    /** Wears a block down, and breaks it once it has had enough. */
+    private static void wear(Flight shell, BlockPos pos, double amount) {
+        ServerLevel level = shell.level;
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || !state.getFluidState().isEmpty() || !level.mayInteract(shell.gunner, pos)) {
+            return;
+        }
+        double toughness = wall(state).toughness();
+        if (Double.isInfinite(toughness)) {
+            return;
+        }
+        Map<BlockPos, Damage> worn = WORN.computeIfAbsent(level, l -> new HashMap<>());
+        Damage damage = worn.computeIfAbsent(pos.immutable(), p -> new Damage());
+        damage.wear += amount;
+        damage.last = level.getGameTime();
+        if (damage.wear >= toughness) {
+            worn.remove(pos);
+            level.destroyBlockProgress(crack(pos), pos, -1);
+            level.destroyBlock(pos, false, shell.gunner);
+        } else {
+            level.destroyBlockProgress(crack(pos), pos, (int) (9 * damage.wear / toughness));
+        }
+    }
+
+    /** Cracks belong to whoever is digging. This is nobody. */
+    private static int crack(BlockPos pos) {
+        return Integer.MIN_VALUE | pos.hashCode();
+    }
+
+    private static void forget(ServerLevel level, Map<BlockPos, Damage> worn) {
+        long now = level.getGameTime();
+        for (Iterator<Map.Entry<BlockPos, Damage>> it = worn.entrySet().iterator(); it.hasNext();) {
+            Map.Entry<BlockPos, Damage> entry = it.next();
+            if (now - entry.getValue().last > FORGET) {
+                level.destroyBlockProgress(crack(entry.getKey()), entry.getKey(), -1);
+                it.remove();
+            }
+        }
+    }
+}

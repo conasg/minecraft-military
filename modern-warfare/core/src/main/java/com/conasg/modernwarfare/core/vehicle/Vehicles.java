@@ -33,7 +33,7 @@ public final class Vehicles {
                     bench(1, -1.25), bench(-1, -1.25), bench(1, -2.05), bench(-1, -2.05)),
             100, truckParts(),
             List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)),
-            Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             new Fittings(lamps(0.80, 1.12, 2.485, 0.137), sideWindows(truckParts(), List.of(0), List.of(1)), Optional.empty(), CAB));
 
     /** The big slow six, chosen by ear for the LARS-2. The HIMARS has it too. */
@@ -70,7 +70,7 @@ public final class Vehicles {
             220, larsParts(), List.of(),
             Optional.of(new LauncherSpec(new Vec3(0, 1.45, -2.05), new Vec3(0, 0.72, -0.9), tubes(), 3.2, 0, 50,
                     12, 6, 2, true, List.of(new Vec3(0.95, 0.75, -3.9), new Vec3(-0.95, 0.75, -3.9)),
-                    Optional.empty())), Optional.empty(), Optional.empty(),
+                    Optional.empty())), Optional.empty(), Optional.empty(), Optional.empty(),
             new Fittings(lamps(0.92, 0.98, 4.225, 0.112), sideWindows(larsParts(), List.of(0), List.of(1)), Optional.empty(), CAB));
 
     private static final double HIMARS_TRACK = 1.02;
@@ -99,7 +99,7 @@ public final class Vehicles {
             Optional.of(new LauncherSpec(new Vec3(0, 1.3, -1.75), new Vec3(0, 0.72, -1.15),
                     PodKind.ROCKETS.tubes().stream().map(POD_SEAT::add).toList(), 2 * PodKind.HALF_LENGTH, 0, 60,
                     20, 9, 1, false, List.of(), Optional.of(new CraneSpec(POD_SEAT, 3.9, 4.6, 1.5, 55, 3.2)))),
-            Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.empty(), Optional.empty(),
             new Fittings(List.of(lamp(0.825, 1.11, 3.525, 0.075), lamp(-0.825, 1.11, 3.525, 0.075),
                     lamp(0.985, 1.11, 3.525, 0.055), lamp(-0.985, 1.11, 3.525, 0.055)),
                     sideWindows(himarsParts(), List.of(0, 1), List.of(2, 1)), Optional.empty(), CAB));
@@ -135,6 +135,8 @@ public final class Vehicles {
                     new TrackSpec.Roller(-1.6, 0.95, 0.09), new TrackSpec.Roller(-2.68, 0.74, 0.26)), 84, 0.06)),
             Optional.of(new RampSpec(new Vec3(0, 0.56, -3.14), 108, 2.5, 0.81, 1.38,
                     new Box(-0.64, 0.58, -3.14, 0.64, 2.1, -0.98))),
+            Optional.of(new TurretSpec(new Vec3(-0.25, 2.05, -0.05), new Vec3(0, 0.42, 0.65), 2.36, new Vec3(0.53, 0.82, 0.70),
+                    -9, -6, 59, 60, 60, 1, List.of(1, 2), List.of(75, 225, 800), 6, new Vec3(-0.17, -0.04, 0.78), 1.6)),
             new Fittings(List.of(lamp(1.185, 1.546, 2.66, 0.065), lamp(-1.335, 1.546, 2.66, 0.065),
                     lamp(1.335, 1.546, 2.66, 0.05), lamp(-1.185, 1.546, 2.66, 0.05)),
                     shutters(), Optional.of(new SmokeSpec(smokeTubes())), 0.02));
@@ -220,7 +222,8 @@ public final class Vehicles {
     private static List<PartSpec> bradleyParts() {
         List<PartSpec> parts = new ArrayList<>(List.of(
                 new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-1.05, 0.65, 1.2, 0.05, 1.7, 2.8), 110),
-                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.6, 0.62, -0.7, 0.6, 0.95, 0.6), 80)));
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.6, 0.62, -0.7, 0.6, 0.95, 0.6), 80),
+                new PartSpec("turret", PartSpec.Kind.TURRET, new Box(-1.3, 2.05, -1.15, 0.8, 2.85, 1.05), 160)));
         for (int side = 0; side < 2; side++) {
             double x = side == 0 ? BRADLEY_TRACK : -BRADLEY_TRACK;
             parts.add(new PartSpec(side == 0 ? "track_left" : "track_right", PartSpec.Kind.TRACK,

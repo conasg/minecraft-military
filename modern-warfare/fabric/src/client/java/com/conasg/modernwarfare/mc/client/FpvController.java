@@ -85,6 +85,11 @@ public final class FpvController {
 
     public static void begin(int id) {
         Minecraft mc = Minecraft.getInstance();
+        for (KeyMapping key : new KeyMapping[] {EXIT_KEY, CAMERA_KEY, LAND_KEY}) {
+            while (key.consumeClick()) {
+                // pressed for something else before the flight
+            }
+        }
         session = new FpvClientSession(id, mc.player);
         DroneEntity drone = drone();
         if (drone != null) {

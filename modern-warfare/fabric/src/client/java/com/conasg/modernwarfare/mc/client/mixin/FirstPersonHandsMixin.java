@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +14,7 @@ public abstract class FirstPersonHandsMixin {
 
     @Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$handsOnTheWheel(CallbackInfo ci) {
-        if (VehicleDriver.isDriving()) {
+        if (VehicleDriver.isDriving() || GunnerSight.isOn()) {
             ci.cancel();
         }
     }

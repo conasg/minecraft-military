@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bpy  # noqa: E402
+import bpy
+import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 from mesh_kit import ASSETS, Part, Sheet, face_normal, frame, material, new_scene, place, render  # noqa: E402
@@ -26,7 +27,7 @@ SPROCKET, IDLER, SHOE = (2.72, 0.84, 0.29), (-2.68, 0.74, 0.26), 0.06
 ROLLERS = ((1.25, 0.97, 0.09), (-0.4, 0.97, 0.09), (-1.6, 0.95, 0.09))
 LINKS = 84
 TURRET = (-0.25, 2.05, -0.05)
-GUN_Y = 0.42
+GUN_Y, GUN_Z = 0.42, 0.65  # what the gun tips about, from the ring
 HINGE = (0.0, 0.56, -3.14)
 STEERING = (0.72, 1.28, 1.82)
 STEERING_TILT = 50.0
@@ -199,7 +200,6 @@ def hull(s: Sheet, name: str = "bradley", burnt: bool = False) -> Part:
     back(p, hide)
     drivers_place(p, burnt)
     troops_place(p, burnt)
-    turret(p, hide, burnt)
     return p
 
 
@@ -423,6 +423,31 @@ LOWER = [(-0.62, 1.08), (0.62, 1.08), (1.02, 0.55), (1.02, -0.75), (0.60, -1.08)
 UPPER = [(-0.50, 0.72), (0.50, 0.72), (0.86, 0.42), (0.86, -0.72), (0.50, -0.98), (-0.50, -0.98), (-0.86, -0.72), (-0.86, 0.42)]
 
 
+def around(p: Part, x: float, y: float, z: float) -> Part:
+    """Moves a part so that it turns about this place."""
+    p.faces = [([v - Vector((x, y, z)) for v in pts], uvs) for pts, uvs in p.faces]
+    return p
+
+
+def turret_parts(s: Sheet, burnt: bool = False) -> list[Part]:
+    """The turret, which turns; the gun's mount, which tips in it; and the barrel, which also kicks back."""
+    end = "_wreck" if burnt else ""
+    p, mount, barrel = (Part(f"bradley_{name}{end}", s) for name in ("turret", "mount", "barrel"))
+    turret(p, Hide(p, LIVERY), burnt)
+    gun(mount, barrel, Hide(mount, LIVERY))
+    if burnt:
+        for part in (p, mount, barrel):
+            buckle(part, 25, lambda v: None)
+    x, y, z = TURRET
+    return [around(p, x, y, z), around(mount, x, y + GUN_Y, z + GUN_Z), around(barrel, x, y + GUN_Y, z + GUN_Z)]
+
+
+def turret_at(parts, turn: float = 0.0, up: float = 0.0):
+    ring = Matrix.Translation(TURRET) @ Matrix.Rotation(math.radians(turn), 4, "Y")
+    tipped = ring @ Matrix.Translation((0, GUN_Y, GUN_Z)) @ Matrix.Rotation(math.radians(-up), 4, "X")
+    return zip(parts, (ring, tipped, tipped))
+
+
 def turret(p: Part, hide: Hide, burnt: bool) -> None:
     cx, base, cz = TURRET
     lo, hi = base + 0.06, 2.80
@@ -441,7 +466,6 @@ def turret(p: Part, hide: Hide, burnt: bool) -> None:
         hide.quad([at(q, hi) for q in ring], (0, 1, 0))
         ring = [LOWER[0], LOWER[i], LOWER[i + 1]] + ([LOWER[i + 2]] if i + 2 < n else [])
         hide.quad([at(q, lo) for q in ring], (0, -1, 0))
-    gun(p, hide)
     # Two hatches, the commander's sight, the gunner's sight in its armoured box
     for x in (GUNNER[0], COMMANDER[0]):
         p.lathe([("edge", [(0.27, 0), (0.27, 0.05), (0.22, 0.09), (0.0, 0.10)])], frame((x, hi, -0.22), "y"), 12)
@@ -482,17 +506,22 @@ def turret(p: Part, hide: Hide, burnt: bool) -> None:
     inside_turret(p, burnt)
 
 
-def gun(p: Part, hide: Hide) -> None:
-    """The 25 mm cannon and, beside it, the machine gun's port."""
+def gun(mount: Part, barrel: Part, hide: Hide) -> None:
+    """The 25 mm cannon and, beside it, the machine gun."""
     cx, base, cz = TURRET
     y = base + GUN_Y
-    hide.box((cx - 0.26, y - 0.18, 0.72), (cx + 0.26, y + 0.20, 1.10), "-z")
-    along = frame((cx, y, 0), "z")
-    p.lathe([("edge", [(0.115, 1.10), (0.10, 1.28), (0.062, 1.30)]), ("chassis", [(0.055, 1.30), (0.050, 1.9), (0.040, 2.0),
-             (0.036, 2.72)]), ("edge", [(0.050, 2.72), (0.050, 2.96), (0.030, 2.96)]), ("dark", [(0.022, 2.96), (0.022, 2.85), (0.0, 2.85)])],
-            along, 12)
-    p.lathe([("chassis", [(0.03, 1.08), (0.03, 1.20), (0.015, 1.20)]), ("dark", [(0.012, 1.20), (0.0, 1.18)])],
-            frame((cx - 0.17, y - 0.04, 0), "z"), 8)
+    hide.box((cx - 0.26, y - 0.18, cz + GUN_Z), (cx + 0.26, y + 0.20, 1.10), "-z")
+    mount.lathe([("edge", [(0.115, 1.10), (0.10, 1.28), (0.062, 1.30)]), ("dark", [(0.062, 1.30), (0.052, 1.29)])],
+                frame((cx, y, 0), "z"), 12)
+    mount.lathe([("edge", [(0.045, 1.08), (0.045, 1.14), (0.018, 1.15)]), ("chassis", [(0.018, 1.15), (0.018, 1.28), (0.026, 1.28), (0.026, 1.38), (0.014, 1.38)]),
+                 ("dark", [(0.014, 1.38), (0.0, 1.36)])],
+                frame((cx - 0.17, y - 0.04, 0), "z"), 8)
+    # The breech, inside between the crew
+    mount.box((cx - 0.08, y - 0.23, -0.10), (cx + 0.08, y + 0.05, 0.56), "chassis", "chassis")
+    mount.lathe([("bright", [(0.0, 0), (0.035, 0), (0.035, 0.16), (0.0, 0.16)])], frame((cx, y - 0.07, -0.20), "z"), 8)
+    barrel.lathe([("chassis", [(0.055, 1.12), (0.055, 1.30), (0.050, 1.9), (0.040, 2.0), (0.036, 2.72)]),
+                  ("edge", [(0.036, 2.72), (0.050, 2.72), (0.050, 2.96), (0.030, 2.96)]),
+                  ("dark", [(0.022, 2.96), (0.022, 2.85), (0.0, 2.85)])], frame((cx, y, 0), "z"), 12)
 
 
 def inside_turret(p: Part, burnt: bool) -> None:
@@ -502,10 +531,8 @@ def inside_turret(p: Part, burnt: bool) -> None:
     wall(p, "z", z1, (x0, x1), (y0, y1), [((-0.96, -0.56), look), ((0.06, 0.46), look)], -1, "pale")
     wall(p, "x", x0, (z0, z1), (y0, y1), [((-0.24, 0.30), look)], 1, "pale")
     wall(p, "x", x1, (z0, z1), (y0, y1), [((-0.24, 0.30), look)], -1, "pale")
-    # The breech between them, with its ammunition chutes
-    p.box((-0.33, 2.24, -0.10), (-0.17, 2.52, 0.45), "chassis", "chassis")
-    p.box((-0.36, 2.06, 0.02), (-0.14, 2.24, 0.45), "edge", "edge")
-    p.lathe([("bright", [(0.0, 0), (0.035, 0), (0.035, 0.16), (0.0, 0.16)])], frame((-0.25, 2.40, -0.20), "z"), 8)
+    # The ammunition boxes under the breech
+    p.box((-0.36, 1.92, 0.08), (-0.14, 2.10, 0.45), "edge", "edge")
     # A panel and hand grips each
     for x in (GUNNER[0], COMMANDER[0]):
         p.box((x - 0.20, 2.02, 0.36), (x + 0.20, 2.29, 0.45), "edge", "edge")
@@ -612,7 +639,7 @@ def ramp_at(opened: float) -> Matrix:
 
 
 def wreck(s: Sheet) -> Part:
-    """What a fire leaves, in one piece, with the left track run off and the ramp hanging."""
+    """What a fire leaves of the hull, in one piece, with the left track run off and the ramp hanging."""
     p = hull(s, "bradley_wreck", burnt=True)
 
     def sag(v: Vector) -> None:
@@ -632,41 +659,72 @@ def wreck(s: Sheet) -> Part:
     return p
 
 
-def save_icon() -> None:
+def write_png(path, width: int, height: int, pixels) -> None:
+    """``pixels`` run from the bottom row up, red, green, blue and how solid."""
+    image = bpy.data.images.new(path.stem, width, height, alpha=True)
+    image.colorspace_settings.name = "sRGB"
+    image.pixels.foreach_set(pixels)
+    image.filepath_raw = str(path)
+    image.file_format = "PNG"
+    image.save()
+
+
+def icon(name: str, rows, colours) -> None:
+    pixels = []
+    for row in reversed(rows):
+        for c in row:
+            pixels += [int(colours[c][i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1.0] if c in colours else [0.0] * 4
+    write_png(ASSETS / "textures" / "item" / f"{name}.png", 16, 16, pixels)
+
+
+def save_pictures() -> None:
     """The smoke grenade: a grey-green can with a white band, a primer below and a rounded cap."""
     rows = ["................", "................", "......3443......", ".....344443.....", "....34444443....", "....35666753....",
             "....35666753....", "....34444443....", "....34454443....", "....34454443....", "....34454443....", "....34454443....",
             "....23333332....", ".....111111.....", "......1221......", "................"]
     colours = {"1": "3a3c3b", "2": "2b2f26", "3": "3f4833", "4": "5f6b4b", "5": "7d8a66", "6": "d9dcd6", "7": "b3b8ae"}
-    image = bpy.data.images.new("smoke_grenade", 16, 16, alpha=True)
-    image.colorspace_settings.name = "sRGB"
-    pixels = []
-    for row in reversed(rows):
-        for c in row:
-            pixels += [int(colours[c][i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1.0] if c in colours else [0.0] * 4
-    image.pixels.foreach_set(pixels)
-    image.filepath_raw = str(ASSETS / "textures" / "item" / "smoke_grenade.png")
-    image.file_format = "PNG"
-    image.save()
+    icon("smoke_grenade", rows, colours)
+    # Three shells of the belt standing in their box. Black tips go through armour, yellow ones burst
+    rows = ["................", "...a....a....a..", "...a....a....a..", "..bab..bab..bab.", "..bbc..bbc..bbc.", "..bbc..bbc..bbc.",
+            "..ddd..ddd..ddd.", "..efg..efg..efg.", "..efg..efg..efg.", ".11111111111111.", ".12222222222223.", ".12444442222223.",
+            ".12222222222223.", ".12222222222223.", ".13333333333333.", "................"]
+    brass = {"d": "7a5a22", "e": "e0b45a", "f": "c2933c", "g": "8f6a28", "1": "6b7550", "2": "59633f", "3": "3b442b"}
+    icon("armour_piercing_shells", rows, brass | {"a": "8d9296", "b": "33373a", "c": "1f2224", "4": "33373a"})
+    icon("explosive_shells", rows, brass | {"a": "6d7276", "b": "e3c22e", "c": "a88c1a", "4": "e3c22e"})
+    # A tin of belted bullets, with the end of the belt hanging out
+    rows = ["................", "................", "......1111......", ".....1....1.....", "..111111111111..", "..122222222223..",
+            "..122222222223..", "..1aaaaaaaaa23..", "..1bcbcbcbcb23..", "..1bcbcbcbcb23..", "..1dcdcdcdcd23..", "..122222222223..",
+            "..122222222223..", "..133333333333..", "................", "................"]
+    icon("machine_gun_belt", rows, {"1": "6b7550", "2": "59633f", "3": "3b442b", "a": "b06a3c", "b": "e0b45a", "c": "4a4a44", "d": "a87a30"})
+    # The dark round the gunner's sight
+    size = 512
+    across = (np.arange(size) + 0.5) / size * 2 - 1
+    out = np.hypot(across[None, :], across[:, None])
+    dark = np.zeros((size, size, 4), np.float32)
+    dark[..., 3] = np.clip((out - 0.955) / 0.03, 0, 1)
+    write_png(ASSETS / "textures" / "gui" / "gunner_sight.png", size, size, dark.ravel())
 
 
 def main() -> None:
     sheet = paint()
     burnt = burn(sheet)
     whole, door, steer, gear, wrecked = hull(sheet), ramp(sheet), yoke(sheet), running_gear(sheet), wreck(burnt)
-    for part in [whole, door, steer, *gear.values(), wrecked, needle(sheet, "bradley_needle"), *shutters(sheet)]:
+    top, scorched_top = turret_parts(sheet), turret_parts(burnt, True)
+    for part in [whole, door, steer, *gear.values(), wrecked, *top, *scorched_top, needle(sheet, "bradley_needle"), *shutters(sheet)]:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()
-    save_icon()
+    save_pictures()
     image = sheet.save(ASSETS / "textures" / "entity" / "bradley.png")
     scorched = burnt.save(ASSETS / "textures" / "entity" / "bradley_wreck.png")
     if "preview" not in sys.argv:
         return
     mat = material(image)
 
-    def bradley(at: Matrix, opened: float) -> None:
+    def bradley(at: Matrix, opened: float, turn: float = 0.0, up: float = 0.0) -> None:
         place(whole, mat, at)
+        for part, there in turret_at(top, turn, up):
+            place(part, mat, at @ there)
         place(door, mat, at @ ramp_at(opened))
         place(steer, mat, at @ Matrix.Translation(STEERING) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X"))
         for part, there in wheels_at(gear):
@@ -678,13 +736,16 @@ def main() -> None:
             place(belt, mat, at @ Matrix.Translation((side * TRACK, 0, 0)))
 
     bradley(Matrix.Identity(4), 0)
-    bradley(Matrix.Translation((9, 0, 0)), 108)
-    place(wrecked, material(scorched), Matrix.Translation((-9, 0, 0)))
+    bradley(Matrix.Translation((9, 0, 0)), 108, 100, 50)
+    ruined = material(scorched)
+    place(wrecked, ruined, Matrix.Translation((-9, 0, 0)))
+    for part, there in turret_at(scorched_top, 30, -8):
+        place(part, ruined, Matrix.Translation((-9, -0.06, 0)) @ there)
     render("bradley", [
         ((5.4, 2.8, 7.0), (0, 1.3, 0), 38), ((-5.8, 3.4, -6.4), (0, 1.3, 0), 38), ((8.0, 1.2, 0.2), (0, 1.2, 0), 32),
         ((10.6, 2.2, -8.0), (9, 1.2, -2.4), 38), ((0.72, 1.80, 1.4), (0.72, 1.62, 2.4), 18),
         ((0.15, 2.48, 0.0), (0.15, 2.38, 1.0), 18), ((0.74, 1.80, -2.05), (-1.2, 1.5, -2.0), 18),
-        ((-3.4, 3.0, 6.6), (-9, 1.2, 0), 40), ((0.4, 5.4, 6.8), (0, 1.4, 0), 40)])
+        ((-3.4, 3.0, 6.6), (-9, 1.2, 0), 40), ((0.4, 5.4, 6.8), (0, 1.4, 0), 40), ((14.2, 3.6, 4.0), (9, 2.0, 0), 34)])
 
 
 main()

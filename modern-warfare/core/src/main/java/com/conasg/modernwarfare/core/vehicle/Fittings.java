@@ -15,4 +15,9 @@ public record Fittings(List<LampSpec> lamps, List<WindowSpec> windows, Optional<
         lamps = List.copyOf(lamps);
         windows = List.copyOf(windows);
     }
+
+    /** Whether the sides are thick enough to keep small shells away from the people inside. */
+    public boolean armoured() {
+        return muffled < 0.1;
+    }
 }

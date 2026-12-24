@@ -15,6 +15,7 @@ import com.conasg.modernwarfare.core.vehicle.BuildZone;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
@@ -30,6 +31,7 @@ import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
 import com.conasg.modernwarfare.mc.vehicle.SmokeGrenadeEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
+import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
 import com.conasg.overpressure.mc.api.OverpressureQueries;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.overpressure.core.spec.BlastProfile;
@@ -49,6 +51,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -793,6 +796,182 @@ public class VehicleGameTests {
 
     private static int smokeGrenades(GameTestHelper helper, VehicleEntity near) {
         return helper.getLevel().getEntitiesOfClass(SmokeGrenadeEntity.class, near.getBoundingBox().inflate(40)).size();
+    }
+
+    /** A loaded Bradley with somebody in the gunner's seat, side on to the length of the arena. */
+    private static VehicleEntity gunship(GameTestHelper helper, ServerPlayer gunner) {
+        for (int y = 1; y <= 5; y++) {
+            for (int z = 1; z <= 11; z++) {
+                helper.setBlock(new BlockPos(39, y, z), Blocks.OBSIDIAN); // stray shells stop here
+            }
+        }
+        VehicleEntity bradley = VehicleEntity.create(helper.getLevel(), Vehicles.BRADLEY);
+        if (bradley == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        bradley.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        helper.getLevel().addFreshEntity(bradley);
+        gunner.setGameMode(GameType.SURVIVAL);
+        gunner.setPos(bradley.position().add(3, 0, 0));
+        return bradley;
+    }
+
+    private static VehicleTurret turret(VehicleEntity vehicle) {
+        VehicleTurret turret = vehicle.turret();
+        if (turret == null) {
+            throw assertFail("it should have a turret");
+        }
+        return turret;
+    }
+
+    private static void sitAsGunner(ServerPlayer player, VehicleEntity vehicle) {
+        check(player.startRiding(vehicle, true, true), "there is room");
+        for (int i = 0; i < 9 && vehicle.seatOf(player) != 1; i++) {
+            vehicle.nextSeat(player);
+        }
+        check(vehicle.seatOf(player) == 1, "in the gunner's seat");
+    }
+
+    /** What the gunner's own game sends each tick. */
+    private static void aim(ServerPlayer gunner, VehicleEntity vehicle, Vec3 at, boolean fire, ShellKind kind) {
+        Vec3 way = at.subtract(Conv.mc(turret(vehicle).sight(1.0f)));
+        turret(vehicle).hold(gunner, Math.toDegrees(Math.atan2(-way.x, way.z)),
+                -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())), fire && kind != ShellKind.BULLET,
+                fire && kind == ShellKind.BULLET, kind);
+    }
+
+    public void vehicleTurretHitsWhatItLooksAt(GameTestHelper helper) {
+        floor(helper);
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        VehicleEntity bradley = gunship(helper, gunner);
+        VehicleTurret turret = turret(bradley);
+        BlockPos mark = new BlockPos(34, 2, 6);
+        helper.setBlock(mark.below(), Blocks.STONE);
+        helper.setBlock(mark, Blocks.STONE);
+        Vec3 at = Vec3.atCenterOf(helper.absolutePos(mark));
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            check(turret.gun().rounds(ShellKind.EXPLOSIVE) == 0, "a new one comes without shells");
+            gunner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.EXPLOSIVE_SHELLS, 3));
+            bradley.interact(gunner, InteractionHand.MAIN_HAND, bradley.position());
+            bradley.interact(gunner, InteractionHand.MAIN_HAND, bradley.position());
+            check(turret.gun().rounds(ShellKind.EXPLOSIVE) == 25 && gunner.getMainHandItem().getCount() == 2, "one box at a time");
+            sitAsGunner(gunner, bradley);
+        }).thenExecute(() -> {
+            for (int i = 0; i < 12; i++) {
+                gunner.getCooldowns().tick(); // a player without a real connection does not tick
+            }
+            gunner.getMainHandItem().use(helper.getLevel(), gunner, InteractionHand.MAIN_HAND);
+            check(turret.gun().rounds(ShellKind.EXPLOSIVE) == 50, "loaded from the seat, " + turret.gun().rounds(ShellKind.EXPLOSIVE));
+        }).thenExecuteFor(40, () -> aim(gunner, bradley, at, false, ShellKind.EXPLOSIVE)).thenExecute(() -> {
+            check(Math.abs(turret.turn() - 90) < 4, "turned to the left, " + turret.turn());
+            double range = at.distanceTo(Conv.mc(turret.sight(1.0f)));
+            check(Math.abs(turret.range() - range) < 1, "measured " + turret.range() + ", not " + range);
+            Vec3 aside = Conv.mc(turret.landing(1.0f)).subtract(at);
+            check(Math.abs(aside.y) < 0.12 && Math.abs(aside.z) < 0.12, "and straight at it, not " + aside);
+            check(gunner.getX() > bradley.getX() - 0.3 && gunner.getZ() < bradley.getZ() - 0.2, "the gunner turned with it, to "
+                    + gunner.position().subtract(bradley.position()));
+            helper.assertBlockPresent(Blocks.STONE, mark);
+        }).thenExecuteFor(40, () -> aim(gunner, bradley, at, true, ShellKind.EXPLOSIVE)).thenIdle(5).thenExecute(() -> {
+            int left = turret.gun().rounds(ShellKind.EXPLOSIVE);
+            check(left >= 42 && left <= 44, "two hundred a minute, leaving " + left);
+            helper.assertBlockPresent(Blocks.AIR, mark);
+            helper.assertBlockPresent(Blocks.OBSIDIAN, new BlockPos(39, 2, 6));
+            gunner.discard();
+            bradley.discard();
+        }).thenSucceed();
+    }
+
+    public void vehicleShellsGoThroughAndBurst(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        VehicleEntity bradley = gunship(helper, gunner);
+        bradley.fillUp();
+        BlockPos planks = new BlockPos(18, 2, 3);
+        helper.setBlock(planks, Blocks.OAK_PLANKS);
+        Villager hiding = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, new BlockPos(19, 1, 3));
+        VehicleEntity truck = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, level, Vehicles.UTILITY_TRUCK);
+        truck.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(30, 1, 7))), 0.0f);
+        level.addFreshEntity(truck);
+        Villager driver = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, new BlockPos(33, 1, 9));
+        int wheel = truck.spec().parts().stream().map(PartSpec::id).toList().indexOf("wheel_front_right");
+        Vec3 board = Vec3.atCenterOf(helper.absolutePos(planks));
+        helper.startSequence().thenExecuteAfter(15, () -> {
+            check(driver.startRiding(truck, true, true) && truck.driverSeat() == driver, "at the wheel");
+            sitAsGunner(gunner, bradley);
+        }).thenExecuteFor(40, () -> aim(gunner, bradley, board, false, ShellKind.ARMOUR_PIERCING)).thenExecute(() ->
+            aim(gunner, bradley, board, true, ShellKind.ARMOUR_PIERCING)
+        ).thenIdle(4).thenExecute(() -> {
+            check(turret(bradley).gun().rounds(ShellKind.ARMOUR_PIERCING) == 74, "one shot");
+            helper.assertBlockPresent(Blocks.OAK_PLANKS, planks);
+            check(!hiding.isAlive(), "a plank does not stop it, and it kills");
+            hiding.discard();
+        }).thenExecuteFor(40, () -> aim(gunner, bradley, part(truck, wheel), false, ShellKind.EXPLOSIVE)).thenExecute(() ->
+            aim(gunner, bradley, part(truck, wheel), true, ShellKind.EXPLOSIVE)
+        ).thenIdle(4).thenExecute(() -> {
+            check(truck.damage().isBroken(wheel), "it bursts the tyre");
+            check(truck.damage().health() > 0.5, "one shell does not wreck a truck");
+            driver.setHealth(driver.getMaxHealth());
+        }).thenIdle(20).thenExecuteFor(20, () -> aim(gunner, bradley, driver.getEyePosition(), false, ShellKind.ARMOUR_PIERCING))
+                .thenExecute(() -> aim(gunner, bradley, driver.getEyePosition(), true, ShellKind.ARMOUR_PIERCING))
+                .thenIdle(4).thenExecute(() -> {
+                    check(!driver.isAlive(), "a door does not stop a shell");
+                    check(bradley.damage().health() >= 1, "and the gun does its own vehicle no harm");
+                    driver.discard();
+                    truck.discard();
+                    gunner.discard();
+                    bradley.discard();
+                }).thenSucceed();
+    }
+
+    /** A pillager dies of one explosive shell, and of a short burst from the machine gun, which also bursts tyres. */
+    public void vehicleGunsKillAPillager(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        VehicleEntity bradley = gunship(helper, gunner);
+        VehicleTurret turret = turret(bradley);
+        LivingEntity first = helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(30, 1, 3));
+        LivingEntity second = helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(30, 1, 8));
+        VehicleEntity truck = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, level, Vehicles.UTILITY_TRUCK);
+        truck.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(22, 1, 9))), 0.0f);
+        int wheel = truck.spec().parts().stream().map(PartSpec::id).toList().indexOf("wheel_front_right");
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            gunner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.MACHINE_GUN_BELT, 1));
+            bradley.interact(gunner, InteractionHand.MAIN_HAND, bradley.position());
+            check(turret.gun().rounds(ShellKind.BULLET) == 200, "a belt of 200, not " + turret.gun().rounds(ShellKind.BULLET));
+            turret.gun().setRounds(ShellKind.EXPLOSIVE, 25);
+            gunner.setPos(bradley.position().add(2.2, 0, 1.6));
+            check(gunner.startRiding(bradley, true, true) && bradley.seatOf(gunner) == 0, "at the wheel");
+            bradley.nextSeat(gunner);
+            check(bradley.seatOf(gunner) == 1, "straight to the gunner's seat, not " + bradley.seatOf(gunner));
+        }).thenExecuteFor(40, () -> aim(gunner, bradley, first.getBoundingBox().getCenter(), false, ShellKind.EXPLOSIVE))
+                .thenExecute(() -> aim(gunner, bradley, first.getBoundingBox().getCenter(), true, ShellKind.EXPLOSIVE))
+                .thenIdle(4).thenExecute(() -> {
+                    check(turret.gun().rounds(ShellKind.EXPLOSIVE) == 24, "one shell");
+                    check(!first.isAlive(), "is enough, not leaving " + first.getHealth());
+                    check(second.getHealth() == second.getMaxHealth(), "and no further than it should");
+                }).thenExecuteFor(20, () -> aim(gunner, bradley, second.getBoundingBox().getCenter(), false, ShellKind.EXPLOSIVE))
+                .thenExecuteFor(10, () -> aim(gunner, bradley, second.getBoundingBox().getCenter(), true, ShellKind.BULLET))
+                .thenIdle(8).thenExecute(() -> {
+                    int fired = 200 - turret.gun().rounds(ShellKind.BULLET);
+                    check(fired >= 5 && fired <= 10, "a short burst, not " + fired);
+                    check(turret.gun().rounds(ShellKind.EXPLOSIVE) == 24, "the cannon stayed quiet");
+                    check(!second.isAlive(), "a burst kills, not leaving " + second.getHealth());
+                    level.addFreshEntity(truck);
+                }).thenExecuteFor(30, () -> aim(gunner, bradley, part(truck, wheel), false, ShellKind.EXPLOSIVE))
+                .thenExecuteFor(30, () -> aim(gunner, bradley, part(truck, wheel), true, ShellKind.BULLET))
+                .thenIdle(5).thenExecute(() -> {
+                    check(truck.damage().isBroken(wheel), "bullets burst a tyre");
+                    check(truck.damage().health() > 0.7, "but do little to a truck, leaving " + truck.damage().health());
+                    truck.discard();
+                    gunner.discard();
+                    bradley.discard();
+                }).thenSucceed();
+    }
+
+    private static Vec3 part(VehicleEntity vehicle, int part) {
+        return Conv.mc(vehicle.state().toWorld(vehicle.spec().parts().get(part).box().middle()));
     }
 
     /** Its crane fetches a pod, then swaps it for another, leaving the first on the ground. */

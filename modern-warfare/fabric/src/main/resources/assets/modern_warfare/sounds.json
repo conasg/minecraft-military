@@ -325,5 +325,102 @@
         "attenuation_distance": 120
       }
     ]
+  },
+  "cannon_fire": {
+    "subtitle": "subtitles.modern_warfare.cannon",
+    "sounds": [
+      {
+        "name": "modern_warfare:cannon_fire1",
+        "attenuation_distance": 220
+      },
+      {
+        "name": "modern_warfare:cannon_fire2",
+        "attenuation_distance": 220
+      },
+      {
+        "name": "modern_warfare:cannon_fire3",
+        "attenuation_distance": 220
+      }
+    ]
+  },
+  "cannon_far": {
+    "subtitle": "subtitles.modern_warfare.cannon",
+    "sounds": [
+      {
+        "name": "modern_warfare:cannon_far",
+        "attenuation_distance": 420
+      }
+    ]
+  },
+  "cannon_inside": {
+    "subtitle": "subtitles.modern_warfare.cannon",
+    "sounds": [
+      {
+        "name": "modern_warfare:cannon_inside1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "modern_warfare:cannon_inside2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "modern_warfare:cannon_inside3",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "shell_burst": {
+    "subtitle": "subtitles.modern_warfare.shell_burst",
+    "sounds": [
+      {
+        "name": "modern_warfare:shell_burst",
+        "attenuation_distance": 200
+      }
+    ]
+  },
+  "shell_clang": {
+    "subtitle": "subtitles.modern_warfare.shell_hit",
+    "sounds": [
+      {
+        "name": "modern_warfare:shell_clang",
+        "attenuation_distance": 110
+      }
+    ]
+  },
+  "shell_thud": {
+    "subtitle": "subtitles.modern_warfare.shell_hit",
+    "sounds": [
+      {
+        "name": "modern_warfare:shell_thud",
+        "attenuation_distance": 70
+      }
+    ]
+  },
+  "machine_gun": {
+    "subtitle": "subtitles.modern_warfare.machine_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:machine_gun",
+        "attenuation_distance": 180
+      }
+    ]
+  },
+  "machine_gun_inside": {
+    "subtitle": "subtitles.modern_warfare.machine_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:machine_gun_inside",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "machine_gun_end": {
+    "subtitle": "subtitles.modern_warfare.machine_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:machine_gun_end",
+        "attenuation_distance": 180
+      }
+    ]
   }
 }

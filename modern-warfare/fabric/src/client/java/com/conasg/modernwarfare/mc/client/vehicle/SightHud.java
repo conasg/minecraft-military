@@ -1,0 +1,186 @@
+package com.conasg.modernwarfare.mc.client.vehicle;
+
+import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
+import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+/** What the gunner reads in the sight: the cross, where the gun really points, the range and the shells left. */
+public final class SightHud {
+
+    private static final Identifier MASK = ModernWarfare.id("textures/gui/gunner_sight.png");
+    private static final int GREEN = 0xFF7DFF8C;
+    private static final int DIM = 0xB0559C5F;
+    private static final int AMBER = 0xFFFFB428;
+    private static final int RED = 0xFFFF5A46;
+    private static final int BLACK = 0xFF000000;
+    private static final int MASK_SIZE = 512;
+    /** The round opening is a little taller than the screen, so only the corners go dark. */
+    private static final double MASK_SHARE = 1.36;
+    /** From its middle to its edge, as a share of the screen's height. */
+    private static final double OPENING = 0.65;
+    private static final int COLUMN = 56;
+    private static final int HINT_TICKS = 160;
+    private static final int LOW = 15;
+    private static final int LOW_BELT = 100;
+    /** How near the gun must be to the cross to count as on it, in degrees. */
+    private static final double ON = 0.25;
+
+    private SightHud() {
+    }
+
+    /** Returns true if it took over the screen this frame. */
+    public static boolean extractIfActive(GuiGraphicsExtractor g, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        VehicleTurret turret = GunnerSight.turret();
+        VehicleEntity vehicle = GunnerSight.vehicle();
+        LocalPlayer player = mc.player;
+        if (turret == null || vehicle == null || player == null) {
+            return false;
+        }
+        int w = g.guiWidth();
+        int h = g.guiHeight();
+        drawMask(g, w, h);
+        drawCross(g, w / 2, h / 2);
+        double off = drawGun(g, mc, turret, player, w, h, partialTick);
+        drawText(g, mc, turret, vehicle, w, h, off);
+        drawHeading(g, turret, w / 2, h - 34, partialTick);
+        return true;
+    }
+
+    private static void drawMask(GuiGraphicsExtractor g, int w, int h) {
+        int size = (int) Math.round(Math.max(h * MASK_SHARE, 1));
+        int x = (w - size) / 2;
+        int y = (h - size) / 2;
+        g.blit(RenderPipelines.GUI_TEXTURED, MASK, x, y, 0f, 0f, size, size, MASK_SIZE, MASK_SIZE, MASK_SIZE, MASK_SIZE);
+        if (x > 0) {
+            g.fill(0, 0, x, h, BLACK);
+            g.fill(x + size, 0, w, h, BLACK);
+        }
+    }
+
+    private static void drawCross(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x - 60, y, x - 9, y + 1, GREEN);
+        g.fill(x + 10, y, x + 61, y + 1, GREEN);
+        g.fill(x, y + 10, x + 1, y + 46, GREEN);
+        g.fill(x, y - 24, x + 1, y - 9, GREEN);
+        for (int i = 1; i <= 3; i++) {
+            g.fill(x - 10 - i * 12, y - 2, x - 9 - i * 12, y + 3, GREEN);
+            g.fill(x + 10 + i * 12, y - 2, x + 11 + i * 12, y + 3, GREEN);
+            g.fill(x - 2, y + 8 + i * 9, x + 3, y + 9 + i * 9, GREEN);
+        }
+        g.fill(x, y, x + 1, y + 1, GREEN);
+    }
+
+    /**
+     * Marks where a shell fired now would go.
+     *
+     * @return how far that is from the cross, in degrees
+     */
+    private static double drawGun(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, LocalPlayer player,
+                                  int w, int h, float partialTick) {
+        Vec3 way = turret.landing(partialTick).sub(turret.sight(partialTick));
+        Vec3 look = GunnerSight.look(player);
+        Vec3 right = look.cross(Vec3.UP).normalize();
+        Vec3 up = right.cross(look);
+        double ahead = way.dot(look);
+        double off = Math.toDegrees(Math.acos(Math.clamp(ahead / way.length(), -1.0, 1.0)));
+        if (ahead <= 0) {
+            return off;
+        }
+        double scale = h / 2.0 / Math.tan(Math.toRadians(mc.gameRenderer.mainCamera().getFov()) / 2);
+        double edge = h * 0.42;
+        double dx = way.dot(right) / ahead * scale;
+        double dy = -way.dot(up) / ahead * scale;
+        double out = Math.hypot(dx, dy);
+        if (out > edge) {
+            dx *= edge / out;
+            dy *= edge / out;
+        }
+        int x = w / 2 + (int) Math.round(dx);
+        int y = h / 2 + (int) Math.round(dy);
+        int colour = off < ON ? GREEN : AMBER;
+        for (int side = -1; side <= 1; side += 2) {
+            g.fill(x + side * 6, y - 3, x + side * 6 + 1, y + 4, colour);
+            g.fill(x + side * 6 - (side > 0 ? 2 : 0), y - 3, x + side * 6 + (side > 0 ? 1 : 3), y - 2, colour);
+            g.fill(x + side * 6 - (side > 0 ? 2 : 0), y + 3, x + side * 6 + (side > 0 ? 1 : 3), y + 4, colour);
+        }
+        return off;
+    }
+
+    private static void drawText(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, VehicleEntity vehicle,
+                                 int w, int h, double off) {
+        // Beside the opening if the screen is wide enough, else just inside it
+        int beside = w / 2 - (int) (h * OPENING) - COLUMN;
+        int left = beside >= 0 ? beside : Math.max(6, w / 2 - (int) (h * OPENING) + 8);
+        int right = w - left;
+        boolean measured = turret.range() < VehicleTurret.FURTHEST;
+        Component range = measured
+                ? Component.translatable("gui.modern_warfare.sight.range", String.format("%03d", Math.round(turret.range())))
+                : Component.translatable("gui.modern_warfare.sight.no_range");
+        g.centeredText(mc.font, range, w / 2, h / 2 + 54, GREEN);
+
+        int y = h / 2 - 14;
+        for (ShellKind kind : new ShellKind[] {ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING}) {
+            boolean chosen = kind == GunnerSight.kind();
+            int rounds = turret.gun().rounds(kind);
+            Component line = Component.translatable("gui.modern_warfare.sight."
+                    + kind.name().toLowerCase(java.util.Locale.ROOT), rounds);
+            int colour = rounds == 0 ? RED : !chosen ? DIM : rounds <= LOW ? AMBER : GREEN;
+            if (chosen) {
+                g.fill(left, y + 1, left + 2, y + 7, colour);
+            }
+            g.text(mc.font, line, left + 6, y, colour, true);
+            y += 12;
+        }
+        int bullets = turret.gun().rounds(ShellKind.BULLET);
+        g.text(mc.font, Component.translatable("gui.modern_warfare.sight.bullet", bullets), left + 6, y,
+                bullets == 0 ? RED : bullets <= LOW_BELT ? AMBER : GREEN, true);
+
+        Component zoom = Component.translatable("gui.modern_warfare.sight.zoom", (int) GunnerSight.magnification());
+        g.text(mc.font, zoom, right - mc.font.width(zoom), h / 2 - 14, GREEN, true);
+        Component view = Component.translatable(GunnerSight.isThermal()
+                ? "gui.modern_warfare.sight.thermal" : "gui.modern_warfare.sight.day");
+        g.text(mc.font, view, right - mc.font.width(view), h / 2 - 2, GREEN, true);
+        double health = vehicle.damage().health();
+        Component hull = Component.translatable("gui.modern_warfare.sight.hull", (int) Math.ceil(health * 100));
+        g.text(mc.font, hull, right - mc.font.width(hull), h / 2 + 10,
+                vehicle.damage().condition() == VehicleDamage.Condition.WORKING ? GREEN : health > 0.3 ? AMBER : RED, true);
+
+        if (turret.gun().rounds(GunnerSight.kind()) == 0) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.empty"), w / 2, h / 2 - 42, RED);
+        } else if (off > 1 && turret.effort() < 0.05) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.stop"), w / 2, h / 2 - 42, AMBER);
+        }
+        if (GunnerSight.ticks() < HINT_TICKS) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.fire_hint",
+                    mc.options.keyAttack.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage(),
+                    GunnerSight.CHANGE_SHELLS.getTranslatedKeyMessage()),
+                    w / 2, h / 6, GREEN);
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.look_hint",
+                    GunnerSight.THERMAL.getTranslatedKeyMessage(), mc.options.keyUse.getTranslatedKeyMessage()),
+                    w / 2, h / 6 + 11, GREEN);
+        }
+    }
+
+    /** The vehicle from above, nose up, with the gun as a line. */
+    private static void drawHeading(GuiGraphicsExtractor g, VehicleTurret turret, int x, int y, float partialTick) {
+        g.outline(x - 6, y - 11, 13, 22, DIM);
+        g.fill(x - 3, y - 10, x + 4, y - 9, GREEN);
+        double turn = Math.toRadians(turret.turn(partialTick));
+        for (int i = 0; i < 17; i++) {
+            int px = x - (int) Math.round(Math.sin(turn) * i);
+            int py = y - (int) Math.round(Math.cos(turn) * i);
+            g.fill(px, py, px + 1, py + 1, GREEN);
+        }
+        g.fill(x - 2, y - 2, x + 3, y + 3, GREEN);
+    }
+}

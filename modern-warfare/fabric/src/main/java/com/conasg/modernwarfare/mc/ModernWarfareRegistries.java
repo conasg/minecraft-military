@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.launch.SiloHatchBlockEntity;
 import com.conasg.modernwarfare.mc.launch.SiloHatchBlock;
 import com.conasg.modernwarfare.core.warhead.AirburstWarhead;
@@ -28,6 +29,7 @@ import com.conasg.modernwarfare.mc.munition.WarheadItem;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.registry.ModernWarfareCreativeTab;
 import com.conasg.modernwarfare.mc.registry.RadarRegistrations;
+import com.conasg.modernwarfare.mc.vehicle.ShellBoxItem;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
@@ -380,6 +382,12 @@ public final class ModernWarfareRegistries {
 
     public static final Item INTERCEPTOR_ROCKET_ITEM = registerItem("interceptor_rocket", Item::new);
     public static final Item SMOKE_GRENADE_ITEM = registerItem("smoke_grenade", Item::new);
+    public static final Item ARMOUR_PIERCING_SHELLS = registerItem("armour_piercing_shells",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.ARMOUR_PIERCING));
+    public static final Item EXPLOSIVE_SHELLS = registerItem("explosive_shells",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.EXPLOSIVE));
+    public static final Item MACHINE_GUN_BELT = registerItem("machine_gun_belt",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.BULLET));
     public static final Item ARTILLERY_ROCKET_ITEM = registerItem("artillery_rocket", Item::new);
     public static final Item GUIDED_ROCKET = registerItem("guided_rocket", props -> new Item(props.stacksTo(16)));
     public static final Item TACTICAL_MISSILE = registerItem("tactical_missile", props -> new Item(props.stacksTo(4)));

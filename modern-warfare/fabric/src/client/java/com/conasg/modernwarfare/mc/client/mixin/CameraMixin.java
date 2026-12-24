@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -22,6 +23,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Overrides the camera orientation while in FPV so the goggles look along the drone's
@@ -93,6 +95,14 @@ public abstract class CameraMixin {
         throw new AssertionError();
     }
 
+    /** The gunner's sight magnifies. */
+    @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+    private void modernWarfare$zoomSight(float partialTick, CallbackInfoReturnable<Float> cir) {
+        if (GunnerSight.isOn()) {
+            cir.setReturnValue(GunnerSight.narrowed(cir.getReturnValueF()));
+        }
+    }
+
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void ordnance$applyFpvOrientation(float partialTick, CallbackInfo ci) {
         if (FpvController.active() && entity instanceof DroneEntity) {
@@ -105,6 +115,12 @@ public abstract class CameraMixin {
     /** In first person, looks from the seat and tilts with the vehicle. Otherwise follows from further back. */
     @Unique
     private void modernWarfare$rideAlong(LocalPlayer player, VehicleEntity vehicle, float partialTick) {
+        if (GunnerSight.isOn() && !detached && vehicle.turret() != null) {
+            GunnerSight.hold(player, partialTick);
+            setRotation(player.getYRot(), player.getXRot());
+            setPosition(Conv.mc(vehicle.turret().sight(partialTick)));
+            return;
+        }
         VehicleState state = vehicle.state(partialTick);
         int seat = Math.max(0, vehicle.seatOf(player));
         float look = VehicleDriver.lookYaw(player) + (float) vehicle.seatTurned(seat) * (partialTick - 1.0f);

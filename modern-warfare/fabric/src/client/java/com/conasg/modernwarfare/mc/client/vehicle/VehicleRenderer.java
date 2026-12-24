@@ -17,6 +17,7 @@ import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
+import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -139,6 +140,10 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 blocks.update(state.cargo[i], block, CARGO);
             }
         }
+        VehicleTurret turret = vehicle.turret();
+        if (turret != null) {
+            state.turret.take(turret, partialTick);
+        }
         VehicleLauncher launcher = vehicle.launcher();
         if (launcher != null) {
             state.launcher.turn = launcher.turn(partialTick);
@@ -176,11 +181,17 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         poseStack.rotate(state.rotation);
         if (state.wreck) {
             wreck.submit(poseStack, collector, burnt, state.lightCoords);
+            if (meshes.turret != null) {
+                meshes.turret.submitWreck(poseStack, collector, state.lightCoords, state.turret);
+            }
             poseStack.popPose();
             super.submit(state, poseStack, collector, camera);
             return;
         }
         meshes.body.submit(poseStack, collector, meshes.paint, state.lightCoords);
+        if (meshes.turret != null) {
+            meshes.turret.submit(poseStack, collector, state.lightCoords, state.turret);
+        }
 
         for (int i = 0; i < state.pressed.length; i++) {
             WheelSpec spec = state.spec.wheels().get(i);
@@ -220,8 +231,14 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             // It slides up out of the way
             ObjEntityMesh shutter = shutters[i];
             if (shutter != null && state.open[i] < 0.99f) {
-                float top = (float) state.spec.fittings().windows().get(i).panes().getFirst().maxY();
+                WindowSpec window = state.spec.fittings().windows().get(i);
+                float top = (float) window.panes().getFirst().maxY();
+                poseStack.pushPose();
+                if (meshes.turret != null && state.spec.turret().orElseThrow().carries(window.seats().getFirst())) {
+                    meshes.turret.swing(poseStack, state.turret);
+                }
                 submitFlattened(shutter, meshes.paint, 1 - state.open[i], top, state.lightCoords, poseStack, collector);
+                poseStack.popPose();
             }
         }
         if (state.lit) {
@@ -321,5 +338,6 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private int flat;
         private boolean wreck;
         private final LauncherMeshes.Pose launcher = new LauncherMeshes.Pose();
+        private final TurretGunMeshes.Pose turret = new TurretGunMeshes.Pose();
     }
 }
