@@ -49,6 +49,7 @@ public final class VehicleDamage {
 
     private final VehicleSpec spec;
     private final double[] parts;
+    private int openWindows;
     private double health;
     private double fire;
     private double fuel = 1;
@@ -140,6 +141,23 @@ public final class VehicleDamage {
         return flat;
     }
 
+    /** @param mask one bit for each of the spec's windows. Glass that is wound down cannot be hit. */
+    public void setOpenWindows(int mask) {
+        openWindows = mask;
+    }
+
+    private boolean isLowered(int part) {
+        if (openWindows == 0 || spec.parts().get(part).kind() != PartSpec.Kind.WINDOW) {
+            return false;
+        }
+        for (int i = 0; i < spec.fittings().windows().size(); i++) {
+            if ((openWindows & 1 << i) != 0 && spec.fittings().windows().get(i).id().equals(spec.parts().get(part).id())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // --- Being hurt ----------------------------------------------------------------------------
 
     /**
@@ -225,7 +243,7 @@ public final class VehicleDamage {
     }
 
     private void hurtPart(int i, double amount) {
-        if (amount <= 0 || isBroken(i)) {
+        if (amount <= 0 || isBroken(i) || isLowered(i)) {
             return;
         }
         parts[i] = Math.max(0, parts[i] - amount);
@@ -313,6 +331,9 @@ public final class VehicleDamage {
         int first = -1;
         double nearest = Double.MAX_VALUE;
         for (int i = 0; i < parts.length; i++) {
+            if (isLowered(i)) {
+                continue;
+            }
             double t = spec.parts().get(i).box().grow(0.04).enteredAt(from, toward);
             if (t < nearest) {
                 nearest = t;

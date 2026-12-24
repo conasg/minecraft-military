@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
+import java.util.List;
 
 /**
  * Clean parametric bridge translating ModernWarfare's core {@link ImpactReport} and munition detonations
@@ -154,6 +155,25 @@ public final class OverpressureBridge {
                 .seed(level.getRandom().nextLong())
                 .build();
         OverpressureEngine.releasePlume(level, spec);
+    }
+
+    /** The cloud from a vehicle's smoke grenades. Harmless, but it hides whatever is behind it, from lasers too. */
+    public static void releaseSmokeScreen(ServerLevel level, List<net.minecraft.world.phys.Vec3> grenades) {
+        net.minecraft.world.phys.Vec3 middle = net.minecraft.world.phys.Vec3.ZERO;
+        for (net.minecraft.world.phys.Vec3 at : grenades) {
+            middle = middle.add(at.scale(1.0 / grenades.size()));
+        }
+        double farthest = 0;
+        for (net.minecraft.world.phys.Vec3 at : grenades) {
+            farthest = Math.max(farthest, at.distanceTo(middle));
+        }
+        OverpressureEngine.releasePlume(level, PlumeSpec.builder(middle.x, middle.y, middle.z, PlumeSpec.Kind.SMOKE)
+                .radiusBlocks((int) Math.ceil(farthest) + 9)
+                .durationTicks(600)
+                .emitterTicks(200)
+                .seed(level.getRandom().nextLong())
+                .mouths(grenades.stream().map(at -> new Vec3(at.x, at.y, at.z)).toList())
+                .build());
     }
 
     public static BlastHandle detonateBomblet(ServerLevel level, double x, double y, double z) {

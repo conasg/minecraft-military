@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CSC",
+    " P "
+  ],
+  "key": {
+    "C": "#minecraft:coals",
+    "S": "modern_warfare:solid_propellant",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:smoke_grenade",
+    "count": 4
+  }
+}

@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 from mesh_kit import ASSETS, Part, Sheet, face_normal, frame, material, new_scene, place, render  # noqa: E402
@@ -234,7 +235,7 @@ def outside(p: Part, hide: Hide) -> None:
         for z in (-2.4, -1.4, 0.4):
             p.box((side * 1.32 - 0.03, 2.05, z), (side * 1.32 + 0.03, 2.10, z + 0.04), "edge")
         # Firing ports and vision blocks for the troops
-        for z in (-2.42, -1.62):
+        for z in TROOPS:
             p.box((side * 1.40 - 0.02, 2.0, z - 0.17), (side * 1.40 + 0.02, 2.06, z + 0.17), "edge")
     hide.quad([(-1.02, 0.46, -3.10), (1.02, 0.46, -3.10), (1.02, 0.46, 2.46), (-1.02, 0.46, 2.46)], (0, -1, 0))
     hide.quad([(-1.38, 2.05, -3.10), (1.38, 2.05, -3.10), (1.38, 2.05, 1.55), (-1.38, 2.05, 1.55)], (0, 1, 0))
@@ -358,7 +359,7 @@ def troops_place(p: Part, burnt: bool) -> None:
     for side in (1, -1):
         a, b = span(side, 1.0, 1.28)
         quad(p, [(a, 1.14, z0), (b, 1.14, z0), (b, 1.14, z1), (a, 1.14, z1)], "lining", (0, 1, 0))
-        wall(p, "x", side * 1.28, (z0, z1), (1.14, 2.02), [((-2.62, -2.14), (1.60, 1.84)), ((-1.86, -1.38), (1.60, 1.84))], -side)
+        wall(p, "x", side * 1.28, (z0, z1), (1.14, 2.02), [((z - 0.20, z + 0.20), (1.60, 1.84)) for z in TROOPS], -side)
         # Beside the doorway
         a, b = span(side, 0.82, 1.28)
         quad(p, [(a, 1.14, z0), (b, 1.14, z0), (b, 2.02, z0), (a, 2.02, z0)], "lining", (0, 0, 1))
@@ -383,6 +384,25 @@ def troops_place(p: Part, burnt: bool) -> None:
     p.lathe([("tail", [(0.0, 0), (0.07, 0.01), (0.07, 0.30), (0.03, 0.36), (0.0, 0.36)])], frame((0.74, 1.16, -1.08), "y"), 10)
     for z in (-1.6, -2.5):
         p.box((-0.10, 1.98, z - 0.14), (0.10, 2.02, z + 0.14), "glow")
+
+
+def shutters(s: Sheet) -> list[Part]:
+    """Steel plates that slide down over the holes, one part for each window of BRADLEY."""
+    plates = {"driver": [((0.24, 1.70, 1.67), (0.47, 1.92, 1.69)), ((0.53, 1.70, 1.67), (0.91, 1.92, 1.69)),
+                         ((0.97, 1.70, 1.67), (1.20, 1.92, 1.69))],
+              "gunner": [((0.06, 2.35, 0.42), (0.46, 2.61, 0.44)), ((0.48, 2.35, -0.24), (0.495, 2.61, 0.30))],
+              "commander": [((-0.96, 2.35, 0.42), (-0.56, 2.61, 0.44)), ((-1.015, 2.35, -0.24), (-1.0, 2.61, 0.30))]}
+    for i in range(6):
+        a, b = span(1 if i % 2 == 0 else -1, 1.255, 1.275)
+        z = TROOPS[i // 2]
+        plates[f"troop_{i + 1}"] = [((a, 1.60, z - 0.20), (b, 1.84, z + 0.20))]
+    parts = []
+    for name, boxes in plates.items():
+        p = Part(f"bradley_shutter_{name}", s)
+        for lo, hi in boxes:
+            p.box(lo, hi, "chassis", "chassis")
+        parts.append(p)
+    return parts
 
 
 # --- The turret ---------------------------------------------------------------------------------
@@ -600,14 +620,33 @@ def wreck(s: Sheet) -> Part:
     return p
 
 
+def save_icon() -> None:
+    """The smoke grenade: a grey-green can with a white band, a primer below and a rounded cap."""
+    rows = ["................", "................", "......3443......", ".....344443.....", "....34444443....", "....35666753....",
+            "....35666753....", "....34444443....", "....34454443....", "....34454443....", "....34454443....", "....34454443....",
+            "....23333332....", ".....111111.....", "......1221......", "................"]
+    colours = {"1": "3a3c3b", "2": "2b2f26", "3": "3f4833", "4": "5f6b4b", "5": "7d8a66", "6": "d9dcd6", "7": "b3b8ae"}
+    image = bpy.data.images.new("smoke_grenade", 16, 16, alpha=True)
+    image.colorspace_settings.name = "sRGB"
+    pixels = []
+    for row in reversed(rows):
+        for c in row:
+            pixels += [int(colours[c][i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1.0] if c in colours else [0.0] * 4
+    image.pixels.foreach_set(pixels)
+    image.filepath_raw = str(ASSETS / "textures" / "item" / "smoke_grenade.png")
+    image.file_format = "PNG"
+    image.save()
+
+
 def main() -> None:
     sheet = paint()
     burnt = burn(sheet)
     whole, door, steer, gear, wrecked = hull(sheet), ramp(sheet), yoke(sheet), running_gear(sheet), wreck(burnt)
-    for part in [whole, door, steer, *gear.values(), wrecked, needle(sheet, "bradley_needle")]:
+    for part in [whole, door, steer, *gear.values(), wrecked, needle(sheet, "bradley_needle"), *shutters(sheet)]:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()
+    save_icon()
     image = sheet.save(ASSETS / "textures" / "entity" / "bradley.png")
     scorched = burnt.save(ASSETS / "textures" / "entity" / "bradley_wreck.png")
     if "preview" not in sys.argv:

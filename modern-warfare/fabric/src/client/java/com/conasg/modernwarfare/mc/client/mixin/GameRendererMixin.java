@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.mc.client.UavPostEffect;
 import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalView;
+import com.conasg.modernwarfare.mc.client.vehicle.Headlights;
 import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import com.conasg.overpressure.mc.client.BlastPostEffect;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -130,6 +131,22 @@ public abstract class GameRendererMixin {
                 levelState.worldPartialTicks,
                 BlastPostEffect.didWriteThermalAlphaThisFrame()
         );
+    }
+
+    /** Before the clouds of explosions, which hide the light, and before night vision, which sees it. */
+    @Inject(
+            method = "renderLevel",
+            order = 900,
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;render3dHud(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/OptionsRenderState;Z)V"
+            )
+    )
+    private void modernWarfare$applyHeadlights(CallbackInfo ci) {
+        LevelRenderState levelState = gameRenderState().levelRenderState;
+        CameraRenderState camState = levelState.cameraRenderState;
+        Headlights.apply(mainRenderTarget(), this.modernWarfare$capturedLevelProj, camState.viewRotationMatrix,
+                camState.pos, levelState.worldPartialTicks);
     }
 
     @Inject(method = "renderLevel", at = @At("TAIL"))

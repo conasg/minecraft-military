@@ -203,6 +203,14 @@ How ours works.
 - **The test for a hit** is `HimarsTest` for every range, and `vehicle_hits_what_it_aims_at` in the game.
 - Not yet: other warheads in the pods.
 
+## What every vehicle has
+
+- **Seats:** you sit where you look when you right click, or in the nearest free seat.
+- **Windows:** B opens or shuts the window beside your own seat. A lowered window cannot be broken.
+- **Head lamps:** H, from the driver's seat. Blocks cast shadows in the light; creatures and vehicles do not yet.
+- **Smoke grenades** (if it has tubes): N, by any of the crew, fires all that are loaded. Load them by hand from outside.
+  A vehicle from the Vehicle Bay comes without any.
+
 ## Bradley (under way)
 
 What the real one is. Sources disagree about its weight, fuel and how many soldiers it carries.
@@ -216,7 +224,9 @@ Four stages, each playable:
 1. **Tracks and hull (built).** It steers by driving one track faster than the other, turns where it stands, crosses a trench
    two blocks wide and hardly notices soft ground. Every link is drawn and follows the road wheels. A track can be
    broken; then that side only drags, and it goes round in circles until someone mends it. Three crew and six soldiers. The
-   ramp opens for whoever gets in or out at the back, on G from any seat, and shuts itself when it drives off.
+   ramp opens and shuts with a right click from outside or G from any seat, and shuts itself when it drives off. You can
+   walk up it into the back (crouching, as the roof is low), are carried along while it drives, and sit in whichever seat
+   you click. Every seat has a window with its own armoured shutter. Eight smoke grenades make one wall of smoke in front.
 2. Turret and autocannon: a stabilised gun, a sight, and bullets that break glass and tyres on every vehicle. For now the
    turret is part of the hull and does not turn.
 3. Armour that depends on where it is hit.

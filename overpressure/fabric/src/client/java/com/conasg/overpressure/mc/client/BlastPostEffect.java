@@ -157,6 +157,7 @@ public final class BlastPostEffect {
     private static final Matrix4f TMP_INV_VIEW_PROJ = new Matrix4f();
     private static final float[] MAT_FLOATS = new float[16];
 
+    private static BooleanSupplier solidDepthSupplier = () -> false;
     private static BooleanSupplier thermalActiveSupplier = () -> false;
     private static boolean wroteThermalAlphaThisFrame = false;
 
@@ -176,9 +177,22 @@ public final class BlastPostEffect {
         return wroteThermalAlphaThisFrame;
     }
 
-    /** Whether there are clouds to draw, for which {@link #keepSolidDepth} is worth calling. */
+    /** Lets another mod's effect ask for the solid depth too. It reads it with {@link #solidDepth}. */
+    public static void setSolidDepthSupplier(BooleanSupplier wanted) {
+        solidDepthSupplier = wanted;
+    }
+
+    /** How far away everything solid is, behind any glass, or null if it was not kept for this picture. */
+    @Nullable
+    public static GpuTextureView solidDepth(boolean remote) {
+        Canvases canvases = remote ? REMOTE : PLAYER;
+        TextureTarget solid = canvases.solidReady ? canvases.solid : null;
+        return solid == null ? null : solid.getDepthTextureView();
+    }
+
+    /** Whether something needs {@link #keepSolidDepth}, such as clouds to draw. */
     public static boolean wantsSolidDepth() {
-        return !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
+        return solidDepthSupplier.getAsBoolean() || !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
     }
 
     /**

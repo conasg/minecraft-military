@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
+import com.conasg.modernwarfare.core.vehicle.LampSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodCrane;
 import com.conasg.modernwarfare.core.vehicle.TrackSpec;
@@ -11,11 +12,13 @@ import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
+import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -30,6 +33,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Quaternionf;
 
@@ -48,10 +52,15 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass")),
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_cracked")),
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_broken"))};
+    private static final RenderType SHINING = RenderTypes.eyes(
+            net.minecraft.resources.Identifier.withDefaultNamespace("textures/misc/white.png"));
+    private static final int LAMP_SIDES = 12;
     private static final BlockDisplayContext CARGO = BlockDisplayContext.create();
 
     private final VehicleMeshes meshes;
     private final Map<String, ObjEntityMesh> windows = new HashMap<>();
+    /** For each window, its steel shutter, or null if it is glass. */
+    private final ObjEntityMesh[] shutters;
     private final ObjEntityMesh rim;
     private final ObjEntityMesh wreck;
     private final RenderType burnt;
@@ -65,6 +74,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             if (part.kind() == PartSpec.Kind.WINDOW) {
                 windows.put(part.id(), VehicleMeshes.load(resources, spec.id() + "_" + part.id()));
             }
+        }
+        shutters = new ObjEntityMesh[spec.fittings().windows().size()];
+        for (int i = 0; i < shutters.length; i++) {
+            WindowSpec window = spec.fittings().windows().get(i);
+            shutters[i] = window.shutter() ? VehicleMeshes.load(resources, spec.id() + "_shutter_" + window.id()) : null;
         }
         // A road wheel has nothing to lose but its track
         rim = spec.tracks().isPresent() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
@@ -112,6 +126,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         for (int i = 0; i < state.glass.length; i++) {
             state.glass[i] = vehicle.damage().isBroken(i) ? 2 : vehicle.damage().part(i) < 1 ? 1 : 0;
         }
+        state.open = new float[state.spec.fittings().windows().size()];
+        for (int i = 0; i < state.open.length; i++) {
+            state.open[i] = (float) vehicle.window(i, partialTick);
+        }
+        state.lit = vehicle.isLit();
         state.cargo = new BlockModelRenderState[state.spec.cargo().size()];
         for (int i = 0; i < state.cargo.length; i++) {
             BlockState block = vehicle.cargo(i);
@@ -197,14 +216,73 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             submitCargo(state, i, poseStack, collector);
         }
 
+        for (int i = 0; i < shutters.length; i++) {
+            // It slides up out of the way
+            ObjEntityMesh shutter = shutters[i];
+            if (shutter != null && state.open[i] < 0.99f) {
+                float top = (float) state.spec.fittings().windows().get(i).panes().getFirst().maxY();
+                submitFlattened(shutter, meshes.paint, 1 - state.open[i], top, state.lightCoords, poseStack, collector);
+            }
+        }
+        if (state.lit) {
+            submitLamps(state.spec, poseStack, collector);
+        }
         for (int i = 0; i < state.glass.length; i++) {
             PartSpec part = state.spec.parts().get(i);
             if (part.kind() == PartSpec.Kind.WINDOW) {
-                windows.get(part.id()).submit(poseStack, collector, GLASS[state.glass[i]], state.lightCoords);
+                submitGlass(state, part, windows.get(part.id()), GLASS[state.glass[i]], poseStack, collector);
             }
         }
         poseStack.popPose();
         super.submit(state, poseStack, collector, camera);
+    }
+
+    /** Glass goes down into the door as it is wound open. */
+    private static void submitGlass(State state, PartSpec part, ObjEntityMesh pane, RenderType glass,
+                                    PoseStack poseStack, SubmitNodeCollector collector) {
+        float open = 0;
+        for (int i = 0; i < state.open.length; i++) {
+            if (state.spec.fittings().windows().get(i).id().equals(part.id())) {
+                open = state.open[i];
+            }
+        }
+        if (open < 0.99f) {
+            submitFlattened(pane, glass, 1 - open, (float) part.box().minY(), state.lightCoords, poseStack, collector);
+        }
+    }
+
+    /** Shrinks a pane toward one of its edges, which looks as if it slid in there. */
+    private static void submitFlattened(ObjEntityMesh mesh, RenderType type, float share, float edge, int light,
+                                        PoseStack poseStack, SubmitNodeCollector collector) {
+        poseStack.pushPose();
+        poseStack.translate(0, edge, 0);
+        poseStack.scale(1, share, 1);
+        poseStack.translate(0, -edge, 0);
+        mesh.submit(poseStack, collector, type, light);
+        poseStack.popPose();
+    }
+
+    /** Lamps that are on shine whatever the light around them. */
+    private static void submitLamps(VehicleSpec spec, PoseStack poseStack, SubmitNodeCollector collector) {
+        collector.submitCustomGeometry(poseStack, SHINING, (pose, vc) -> {
+            for (LampSpec lamp : spec.fittings().lamps()) {
+                for (int i = 0; i < LAMP_SIDES; i += 2) {
+                    shine(pose, vc, lamp, 0, 0);
+                    shine(pose, vc, lamp, 1, i);
+                    shine(pose, vc, lamp, 1, i + 1);
+                    shine(pose, vc, lamp, 1, i + 2);
+                }
+            }
+        });
+    }
+
+    private static void shine(PoseStack.Pose pose, VertexConsumer vc, LampSpec lamp, float out, int side) {
+        double turn = side * Math.PI * 2 / LAMP_SIDES;
+        double r = out * lamp.radius() * 0.92;
+        vc.addVertex(pose, (float) (lamp.at().x() + Math.cos(turn) * r), (float) (lamp.at().y() + Math.sin(turn) * r),
+                        (float) lamp.at().z() + 0.012f)
+                .setColor(0xFFFFF4DC).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, 0, 0, 1);
     }
 
     /** The chest at a cargo place, or the bench that folds away to make room for it. */
@@ -237,6 +315,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private float ramp;
         private float[] pressed = new float[0];
         private int[] glass = new int[0];
+        private float[] open = new float[0];
+        private boolean lit;
         private BlockModelRenderState[] cargo = new BlockModelRenderState[0];
         private int flat;
         private boolean wreck;

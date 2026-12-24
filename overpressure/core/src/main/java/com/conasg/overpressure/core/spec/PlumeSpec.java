@@ -2,6 +2,7 @@ package com.conasg.overpressure.core.spec;
 
 import com.conasg.overpressure.core.math.Vec3;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -23,7 +24,8 @@ public record PlumeSpec(
         float damagePerSecond,
         float windX,
         float windZ,
-        long seed) {
+        long seed,
+        List<Vec3> mouths) {
 
     public enum Kind {
         /** Harmless dense tactical screening smoke (blocks visual sightlines & optical/laser targeting). */
@@ -41,6 +43,7 @@ public record PlumeSpec(
     public PlumeSpec {
         Objects.requireNonNull(origin, "origin");
         Objects.requireNonNull(kind, "kind");
+        mouths = List.copyOf(mouths);
         radiusBlocks = Math.max(4, Math.min(36, radiusBlocks));
         durationTicks = Math.max(40, durationTicks);
         emitterTicks = Math.max(0, Math.min(durationTicks, emitterTicks));
@@ -88,6 +91,7 @@ public record PlumeSpec(
         private float windX = 0.0f;
         private float windZ = 0.0f;
         private long seed = 0x6A5C_100DL;
+        private List<Vec3> mouths = List.of();
 
         private Builder(Vec3 origin, Kind kind) {
             this.origin = Objects.requireNonNull(origin, "origin");
@@ -128,10 +132,12 @@ public record PlumeSpec(
         public Builder damagePerSecond(float damagePerSecond) { this.damagePerSecond = damagePerSecond; return this; }
         public Builder wind(float windX, float windZ) { this.windX = windX; this.windZ = windZ; return this; }
         public Builder seed(long seed) { this.seed = seed; return this; }
+        /** Several canisters that make one cloud together. Without any, it comes from the middle. */
+        public Builder mouths(List<Vec3> mouths) { this.mouths = List.copyOf(mouths); return this; }
 
         public PlumeSpec build() {
             return new PlumeSpec(origin, kind, radiusBlocks, durationTicks, emitterTicks,
-                    gravityBias, colorRgb, damagePerSecond, windX, windZ, seed);
+                    gravityBias, colorRgb, damagePerSecond, windX, windZ, seed, mouths);
         }
     }
 }

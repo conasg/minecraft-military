@@ -9,6 +9,8 @@
     "ChunkMapMixin",
     "ChunkMapTrackedEntityMixin",
     "PlayerListMixin",
+    "PlayerMixin",
+    "ServerGamePacketListenerMixin",
     "ServerLevelMixin",
     "ServerPlayerCommsSlotMixin"
   ],

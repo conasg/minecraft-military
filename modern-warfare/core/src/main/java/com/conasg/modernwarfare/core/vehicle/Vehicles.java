@@ -30,7 +30,8 @@ public final class Vehicles {
                     bench(1, -1.25), bench(-1, -1.25), bench(1, -2.05), bench(-1, -2.05)),
             100, truckParts(),
             List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)),
-            Optional.empty(), Optional.empty(), Optional.empty());
+            Optional.empty(), Optional.empty(), Optional.empty(),
+            new Fittings(lamps(0.80, 1.12, 2.485, 0.137), sideWindows(truckParts(), List.of(0), List.of(1)), Optional.empty()));
 
     /** The big slow six, chosen by ear for the LARS-2. The HIMARS has it too. */
     private static final EngineVoice HEAVY_DIESEL =
@@ -66,7 +67,8 @@ public final class Vehicles {
             220, larsParts(), List.of(),
             Optional.of(new LauncherSpec(new Vec3(0, 1.45, -2.05), new Vec3(0, 0.72, -0.9), tubes(), 3.2, 0, 50,
                     12, 6, 2, true, List.of(new Vec3(0.95, 0.75, -3.9), new Vec3(-0.95, 0.75, -3.9)),
-                    Optional.empty())), Optional.empty(), Optional.empty());
+                    Optional.empty())), Optional.empty(), Optional.empty(),
+            new Fittings(lamps(0.92, 0.98, 4.225, 0.112), sideWindows(larsParts(), List.of(0), List.of(1)), Optional.empty()));
 
     private static final double HIMARS_TRACK = 1.02;
     private static final double[] HIMARS_AXLES = {2.25, -1.3, -2.7};
@@ -94,12 +96,17 @@ public final class Vehicles {
             Optional.of(new LauncherSpec(new Vec3(0, 1.3, -1.75), new Vec3(0, 0.72, -1.15),
                     PodKind.ROCKETS.tubes().stream().map(POD_SEAT::add).toList(), 2 * PodKind.HALF_LENGTH, 0, 60,
                     20, 9, 1, false, List.of(), Optional.of(new CraneSpec(POD_SEAT, 3.9, 4.6, 1.5, 55, 3.2)))),
-            Optional.empty(), Optional.empty());
+            Optional.empty(), Optional.empty(),
+            new Fittings(List.of(lamp(0.825, 1.11, 3.525, 0.075), lamp(-0.825, 1.11, 3.525, 0.075),
+                    lamp(0.985, 1.11, 3.525, 0.055), lamp(-0.985, 1.11, 3.525, 0.055)),
+                    sideWindows(himarsParts(), List.of(0, 1), List.of(2, 1)), Optional.empty()));
 
     private static final double BRADLEY_TRACK = 1.32;
     /** Six road wheels a side, front first. */
     private static final double[] BRADLEY_WHEELS = {1.9, 1.14, 0.38, -0.38, -1.14, -1.9};
     private static final double BRADLEY_WHEEL = 0.36;
+    /** The soldiers' places along each side, front first. */
+    private static final double[] BRADLEY_BENCH = {-1.4, -2.05, -2.7};
 
     /**
      * The American M2 Bradley: a tracked carrier with a driver beside the engine, a gunner and a commander in the turret,
@@ -123,9 +130,71 @@ public final class Vehicles {
             Optional.of(new TrackSpec(BRADLEY_TRACK, 1.15, 14, 0.35, List.of(new TrackSpec.Roller(2.72, 0.84, 0.29),
                     new TrackSpec.Roller(1.25, 0.97, 0.09), new TrackSpec.Roller(-0.4, 0.97, 0.09),
                     new TrackSpec.Roller(-1.6, 0.95, 0.09), new TrackSpec.Roller(-2.68, 0.74, 0.26)), 84, 0.06)),
-            Optional.of(new RampSpec(new Vec3(0, 0.56, -3.14), 108, 2.5)));
+            Optional.of(new RampSpec(new Vec3(0, 0.56, -3.14), 108, 2.5, 0.81, 1.38,
+                    new Box(-0.64, 0.58, -3.14, 0.64, 2.1, -0.98))),
+            new Fittings(List.of(lamp(1.185, 1.546, 2.66, 0.065), lamp(-1.335, 1.546, 2.66, 0.065),
+                    lamp(1.335, 1.546, 2.66, 0.05), lamp(-1.185, 1.546, 2.66, 0.05)),
+                    shutters(), Optional.of(new SmokeSpec(smokeTubes()))));
 
     private Vehicles() {
+    }
+
+    private static LampSpec lamp(double x, double y, double z, double radius) {
+        return new LampSpec(new Vec3(x, y, z), radius);
+    }
+
+    private static List<LampSpec> lamps(double x, double y, double z, double radius) {
+        return List.of(lamp(x, y, z, radius), lamp(-x, y, z, radius));
+    }
+
+    /** The glass in the two cab doors. */
+    private static List<WindowSpec> sideWindows(List<PartSpec> parts, List<Integer> left, List<Integer> right) {
+        List<WindowSpec> windows = new ArrayList<>();
+        for (PartSpec part : parts) {
+            if (part.id().equals("window_left") || part.id().equals("window_right")) {
+                windows.add(new WindowSpec(part.id(), List.of(part.box()), part.id().equals("window_left") ? left : right, false));
+            }
+        }
+        return windows;
+    }
+
+    /** Steel plates over the holes that a Bradley's crew and soldiers look out of. */
+    private static List<WindowSpec> shutters() {
+        List<WindowSpec> windows = new ArrayList<>(List.of(
+                new WindowSpec("driver", List.of(new Box(0.24, 1.70, 1.67, 1.20, 1.92, 1.70)), List.of(0), true),
+                new WindowSpec("gunner", List.of(new Box(0.06, 2.35, 0.42, 0.46, 2.61, 0.45),
+                        new Box(0.47, 2.35, -0.24, 0.50, 2.61, 0.30)), List.of(1, 2), true),
+                new WindowSpec("commander", List.of(new Box(-0.96, 2.35, 0.42, -0.56, 2.61, 0.45),
+                        new Box(-1.02, 2.35, -0.24, -0.99, 2.61, 0.30)), List.of(2, 1), true)));
+        for (int i = 0; i < 6; i++) {
+            double x = i % 2 == 0 ? 1.265 : -1.265;
+            double z = BRADLEY_BENCH[i / 2];
+            List<Integer> seats = new ArrayList<>(List.of(3 + i));
+            for (int other = 3; other < 9; other++) {
+                if (other != 3 + i) {
+                    seats.add(other);
+                }
+            }
+            windows.add(new WindowSpec("troop_" + (i + 1), List.of(new Box(x - 0.015, 1.60, z - 0.21, x + 0.015, 1.84, z + 0.21)),
+                    seats, true));
+        }
+        return windows;
+    }
+
+    /** Four on each cheek of the turret, fanned out so that their smoke makes a wall. */
+    private static List<SmokeSpec.Tube> smokeTubes() {
+        List<SmokeSpec.Tube> tubes = new ArrayList<>();
+        for (int side = 1; side >= -1; side -= 2) {
+            for (int i = 0; i < 4; i++) {
+                int across = i / 2;
+                double yaw = Math.toRadians(side * (8 + 14 * i));
+                double up = Math.toRadians(28);
+                Vec3 way = new Vec3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+                tubes.add(new SmokeSpec.Tube(new Vec3(-0.25 + side * (0.66 + 0.11 * across), 2.15 + 0.11 * (i % 2),
+                        0.93 - 0.12 * across).add(way.scale(0.25)), way));
+            }
+        }
+        return tubes;
     }
 
     private static List<WheelSpec> roadWheels() {

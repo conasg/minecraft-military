@@ -44,6 +44,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
   - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
   - `Z` — change seat in a vehicle. Movement keys drive, jump is the handbrake, sneak gets out.
+  - `H` / `B` / `N` — in a vehicle: head lamps (driver) / your own window / fire the smoke grenades (crew).
   - `G` — lower or raise a rocket launcher's jacks, work the HIMARS's crane, or move a ramp. In its gunner's seat the movement keys aim and jump fires.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
@@ -145,6 +146,11 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - An engine's sound is an `EngineVoice` (`:core`) and six loops named `<recordings>_engine_…` (vehicles with the same engine share them): three speeds, each on and off the pedal. `EngineRunner` (`:core`) works the gears. The user tunes engines by ear in `modern-warfare/blender/engine_tuner.html` (open it in a browser). Put the copied settings in `blender/engines/<recordings>.json`, run `build_truck_sounds.py`, and copy the driving ones into the `EngineVoice`; a test compares them. The page and the script hold the same recipe and must give the same wave, so change both together.
 - The recipe follows measurements of a real diesel V8: low notes repeat every turn of the engine, notes above 2.5 kHz never do, and nothing up there is a separate tap. Bursts of hiss at each bang sound like a raspberry. The recording is for non-commercial use, so never add any of it to the project.
 - To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
+- `Fittings` (`:core`) holds a vehicle's lamps, windows and smoke tubes. `SeatPicker` decides which seat somebody is looking at. `VehicleEntity.work` does what the keys ask, on the server.
+- A shutter's mesh is `<vehicle>_shutter_<window id>`. Ordinary windows are glass that winds down.
+- `RampSpec.walk` is the floor for somebody walking about in the back, and `VehicleEntity.carryInside` takes them along. `PlayerMixin` makes them crouch under the low roof, and `ServerGamePacketListenerMixin` stops the server throwing them out for flying.
+- `Headlights` lays the light over the finished picture, for the player's view and for camera feeds. It follows every beam through the blocks each tick, so its cost does not depend on the shader pack. It asks `BlastPostEffect` for the solid depth, or the light would land on the windscreen.
+- All smoke grenades fired together make one cloud (`SmokeGrenadeEntity.Volley`, `PlumeSpec.mouths`), because only two clouds can be drawn at once.
 - `FlightChunkTickets` keeps asking for land for a missile that has reached the edge of what is loaded. Without that it stops in mid-air for good.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 

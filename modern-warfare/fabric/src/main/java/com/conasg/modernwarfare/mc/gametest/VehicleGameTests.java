@@ -27,7 +27,10 @@ import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
+import com.conasg.modernwarfare.mc.vehicle.SmokeGrenadeEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
+import com.conasg.overpressure.mc.api.OverpressureQueries;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
@@ -60,6 +63,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** In-engine tests for vehicles. How they drive is tested in {@code VehicleBodyTest}. */
@@ -621,19 +625,28 @@ public class VehicleGameTests {
             check(bradley.state().up().y() > 0.99 && Math.abs(bradley.getY() - helper.absolutePos(START).getY()) < 0.15,
                     "it should stand level on its tracks, not at " + bradley.position());
             check(!bradley.isRampDown(), "its ramp starts shut");
+            ServerPlayer first = GameTestFixtures.connectedPlayer(helper);
+            click(first, bradley, new Vec3(0, 0, -5.4), new Vec3(0, 1.2, -3.1));
+            check(first.getVehicle() == null && bradley.isRampDown(), "clicking the ramp opens it, and no more");
+            click(first, bradley, new Vec3(0, 0, -5.8), new Vec3(0, 0.3, -3.9));
+            check(first.getVehicle() == null && !bradley.isRampDown(), "and shuts it, where it lies");
+            click(first, bradley, new Vec3(2.6, 0, -2.0), new Vec3(0.86, 1.2, -2.05));
+            check(bradley.seatOf(first) == 1, "nobody gets into the back through its side, but seat " + bradley.seatOf(first));
+            first.stopRiding();
+            click(first, bradley, new Vec3(0, 0, -5.4), new Vec3(0, 1.2, -3.1));
             for (int i = 0; i < 9; i++) {
-                ServerPlayer player = GameTestFixtures.connectedPlayer(helper);
-                player.setPos(bradley.position().add(i < 6 ? 0.3 : i == 6 ? 2.2 : -2.2, 0, i < 6 ? -4.1 : 1.4));
-                bradley.interact(player, InteractionHand.MAIN_HAND, bradley.position());
-                check(player.getVehicle() == bradley, "there should be room for player " + i);
-                check(i >= 6 || bradley.seatOf(player) >= 3, "the back should fill up first, not seat " + bradley.seatOf(player));
+                ServerPlayer player = i == 0 ? first : GameTestFixtures.connectedPlayer(helper);
+                int seat = 8 - i;
+                Vec3 hips = Conv.mc(bradley.spec().seats().get(seat).hips());
+                Vec3 at = seat >= 3 ? new Vec3(0, 0.6, hips.z) : new Vec3(seat == 2 ? -2.6 : 2.6, 0, hips.z);
+                click(player, bradley, at, hips.add(0, 0.3, 0));
+                check(bradley.seatOf(player) == seat, "they looked at seat " + seat + ", not " + bradley.seatOf(player));
                 riders.add(player);
             }
-            check(bradley.seatOf(riders.get(6)) == 0 && bradley.driverSeat() == riders.get(6), "the driver gets in at the front");
-            check(bradley.isRampDown(), "the ramp opened for the soldiers");
+            check(bradley.driverSeat() == riders.get(8), "the last is the driver");
             riders.getFirst().stopRiding();
-            Vec3 out = bradley.position().subtract(riders.getFirst().position());
-            check(out.z > 3 && Math.abs(out.x) < 1.2, "they leave at the back, not at " + out);
+            Vec3 out = riders.getFirst().position().subtract(bradley.position());
+            check(Math.abs(out.x) < 0.3 && out.z > -3 && out.z < -1 && out.y > 0.5, "they stand up inside, not at " + out);
 
             CompoundTag saved = GameTestFixtures.saveEntity(bradley);
             check(saved.getBooleanOr("Ramp", false), "a restart should not move the ramp");
@@ -651,6 +664,76 @@ public class VehicleGameTests {
             bradley.discard();
             helper.succeed();
         });
+    }
+
+    /** Somebody standing at one place beside a vehicle clicks another, both in its space. */
+    private static void click(ServerPlayer player, VehicleEntity vehicle, Vec3 from, Vec3 to) {
+        player.setPos(Conv.mc(vehicle.state().toWorld(Conv.core(from))));
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, Conv.mc(vehicle.state().toWorld(Conv.core(to))));
+        vehicle.interact(player, InteractionHand.MAIN_HAND, vehicle.position());
+    }
+
+    /** Head lamps, windows and smoke grenades. */
+    public void vehicleFittingsWork(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity bradley = VehicleEntity.create(helper.getLevel(), Vehicles.BRADLEY);
+        if (bradley == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        bradley.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        helper.getLevel().addFreshEntity(bradley);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        List<Vec3> over = new ArrayList<>();
+        helper.startSequence().thenExecuteAfter(30, () -> {
+            click(crew, bradley, new Vec3(2.6, 0, 1.3), new Vec3(0.72, 1.2, 1.3));
+            check(bradley.driverSeat() == crew, "at the wheel");
+            bradley.work(crew, VehiclePayloads.Control.HEADLIGHTS);
+            check(bradley.isLit(), "lamps on");
+            crew.setYRot(bradley.getYRot());
+            crew.setXRot(80);
+            check(bradley.isWindowOpen(0), "shutters start open");
+            bradley.work(crew, VehiclePayloads.Control.WINDOW);
+            check(!bradley.isWindowOpen(0) && bradley.isWindowOpen(1), "only the driver's own shuts");
+            bradley.work(crew, VehiclePayloads.Control.SMOKE);
+            check(smokeGrenades(helper, bradley) == 0, "a new one has no grenades");
+            crew.stopRiding();
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.SMOKE_GRENADE_ITEM, 9));
+            for (int i = 0; i < 9; i++) {
+                click(crew, bradley, new Vec3(2.6, 0, 1.3), new Vec3(0.72, 1.2, 1.3));
+            }
+            check(bradley.smokeGrenades() == 8, "eight tubes, not " + bradley.smokeGrenades());
+            VehicleEntity copy = VehicleEntity.create(helper.getLevel(), Vehicles.BRADLEY);
+            if (copy == null) {
+                throw assertFail("no copy");
+            }
+            GameTestFixtures.loadEntity(copy, GameTestFixtures.saveEntity(bradley));
+            check(copy.isLit() && copy.smokeGrenades() == 8 && !copy.isWindowOpen(0), "a restart should change nothing");
+            crew.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            click(crew, bradley, new Vec3(2.6, 0, 1.3), new Vec3(0.72, 1.2, 1.3));
+            bradley.work(crew, VehiclePayloads.Control.SMOKE);
+            check(smokeGrenades(helper, bradley) == 8 && bradley.smokeGrenades() == 0, "all of them at once");
+        }).thenExecuteAfter(24, () -> {
+            for (SmokeGrenadeEntity grenade : helper.getLevel().getEntitiesOfClass(SmokeGrenadeEntity.class, bradley.getBoundingBox().inflate(40))) {
+                over.add(grenade.position());
+            }
+            over.sort(Comparator.comparingDouble(Vec3::x));
+            check(over.size() == 8 && over.getLast().x - over.getFirst().x > 20, "they should spread out, not " + over);
+        }).thenExecuteAfter(80, () -> {
+            check(smokeGrenades(helper, bradley) == 0, "they have burst");
+            for (int i = 0; i + 1 < over.size(); i++) {
+                Vec3 at = over.get(i).add(over.get(i + 1)).scale(0.5);
+                check(OverpressureQueries.isSmokeOccluded(helper.getLevel(), at.add(0, 12, 0), at.add(0, -12, 0)),
+                        "there should be no gap at " + at);
+            }
+            Vec3 eye = bradley.position().add(0, 2.4, 1);
+            check(!OverpressureQueries.isSmokeOccluded(helper.getLevel(), eye, eye.add(0, 0, -10)), "and none behind");
+            crew.stopRiding();
+            bradley.discard();
+        }).thenSucceed();
+    }
+
+    private static int smokeGrenades(GameTestHelper helper, VehicleEntity near) {
+        return helper.getLevel().getEntitiesOfClass(SmokeGrenadeEntity.class, near.getBoundingBox().inflate(40)).size();
     }
 
     /** Its crane fetches a pod, then swaps it for another, leaving the first on the ground. */

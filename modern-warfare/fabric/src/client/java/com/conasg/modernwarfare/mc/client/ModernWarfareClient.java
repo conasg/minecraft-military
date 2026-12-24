@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.RocketPodRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
+import com.conasg.modernwarfare.mc.client.vehicle.Headlights;
 import com.conasg.modernwarfare.mc.client.vehicle.LauncherSound;
 import com.conasg.modernwarfare.mc.client.vehicle.TrackSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
@@ -238,6 +239,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.BRADLEY));
         EntityRenderers.register(ModernWarfareRegistries.ROCKET_POD_ENTITY, RocketPodRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
+        Headlights.register();
     }
 
     private static void registerBlockEntityRenderers() {

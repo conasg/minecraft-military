@@ -8,8 +8,12 @@ import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
+import com.conasg.modernwarfare.core.vehicle.RampSpec;
+import com.conasg.modernwarfare.core.vehicle.SeatPicker;
 import com.conasg.modernwarfare.core.vehicle.SeatSpec;
+import com.conasg.modernwarfare.core.vehicle.SmokeSpec;
 import com.conasg.modernwarfare.core.vehicle.TrackSpec;
+import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
@@ -126,6 +130,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_RAMP =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Whether the head lamps are on, then one bit for each open window, then one for each loaded smoke tube. */
+    private static final EntityDataAccessor<List<Integer>> DATA_FITTINGS =
+            SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    private static final int LIGHTS = 0;
+    private static final int WINDOWS = 1;
+    private static final int SMOKE = 2;
     private static final ResourceKey<DamageType> RUN_OVER =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("run_over"));
 
@@ -142,6 +152,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final int GLIDE_QUEUE = 4;
     /** Faster than this, the ramp is drawn up. */
     private static final double RAMP_SPEED = 1.5;
+    /** Blocks per tick, as a smoke grenade leaves its tube. */
+    private static final double SMOKE_SPEED = 1.15;
+    /** Someone on foot inside is where the server last heard, which is a few ticks behind: this many seconds. */
+    private static final double HEARD_LATE = 0.15;
     private static final DriverInput ABANDONED = new DriverInput(0, 0, true);
 
     /** Work done by one stroke of the wrench. Held down, there are five a second. */
@@ -193,6 +207,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private double swungBefore;
     private double ramp;
     private double rampBefore;
+    /** How far down each window is, from 0 to 1. */
+    private final double[] windows;
+    private final double[] windowsBefore;
 
     public VehicleEntity(EntityType<? extends VehicleEntity> type, Level level, VehicleSpec spec) {
         super(type, level);
@@ -206,6 +223,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         this.before = body.state();
         this.wheels = new double[spec.wheels().size()];
         this.wheelsBefore = new double[wheels.length];
+        this.windows = new double[spec.fittings().windows().size()];
+        for (int i = 0; i < windows.length; i++) {
+            windows[i] = (WindowSpec.asNew(spec) & 1 << i) != 0 ? 1 : 0;
+        }
+        this.windowsBefore = windows.clone();
+        fit(0, WindowSpec.asNew(spec), 0);
         entityData.set(DATA_SEATS, VehicleSeats.empty(spec.seats().size()));
         entityData.set(DATA_DAMAGE, damage.packed());
         shareCargo();
@@ -365,12 +388,167 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
     }
 
-    /** Whoever sits in the back comes and goes over the ramp, so it opens for them. */
-    private void openRampFor(int seat) {
-        if (spec.ramp().isPresent() && spec.seats().get(seat).exit().z() < spec.ramp().orElseThrow().hinge().z()
-                && body.state().velocity().length() < RAMP_SPEED && !damage.isWreck()) {
-            setRamp(true);
+    /** Whether a seat is in the back, behind the ramp. */
+    private boolean isBehindRamp(int seat) {
+        return spec.ramp().isPresent() && spec.ramp().orElseThrow().leadsTo(spec.seats().get(seat));
+    }
+
+    /** Whether someone on foot has to stoop here, because they are in the back of a vehicle or about to be. */
+    public static boolean isUnderLowRoof(Player player) {
+        for (VehicleEntity vehicle : player.level().getEntitiesOfClass(VehicleEntity.class, player.getBoundingBox().inflate(1.0))) {
+            RampSpec door = vehicle.spec.ramp().orElse(null);
+            if (door != null && !player.getAbilities().flying && door.isLow(vehicle.body.state().toLocal(Conv.core(player.position())),
+                    vehicle.isRampDown(), vehicle.level().isClientSide() ? 0 : vehicle.speed() * HEARD_LATE)) {
+                return true;
+            }
         }
+        return false;
+    }
+
+    private double speed() {
+        return body.state().velocity().length();
+    }
+
+    /** Whether somebody is on foot in the back, as far as the server knows. */
+    private boolean isAboard(Entity other) {
+        RampSpec door = spec.ramp().orElse(null);
+        return door != null && door.isLow(body.state().toLocal(Conv.core(other.position())), false, speed() * HEARD_LATE);
+    }
+
+    /**
+     * Carries someone on foot along with the floor they stand on, and keeps them between the walls.
+     *
+     * @return whether they are in the back
+     */
+    private boolean carryInside(Player player) {
+        RampSpec door = spec.ramp().orElse(null);
+        if (door == null || damage.isWreck()) {
+            return false;
+        }
+        RampSpec.Footing at = door.walk(before.toLocal(Conv.core(player.position())), player.getBbWidth() / 2,
+                player.getBbHeight(), isRampDown());
+        if (at == null) {
+            return false;
+        }
+        Vec3 to = Conv.mc(body.state().toWorld(at.feet()));
+        double rose = to.y - player.getY();
+        player.setPos(to);
+        if (at.inside()) {
+            float turned = net.minecraft.util.Mth.wrapDegrees((float) (body.state().yawDegrees() - before.yawDegrees()));
+            player.setYRot(player.getYRot() + turned);
+            player.yRotO += turned;
+        }
+        if (!at.inside() || at.feet().y() <= door.aisle().minY() + 1e-4) {
+            Vec3 v = player.getDeltaMovement();
+            player.setDeltaMovement(v.x, rose > 0 ? Math.max(0, v.y) : v.y, v.z);
+            player.setOnGround(true);
+            player.resetFallDistance();
+        }
+        return at.inside();
+    }
+
+    // --- Lamps, windows and smoke ---------------------------------------------------------------
+
+    private int fitting(int which) {
+        List<Integer> all = entityData.get(DATA_FITTINGS);
+        return which < all.size() ? all.get(which) : 0;
+    }
+
+    private void fit(int lights, int open, int loaded) {
+        entityData.set(DATA_FITTINGS, List.of(lights, open, loaded));
+        damage.setOpenWindows(open);
+    }
+
+    public boolean isLit() {
+        return fitting(LIGHTS) != 0 && !damage.isWreck();
+    }
+
+    public boolean isWindowOpen(int window) {
+        return (fitting(WINDOWS) & 1 << window) != 0;
+    }
+
+    /** How far open a window is, from 0 to 1. */
+    public double window(int window, float partialTick) {
+        return windowsBefore[window] + (windows[window] - windowsBefore[window]) * partialTick;
+    }
+
+    public int smokeGrenades() {
+        return Integer.bitCount(fitting(SMOKE));
+    }
+
+    /** An occupant works something from their seat. */
+    public void work(Player player, VehiclePayloads.Control control) {
+        int seat = seatOf(player);
+        if (seat < 0 || damage.isWreck() || !(level() instanceof ServerLevel level)) {
+            return;
+        }
+        switch (control) {
+            case HEADLIGHTS -> {
+                if (spec.seats().get(seat).drives() && !spec.fittings().lamps().isEmpty()) {
+                    fit(1 - fitting(LIGHTS), fitting(WINDOWS), fitting(SMOKE));
+                    level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f,
+                            isLit() ? 0.9f : 0.7f);
+                }
+            }
+            case WINDOW -> workWindow(level, player, seat);
+            case SMOKE -> fireSmoke(level, player, seat);
+        }
+    }
+
+    private void workWindow(ServerLevel level, Player player, int seat) {
+        List<Integer> seats = entityData.get(DATA_SEATS);
+        int window = WindowSpec.choose(spec, seat, body.state().toLocal(Conv.core(player.getEyePosition())),
+                localWay(player.getLookAngle()), s -> seats.get(s) != VehicleSeats.EMPTY);
+        if (window < 0) {
+            return;
+        }
+        fit(fitting(LIGHTS), fitting(WINDOWS) ^ 1 << window, fitting(SMOKE));
+        WindowSpec which = spec.fittings().windows().get(window);
+        Vec3 at = Conv.mc(body.state().toWorld(which.panes().getFirst().middle()));
+        boolean open = isWindowOpen(window);
+        level.playSound(null, at.x, at.y, at.z, which.shutter()
+                        ? open ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE
+                        : open ? SoundEvents.BARREL_OPEN : SoundEvents.BARREL_CLOSE,
+                SoundSource.NEUTRAL, 0.5f, which.shutter() ? 0.8f : 1.5f);
+    }
+
+    private void fireSmoke(ServerLevel level, Player player, int seat) {
+        SmokeSpec smoke = spec.fittings().smoke().orElse(null);
+        if (smoke == null || isBehindRamp(seat)) {
+            return;
+        }
+        int loaded = fitting(SMOKE);
+        if (loaded == 0) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.no_smoke"));
+            return;
+        }
+        SmokeGrenadeEntity.Volley volley = new SmokeGrenadeEntity.Volley(smokeGrenades());
+        for (int i = 0; i < smoke.tubes().size(); i++) {
+            if ((loaded & 1 << i) == 0) {
+                continue;
+            }
+            SmokeSpec.Tube tube = smoke.tubes().get(i);
+            Vec3 mouth = Conv.mc(body.state().toWorld(tube.mouth()));
+            Vec3 way = Conv.mc(body.state().rotation().rotate(tube.way()));
+            SmokeGrenadeEntity.fire(level, mouth, way.scale(SMOKE_SPEED).add(getDeltaMovement()), volley);
+            level.sendParticles(ParticleTypes.POOF, mouth.x, mouth.y, mouth.z, 4, 0.08, 0.08, 0.08, 0.03);
+        }
+        fit(fitting(LIGHTS), fitting(WINDOWS), 0);
+        level.playSound(null, getX(), getY() + 2, getZ(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.NEUTRAL, 1.2f, 0.7f);
+    }
+
+    /** Somebody outside puts one in the next empty tube. */
+    private void loadSmoke(ServerLevel level, Player player, ItemStack held) {
+        int empty = spec.fittings().smoke().orElseThrow().full() & ~fitting(SMOKE);
+        if (empty == 0) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.smoke_full"));
+            return;
+        }
+        fit(fitting(LIGHTS), fitting(WINDOWS), fitting(SMOKE) | Integer.lowestOneBit(empty));
+        held.consume(1, player);
+        level.playSound(null, player.blockPosition(), SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.PLAYERS, 0.8f, 0.7f);
+        player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.smoke_loaded",
+                smokeGrenades(), spec.fittings().smoke().orElseThrow().tubes().size()));
     }
 
     /** Sets it down somewhere, level and still. */
@@ -471,6 +649,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         rolledBefore = rolled;
         swungBefore = swung;
         rampBefore = ramp;
+        for (int i = 0; i < windows.length; i++) {
+            windowsBefore[i] = windows[i];
+            double by = 0.05 / WindowSpec.SECONDS;
+            windows[i] = Math.clamp(windows[i] + (isWindowOpen(i) ? by : -by), 0.0, 1.0);
+        }
         double step = spec.ramp().map(r -> 0.05 / r.seconds()).orElse(0.0);
         ramp = Math.clamp(ramp + (isRampDown() ? step : -step), 0.0, 1.0);
         if (launcher != null) {
@@ -573,6 +756,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             damage.unpack(entityData.get(DATA_DAMAGE));
             body.handle(enginePower(), damage.flatWheels());
         }
+        if (DATA_FITTINGS.equals(data) && level().isClientSide() && damage != null) {
+            damage.setOpenWindows(fitting(WINDOWS));
+        }
         if (DATA_FUEL.equals(data) && level().isClientSide() && fuel != null) {
             fuel.set(entityData.get(DATA_FUEL) / 10.0);
             damage.setFuel(fuel.share());
@@ -619,6 +805,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     private void shove(ServerLevel level, Entity other, @Nullable ServerPlayer driving) {
+        if (other instanceof Player && isAboard(other)) {
+            return;
+        }
         com.conasg.modernwarfare.core.math.Vec3 way = clearing(other);
         if (way.lengthSq() == 0) {
             return;
@@ -647,6 +836,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Keeps something out of the bodywork, or lets it stand on top. A player does this in their own game. */
     public void keepOut(Entity other) {
+        if (other instanceof Player player && carryInside(player)) {
+            return;
+        }
         com.conasg.modernwarfare.core.math.Vec3 way = clearing(other);
         if (way.lengthSq() > 0) {
             carry(other, Conv.mc(way));
@@ -754,6 +946,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     public void fillUp() {
         fuel.set(spec.fuel().litres());
         shareFuel();
+        fit(fitting(LIGHTS), fitting(WINDOWS), spec.fittings().smoke().map(SmokeSpec::full).orElse(0));
     }
 
     /** Pours from a jerrycan into the tank, or the other way for someone sneaking. */
@@ -1120,6 +1313,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             work(level, player);
             return InteractionResult.SUCCESS;
         }
+        if (!damage.isWreck() && spec.fittings().smoke().isPresent()
+                && player.getItemInHand(hand).is(ModernWarfareRegistries.SMOKE_GRENADE_ITEM)) {
+            loadSmoke(level, player, player.getItemInHand(hand));
+            return InteractionResult.SUCCESS;
+        }
         if (!damage.isWreck() && launcher != null && handleLauncher(level, player, hand)) {
             return InteractionResult.SUCCESS;
         }
@@ -1141,20 +1339,43 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             stillTicks = 0;
             return InteractionResult.SUCCESS;
         }
-        wantedSeat = nearestFreeSeat(player);
-        return wantedSeat >= 0 && player.startRiding(this) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        return climb(player);
+    }
+
+    /** Works the ramp, or takes the seat being looked at. */
+    private InteractionResult climb(Player player) {
+        com.conasg.modernwarfare.core.math.Vec3 eyes = body.state().toLocal(Conv.core(player.getEyePosition()));
+        com.conasg.modernwarfare.core.math.Vec3 toward = localWay(player.getLookAngle());
+        RampSpec door = spec.ramp().orElse(null);
+        boolean aboard = isAboard(player);
+        boolean canReachBack = aboard || (isRampDown() && door != null && eyes.z() < door.hinge().z());
+        int seat = SeatPicker.lookedAt(spec, eyes, toward, s -> isFree(s) && (isBehindRamp(s) ? canReachBack : !aboard));
+        if (door != null) {
+            double toDoor = door.struck(eyes, toward, isRampDown());
+            double toSeat = seat < 0 ? Double.POSITIVE_INFINITY : SeatPicker.distance(spec.seats().get(seat), eyes, toward);
+            boolean inFront = aboard || spec.hull().stream().allMatch(b -> b.enteredAt(eyes, toward) > toDoor - 0.1);
+            if (toDoor < toSeat && inFront) {
+                workRamp(player);
+                return InteractionResult.SUCCESS;
+            }
+        }
+        if (seat < 0 && !aboard) {
+            com.conasg.modernwarfare.core.math.Vec3 feet = body.state().toLocal(Conv.core(player.position()));
+            int nearest = SeatPicker.nearest(spec, feet, this::isFree);
+            if (nearest >= 0 && isBehindRamp(nearest)) {
+                if (!isRampDown()) {
+                    workRamp(player);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            seat = nearest;
+        }
+        wantedSeat = seat;
+        return seat >= 0 && player.startRiding(this) ? InteractionResult.SUCCESS : InteractionResult.PASS;
     }
 
     private int nearestFreeSeat(Entity player) {
-        com.conasg.modernwarfare.core.math.Vec3 at = body.state().toLocal(Conv.core(player.position()));
-        int best = VehicleSeats.EMPTY;
-        for (int i = 0; i < spec.seats().size(); i++) {
-            if (isFree(i) && (best < 0 || spec.seats().get(i).exit().distance(at)
-                    < spec.seats().get(best).exit().distance(at))) {
-                best = i;
-            }
-        }
-        return best;
+        return SeatPicker.nearest(spec, body.state().toLocal(Conv.core(player.position())), this::isFree);
     }
 
     @Override
@@ -1170,7 +1391,6 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             wantedSeat = VehicleSeats.EMPTY;
             if (seat >= 0) {
                 setSeat(seat, passenger.getId());
-                openRampFor(seat);
                 joltPause = JOLT_PAUSE;
                 if (launcher != null && passenger instanceof Player player) {
                     FirePayloads.pairWorn(player, this);
@@ -1187,7 +1407,6 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             leftSeat = seat;
             if (!level().isClientSide()) {
                 setSeat(seat, VehicleSeats.EMPTY);
-                openRampFor(seat);
                 stillTicks = 0;
             }
         }
@@ -1206,6 +1425,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (isBehindRamp(leftSeat) && passenger instanceof Player && !damage.isWreck() && !body.isOnItsSide()) {
+            // They stand up inside. The ramp is their way out
+            Box aisle = spec.ramp().orElseThrow().aisle();
+            return Conv.mc(body.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, aisle.minY() + 0.01,
+                    Math.clamp(spec.seats().get(leftSeat).hips().z(), aisle.minZ() + 0.35, aisle.maxZ() - 0.35))));
+        }
         List<com.conasg.modernwarfare.core.math.Vec3> spots = new ArrayList<>();
         spots.add(spec.seats().get(leftSeat).exit());
         for (SeatSpec seat : spec.seats()) {
@@ -1262,6 +1487,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             ejectPassengers();
             for (ItemStack stack : cargo.unloadAll()) {
                 drop(level, position().add(0, 1, 0), stack);
+            }
+            if (smokeGrenades() > 0) {
+                drop(level, position().add(0, 1, 0), new ItemStack(ModernWarfareRegistries.SMOKE_GRENADE_ITEM, smokeGrenades()));
             }
             PodKind pod = launcher == null ? null : launcher.rack().pod();
             if (pod != null) {
@@ -1323,6 +1551,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_CARGO, List.of());
         builder.define(DATA_FUEL, 0);
         builder.define(DATA_RAMP, false);
+        builder.define(DATA_FITTINGS, List.of());
         builder.define(DATA_LAUNCHER, List.of());
         builder.define(DATA_AIM, List.of());
     }
@@ -1334,6 +1563,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         out.putDouble("Scrapped", scrapped);
         out.putDouble("Fuel", fuel.litres());
         out.putBoolean("Ramp", isRampDown());
+        out.putIntArray("Fittings", new int[] {fitting(LIGHTS), fitting(WINDOWS), fitting(SMOKE)});
         cargo.save(out);
         if (launcher != null) {
             out.putIntArray("Launcher", launcher.rack().packed().stream().mapToInt(Integer::intValue).toArray());
@@ -1354,6 +1584,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         shareFuel();
         shareDamage();
         entityData.set(DATA_RAMP, in.getBooleanOr("Ramp", false));
+        in.getIntArray("Fittings").filter(saved -> saved.length == 3)
+                .ifPresent(saved -> fit(saved[LIGHTS], saved[WINDOWS], saved[SMOKE]));
         cargo.load(in);
         shareCargo();
         if (launcher != null) {

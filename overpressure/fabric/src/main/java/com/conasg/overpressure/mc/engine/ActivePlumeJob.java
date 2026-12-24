@@ -31,6 +31,8 @@ import net.minecraft.world.phys.AABB;
 final class ActivePlumeJob {
 
     private static final int STEP_INTERVAL_TICKS = 5;
+    private static final float FIRST_PUFF = 1.4f;
+    private static final float PUFF = 0.95f;
     private static final int SYNC_INTERVAL_TICKS = 10;
 
     private final ServerLevel level;
@@ -56,7 +58,8 @@ final class ActivePlumeJob {
         int cellSize = spec.radiusBlocks() <= 18 ? 1 : 2;
         this.solver = new GasPlumeSolver(
                 snap, originPos.getX(), originPos.getY(), originPos.getZ(),
-                spec.radiusBlocks(), cellSize, 1.4f);
+                spec.radiusBlocks(), cellSize, spec.mouths().isEmpty() ? FIRST_PUFF : 0.0f);
+        spec.mouths().forEach(at -> solver.injectAt(at, FIRST_PUFF));
 
         // Soft muffled canister-rupture pop + hissing release (NOT a huge HE boom!)
         level.playSound(null, originPos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.8f, 0.72f);
@@ -95,7 +98,10 @@ final class ActivePlumeJob {
 
         if ((elapsedTicks % STEP_INTERVAL_TICKS) == 0) {
             if (elapsedTicks <= spec.emitterTicks()) {
-                solver.injectAtOrigin(0.95f);
+                if (spec.mouths().isEmpty()) {
+                    solver.injectAtOrigin(PUFF);
+                }
+                spec.mouths().forEach(at -> solver.injectAt(at, PUFF));
             }
             stepSolver();
             applyEntityEffects();
@@ -175,12 +181,14 @@ final class ActivePlumeJob {
     }
 
     private void syncVolumeToClients(float fade) {
-        byte[] raw = solver.packToVolumeBytes(GasVolumePayload.VOL_X, GasVolumePayload.VOL_Y, GasVolumePayload.VOL_Z);
+        GasPlumeSolver.Heights heights = solver.cloudHeights();
+        byte[] raw = solver.packToVolumeBytes(
+                GasVolumePayload.VOL_X, GasVolumePayload.VOL_Y, GasVolumePayload.VOL_Z, heights);
         byte[] rle = GasVolumePayload.rleEncode(raw);
         GasVolumePayload payload = new GasVolumePayload(
                 plumeId, false,
-                solver.minWorldX(), solver.minWorldY(), solver.minWorldZ(),
-                solver.worldSizeX(), solver.worldSizeY(), solver.worldSizeZ(),
+                solver.minWorldX(), heights.minY(), solver.minWorldZ(),
+                solver.worldSizeX(), heights.size(), solver.worldSizeZ(),
                 spec.colorRgb(), fade, rle
         );
         OverpressureNetwork.broadcastGasVolume(level, spec.origin(), payload);

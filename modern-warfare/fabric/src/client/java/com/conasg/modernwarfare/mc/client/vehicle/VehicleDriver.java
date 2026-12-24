@@ -32,6 +32,13 @@ public final class VehicleDriver implements VehicleEntity.Driver {
     private static final KeyMapping JACKS = new KeyMapping("key.modern_warfare.vehicle_jacks",
             InputConstants.Type.KEYBOARD, InputConstants.KEY_G, FpvController.KEY_CATEGORY);
 
+    private static final KeyMapping LIGHTS = new KeyMapping("key.modern_warfare.vehicle_lights",
+            InputConstants.Type.KEYBOARD, InputConstants.KEY_H, FpvController.KEY_CATEGORY);
+    private static final KeyMapping WINDOW = new KeyMapping("key.modern_warfare.vehicle_window",
+            InputConstants.Type.KEYBOARD, InputConstants.KEY_B, FpvController.KEY_CATEGORY);
+    private static final KeyMapping SMOKE = new KeyMapping("key.modern_warfare.vehicle_smoke",
+            InputConstants.Type.KEYBOARD, InputConstants.KEY_N, FpvController.KEY_CATEGORY);
+
     private static final int SWING_TICKS = 5;
     /** A held key is repeated to the server this often, so that it knows the gunner is still there. */
     private static final int HOLD_TICKS = 2;
@@ -52,6 +59,9 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         VehicleEntity.setDriver(INSTANCE);
         KeyMappingHelper.registerKeyMapping(SWITCH_SEAT);
         KeyMappingHelper.registerKeyMapping(JACKS);
+        KeyMappingHelper.registerKeyMapping(LIGHTS);
+        KeyMappingHelper.registerKeyMapping(WINDOW);
+        KeyMappingHelper.registerKeyMapping(SMOKE);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean pressed = false;
             while (SWITCH_SEAT.consumeClick()) {
@@ -68,6 +78,10 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                     && (vehicle.launcher() != null || vehicle.spec().ramp().isPresent())) {
                 ClientPlayNetworking.send(new FirePayloads.Jacks());
             }
+            work(mc, LIGHTS, VehiclePayloads.Control.HEADLIGHTS);
+            work(mc, WINDOW, VehiclePayloads.Control.WINDOW);
+            work(mc, SMOKE, VehiclePayloads.Control.SMOKE);
+            Headlights.tick(mc);
             INSTANCE.workLauncher(mc);
             mineWreck(mc);
             if (mc.player == null || mc.player.getVehicle() == null) {
@@ -86,6 +100,16 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 vehicle.push(Conv.mc(payload.impulse()), Conv.mc(vehicle.state().toWorld(payload.at())));
             }
         });
+    }
+
+    private static void work(Minecraft mc, KeyMapping key, VehiclePayloads.Control control) {
+        boolean pressed = false;
+        while (key.consumeClick()) {
+            pressed = true;
+        }
+        if (pressed && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity) {
+            ClientPlayNetworking.send(new VehiclePayloads.Work(control));
+        }
     }
 
     /** In the gunner's seat the movement keys turn and raise the launcher, and jump fires. */

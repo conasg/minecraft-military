@@ -93,6 +93,23 @@ public final class VehiclePayloads {
         }
     }
 
+    /** What an occupant can switch, open or fire from their seat. */
+    public enum Control {
+        HEADLIGHTS, WINDOW, SMOKE
+    }
+
+    /** Occupant to server: I worked this. */
+    public record Work(Control control) implements CustomPacketPayload {
+        public static final Type<Work> TYPE = new Type<>(ModernWarfare.id("vehicle_work"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Work> CODEC = StreamCodec.of(
+                (buf, p) -> buf.writeEnum(p.control), buf -> new Work(buf.readEnum(Control.class)));
+
+        @Override
+        public Type<Work> type() {
+            return TYPE;
+        }
+    }
+
     /** Player to server: the controller at {@code bay} should build between these two corners, facing this way. */
     public record MarkZone(BlockPos bay, BlockPos from, BlockPos to, int turns) implements CustomPacketPayload {
         public static final Type<MarkZone> TYPE = new Type<>(ModernWarfare.id("vehicle_mark_zone"));
@@ -137,6 +154,7 @@ public final class VehiclePayloads {
                         ? vehicle.interact(player, hand, vehicle.position()) : InteractionResult.PASS);
         PayloadTypeRegistry.serverboundPlay().register(Drive.TYPE, Drive.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SwitchSeat.TYPE, SwitchSeat.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Work.TYPE, Work.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MarkZone.TYPE, MarkZone.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(MarkZone.TYPE, (payload, ctx) -> markZone(ctx.player(), payload));
         PayloadTypeRegistry.clientboundPlay().register(Move.TYPE, Move.CODEC);
@@ -144,6 +162,11 @@ public final class VehiclePayloads {
         ServerPlayNetworking.registerGlobalReceiver(Drive.TYPE, (payload, ctx) -> {
             if (ctx.player().getVehicle() instanceof VehicleEntity vehicle && vehicle.getId() == payload.vehicle()) {
                 vehicle.driveTo(ctx.player(), payload.state());
+            }
+        });
+        ServerPlayNetworking.registerGlobalReceiver(Work.TYPE, (payload, ctx) -> {
+            if (ctx.player().getVehicle() instanceof VehicleEntity vehicle) {
+                vehicle.work(ctx.player(), payload.control());
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(SwitchSeat.TYPE, (payload, ctx) -> {

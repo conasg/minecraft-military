@@ -25,6 +25,8 @@ public final class GasPlumeSolver {
     private static final int DIR_NEG_Y = 3;
     private static final int DIR_POS_Z = 4;
     private static final int DIR_NEG_Z = 5;
+    /** Too thin to see. */
+    private static final float FAINT = 0.002f;
 
     private final int cellSize;
     private final int minCX, minCY, minCZ;
@@ -32,6 +34,8 @@ public final class GasPlumeSolver {
     private final int originCX, originCY, originCZ;
     /** 6-bit mask per cell indicating open passage along (+X, -X, +Y, -Y, +Z, -Z). */
     private final byte[] openMask;
+    /** For each column, whether there is open air above the top cell, where a cloud can go on rising out of sight. */
+    private final boolean[] openAbove;
     private float[] conc;
     private float[] next;
 
@@ -55,6 +59,7 @@ public final class GasPlumeSolver {
 
         int total = sx * sy * sz;
         this.openMask = new byte[total];
+        this.openAbove = new boolean[sx * sz];
         this.conc = new float[total];
         this.next = new float[total];
 
@@ -76,6 +81,12 @@ public final class GasPlumeSolver {
                     }
                     openMask[idx(cx, cy, cz)] = mask;
                 }
+            }
+        }
+
+        for (int cx = 0; cx < sx; cx++) {
+            for (int cz = 0; cz < sz; cz++) {
+                openAbove[cx * sz + cz] = isBoundaryOpen(world, this.cellSize, minCX + cx, minCY + sy - 1, minCZ + cz, 0, 1, 0);
             }
         }
 
@@ -101,11 +112,22 @@ public final class GasPlumeSolver {
 
     /** Continuously vents additional gas/smoke from the canister origin cell (for hissing shells/canisters). */
     public void injectAtOrigin(float amount) {
-        if (amount <= 0.0f || !inBounds(originCX, originCY, originCZ)) {
+        inject(originCX, originCY, originCZ, amount);
+    }
+
+    /** Lets more gas or smoke out at some other place, such as where one of several canisters lies. */
+    public void injectAt(Vec3 at, float amount) {
+        inject(Math.floorDiv((int) Math.floor(at.x()), cellSize) - minCX,
+                Math.floorDiv((int) Math.floor(at.y()), cellSize) - minCY,
+                Math.floorDiv((int) Math.floor(at.z()), cellSize) - minCZ, amount);
+    }
+
+    private void inject(int cx, int cy, int cz, float amount) {
+        if (amount <= 0.0f || !inBounds(cx, cy, cz)) {
             return;
         }
-        int sIdx = idx(originCX, originCY, originCZ);
-        conc[sIdx] = Math.min(2.5f, conc[sIdx] + amount);
+        int i = idx(cx, cy, cz);
+        conc[i] = Math.min(2.5f, conc[i] + amount);
     }
 
     /**
@@ -148,30 +170,69 @@ public final class GasPlumeSolver {
      * for client-side GPU volumetric raymarching through doors and indoor hallways.
      */
     public byte[] packToVolumeBytes(int vx, int vy, int vz) {
-        byte[] out = new byte[vx * vy * vz];
-        int minWX = minWorldX();
-        int minWY = minWorldY();
-        int minWZ = minWorldZ();
-        double spanX = worldSizeX();
-        double spanY = worldSizeY();
-        double spanZ = worldSizeZ();
+        return packToVolumeBytes(vx, vy, vz, new Heights(minWorldY(), worldSizeY()));
+    }
 
+    /** A slice of the world, from its lowest block up. */
+    public record Heights(int minY, int size) {
+    }
+
+    /** The heights the cloud reaches, with a little empty room, so that a picture of it need not hold bare rock and sky. */
+    public Heights cloudHeights() {
+        int lowest = sy;
+        int highest = -1;
+        for (int cy = 0; cy < sy; cy++) {
+            for (int i = idx(0, cy, 0); i < idx(0, cy, 0) + sx * sz; i++) {
+                if (conc[i] > FAINT) {
+                    lowest = Math.min(lowest, cy);
+                    highest = cy;
+                    break;
+                }
+            }
+        }
+        if (highest < 0) {
+            return new Heights(minWorldY(), worldSizeY());
+        }
+        lowest = Math.max(0, lowest - 1);
+        highest = Math.min(sy - 1, highest + 1);
+        return new Heights((minCY + lowest) * cellSize, (highest - lowest + 1) * cellSize);
+    }
+
+    /** The same for only some heights. */
+    public byte[] packToVolumeBytes(int vx, int vy, int vz, Heights heights) {
+        byte[] out = new byte[vx * vy * vz];
         for (int y = 0; y < vy; y++) {
-            double wy = minWY + ((y + 0.5) / vy) * spanY;
-            int sliceBase = y * vx * vz;
+            double wy = heights.minY + (y + 0.5) / vy * heights.size;
             for (int z = 0; z < vz; z++) {
-                double wz = minWZ + ((z + 0.5) / vz) * spanZ;
-                int rowBase = sliceBase + z * vx;
+                double wz = minWorldZ() + (z + 0.5) / vz * worldSizeZ();
                 for (int x = 0; x < vx; x++) {
-                    double wx = minWX + ((x + 0.5) / vx) * spanX;
-                    float c = sample(wx, wy, wz);
+                    double wx = minWorldX() + (x + 0.5) / vx * worldSizeX();
+                    // Big cells are blended, or the cloud would look stepped. Small ones are kept apart, as thin walls are
+                    float c = cellSize > 1 ? blend(wx, wy, wz) : sample(wx, wy, wz);
                     // Rich density ramp so tactical smoke forms thick opaque cover & doorway seepage stays clearly visible
-                    float mapped = c <= 0.002f ? 0.0f : (float) Math.min(1.0, Math.sqrt(c * 7.0));
-                    out[rowBase + x] = (byte) Math.round(mapped * 255.0f);
+                    float mapped = c <= FAINT ? 0.0f : (float) Math.min(1.0, Math.sqrt(c * 7.0));
+                    out[(y * vz + z) * vx + x] = (byte) Math.round(mapped * 255.0f);
                 }
             }
         }
         return out;
+    }
+
+    /** The concentration at a point, worked out from the middles of the eight cells around it. */
+    private float blend(double x, double y, double z) {
+        double half = cellSize * 0.5;
+        double tx = (x - half) / cellSize - Math.floor((x - half) / cellSize);
+        double ty = (y - half) / cellSize - Math.floor((y - half) / cellSize);
+        double tz = (z - half) / cellSize - Math.floor((z - half) / cellSize);
+        double sum = 0;
+        for (int i = 0; i < 8; i++) {
+            int dx = i & 1;
+            int dy = i >> 1 & 1;
+            int dz = i >> 2;
+            double weight = (dx == 0 ? 1 - tx : tx) * (dy == 0 ? 1 - ty : ty) * (dz == 0 ? 1 - tz : tz);
+            sum += weight * sample(x - half + dx * cellSize, y - half + dy * cellSize, z - half + dz * cellSize);
+        }
+        return (float) sum;
     }
 
     /**
@@ -241,6 +302,8 @@ public final class GasPlumeSolver {
                         float flow = remaining * upRate;
                         next[up] += flow;
                         remaining -= flow;
+                    } else if (upRate > 0.0f && cy == sy - 1 && openAbove[cx * sz + cz]) {
+                        remaining -= remaining * upRate;
                     }
 
                     next[i] += remaining;

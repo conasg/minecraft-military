@@ -257,6 +257,26 @@ class VoxelSolversTest {
     }
 
     @Test
+    void severalCanistersMakeOneWallOfSmoke() {
+        ArrayVoxelWorld world = new ArrayVoxelWorld(-40, 40, -40, 81, 60, 81);
+        world.fill(-40, 40, -40, 40, 63, 40, VoxelMaterial.STONE);
+        GasPlumeSolver smoke = new GasPlumeSolver(world, 0, 64, 0, 24, 2, 0.0f);
+        for (int i = 0; i < 24; i++) {
+            for (int x = -15; x <= 15; x += 5) {
+                smoke.injectAt(new Vec3(x, 64.3, 0), 0.95f);
+            }
+            smoke.step(0.02f, 0.42f, 0.0f, 0.0f, 0.994f);
+        }
+        for (int x = -16; x <= 16; x++) {
+            assertTrue(smoke.isLineOccluded(new Vec3(x, 66, -20), new Vec3(x, 66, 20), 0.45f), "a gap at " + x);
+        }
+        for (int i = 0; i < 60; i++) {
+            smoke.step(0.02f, 0.42f, 0.0f, 0.0f, 0.985f);
+        }
+        assertTrue(smoke.sample(0, 79, 0) <= smoke.sample(0, 75, 0), "it should not pile up at the top");
+    }
+
+    @Test
     void whitePhosphorusFallsLazilyAndNapalmCoatsOpenGroundAllAtOnce() {
         BlastSpec wp = BlastSpec.whitePhosphorus(new Vec3(0, 96, 0), 32.0, 150.0, 0.60);
         List<IncendiaryPlanner.WpStreamer> streamers = IncendiaryPlanner.planWhitePhosphorusRain(wp, new Vec3(0.8, 0, 0.2));
