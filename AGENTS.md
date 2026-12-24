@@ -124,6 +124,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Fuel is whole litres of diesel, not a Minecraft fluid. `Diesel` (`modern-engineering:core`) holds the amounts, `JerrycanItem` moves them, and `FuelTank` (`modern-warfare:core`) is a vehicle's tank. Ask `VehicleEntity.isRunning()` whether an engine is on, not `damage().power()`, which ignores an empty tank.
 - Both generators share `GeneratorBlock` and `GeneratorBlockEntity`; a new one only says what it burns. Models and the jerrycan icon come from `modern-engineering/blender/build_diesel.py`.
 - The big dashboard dials have moving needles (`VehicleMeshes.submitDials`), whose centres must match the dials painted by `build_utility_truck.py`.
+- Engine loops come from `build_truck_sounds.py`. Keep their resonances wide: narrow ones ring like bubbles.
 - To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 
