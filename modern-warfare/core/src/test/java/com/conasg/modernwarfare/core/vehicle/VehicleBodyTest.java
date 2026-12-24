@@ -43,6 +43,107 @@ class VehicleBodyTest {
         }
     }
 
+    /** Two vehicles moved by different computers: each hears where the other is {@code late} ticks afterwards. */
+    private static final class Pair {
+        private final VehicleBody a;
+        private final VehicleBody b;
+        private final int late;
+        private final Encounters ofA = new Encounters();
+        private final Encounters ofB = new Encounters();
+        private final List<VehicleState> pathA = new ArrayList<>();
+        private final List<VehicleState> pathB = new ArrayList<>();
+
+        Pair(VehicleBody a, VehicleBody b, int late) {
+            this.a = a;
+            this.b = b;
+            this.late = late;
+        }
+
+        void run(DriverInput input, int ticks) {
+            for (int i = 0; i < ticks; i++) {
+                pathA.add(a.state());
+                pathB.add(b.state());
+                ofA.tick(a, input, around(a.state(), (x, z) -> 0), List.of(heard(b, pathB)));
+                ofB.tick(b, DriverInput.PARKED, around(b.state(), (x, z) -> 0), List.of(heard(a, pathA)));
+            }
+        }
+
+        private Encounters.Other heard(VehicleBody body, List<VehicleState> path) {
+            int at = Math.max(0, path.size() - 1 - late);
+            return new Encounters.Other(1, body.spec(), path.get(at), path.get(Math.max(0, at - 1)).velocity());
+        }
+    }
+
+    /** How deep the corners of one hull are inside the other. */
+    private static double overlap(VehicleBody a, VehicleBody b) {
+        double deepest = 0;
+        for (Box box : a.spec().hull()) {
+            for (double x : new double[] {box.minX(), 0, box.maxX()}) {
+                for (double y : new double[] {box.minY(), box.maxY()}) {
+                    for (double z = box.minZ(); z <= box.maxZ(); z += (box.maxZ() - box.minZ()) / 8) {
+                        Vec3 p = b.state().toLocal(a.state().toWorld(new Vec3(x, y, z)));
+                        for (Box o : b.spec().hull()) {
+                            if (o.contains(p)) {
+                                deepest = Math.max(deepest, Math.min(Math.min(p.x() - o.minX(), o.maxX() - p.x()),
+                                        Math.min(p.z() - o.minZ(), o.maxZ() - p.z())));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return deepest;
+    }
+
+    @Test
+    void vehiclesDoNotDriveThroughEachOther() {
+        for (double yaw : new double[] {0, 90, 37, 180, 1, 91}) {
+            int late = (int) yaw % 2 * 3; // as if over a slow connection
+            VehicleBody parked = truck(0.5, 0, 12, yaw);
+            VehicleBody rammer = new VehicleBody(Vehicles.UTILITY_TRUCK, new VehicleState(new Vec3(0.9, 0, 0.5),
+                    VehicleState.facing(0), new Vec3(0, 0, 15), Vec3.ZERO, 0, 1));
+            Pair pair = new Pair(rammer, parked, late);
+            double worst = 0;
+            double hardest = 0;
+            for (int i = 0; i < 100; i++) {
+                double speed = parked.state().velocity().length();
+                pair.run(i < 20 ? GO : DriverInput.PARKED, 1);
+                worst = Math.max(worst, Math.max(overlap(rammer, parked), overlap(parked, rammer)));
+                hardest = Math.max(hardest, parked.state().velocity().length() - speed);
+            }
+            assertTrue(hardest > 3 && hardest < 15, "yaw " + yaw + ": struck at " + hardest);
+            // Over a slow connection the news of the crash itself comes late
+            assertTrue(worst < (late == 0 ? 0.6 : 1.4), "yaw " + yaw + ": " + worst + " inside each other");
+            assertTrue(overlap(rammer, parked) < 0.1 && overlap(parked, rammer) < 0.1, "yaw " + yaw + ": still inside");
+            assertTrue(parked.state().position().z() > 12.5, "yaw " + yaw + ": it was shoved along");
+            assertTrue(parked.state().position().y() < 1 && rammer.state().position().y() < 2.0, "yaw " + yaw);
+        }
+    }
+
+    @Test
+    void theHeavierVehicleGivesLess() {
+        VehicleBody lorry = new VehicleBody(Vehicles.LARS, VehicleState.parked(new Vec3(0.5, 0, 12), VehicleState.facing(90)));
+        VehicleBody light = truck(0.5, 0, 12, 90);
+        for (VehicleBody hit : List.of(lorry, light)) {
+            VehicleBody rammer = new VehicleBody(Vehicles.UTILITY_TRUCK, new VehicleState(new Vec3(0.5, 0, 0.5),
+                    VehicleState.facing(0), new Vec3(0, 0, 14), Vec3.ZERO, 0, 1));
+            Pair pair = new Pair(rammer, hit, 0);
+            pair.run(GO, 18);
+            pair.run(DriverInput.PARKED, 60);
+        }
+        assertTrue(lorry.state().position().z() < light.state().position().z() - 0.2,
+                lorry.state().position() + " and " + light.state().position());
+    }
+
+    @Test
+    void vehiclesParkedSideBySideStayPut() {
+        VehicleBody a = truck(0.5, 0, 0.5, 0);
+        VehicleBody b = truck(3.05, 0, 0.5, 0);
+        new Pair(a, b, 0).run(DriverInput.PARKED, 100);
+        assertTrue(a.state().velocity().length() < 0.03 && b.state().velocity().length() < 0.03);
+        assertEquals(2.55, b.state().position().x() - a.state().position().x(), 0.1);
+    }
+
     @Test
     void sitsStillOnItsSprings() {
         VehicleBody body = truck(0.5, 0.5, 0.5, 30);

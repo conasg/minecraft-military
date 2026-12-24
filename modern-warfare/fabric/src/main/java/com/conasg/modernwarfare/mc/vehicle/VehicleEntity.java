@@ -163,6 +163,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     @Nullable
     private final VehicleLauncher launcher;
 
+    private final VehicleNeighbours neighbours = new VehicleNeighbours(this);
+
     // Server
     private int stillTicks;
     private int restingOn;
@@ -290,6 +292,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return fuel.isEmpty() ? 0 : damage.power();
     }
 
+    /** How fast it was going a tick ago, before anything it is hitting now slowed it down. */
+    com.conasg.modernwarfare.core.math.Vec3 lastVelocity() {
+        return before.velocity();
+    }
+
     /** Where to draw it, part of the way through a tick. */
     public VehicleState state(float partialTick) {
         return before.lerp(body.state(), partialTick);
@@ -363,6 +370,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             }
             return; // moved by driveTo
         }
+        if (stillTicks >= TICKS_TO_REST && neighbours.isAnyMovingClose()) {
+            stillTicks = 0;
+        }
         if (stillTicks >= TICKS_TO_REST) {
             if (tickCount % REST_CHECK == 0) {
                 Ground ground = VehicleGround.around(level, spec, body.state());
@@ -376,7 +386,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (ground == null) {
             return;
         }
-        body.tick(damage.isWreck() ? ABANDONED : DriverInput.PARKED, ground);
+        neighbours.tick(body, damage.isWreck() ? ABANDONED : DriverInput.PARKED, ground);
         settle();
         crash(level, before, body.state());
         sweep(level, null);
@@ -403,7 +413,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (input != null) {
             reports.clear();
             if (ground != null) {
-                body.tick(input, ground);
+                neighbours.tick(body, input, ground);
             }
         } else if (!reports.isEmpty()) {
             do {
@@ -756,7 +766,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         com.conasg.modernwarfare.core.math.Vec3 change =
                 now.rotation().inverse().rotate(now.velocity().sub(was.velocity()));
         double[] hard = new double[1];
-        hurt(level, () -> hard[0] = damage.jolt(change));
+        hurt(level, () -> hard[0] = damage.jolt(change, neighbours.isAnyClose()));
         if (hard[0] <= 0) {
             return;
         }

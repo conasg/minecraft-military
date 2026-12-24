@@ -41,6 +41,8 @@ public final class VehicleDamage {
 
     /** A change of speed in one tick, blocks per second. Rough driving stays about here. */
     private static final double HARMLESS_JOLT = 9;
+    /** Another vehicle gives way, so the same crash changes the speed of each only half as much as a wall would. */
+    private static final double HARMLESS_RAM = 4;
 
     /** A shot weaker than this only marks the steel, so nobody destroys a truck with arrows. */
     private static final double SKIN = 5;
@@ -189,7 +191,12 @@ public final class VehicleDamage {
      * @return how hard it was for those inside, in blocks per second. 0 if nobody would mind
      */
     public double jolt(Vec3 change) {
-        double hard = change.length() - HARMLESS_JOLT;
+        return jolt(change, false);
+    }
+
+    /** @param rammed whether another vehicle did it, or was hit */
+    public double jolt(Vec3 change, boolean rammed) {
+        double hard = change.length() - (rammed ? HARMLESS_RAM : HARMLESS_JOLT);
         if (hard <= 0) {
             return 0;
         }

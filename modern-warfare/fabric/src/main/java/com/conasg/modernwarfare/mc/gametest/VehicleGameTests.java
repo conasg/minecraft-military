@@ -175,6 +175,30 @@ public class VehicleGameTests {
         });
     }
 
+    /** One truck runs into another: both feel it, the parked one is shoved, and they end up side by side. */
+    public void vehicleShovesAnotherVehicle(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity rammer = truck(helper, -90.0f);
+        VehicleEntity parked = truck(helper, 0.0f);
+        Vec3 stood = Vec3.atBottomCenterOf(helper.absolutePos(START.offset(9, 0, 0)));
+        parked.park(stood, 0.0f);
+        double[] deepest = new double[1];
+        helper.runAfterDelay(30, () -> rammer.push(new Vec3(Vehicles.UTILITY_TRUCK.mass() * 17, 0, 0),
+                rammer.position().add(0, 0.95, 0)));
+        helper.onEachTick(() -> deepest[0] = Math.max(deepest[0], rammer.getX() + 2.55 - (parked.getX() - 1.2)));
+        helper.runAfterDelay(120, () -> {
+            check(parked.getX() > stood.x + 0.5, "it should be shoved along, not " + (parked.getX() - stood.x));
+            check(deepest[0] < 0.7, "they were " + deepest[0] + " inside each other");
+            check(rammer.getX() < parked.getX() - 3, "they should end up apart");
+            // The rammer was thrown by the test itself, and that never counts as a crash
+            check(!parked.damage().isUnhurt(), "the parked one should be dented");
+            check(Math.abs(parked.getY() - stood.y) < 0.3 && Math.abs(rammer.getY() - stood.y) < 0.3, "both on their wheels");
+            rammer.discard();
+            parked.discard();
+            helper.succeed();
+        });
+    }
+
     public void vehicleBreaksAFenceAndHitsAZombie(GameTestHelper helper) {
         floor(helper);
         BlockPos fence = START.offset(5, 0, 0);
@@ -587,6 +611,7 @@ public class VehicleGameTests {
         gunner.setPos(lars.position().add(2, 0, -2.6));
         rack.setLoaded(0, true);
         CommsSlotContainer.setTabletItem(gunner, new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET));
+        Husk[] behind = new Husk[1]; // other tests nearby have husks too
         helper.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> {
@@ -611,6 +636,7 @@ public class VehicleGameTests {
                 .thenExecute(() -> {
                     var husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(6, 1, 1));
                     husk.setPos(lars.position().add(0.8, 0, -5.2));
+                    behind[0] = husk;
                     launcher(lars).hold(gunner, 0, 0, true);
                 })
                 .thenIdle(3)
@@ -619,8 +645,9 @@ public class VehicleGameTests {
                     helper.getLevel().getEntitiesOfClass(BallisticMissileEntity.class, lars.getBoundingBox().inflate(25))
                             .forEach(Entity::discard);
                     check(rack.rockets() == 0, "the trigger should fire it");
-                    var husk = helper.getLevel().getEntitiesOfClass(Husk.class, lars.getBoundingBox().inflate(8)).getFirst();
-                    check(husk.getHealth() < husk.getMaxHealth(), "the flames should reach whoever is behind");
+                    Husk husk = behind[0];
+                    check(husk.getHealth() < husk.getMaxHealth(), "the flames should reach whoever is behind, at "
+                            + husk.position().subtract(lars.position()) + " with the rack at " + rack.turn() + ", " + rack.raise());
                     husk.discard();
                     gunner.stopRiding();
                     lars.discard();

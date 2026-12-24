@@ -23,6 +23,12 @@ public final class VehicleBody {
     private static final double RIGHTING_SECONDS = 2.0;
     /** How much smaller a wheel is without its tyre, how much worse it holds, and how it drags. */
     public static final double TYRE = 0.17;
+    /** Hulls this close are touching, so that a pushed vehicle feels one that has already stopped against it. */
+    private static final double SKIN = 0.05;
+    /** With their middles this far apart in height, one vehicle is on top of the other. */
+    private static final double STACKED = 0.75;
+    /** How quickly another vehicle that is pushed along slows down, blocks per second squared. */
+    private static final double DRAGGED = 7.0;
     private static final double RIM_GRIP = 0.5;
     private static final double RIM_DRAG = 4;
 
@@ -122,6 +128,16 @@ public final class VehicleBody {
 
     /** Moves on by one game tick. */
     public void tick(DriverInput input, Ground ground) {
+        tick(input, ground, List.of());
+    }
+
+    /**
+     * Moves on by one game tick among other vehicles.
+     *
+     * @param others copies of the vehicles close by, which this may run into. They move and are pushed as well, so
+     *               that afterwards they show what this vehicle did to them
+     */
+    public void tick(DriverInput input, Ground ground, List<VehicleBody> others) {
         double dt = 0.05 / STEPS;
         knock = 0;
         double wantSteer = Vec3.clamp(input.steer(), -1, 1);
@@ -129,6 +145,12 @@ public final class VehicleBody {
         steer += Vec3.clamp(wantSteer - steer, -turn, turn);
         for (int i = 0; i < STEPS; i++) {
             step(input, ground, dt);
+            for (VehicleBody other : others) {
+                if (righting <= 0) {
+                    bump(other);
+                }
+                other.drift(dt);
+            }
         }
         state = capture(input.throttle());
     }
@@ -261,6 +283,106 @@ public final class VehicleBody {
         return input.throttle() != 0 ? 0.1 : Math.abs(speed) < 0.6 ? most : 1.4;
     }
 
+    /** Moves on without a ground, for a copy of another vehicle. */
+    private void drift(double dt) {
+        double speed = velocity.horizontalLength();
+        double pushed = velocity.sub(state.velocity()).horizontalLength();
+        if (pushed > 0.1 && speed > 1e-6) {
+            double keep = Math.max(0, 1 - DRAGGED * dt / speed);
+            velocity = new Vec3(velocity.x() * keep, velocity.y(), velocity.z() * keep);
+        }
+        centre = centre.add(velocity.scale(dt));
+        rotation = rotation.spun(spin, dt);
+    }
+
+    /** How fast it is moving now, which for a copy given to {@link #tick} includes the pushes it got. */
+    public Vec3 velocity() {
+        return velocity;
+    }
+
+    private Vec3 origin() {
+        return centre.sub(rotation.rotate(spec.balance()));
+    }
+
+    /** Keeps the bodywork of two vehicles apart, and shares the blow between them by their weight. */
+    private void bump(VehicleBody other) {
+        Box here = worldBounds(rotation, origin(), spec.bounds()).grow(SKIN);
+        if (!here.overlaps(worldBounds(other.rotation, other.origin(), other.spec.bounds()))) {
+            return;
+        }
+        collide(other, this);
+        other.collide(this, this);
+    }
+
+    /** Pushes the corners and edges of this hull that are inside the other one back out. */
+    private void collide(VehicleBody other, VehicleBody struck) {
+        Quat into = other.rotation.inverse();
+        Vec3 from = other.origin();
+        // Side by side, two bonnets are level, and the shortest way out would be over the top
+        boolean stacked = Math.abs(into.rotate(centre.sub(other.centre)).y()) > STACKED;
+        for (Vec3 local : hullPoints) {
+            Vec3 at = centre.add(rotation.rotate(local.sub(spec.balance())));
+            Vec3 inside = into.rotate(at.sub(from));
+            for (Box box : other.spec.hull()) {
+                Box touching = box.grow(SKIN);
+                if (!touching.contains(inside)) {
+                    continue;
+                }
+                Vec3 out = wayOut(inside, touching, other.spec.hull(), stacked);
+                if (out.lengthSq() > 0) {
+                    double depth = out.length();
+                    push(other, at, other.rotation.rotate(out.scale(1 / depth)), depth - SKIN, struck);
+                }
+                break;
+            }
+        }
+    }
+
+    /** The shortest way out of one box of a hull that does not lead into another. */
+    private static Vec3 wayOut(Vec3 at, Box box, List<Box> hull, boolean upOrDown) {
+        Vec3[] ways = {new Vec3(0, box.maxY() - at.y(), 0), new Vec3(box.minX() - at.x(), 0, 0),
+                new Vec3(box.maxX() - at.x(), 0, 0), new Vec3(0, 0, box.minZ() - at.z()),
+                new Vec3(0, 0, box.maxZ() - at.z()), new Vec3(0, box.minY() - at.y(), 0)};
+        Vec3 best = Vec3.ZERO;
+        for (Vec3 way : ways) {
+            if (way.y() != 0 && !upOrDown) {
+                continue;
+            }
+            if ((best.lengthSq() == 0 || way.lengthSq() < best.lengthSq()) && isClear(at.add(way), hull)) {
+                best = way;
+            }
+        }
+        return best;
+    }
+
+    private void push(VehicleBody other, Vec3 at, Vec3 normal, double depth, VehicleBody struck) {
+        Vec3 arm = at.sub(centre);
+        Vec3 otherArm = at.sub(other.centre);
+        double into = other.velocityAt(at).sub(velocityAt(at)).dot(normal);
+        double part = Vec3.clamp(depth * 8, 0, 1.8);
+        if (into + part <= 0) {
+            return;
+        }
+        double yields = yieldAlong(arm, normal) + other.yieldAlong(otherArm, normal);
+        double impulse = (into + part) / yields;
+        struck.knock = Math.max(struck.knock, into);
+        applyImpulse(normal.scale(impulse), arm);
+        other.applyImpulse(normal.scale(-impulse), otherArm);
+        Vec3 along = velocityAt(at).sub(other.velocityAt(at));
+        along = along.sub(normal.scale(along.dot(normal)));
+        double sliding = along.length();
+        if (sliding > 1e-3) {
+            Vec3 rub = along.scale(-Math.min(impulse * 0.35, sliding / yields * 0.5) / sliding);
+            applyImpulse(rub, arm);
+            other.applyImpulse(rub.scale(-1), otherArm);
+        }
+    }
+
+    /** How easily a point moves when pushed: a corner gives more than the middle. */
+    private double yieldAlong(Vec3 arm, Vec3 normal) {
+        return 1 / spec.mass() + turnFrom(arm.cross(normal)).cross(arm).dot(normal);
+    }
+
     /** Keeps the bodywork out of the blocks. */
     private void bump(Ground ground) {
         if (righting > 0) {
@@ -316,7 +438,7 @@ public final class VehicleBody {
         if (into + part <= 0) {
             return;
         }
-        double yields = 1 / spec.mass() + turnFrom(arm.cross(normal)).cross(arm).dot(normal);
+        double yields = yieldAlong(arm, normal);
         double impulse = (into + part) / yields;
         if (best != 0) {
             knock = Math.max(knock, into);

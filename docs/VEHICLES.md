@@ -25,7 +25,8 @@ Agreed with the project owner.
 - **No locks:** anyone who can reach a vehicle can drive it, so capturing one is a matter of getting in.
 - **Health:** an overall health number, with effects that worsen as it falls, as well as damage to single parts.
 - **Collisions:** a fence breaks. A person is knocked aside and hurt. A tree stops anything but a tank. Vehicles
-  push each other according to weight, and any damage from that is generous to the driver.
+  push each other according to weight (built: each player's game moves its own vehicle and gives way by its own
+  share), and any damage from that is generous to the driver. Drones hit, push against and land on vehicles.
 - **Size:** full-sized, bulky military vehicles, not the small ones usual in Minecraft.
 - **Fuel:** limited, refuelled from outside, and it makes a hit worse.
 - **Ammunition:** carried in the vehicle and loaded from outside. It can explode when the vehicle burns.

@@ -25,6 +25,15 @@ class VehicleDamageTest {
     }
 
     @Test
+    void beingRammedDentsButCrossingALedgeDoesNot() {
+        VehicleDamage damage = new VehicleDamage(Vehicles.UTILITY_TRUCK);
+        damage.jolt(new Vec3(7, 0, 0));
+        assertTrue(damage.isUnhurt());
+        damage.jolt(new Vec3(7, 0, 0), true);
+        assertTrue(damage.health() < 1 && damage.health() > 0.9, "health " + damage.health());
+    }
+
+    @Test
     void aShotHurtsWhatItStrikes() {
         VehicleDamage d = new VehicleDamage(TRUCK);
         assertEquals(part("window_left"), d.hit(new Vec3(5, 1.9, 0), new Vec3(-1, 0, 0), 7));

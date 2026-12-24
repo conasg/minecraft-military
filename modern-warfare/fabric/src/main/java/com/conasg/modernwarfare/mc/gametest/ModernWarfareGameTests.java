@@ -70,6 +70,7 @@ public final class ModernWarfareGameTests {
         reg("vehicle_launcher_is_loaded_aimed_and_fired", vehicleGameTests::vehicleLauncherIsLoadedAimedAndFired);
         reg("vehicle_launcher_burns_whoever_stands_behind", vehicleGameTests::vehicleLauncherBurnsWhoeverStandsBehind);
         reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);
+        reg("vehicle_shoves_another_vehicle", vehicleGameTests::vehicleShovesAnotherVehicle);
         reg("vehicle_is_turned_back_onto_its_wheels", vehicleGameTests::vehicleIsTurnedBackOntoItsWheels);
         CameraGameTests cameraGameTests = new CameraGameTests();
         reg("feed_loads_only_what_is_watched", cameraGameTests::feedLoadsOnlyWhatIsWatched);
