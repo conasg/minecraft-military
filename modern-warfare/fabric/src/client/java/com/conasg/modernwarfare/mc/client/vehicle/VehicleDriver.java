@@ -65,7 +65,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 jacks = true;
             }
             if (jacks && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle
-                    && vehicle.launcher() != null) {
+                    && (vehicle.launcher() != null || vehicle.spec().ramp().isPresent())) {
                 ClientPlayNetworking.send(new FirePayloads.Jacks());
             }
             INSTANCE.workLauncher(mc);

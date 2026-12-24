@@ -12,6 +12,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Blueprint;
 import com.conasg.modernwarfare.core.vehicle.BuildJob.Snag;
 import com.conasg.modernwarfare.core.vehicle.BuildZone;
+import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
@@ -58,6 +59,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** In-engine tests for vehicles. How they drive is tested in {@code VehicleBodyTest}. */
@@ -602,6 +604,53 @@ public class VehicleGameTests {
                     lars.discard();
                 })
                 .thenSucceed();
+    }
+
+    /** Soldiers get in over the ramp, the crew from the sides, and it may lose a track. */
+    public void vehicleCarriesTroops(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity bradley = VehicleEntity.create(helper.getLevel(), Vehicles.BRADLEY);
+        if (bradley == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        bradley.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        bradley.fillUp();
+        helper.getLevel().addFreshEntity(bradley);
+        List<ServerPlayer> riders = new ArrayList<>();
+        helper.runAfterDelay(30, () -> {
+            check(bradley.state().up().y() > 0.99 && Math.abs(bradley.getY() - helper.absolutePos(START).getY()) < 0.15,
+                    "it should stand level on its tracks, not at " + bradley.position());
+            check(!bradley.isRampDown(), "its ramp starts shut");
+            for (int i = 0; i < 9; i++) {
+                ServerPlayer player = GameTestFixtures.connectedPlayer(helper);
+                player.setPos(bradley.position().add(i < 6 ? 0.3 : i == 6 ? 2.2 : -2.2, 0, i < 6 ? -4.1 : 1.4));
+                bradley.interact(player, InteractionHand.MAIN_HAND, bradley.position());
+                check(player.getVehicle() == bradley, "there should be room for player " + i);
+                check(i >= 6 || bradley.seatOf(player) >= 3, "the back should fill up first, not seat " + bradley.seatOf(player));
+                riders.add(player);
+            }
+            check(bradley.seatOf(riders.get(6)) == 0 && bradley.driverSeat() == riders.get(6), "the driver gets in at the front");
+            check(bradley.isRampDown(), "the ramp opened for the soldiers");
+            riders.getFirst().stopRiding();
+            Vec3 out = bradley.position().subtract(riders.getFirst().position());
+            check(out.z > 3 && Math.abs(out.x) < 1.2, "they leave at the back, not at " + out);
+
+            CompoundTag saved = GameTestFixtures.saveEntity(bradley);
+            check(saved.getBooleanOr("Ramp", false), "a restart should not move the ramp");
+            int track = bradley.spec().parts().stream().map(PartSpec::id).toList().indexOf("track_left");
+            Vec3 from = bradley.position().add(4, 0.4, 0);
+            for (int i = 0; i < 30 && !bradley.damage().isBroken(track); i++) {
+                Arrow arrow = new Arrow(EntityTypes.ARROW, helper.getLevel());
+                arrow.setPos(from);
+                arrow.setDeltaMovement(-1, 0, 0);
+                bradley.hurtServer(helper.getLevel(), helper.getLevel().damageSources().arrow(arrow, null), 40);
+            }
+            check(bradley.damage().isBroken(track) && bradley.damage().flatWheels() == 0b010101010101, "it lost its left track");
+            check(!bradley.damage().isWreck(), "but not much else");
+            riders.forEach(Entity::stopRiding);
+            bradley.discard();
+            helper.succeed();
+        });
     }
 
     /** Its crane fetches a pod, then swaps it for another, leaving the first on the ground. */

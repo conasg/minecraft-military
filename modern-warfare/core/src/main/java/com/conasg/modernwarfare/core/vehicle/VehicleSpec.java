@@ -18,11 +18,14 @@ import java.util.Optional;
  * @param parts   what can break by itself
  * @param cargo   where chests can go
  * @param launcher the rocket launcher on its back, if it has one
+ * @param tracks   if it has those, its wheels are the road wheels inside them
+ * @param ramp     the door at its back, if it folds down
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
-                          List<CargoSpec> cargo, Optional<LauncherSpec> launcher) {
+                          List<CargoSpec> cargo, Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks,
+                          Optional<RampSpec> ramp) {
 
     /**
      * @param bounce  how often the body would bob on its springs, per second: low is soft

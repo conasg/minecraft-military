@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
 import com.conasg.modernwarfare.mc.client.vehicle.LauncherSound;
+import com.conasg.modernwarfare.mc.client.vehicle.TrackSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleSound;
@@ -233,6 +234,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.LARS));
         EntityRenderers.register(ModernWarfareRegistries.HIMARS,
                 ctx -> new VehicleRenderer(ctx, Vehicles.HIMARS));
+        EntityRenderers.register(ModernWarfareRegistries.BRADLEY,
+                ctx -> new VehicleRenderer(ctx, Vehicles.BRADLEY));
         EntityRenderers.register(ModernWarfareRegistries.ROCKET_POD_ENTITY, RocketPodRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
     }
@@ -355,6 +358,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
             Minecraft mc = Minecraft.getInstance();
             if (entity instanceof VehicleEntity vehicle) {
                 VehicleSound.start(mc.getSoundManager(), vehicle);
+                if (vehicle.spec().tracks().isPresent()) {
+                    mc.getSoundManager().play(new TrackSound(vehicle));
+                }
                 if (vehicle.launcher() != null) {
                     mc.getSoundManager().play(new LauncherSound(vehicle, vehicle.launcher()));
                 }

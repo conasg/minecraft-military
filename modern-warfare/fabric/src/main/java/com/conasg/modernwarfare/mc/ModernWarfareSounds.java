@@ -27,6 +27,7 @@ public final class ModernWarfareSounds {
     public static final SoundEvent CONSOLE_LAUNCH = registerSound("console_launch");
     public static final SoundEvent SIREN = registerSound("siren");
     public static final SoundEvent DRONE_ROTOR = registerSound("drone_rotor");
+    public static final SoundEvent TRACK_CLATTER = registerSound("track_clatter");
     public static final SoundEvent LAUNCHER_MOTOR = registerSound("launcher_motor");
     /** By vehicle: idling, pulling and flat out, then the same three with the driver's foot off the pedal. */
     public static final Map<String, List<SoundEvent>> ENGINES = Map.of(

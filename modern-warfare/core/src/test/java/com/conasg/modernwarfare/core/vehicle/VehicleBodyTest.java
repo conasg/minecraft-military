@@ -138,7 +138,7 @@ class VehicleBodyTest {
     /** While somebody drives, the server only hears where a vehicle is. Then they get out, and it takes over. */
     @Test
     void staysPutWhenTheServerTakesOver() {
-        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.HIMARS)) {
+        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.HIMARS, Vehicles.BRADLEY)) {
             VehicleBody driven = new VehicleBody(spec, VehicleState.parked(new Vec3(0.5, 2, 0.5), VehicleState.facing(0)));
             run(driven, DriverInput.PARKED, 60, (x, z) -> 2);
             VehicleBody server = new VehicleBody(spec, VehicleState.parked(new Vec3(0.5, 0, 0.5), VehicleState.facing(0)));

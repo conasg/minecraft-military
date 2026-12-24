@@ -125,12 +125,16 @@ public final class VehicleDamage {
         return power;
     }
 
-    /** One bit for each wheel whose tyre is gone. */
+    /** One bit for each wheel whose tyre is gone, or whose track is. */
     public int flatWheels() {
         int flat = 0;
         for (int i = 0; i < parts.length; i++) {
             if (spec.parts().get(i).kind() == PartSpec.Kind.WHEEL && (isBroken(i) || isWreck())) {
                 flat |= 1 << spec.parts().get(i).wheel();
+            } else if (spec.parts().get(i).kind() == PartSpec.Kind.TRACK && (isBroken(i) || isWreck())) {
+                for (int w = spec.parts().get(i).wheel(); w < spec.wheels().size(); w += 2) {
+                    flat |= 1 << w;
+                }
             }
         }
         return flat;

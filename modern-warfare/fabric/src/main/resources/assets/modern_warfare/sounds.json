@@ -84,6 +84,15 @@
       }
     ]
   },
+  "track_clatter": {
+    "subtitle": "subtitles.modern_warfare.track_clatter",
+    "sounds": [
+      {
+        "name": "modern_warfare:track_clatter",
+        "attenuation_distance": 64
+      }
+    ]
+  },
   "launcher_motor": {
     "subtitle": "subtitles.modern_warfare.launcher_motor",
     "sounds": [

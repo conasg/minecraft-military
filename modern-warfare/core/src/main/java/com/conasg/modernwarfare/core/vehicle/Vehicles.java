@@ -9,6 +9,9 @@ import java.util.Optional;
 /** The vehicles there are. Numbers here must match the models made by {@code blender/build_*.py}. */
 public final class Vehicles {
 
+    private static final EngineVoice V8 =
+            new EngineVoice("utility_truck", 8, 45, 175.0, 0.12, 0.22, 4, 0.66, 0.4, 0.18, 0.3, 0.2, 0.4);
+
     private static final double TRUCK_TRACK = 1.08;
     private static final double TRUCK_AXLE = 1.62;
     private static final double TRUCK_TYRE = 0.56;
@@ -20,13 +23,14 @@ public final class Vehicles {
             axles(TRUCK_TRACK, TRUCK_TYRE, 0.42, TRUCK_AXLE, -TRUCK_AXLE),
             new VehicleSpec.Suspension(1.6, 0.5, 0.42, 1.1, 1.6),
             new VehicleSpec.Engine(5.0, 9.0, 22.0, 6.0, 11.0, 5),
-            new EngineVoice("utility_truck", 8, 45, 175.0, 0.12, 0.22, 4, 0.66, 0.4, 0.18, 0.3, 0.2, 0.4),
+            V8,
             new VehicleSpec.Steering(0.62, 11.0, 2.6), 1.25, 1.3,
             new VehicleSpec.Fuel(80, 0.01, 0.12, 1.5),
             List.of(seat(0.5, true), seat(-0.5, false),
                     bench(1, -1.25), bench(-1, -1.25), bench(1, -2.05), bench(-1, -2.05)),
             100, truckParts(),
-            List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)), Optional.empty());
+            List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)),
+            Optional.empty(), Optional.empty(), Optional.empty());
 
     /** The big slow six, chosen by ear for the LARS-2. The HIMARS has it too. */
     private static final EngineVoice HEAVY_DIESEL =
@@ -62,7 +66,7 @@ public final class Vehicles {
             220, larsParts(), List.of(),
             Optional.of(new LauncherSpec(new Vec3(0, 1.45, -2.05), new Vec3(0, 0.72, -0.9), tubes(), 3.2, 0, 50,
                     12, 6, 2, true, List.of(new Vec3(0.95, 0.75, -3.9), new Vec3(-0.95, 0.75, -3.9)),
-                    Optional.empty())));
+                    Optional.empty())), Optional.empty(), Optional.empty());
 
     private static final double HIMARS_TRACK = 1.02;
     private static final double[] HIMARS_AXLES = {2.25, -1.3, -2.7};
@@ -89,10 +93,68 @@ public final class Vehicles {
             260, himarsParts(), List.of(),
             Optional.of(new LauncherSpec(new Vec3(0, 1.3, -1.75), new Vec3(0, 0.72, -1.15),
                     PodKind.ROCKETS.tubes().stream().map(POD_SEAT::add).toList(), 2 * PodKind.HALF_LENGTH, 0, 60,
-                    20, 9, 1, false, List.of(), Optional.of(new CraneSpec(POD_SEAT, 3.9, 4.6, 1.5, 55, 3.2)))));
+                    20, 9, 1, false, List.of(), Optional.of(new CraneSpec(POD_SEAT, 3.9, 4.6, 1.5, 55, 3.2)))),
+            Optional.empty(), Optional.empty());
 
+    private static final double BRADLEY_TRACK = 1.32;
+    /** Six road wheels a side, front first. */
+    private static final double[] BRADLEY_WHEELS = {1.9, 1.14, 0.38, -0.38, -1.14, -1.9};
+    private static final double BRADLEY_WHEEL = 0.36;
+
+    /**
+     * The American M2 Bradley: a tracked carrier with a driver beside the engine, a gunner and a commander in the turret,
+     * and six soldiers in the back behind a ramp.
+     */
+    public static final VehicleSpec BRADLEY = new VehicleSpec("bradley", 27600,
+            new Vec3(0, 1.15, 0),
+            List.of(new Box(-1.6, 0.62, -3.1, 1.6, 2.05, 2.1), new Box(-1.6, 0.85, 2.1, 1.6, 1.5, 3.25),
+                    new Box(-1.3, 2.05, -1.15, 0.8, 2.85, 1.05)),
+            roadWheels(),
+            new VehicleSpec.Suspension(1.6, 0.6, 0.42, 1.1, 1.7),
+            new VehicleSpec.Engine(4.2, 7.0, 17.8, 5.0, 11.0, 4),
+            V8,
+            new VehicleSpec.Steering(0, 1, 3.0), 1.3, 1.5,
+            new VehicleSpec.Fuel(300, 0.03, 0.40, 2.5),
+            List.of(new SeatSpec(new Vec3(0.72, 0.90, 1.3), new Vec3(0.72, 1.80, 1.4), new Vec3(2.15, 0, 1.4), 0, true),
+                    new SeatSpec(new Vec3(0.15, 1.58, -0.1), new Vec3(0.15, 2.48, 0), new Vec3(2.15, 0, -0.1), 0, false),
+                    new SeatSpec(new Vec3(-0.65, 1.58, -0.1), new Vec3(-0.65, 2.48, 0), new Vec3(-2.15, 0, -0.1), 0, false),
+                    troop(1, -1.4), troop(-1, -1.4), troop(1, -2.05), troop(-1, -2.05), troop(1, -2.7), troop(-1, -2.7)),
+            600, bradleyParts(), List.of(), Optional.empty(),
+            Optional.of(new TrackSpec(BRADLEY_TRACK, 1.15, 14, 0.35, List.of(new TrackSpec.Roller(2.72, 0.84, 0.29),
+                    new TrackSpec.Roller(1.25, 0.97, 0.09), new TrackSpec.Roller(-0.4, 0.97, 0.09),
+                    new TrackSpec.Roller(-1.6, 0.95, 0.09), new TrackSpec.Roller(-2.68, 0.74, 0.26)), 84, 0.06)),
+            Optional.of(new RampSpec(new Vec3(0, 0.56, -3.14), 108, 2.5)));
 
     private Vehicles() {
+    }
+
+    private static List<WheelSpec> roadWheels() {
+        List<WheelSpec> wheels = new ArrayList<>();
+        for (double z : BRADLEY_WHEELS) {
+            for (int side = 1; side >= -1; side -= 2) {
+                wheels.add(new WheelSpec(new Vec3(side * BRADLEY_TRACK, 0.18, z), BRADLEY_WHEEL, 0,
+                        1.0 / (2 * BRADLEY_WHEELS.length)));
+            }
+        }
+        return wheels;
+    }
+
+    /** A place on a bench in the back, facing the other side. They all leave by the ramp. */
+    private static SeatSpec troop(int side, double z) {
+        return new SeatSpec(new Vec3(side * 0.86, 0.92, z), new Vec3(side * 0.74, 1.80, z),
+                new Vec3(side * 0.5, 0, -4.1), side * 90, false);
+    }
+
+    private static List<PartSpec> bradleyParts() {
+        List<PartSpec> parts = new ArrayList<>(List.of(
+                new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-1.05, 0.65, 1.2, 0.05, 1.7, 2.8), 110),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.6, 0.62, -0.7, 0.6, 0.95, 0.6), 80)));
+        for (int side = 0; side < 2; side++) {
+            double x = side == 0 ? BRADLEY_TRACK : -BRADLEY_TRACK;
+            parts.add(new PartSpec(side == 0 ? "track_left" : "track_right", PartSpec.Kind.TRACK,
+                    new Box(x - 0.27, 0, -3.0, x + 0.27, 1.1, 3.05), 90, side));
+        }
+        return parts;
     }
 
     private static SeatSpec seat(double x, boolean drives) {

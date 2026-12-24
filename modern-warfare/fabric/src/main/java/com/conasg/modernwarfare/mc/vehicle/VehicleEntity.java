@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.core.vehicle.HullShape;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.SeatSpec;
+import com.conasg.modernwarfare.core.vehicle.TrackSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
@@ -123,6 +124,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Tenths of a litre in the tank. */
     private static final EntityDataAccessor<Integer> DATA_FUEL =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_RAMP =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BOOLEAN);
     private static final ResourceKey<DamageType> RUN_OVER =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("run_over"));
 
@@ -137,6 +140,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final double TEARING_SPEED = 0.5;
     private static final double HURTING_SPEED = 4.0;
     private static final int GLIDE_QUEUE = 4;
+    /** Faster than this, the ramp is drawn up. */
+    private static final double RAMP_SPEED = 1.5;
     private static final DriverInput ABANDONED = new DriverInput(0, 0, true);
 
     /** Work done by one stroke of the wrench. Held down, there are five a second. */
@@ -183,6 +188,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private final double[] jackDrops;
     private double rolled;
     private double rolledBefore;
+    /** How far it has turned to the right altogether, in radians. */
+    private double swung;
+    private double swungBefore;
+    private double ramp;
+    private double rampBefore;
 
     public VehicleEntity(EntityType<? extends VehicleEntity> type, Level level, VehicleSpec spec) {
         super(type, level);
@@ -312,6 +322,57 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return rolledBefore + (rolled - rolledBefore) * partialTick;
     }
 
+    /** How far the track on one side has run: the two differ when it turns. */
+    public double trackRolled(int side, float partialTick) {
+        double apart = spec.tracks().map(TrackSpec::apart).orElse(0.0);
+        return rolled(partialTick) + side * apart * (swungBefore + (swung - swungBefore) * partialTick);
+    }
+
+    /** How fast the quicker of the two tracks is running, on this computer. */
+    public double trackSpeed() {
+        return Math.max(Math.abs(trackRolled(1, 1) - trackRolled(1, 0)), Math.abs(trackRolled(-1, 1) - trackRolled(-1, 0))) * 20;
+    }
+
+    // --- The ramp ------------------------------------------------------------------------------
+
+    /** How far down the ramp is, from 0 to 1. */
+    public double ramp(float partialTick) {
+        return rampBefore + (ramp - rampBefore) * partialTick;
+    }
+
+    public boolean isRampDown() {
+        return entityData.get(DATA_RAMP);
+    }
+
+    private void setRamp(boolean down) {
+        if (spec.ramp().isEmpty() || isRampDown() == down) {
+            return;
+        }
+        entityData.set(DATA_RAMP, down);
+        Vec3 at = Conv.mc(body.state().toWorld(spec.ramp().orElseThrow().hinge()));
+        level().playSound(null, at.x, at.y, at.z, down ? SoundEvents.IRON_DOOR_OPEN : SoundEvents.IRON_DOOR_CLOSE,
+                SoundSource.NEUTRAL, 1.0f, 0.5f);
+        level().playSound(null, at.x, at.y, at.z, down ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT,
+                SoundSource.NEUTRAL, 0.6f, 0.5f);
+    }
+
+    /** Somebody aboard wants the ramp the other way. */
+    void workRamp(Player player) {
+        if (!isRampDown() && body.state().velocity().length() > RAMP_SPEED) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.ramp_moving"));
+        } else if (!damage.isWreck()) {
+            setRamp(!isRampDown());
+        }
+    }
+
+    /** Whoever sits in the back comes and goes over the ramp, so it opens for them. */
+    private void openRampFor(int seat) {
+        if (spec.ramp().isPresent() && spec.seats().get(seat).exit().z() < spec.ramp().orElseThrow().hinge().z()
+                && body.state().velocity().length() < RAMP_SPEED && !damage.isWreck()) {
+            setRamp(true);
+        }
+    }
+
     /** Sets it down somewhere, level and still. */
     public void park(Vec3 at, float yaw) {
         body.set(VehicleState.parked(Conv.core(at), VehicleState.facing(yaw)));
@@ -359,6 +420,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         joltPause = Math.max(0, joltPause - 1);
         wearOn(level);
         useFuel(level);
+        if (isRampDown() && body.state().velocity().length() > RAMP_SPEED) {
+            setRamp(false);
+        }
         if (launcher != null) {
             launcher.remember();
             launcher.tick(level);
@@ -405,6 +469,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private void tickClient() {
         System.arraycopy(wheels, 0, wheelsBefore, 0, wheels.length);
         rolledBefore = rolled;
+        swungBefore = swung;
+        rampBefore = ramp;
+        double step = spec.ramp().map(r -> 0.05 / r.seconds()).orElse(0.0);
+        ramp = Math.clamp(ramp + (isRampDown() ? step : -step), 0.0, 1.0);
         if (launcher != null) {
             launcher.remember();
             launcher.rack().unpack(entityData.get(DATA_LAUNCHER));
@@ -433,6 +501,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             }
         }
         rolled += body.state().forwardSpeed() * 0.05;
+        swung += Math.toRadians(net.minecraft.util.Mth.wrapDegrees(body.state().yawDegrees() - before.yawDegrees()));
         if (driver != null) {
             if (input != null) {
                 driver.report(this);
@@ -726,7 +795,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         SoundEvent sound = switch (part.kind()) {
             case WINDOW -> SoundEvents.GLASS_BREAK;
             case WHEEL -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
-            case ENGINE, FUEL_TANK, LAUNCHER -> SoundEvents.ITEM_BREAK.value();
+            case ENGINE, FUEL_TANK, LAUNCHER, TRACK -> SoundEvents.ITEM_BREAK.value();
         };
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.NEUTRAL, 1.0f,
                 part.kind() == PartSpec.Kind.WINDOW ? 0.8f : 0.6f);
@@ -1101,6 +1170,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             wantedSeat = VehicleSeats.EMPTY;
             if (seat >= 0) {
                 setSeat(seat, passenger.getId());
+                openRampFor(seat);
                 joltPause = JOLT_PAUSE;
                 if (launcher != null && passenger instanceof Player player) {
                     FirePayloads.pairWorn(player, this);
@@ -1117,6 +1187,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             leftSeat = seat;
             if (!level().isClientSide()) {
                 setSeat(seat, VehicleSeats.EMPTY);
+                openRampFor(seat);
                 stillTicks = 0;
             }
         }
@@ -1251,6 +1322,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_DAMAGE, List.of());
         builder.define(DATA_CARGO, List.of());
         builder.define(DATA_FUEL, 0);
+        builder.define(DATA_RAMP, false);
         builder.define(DATA_LAUNCHER, List.of());
         builder.define(DATA_AIM, List.of());
     }
@@ -1261,6 +1333,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         out.putIntArray("Damage", damage.packed().stream().mapToInt(Integer::intValue).toArray());
         out.putDouble("Scrapped", scrapped);
         out.putDouble("Fuel", fuel.litres());
+        out.putBoolean("Ramp", isRampDown());
         cargo.save(out);
         if (launcher != null) {
             out.putIntArray("Launcher", launcher.rack().packed().stream().mapToInt(Integer::intValue).toArray());
@@ -1280,6 +1353,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         fuel.set(in.getDoubleOr("Fuel", spec.fuel().litres())); // full, if saved before there was fuel
         shareFuel();
         shareDamage();
+        entityData.set(DATA_RAMP, in.getBooleanOr("Ramp", false));
         cargo.load(in);
         shareCargo();
         if (launcher != null) {

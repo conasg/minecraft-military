@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EngineRunnerTest {
 
     static List<VehicleSpec> vehicles() {
-        return List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS);
+        return List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY);
     }
 
     private static void run(EngineRunner engine, double speed, double throttle, int ticks) {

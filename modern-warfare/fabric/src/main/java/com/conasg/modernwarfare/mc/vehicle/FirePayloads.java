@@ -170,6 +170,10 @@ public final class FirePayloads {
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(Jacks.TYPE, (p, ctx) -> {
+            if (ctx.player().getVehicle() instanceof VehicleEntity vehicle && vehicle.spec().ramp().isPresent()) {
+                vehicle.workRamp(ctx.player());
+                return;
+            }
             VehicleLauncher launcher = riddenBy(ctx.player());
             if (launcher != null && launcher.rack().crane() != null) {
                 workCrane(ctx.player(), launcher);

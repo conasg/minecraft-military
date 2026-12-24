@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodCrane;
+import com.conasg.modernwarfare.core.vehicle.TrackSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
@@ -48,7 +49,6 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_cracked")),
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_broken"))};
     private static final BlockDisplayContext CARGO = BlockDisplayContext.create();
-    private static final float STEERING_LOCK = 2.6f;
 
     private final VehicleMeshes meshes;
     private final Map<String, ObjEntityMesh> windows = new HashMap<>();
@@ -66,7 +66,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 windows.put(part.id(), VehicleMeshes.load(resources, spec.id() + "_" + part.id()));
             }
         }
-        rim = VehicleMeshes.load(resources, spec.id() + "_rim");
+        // A road wheel has nothing to lose but its track
+        rim = spec.tracks().isPresent() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
         wreck = VehicleMeshes.load(resources, spec.id() + "_wreck");
         burnt = RenderTypes.entityCutoutCull(texture(spec.id() + "_wreck"));
         blocks = context.getBlockModelResolver();
@@ -102,6 +103,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         state.fuel = (float) vehicle.fuel().share();
         state.turned = (float) (now.steer() * state.spec.steering().angle());
         state.rolled = vehicle.rolled(partialTick);
+        state.rolledLeft = vehicle.trackRolled(1, partialTick);
+        state.rolledRight = vehicle.trackRolled(-1, partialTick);
+        state.ramp = (float) vehicle.ramp(partialTick);
         state.wreck = vehicle.damage().isWreck();
         state.flat = vehicle.damage().flatWheels();
         state.glass = new int[state.spec.parts().size()];
@@ -165,8 +169,10 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             poseStack.pushPose();
             poseStack.translate(hub.x(), hub.y() + state.pressed[i], hub.z());
             poseStack.rotate(Axis.YP.rotation(state.turned * (float) spec.steering()));
-            double radius = (state.flat & 1 << i) != 0 ? spec.radius() - VehicleBody.TYRE : spec.radius();
-            float spin = (float) (state.rolled / radius % (Math.PI * 2));
+            boolean tracked = state.spec.tracks().isPresent();
+            double radius = !tracked && (state.flat & 1 << i) != 0 ? spec.radius() - VehicleBody.TYRE : spec.radius();
+            double rolled = !tracked ? state.rolled : TrackSpec.side(i) > 0 ? state.rolledLeft : state.rolledRight;
+            float spin = (float) (rolled / radius % (Math.PI * 2));
             if (hub.x() < 0) {
                 poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
                 spin = -spin;
@@ -176,7 +182,12 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             poseStack.popPose();
         }
 
-        meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer * STEERING_LOCK);
+        if (meshes.tracks != null) {
+            meshes.tracks.submit(poseStack, collector, state.lightCoords, 1, state.rolledLeft, state.pressed, (state.flat & 1) != 0);
+            meshes.tracks.submit(poseStack, collector, state.lightCoords, -1, state.rolledRight, state.pressed, (state.flat & 2) != 0);
+        }
+        meshes.submitRamp(poseStack, collector, state.lightCoords, state.spec, state.ramp);
+        meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer);
         meshes.submitDials(poseStack, collector, state.lightCoords, state.speed, state.fuel);
 
         if (meshes.launcher != null) {
@@ -221,6 +232,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private float fuel;
         private float turned;
         private double rolled;
+        private double rolledLeft;
+        private double rolledRight;
+        private float ramp;
         private float[] pressed = new float[0];
         private int[] glass = new int[0];
         private BlockModelRenderState[] cargo = new BlockModelRenderState[0];

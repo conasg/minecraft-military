@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
+import com.conasg.modernwarfare.core.vehicle.RampSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
@@ -15,6 +16,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+
 /** The painted parts of a vehicle, for one on the road or one still being built. */
 final class VehicleMeshes {
 
@@ -22,16 +25,22 @@ final class VehicleMeshes {
      * Where the driver's things are, from the model scripts.
      *
      * @param tilt how far the steering wheel leans, in degrees
+     * @param lock how far it turns to one side, in radians
      */
-    private record Controls(Vec3 steering, float tilt, Vec3 speedometer, Vec3 fuelGauge) {
+    private record Controls(Vec3 steering, float tilt, float lock, Vec3 speedometer, Vec3 fuelGauge) {
     }
 
-    private static final Controls TRUCK = new Controls(new Vec3(0.5, 1.46, 0.56), 32.0f,
+    private static final float WHEEL_LOCK = 2.6f;
+    private static final Controls TRUCK = new Controls(new Vec3(0.5, 1.46, 0.56), 32.0f, WHEEL_LOCK,
             new Vec3(0.641, 1.35, 0.692), new Vec3(0.354, 1.35, 0.692));
-    private static final Controls LARS = new Controls(new Vec3(0.58, 2.14, 3.58), 40.0f,
+    private static final Controls LARS = new Controls(new Vec3(0.58, 2.14, 3.58), 40.0f, WHEEL_LOCK,
             new Vec3(0.721, 1.97, 3.734), new Vec3(0.434, 1.97, 3.734));
-    private static final Controls HIMARS = new Controls(new Vec3(0.66, 2.06, 2.88), 40.0f,
+    private static final Controls HIMARS = new Controls(new Vec3(0.66, 2.06, 2.88), 40.0f, WHEEL_LOCK,
             new Vec3(0.801, 1.87, 3.034), new Vec3(0.514, 1.87, 3.034));
+    private static final Controls BRADLEY = new Controls(new Vec3(0.72, 1.28, 1.82), 50.0f, 0.6f,
+            new Vec3(0.812, 1.39, 1.974), new Vec3(0.524, 1.39, 1.974));
+    private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
+            Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY);
     /** From one end of a dial to the other, with the needle straight up in the middle. */
     private static final float DIAL_SWEEP = 240.0f;
 
@@ -44,6 +53,10 @@ final class VehicleMeshes {
     private final ObjEntityMesh bench;
     @Nullable
     final LauncherMeshes launcher;
+    @Nullable
+    final TrackMeshes tracks;
+    @Nullable
+    private final ObjEntityMesh ramp;
     private final ObjEntityMesh needle;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
@@ -51,9 +64,11 @@ final class VehicleMeshes {
         body = load(resources, spec.id());
         wheel = load(resources, spec.id() + "_wheel");
         steering = load(resources, spec.id() + "_steering");
-        controls = spec.id().equals(Vehicles.HIMARS.id()) ? HIMARS : spec.id().equals(Vehicles.LARS.id()) ? LARS : TRUCK;
+        controls = CONTROLS.getOrDefault(spec.id(), TRUCK);
         bench = spec.cargo().isEmpty() ? null : load(resources, spec.id() + "_bench");
         launcher = spec.launcher().map(l -> new LauncherMeshes(resources, spec.id(), l, paint)).orElse(null);
+        tracks = spec.tracks().map(t -> new TrackMeshes(resources, spec, t, paint)).orElse(null);
+        ramp = spec.ramp().isPresent() ? load(resources, spec.id() + "_ramp") : null;
         needle = load(resources, spec.id() + "_needle");
     }
 
@@ -61,11 +76,25 @@ final class VehicleMeshes {
         return ObjEntityMesh.load(resources, ModernWarfare.id("models/entity/" + name + ".obj"));
     }
 
-    void submitSteering(PoseStack poseStack, SubmitNodeCollector collector, int light, float turned) {
+    /** @param open from 0, shut, to 1 */
+    void submitRamp(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, float open) {
+        if (ramp == null) {
+            return;
+        }
+        RampSpec at = spec.ramp().orElseThrow();
+        poseStack.pushPose();
+        poseStack.translate(at.hinge().x(), at.hinge().y(), at.hinge().z());
+        poseStack.rotate(Axis.XP.rotationDegrees((float) -at.opens() * open));
+        ramp.submit(poseStack, collector, paint, light);
+        poseStack.popPose();
+    }
+
+    /** @param steer from -1 to 1 */
+    void submitSteering(PoseStack poseStack, SubmitNodeCollector collector, int light, float steer) {
         poseStack.pushPose();
         poseStack.translate(controls.steering.x(), controls.steering.y(), controls.steering.z());
         poseStack.rotate(Axis.XP.rotationDegrees(controls.tilt));
-        poseStack.rotate(Axis.ZP.rotation(-turned));
+        poseStack.rotate(Axis.ZP.rotation(-steer * controls.lock));
         steering.submit(poseStack, collector, paint, light);
         poseStack.popPose();
     }
@@ -99,6 +128,15 @@ final class VehicleMeshes {
         poseStack.popPose();
     }
 
+    /** How far the road wheels are pressed in when their tracks stand on level ground. */
+    private static float[] onTheGround(VehicleSpec spec) {
+        float[] pressed = new float[spec.wheels().size()];
+        for (int i = 0; i < pressed.length; i++) {
+            pressed[i] = (float) (spec.wheels().get(i).radius() - spec.wheels().get(i).hub().y());
+        }
+        return pressed;
+    }
+
     /** As much of it as has been built, from the ground up to {@code height}. */
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, double height) {
         body.submitBelow(poseStack, collector, paint, light, (float) height);
@@ -112,6 +150,13 @@ final class VehicleMeshes {
                 wheel.submit(poseStack, collector, paint, light);
                 poseStack.popPose();
             }
+        }
+        if (tracks != null && height > 1.3) {
+            tracks.submit(poseStack, collector, light, 1, 0, onTheGround(spec), false);
+            tracks.submit(poseStack, collector, light, -1, 0, onTheGround(spec), false);
+        }
+        if (height > 1.95) {
+            submitRamp(poseStack, collector, light, spec, 0);
         }
         if (height > controls.steering.y() + 0.2) {
             submitSteering(poseStack, collector, light, 0);

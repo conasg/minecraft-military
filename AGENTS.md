@@ -32,7 +32,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare inspect <owa|cruise|ballistic|sam|abm|artillery> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
-  - `/modern_warfare vehicle <utility_truck|lars|himars>` — park a vehicle in front of you (hit it in creative mode to remove it).
+  - `/modern_warfare vehicle <utility_truck|lars|himars|bradley>` — park a vehicle in front of you (hit it in creative mode to remove it).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
@@ -44,7 +44,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
   - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
   - `Z` — change seat in a vehicle. Movement keys drive, jump is the handbrake, sneak gets out.
-  - `G` — lower or raise a rocket launcher's jacks, or work the HIMARS's crane. In its gunner's seat the movement keys aim and jump fires.
+  - `G` — lower or raise a rocket launcher's jacks, work the HIMARS's crane, or move a ramp. In its gunner's seat the movement keys aim and jump fires.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -139,6 +139,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The big dashboard dials have moving needles (`VehicleMeshes.submitDials`), whose centres must match the dials painted by `build_utility_truck.py`.
 - A rocket launcher on a vehicle is a `LauncherSpec` (`:core`), whose numbers must match `build_lars.py`. `RocketLauncher` holds its motors, jacks, tubes and firing order; `FireMission` works out the aim and each rocket's scatter; `VehicleLauncher` joins them to the world. The tablet's FIRE page (`TabletFireApp`) only asks and shows: `FirePayloads.answer` does the work on the server. `RocketTracks` tells the crew where rockets land.
 - A launcher with a `CraneSpec` (`:core`) takes whole pods instead of single rockets. `PodKind` is what a pod holds, `PodCrane` moves the beams and hook, `VehicleLauncher.workCrane` finds pods and free ground, and `RocketPodEntity` is a pod on the ground, always along a block axis. The numbers must match `build_himars.py`. Their rockets steer (`BallisticConfig.steering`, `BallisticMissile.steer`): `solveBurn` picks how long the motor burns, so the launcher always points at the same steep angle. Any look-ahead that steps through a flight must go back to where the path crosses the ground, or it guesses blocks too far.
+- A tracked vehicle has a `TrackSpec` (`:core`), and its `WheelSpec`s are the road wheels, left and right in turn. `VehicleBody.swing` turns it, and `TrackPath` works out where every link lies; `loop` in `build_bradley.py` is a copy of that for previews and the wreck. The numbers must match the script. `RampSpec` is a door that folds down; seats whose exit is behind its hinge use it.
+- In a closed vehicle the crew look out through holes in the lining. The armour outside is only drawn from its outer side, so anything with a back, such as a box, must be kept clear of those views.
 - A new vehicle needs its `VehicleSpec`, an entity type of the same id, its engine loops (`ModernWarfareSounds.ENGINES`), a renderer, a `Blueprint`, and its dashboard in `VehicleMeshes.Controls`. `vehicle_kit.py` holds what the vehicle model scripts share.
 - An engine's sound is an `EngineVoice` (`:core`) and six loops named `<recordings>_engine_…` (vehicles with the same engine share them): three speeds, each on and off the pedal. `EngineRunner` (`:core`) works the gears. The user tunes engines by ear in `modern-warfare/blender/engine_tuner.html` (open it in a browser). Put the copied settings in `blender/engines/<recordings>.json`, run `build_truck_sounds.py`, and copy the driving ones into the `EngineVoice`; a test compares them. The page and the script hold the same recipe and must give the same wave, so change both together.
 - The recipe follows measurements of a real diesel V8: low notes repeat every turn of the engine, notes above 2.5 kHz never do, and nothing up there is a separate tap. Bursts of hiss at each bang sound like a raspberry. The recording is for non-commercial use, so never add any of it to the project.

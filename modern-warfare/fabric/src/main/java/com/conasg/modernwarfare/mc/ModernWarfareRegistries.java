@@ -130,6 +130,8 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.LARS), 2.6f, 3.0f, 16, 20);
     public static final EntityType<VehicleEntity> HIMARS = registerEntity("himars",
             (type, level) -> new VehicleEntity(type, level, Vehicles.HIMARS), 2.5f, 3.0f, 16, 20);
+    public static final EntityType<VehicleEntity> BRADLEY = registerEntity("bradley",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.BRADLEY), 3.2f, 2.9f, 16, 20);
     public static final EntityType<RocketPodEntity> ROCKET_POD_ENTITY =
             registerEntity("rocket_pod", RocketPodEntity::new, 1.06f, 0.84f, 10, 3);
 

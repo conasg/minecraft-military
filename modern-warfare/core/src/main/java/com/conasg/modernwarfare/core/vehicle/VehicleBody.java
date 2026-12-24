@@ -31,6 +31,8 @@ public final class VehicleBody {
     private static final double DRAGGED = 7.0;
     private static final double RIM_GRIP = 0.5;
     private static final double RIM_DRAG = 4;
+    /** How soon a tracked vehicle turns as fast as its driver asks. */
+    private static final double SWING_SECONDS = 0.2;
 
     private final VehicleSpec spec;
     private final List<Vec3> hullPoints;
@@ -93,8 +95,9 @@ public final class VehicleBody {
         bare = flatWheels;
     }
 
-    private static double radius(WheelSpec wheel, int i, int flatWheels) {
-        return (flatWheels & 1 << i) != 0 ? wheel.radius() - TYRE : wheel.radius();
+    private static double radius(VehicleSpec spec, int i, int flatWheels) {
+        WheelSpec wheel = spec.wheels().get(i);
+        return spec.tracks().isEmpty() && (flatWheels & 1 << i) != 0 ? wheel.radius() - TYRE : wheel.radius();
     }
 
     /** How far each wheel is pressed in, from 0 hanging free. */
@@ -202,6 +205,11 @@ public final class VehicleBody {
         double speed = velocity.dot(rotation.rotate(new Vec3(0, 0, 1)));
         double angle = steer * spec.steering().angle() / (1 + Math.abs(speed) / spec.steering().steady());
 
+        TrackSpec tracks = spec.tracks().orElse(null);
+        Vec3 turning = tracks == null ? Vec3.ZERO : up.scale(spin.dot(up));
+        double swing = tracks == null ? 0 : swing(tracks, input, speed, up) / count;
+        double grip = tracks == null ? ground.grip() : 1 - (1 - ground.grip()) * tracks.softness();
+
         for (int i = 0; i < count; i++) {
             WheelSpec wheel = spec.wheels().get(i);
             Vec3 hub = centre.add(rotation.rotate(wheel.hub().sub(spec.balance())));
@@ -209,7 +217,7 @@ public final class VehicleBody {
                     Math.cos(angle * wheel.steering())));
             Vec3 flat = heading.horizontalUnit();
             boolean rim = (bare & 1 << i) != 0;
-            double radius = radius(wheel, i, bare);
+            double radius = radius(spec, i, bare);
             double bottom = hub.y() - radius;
             WheelSupport under = up.y() < 0.45 ? null
                     : WheelSupport.under(hub, flat, bottom + s.climb() + 0.2, s, ground);
@@ -243,17 +251,32 @@ public final class VehicleBody {
             Vec3 along = heading.sub(normal.scale(heading.dot(normal))).normalize();
             Vec3 across = normal.cross(along);
             Vec3 high = touch.add(up.scale(centre.sub(touch).dot(up) * STEADYING));
-            moving = velocityAt(high);
-            double hold = spec.grip() * ground.grip() * Math.max(load, share * GRAVITY * 0.3) * (rim ? RIM_GRIP : 1);
-            double wanted = drive(input, along, speed, spec.mass() * wheel.drive() * lent);
+            // A track is meant to scrub sideways as it turns, so only sliding bodily counts against it
+            moving = velocityAt(high).sub(turning.cross(high.sub(centre)));
+            double hold = spec.grip() * grip * Math.max(load, share * GRAVITY * 0.3) * (rim ? RIM_GRIP : 1);
+            double wanted = tracks != null && rim ? 0 : drive(input, along, speed, spec.mass() * wheel.drive() * lent);
             double stopping = (braking(input, speed) + (rim ? RIM_DRAG : 0)) * share;
             double roll = moving.dot(along);
             wanted -= Vec3.clamp(roll * share * 0.5 / dt, -stopping, stopping);
+            if (tracks != null && !rim) {
+                wanted -= TrackSpec.side(i) * swing;
+            }
             double slide = -moving.dot(across) * share * 0.35 / dt;
             double total = Math.hypot(wanted, slide);
             double keep = total > hold ? hold / total : 1;
             pushFor(along.scale(wanted * keep).add(across.scale(slide * keep)), high, dt);
         }
+    }
+
+    /** How hard the two tracks push against each other to turn it, or to keep it from turning. */
+    private double swing(TrackSpec tracks, DriverInput input, double speed, Vec3 up) {
+        if (bare != 0) {
+            return 0; // with one track gone, the other can only drag it round
+        }
+        // Backing up, it follows the wheel as a car would
+        double way = speed < -1 || (input.throttle() < 0 && speed < 0.5) ? -1 : 1;
+        double wanted = power > 0 ? way * steer * tracks.spin() / (1 + Math.abs(speed) / tracks.steady()) : 0;
+        return (wanted - spin.dot(up)) * inertia.y() / (SWING_SECONDS * tracks.apart());
     }
 
     /** The engine's push. In low gear it also makes up for the hill, so a loaded truck can climb block steps. */
@@ -491,7 +514,7 @@ public final class VehicleBody {
         for (int i = 0; i < pressed.length; i++) {
             WheelSpec wheel = spec.wheels().get(i);
             Vec3 hub = state.toWorld(wheel.hub());
-            double r = radius(wheel, i, flatWheels);
+            double r = radius(spec, i, flatWheels);
             double need = Double.NEGATIVE_INFINITY;
             for (int b = 0; b < ground.boxes().size(); b++) {
                 Box box = ground.boxes().get(b);

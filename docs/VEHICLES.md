@@ -84,7 +84,7 @@ left behind when the truck pulls away; only seats carry people. That check was m
 
 ## Design direction
 
-Built and working in the prototype, apart from tracks and reuse, which are proposed.
+Built and working in the prototype, apart from reuse, which is proposed.
 
 - **A vehicle is data:** a definition lists its hull, running gear, seats, parts, performance and recipe. Code
   that asks "is this a tank?" is a mistake.
@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2 is built, so is the HIMARS). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2 and HIMARS are built, the Bradley is under way). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -202,3 +202,22 @@ How ours works.
   correction shots.
 - **The test for a hit** is `HimarsTest` for every range, and `vehicle_hits_what_it_aims_at` in the game.
 - Not yet: other warheads in the pods.
+
+## Bradley (under way)
+
+What the real one is. Sources disagree about its weight, fuel and how many soldiers it carries.
+
+- M2A2: 6.5 m long, 3.2 m wide, 3.0 m high, 25 to 33 t, about 64 km/h, 600 hp diesel V8. Six road wheels a side.
+- The driver sits at the front left with the engine to their right. Gunner and commander share a turret set right of
+  the middle. Six or seven soldiers sit in the back and leave by a ramp that has a small door in it.
+
+Four stages, each playable:
+
+1. **Tracks and hull (built).** It steers by driving one track faster than the other, turns where it stands, crosses a trench
+   two blocks wide and hardly notices soft ground. Every link is drawn and follows the road wheels. A track can be
+   broken; then that side only drags, and it goes round in circles until someone mends it. Three crew and six soldiers. The
+   ramp opens for whoever gets in or out at the back, on G from any seat, and shuts itself when it drives off.
+2. Turret and autocannon: a stabilised gun, a sight, and bullets that break glass and tyres on every vehicle. For now the
+   turret is part of the hull and does not turn.
+3. Armour that depends on where it is hit.
+4. TOW missiles, steered by the sight and reloaded by hand.
