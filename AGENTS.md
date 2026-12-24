@@ -95,6 +95,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 ## Drone Flight Rules
 - `ImpactFuze` and `LandingAssist` (`:core`) decide when a strike drone explodes and when it is landing. The charge is safe within 10 blocks of its pilot; beyond that any hard hit, touching someone, or the trigger sets it off. Straight-down descents are slowed near the ground; any forward or sideways stick turns that off.
 - A drone nobody controls (pilot left, signal lost or jammed) lands itself and switches off: `loseLink`. Only `cutPower` (dead battery, EMP, shot down, kill switch) makes it fall.
+- `HullContact` keeps drones out of vehicles: it asks `HullShape.sweep` (`:core`) about the whole path of a tick, so a fast drone cannot pass through. A drone can land and ride on a vehicle.
+- `DroneCombatController.collide` handles two drones meeting: both feel the hit, so both charges go off. A drone also takes damage from explosions (`BlastReceiver`), and a loaded one goes off with it.
 - `isResting` means on something solid and nearly still. `onGround` alone is false for a drone hovering at ground level.
 - Sound stays with the player's body while flying (`PilotEars`). Sound code should take the listener from `getSoundManager().getListenerTransform()`, not the camera.
 

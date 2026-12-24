@@ -90,6 +90,9 @@ public final class ModernWarfareGameTests {
         reg("strike_drone_lies_in_wait", droneGameTests::strikeDroneLiesInWait);
         reg("strike_drone_can_land", droneGameTests::strikeDroneCanLand);
         reg("strike_drone_dive_explodes", droneGameTests::strikeDroneDiveExplodes);
+        reg("colliding_strike_drones_both_explode", droneGameTests::collidingStrikeDronesBothExplode);
+        reg("drone_stays_outside_a_vehicle", droneGameTests::droneStaysOutsideAVehicle);
+        reg("strike_drone_hits_a_vehicle", droneGameTests::strikeDroneHitsAVehicle);
         reg("strike_drone_is_safe_near_its_pilot", droneGameTests::strikeDroneIsSafeNearItsPilot);
         reg("strike_drone_explodes_on_whoever_is_below", droneGameTests::strikeDroneExplodesOnWhoeverIsBelow);
         reg("drone_movement_updates_velocity_telemetry", droneGameTests::droneMovementUpdatesVelocityTelemetry);

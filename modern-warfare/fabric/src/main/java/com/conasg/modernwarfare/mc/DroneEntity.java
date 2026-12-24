@@ -8,12 +8,17 @@ import com.conasg.modernwarfare.core.drone.ImpactFuze;
 import com.conasg.modernwarfare.core.drone.Quadcopter;
 import com.conasg.modernwarfare.mc.drone.DroneCombatController;
 import com.conasg.modernwarfare.mc.drone.DroneFlightControls;
+import com.conasg.modernwarfare.mc.drone.HullContact;
 import com.conasg.modernwarfare.mc.drone.DroneInteractionHandler;
 import com.conasg.modernwarfare.mc.drone.DroneMotionController;
 import com.conasg.modernwarfare.mc.drone.DronePayloadController;
 import com.conasg.modernwarfare.mc.drone.DronePowerController;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.munition.CommsLinkKind;
+import com.conasg.overpressure.core.math.Vec3;
+import com.conasg.overpressure.core.physics.BlastPhysics;
+import com.conasg.overpressure.core.spec.BlastSpec;
+import com.conasg.overpressure.mc.api.BlastReceiver;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -34,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 /** An FPV quadcopter. Server-authoritative with native 26.3 client interpolation. */
-public class DroneEntity extends Entity {
+public class DroneEntity extends Entity implements BlastReceiver {
 
     private static final double DT = 1.0 / 20;
     private static final double RESTING_GAP = 0.06;
@@ -274,7 +279,8 @@ public class DroneEntity extends Entity {
         if (velocityPerTick().length() * 20 >= SETTLED_SPEED) {
             return false;
         }
-        return onGround() || !level().noCollision(this, getBoundingBox().move(0, -RESTING_GAP, 0));
+        return onGround() || !level().noCollision(this, getBoundingBox().move(0, -RESTING_GAP, 0))
+                || HullContact.isOnVehicle(this, RESTING_GAP);
     }
 
     public boolean hasLostLink() {
@@ -395,7 +401,9 @@ public class DroneEntity extends Entity {
         var hit = level().clip(new net.minecraft.world.level.ClipContext(from, from.subtract(0, LOOK_DOWN, 0),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.ANY, this));
-        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? LOOK_DOWN : from.y - hit.getLocation().y;
+        double ground = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+                ? LOOK_DOWN : from.y - hit.getLocation().y;
+        return Math.min(ground, HullContact.heightAbove(this, LOOK_DOWN));
     }
 
     private DroneState state() {
@@ -478,6 +486,19 @@ public class DroneEntity extends Entity {
             if (jamDecayTicks == 0) {
                 jamInterference = 0f;
             }
+        }
+    }
+
+    public DroneCombatController combat() {
+        return combat;
+    }
+
+    /** A blast close by wrecks it, and sets off whatever it carries. */
+    @Override
+    public void receiveBlast(ServerLevel level, BlastSpec blast, double openness) {
+        double distance = blast.origin().distanceTo(new Vec3(getX(), getY(), getZ()));
+        if (BlastPhysics.peakOverpressureKPa(blast, distance) * openness >= ImpactFuze.BLAST_KPA) {
+            combat.damage(MAX_AIRFRAME_HEALTH);
         }
     }
 

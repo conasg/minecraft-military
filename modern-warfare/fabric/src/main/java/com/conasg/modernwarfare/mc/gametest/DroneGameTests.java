@@ -178,6 +178,89 @@ public class DroneGameTests {
         return true;
     }
 
+    /** Two strike drones flying into each other both explode, whichever of them notices first. */
+    public void collidingStrikeDronesBothExplode(GameTestHelper helper) {
+        DroneEntity east = pilotedDrone(helper, new BlockPos(15, 9, 6), com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        DroneEntity west = pilotedDrone(helper, new BlockPos(33, 9, 6), com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        helper.onEachTick(() -> {
+            east.acceptInputs(new com.conasg.modernwarfare.core.drone.DroneInputs(1, 0, 0, 0), Math.PI / 2);
+            west.acceptInputs(new com.conasg.modernwarfare.core.drone.DroneInputs(1, 0, 0, 0), -Math.PI / 2);
+        });
+        helper.succeedWhen(() -> {
+            if (!east.isRemoved() || !west.isRemoved()) {
+                throw assertFail("waiting for them to meet");
+            }
+            if (!east.combat().hasExploded() || !west.combat().hasExploded()) {
+                throw assertFail("both charges should go off");
+            }
+        });
+    }
+
+    private static com.conasg.modernwarfare.mc.vehicle.VehicleEntity truckAt(GameTestHelper helper, BlockPos at, float yaw) {
+        for (int x = at.getX() - 5; x <= at.getX() + 5; x++) {
+            for (int z = at.getZ() - 5; z <= at.getZ() + 5; z++) {
+                helper.setBlock(new BlockPos(x, at.getY() - 1, z), Blocks.STONE);
+            }
+        }
+        var truck = new com.conasg.modernwarfare.mc.vehicle.VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK,
+                helper.getLevel(), com.conasg.modernwarfare.core.vehicle.Vehicles.UTILITY_TRUCK);
+        truck.park(Vec3.atBottomCenterOf(helper.absolutePos(at)), yaw);
+        helper.getLevel().addFreshEntity(truck);
+        return truck;
+    }
+
+    private static boolean insideTruck(DroneEntity drone, com.conasg.modernwarfare.mc.vehicle.VehicleEntity truck) {
+        return com.conasg.modernwarfare.core.vehicle.HullShape.touches(truck.spec(), truck.state(),
+                com.conasg.modernwarfare.mc.flight.Conv.core(drone.position()).add(0, 0.01, 0),
+                drone.getBbWidth() / 2 - 0.03, drone.getBbHeight() - 0.03);
+    }
+
+    /** Neither a gentle nudge nor a landing on the roof puts a drone inside a parked truck. */
+    public void droneStaysOutsideAVehicle(GameTestHelper helper) {
+        var truck = truckAt(helper, new BlockPos(20, 3, 6), 30.0f);
+        DroneEntity pusher = pilotedDrone(helper, new BlockPos(15, 4, 6));
+        DroneEntity lander = pilotedDrone(helper, new BlockPos(20, 9, 6));
+        helper.onEachTick(() -> {
+            pusher.acceptInputs(new com.conasg.modernwarfare.core.drone.DroneInputs(0.25, 0, 0, 0), Math.PI / 2);
+            lander.acceptInputs(new com.conasg.modernwarfare.core.drone.DroneInputs(0, 0, -1, 0), 0);
+            for (DroneEntity drone : new DroneEntity[] {pusher, lander}) {
+                if (drone.isAlive() && insideTruck(drone, truck)) {
+                    throw assertFail("a drone got into the truck at "
+                            + truck.state().toLocal(com.conasg.modernwarfare.mc.flight.Conv.core(drone.position())));
+                }
+            }
+        });
+        helper.runAfterDelay(140, () -> {
+            if (!lander.isAlive() || !lander.isResting() || lander.getY() < truck.getY() + 1.4) {
+                throw assertFail("it should be sitting on the truck: alive=" + lander.isAlive() + " height="
+                        + (lander.getY() - truck.getY()));
+            }
+            truck.discard();
+            helper.succeed();
+        });
+    }
+
+    /** A fast hit anywhere on a truck, here a glancing one on the edge of its cab, sets off the charge. */
+    public void strikeDroneHitsAVehicle(GameTestHelper helper) {
+        var truck = truckAt(helper, new BlockPos(28, 3, 6), 0.0f);
+        DroneEntity drone = pilotedDrone(helper, new BlockPos(14, 4, 7), com.conasg.modernwarfare.mc.DroneType.STRIKE);
+        helper.onEachTick(() -> drone.acceptInputs(
+                new com.conasg.modernwarfare.core.drone.DroneInputs(1, 0, 0, 0), Math.PI / 2));
+        helper.succeedWhen(() -> {
+            if (!drone.isRemoved()) {
+                throw assertFail("waiting for the hit");
+            }
+            if (!drone.combat().hasExploded() || drone.getX() > truck.getX()) {
+                throw assertFail("it should explode against the near side, not at "
+                        + (drone.getX() - truck.getX()));
+            }
+            if (truck.damage().isUnhurt()) {
+                throw assertFail("waiting for the blast to reach the truck");
+            }
+            truck.discard();
+        });
+    }
+
     /** Diving into open ground is a hit like any other. */
     public void strikeDroneDiveExplodes(GameTestHelper helper) {
         for (int x = 14; x <= 34; x++) {

@@ -49,21 +49,18 @@ public final class DroneMotionController {
 
     /** Move with engine collision. A hard hit sets off a live strike charge, and breaks any other drone. */
     public void apply(DroneState wanted) {
-        net.minecraft.world.phys.Vec3 step = Conv.mc(wanted.velocity()).scale(TICK_SECONDS);
+        HullContact.Path path = HullContact.path(drone, wanted.velocity(), TICK_SECONDS);
+        net.minecraft.world.phys.Vec3 step = Conv.mc(path.step());
         net.minecraft.world.phys.Vec3 before = drone.position();
         drone.move(MoverType.SELF, step);
         net.minecraft.world.phys.Vec3 missed = step.subtract(drone.position().subtract(before));
 
-        DroneCollision.Result collision = DroneCollision.resolve(wanted.velocity(),
+        DroneCollision.Result collision = DroneCollision.resolve(path.velocity(),
                 drone.horizontalCollision && Math.abs(missed.x) > BLOCKED,
                 drone.verticalCollision && Math.abs(missed.y) > BLOCKED,
                 drone.horizontalCollision && Math.abs(missed.z) > BLOCKED);
-        if (combat.detonatesOnHit(collision.shedSpeed())) {
-            combat.detonate();
-            return;
-        }
-        if (collision.shedSpeed() > flight.config().crashSpeed()) {
-            combat.breakUp();
+        combat.struck(Math.max(path.struck(), collision.shedSpeed()));
+        if (drone.isRemoved()) {
             return;
         }
 

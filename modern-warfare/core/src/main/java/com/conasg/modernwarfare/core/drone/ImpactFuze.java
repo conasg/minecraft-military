@@ -13,6 +13,11 @@ public final class ImpactFuze {
     /** Slower than this against a living target is a nudge. A straight-down approach is just above it. */
     public static final double BODY_HIT = 1.2;
 
+    /** Two drones flying into each other faster than this do not come out of it. */
+    public static final double DRONE_HIT = 2.5;
+    /** Pressure of a nearby explosion that destroys a drone, kPa. */
+    public static final double BLAST_KPA = 40.0;
+
     private ImpactFuze() {
     }
 

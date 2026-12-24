@@ -10,6 +10,15 @@ public final class HullShape {
     private HullShape() {
     }
 
+    /**
+     * Where something moving runs into the hull.
+     *
+     * @param share how much of its move it makes first, from 0 to 1
+     * @param out   away from the side it hit, in world space
+     */
+    public record Hit(double share, Vec3 out) {
+    }
+
     /** Whether something this wide and tall, standing at {@code feet}, is touching the hull. */
     public static boolean touches(VehicleSpec spec, VehicleState state, Vec3 feet, double radius, double height) {
         return !clear(spec, state, feet, radius, height).equals(Vec3.ZERO);
@@ -38,5 +47,25 @@ public final class HullShape {
                     sideways.lengthSq() < lengthways.lengthSq() ? sideways : lengthways);
         }
         return Vec3.ZERO;
+    }
+
+    /** The first side of the hull met on the way from {@code feet}, or null. Being inside already does not count. */
+    public static Hit sweep(VehicleSpec spec, VehicleState state, Vec3 feet, Vec3 move, double radius, double height) {
+        Vec3 at = state.toLocal(feet);
+        Vec3 way = state.rotation().inverse().rotate(move);
+        Hit first = null;
+        for (Box box : spec.hull()) {
+            Box b = new Box(box.minX() - radius, box.minY() - height, box.minZ() - radius,
+                    box.maxX() + radius, box.maxY(), box.maxZ() + radius);
+            double share = b.contains(at) ? Double.POSITIVE_INFINITY : b.enteredAt(at, way);
+            if (share > 1 || (first != null && share >= first.share())) {
+                continue;
+            }
+            Vec3 out = b.sideAt(at.add(way.scale(share)));
+            if (out.dot(way) < 0) {
+                first = new Hit(share, state.rotation().rotate(out));
+            }
+        }
+        return first;
     }
 }

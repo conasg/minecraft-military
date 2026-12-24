@@ -48,6 +48,19 @@ public record Box(double minX, double minY, double minZ, double maxX, double max
         return enter <= leave ? enter : Double.POSITIVE_INFINITY;
     }
 
+    /** Which way is out from the side nearest to a point on the surface. */
+    public Vec3 sideAt(Vec3 p) {
+        double[] depth = {p.x() - minX, maxX - p.x(), p.y() - minY, maxY - p.y(), p.z() - minZ, maxZ - p.z()};
+        int nearest = 0;
+        for (int i = 1; i < depth.length; i++) {
+            if (Math.abs(depth[i]) < Math.abs(depth[nearest])) {
+                nearest = i;
+            }
+        }
+        double way = nearest % 2 == 0 ? -1 : 1;
+        return new Vec3(nearest < 2 ? way : 0, nearest / 2 == 1 ? way : 0, nearest > 3 ? way : 0);
+    }
+
     public Box grow(double by) {
         return new Box(minX - by, minY - by, minZ - by, maxX + by, maxY + by, maxZ + by);
     }

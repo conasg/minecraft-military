@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.mc.DroneType;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -34,6 +35,11 @@ public final class DroneCombatController {
                 || (drone.droneType() == DroneType.BOMBER && drone.hasPayload());
     }
 
+    /** Whether its load has gone off. */
+    public boolean hasExploded() {
+        return detonating;
+    }
+
     public void armScuttle() {
         scuttle = true;
     }
@@ -48,14 +54,56 @@ public final class DroneCombatController {
         return fuzeLive() && ImpactFuze.firesOnHit(impactSpeed);
     }
 
+    /** Something hit it, or it hit something, this hard. It explodes, breaks or shrugs it off. */
+    public void struck(double speed) {
+        if (detonatesOnHit(speed)) {
+            detonate();
+        } else if (speed > drone.config().crashSpeed()) {
+            breakUp();
+        }
+    }
+
+    /** Neither drone survives a collision. If either charge is live, its blast sets off the other's as well. */
+    private void collide(DroneEntity other) {
+        boolean live = fuzeLive() || other.combat().fuzeLive();
+        for (DroneCombatController each : new DroneCombatController[] {this, other.combat()}) {
+            if (live && each.isExplosive()) {
+                each.detonate();
+            } else {
+                each.breakUp();
+            }
+        }
+    }
+
+    /** Whether the coming tick's flight brings it into another drone. Both are lost if so. */
+    private boolean hitsAnotherDrone(net.minecraft.world.phys.Vec3 velocity) {
+        var path = drone.getBoundingBox().expandTowards(velocity.scale(1.0 / 20)).inflate(REACH);
+        for (DroneEntity other : drone.level().getEntitiesOfClass(DroneEntity.class, path,
+                e -> e != drone && !e.isRemoved())) {
+            net.minecraft.world.phys.Vec3 closing = velocity.subtract(other.velocityPerTick().scale(20));
+            // Their own flight brings them here too, so look along the way they approach each other
+            var from = drone.getBoundingBox().getCenter();
+            var target = other.getBoundingBox().inflate(drone.getBbWidth() / 2 + REACH, drone.getBbHeight() / 2 + REACH,
+                    drone.getBbWidth() / 2 + REACH);
+            boolean meets = target.contains(from) || target.clip(from, from.add(closing.scale(1.0 / 20))).isPresent();
+            if (meets && closing.length() >= ImpactFuze.DRONE_HIT
+                    && closing.dot(other.getBoundingBox().getCenter().subtract(from)) > 0) {
+                collide(other);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Set off the charge if the coming tick's flight touches someone or something, from any direction. */
     public void checkContact(Vec3 velocity) {
-        if (!fuzeLive()) {
+        net.minecraft.world.phys.Vec3 v = Conv.mc(velocity);
+        if (hitsAnotherDrone(v) || !fuzeLive()) {
             return;
         }
-        net.minecraft.world.phys.Vec3 v = Conv.mc(velocity);
         var path = drone.getBoundingBox().expandTowards(v.scale(1.0 / 20)).inflate(REACH);
-        for (Entity hit : drone.level().getEntities(drone, path, e -> e.isAlive() && e.isPickable())) {
+        for (Entity hit : drone.level().getEntities(drone, path, e -> e.isAlive() && e.isPickable()
+                && !(e instanceof VehicleEntity) && !(e instanceof DroneEntity))) {
             net.minecraft.world.phys.Vec3 toTarget =
                     hit.getBoundingBox().getCenter().subtract(drone.getBoundingBox().getCenter());
             double closing = v.dot(toTarget.normalize());

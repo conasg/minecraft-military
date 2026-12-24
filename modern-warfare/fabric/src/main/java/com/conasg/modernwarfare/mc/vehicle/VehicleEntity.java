@@ -15,6 +15,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
 import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
+import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -554,6 +555,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (!(other instanceof Player)) {
             carry(other, out);
+        }
+        if (other instanceof DroneEntity drone && closing > 0) {
+            drone.combat().struck(closing);
         }
     }
 
