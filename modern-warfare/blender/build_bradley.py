@@ -341,6 +341,9 @@ def drivers_place(p: Part, burnt: bool) -> None:
     p.face([(b, c, z), (a, c, z), (a, d, z), (b, d, z)], [(1, 1), (0.5, 1), (0.5, 0), (1, 0)], "dash", FLAT)
     quad(p, [(a, d, z), (x1, d, z), (x1, 1.64, z), (a, 1.64, z)], "pale", (0, 0, -1))
     quad(p, [(b, c, z), (x1, c, z), (x1, d, z), (b, d, z)], "pale", (0, 0, -1))
+    # Under the dashboard, and over the feet
+    quad(p, [(x0, 1.14, z), (x1, 1.14, z), (x1, c, z), (x0, c, z)], "pale", (0, 0, -1))
+    quad(p, [(x0, 1.14, z), (1.0, 1.14, z), (1.0, 1.14, 2.28), (x0, 1.14, 2.28)], "lining", (0, -1, 0))
     tilt = Matrix.Translation(STEERING) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X")
     p.lathe([("rubber", [(0.03, 0.02), (0.03, 0.30)])], tilt @ frame((0, 0, 0), "z"), 8)
     for x in (0.58, 0.80):
@@ -379,6 +382,15 @@ def troops_place(p: Part, burnt: bool) -> None:
     quad(p, [(-1.28, 2.02, z0), (1.28, 2.02, z0), (1.28, 2.02, z1), (-1.28, 2.02, z1)], "lining", (0, -1, 0))
     quad(p, [(-0.82, 1.93, z0), (0.82, 1.93, z0), (0.82, 2.02, z0), (-0.82, 2.02, z0)], "lining", (0, 0, 1))
     quad(p, [(-1.28, 1.14, z1), (1.28, 1.14, z1), (1.28, 2.02, z1), (-1.28, 2.02, z1)], "lining", (0, 0, -1))
+    # The doorway, right up to the ramp when it is shut
+    z = -3.122
+    for side in (1, -1):
+        q = side * 0.80
+        a, b = span(side, 0.80, 0.82)
+        quad(p, [(q, 0.58, z), (q, 0.58, z0), (q, 1.93, z0), (q, 1.93, z)], "pale", (-side, 0, 0))
+        quad(p, [(a, 0.58, z0), (b, 0.58, z0), (b, 1.93, z0), (a, 1.93, z0)], "pale", (0, 0, 1))
+    quad(p, [(-0.80, 1.93, z), (0.80, 1.93, z), (0.80, 1.93, z0), (-0.80, 1.93, z0)], "pale", (0, -1, 0))
+    quad(p, [(-0.80, 0.58, z), (0.80, 0.58, z), (0.80, 0.58, z0), (-0.80, 0.58, z0)], "floor", (0, 1, 0))
     # What is on the forward wall: the shield round the turret, a fire bottle and a lamp
     p.box((-0.92, 0.70, z1 - 0.03), (0.44, 1.86, z1), "pale")
     p.lathe([("tail", [(0.0, 0), (0.07, 0.01), (0.07, 0.30), (0.03, 0.36), (0.0, 0.36)])], frame((0.74, 1.16, -1.08), "y"), 10)

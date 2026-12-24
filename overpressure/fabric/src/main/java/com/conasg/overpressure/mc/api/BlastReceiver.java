@@ -14,8 +14,13 @@ public interface BlastReceiver {
      */
     void receiveBlast(ServerLevel level, BlastSpec spec, double openness);
 
-    /** What share of a blast reaches someone riding this. */
-    default double exposure(Entity rider) {
+    /** What share of a blast reaches someone who rides this, or whom it {@link #holds}. */
+    default double exposure(Entity inside, BlastSpec spec) {
         return 1.0;
+    }
+
+    /** Whether someone who is not riding this is inside it all the same, such as walking about. */
+    default boolean holds(Entity other) {
+        return false;
     }
 }

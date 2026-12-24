@@ -889,8 +889,9 @@ final class ActiveBlastJob {
                     entity.igniteForSeconds(6.0f);
                 }
             }
-            if (entity.getVehicle() instanceof BlastReceiver ride) {
-                double exposed = ride.exposure(entity);
+            BlastReceiver ride = around(entity);
+            if (ride != null) {
+                double exposed = ride.exposure(entity, spec);
                 localP *= exposed;
                 localI *= exposed;
                 losFrac *= exposed;
@@ -900,6 +901,20 @@ final class ActiveBlastJob {
                 deliverShockwaveToEntity(entity, exp);
             }
         }
+    }
+
+    /** What somebody is in, such as a vehicle. */
+    @Nullable
+    private BlastReceiver around(LivingEntity someone) {
+        if (someone.getVehicle() instanceof BlastReceiver ride) {
+            return ride;
+        }
+        for (Entity other : level.getEntities(someone, someone.getBoundingBox(), e -> e instanceof BlastReceiver)) {
+            if (other instanceof BlastReceiver receiver && receiver.holds(someone)) {
+                return receiver;
+            }
+        }
+        return null;
     }
 
     /** What share of the blast in the open reaches an entity: walls and roofs take the rest. */

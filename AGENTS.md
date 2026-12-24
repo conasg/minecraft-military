@@ -148,6 +148,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
 - `Fittings` (`:core`) holds a vehicle's lamps, windows and smoke tubes. `SeatPicker` decides which seat somebody is looking at. `VehicleEntity.work` does what the keys ask, on the server.
 - A shutter's mesh is `<vehicle>_shutter_<window id>`. Ordinary windows are glass that winds down.
+- `Shelter` (`:core`) says what gets to the people inside: shots and blows only through a broken or lowered window or the open ramp, and blasts by how much is open (`Fittings.muffled` when all is shut). Shuttered windows are armoured glass and count as wall. The game itself would hit riders straight through the hull; `LivingEntityMixin` asks `VehicleEntity.reaching` first.
 - `RampSpec.walk` is the floor for somebody walking about in the back, and `VehicleEntity.carryInside` takes them along. `PlayerMixin` makes them crouch under the low roof, and `ServerGamePacketListenerMixin` stops the server throwing them out for flying.
 - `Headlights` lays the light over the finished picture, for the player's view and for camera feeds. It follows every beam through the blocks each tick, so its cost does not depend on the shader pack. It asks `BlastPostEffect` for the solid depth, or the light would land on the windscreen.
 - All smoke grenades fired together make one cloud (`SmokeGrenadeEntity.Volley`, `PlumeSpec.mouths`), because only two clouds can be drawn at once.

@@ -9,6 +9,9 @@ import java.util.Optional;
 /** The vehicles there are. Numbers here must match the models made by {@code blender/build_*.py}. */
 public final class Vehicles {
 
+    /** The share of a blast that gets into the thin cab of a truck. */
+    private static final double CAB = 0.5;
+
     private static final EngineVoice V8 =
             new EngineVoice("utility_truck", 8, 45, 175.0, 0.12, 0.22, 4, 0.66, 0.4, 0.18, 0.3, 0.2, 0.4);
 
@@ -31,7 +34,7 @@ public final class Vehicles {
             100, truckParts(),
             List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)),
             Optional.empty(), Optional.empty(), Optional.empty(),
-            new Fittings(lamps(0.80, 1.12, 2.485, 0.137), sideWindows(truckParts(), List.of(0), List.of(1)), Optional.empty()));
+            new Fittings(lamps(0.80, 1.12, 2.485, 0.137), sideWindows(truckParts(), List.of(0), List.of(1)), Optional.empty(), CAB));
 
     /** The big slow six, chosen by ear for the LARS-2. The HIMARS has it too. */
     private static final EngineVoice HEAVY_DIESEL =
@@ -68,7 +71,7 @@ public final class Vehicles {
             Optional.of(new LauncherSpec(new Vec3(0, 1.45, -2.05), new Vec3(0, 0.72, -0.9), tubes(), 3.2, 0, 50,
                     12, 6, 2, true, List.of(new Vec3(0.95, 0.75, -3.9), new Vec3(-0.95, 0.75, -3.9)),
                     Optional.empty())), Optional.empty(), Optional.empty(),
-            new Fittings(lamps(0.92, 0.98, 4.225, 0.112), sideWindows(larsParts(), List.of(0), List.of(1)), Optional.empty()));
+            new Fittings(lamps(0.92, 0.98, 4.225, 0.112), sideWindows(larsParts(), List.of(0), List.of(1)), Optional.empty(), CAB));
 
     private static final double HIMARS_TRACK = 1.02;
     private static final double[] HIMARS_AXLES = {2.25, -1.3, -2.7};
@@ -99,7 +102,7 @@ public final class Vehicles {
             Optional.empty(), Optional.empty(),
             new Fittings(List.of(lamp(0.825, 1.11, 3.525, 0.075), lamp(-0.825, 1.11, 3.525, 0.075),
                     lamp(0.985, 1.11, 3.525, 0.055), lamp(-0.985, 1.11, 3.525, 0.055)),
-                    sideWindows(himarsParts(), List.of(0, 1), List.of(2, 1)), Optional.empty()));
+                    sideWindows(himarsParts(), List.of(0, 1), List.of(2, 1)), Optional.empty(), CAB));
 
     private static final double BRADLEY_TRACK = 1.32;
     /** Six road wheels a side, front first. */
@@ -134,7 +137,7 @@ public final class Vehicles {
                     new Box(-0.64, 0.58, -3.14, 0.64, 2.1, -0.98))),
             new Fittings(List.of(lamp(1.185, 1.546, 2.66, 0.065), lamp(-1.335, 1.546, 2.66, 0.065),
                     lamp(1.335, 1.546, 2.66, 0.05), lamp(-1.185, 1.546, 2.66, 0.05)),
-                    shutters(), Optional.of(new SmokeSpec(smokeTubes()))));
+                    shutters(), Optional.of(new SmokeSpec(smokeTubes())), 0.02));
 
     private Vehicles() {
     }

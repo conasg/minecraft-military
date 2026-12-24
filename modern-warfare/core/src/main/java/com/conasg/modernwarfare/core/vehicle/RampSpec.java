@@ -36,6 +36,11 @@ public record RampSpec(Vec3 hinge, double opens, double seconds, double half, do
         return new Vec3(v.x(), v.y() * Math.cos(by) - v.z() * Math.sin(by), v.y() * Math.sin(by) + v.z() * Math.cos(by));
     }
 
+    /** The hole it leaves when it is down. */
+    public Box doorway() {
+        return new Box(-half, hinge.y(), hinge.z() - 0.16, half, hinge.y() + length, hinge.z() + 0.06);
+    }
+
     /** Whether a seat can only be reached through here. */
     public boolean leadsTo(SeatSpec seat) {
         return seat.exit().z() < hinge.z();

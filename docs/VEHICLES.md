@@ -207,6 +207,8 @@ How ours works.
 
 - **Seats:** you sit where you look when you right click, or in the nearest free seat.
 - **Windows:** B opens or shuts the window beside your own seat. A lowered window cannot be broken.
+- **Shelter:** arrows and claws reach the people inside only through a broken or lowered window, or an open ramp. A
+  truck's cab halves a blast; a shut Bradley keeps out nearly all of it. The Bradley's small windows are armoured glass.
 - **Head lamps:** H, from the driver's seat. Blocks cast shadows in the light; creatures and vehicles do not yet.
 - **Smoke grenades** (if it has tubes): N, by any of the crew, fires all that are loaded. Load them by hand from outside.
   A vehicle from the Vehicle Bay comes without any.

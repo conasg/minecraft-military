@@ -11,7 +11,7 @@ import java.util.function.IntPredicate;
  * @param id      for glass, the same as its part's
  * @param panes   what moves, all at one height
  * @param seats   whose it is, then who else can reach it
- * @param shutter whether it is a steel plate over a hole, which starts open, instead of glass
+ * @param shutter whether it is a steel plate over armoured glass, which nothing small gets through. It starts open
  */
 public record WindowSpec(String id, List<Box> panes, List<Integer> seats, boolean shutter) {
 

@@ -5,6 +5,7 @@
   "mixins": [
     "AbstractContainerMenuInvoker",
     "InventoryMenuCommsSlotMixin",
+    "LivingEntityMixin",
     "PlayerCommsSlotMixin",
     "ChunkMapMixin",
     "ChunkMapTrackedEntityMixin",

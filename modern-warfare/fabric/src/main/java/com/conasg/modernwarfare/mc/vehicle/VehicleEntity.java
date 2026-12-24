@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
 import com.conasg.modernwarfare.core.vehicle.SeatPicker;
 import com.conasg.modernwarfare.core.vehicle.SeatSpec;
+import com.conasg.modernwarfare.core.vehicle.Shelter;
 import com.conasg.modernwarfare.core.vehicle.SmokeSpec;
 import com.conasg.modernwarfare.core.vehicle.TrackSpec;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
@@ -173,7 +174,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How long to ignore jolts after we moved it ourselves, while the driver's game catches up. */
     private static final int JOLT_PAUSE = 12;
     private static final double CREW_HURT_BY = 6.0;
-    private static final double CAB_EXPOSURE = 0.5;
+    private static final double STOOPING = 1.2;
+    /** How far back along its path a shot is taken to have come from, in blocks. */
+    private static final double SHOT_FROM = 6.0;
 
     private final VehicleSpec spec;
     private final VehicleBody body;
@@ -1067,12 +1070,88 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         hurt(level, () -> damage.blast(local, d -> BlastPhysics.peakOverpressureKPa(blast, d) * openness));
     }
 
-    /** The cab keeps out some of a blast. The open bed does not. */
     @Override
-    public double exposure(Entity rider) {
-        int seat = seatOf(rider);
-        return seat >= 0 && spec.hull().stream().anyMatch(b -> b.contains(spec.seats().get(seat).eyes()))
-                ? CAB_EXPOSURE : 1.0;
+    public double exposure(Entity rider, BlastSpec blast) {
+        return damage.isWreck() ? 1 : Shelter.blastShare(spec, openings(), body.state().toLocal(new com.conasg.modernwarfare.core.math.Vec3(
+                blast.origin().x(), blast.origin().y(), blast.origin().z())), head(rider));
+    }
+
+    @Override
+    public boolean holds(Entity other) {
+        return other.getVehicle() == this || (other instanceof Player && !other.isPassenger() && isAboard(other));
+    }
+
+    private List<Box> openings() {
+        return Shelter.openings(spec, damage, fitting(WINDOWS), isRampDown());
+    }
+
+    /** Where the head of somebody in here is, in the vehicle's space. On foot they stoop. */
+    private com.conasg.modernwarfare.core.math.Vec3 head(Entity other) {
+        int seat = seatOf(other);
+        return seat >= 0 ? spec.seats().get(seat).eyes() : body.state().toLocal(Conv.core(other.position().add(0, STOOPING, 0)));
+    }
+
+    /**
+     * How much of a hit gets to somebody who may be in a vehicle. What the vehicle stops, it takes itself.
+     */
+    public static float reaching(ServerLevel level, LivingEntity victim, DamageSource source, float amount) {
+        Vec3 from = source.getSourcePosition();
+        Entity direct = source.getDirectEntity();
+        if (from == null || direct instanceof VehicleEntity) {
+            return amount;
+        }
+        VehicleEntity around = around(victim);
+        if (around == null || around.damage.isWreck() || (source.getEntity() != null && around.holds(source.getEntity()))) {
+            return amount;
+        }
+        VehicleState s = around.body.state();
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) {
+            return amount * (float) Shelter.blastShare(around.spec, around.openings(), s.toLocal(Conv.core(from)), around.head(victim));
+        }
+        if (direct instanceof LivingEntity attacker) {
+            from = attacker.getEyePosition();
+        } else if (direct != null && direct.getDeltaMovement().lengthSqr() > 0.01) {
+            // It may be past the wall already when it hits
+            from = direct.position().subtract(direct.getDeltaMovement().normalize().scale(SHOT_FROM));
+        }
+        if (Shelter.reaches(around.spec, around.openings(), s.toLocal(Conv.core(from)), around.head(victim))) {
+            return amount;
+        }
+        around.struck(level, source, from, amount);
+        return 0;
+    }
+
+    @Nullable
+    private static VehicleEntity around(LivingEntity someone) {
+        if (someone.isPassenger()) {
+            return someone.getVehicle() instanceof VehicleEntity vehicle ? vehicle : null;
+        }
+        if (someone instanceof Player) {
+            for (VehicleEntity vehicle : someone.level().getEntitiesOfClass(VehicleEntity.class, someone.getBoundingBox())) {
+                if (vehicle.holds(someone)) {
+                    return vehicle;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Whoever is in the way of a shot that comes in through an opening. */
+    @Nullable
+    private LivingEntity inLine(com.conasg.modernwarfare.core.math.Vec3 from, com.conasg.modernwarfare.core.math.Vec3 way) {
+        List<Box> openings = openings();
+        LivingEntity first = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (Entity other : level().getEntities(this, getBoundingBox(), this::holds)) {
+            com.conasg.modernwarfare.core.math.Vec3 head = head(other);
+            Box person = new Box(head.x() - 0.3, head.y() - 1.0, head.z() - 0.3, head.x() + 0.3, head.y() + 0.2, head.z() + 0.3);
+            double at = person.enteredAt(from, way);
+            if (at < nearest && other instanceof LivingEntity living && Shelter.reaches(spec, openings, from, from.add(way.scale(at)))) {
+                nearest = at;
+                first = living;
+            }
+        }
+        return first;
     }
 
     /** Which way someone is looking, in the vehicle's space. */
@@ -1522,7 +1601,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             hurt(level, () -> damage.blast(centre, d -> amount * 10));
             return true;
         }
+        return struck(level, source, from, amount);
+    }
+
+    /** Something small hits it, or somebody behind an opening. */
+    private boolean struck(ServerLevel level, DamageSource source, Vec3 origin, float amount) {
         Entity direct = source.getDirectEntity();
+        Vec3 from = origin;
         Vec3 way = getBoundingBox().getCenter().subtract(from);
         if (direct instanceof LivingEntity attacker) {
             from = attacker.getEyePosition();
@@ -1533,6 +1618,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         com.conasg.modernwarfare.core.math.Vec3 start = body.state().toLocal(Conv.core(from));
         com.conasg.modernwarfare.core.math.Vec3 along = localWay(way);
+        LivingEntity behind = direct instanceof net.minecraft.world.entity.projectile.Projectile ? inLine(start, along) : null;
+        if (behind != null && behind.hurtServer(level, source, amount)) {
+            return true;
+        }
         hurt(level, () -> damage.hit(start, along, amount));
         return true;
     }

@@ -42,6 +42,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
@@ -50,12 +51,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -730,6 +733,62 @@ public class VehicleGameTests {
             crew.stopRiding();
             bradley.discard();
         }).thenSucceed();
+    }
+
+    /** Creepers, arrows and claws do not get through armour, unless something is open. */
+    public void vehicleSheltersItsCrew(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        VehicleEntity bradley = VehicleEntity.create(level, Vehicles.BRADLEY);
+        if (bradley == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        bradley.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        level.addFreshEntity(bradley);
+        Villager driver = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, START.east(3).south(2));
+        Villager soldier = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, START.east(4));
+        ServerPlayer onFoot = GameTestFixtures.connectedPlayer(helper);
+        helper.startSequence().thenExecuteAfter(20, () -> {
+            check(driver.startRiding(bradley, true, true) && bradley.driverSeat() == driver, "at the wheel");
+            Entity creeper = helper.spawnWithNoFreeWill(EntityTypes.CREEPER, START.south(4));
+            level.explode(creeper, creeper.getX(), creeper.getY() + 0.5, creeper.getZ(), 3.0f, Level.ExplosionInteraction.NONE);
+            creeper.discard();
+            check(driver.getHealth() > driver.getMaxHealth() - 2, "a creeper should hardly hurt, not leave " + driver.getHealth());
+            driver.setHealth(driver.getMaxHealth());
+        }).thenExecuteAfter(25, () -> { // it cannot be hurt again at once
+            // From inside the upright box round it, which the game takes for its shape
+            arrow(level, bradley, new Vec3(1.7, 1.75, 1.4), new Vec3(-1, 0, 0));
+        }).thenExecuteAfter(10, () -> {
+            check(driver.getHealth() == driver.getMaxHealth(), "an arrow came through the side, leaving " + driver.getHealth());
+            arrow(level, bradley, new Vec3(0.72, 1.81, 9), new Vec3(0, 0, -1));
+        }).thenExecuteAfter(10, () -> {
+            check(driver.getHealth() == driver.getMaxHealth(), "nor through the armoured glass, leaving " + driver.getHealth());
+            onFoot.setPos(Conv.mc(bradley.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, 0.6, -2))));
+            Husk husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, START.east(3));
+            check(VehicleEntity.reaching(level, onFoot, level.damageSources().mobAttack(husk), 5) == 0, "walking about inside is safe too");
+            husk.setPos(bradley.position().add(4, 0, 0));
+            check(VehicleEntity.reaching(level, driver, level.damageSources().mobAttack(husk), 5) == 0, "no claws through steel");
+            onFoot.setPos(bradley.position().add(3, 0, 0));
+            check(VehicleEntity.reaching(level, onFoot, level.damageSources().mobAttack(husk), 5) == 5, "but not outside");
+            husk.discard();
+            soldier.setPos(bradley.position().add(0.5, 0, -4.1));
+            check(soldier.startRiding(bradley, true, true) && bradley.seatOf(soldier) >= 3, "in the back");
+            click(onFoot, bradley, new Vec3(0, 0, -6), new Vec3(0, 1.2, -3.2));
+            check(bradley.isRampDown(), "the ramp opens");
+        }).thenExecuteAfter(60, () -> arrow(level, bradley, new Vec3(0.74, 1.75, -9), new Vec3(0, 0, 1))).thenExecuteAfter(12, () -> {
+            check(soldier.getHealth() < soldier.getMaxHealth(), "with the ramp down, they can be hit from behind");
+            soldier.discard();
+            driver.discard();
+            bradley.discard();
+        }).thenSucceed();
+    }
+
+    private static void arrow(ServerLevel level, VehicleEntity at, Vec3 from, Vec3 way) {
+        Arrow arrow = new Arrow(EntityTypes.ARROW, level);
+        arrow.setPos(Conv.mc(at.state().toWorld(Conv.core(from))));
+        arrow.setNoGravity(true);
+        arrow.setDeltaMovement(way.scale(1.6));
+        level.addFreshEntity(arrow);
     }
 
     private static int smokeGrenades(GameTestHelper helper, VehicleEntity near) {

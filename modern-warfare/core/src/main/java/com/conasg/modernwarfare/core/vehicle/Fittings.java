@@ -6,9 +6,10 @@ import java.util.Optional;
 /**
  * Things the crew switch on, open and fire.
  *
- * @param lamps the main pair first, left then right: those are what lights the road
+ * @param lamps   the main pair first, left then right: those are what lights the road
+ * @param muffled the share of an explosion that those inside feel with everything shut
  */
-public record Fittings(List<LampSpec> lamps, List<WindowSpec> windows, Optional<SmokeSpec> smoke) {
+public record Fittings(List<LampSpec> lamps, List<WindowSpec> windows, Optional<SmokeSpec> smoke, double muffled) {
 
     public Fittings {
         lamps = List.copyOf(lamps);
