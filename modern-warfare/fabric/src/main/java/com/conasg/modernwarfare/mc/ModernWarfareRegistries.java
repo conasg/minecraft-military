@@ -32,10 +32,13 @@ import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.BlockPos;
+import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlock;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayMenu;
+import com.conasg.modernwarfare.mc.vehicle.RocketPodEntity;
+import com.conasg.modernwarfare.mc.vehicle.RocketPodItem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.Registry;
 import net.minecraft.core.UUIDUtil;
@@ -79,6 +82,9 @@ public final class ModernWarfareRegistries {
     /** The rocket launcher a tablet works. */
     public static final DataComponentType<UUID> PAIRED_LAUNCHER =
             registerDataComponent("paired_launcher", UUIDUtil.CODEC, UUIDUtil.STREAM_CODEC);
+    /** Which tubes of a part-used launch pod are full, one bit for each. */
+    public static final DataComponentType<Integer> POD_TUBES = registerDataComponent("pod_tubes", Codec.INT,
+            net.minecraft.network.codec.ByteBufCodecs.VAR_INT);
     public static final DataComponentType<MunitionConfig> MUNITION_CONFIG =
             registerDataComponent("munition_config", MunitionConfig.CODEC, MunitionConfig.STREAM_CODEC);
     public static final DataComponentType<Double> FIELD_BATTERY_CHARGE =
@@ -122,6 +128,10 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.UTILITY_TRUCK), 2.4f, 2.4f, 16, 20);
     public static final EntityType<VehicleEntity> LARS = registerEntity("lars",
             (type, level) -> new VehicleEntity(type, level, Vehicles.LARS), 2.6f, 3.0f, 16, 20);
+    public static final EntityType<VehicleEntity> HIMARS = registerEntity("himars",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.HIMARS), 2.5f, 3.0f, 16, 20);
+    public static final EntityType<RocketPodEntity> ROCKET_POD_ENTITY =
+            registerEntity("rocket_pod", RocketPodEntity::new, 1.06f, 0.84f, 10, 3);
 
     // --- Blocks, BlockEntities & BlockItems ---
 
@@ -365,6 +375,14 @@ public final class ModernWarfareRegistries {
 
     public static final Item INTERCEPTOR_ROCKET_ITEM = registerItem("interceptor_rocket", Item::new);
     public static final Item ARTILLERY_ROCKET_ITEM = registerItem("artillery_rocket", Item::new);
+    public static final Item GUIDED_ROCKET = registerItem("guided_rocket", props -> new Item(props.stacksTo(16)));
+    public static final Item TACTICAL_MISSILE = registerItem("tactical_missile", props -> new Item(props.stacksTo(4)));
+    public static final Item ROCKET_POD = registerItem("rocket_pod",
+            props -> new RocketPodItem(props.stacksTo(1), PodKind.ROCKETS, PodKind.ROCKETS.full()));
+    public static final Item MISSILE_POD = registerItem("missile_pod",
+            props -> new RocketPodItem(props.stacksTo(1), PodKind.MISSILE, PodKind.MISSILE.full()));
+    public static final Item EMPTY_POD = registerItem("empty_pod",
+            props -> new RocketPodItem(props.stacksTo(1), PodKind.ROCKETS, 0));
     public static final Item ABM_ROCKET_ITEM = registerItem("abm_rocket", Item::new);
     public static final Item CIWS_AMMO_ITEM = registerItem("ciws_ammo", props -> new Item(props.stacksTo(16)));
     public static final DesignatorItem DESIGNATOR =

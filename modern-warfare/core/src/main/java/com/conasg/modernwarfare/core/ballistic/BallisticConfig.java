@@ -6,8 +6,8 @@ package com.conasg.modernwarfare.core.ballistic;
  *
  * <p>The flight profile: vertical tube eject, motor lights and the attitude program pitches the
  * nose from vertical over to the solver's loft angle across the burn, then burnout and a pure
- * gravity+drag coast over the top. There is no guidance after burnout — accuracy comes entirely
- * from {@link BallisticSolver} picking the loft angle, which is why the solver and the flight
+ * gravity+drag coast over the top. Without {@code steering} there is no guidance after burnout — accuracy
+ * then comes entirely from {@link BallisticSolver} picking the loft angle, which is why the solver and the flight
  * share one physics ({@link BallisticMissile#integrate}).
  *
  * @param gravity         downward acceleration (blocks/s²)
@@ -28,6 +28,8 @@ package com.conasg.modernwarfare.core.ballistic;
  *                        artillery), instead of vertical eject + pitch-over (the missile tube).
  *                        Required for the flat branch: a vertical launch program buries it.
  * @param coastTime       seconds between leaving the tube and motor light; the climb slows meanwhile
+ * @param steering        how hard it can turn itself towards its target once the motor is out (blocks/s²);
+ *                        0 for one without guidance
  */
 public record BallisticConfig(
         double gravity,
@@ -43,7 +45,8 @@ public record BallisticConfig(
         double minWorldY,
         double reentryHandoff,
         boolean railLaunch,
-        double coastTime) {
+        double coastTime,
+        double steering) {
 
     /** Thrown clear of the silo, and lit just before it stops climbing. */
     private static final BallisticConfig DEFAULT = builder().ejectSpeed(20.0).coastTime(0.85).build();
@@ -66,14 +69,14 @@ public record BallisticConfig(
     public BallisticConfig withBurnTime(double newBurnTime) {
         return new BallisticConfig(gravity, boostAccel, newBurnTime, pitchOverStart, dragCoeff,
                 ejectSpeed, minLoftDeg, maxLoftDeg, hitRadius, maxFlightTime, minWorldY,
-                reentryHandoff, railLaunch, coastTime);
+                reentryHandoff, railLaunch, coastTime, steering);
     }
 
     /** This config with a different loft band — high-angle (plunging) fire uses the lofted side. */
     public BallisticConfig withLoftBand(double newMinLoftDeg, double newMaxLoftDeg) {
         return new BallisticConfig(gravity, boostAccel, burnTime, pitchOverStart, dragCoeff,
                 ejectSpeed, newMinLoftDeg, newMaxLoftDeg, hitRadius, maxFlightTime, minWorldY,
-                reentryHandoff, railLaunch, coastTime);
+                reentryHandoff, railLaunch, coastTime, steering);
     }
 
     public static Builder builder() {
@@ -96,6 +99,7 @@ public record BallisticConfig(
         private double reentryHandoff = 225.0;
         private boolean railLaunch = false;
         private double coastTime = 0.0;
+        private double steering = 0.0;
 
         public Builder gravity(double v) { this.gravity = v; return this; }
         public Builder boostAccel(double v) { this.boostAccel = v; return this; }
@@ -111,11 +115,12 @@ public record BallisticConfig(
         public Builder reentryHandoff(double v) { this.reentryHandoff = v; return this; }
         public Builder railLaunch(boolean v) { this.railLaunch = v; return this; }
         public Builder coastTime(double v) { this.coastTime = v; return this; }
+        public Builder steering(double v) { this.steering = v; return this; }
 
         public BallisticConfig build() {
             return new BallisticConfig(gravity, boostAccel, burnTime, pitchOverStart, dragCoeff,
                     ejectSpeed, minLoftDeg, maxLoftDeg, hitRadius, maxFlightTime, minWorldY,
-                    reentryHandoff, railLaunch, coastTime);
+                    reentryHandoff, railLaunch, coastTime, steering);
         }
     }
 }

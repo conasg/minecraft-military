@@ -61,8 +61,8 @@ Built, in Modern Engineering. It counts whole litres; there is no liquid block. 
 
 The utility truck: four sprung wheels, driving over natural terrain, two seats in the cab and four on benches in the
 bed, an interior with a working steering wheel, an engine that changes gear, fences and low branches giving way,
-people knocked aside, and turning it back over with a click. Built by a Vehicle Bay Controller, or placed by command. Not yet: vehicles bumping into each
-other, towing.
+people knocked aside, and turning it back over with a click. Built by a Vehicle Bay Controller, or placed by command. Vehicles bump into each other. Not
+yet: towing.
 
 It is modelled on the cargo Humvee, in woodland camouflage. The bed has four places, and each takes a person or a
 box: chest, barrel, copper chest, shulker box, lead chest or waste barrel. Click the bed with a box to load it, click
@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2 is built). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2 is built, so is the HIMARS). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -176,3 +176,29 @@ How ours works.
 - **Spread:** 6 blocks plus 4% of the range. Range is about 265 to 2,350 blocks.
 - **Hits:** the launcher can break by itself. Rockets still aboard blow up with the truck.
 - Not yet: the roof machine gun, and other kinds of rocket such as mines and smoke.
+
+## HIMARS (built)
+
+What the real one is. No source found gives the size of its crane or how steeply it can point.
+
+- M142, on an FMTV 6x6 truck: about 7 m long, 2.4 m wide, 3.2 m high, 16.25 t, 85 to 94 km/h. Driver, gunner and
+  chief sit side by side in an armoured cab. It needs no jacks.
+- One pod: six 227 mm guided rockets (GMLRS, 90 kg warhead, 70 km), or one ATACMS missile (610 mm, 214 kg warhead).
+- Six rockets take 30 to 60 seconds. It swaps pods with its own crane in a few minutes.
+
+How ours works.
+
+- **Pods:** items, put down on the ground as a full-sized pod. Sneak and click with an empty hand to pick one up, or hit
+  it. A part-used pod remembers what is left, and an empty one is refilled at a crafting table. A pod hurt badly
+  enough goes up, with whatever is in it.
+- **Crane:** G from any seat, or the button on the tablet's FIRE page. It fetches a full pod lying within about 5 blocks
+  of the launcher, beside or behind the truck. If there is a pod aboard, that is put down first. With none to
+  fetch, it only puts down. Pressed again, it stops. The truck cannot drive meanwhile. A lift takes about 25 seconds.
+- **Gunner's seat:** the middle one. Movement keys turn and raise the launcher, and the screen shows its state.
+- **Aiming:** pick a target on the tablet's FIRE page and press TURN TO TARGET, or fire from the gunner's seat: the first
+  press turns the launcher, the next fires. It will not fire without a target, off aim, or on the move.
+- **Rockets:** they always leave at a steep angle and burn for as long as the distance needs, then steer with small fins
+  all the way down, so a launcher a few degrees off still hits. Spread is 2 to 3 blocks. A new target needs no
+  correction shots.
+- **The test for a hit** is `HimarsTest` for every range, and `vehicle_hits_what_it_aims_at` in the game.
+- Not yet: other warheads in the pods.

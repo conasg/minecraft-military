@@ -36,7 +36,9 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         ABM("abm_interceptor", "abm_interceptor", 0f, 3.06f),
         BALLISTIC("ballistic_missile", "ballistic_missile", 0f, 2.92f),
         REENTRY("reentry_vehicle", "ballistic_missile", 0f, 0f),
-        ARTILLERY("artillery_rocket", "artillery_rocket", 0f, 0f);
+        ARTILLERY("artillery_rocket", "artillery_rocket", 0f, 0f),
+        GUIDED_ROCKET("guided_rocket", "rocket_pod", 0f, 0f),
+        TACTICAL_MISSILE("tactical_missile", "rocket_pod", 0f, 0f);
 
         private final Identifier mesh;
         private final RenderType renderType;
@@ -52,7 +54,11 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
 
         static Airframe of(CruiseMissileEntity missile) {
             if (missile instanceof BallisticMissileEntity ballistic) {
-                if (!ballistic.isClientHeavyBallistic()) {
+                if (ballistic.isClientGuidedRocket()) {
+                    return GUIDED_ROCKET;
+                } else if (ballistic.isClientTacticalMissile()) {
+                    return TACTICAL_MISSILE;
+                } else if (!ballistic.isClientHeavyBallistic()) {
                     return ARTILLERY;
                 }
                 return ballistic.isClientReentry() ? REENTRY : BALLISTIC;

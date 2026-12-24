@@ -316,5 +316,59 @@
         "attenuation_distance": 120
       }
     ]
+  },
+  "himars_engine_idle": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:himars_engine_idle",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "himars_engine_idle_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:himars_engine_idle_off",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "himars_engine_mid": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:himars_engine_mid",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "himars_engine_mid_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:himars_engine_mid_off",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "himars_engine_high": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:himars_engine_high",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "himars_engine_high_off": {
+    "subtitle": "subtitles.modern_warfare.truck_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:himars_engine_high_off",
+        "attenuation_distance": 64
+      }
+    ]
   }
 }

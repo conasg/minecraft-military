@@ -57,7 +57,35 @@ public final class Vehicles {
                     new SeatSpec(new Vec3(0, 1.85, -2.6), new Vec3(0, 2.75, -2.5), new Vec3(1.85, 0, -2.6), 0, false)),
             220, larsParts(), List.of(),
             Optional.of(new LauncherSpec(new Vec3(0, 1.45, -2.05), new Vec3(0, 0.72, -0.9), tubes(), 3.2, 0, 50,
-                    12, 6, 2, List.of(new Vec3(0.95, 0.75, -3.9), new Vec3(-0.95, 0.75, -3.9)))));
+                    12, 6, 2, true, List.of(new Vec3(0.95, 0.75, -3.9), new Vec3(-0.95, 0.75, -3.9)),
+                    Optional.empty())));
+
+    private static final double HIMARS_TRACK = 1.02;
+    private static final double[] HIMARS_AXLES = {2.25, -1.3, -2.7};
+    private static final double HIMARS_TYRE = 0.59;
+    /** The middle of a pod in the launcher, from its hinge. */
+    private static final Vec3 POD_SEAT = new Vec3(0, 0, 1.56);
+
+    /**
+     * The American M142 HIMARS: one pod of six guided rockets, or of one big missile, on a six-wheeled lorry. All three
+     * of the crew sit side by side in its armoured cab, and it swaps pods with its own crane.
+     */
+    public static final VehicleSpec HIMARS = new VehicleSpec("himars", 16250,
+            new Vec3(0, 1.2, 0),
+            List.of(new Box(-1.2, 0.8, -3.45, 1.2, 1.3, 3.45), new Box(-1.2, 1.3, 1.3, 1.2, 2.95, 3.42),
+                    new Box(-1.12, 1.3, 0.84, 1.12, 2.55, 1.3)),
+            axles(HIMARS_TRACK, HIMARS_TYRE, 0.45, HIMARS_AXLES),
+            new VehicleSpec.Suspension(1.5, 0.55, 0.45, 1.1, 1.7),
+            new VehicleSpec.Engine(4.2, 9.0, 23.0, 5.0, 10.5, 7),
+            new EngineVoice(6, 37.5, 130.0, 0.15, 0.24, 7, 0.68, 0.12, 0.12, 0.5, 0.18, 0.3),
+            new VehicleSpec.Steering(0.66, 9.5, 2.1), 1.25, 1.3,
+            new VehicleSpec.Fuel(200, 0.02, 0.24, 2.0),
+            List.of(himarsSeat(0.72, new Vec3(1.8, 0, 2.2), true), himarsSeat(0, new Vec3(-1.8, 0, 1.2), false),
+                    himarsSeat(-0.72, new Vec3(-1.8, 0, 2.2), false)),
+            260, himarsParts(), List.of(),
+            Optional.of(new LauncherSpec(new Vec3(0, 1.3, -1.75), new Vec3(0, 0.72, -1.15),
+                    PodKind.ROCKETS.tubes().stream().map(POD_SEAT::add).toList(), 2 * PodKind.HALF_LENGTH, 0, 60,
+                    20, 9, 1, false, List.of(), Optional.of(new CraneSpec(POD_SEAT, 3.9, 4.6, 1.5, 55, 3.2)))));
 
 
     private Vehicles() {
@@ -131,8 +159,38 @@ public final class Vehicles {
         return parts;
     }
 
+    private static SeatSpec himarsSeat(double x, Vec3 exit, boolean drives) {
+        return new SeatSpec(new Vec3(x, 1.61, 2.2), new Vec3(x, 2.5, 2.32), exit, 0, drives);
+    }
+
+    private static List<PartSpec> himarsParts() {
+        List<PartSpec> parts = new ArrayList<>(List.of(
+                new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-0.5, 0.7, 1.5, 0.5, 1.3, 2.9), 45),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(0.66, 0.5, -0.1, 1.19, 1.06, 1.02), 30),
+                new PartSpec("launcher", PartSpec.Kind.LAUNCHER, new Box(-0.75, 1.45, -3.3, 0.75, 2.7, 0.75), 70)));
+        for (int i = 0; i < 6; i++) {
+            double x = (i % 2 == 0 ? 1 : -1) * HIMARS_TRACK;
+            double z = HIMARS_AXLES[i / 2];
+            parts.add(new PartSpec("wheel_" + LARS_WHEELS[i / 2] + (i % 2 == 0 ? "_left" : "_right"), PartSpec.Kind.WHEEL,
+                    new Box(x - 0.2, 0, z - HIMARS_TYRE, x + 0.2, 2 * HIMARS_TYRE, z + HIMARS_TYRE), 22, i));
+        }
+        parts.add(window("windscreen_left", 0.05, 1.06, 2.06, 2.7, 3.2, 3.39, BULLETPROOF));
+        parts.add(window("windscreen_right", -1.06, -0.05, 2.06, 2.7, 3.2, 3.39, BULLETPROOF));
+        parts.add(window("window_left", 1.17, 1.17, 2.06, 2.66, 1.94, 2.74, BULLETPROOF));
+        parts.add(window("window_right", -1.17, -1.17, 2.06, 2.66, 1.94, 2.74, BULLETPROOF));
+        return parts;
+    }
+
+    private static final double GLASS = 5;
+    private static final double BULLETPROOF = 16;
+
     private static PartSpec window(String id, double x0, double x1, double y0, double y1, double z0, double z1) {
-        return new PartSpec(id, PartSpec.Kind.WINDOW, new Box(x0, y0, z0, x1, y1, z1), 5);
+        return window(id, x0, x1, y0, y1, z0, z1, GLASS);
+    }
+
+    private static PartSpec window(String id, double x0, double x1, double y0, double y1, double z0, double z1,
+                                   double toughness) {
+        return new PartSpec(id, PartSpec.Kind.WINDOW, new Box(x0, y0, z0, x1, y1, z1), toughness);
     }
 
     /** Pairs of driven wheels, front axle first. The front one steers. */

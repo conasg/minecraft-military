@@ -12,6 +12,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Blueprint;
 import com.conasg.modernwarfare.core.vehicle.BuildJob.Snag;
 import com.conasg.modernwarfare.core.vehicle.BuildZone;
+import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
@@ -20,6 +21,7 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
+import com.conasg.modernwarfare.mc.vehicle.RocketPodEntity;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
@@ -600,6 +602,127 @@ public class VehicleGameTests {
                     lars.discard();
                 })
                 .thenSucceed();
+    }
+
+    /** Its crane fetches a pod, then swaps it for another, leaving the first on the ground. */
+    public void vehicleCraneSwapsPods(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity himars = VehicleEntity.create(helper.getLevel(), Vehicles.HIMARS);
+        if (himars == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        himars.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        himars.fillUp();
+        helper.getLevel().addFreshEntity(himars);
+        VehicleLauncher launcher = launcher(himars);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(himars.position().add(4, 0, 4));
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(launcher.craneUse() == VehicleLauncher.CraneUse.NONE && "no_pod".equals(launcher.workCrane()),
+                            "there is nothing to fetch yet");
+                    layPod(helper, himars, PodKind.ROCKETS, 0b111, new Vec3(-4.4, 0, -1.5));
+                    check(launcher.craneUse() == VehicleLauncher.CraneUse.LOAD, "a pod to its right is in reach");
+                    check(launcher.workCrane() == null && himars.isBraced(), "off it goes, and it cannot drive");
+                })
+                .thenWaitUntil(() -> check(!launcher.rack().isCraneBusy() && launcher.rack().pod() == PodKind.ROCKETS,
+                        "it should have the pod by now"))
+                .thenExecute(() -> {
+                    check(launcher.rack().fullTubes() == 0b111, "with the same three rockets in it");
+                    check(pods(himars).isEmpty(), "and none left on the ground");
+                    layPod(helper, himars, PodKind.MISSILE, 1, new Vec3(-4.4, 0, -1.5));
+                    check(launcher.craneUse() == VehicleLauncher.CraneUse.SWAP && launcher.workCrane() == null, "swap");
+                })
+                .thenWaitUntil(() -> check(!launcher.rack().isCraneBusy() && launcher.rack().pod() == PodKind.MISSILE,
+                        "it should have swapped them by now"))
+                .thenExecute(() -> {
+                    List<RocketPodEntity> left = pods(himars);
+                    check(left.size() == 1 && left.getFirst().kind() == PodKind.ROCKETS && left.getFirst().full() == 0b111,
+                            "the old pod should be on the ground");
+                    check(himars.damage().isUnhurt(), "the crane should not have hurt the truck");
+                    crew.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    crew.setShiftKeyDown(true);
+                    left.getFirst().interact(crew, InteractionHand.MAIN_HAND, left.getFirst().position());
+                    check(left.getFirst().isRemoved() && crew.getInventory().contains(
+                            stack -> stack.is(ModernWarfareRegistries.ROCKET_POD)), "picked up");
+                    himars.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A guided rocket and a missile both come down where the tablet says, out where no land is loaded. */
+    public void vehicleHitsWhatItAimsAt(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity himars = VehicleEntity.create(helper.getLevel(), Vehicles.HIMARS);
+        if (himars == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        himars.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        himars.fillUp();
+        helper.getLevel().addFreshEntity(himars);
+        VehicleLauncher launcher = launcher(himars);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(himars.position().add(4, 0, 4));
+        ItemStack tablet = new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET);
+        crew.setItemInHand(InteractionHand.MAIN_HAND, tablet);
+        BlockPos target = himars.blockPosition().offset(-300, 0, 240);
+        // The invisible wall around every test is in the way
+        BlockPos.betweenClosed(himars.blockPosition().offset(-24, 1, -3), himars.blockPosition().offset(2, 40, 24))
+                .forEach(at -> {
+                    if (helper.getLevel().getBlockState(at).is(Blocks.BARRIER)) {
+                        helper.getLevel().setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+                    }
+                });
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    himars.interact(crew, InteractionHand.MAIN_HAND, himars.position());
+                    CommsSlotContainer.setTabletItem(crew, crew.getMainHandItem().copy());
+                    launcher.rack().setPod(PodKind.ROCKETS, 0b1);
+                    check(FirePayloads.answer(crew, ask(Order.FIRE_ALL, target)).snag() == RocketLauncher.Snag.NO_TARGET,
+                            "nowhere to go yet");
+                    check(FirePayloads.answer(crew, ask(Order.TARGET, target)).snag() == RocketLauncher.Snag.OFF_AIM, "off aim");
+                    FirePayloads.answer(crew, ask(Order.LAY, target));
+                })
+                .thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE,
+                        "it should be ready by now"))
+                .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ONE, target)))
+                .thenWaitUntil(() -> landedNear(crew, target, 1))
+                .thenExecute(() -> {
+                    launcher.rack().setPod(PodKind.MISSILE, 1);
+                    FirePayloads.answer(crew, ask(Order.TARGET, target));
+                    FirePayloads.answer(crew, ask(Order.LAY, target));
+                })
+                .thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE,
+                        "it should be ready again"))
+                .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ALL, target)))
+                .thenWaitUntil(() -> landedNear(crew, target, 2))
+                .thenExecute(() -> {
+                    check(launcher.rack().rockets() == 0 && launcher.rack().pod() == PodKind.MISSILE, "an empty pod left aboard");
+                    check(himars.damage().isUnhurt(), "its own fire should not hurt it");
+                    himars.discard();
+                })
+                .thenSucceed();
+    }
+
+    private static void landedNear(ServerPlayer crew, BlockPos target, int count) {
+        List<BlockPos> hits = FirePayloads.answer(crew, ask(Order.ASK, target)).hits();
+        check(hits.size() == count, "still in the air");
+        BlockPos hit = hits.getLast();
+        double off = Math.hypot(hit.getX() - target.getX(), hit.getZ() - target.getZ());
+        check(off < 6, "it landed " + off + " blocks off");
+    }
+
+    private static void layPod(GameTestHelper helper, VehicleEntity vehicle, PodKind kind, int full, Vec3 at) {
+        RocketPodEntity pod = new RocketPodEntity(ModernWarfareRegistries.ROCKET_POD_ENTITY, helper.getLevel());
+        pod.fill(kind, full);
+        pod.layAt(vehicle.position().add(at), 0);
+        helper.getLevel().addFreshEntity(pod);
+    }
+
+    private static List<RocketPodEntity> pods(VehicleEntity vehicle) {
+        return vehicle.level().getEntitiesOfClass(RocketPodEntity.class, vehicle.getBoundingBox().inflate(6));
     }
 
     /** The gunner's own controls, and why nobody should stand behind it. */

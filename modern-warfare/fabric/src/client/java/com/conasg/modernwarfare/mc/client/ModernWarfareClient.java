@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
+import com.conasg.modernwarfare.mc.client.vehicle.RocketPodRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
@@ -230,6 +231,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.UTILITY_TRUCK));
         EntityRenderers.register(ModernWarfareRegistries.LARS,
                 ctx -> new VehicleRenderer(ctx, Vehicles.LARS));
+        EntityRenderers.register(ModernWarfareRegistries.HIMARS,
+                ctx -> new VehicleRenderer(ctx, Vehicles.HIMARS));
+        EntityRenderers.register(ModernWarfareRegistries.ROCKET_POD_ENTITY, RocketPodRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
     }
 

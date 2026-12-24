@@ -45,6 +45,8 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
     private static final byte FLAG_MARV = 4;
     private static final byte FLAG_BOOSTING = 8;
     private static final byte FLAG_AIRBURST = 16;
+    private static final byte FLAG_GUIDED_ROCKET = 32;
+    private static final byte FLAG_TACTICAL_MISSILE = 64;
 
     @Nullable
     private BallisticMissile ballistic;
@@ -166,12 +168,26 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
         if (ballistic != null && ballistic.warhead().fuzeHeight() > 0.0) {
             flags |= FLAG_AIRBURST;
         }
+        if (round == ModernWarfareRegistries.GUIDED_ROCKET) {
+            flags |= FLAG_GUIDED_ROCKET;
+        } else if (round == ModernWarfareRegistries.TACTICAL_MISSILE) {
+            flags |= FLAG_TACTICAL_MISSILE;
+        }
         entityData.set(DATA_BALLISTIC_FLAGS, flags);
     }
 
     /** Client-synced flag: true for heavy ballistic missiles & MIRV RVs (false for MLRS rockets). */
     public boolean isClientHeavyBallistic() {
         return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_HEAVY_BALLISTIC) != 0;
+    }
+
+    /** Client-synced flags: which of a HIMARS pod's rounds it is, if it is one. */
+    public boolean isClientGuidedRocket() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_GUIDED_ROCKET) != 0;
+    }
+
+    public boolean isClientTacticalMissile() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0;
     }
 
     /** Client-synced flag: true during hypersonic atmospheric reentry descent. */

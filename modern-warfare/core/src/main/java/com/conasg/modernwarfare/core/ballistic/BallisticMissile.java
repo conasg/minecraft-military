@@ -14,9 +14,9 @@ import com.conasg.modernwarfare.core.warhead.Warhead;
 import java.util.Objects;
 
 /**
- * An unguided boost–coast ballistic missile. Vertical eject, the motor lights and the attitude
+ * A boost–coast ballistic missile. Vertical eject, the motor lights and the attitude
  * program pitches the nose from vertical over to the solver's loft angle across the burn, then
- * burnout and a pure gravity+drag arc. No guidance after burnout — accuracy comes entirely from
+ * burnout and a pure gravity+drag arc. Unless its config has {@code steering}, accuracy comes entirely from
  * {@link BallisticSolver} (which simulates this same physics, so what it predicts is what flies).
  *
  * <p>Termination mirrors {@code FlightController}: swept proximity to the target, ground collision,
@@ -30,6 +30,8 @@ public final class BallisticMissile implements Flight {
     public enum Phase { BOOST, MIDCOURSE }
 
     private static final double TUBE_SECONDS = 0.35;
+    private static final double THINK_SECONDS = 0.15;
+    private static final double LOOK_STEP = 0.05;
 
     private final BallisticConfig cfg;
     private final Warhead warhead;
@@ -50,6 +52,8 @@ public final class BallisticMissile implements Flight {
     private boolean marvEnabled;
     private double marvSign = 1.0;
     private double marvStartAlt = -1.0;
+    private Vec3 finAccel = Vec3.ZERO;
+    private double thinkIn;
 
     /** Fresh launch: vertical tube eject, or along the rail for {@code railLaunch} artillery. */
     public BallisticMissile(BallisticConfig cfg, Warhead warhead, TerrainSampler terrain, Vec3 target,
@@ -110,8 +114,9 @@ public final class BallisticMissile implements Flight {
         }
         boolean thrusting = cfg.motorLit(totalTime);
         Vec3 attitude = thrusting ? boostAttitude(totalTime, loftRad, azimuthRad, cfg) : Vec3.ZERO;
-        Vec3 extraAccel = (!thrusting && marvEnabled && state.velocity().y() < 0.0)
-                ? computeMarvAeroAccel()
+        Vec3 extraAccel = thrusting ? Vec3.ZERO
+                : marvEnabled && state.velocity().y() < 0.0 ? computeMarvAeroAccel()
+                : cfg.steering() > 0 && totalTime >= cfg.burnoutTime() ? steer(dt)
                 : Vec3.ZERO;
         MissileState next = integrate(state, attitude, thrusting, extraAccel, cfg, dt);
 
@@ -173,6 +178,43 @@ public final class BallisticMissile implements Flight {
         Vec3 nv = v.add(accel.scale(dt));
         Vec3 np = s.position().add(nv.scale(dt));
         return new MissileState(np, nv);
+    }
+
+    /**
+     * Satellite guidance: works out where it would come down by itself, and leans on its fins until that is the target.
+     * It thinks a few times a second and holds its fins still in between.
+     */
+    private Vec3 steer(double dt) {
+        thinkIn -= dt;
+        if (thinkIn > 0) {
+            return finAccel;
+        }
+        thinkIn = THINK_SECONDS;
+        MissileState s = state;
+        Vec3 before = s.position();
+        double left = 0;
+        while (s.position().y() > target.y() || s.velocity().y() > 0) {
+            before = s.position();
+            s = integrate(s, Vec3.ZERO, false, cfg, LOOK_STEP);
+            left += LOOK_STEP;
+            if (left > cfg.maxFlightTime()) {
+                break;
+            }
+        }
+        if (left < 2 * LOOK_STEP) {
+            finAccel = Vec3.ZERO;
+            return finAccel;
+        }
+        // The last step ends below the target: go back to where it crossed that height
+        Vec3 down = s.position();
+        if (before.y() > target.y() && down.y() < target.y()) {
+            down = before.lerp(down, (before.y() - target.y()) / (before.y() - down.y()));
+        }
+        Vec3 miss = target.sub(down).withY(0);
+        // The change of speed that would put it right, made over a second or in what time is left
+        Vec3 wanted = miss.scale(1 / (left * Math.min(1, left * 0.6)));
+        finAccel = wanted.scale(Math.min(1, cfg.steering() / Math.max(1e-6, wanted.length())));
+        return finAccel;
     }
 
     /**
@@ -290,7 +332,7 @@ public final class BallisticMissile implements Flight {
         //    Hit/crash is judged by the horizontal miss: target elevation is bookkeeping.
         double ground = terrain.groundHeight(b.x(), b.z());
         if (b.y() <= ground) {
-            Vec3 impact = b.withY(ground);
+            Vec3 impact = touchdown(b, ground);
             double horizontalMiss = Math.hypot(impact.x() - target.x(), impact.z() - target.z());
             FlightStatus result = horizontalMiss <= cfg.hitRadius()
                     ? FlightStatus.HIT : FlightStatus.CRASHED;
@@ -305,6 +347,18 @@ public final class BallisticMissile implements Flight {
         }
 
         return false;
+    }
+
+    /** Where it met the ground on its way here. A fast one is already a block or two beyond that. */
+    private Vec3 touchdown(Vec3 now, double ground) {
+        Vec3 before = state.position();
+        if (before.y() > ground && now.y() < ground) {
+            Vec3 crossing = before.lerp(now, (before.y() - ground) / (before.y() - now.y()));
+            if (Math.abs(terrain.groundHeight(crossing.x(), crossing.z()) - ground) < 0.01) {
+                return crossing.withY(ground);
+            }
+        }
+        return now.withY(ground);
     }
 
     private void finish(FlightStatus result, Vec3 impact, MissileState finalState, double dt, boolean detonate) {

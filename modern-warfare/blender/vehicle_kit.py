@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from mesh_kit import Part, Sheet, frame, rgb  # noqa: E402
+from mesh_kit import Part, Sheet, face_normal, frame, rgb  # noqa: E402
 
 OLIVE, DARK_OLIVE = "59633f", "424a31"
 BROWN, BLACK = "57442f", "2a2b27"
@@ -36,6 +36,16 @@ def camouflage(rng):
     return at
 
 
+def one_colour(rng, colour: str):
+    """A single coat, a little faded and patched in places."""
+    waves = [(rng.normal(size=3) * (1.6, 2.2, 1.9), rng.uniform(0, math.tau)) for _ in range(6)]
+
+    def at(x, y, z):
+        field = sum(np.sin(k[0] * x + k[1] * y + k[2] * z + p) for k, p in waves)
+        return (rgb(colour) * (1 + 0.035 * np.round(np.clip(field, -2, 2))[..., None])).astype(np.float32)
+    return at
+
+
 class Livery:
     """
     Four painted views of a whole vehicle, so that camouflage and seams run across the edges between panels.
@@ -47,9 +57,9 @@ class Livery:
         (self.z0, self.z1), (self.y0, self.y1), self.x1 = z, y, half_width
         self.at, self.texels = at, texels
 
-    def paint(self, s: Sheet, seed: int) -> None:
+    def paint(self, s: Sheet, seed: int, pattern=None) -> None:
         self.sheet = s
-        pattern = camouflage(np.random.default_rng(seed))
+        pattern = pattern or camouflage(np.random.default_rng(seed))
         wide, tall, deep = (round((hi - lo) * self.texels) for lo, hi in (
             (self.z0, self.z1), (self.y0, self.y1), (-self.x1, self.x1)))
         for name, w, h in (("side", wide, tall), ("top", wide, deep), ("front", deep, tall), ("rear", deep, tall)):
@@ -296,4 +306,7 @@ def buckle(p: Part, seed: int, sag) -> None:
             moved[key] = out + nudge
         return moved[key]
 
-    p.faces = [([bend(v) for v in pts], uvs) for pts, uvs in p.faces]
+    bent = [([bend(v) for v in pts], uvs) for pts, uvs in p.faces]
+    # Bolts and wires too small to bend are lost in the fire
+    p.faces = [(pts, uvs) for pts, uvs in bent if face_normal(pts).length > 0.5
+               and all((a - b).length > 1e-4 for a, b in zip(pts, pts[1:] + pts[:1]))]

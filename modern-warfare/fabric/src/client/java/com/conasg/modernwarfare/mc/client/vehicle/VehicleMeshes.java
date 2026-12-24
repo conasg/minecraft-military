@@ -30,6 +30,8 @@ final class VehicleMeshes {
             new Vec3(0.641, 1.35, 0.692), new Vec3(0.354, 1.35, 0.692));
     private static final Controls LARS = new Controls(new Vec3(0.58, 2.14, 3.58), 40.0f,
             new Vec3(0.721, 1.97, 3.734), new Vec3(0.434, 1.97, 3.734));
+    private static final Controls HIMARS = new Controls(new Vec3(0.66, 2.06, 2.88), 40.0f,
+            new Vec3(0.801, 1.87, 3.034), new Vec3(0.514, 1.87, 3.034));
     /** From one end of a dial to the other, with the needle straight up in the middle. */
     private static final float DIAL_SWEEP = 240.0f;
 
@@ -49,7 +51,7 @@ final class VehicleMeshes {
         body = load(resources, spec.id());
         wheel = load(resources, spec.id() + "_wheel");
         steering = load(resources, spec.id() + "_steering");
-        controls = spec.id().equals(Vehicles.LARS.id()) ? LARS : TRUCK;
+        controls = spec.id().equals(Vehicles.HIMARS.id()) ? HIMARS : spec.id().equals(Vehicles.LARS.id()) ? LARS : TRUCK;
         bench = spec.cargo().isEmpty() ? null : load(resources, spec.id() + "_bench");
         launcher = spec.launcher().map(l -> new LauncherMeshes(resources, spec.id(), l, paint)).orElse(null);
         needle = load(resources, spec.id() + "_needle");

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -29,7 +30,7 @@ public final class FirePayloads {
     private static final StreamCodec<RegistryFriendlyByteBuf, List<BlockPos>> PLACES =
             BlockPos.STREAM_CODEC.<RegistryFriendlyByteBuf>cast().apply(ByteBufCodecs.list(64));
 
-    public enum Order { ASK, TARGET, LAY, JACKS_DOWN, JACKS_UP, STOW, FIRE_ONE, FIRE_ALL, STOP }
+    public enum Order { ASK, TARGET, LAY, JACKS_DOWN, JACKS_UP, STOW, CRANE, FIRE_ONE, FIRE_ALL, STOP }
 
     /** Whether the tablet can hear its launcher. */
     public enum Link { NOT_PAIRED, OUT_OF_REACH, OK }
@@ -57,7 +58,7 @@ public final class FirePayloads {
         }
     }
 
-    /** Anyone aboard to server: lower or raise the jacks. */
+    /** Anyone aboard to server: lower or raise the jacks, or work the crane on a vehicle that has one instead. */
     public record Jacks() implements CustomPacketPayload {
         public static final Type<Jacks> TYPE = new Type<>(ModernWarfare.id("launcher_jacks"));
         static final StreamCodec<RegistryFriendlyByteBuf, Jacks> CODEC = StreamCodec.unit(new Jacks());
@@ -89,10 +90,14 @@ public final class FirePayloads {
      * Server to tablet: everything on its FIRE page.
      *
      * @param heading  which way the tubes point: {@code atan2(x, z)}
+     * @param pod      what kind of pod is aboard, or null
+     * @param usesPods whether it takes whole pods
+     * @param crane    what its crane's button would do
      * @param onAim    whether they point where the plan wants
      * @param hits     where the last rockets came down, oldest first
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
+                         @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
                          double furthest, double range, double seconds, double scatter, List<BlockPos> hits)
@@ -101,7 +106,7 @@ public final class FirePayloads {
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
 
         static Status without(Link link) {
-            return new Status(link, "", 0, 0, 0, 0, 0, RocketLauncher.Snag.NONE, false, false, false, false, 0,
+            return new Status(link, "", 0, 0, 0, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false, false, false, false, 0,
                     Problem.NO_TARGET, BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, 0, 0, List.of());
         }
 
@@ -113,6 +118,10 @@ public final class FirePayloads {
             buf.writeFloat((float) s.heading);
             buf.writeVarInt(s.rockets);
             buf.writeVarInt(s.tubes);
+            buf.writeVarInt(s.pod == null ? 0 : s.pod.ordinal() + 1);
+            buf.writeBoolean(s.hasJacks);
+            buf.writeBoolean(s.usesPods);
+            buf.writeEnum(s.crane);
             buf.writeEnum(s.snag);
             buf.writeBoolean(s.firing);
             buf.writeBoolean(s.laying);
@@ -130,10 +139,17 @@ public final class FirePayloads {
 
         private static Status read(RegistryFriendlyByteBuf buf) {
             return new Status(buf.readEnum(Link.class), buf.readUtf(64), buf.readDouble(), buf.readDouble(), buf.readFloat(),
-                    buf.readVarInt(), buf.readVarInt(), buf.readEnum(RocketLauncher.Snag.class), buf.readBoolean(),
+                    buf.readVarInt(), buf.readVarInt(), readPod(buf), buf.readBoolean(), buf.readBoolean(),
+                    buf.readEnum(VehicleLauncher.CraneUse.class), buf.readEnum(RocketLauncher.Snag.class), buf.readBoolean(),
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readEnum(Problem.class),
                     buf.readBlockPos(), buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
                     buf.readFloat(), buf.readFloat(), PLACES.decode(buf));
+        }
+
+        @Nullable
+        private static PodKind readPod(RegistryFriendlyByteBuf buf) {
+            int kind = buf.readVarInt();
+            return kind > 0 && kind <= PodKind.values().length ? PodKind.values()[kind - 1] : null;
         }
 
         @Override
@@ -155,12 +171,21 @@ public final class FirePayloads {
         });
         ServerPlayNetworking.registerGlobalReceiver(Jacks.TYPE, (p, ctx) -> {
             VehicleLauncher launcher = riddenBy(ctx.player());
-            if (launcher != null && !launcher.setJacks(!launcher.rack().jacksWanted())) {
+            if (launcher != null && launcher.rack().crane() != null) {
+                workCrane(ctx.player(), launcher);
+            } else if (launcher != null && !launcher.setJacks(!launcher.rack().jacksWanted())) {
                 ctx.player().sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.stop_first"));
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(Ask.TYPE, (p, ctx) ->
                 ServerPlayNetworking.send(ctx.player(), answer(ctx.player(), p)));
+    }
+
+    private static void workCrane(ServerPlayer player, VehicleLauncher launcher) {
+        String wrong = launcher.workCrane();
+        if (wrong != null) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.crane." + wrong));
+        }
     }
 
     @Nullable
@@ -189,6 +214,7 @@ public final class FirePayloads {
             case LAY -> launcher.lay();
             case JACKS_DOWN, JACKS_UP -> launcher.setJacks(ask.order() == Order.JACKS_DOWN);
             case STOW -> launcher.stow();
+            case CRANE -> workCrane(player, launcher);
             case FIRE_ONE -> launcher.fire(1);
             case FIRE_ALL -> launcher.fire(launcher.rack().rockets());
             case STOP -> launcher.fire(0);

@@ -1,0 +1,812 @@
+"""
+Builds the M142 HIMARS: the armoured six-wheeled lorry, the launcher with its own crane, both kinds of rocket pod, the
+rockets themselves, and their icons.
+
+    /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
+        --python modern-warfare/blender/build_himars.py [-- preview]
+
+Faces +Z, +X is its left, origin on the ground below the middle. Everything here must match HIMARS in
+core/vehicle/Vehicles.java and PodKind.java. The turntable's mesh starts at its middle, the cage's and the crane's at
+the hinge, and a pod's at its own middle.
+"""
+
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render, rgb  # noqa: E402
+from vehicle_kit import (CANVAS, RUBBER, STEEL, Hide, Livery, buckle, burn, dashboard, needle, one_colour,  # noqa: E402
+                         rim, steering_wheel, wheel, window_panes)
+
+GREEN, DARK, LIGHT = "4d553e", "3a4130", "626a50"
+TRACK, AXLES, TYRE = 1.02, (2.25, -1.3, -2.7), 0.59
+SEATS, SEAT_Z = (0.72, 0.0, -0.72), 2.2
+STEERING_HUB = (0.66, 2.06, 2.88)
+STEERING_TILT = 40.0
+DASH_Z, DASH_SHIFT = 3.04, 0.08
+TURNTABLE = (0.0, 1.30, -1.75)
+HINGE = (0.0, 0.72, -1.15)
+# The cage, from the hinge
+BACK, FRONT, WIDE, LOW, HIGH = -0.50, 3.62, 0.68, -0.50, 0.64
+POD_Z = 1.56
+POD = (0.53, 0.42, 2.03)  # half sizes
+TUBES = ((0.34, 0.2), (-0.34, -0.2), (0.0, 0.2), (0.0, -0.2), (-0.34, 0.2), (0.34, -0.2))
+RAM_X, RAM_FOOT, RAM_HEAD, RAM_LENGTH = 0.30, (0.22, 0.90), (-0.46, 1.2), 0.80
+BOOM_X, BOOM_Y = 0.40, 0.53
+
+LIVERY = Livery((-3.6, 3.6), (0.45, 3.1), 1.25,
+                {"side": (0, 0), "top": (0, 106), "front": (296, 0), "rear": (296, 106)})
+Y = 212
+FLAT = Matrix.Identity(4)
+
+
+def paint() -> Sheet:
+    s = Sheet(5142, 512)
+    s.region("plain", 0, Y, 64, 64, GREEN, 0.03)
+    s.region("chassis", 64, Y, 64, 32, STEEL, 0.05, 2).rows([8, 24], 0.75)
+    floor = s.region("floor", 64, Y + 32, 64, 48, "4b4d49", 0.04)
+    for y in range(3, 48, 6):
+        for x in range(3 + (y // 6 % 2) * 4, 64, 8):
+            floor.rect(x, y, 3, 1, "60625c")
+    s.region("trim", 128, Y, 64, 48, "565c4c", 0.03).panel(3, 3, 58, 42, 0.95, 0.8)
+    s.region("seat", 192, Y, 64, 48, CANVAS, 0.05).cols([10, 21, 32, 43, 54], 0.72).rows([2, 45], 0.75)
+    dashboard(s, 256, Y)
+    tread = s.region("tread", 256, Y + 32, 128, 24, RUBBER, 0.08)
+    for x in range(0, 128, 8):
+        tread.rect(x, 0, 3, 9, "121313").rect(x + 4, 13, 3, 11, "121313")
+    s.region("tyre", 0, Y + 64, 48, 48, RUBBER, 0.05).radial([
+        (1.0, "202122"), (0.93, "2b2c2d"), (0.72, "1a1b1b"), (0.66, GREEN), (0.52, DARK), (0.40, GREEN), (0.24, DARK),
+        (0.14, STEEL)]).dots([(24 + round(15.5 * math.cos(a / 10 * math.tau)), 24 + round(15.5 * math.sin(a / 10 * math.tau)))
+                              for a in range(10)], 0.3)
+    s.region("rim", 48, Y + 80, 40, 40, DARK, 0.05).radial([
+        (1.0, "1b1c1c"), (0.92, GREEN), (0.76, DARK), (0.55, GREEN), (0.24, STEEL)]).dots(
+        [(20, 8), (20, 31), (8, 20), (31, 20)], 0.3)
+    s.region("lamp", 384, Y, 16, 16, "8b8d86", 0).radial([(1.0, "5a5c58"), (0.82, "e9e4c8"), (0.4, "fffbe8")])
+    s.region("tail", 400, Y, 16, 16, "7e1d18", 0).rect(0, 10, 16, 6, "c9762c")
+    s.region("rubber", 416, Y, 24, 24, "1b1c1c", 0.06)
+    s.region("mirror", 440, Y, 16, 16, "8fa3ad", 0.05)
+    s.region("edge", 456, Y, 48, 24, DARK, 0.03)
+    s.region("can", 384, Y + 24, 32, 32, "464e38", 0.03).panel(4, 4, 24, 24, 0.9)
+    s.region("needle", 384, Y + 16, 8, 8, "ff7a2c", 0)
+    s.region("dark", 448, Y + 24, 16, 16, "0b0b0a", 0)
+    s.region("bright", 464, Y + 24, 16, 32, "a9adab", 0.05).cols((3, 11), 0.8)
+    grille = s.region("grille", 416, Y + 24, 32, 32, "161815", 0)
+    for y in range(1, 32, 4):
+        grille.rect(0, y, 32, 2, "343a2b")
+    # The gunner's fire control panel: a screen, with keys down both sides and below
+    panel = s.region("panel", 128, Y + 48, 72, 42, "2c2f2a", 0.04)
+    panel.rect(7, 3, 58, 27, "0a120c").rect(8, 4, 56, 25, "0d1a11")
+    for y in range(5, 28, 5):
+        panel.rect(3, y, 3, 3, "8b8d86").rect(66, y, 3, 3, "8b8d86")
+    for i, c in enumerate(("b23a2a", "c9a02c", "4f8a3c", "8b8d86", "8b8d86", "8b8d86", "8b8d86")):
+        panel.rect(8 + i * 8, 33, 5, 4, c)
+    map_ = s.region("map", 200, Y + 48, 48, 36, "20221f", 0.04)
+    map_.rect(3, 3, 42, 28, "0e1c22").rect(8, 8, 14, 6, "1f4a3a").rect(26, 14, 12, 12, "1f4a3a").rect(30, 6, 2, 2, "c9a02c")
+    # The cage's side: ribs, with a yellow stencil of what goes where
+    side = s.region("cage_side", 0, Y + 124, 168, 46, GREEN, 0.03)
+    for x in (0, 30, 62, 94, 126, 164):
+        side.tint(x, 0, 4, 46, 1.14).cols((x, x + 4), 0.6)
+    side.rows((0, 1, 44, 45), 0.72).panel(38, 12, 18, 22, 0.9).panel(102, 12, 18, 22, 0.9)
+    for i in range(5):
+        side.rect(70 + i * 3, 21, 2, 3, "c8b13c")
+    top = s.region("cage_top", 168, Y + 124, 168, 46, GREEN, 0.03)
+    for x in (0, 40, 82, 124, 164):
+        top.tint(x, 0, 4, 46, 1.12).cols((x, x + 4), 0.6)
+    top.rows((9, 36), 0.66)
+    s.region("boom", 336, Y + 124, 96, 16, LIGHT, 0.03).rows((0, 15), 0.7).rows((7,), 0.85)
+    livery_details(s)
+    return s
+
+
+def livery_details(s: Sheet) -> None:
+    LIVERY.paint(s, 43, one_colour(np.random.default_rng(8), GREEN))
+    spot, outline = LIVERY.spot, LIVERY.outline
+    px = 1 / LIVERY.texels
+    # Doors: a thick armoured slab bolted all round, with a pistol grip handle and two hinges
+    outline("side", 1.82, 1.36, 1.02, 1.42)
+    outline("side", 1.90, 1.44, 0.86, 0.52, 0.72)
+    spot("side", 1.90, 1.98, 0.16, 0.06, colour="1e1f1d")
+    for y in (1.46, 1.92):
+        spot("side", 2.84, y, 0.07, 0.10, colour="2f3527")
+    for z in np.arange(1.86, 2.84, 0.16):
+        spot("side", z, 1.39, px, px, 0.45)
+    # Rear quarter of the cab: air intake louvres
+    outline("side", 1.38, 1.66, 0.36, 0.80)
+    for i in range(9):
+        spot("side", 1.43, 1.72 + i * 0.08, 0.26, px, 0.35)
+    # Front corner: a filler flap and a tie-down
+    outline("side", 3.00, 1.40, 0.32, 0.40, 0.65)
+    # Skirt over the rear wheels
+    for z in np.arange(-3.3, 0.7, 0.22):
+        spot("side", z, 1.24, px, px, 0.5)
+    # Roof: bolted armour in three plates, and the seams of the hatch
+    for z in (1.86, 2.64):
+        spot("top", z, -1.2, px, 2.4, 0.55)
+        spot("top", z + px, -1.2, px, 2.4, 1.2)
+    for x in np.arange(-1.1, 1.15, 0.2):
+        spot("top", 1.42, x, px, px, 0.45)
+        spot("top", 3.06, x, px, px, 0.45)
+    # Deck: chequer plate seams, no-step warnings
+    for z in np.arange(-3.3, 0.8, 0.5):
+        spot("top", z, -1.2, px, 2.4, 0.7)
+    for x in (-1.14, 1.06):
+        spot("top", -2.2, x, 0.5, 0.05, colour="a8953a")
+    # Front: panel seams and a unit plate
+    outline("front", -1.14, 1.12, 0.40, 0.72, 0.7)
+    outline("front", 0.74, 1.12, 0.40, 0.72, 0.7)
+    spot("front", -0.60, 1.90, 1.20, px, 0.6)
+    spot("front", 0.82, 1.62, 0.24, 0.08, colour="1f231a")
+    spot("front", -1.06, 1.62, 0.24, 0.08, colour="1f231a")
+    outline("rear", -0.9, 0.9, 1.8, 0.30)
+    spot("rear", 0.45, 1.02, 0.35, 0.10, colour="1f231a")
+
+
+def span(side: int, a: float, b: float) -> tuple[float, float]:
+    return tuple(sorted((side * a, side * b)))
+
+
+def plate(p: Part, outline, x0: float, x1: float, region: str) -> None:
+    """A flat plate of any material: a convex outline of (z, y) between two values of x."""
+    turn = Matrix(((0, 1, 0, 0), (0, 0, 1, 0), (1, 0, 0, 0), (0, 0, 0, 1)))  # x from y, y from z, z from x
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
+    p.prism(outline if area < 0 else outline[::-1], x0, x1, region, region, turn)
+
+
+def body(s: Sheet, name: str = "himars", burnt: bool = False) -> Part:
+    p = Part(name, s)
+    hide = Hide(p, LIVERY)
+    chassis(p, hide)
+    cab(p, hide, s, burnt)
+    between(p, hide, s, burnt)
+    return p
+
+
+def chassis(p: Part, hide: Hide) -> None:
+    for x in (-0.48, 0.36):
+        p.box((x, 0.78, -3.4), (x + 0.12, 1.04, 3.3), "chassis")
+    for z in (-3.3, -2.0, -0.4, 0.9, 3.1):
+        p.box((-0.38, 0.82, z), (0.38, 0.98, z + 0.12), "chassis")
+    # Engine sump, gearbox, shafts
+    p.box((-0.34, 0.60, 1.5), (0.34, 1.20, 2.8), "chassis")
+    p.box((-0.26, 0.62, 0.5), (0.26, 1.02, 1.5), "chassis")
+    p.lathe([("chassis", [(0.055, 0), (0.055, 3.2)])], frame((0, 0.76, -2.6), "z"), 8)
+    for z in AXLES:
+        p.lathe([("chassis", [(0.0, -0.20), (0.15, -0.18), (0.20, 0.0), (0.15, 0.18), (0.0, 0.20)])],
+                frame((0, 0.58, z), "z"), 10)
+        for side in (1, -1):
+            x0, x1 = span(side, 0.14, 0.86)
+            p.box((x0, 0.52, z - 0.07), (x1, 0.66, z + 0.07), "chassis")
+            x0, x1 = span(side, 0.54, 0.66)
+            p.box((x0, 0.72, z - 0.52), (x1, 0.80, z + 0.52), "rubber")
+            foot, head = Vector((side * 0.76, 0.60, z + 0.16)), Vector((side * 0.62, 1.10, z + 0.24))
+            damper = Matrix.Translation(foot) @ Vector((0, 1, 0)).rotation_difference(head - foot).to_matrix().to_4x4()
+            p.lathe([("bright", [(0.022, 0), (0.022, 0.24)]), ("chassis", [(0.038, 0.24), (0.038, 0.52)])], damper, 8)
+
+    for side in (1, -1):
+        # Skirt over the rear wheels, turned down behind them, with mud flaps
+        a, b = span(side, 1.17, 1.22)
+        hide.box((a, 1.20, -3.42), (b, 1.30, 0.78))
+        hide.plate([(-3.26, 1.20), (-3.42, 1.20), (-3.42, 0.92), (-3.34, 0.92)], a, b)
+        x0, x1 = span(side, 0.76, 1.22)
+        p.box((x0, 0.42, -3.40), (x1, 0.98, -3.37), "rubber")
+        p.box((x0, 0.92, -3.48), (x1, 1.16, -3.42), "chassis")
+        for i in (0.88, 1.08):
+            p.disc("tail", 0.06, 0.0, frame((side * i, 1.04, -3.485), "-z"), 10, bulge=0.015)
+        # Steps up to the deck, and a grab rail
+        x0, x1 = span(side, 1.20, 1.28)
+        for y in (0.50, 0.84):
+            p.box((x0, y, -0.54), (x1, y + 0.04, -0.18), "floor")
+        for z in (-0.56, -0.18):
+            p.box((x0, 0.50, z), (x1, 1.24, z + 0.02), "chassis")
+    # Fuel tank with its straps on the left; batteries, air bottles and tools on the right
+    p.box((0.66, 0.50, -0.10), (1.19, 1.06, 1.02), "can", "can", 0.06)
+    for z in (0.12, 0.74):
+        p.box((0.65, 0.49, z), (1.20, 1.07, z + 0.05), "rubber")
+    p.lathe([("rubber", [(0.06, 0), (0.06, 0.05), (0.0, 0.05)])], frame((1.02, 1.05, 0.92), "y"), 8)
+    p.box((-1.19, 0.56, 0.44), (-0.66, 1.06, 1.02), "plain", "plain", 0.03)
+    for y in (0.62, 0.88):
+        p.lathe([("can", [(0.0, 0), (0.09, 0.03), (0.11, 0.08), (0.11, 0.42), (0.09, 0.47), (0.0, 0.50)])],
+                frame((-1.04, y, -0.10), "z"), 10)
+    # Deck, tail, tow pintle
+    hide.box((-1.20, 1.24, -3.42), (1.20, 1.30, 0.80))
+    hide.box((-0.74, 0.86, -3.44), (0.74, 1.24, -3.38))
+    p.box((-1.05, 0.70, -3.50), (1.05, 0.86, -3.36), "chassis")
+    p.box((-0.09, 0.68, -3.60), (0.09, 0.86, -3.50), "rubber")
+
+
+def cab(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
+    for side in (1, -1):
+        # Slab sides with a small armoured window, and the arch over the wheel
+        a, b = span(side, 1.12, 1.20)
+        hide.box((a, 1.28, 1.30), (b, 2.06, 3.40))
+        x0, x1 = span(side, 1.10, 1.12)
+        p.box((x0, 1.34, 1.38), (x1, 2.04, 3.30), "trim")
+        hide.box((a, 2.06, 1.30), (b, 2.86, 1.94))
+        hide.plate([(2.74, 2.06), (3.40, 2.06), (3.18, 2.86), (2.74, 2.86)], a, b)
+        hide.box((a, 2.66, 1.94), (b, 2.86, 2.74))
+        # The window stands in a thick frame
+        x0, x1 = span(side, 1.20, 1.235)
+        for lo, hi in (((x0, 2.02, 1.89), (x1, 2.07, 2.79)), ((x0, 2.65, 1.89), (x1, 2.70, 2.79)),
+                       ((x0, 2.07, 1.89), (x1, 2.65, 1.95)), ((x0, 2.07, 2.73), (x1, 2.65, 2.79))):
+            p.box(lo, hi, "edge")
+        # Arch: in front of the wheel a step box, behind it a splash plate
+        hide.plate([(2.92, 0.86), (3.40, 0.78), (3.40, 1.28), (2.84, 1.28)], a, b)
+        hide.plate([(1.30, 0.98), (1.52, 0.98), (1.66, 1.28), (1.30, 1.28)], a, b)
+        x0, x1 = span(side, 0.62, 0.66)
+        p.box((x0, 0.90, 1.45), (x1, 1.30, 3.05), "chassis")
+        x0, x1 = span(side, 0.66, 1.20)
+        p.box((x0, 1.22, 1.45), (x1, 1.28, 3.05), "chassis")
+        # Two steps under the door, and rails to climb by
+        x0, x1 = span(side, 1.00, 1.27)
+        p.box((x0, 0.62, 2.96), (x1, 0.66, 3.28), "floor")
+        p.box((x0, 0.94, 2.96), (x1, 0.98, 3.28), "floor")
+        for z in (2.94, 3.28):
+            p.box((x0, 0.62, z), (x1, 1.02, z + 0.02), "chassis")
+        for z in (1.78, 2.90):
+            x0, x1 = span(side, 1.24, 1.265)
+            p.box((x0, 1.50, z), (x1, 2.20, z + 0.025), "rubber")
+            for y in (1.50, 2.175):
+                q0, q1 = span(side, 1.20, 1.265)
+                p.box((q0, y, z), (q1, y + 0.025, z + 0.025), "rubber")
+        # Mirror on two arms
+        x0, x1 = span(side, 1.18, 1.42)
+        for y in (2.16, 2.62):
+            p.box((x0, y, 3.24), (x1, y + 0.025, 3.265), "rubber")
+        x0, x1 = span(side, 1.32, 1.54)
+        p.box((x0, 2.10, 3.22), (x1, 2.68, 3.28), "edge", "edge", 0.015)
+        m0, m1 = span(side, 1.34, 1.52)
+        p.face([(m1, 2.13, 3.218), (m0, 2.13, 3.218), (m0, 2.65, 3.218), (m1, 2.65, 3.218)],
+               [(0, 1), (1, 1), (1, 0), (0, 0)], "mirror", FLAT)
+        # Lamps in armoured boxes on the bumper
+        k = side * 0.90
+        p.box((k - 0.18, 0.96, 3.40), (k + 0.18, 1.26, 3.50), "edge")
+        for dx, r in ((-0.075, 0.075), (0.085, 0.055)):
+            p.disc("lamp", r, 0.006, frame((k + side * dx, 1.11, 3.50), "z"), 12, bulge=0.02)
+        for dx in (-0.16, 0.0, 0.16):
+            p.box((k + dx - 0.008, 0.95, 3.53), (k + dx + 0.008, 1.27, 3.546), "rubber")
+        # Tow eyes
+        p.box((side * 0.46 - 0.035, 0.72, 3.48), (side * 0.46 + 0.035, 0.90, 3.60), "rubber")
+
+    # Front: a flat nose with the radiator grille, then the windscreen leaning back
+    hide.quad([(-1.20, 0.98, 3.40), (1.20, 0.98, 3.40), (1.20, 2.06, 3.40), (-1.20, 2.06, 3.40)], (0, 0, 1))
+    p.box((-0.62, 1.16, 3.40), (0.62, 1.84, 3.44), "edge")
+    p.face([(-0.57, 1.20, 3.442), (0.57, 1.20, 3.442), (0.57, 1.80, 3.442), (-0.57, 1.80, 3.442)],
+           [(0, 1), (1, 1), (1, 0), (0, 0)], "grille", FLAT)
+    p.box((-0.02, 1.16, 3.44), (0.02, 1.84, 3.46), "edge")
+    p.box((-1.12, 1.34, 3.30), (1.12, 2.04, 3.33), "trim")
+    p.box((-1.22, 0.70, 3.32), (1.22, 0.96, 3.50), "edge", chamfer=0.03)
+
+    def lean(y: float) -> float:
+        """How far forward the outside of the windscreen's frame is at a height."""
+        return 3.40 - (y - 2.06) * 0.275
+
+    for x0, x1 in ((-1.20, -1.06), (-0.05, 0.05), (1.06, 1.20)):
+        hide.plate([(lean(2.06) - 0.09, 2.06), (lean(2.06), 2.06), (lean(2.86), 2.86), (lean(2.86) - 0.09, 2.86)], x0, x1)
+    hide.plate([(lean(2.70) - 0.09, 2.70), (lean(2.70), 2.70), (lean(2.86), 2.86), (lean(2.86) - 0.09, 2.86)], -1.12, 1.12)
+    # Louvred shutters that fold down over the glass when it fires, here folded up out of the way
+    for x0, x1 in ((-1.08, -0.06), (0.06, 1.08)):
+        up = Matrix.Translation((0, 2.84, 3.20)) @ Matrix.Rotation(math.radians(58), 4, "X")
+        p.box((x0, 0.0, 0.0), (x1, 0.44, 0.035), "edge", at=up)
+        p.face([(x0 + 0.04, 0.04, 0.037), (x1 - 0.04, 0.04, 0.037), (x1 - 0.04, 0.40, 0.037), (x0 + 0.04, 0.40, 0.037)],
+               [(0, 1), (1, 1), (1, 0), (0, 0)], "grille", up)
+        for x in (x0 + 0.14, x1 - 0.18):
+            p.box((x, 2.82, 3.14), (x + 0.04, 2.92, 3.24), "chassis")
+        middle = (x0 + x1) / 2
+        p.box((middle - 0.04, 2.07, 3.40), (middle + 0.04, 2.11, 3.44), "rubber")
+        wiper = Matrix.Translation((middle, 2.09, 3.415)) @ Matrix.Rotation(math.radians(-15.4), 4, "X") @ Matrix.Rotation(
+            math.radians(-52), 4, "Z")
+        p.box((-0.008, 0.0, 0.0), (0.008, 0.46, 0.012), "rubber", at=wiper)
+    # Back wall and roof
+    hide.box((-1.20, 1.28, 1.30), (1.20, 2.86, 1.36))
+    p.box((-1.12, 1.34, 1.36), (1.12, 2.84, 1.38), "trim")
+    p.box((-1.19, 2.82, 1.31), (1.19, 2.85, 3.10), "trim")
+    hide.box((-1.20, 2.86, 1.28), (1.20, 2.92, 3.19))
+    # Roof hatch, two aerials, a satellite navigation dome and a marker lamp row
+    p.lathe([("edge", [(0.34, 0), (0.34, 0.07), (0.28, 0.10), (0.0, 0.11)])], frame((-0.52, 2.92, 2.20), "y"), 12)
+    p.box((-0.56, 3.02, 1.92), (-0.48, 3.05, 2.02), "chassis")
+    p.lathe([("bright", [(0.09, 0), (0.09, 0.04), (0.05, 0.09), (0.0, 0.10)])], frame((0.80, 2.92, 1.52), "y"), 10)
+    for x in (-1.02, 1.02):
+        p.lathe([("rubber", [(0.045, 0), (0.035, 0.12), (0.010, 0.16), (0.007, 1.15), (0.0, 1.16)])],
+                frame((x, 2.92, 1.42), "y"), 6)
+    for x in (-0.16, 0.0, 0.16):
+        p.box((x - 0.035, 2.92, 3.10), (x + 0.035, 2.96, 3.15), "tail")
+
+    # Inside
+    p.box((-1.12, 1.29, 1.36), (1.12, 1.34, 3.32), "chassis", "floor")
+    p.box((-1.12, 1.68, DASH_Z), (1.12, 2.02, 3.32), "trim", "rubber")
+    right, left = -1.0 + DASH_SHIFT, 1.10
+    whole = (left - right) / 2.16
+    p.face([(left, 1.70, DASH_Z - 0.002), (right, 1.70, DASH_Z - 0.002), (right, 2.02, DASH_Z - 0.002),
+            (left, 2.02, DASH_Z - 0.002)], [(whole, 1), (0, 1), (0, 0), (whole, 0)], "dash", FLAT)
+    # The gunner's panel in the middle, the chief's map in front of the right-hand seat
+    p.box((-0.31, 1.74, DASH_Z - 0.09), (0.31, 2.12, DASH_Z), "edge", "edge")
+    p.face([(0.30, 1.75, DASH_Z - 0.092), (-0.30, 1.75, DASH_Z - 0.092), (-0.30, 2.11, DASH_Z - 0.092),
+            (0.30, 2.11, DASH_Z - 0.092)], [(1, 1), (0, 1), (0, 0), (1, 0)], "panel", FLAT)
+    p.box((-0.94, 1.76, DASH_Z - 0.06), (-0.52, 2.08, DASH_Z), "edge", "edge")
+    p.face([(-0.53, 1.77, DASH_Z - 0.062), (-0.93, 1.77, DASH_Z - 0.062), (-0.93, 2.07, DASH_Z - 0.062),
+            (-0.53, 2.07, DASH_Z - 0.062)], [(1, 1), (0, 1), (0, 0), (1, 0)], "map", FLAT)
+    tilt = Matrix.Translation(STEERING_HUB) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X")
+    p.lathe([("rubber", [(0.045, 0.02), (0.045, 0.40)])], tilt @ frame((0, 0, 0), "z"), 8)
+    for x in (0.58, 0.74):
+        p.box((x - 0.05, 1.40, 3.14), (x + 0.05, 1.54, 3.18), "rubber")
+    # Push-button gear selector and the parking brake, on a ledge at the driver's right
+    p.box((0.30, 1.34, 2.62), (0.44, 1.80, 3.0), "trim")
+    p.box((0.33, 1.80, 2.70), (0.41, 1.82, 2.92), "rubber")
+    for i, c in enumerate(("tail", "lamp", "lamp")):
+        p.box((0.35, 1.82, 2.72 + i * 0.07), (0.39, 1.828, 2.76 + i * 0.07), c)
+    for x in SEATS:
+        p.box((x - 0.21, 1.34, SEAT_Z - 0.26), (x + 0.21, 1.58, SEAT_Z + 0.18), "chassis")
+        if not burnt:
+            seat(p, (x, 1.58, SEAT_Z))
+    # Racks on the back wall
+    p.box((-1.08, 2.36, 1.38), (1.08, 2.40, 1.70), "chassis")
+    for x, w in ((-0.95, 0.44), (-0.42, 0.5), (0.24, 0.62)):
+        p.box((x, 2.40, 1.40), (x + w, 2.62, 1.66), "can", "can", 0.02)
+
+
+def seat(p: Part, at) -> None:
+    x, y, z = at
+    p.box((x - 0.235, y, z - 0.28), (x + 0.235, y + 0.11, z + 0.27), "seat", "seat", 0.04)
+    back = Matrix.Translation((x, y + 0.08, z - 0.29)) @ Matrix.Rotation(math.radians(-8), 4, "X")
+    p.box((-0.225, 0.0, -0.09), (0.225, 0.74, 0.02), "seat", "seat", at=back)
+    for dx in (-0.12, 0.08):  # harness
+        p.box((dx, 0.10, 0.02), (dx + 0.04, 0.72, 0.028), "rubber", at=back)
+
+
+def between(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
+    """The gap between the cab and the launcher: spare wheel, the crane's oil pump, exhaust and air intake."""
+    spare = Matrix.Translation((0.52, 1.92, 1.04)) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    p.faces += [([spare @ v for v in pts], uvs) for pts, uvs in (
+        rim(s, "", TYRE, 0.12) if burnt else wheel(s, "", TYRE, 0.18)).faces]
+    p.box((0.46, 1.30, 1.12), (0.58, 2.62, 1.20), "chassis")
+    p.box((0.44, 2.58, 0.86), (0.60, 2.66, 1.28), "chassis")
+    hide.box((-0.62, 1.30, 0.86), (-0.10, 2.10, 1.24))
+    p.box((-0.58, 1.40, 0.84), (-0.14, 1.96, 0.862), "grille")
+    # Exhaust stack in its guard, on the right
+    p.lathe([("chassis", [(0.10, 0), (0.10, 0.80)]), ("rubber", [(0.055, 0.80), (0.055, 1.42), (0.042, 1.42), (0.042, 1.2)])],
+            frame((-1.0, 1.30, 1.06), "y"), 10)
+    p.disc("dark", 0.044, 1.22, frame((-1.0, 1.30, 1.06), "y"), 10)
+    p.lathe([("grille", [(0.135, 0.10), (0.135, 0.74)])], frame((-1.0, 1.30, 1.06), "y"), 10)
+    # Hoses from the pump to the turntable
+    for x in (-0.44, -0.34, -0.24):
+        hose = Matrix.Translation((x, 1.34, 0.86)) @ Matrix.Rotation(math.radians(-90), 4, "X")
+        p.lathe([("rubber", [(0.022, 0), (0.022, 1.6)])], hose, 6)
+
+
+def turntable(s: Sheet) -> Part:
+    """Turns about its middle. Two arms reach back to the hinge."""
+    p = Part("himars_turntable", s)
+    p.lathe([("chassis", [(0.92, -0.04), (0.92, 0.05)]), ("edge", [(0.86, 0.05), (0.86, 0.14), (0.0, 0.14)])], None, 24)
+    hx, hy, hz = HINGE
+    for side in (1, -1):
+        x0, x1 = span(side, WIDE + 0.02, WIDE + 0.10)
+        plate(p, [(hz - 0.18, 0.06), (0.62, 0.06), (0.62, 0.16), (hz + 0.30, hy + 0.06), (hz + 0.12, hy + 0.16),
+                  (hz - 0.12, hy + 0.16), (hz - 0.18, hy)], x0, x1, "edge")
+        x0, x1 = span(side, WIDE + 0.10, WIDE + 0.13)
+        p.lathe([("bright", [(0.10, 0), (0.10, 0.03), (0.0, 0.03)])], frame((side * (WIDE + 0.10), hy, hz),
+                                                                           "x" if side > 0 else "-x"), 12)
+        # Brackets that the rams push against
+        x0, x1 = span(side, RAM_X - 0.10, RAM_X - 0.06)
+        q0, q1 = span(side, RAM_X + 0.06, RAM_X + 0.10)
+        for a, b in ((x0, x1), (q0, q1)):
+            p.box((a, 0.05, RAM_FOOT[1] - 0.09), (b, RAM_FOOT[0] + 0.06, RAM_FOOT[1] + 0.09), "edge")
+    p.box((-WIDE - 0.02, 0.05, hz - 0.18), (WIDE + 0.02, 0.17, hz + 0.02), "edge")
+    p.box((-0.46, 0.05, 0.62), (0.46, 0.12, 1.0), "edge")
+    return p
+
+
+def ram(s: Sheet) -> tuple[Part, Part]:
+    """The cylinder that lifts the cage, from its foot along +Y, and its rod, from the head back down along -Y."""
+    tube, rod = Part("himars_ram", s), Part("himars_rod", s)
+    tube.lathe([("chassis", [(0.0, -0.05), (0.06, -0.05), (0.06, RAM_LENGTH - 0.05)]),
+                ("edge", [(0.068, RAM_LENGTH - 0.05), (0.068, RAM_LENGTH), (0.0, RAM_LENGTH)])], None, 10)
+    rod.lathe([("bright", [(0.0, -RAM_LENGTH), (0.034, -RAM_LENGTH), (0.034, 0.0)]),
+               ("chassis", [(0.05, 0.0), (0.05, 0.05), (0.0, 0.05)])], None, 10)
+    return tube, rod
+
+
+def cage(s: Sheet) -> Part:
+    """The box that a pod is drawn into, open at both ends."""
+    p = Part("himars_packs", s)
+    for side in (1, -1):
+        x0, x1 = span(side, WIDE - 0.05, WIDE)
+        for x, out in ((side * WIDE, side), (side * (WIDE - 0.05), -side)):
+            pts = [(x, LOW, BACK), (x, HIGH, BACK), (x, HIGH, FRONT), (x, LOW, FRONT)]
+            uv = [(0, 1), (0, 0), (1, 0), (1, 1)]
+            p.face(pts if out > 0 else pts[::-1], uv if out > 0 else uv[::-1], "cage_side", FLAT)
+        # Stiffening rails and ribs standing out of the side
+        r0, r1 = span(side, WIDE, WIDE + 0.035)
+        for y in (LOW, HIGH - 0.07):
+            p.box((r0, y, BACK), (r1, y + 0.07, FRONT), "edge")
+        for z in (0.32, 1.08, 1.86, 2.64):
+            p.box((r0, LOW + 0.07, z), (r1, HIGH - 0.07, z + 0.07), "plain")
+        # Rails that the pod stands on
+        b0, b1 = span(side, 0.30, 0.50)
+        p.box((b0, LOW + 0.03, BACK + 0.05), (b1, -POD[1], FRONT - 0.05), "chassis")
+        # Lamp and cable box at the front
+        p.box((r0, 0.10, FRONT - 0.42), (span(side, WIDE, WIDE + 0.09)[1] if side > 0 else -WIDE,
+                                        0.34, FRONT - 0.12), "can") if side > 0 else p.box(
+            (-WIDE - 0.09, 0.10, FRONT - 0.42), (-WIDE, 0.34, FRONT - 0.12), "can")
+    for y, out in ((HIGH, 1), (HIGH - 0.03, -1), (LOW + 0.03, 1), (LOW, -1)):
+        pts = [(-WIDE, y, BACK), (-WIDE, y, FRONT), (WIDE, y, FRONT), (WIDE, y, BACK)]
+        uv = [(0, 1), (1, 1), (1, 0), (0, 0)]
+        p.face(pts if out > 0 else pts[::-1], uv if out > 0 else uv[::-1], "cage_top", FLAT)
+    # Frames round both openings
+    for z0, z1 in ((BACK - 0.03, BACK + 0.05), (FRONT - 0.05, FRONT + 0.03)):
+        for side in (1, -1):
+            x0, x1 = span(side, WIDE - 0.08, WIDE + 0.05)
+            p.box((x0, LOW - 0.02, z0), (x1, HIGH + 0.02, z1), "edge")
+        p.box((-WIDE, LOW - 0.02, z0), (WIDE, LOW + 0.05, z1), "edge")
+        p.box((-WIDE, HIGH - 0.05, z0), (WIDE, HIGH + 0.02, z1), "edge")
+    # Axle, and the lugs that the rams push on
+    p.lathe([("chassis", [(0.07, -WIDE - 0.02), (0.07, -WIDE + 0.06)]), ("chassis", [(0.07, WIDE - 0.06), (0.07, WIDE + 0.02)])],
+            frame((0, 0, 0), "x"), 12)
+    for side in (1, -1):
+        for a in (-0.10, 0.06):
+            x = side * RAM_X + a
+            p.box((x, RAM_HEAD[0] - 0.05, RAM_HEAD[1] - 0.10), (x + 0.04, LOW + 0.01, RAM_HEAD[1] + 0.10), "edge")
+    # Winch on top
+    p.box((-0.24, HIGH, 0.10), (0.24, HIGH + 0.13, 0.62), "can", "can", 0.03)
+    p.lathe([("chassis", [(0.0, -0.32), (0.08, -0.32), (0.08, 0.32), (0.0, 0.32)])], frame((0, HIGH + 0.08, 0.80), "x"), 10)
+    return p
+
+
+def crane(s: Sheet) -> list[Part]:
+    """Two stages of boom that slide out of the cage, the hook with its lifting frame, and a block's length of cable."""
+    first, tip = Part("himars_boom", s), Part("himars_boom_tip", s)
+    for side in (1, -1):
+        x = side * BOOM_X
+        first.box((x - 0.06, BOOM_Y - 0.06, -0.35), (x + 0.06, BOOM_Y + 0.06, 1.95), "boom")
+        tip.box((x - 0.042, BOOM_Y - 0.042, -0.40), (x + 0.042, BOOM_Y + 0.042, POD_Z + 0.12), "bright", "edge")
+    first.box((-BOOM_X, BOOM_Y - 0.03, 1.86), (BOOM_X, BOOM_Y + 0.03, 1.93), "edge")
+    tip.box((-BOOM_X - 0.05, BOOM_Y - 0.05, POD_Z - 0.08), (BOOM_X + 0.05, BOOM_Y + 0.05, POD_Z + 0.08), "edge")
+    for x in (-0.22, 0.22):
+        tip.lathe([("rubber", [(0.0, -0.03), (0.055, -0.03), (0.055, 0.03), (0.0, 0.03)])],
+                  frame((x, BOOM_Y - 0.02, POD_Z), "x"), 10)
+    # The hook starts at the top of the pod
+    hook = Part("himars_hook", s)
+    hook.box((-0.30, 0.0, -0.05), (0.30, 0.05, 0.05), "edge")
+    for side in (1, -1):
+        hook.box((side * 0.30 - 0.03, 0.0, -0.34), (side * 0.30 + 0.03, 0.04, 0.34), "edge")
+        hook.box((side * 0.22 - 0.03, 0.05, -0.03), (side * 0.22 + 0.03, 0.08, 0.03), "chassis")
+    cable = Part("himars_cable", s)
+    cable.box((-0.009, -1.0, -0.009), (0.009, 0.0, 0.009), "rubber")
+    return [first, tip, hook, cable]
+
+
+# --- Pods and rockets ----------------------------------------------------------------------------
+
+def pod_paint() -> Sheet:
+    s = Sheet(6420, 256)
+    for name, y in (("rockets_side", 0), ("missile_side", 34)):
+        side = s.region(name, 0, y, 162, 34, "565d45", 0.03)
+        for x in (0, 28, 54, 80, 106, 132, 158):
+            side.tint(x, 0, 4, 34, 1.18).cols((x, x + 4), 0.6)
+        side.rows((0, 1, 32, 33), 0.7)
+        # Yellow stencils: live rounds, and how many
+        side.rect(9, 7, 14, 2, "c8b13c").rect(9, 11, 10, 2, "c8b13c")
+        for i in range(6 if name == "rockets_side" else 1):
+            side.rect(9 + i * 3, 16, 2 if name == "rockets_side" else 14, 6, "c8b13c")
+        side.rect(110, 8, 18, 2, "c9ccbe").rect(110, 12, 13, 2, "c9ccbe")
+        if name == "missile_side":
+            side.rect(36, 0, 3, 34, "c8b13c").rect(142, 0, 3, 34, "c8b13c")
+    top = s.region("top", 0, 68, 162, 42, "50573f", 0.03)
+    for x in (0, 28, 54, 80, 106, 132, 158):
+        top.tint(x, 0, 4, 42, 1.15).cols((x, x + 4), 0.6)
+    top.rect(74, 6, 14, 30, "3a3d3e").rect(77, 10, 8, 22, "2a2c2c")
+    s.region("frame", 162, 0, 48, 36, "33382a", 0.04)
+    s.region("bore", 162, 36, 32, 16, "24231f", 0.05).cols(range(0, 32, 4), 0.8)
+    s.region("black", 194, 36, 16, 16, "0b0b0a", 0)
+    s.region("skid", 162, 52, 48, 16, "2c2f28", 0.05)
+    # Covers the rockets burst through
+    cover = s.region("cover", 210, 0, 32, 32, "8d8f82", 0.03)
+    cover.radial([(1.0, "4f5344"), (0.90, "a7a998"), (0.55, "999b8a"), (0.50, "a7a998")])
+    cover.cols((15, 16), 0.72).rows((15, 16), 0.72)
+    big = s.region("big_cover", 210, 32, 46, 46, "8d8f82", 0.03)
+    big.radial([(1.0, "4f5344"), (0.93, "a7a998"), (0.70, "8f9181"), (0.66, "a7a998"), (0.22, "7b7d6f")])
+    big.cols((22, 23), 0.72).rows((22, 23), 0.72)
+    # The rockets
+    body = s.region("rocket", 0, 112, 48, 96, "6b7053", 0.03)
+    body.rows((0, 20, 22, 60, 95), 0.7).rect(0, 14, 48, 3, "c8b13c").rect(0, 66, 48, 2, "3d3a2c")
+    for x in (4, 28):
+        body.rect(x, 28, 2, 14, "c9ccbe").rect(x + 3, 28, 2, 9, "c9ccbe").panel(x + 9, 74, 8, 8)
+    s.region("nose", 48, 112, 32, 28, "5c6048", 0.04).rows((27, 13), 0.7)
+    s.region("tip", 80, 112, 12, 10, "3e4038").rows((8,), 0.7)
+    s.region("collar", 48, 140, 32, 8, "34362d").cols(range(0, 32, 4), 0.7)
+    s.region("fin", 48, 148, 24, 14, "454936").cols((7, 17), 0.8)
+    missile = s.region("missile", 96, 112, 96, 96, "6b7053", 0.03)
+    missile.rows((0, 24, 26, 62, 80, 95), 0.7).rect(0, 16, 96, 4, "c8b13c").rect(0, 70, 96, 2, "3d3a2c")
+    for x in (8, 56):
+        missile.rect(x, 32, 3, 18, "c9ccbe").rect(x + 5, 32, 3, 12, "c9ccbe").panel(x + 16, 36, 12, 10).panel(x + 30, 84, 8, 6)
+    s.region("missile_nose", 192, 112, 64, 48, "565a48", 0.04).rows((47, 45, 20), 0.7)
+    s.region("bell", 48, 164, 32, 12, "4a4642").rows((3, 7), 0.8)
+    s.region("bell_in", 48, 176, 32, 8, "2a2624")
+    s.region("throat", 80, 164, 16, 16, "1a1614").radial([(0.7, "3a2418"), (0.4, "6a3416")])
+    return s
+
+
+def pod(s: Sheet, missile: bool) -> Part:
+    """A pod about its own middle, with open tubes. Covers are separate, so that a used pod shows which have gone."""
+    p = Part("missile_pod" if missile else "rocket_pod", s)
+    x, y, z = POD
+    side = "missile_side" if missile else "rockets_side"
+    for k in (1, -1):
+        pts = [(k * x, -y, -z), (k * x, y, -z), (k * x, y, z), (k * x, -y, z)]
+        uv = [(0, 1), (0, 0), (1, 0), (1, 1)] if k > 0 else [(1, 1), (1, 0), (0, 0), (0, 1)]
+        p.face(pts if k > 0 else pts[::-1], uv if k > 0 else uv[::-1], side, FLAT)
+        pts = [(-x, k * y, -z), (-x, k * y, z), (x, k * y, z), (x, k * y, -z)]
+        uv = [(0, 1), (1, 1), (1, 0), (0, 0)]
+        p.face(pts if k > 0 else pts[::-1], uv if k > 0 else uv[::-1], "top", FLAT)
+        # Frames at each end, ribs round the middle, skids below
+        for a in (-z - 0.02, z - 0.06):
+            x0, x1 = span(k, x - 0.05, x + 0.015)
+            p.box((x0, -y - 0.012, a), (x1, y + 0.012, a + 0.08), "frame")
+            y0, y1 = span(k, y - 0.05, y + 0.012)
+            p.box((-x, y0, a), (x, y1, a + 0.08), "frame")
+        for a in (-1.33, -0.68, 0.62, 1.27):
+            x0, x1 = span(k, x, x + 0.015)
+            p.box((x0, -y, a), (x1, y, a + 0.07), "frame")
+        for a in (-1.2, 1.0):
+            x0, x1 = span(k, 0.30, 0.48)
+            p.box((x0, -y - 0.012, a), (x1, -y, a + 0.2), "skid")
+    holes = [(0.0, 0.0, 0.36)] if missile else [(a, b, 0.15) for a, b in TUBES]
+    for end, out in ((z, "z"), (-z, "-z")):
+        bulkhead(p, x - 0.04, y - 0.04, end - math.copysign(0.03, end), holes, end > 0)
+        for a, b, r in holes:
+            p.lathe([("bore", [(r, 0.0), (r, -0.9)])], frame((a, b, end - math.copysign(0.03, end)), out), 14)
+            p.disc("black", r, -0.9, frame((a, b, end - math.copysign(0.03, end)), out), 14)
+    return p
+
+
+def bulkhead(p: Part, x: float, y: float, z: float, holes, front: bool) -> None:
+    """A flat end with round holes in it: a square of plate round each hole, cut into strips."""
+    if len(holes) == 1:
+        cells = [(-x, -y, x, y)]
+    else:
+        cells = [(-x + i * 2 * x / 3, -y + j * y, -x + (i + 1) * 2 * x / 3, -y + (j + 1) * y) for i in range(3) for j in range(2)]
+    for x0, y0, x1, y1 in cells:
+        cx, cy, r = min(holes, key=lambda h: math.hypot(h[0] - (x0 + x1) / 2, h[1] - (y0 + y1) / 2))
+        n = 14
+
+        def edge(a: float) -> tuple[float, float]:
+            """Where a line out of the hole's middle meets the edge of the plate."""
+            c, d = math.sin(a), math.cos(a)
+            reach = min((((x1 if c > 0 else x0) - cx) / c) if abs(c) > 1e-9 else 1e9,
+                        (((y1 if d > 0 else y0) - cy) / d) if abs(d) > 1e-9 else 1e9)
+            return cx + c * reach, cy + d * reach
+
+        angles = sorted({(i + 0.5) / n * math.tau for i in range(n)} | {
+            math.atan2(a - cx, b - cy) % math.tau for a in (x0, x1) for b in (y0, y1)})
+        rim_ = [(i + 0.5) / n * math.tau for i in range(-1, n + 1)]
+
+        def ring(a: float) -> tuple[float, float]:
+            """On the many-sided hole itself, so that no gap shows between it and the tube."""
+            for lo, hi in zip(rim_, rim_[1:]):
+                if lo - 1e-9 <= a <= hi + 1e-9:
+                    t = (a - lo) / (hi - lo)
+                    return (cx + r * (math.sin(lo) * (1 - t) + math.sin(hi) * t),
+                            cy + r * (math.cos(lo) * (1 - t) + math.cos(hi) * t))
+            raise ValueError(a)
+        for a, b in zip(angles, angles[1:] + [angles[0] + math.tau]):
+            b0 = b % math.tau if b >= math.tau else b
+            pts = [ring(a), ring(b0), edge(b0), edge(a)]
+            flat = [(q[0], q[1], z) for q in pts]
+            uvs = [((q[0] + x) / (2 * x), (y - q[1]) / (2 * y)) for q in pts]
+            p.face(flat[::-1] if front else flat, uvs[::-1] if front else uvs, "frame", FLAT)
+
+
+def covers(s: Sheet, missile: bool) -> Part:
+    """What closes a full tube at both ends, from its mouth."""
+    p = Part(("missile_pod" if missile else "rocket_pod") + "_cover", s)
+    r, region = (0.36, "big_cover") if missile else (0.15, "cover")
+    for at in (frame((0, 0, 0.012 - 0.03), "z"), frame((0, 0, -2 * POD[2] - 0.012 + 0.03), "-z")):
+        p.disc(region, r, 0.0, at, 14, bulge=0.035 if missile else 0.02)
+        p.lathe([("bore", [(r, -0.03), (r, 0.0)])], at, 14)
+    return p
+
+
+FORWARD, AFT = frame(axis="-z"), frame(axis="z")
+
+
+def rockets(s: Sheet) -> list[Part]:
+    """In flight, as every missile here: nose along -Z, about the middle."""
+    def nozzle(part: Part, wide: float, tail: float, deep: float, throat: float) -> None:
+        h = -tail
+        part.lathe([("bell", [(wide, h), (wide * 0.8, h + deep * 0.45), (throat, h + deep)])], FORWARD)
+        part.lathe([("bell_in", [(throat, h + deep * 0.95), (wide * 0.72, h + deep * 0.45), (wide * 0.93, h), (wide, h)])],
+                   FORWARD)
+        part.disc("throat", throat, tail - deep * 0.95, AFT)
+
+    small = Part("guided_rocket", s)
+    nozzle(small, 0.085, 1.94, 0.12, 0.04)
+    small.disc("collar", 0.110, 1.84, AFT)
+    small.lathe([("collar", [(0.110, -1.84), (0.114, -1.82), (0.114, -1.56)]), ("rocket", [(0.112, -1.56), (0.112, 1.18)]),
+                 ("nose", [(0.112, 1.18), (0.108, 1.32), (0.092, 1.52), (0.068, 1.72), (0.040, 1.88)]),
+                 ("tip", [(0.040, 1.88), (0.022, 1.95), (0.0, 1.97)])], FORWARD, 14)
+    small.fin((1.50, 1.80), (1.62, 1.82), 0.10, 0.30, 0.010, 0.006, "fin", (45, 135, 225, 315))
+    small.fin((-1.62, -1.44), (-1.54, -1.43), 0.07, 0.20, 0.009, 0.005, "fin", (0, 90, 180, 270))  # what steers it
+    big = Part("tactical_missile", s)
+    nozzle(big, 0.20, 1.98, 0.22, 0.09)
+    big.disc("collar", 0.30, 1.84, AFT)
+    big.lathe([("collar", [(0.30, -1.84), (0.305, -1.82), (0.305, -1.62)]), ("missile", [(0.30, -1.62), (0.30, 0.82)]),
+               ("missile_nose", [(0.30, 0.82), (0.29, 1.02), (0.245, 1.34), (0.175, 1.64), (0.095, 1.88)]),
+               ("tip", [(0.095, 1.88), (0.05, 1.97), (0.0, 2.0)])], FORWARD, 18)
+    big.fin((1.36, 1.78), (1.58, 1.80), 0.28, 0.62, 0.020, 0.010, "fin", (45, 135, 225, 315))
+    return [small, big]
+
+
+def icons() -> None:
+    """Pods seen from a corner, and one of each rocket lying across the square."""
+    def blank() -> np.ndarray:
+        return np.zeros((16, 16, 4), np.float32)
+
+    def dot(px, x, y, colour, k: float = 1.0) -> None:
+        if 0 <= x < 16 and 0 <= y < 16:
+            px[y, x] = (*np.clip(rgb(colour) * k, 0, 1), 1)
+
+    out = {}
+    for name, holes, colour in (("rocket_pod", "six", "626a4c"), ("missile_pod", "one", "626a4c"), ("empty_pod", "none", "5a5f50")):
+        px = blank()
+        for x in range(1, 11):  # the end, seen face on
+            for y in range(6, 14):
+                dot(px, x, y, "33382a")
+        for i in range(5):  # the side and the top, running away up to the right
+            for y in range(6, 14):
+                dot(px, 11 + i, y - i if y - i > 0 else 0, colour, 0.80 if i % 3 else 1.0)
+            for x in range(1, 11):
+                dot(px, x + i, 5 - i, colour, 1.18 if i % 3 else 1.35)
+        lid = "a7a998" if holes != "none" else "0b0b0a"
+        if holes == "one":
+            for x in range(3, 9):
+                for y in range(7, 13):
+                    if (x, y) not in ((3, 7), (8, 7), (3, 12), (8, 12)):
+                        dot(px, x, y, lid, 1.0 if y < 10 else 0.85)
+            dot(px, 12, 7, "c8b13c"), dot(px, 13, 6, "c8b13c")
+        else:
+            for x in (2, 5, 8):
+                for y in (7, 11):
+                    for dx in (0, 1):
+                        for dy in (0, 1):
+                            dot(px, x + dx, y + dy, lid, 1.0 if dy == 0 else 0.82)
+        out[name] = px
+    for name, fat in (("guided_rocket", 1), ("tactical_missile", 2)):
+        px = blank()
+        for i in range(13):
+            for w in range(-fat, fat + 1):
+                x, y = 1 + i + (w + 1) // 2 + fat // 2, 14 - i + w // 2
+                colour = "3e4038" if i > 11 else "565a48" if i > 9 else "c8b13c" if i == 8 else "6b7053"
+                if i < 12 or abs(w) < fat:
+                    dot(px, x, y, colour, 1.15 if w < 0 else 0.78 if w == fat else 1.0)
+        for x, y in ((0, 11), (1, 11), (4, 15), (4, 14)):
+            dot(px, x, y, "454936")
+        out[name] = px
+    import bpy
+    for name, px in out.items():
+        image = bpy.data.images.new(name, width=16, height=16, alpha=True)
+        image.pixels.foreach_set(px[::-1].ravel())
+        image.filepath_raw = str(ASSETS / "textures" / "item" / f"{name}.png")
+        image.file_format = "PNG"
+        image.save()
+
+
+# --- Putting it together ---------------------------------------------------------------------------
+
+def add(p: Part, other: Part, at: Matrix) -> None:
+    p.faces += [([at @ v for v in pts], uvs) for pts, uvs in other.faces]
+
+
+def rams_at(raised: float):
+    """Where each ram's foot and head are, from the turntable's middle, and the turn that points +Y from one to the other."""
+    r = math.radians(raised)
+    y, z = RAM_HEAD
+    head = (HINGE[1] + y * math.cos(r) + z * math.sin(r), HINGE[2] + z * math.cos(r) - y * math.sin(r))
+    for side in (1, -1):
+        a, b = Vector((side * RAM_X, *RAM_FOOT)), Vector((side * RAM_X, *head))
+        yield a, b, Vector((0, 1, 0)).rotation_difference(b - a).to_matrix().to_4x4()
+
+
+def wreck(s: Sheet) -> Part:
+    """What a fire leaves, in one piece, on its rims."""
+    p = body(s, "himars_wreck", burnt=True)
+    on = Matrix.Translation(TURNTABLE) @ Matrix.Rotation(math.radians(-16), 4, "Y")
+    add(p, turntable(s), on)
+    add(p, cage(s), on @ Matrix.Translation(HINGE) @ Matrix.Rotation(math.radians(-11), 4, "X"))
+    tube, rod = ram(s)
+    for a, b, turn in rams_at(11):
+        add(p, tube, on @ Matrix.Translation(a) @ turn)
+        add(p, rod, on @ Matrix.Translation(b) @ turn)
+
+    def sag(v: Vector) -> None:
+        if v.z > 1.2 and v.y > 2.7:
+            v.y -= 0.20 * max(0.0, 1.0 - abs(v.x + 0.2)) + 0.05
+        elif v.z < 0.8 and v.y > 1.5:
+            v.y += 0.05 * math.sin(v.z * 2.3 + v.x * 3)
+    buckle(p, 142, sag)
+    for i, z in enumerate(AXLES):
+        for side in (1, -1):
+            turn = Matrix.Rotation(0 if side > 0 else math.pi, 4, "Y") @ Matrix.Rotation(
+                math.radians((6, -4, 3)[i] * side), 4, "Z")
+            add(p, rim(s, "", TYRE), Matrix.Translation((side * TRACK, TYRE, z)) @ turn)
+    return p
+
+
+def windows() -> list[Part]:
+    panes = {f"windscreen_{side}": [(x0, 2.05, 3.375), (x1, 2.05, 3.375), (x1, 2.72, 3.19), (x0, 2.72, 3.19)]
+             for side, x0, x1 in (("right", -1.07, -0.04), ("left", 0.04, 1.07))}
+    for side, x in (("right", -1.17), ("left", 1.17)):
+        panes[f"window_{side}"] = [(x, 2.05, 1.93), (x, 2.05, 2.75), (x, 2.67, 2.75), (x, 2.67, 1.93)]
+    return window_panes("himars", panes)
+
+
+def main() -> None:
+    sheet, podded = paint(), pod_paint()
+    burnt = burn(sheet)
+    lorry, table, box = body(sheet), turntable(sheet), cage(sheet)
+    tube, rod = ram(sheet)
+    first, tip, hook, cable = crane(sheet)
+    tyre, wheelless, wrecked = wheel(sheet, "himars_wheel", TYRE, 0.195), rim(sheet, "himars_rim", TYRE), wreck(burnt)
+    steer = steering_wheel(sheet, "himars_steering")
+    pods = {m: (pod(podded, m), covers(podded, m)) for m in (False, True)}
+    flying = rockets(podded)
+    for part in [lorry, table, box, tube, rod, first, tip, hook, cable, tyre, wheelless, wrecked, steer,
+                 needle(sheet, "himars_needle"), *pods[False], *pods[True], *flying] + windows():
+        part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
+    if "preview" in sys.argv:
+        new_scene()
+    icons()
+    image = sheet.save(ASSETS / "textures" / "entity" / "himars.png")
+    scorched = burnt.save(ASSETS / "textures" / "entity" / "himars_wreck.png")
+    pod_image = podded.save(ASSETS / "textures" / "entity" / "rocket_pod.png")
+    if "preview" not in sys.argv:
+        return
+    mat, pod_mat = material(image), material(pod_image)
+
+    def show_pod(at: Matrix, missile: bool, gone=()) -> None:
+        shell, lid = pods[missile]
+        place(shell, pod_mat, at)
+        for i, (x, y) in enumerate([(0, 0)] if missile else TUBES):
+            if i not in gone:
+                place(lid, pod_mat, at @ Matrix.Translation((x, y, POD[2])))
+
+    def himars(at: Matrix, turned: float, raised: float, out: float = 0, down: float = 0, missile=False, gone=()) -> None:
+        place(lorry, mat, at)
+        for side in (1, -1):
+            for z in AXLES:
+                turn = Matrix.Identity(4) if side > 0 else Matrix.Rotation(math.pi, 4, "Y")
+                place(tyre, mat, at @ Matrix.Translation((side * TRACK, TYRE, z)) @ turn)
+        place(steer, mat, at @ Matrix.Translation(STEERING_HUB) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X"))
+        on = at @ Matrix.Translation(TURNTABLE) @ Matrix.Rotation(math.radians(turned), 4, "Y")
+        place(table, mat, on)
+        for a, b, turn in rams_at(raised):
+            place(tube, mat, on @ Matrix.Translation(a) @ turn)
+            place(rod, mat, on @ Matrix.Translation(b) @ turn)
+        tipped = on @ Matrix.Translation(HINGE) @ Matrix.Rotation(math.radians(-raised), 4, "X")
+        place(box, mat, tipped)
+        place(first, mat, tipped @ Matrix.Translation((0, 0, out / 2)))
+        place(tip, mat, tipped @ Matrix.Translation((0, 0, out)))
+        show_pod(tipped @ Matrix.Translation((0, -down, POD_Z + out)), missile, gone)
+        place(hook, mat, tipped @ Matrix.Translation((0, POD[1] - down, POD_Z + out)))
+        for x in (-0.22, 0.22):
+            place(cable, mat, tipped @ Matrix.Translation((x, BOOM_Y, POD_Z + out)) @ Matrix.Diagonal(
+                (1, BOOM_Y - POD[1] - 0.06 + down, 1, 1)))
+
+    himars(Matrix.Identity(4), 0, 0)
+    himars(Matrix.Translation((9, 0, 0)), 35, 52, gone=(0, 1))
+    himars(Matrix.Translation((19, 0, 0)), 90, 0, out=3.6, down=1.1, missile=True)
+    place(wrecked, material(scorched), Matrix.Translation((-9, -0.17, 0)))
+    for i, part in enumerate(flying):
+        place(part, pod_mat, Matrix.Translation((-4.5 - i * 1.2, 0.4, 0)))
+    show_pod(Matrix.Translation((4.2, 0.43, -4.5)), False)
+    render("himars", [
+        ((5.6, 2.8, 7.4), (0, 1.5, 0), 40), ((-5.6, 3.6, -7.0), (0, 1.5, 0), 40), ((15.4, 3.6, 7.6), (9, 2.2, -0.8), 38),
+        ((3.8, 4.0, -7.6), (9, 2.0, -1.0), 38), ((27.0, 4.2, 4.6), (20.4, 1.4, -1.6), 36),
+        ((0.72, 2.50, 2.32), (0.42, 2.1, 3.4), 18), ((0.0, 2.50, 2.32), (0.0, 2.0, 3.2), 20),
+        ((-3.6, 3.4, 7.2), (-9, 1.3, 0), 40), ((-3.4, 1.8, -3.0), (-5.0, 0.4, 0), 40),
+        ((8.6, 1.5, 0.2), (0, 1.5, 0), 36), ((0.3, 1.6, 8.4), (0, 1.6, 0), 46)])
+
+
+main()

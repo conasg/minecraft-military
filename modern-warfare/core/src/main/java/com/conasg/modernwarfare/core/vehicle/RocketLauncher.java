@@ -2,13 +2,20 @@ package com.conasg.modernwarfare.core.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** The moving parts of a {@link LauncherSpec}: motors, jacks, what is in each tube, and when the next one goes. */
+/**
+ * The moving parts of a {@link LauncherSpec}: motors, jacks, what is in each tube, and when the next one goes. One with
+ * a crane has no tubes of its own, only those of the pod in it.
+ */
 public final class RocketLauncher {
 
-    /** Why it will not fire, in the order they are looked at. */
-    public enum Snag { NONE, BROKEN, EMPTY, JACKS_UP, MOVING, HITS_TRUCK }
+    /**
+     * Why it will not fire, in the order they are looked at. The last three are only for guided rockets, which must
+     * know where to go.
+     */
+    public enum Snag { NONE, BROKEN, EMPTY, JACKS_UP, MOVING, HITS_TRUCK, CRANE, DRIVING, NO_TARGET, OFF_AIM }
 
     /** Ticks between rockets. The real one empties 36 tubes in 18 seconds. */
     public static final int RIPPLE = 10;
@@ -24,6 +31,10 @@ public final class RocketLauncher {
     private final LauncherSpec spec;
     private final List<Box> hull;
     private final boolean[] loaded;
+    /** Null without a crane. */
+    private final PodCrane crane;
+    /** The pod aboard, or null. */
+    private PodKind pod;
     private double turn;
     private double raise;
     private double turnSpeed;
@@ -41,6 +52,7 @@ public final class RocketLauncher {
         this.hull = hull;
         this.loaded = new boolean[spec.tubes().size()];
         this.raise = spec.lowest();
+        this.crane = spec.crane().isPresent() ? new PodCrane() : null;
     }
 
     public LauncherSpec spec() {
@@ -66,19 +78,87 @@ public final class RocketLauncher {
         return jacksWanted;
     }
 
-    /** Whether the jacks hold the vehicle where it is. */
+    /** Whether the jacks or the crane hold the vehicle where it is. */
     public boolean isBraced() {
-        return jacks > 0;
+        return jacks > 0 || isCraneBusy();
     }
 
     public void setJacks(boolean down) {
+        if (spec.jacks().isEmpty()) {
+            return;
+        }
         jacksWanted = down;
         if (!down) {
             toFire = 0;
         }
     }
 
+    // --- Pods ----------------------------------------------------------------------------------
+
+    /** Its crane, or null if it is loaded by hand. */
+    public PodCrane crane() {
+        return crane;
+    }
+
+    public boolean isCraneBusy() {
+        return crane != null && crane.isBusy();
+    }
+
+    /** The pod aboard, or null. */
+    public PodKind pod() {
+        return pod;
+    }
+
+    /**
+     * Puts a pod in, or takes it out with null.
+     *
+     * @param full which tubes have something in them, one bit for each
+     */
+    public void setPod(PodKind kind, int full) {
+        pod = kind;
+        for (int i = 0; i < loaded.length; i++) {
+            loaded[i] = kind != null && i < kind.tubes().size() && (full & 1 << i) != 0;
+        }
+    }
+
+    /** Which tubes are full, one bit for each. */
+    public int fullTubes() {
+        int full = 0;
+        for (int i = 0; i < Math.min(loaded.length, BITS); i++) {
+            full |= loaded[i] ? 1 << i : 0;
+        }
+        return full;
+    }
+
+    /** Sets the crane to fetch a pod, or to put down the one aboard. */
+    public void work(CraneSpec.Reach reach, boolean fetch) {
+        if (crane != null && !crane.isBusy()) {
+            toFire = 0;
+            crane.start(reach, fetch);
+            laying = true;
+            wantTurn = wrap(reach.turn());
+            wantRaise = spec.lowest();
+        }
+    }
+
+    public void stopCrane() {
+        if (crane != null) {
+            crane.stop();
+        }
+    }
+
     // --- Rockets -------------------------------------------------------------------------------
+
+    /** How many it can hold as it is. */
+    public int tubes() {
+        return crane == null ? loaded.length : pod == null ? 0 : pod.tubes().size();
+    }
+
+    /** The mouth of a tube, in the vehicle's space, wherever the launcher points. */
+    public Vec3 mouth(int tube, double toTurn, double toRaise) {
+        return pod == null ? spec.mouth(tube, toTurn, toRaise)
+                : spec.tipped(spec.crane().orElseThrow().seat().add(pod.tubes().get(tube)), toTurn, toRaise);
+    }
 
     public boolean isLoaded(int tube) {
         return loaded[tube];
@@ -114,7 +194,7 @@ public final class RocketLauncher {
                 continue;
             }
             // Whichever end of the tube they are standing at
-            Vec3 mouth = spec.mouth(i, turn, raise);
+            Vec3 mouth = mouth(i, turn, raise);
             Vec3 back = mouth.sub(along.scale(spec.tubeLength()));
             double off = Math.min(awayFrom(mouth, from, way), awayFrom(back, from, way));
             if (off < nearest) {
@@ -144,6 +224,9 @@ public final class RocketLauncher {
 
     /** Drives the motors to an aim by themselves. */
     public void layOn(double toTurn, double toRaise) {
+        if (isCraneBusy()) {
+            return;
+        }
         laying = true;
         wantTurn = wrap(toTurn);
         wantRaise = Vec3.clamp(toRaise, spec.lowest(), spec.highest());
@@ -186,9 +269,11 @@ public final class RocketLauncher {
         int tube = nextTube();
         if (broken) {
             return Snag.BROKEN;
+        } else if (isCraneBusy()) {
+            return Snag.CRANE;
         } else if (tube < 0) {
             return Snag.EMPTY;
-        } else if (jacks < 1) {
+        } else if (jacks < 1 && !spec.jacks().isEmpty()) {
             return Snag.JACKS_UP;
         } else if (laying || Math.abs(turnSpeed) + Math.abs(raiseSpeed) > 0.02) {
             return Snag.MOVING;
@@ -198,7 +283,7 @@ public final class RocketLauncher {
 
     /** Whether every tube would miss the vehicle's own bodywork when pointed there. */
     public boolean wouldClear(double toTurn, double toRaise) {
-        for (int i = 0; i < loaded.length; i++) {
+        for (int i = 0; i < tubes(); i++) {
             if (!isClear(i, toTurn, toRaise)) {
                 return false;
             }
@@ -208,7 +293,7 @@ public final class RocketLauncher {
 
     /** Whether a rocket from this tube would miss the vehicle's own bodywork. */
     private boolean isClear(int tube, double toTurn, double toRaise) {
-        Vec3 mouth = spec.mouth(tube, toTurn, toRaise);
+        Vec3 mouth = mouth(tube, toTurn, toRaise);
         Vec3 way = LauncherSpec.direction(toTurn, toRaise);
         for (Box box : hull) {
             if (box.grow(ROOM).enteredAt(mouth, way) < Double.MAX_VALUE) {
@@ -230,18 +315,19 @@ public final class RocketLauncher {
         jacks = Vec3.clamp(jacks + (jacksWanted ? jackStep : -jackStep), 0, 1);
         wait = Math.max(0, wait - 1);
 
-        if (turning != 0 || raising != 0) {
+        boolean craning = isCraneBusy();
+        if ((turning != 0 || raising != 0) && !craning) {
             laying = false;
         }
         double fastTurn = spec.turning() / 20;
         double fastRaise = spec.raising() / 20;
-        double goTurn = Vec3.clamp(turning, -1, 1) * fastTurn;
-        double goRaise = Vec3.clamp(raising, -1, 1) * fastRaise;
+        double goTurn = craning ? 0 : Vec3.clamp(turning, -1, 1) * fastTurn;
+        double goRaise = craning ? 0 : Vec3.clamp(raising, -1, 1) * fastRaise;
         if (laying) {
             goTurn = toward(turnLeftTo(wantTurn), fastTurn);
             goRaise = toward(wantRaise - raise, fastRaise);
         }
-        if (broken || isFiring()) {
+        if (broken || isFiring() || (craning && !crane.isTurning())) {
             goTurn = 0;
             goRaise = 0;
         }
@@ -270,13 +356,24 @@ public final class RocketLauncher {
         int tube = nextTube();
         loaded[tube] = false;
         toFire--;
-        wait = RIPPLE;
+        wait = pod == null ? RIPPLE : pod.apart();
         return tube;
+    }
+
+    /** Moves the crane on by a tick. Call it after {@link #tick}. */
+    public PodCrane.Event tickCrane(boolean broken) {
+        if (crane == null || broken) {
+            return PodCrane.Event.NONE;
+        }
+        boolean pointed = !laying && turnSpeed == 0 && raiseSpeed == 0
+                && Math.abs(turnLeftTo(crane.wantedTurn())) < 1 && raise < spec.lowest() + 1;
+        return crane.tick(pointed);
     }
 
     /** Whether anything is happening that others need to see. */
     public boolean isBusy() {
-        return laying || turnSpeed != 0 || raiseSpeed != 0 || toFire > 0 || jacks != (jacksWanted ? 1 : 0);
+        return laying || turnSpeed != 0 || raiseSpeed != 0 || toFire > 0 || jacks != (jacksWanted ? 1 : 0)
+                || isCraneBusy();
     }
 
     /** Full speed far away, slowing in time to stop there. */
@@ -311,7 +408,12 @@ public final class RocketLauncher {
         for (int i = 0; i < loaded.length; i++) {
             out[5 + i / BITS] |= loaded[i] ? 1 << (i % BITS) : 0;
         }
-        return List.of(out);
+        List<Integer> all = new ArrayList<>(List.of(out));
+        if (crane != null) {
+            all.add(pod == null ? 0 : pod.ordinal() + 1);
+            all.addAll(crane.packed());
+        }
+        return List.copyOf(all);
     }
 
     public void unpack(List<Integer> in) {
@@ -324,6 +426,12 @@ public final class RocketLauncher {
         jacksWanted = in.get(3) != 0;
         for (int i = 0; i < loaded.length; i++) {
             loaded[i] = (in.get(5 + i / BITS) & 1 << (i % BITS)) != 0;
+        }
+        int next = 5 + (loaded.length + BITS - 1) / BITS;
+        if (crane != null && in.size() >= next + 1 + PodCrane.PACKED) {
+            int kind = in.get(next);
+            pod = kind > 0 && kind <= PodKind.values().length ? PodKind.values()[kind - 1] : null;
+            crane.unpack(in.subList(next + 1, in.size()));
         }
     }
 }

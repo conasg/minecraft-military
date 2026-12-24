@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.PodKind;
+import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
@@ -68,6 +70,11 @@ public class CruiseMissileItem extends Item {
         WarheadKind primary = cfg.primaryWarheadKind();
         if (primary != null) {
             return primary.createWarhead(stack.getItem() instanceof BallisticMissileItem);
+        }
+        if (stack.is(ModernWarfareRegistries.GUIDED_ROCKET)) {
+            return new HighExplosiveWarhead(PodKind.ROCKETS.power(), PodKind.ROCKETS.radius(), true);
+        } else if (stack.is(ModernWarfareRegistries.TACTICAL_MISSILE)) {
+            return new HighExplosiveWarhead(PodKind.MISSILE.power(), PodKind.MISSILE.radius(), true);
         }
         return stack.getItem() instanceof CruiseMissileItem missile ? missile.createWarhead() : new MarkerWarhead();
     }

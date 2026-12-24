@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.PodCrane;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
@@ -128,6 +129,17 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 state.launcher.jacks[i] = vehicle.jackDrop(i) * launcher.jacks(partialTick);
             }
             state.launcher.aim = vehicle.aim();
+            state.launcher.pod = launcher.rack().pod();
+            state.launcher.full = launcher.rack().fullTubes();
+            PodCrane crane = launcher.rack().crane();
+            if (crane != null) {
+                state.launcher.out = launcher.craneOut(partialTick);
+                state.launcher.cable = launcher.craneCable(partialTick);
+                state.launcher.lowered = crane.cable() > 0
+                        ? Math.min(1, crane.lowered() * state.launcher.cable / crane.cable()) : 0;
+                state.launcher.slack = crane.slack();
+                state.launcher.swing = crane.swing();
+            }
         }
         state.pressed = new float[state.spec.wheels().size()];
         for (int i = 0; i < state.pressed.length; i++) {

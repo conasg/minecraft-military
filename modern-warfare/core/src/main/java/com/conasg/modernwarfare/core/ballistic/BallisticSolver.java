@@ -141,6 +141,32 @@ public final class BallisticSolver {
                 : new double[]{hiRange, loRange};  // lofted: steepest = min, flattest = max
     }
 
+    /**
+     * How long the motor must burn, up to {@code cfg.burnTime()}, for a rocket that leaves at a fixed angle to come
+     * down on the target. Real guided rockets always burn all of it and weave to lose what they do not need.
+     *
+     * @return the config with that burn, or nothing if it is too far
+     */
+    public static Optional<BallisticConfig> solveBurn(Vec3 launch, Vec3 target, double loftRad, BallisticConfig cfg) {
+        double wanted = launch.horizontalDistance(target);
+        double lo = 0;
+        double hi = cfg.burnTime();
+        Sim furthest = simulate(launch, target.y(), loftRad, 0, cfg);
+        if (furthest == null || furthest.range() < wanted) {
+            return Optional.empty();
+        }
+        for (int i = 0; i < 20; i++) {
+            double middle = (lo + hi) / 2;
+            Sim sim = simulate(launch, target.y(), loftRad, 0, cfg.withBurnTime(middle));
+            if (sim == null || sim.range() < wanted) {
+                lo = middle;
+            } else {
+                hi = middle;
+            }
+        }
+        return Optional.of(cfg.withBurnTime(hi));
+    }
+
     /** Where a rocket comes down if it leaves pointing this way, or nothing if it never does. */
     public static Optional<Solution> fly(Vec3 launch, double loftRad, double azimuthRad, double targetY,
                                          BallisticConfig cfg) {

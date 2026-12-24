@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " W ",
+    "PGP",
+    "MMM"
+  ],
+  "key": {
+    "W": "modern_warfare:warhead_he",
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:guided_rocket",
+    "count": 3
+  }
+}

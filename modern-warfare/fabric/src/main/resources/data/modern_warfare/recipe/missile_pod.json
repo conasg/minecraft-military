@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:empty_pod",
+    "modern_warfare:tactical_missile"
+  ],
+  "result": {
+    "id": "modern_warfare:missile_pod",
+    "count": 1
+  }
+}

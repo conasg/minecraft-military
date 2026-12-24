@@ -62,6 +62,11 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.CIWS_ITEM,
                 ModernWarfareRegistries.CIWS_AMMO_ITEM,
                 ModernWarfareRegistries.JAMMER_ITEM,
+                ModernWarfareRegistries.GUIDED_ROCKET,
+                ModernWarfareRegistries.TACTICAL_MISSILE,
+                ModernWarfareRegistries.ROCKET_POD,
+                ModernWarfareRegistries.MISSILE_POD,
+                ModernWarfareRegistries.EMPTY_POD,
                 // Infrastructure & Tools
                 ModernWarfareRegistries.SIREN_ITEM,
                 ModernWarfareRegistries.FIELD_RELAY_ITEM,

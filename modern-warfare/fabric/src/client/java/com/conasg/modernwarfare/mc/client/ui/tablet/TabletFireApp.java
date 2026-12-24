@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.ui.tablet;
 
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
+import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher.Snag;
 import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
 import com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer;
@@ -10,6 +11,7 @@ import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Status;
+import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher.CraneUse;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -30,6 +32,7 @@ public final class TabletFireApp implements TabletApp {
     private static final String ZOOM_OUT = "fire:zout";
     private static final String CENTRE = "fire:ctr";
     private static final String JACKS = "fire:jacks";
+    private static final String CRANE = "fire:crane";
     private static final String LAY = "fire:lay";
     private static final String ONE = "fire:one";
     private static final String ALL = "fire:all";
@@ -37,7 +40,7 @@ public final class TabletFireApp implements TabletApp {
     private static final int SIDE = 128;
     private static final long ASK_EVERY = 5;
     private static final double CLOSEST = 48;
-    private static final double WIDEST = 3000;
+    private static final double WIDEST = 6000;
     private static final double DRAG = 2.5;
 
     @Nullable
@@ -199,7 +202,7 @@ public final class TabletFireApp implements TabletApp {
         int px = x + 6;
         int pw = SIDE - 12;
         int py = y + 6;
-        c.drawText(px, py, s.name(), GREEN, 1);
+        c.drawText(px, py, s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
         c.drawRightText(px + pw, py, s.rockets() + "/" + s.tubes(), s.rockets() > 0 ? WHITE : RED, 1);
         py += 11;
         c.drawBar(px, py, pw, 5, s.tubes() == 0 ? 0 : (float) s.rockets() / s.tubes(), AMBER, BG_DARK, BORDER_DIM);
@@ -217,10 +220,16 @@ public final class TabletFireApp implements TabletApp {
         c.drawText(px, py + 10, says[1], MUTED, 1);
 
         int by = y + mapH - 88;
-        boolean down = s.jacksWanted();
-        String jacks = s.jacks() > 0 && s.jacks() < 1 ? "JACKS MOVING" : down ? "RAISE JACKS" : "LOWER JACKS";
-        c.button(JACKS, px, by, pw, 15, jacks, CYAN, down, ctx.isHovered(JACKS), 1,
-                "It fires only with its jacks down,\nand drives only with them up");
+        if (s.usesPods()) {
+            boolean idle = s.crane() == CraneUse.NONE;
+            c.button(CRANE, px, by, pw, 15, craneLabel(s.crane()), idle ? MUTED : CYAN, s.crane() == CraneUse.BUSY,
+                    ctx.isHovered(CRANE), 1, "Put a full pod on the ground within\n5 blocks of the launcher, beside\nor behind the truck");
+        } else if (s.hasJacks()) {
+            boolean down = s.jacksWanted();
+            String jacks = s.jacks() > 0 && s.jacks() < 1 ? "JACKS MOVING" : down ? "RAISE JACKS" : "LOWER JACKS";
+            c.button(JACKS, px, by, pw, 15, jacks, CYAN, down, ctx.isHovered(JACKS), 1,
+                    "It fires only with its jacks down,\nand drives only with them up");
+        }
         by += 19;
         c.button(LAY, px, by, pw, 15, s.laying() ? "TURNING..." : s.onAim() ? "ON TARGET" : "TURN TO TARGET",
                 canHit(s) ? GREEN : MUTED, s.onAim(), ctx.isHovered(LAY), 1, "Point the launcher at the target");
@@ -230,10 +239,20 @@ public final class TabletFireApp implements TabletApp {
         c.button(ONE, px, by, half, 20, "FIRE 1", ready ? AMBER : MUTED, false, ctx.isHovered(ONE), 1,
                 "One rocket, to see where it lands");
         c.button(ALL, px + half + 4, by, pw - half - 4, 20, s.firing() ? "STOP" : "FIRE ALL", ready || s.firing() ? RED : MUTED,
-                s.firing(), ctx.isHovered(ALL), 1, s.firing() ? "Stop firing" : "Every rocket, two a second");
+                s.firing(), ctx.isHovered(ALL), 1, s.firing() ? "Stop firing" : s.usesPods() ? "Everything in the pod" : "Every rocket, two a second");
         by += 24;
         c.button(STOW, px, by, pw, 15, "STOW FOR THE ROAD", GREEN, false, ctx.isHovered(STOW), 1,
                 "Lay the tubes flat, facing forwards");
+    }
+
+    private static String craneLabel(CraneUse use) {
+        return switch (use) {
+            case NONE -> "NO POD IN REACH";
+            case LOAD -> "LOAD THE POD";
+            case SWAP -> "SWAP PODS";
+            case PUT_DOWN -> "PUT THE POD DOWN";
+            case BUSY -> "STOP THE CRANE";
+        };
     }
 
     private static int line(CrtCanvas c, int x, int w, int y, String name, String value) {
@@ -249,6 +268,12 @@ public final class TabletFireApp implements TabletApp {
 
     /** What stands in the way, and what to do about it. */
     private static String[] says(Status s) {
+        if (s.snag() == Snag.CRANE) {
+            return new String[] {"CRANE WORKING", "STAND CLEAR"};
+        }
+        if (s.usesPods() && s.snag() == Snag.EMPTY) {
+            return new String[] {"NO ROCKETS", "LOAD A FULL POD"};
+        }
         if (s.firing()) {
             return new String[] {"FIRING", "STAND CLEAR"};
         }
@@ -264,7 +289,8 @@ public final class TabletFireApp implements TabletApp {
                 case EMPTY -> new String[] {"NO ROCKETS", "LOAD THE TUBES"};
                 case JACKS_UP -> new String[] {"JACKS ARE UP", "LOWER THEM"};
                 case MOVING -> new String[] {"TURNING", "WAIT"};
-                case HITS_TRUCK, NONE -> s.onAim() ? new String[] {"READY", "TRY ONE ROCKET FIRST"}
+                case DRIVING -> new String[] {"STOP THE TRUCK", "TO FIRE"};
+                case HITS_TRUCK, NONE, CRANE, NO_TARGET, OFF_AIM -> s.onAim() ? new String[] {"READY", s.usesPods() ? "GUIDED ALL THE WAY" : "TRY ONE ROCKET FIRST"}
                         : new String[] {"NOT ON TARGET", "TURN TO TARGET"};
             };
         };
@@ -284,6 +310,7 @@ public final class TabletFireApp implements TabletApp {
                 centreZ = s.z();
             }
             case JACKS -> ask(s.jacksWanted() ? Order.JACKS_UP : Order.JACKS_DOWN, 0, 0);
+            case CRANE -> ask(Order.CRANE, 0, 0);
             case LAY -> ask(Order.LAY, 0, 0);
             case ONE -> ask(Order.FIRE_ONE, 0, 0);
             case ALL -> ask(s.firing() ? Order.STOP : Order.FIRE_ALL, 0, 0);

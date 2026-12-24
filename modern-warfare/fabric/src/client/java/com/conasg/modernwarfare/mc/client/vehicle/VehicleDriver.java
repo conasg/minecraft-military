@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -140,8 +141,10 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         double throttle = (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0);
         double steer = (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0);
         if (vehicle.isBraced()) {
+            VehicleLauncher launcher = vehicle.launcher();
+            boolean hasCrane = launcher != null && launcher.rack().crane() != null;
             if (throttle != 0) {
-                player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.raise_jacks",
+                player.sendOverlayMessage(Component.translatable(hasCrane ? "message.modern_warfare.crane.working" : "message.modern_warfare.launcher.raise_jacks",
                         JACKS.getTranslatedKeyMessage()));
             }
             return new DriverInput(0, steer, true);

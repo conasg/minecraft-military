@@ -47,6 +47,8 @@ final class LaunchEffects {
         SAM(1.26, 0.0, 0.85f, 60f, true),
         ABM(2.10, 0.0, 1.25f, 60f, true),
         ARTILLERY(1.32, 0.0, 0.80f, 60f, true),
+        GUIDED_ROCKET(1.94, 0.0, 1.05f, 60f, true),
+        TACTICAL_MISSILE(1.98, 0.0, 1.70f, 60f, true),
         BALLISTIC(2.42, 0.0, 1.90f, 60f, false),
         CRUISE(2.04, 0.34, 1.10f, 1.7f, true),
         ATTACK_DRONE(1.40, 0.34, 0.75f, 1.0f, true);
@@ -65,6 +67,11 @@ final class LaunchEffects {
             this.flame = flame;
         }
 
+        /** Whether it burns from the start, instead of being thrown out of its tube first. */
+        private boolean leavesLit() {
+            return this == ARTILLERY || this == GUIDED_ROCKET || this == TACTICAL_MISSILE;
+        }
+
         @Nullable
         static Motor of(CruiseMissileEntity missile) {
             if (missile instanceof OwaDroneEntity) {
@@ -74,6 +81,8 @@ final class LaunchEffects {
                 case SAM -> SAM;
                 case ABM -> ABM;
                 case ARTILLERY -> ARTILLERY;
+                case GUIDED_ROCKET -> GUIDED_ROCKET;
+                case TACTICAL_MISSILE -> TACTICAL_MISSILE;
                 case BALLISTIC -> BALLISTIC;
                 case CRUISE -> CRUISE;
                 case REENTRY -> null;
@@ -192,7 +201,7 @@ final class LaunchEffects {
             TRACKS.put(missile.getId(), track);
             if (!lit && perTick.y > 0.3 && speed < TUBE_EXIT_SPEED) {
                 popFromTube(missile.position(), motor);
-            } else if (lit && motor == Motor.ARTILLERY && missile.tickCount < 5) {
+            } else if (lit && motor.leavesLit() && missile.tickCount < 5) {
                 ignite(level, nozzle, forward, motor); // leaves the rail already burning
                 track.litAt = now;
             } else if (lit) {
@@ -310,6 +319,8 @@ final class LaunchEffects {
             case SAM -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 1.0f, 1.0f);
             case ABM -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 1.0f, 0.82f);
             case ARTILLERY -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 0.9f, 1.2f);
+            case GUIDED_ROCKET -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 1.0f, 0.92f);
+            case TACTICAL_MISSILE -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 1.0f, 0.66f);
             case BALLISTIC -> play(ModernWarfareSounds.INTERCEPTOR_LAUNCH, nozzle, 1.0f, 0.62f);
             case CRUISE -> play(ModernWarfareSounds.MISSILE_LAUNCH, nozzle, 1.0f, 1.0f);
             case ATTACK_DRONE -> play(ModernWarfareSounds.OWA_LAUNCH, nozzle, 1.0f, 1.0f);

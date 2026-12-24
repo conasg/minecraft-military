@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.vehicle.FuelTank;
 import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.SeatSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
@@ -265,22 +266,22 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
     }
 
-    /** A place in or on it that belongs to a seat. The gunner's turn with the launcher. */
+    /** A place in or on it that belongs to a seat. The gunner's may turn with the launcher. */
     public com.conasg.modernwarfare.core.math.Vec3 atSeat(int seat, com.conasg.modernwarfare.core.math.Vec3 place,
                                                           float partialTick) {
-        return launcher != null && launcher.rack().spec().gunner() == seat
+        return launcher != null && launcher.rack().spec().carries(seat)
                 ? launcher.rack().spec().swing(place, launcher.turn(partialTick)) : place;
     }
 
     /** Which way a seat faces, in degrees to the right of the vehicle's nose. */
     public double seatFacing(int seat) {
         double facing = spec.seats().get(seat).facing();
-        return launcher != null && launcher.rack().spec().gunner() == seat ? facing - launcher.rack().turn() : facing;
+        return launcher != null && launcher.rack().spec().carries(seat) ? facing - launcher.rack().turn() : facing;
     }
 
     /** How far a seat has turned in the last tick by itself, in the game's degrees. */
     public double seatTurned(int seat) {
-        return launcher != null && launcher.rack().spec().gunner() == seat ? -launcher.turnedNow() : 0;
+        return launcher != null && launcher.rack().spec().carries(seat) ? -launcher.turnedNow() : 0;
     }
 
     /** Whether the engine is turning over. */
@@ -747,7 +748,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         Vec3 middle = getBoundingBox().getCenter();
         OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z, litres);
         if (launcher != null) {
-            int rockets = launcher.rack().rockets();
+            int rockets = launcher.rack().pod() == PodKind.MISSILE ? 6 * launcher.rack().rockets()
+                    : launcher.rack().pod() == PodKind.ROCKETS ? 2 * launcher.rack().rockets() : launcher.rack().rockets();
+            launcher.rack().stopCrane();
+            launcher.rack().setPod(null, 0);
             for (int i = 0; i < launcher.rack().spec().tubes().size(); i++) {
                 launcher.rack().setLoaded(i, false);
             }
@@ -959,6 +963,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (launcher == null) {
             return false;
         }
+        if (launcher.rack().crane() != null && (held.getItem() instanceof RocketPodItem
+                || held.is(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM))) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.crane.how"));
+            return true;
+        }
         if (held.is(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM)) {
             if (launcher.isInReach(player)) {
                 launcher.load(level, player, held);
@@ -973,8 +982,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.paired", getName()));
             return true;
         }
-        return hand == InteractionHand.MAIN_HAND && held.isEmpty() && player.isSecondaryUseActive()
-                && launcher.isInReach(player) && launcher.unload(level, player);
+        return launcher.rack().crane() == null && hand == InteractionHand.MAIN_HAND && held.isEmpty()
+                && player.isSecondaryUseActive() && launcher.isInReach(player) && launcher.unload(level, player);
     }
 
     // --- Seats ---------------------------------------------------------------------------------
@@ -1183,7 +1192,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             for (ItemStack stack : cargo.unloadAll()) {
                 drop(level, position().add(0, 1, 0), stack);
             }
-            if (launcher != null && launcher.rack().rockets() > 0) {
+            PodKind pod = launcher == null ? null : launcher.rack().pod();
+            if (pod != null) {
+                drop(level, position().add(0, 1, 0), RocketPodItem.of(pod, launcher.rack().fullTubes()));
+            } else if (launcher != null && launcher.rack().rockets() > 0) {
                 drop(level, position().add(0, 1, 0),
                         new ItemStack(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM, launcher.rack().rockets()));
             }

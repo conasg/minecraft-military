@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:empty_pod",
+    "modern_warfare:guided_rocket",
+    "modern_warfare:guided_rocket",
+    "modern_warfare:guided_rocket",
+    "modern_warfare:guided_rocket",
+    "modern_warfare:guided_rocket",
+    "modern_warfare:guided_rocket"
+  ],
+  "result": {
+    "id": "modern_warfare:rocket_pod",
+    "count": 1
+  }
+}
