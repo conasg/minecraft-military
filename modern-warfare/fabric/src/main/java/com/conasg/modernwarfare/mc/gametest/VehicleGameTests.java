@@ -708,7 +708,8 @@ public class VehicleGameTests {
 
     private static void landedNear(ServerPlayer crew, BlockPos target, int count) {
         List<BlockPos> hits = FirePayloads.answer(crew, ask(Order.ASK, target)).hits();
-        check(hits.size() == count, "still in the air");
+        check(hits.size() == count, "still in the air: " + hits.size() + " of " + count + " down, " + crew.level().getEntitiesOfClass(
+                BallisticMissileEntity.class, new AABB(target).inflate(600, 2000, 600)).stream().map(Entity::position).toList());
         BlockPos hit = hits.getLast();
         double off = Math.hypot(hit.getX() - target.getX(), hit.getZ() - target.getZ());
         check(off < 6, "it landed " + off + " blocks off");

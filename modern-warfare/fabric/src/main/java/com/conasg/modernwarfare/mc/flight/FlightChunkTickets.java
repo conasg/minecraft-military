@@ -11,6 +11,8 @@ import com.conasg.modernwarfare.core.warhead.ThermobaricWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.overpressure.mc.engine.BlastChunkTickets;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -19,6 +21,9 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Shared self-expiring chunk-ticket policy for long-range flying entities and ballistic reentry. */
 public final class FlightChunkTickets {
@@ -36,12 +41,30 @@ public final class FlightChunkTickets {
     private FlightChunkTickets() {
     }
 
+    /** Missiles in the air, and how much land each keeps around it. */
+    private static final Map<Entity, Integer> FLYING = new WeakHashMap<>();
+
     public static void register() {
-        // Static initializers perform registration.
+        ServerTickEvents.END_SERVER_TICK.register(server -> waitForLand());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> FLYING.clear());
+    }
+
+    /**
+     * A missile asks for land as it flies. If it gets to the edge before that land is ready it stops, and could not ask
+     * again. Its ticket would run out and it would hang there for good, so we ask for it.
+     */
+    private static void waitForLand() {
+        FLYING.keySet().removeIf(Entity::isRemoved);
+        FLYING.forEach((missile, radius) -> {
+            if (missile.level() instanceof ServerLevel level && !level.isPositionEntityTicking(missile.blockPosition())) {
+                keepLoaded(missile, MISSILE, radius);
+            }
+        });
     }
 
     public static void keepMissileLoaded(Entity entity, int radius) {
         keepLoaded(entity, MISSILE, radius);
+        FLYING.put(entity, radius);
     }
 
     public static void keepDroneLoaded(Entity entity, int radius) {

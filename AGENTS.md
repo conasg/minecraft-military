@@ -143,6 +143,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - An engine's sound is an `EngineVoice` (`:core`) and six loops named `<recordings>_engine_…` (vehicles with the same engine share them): three speeds, each on and off the pedal. `EngineRunner` (`:core`) works the gears. The user tunes engines by ear in `modern-warfare/blender/engine_tuner.html` (open it in a browser). Put the copied settings in `blender/engines/<recordings>.json`, run `build_truck_sounds.py`, and copy the driving ones into the `EngineVoice`; a test compares them. The page and the script hold the same recipe and must give the same wave, so change both together.
 - The recipe follows measurements of a real diesel V8: low notes repeat every turn of the engine, notes above 2.5 kHz never do, and nothing up there is a separate tap. Bursts of hiss at each bang sound like a raspberry. The recording is for non-commercial use, so never add any of it to the project.
 - To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
+- `FlightChunkTickets` keeps asking for land for a missile that has reached the edge of what is loaded. Without that it stops in mid-air for good.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 
 ## Camera Feeds
