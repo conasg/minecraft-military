@@ -387,10 +387,22 @@ final class CameraFeedRenderer {
 
         withCamera(mc, proj, rotation, () -> {
             try (FeatureRenderDispatcher.PreparedFrame frame =
-                         mc.gameRenderer.featureRenderDispatcher().prepareFrame(SUBMITS);
-                 RenderPass pass = scenePass(feed, "ModernWarfare Camera Feed Scene")) {
-                RenderSystem.bindDefaultUniforms(pass);
-                FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+                         mc.gameRenderer.featureRenderDispatcher().prepareFrame(SUBMITS)) {
+                try (RenderPass pass = scenePass(feed, "ModernWarfare Camera Feed Scene")) {
+                    RenderSystem.bindDefaultUniforms(pass);
+                    frame.executeSolid(pass);
+                }
+                // Explosion clouds must not stop at puffs of smoke
+                if (BlastPostEffect.wantsSolidDepth()) {
+                    BlastPostEffect.keepSolidDepth(feed.picture, true);
+                }
+                try (RenderPass pass = scenePass(feed, "ModernWarfare Camera Feed See-through")) {
+                    RenderSystem.bindDefaultUniforms(pass);
+                    frame.executeTranslucent(pass);
+                    frame.executeTranslucentAfterTerrain(pass);
+                    frame.executeSeeThrough(pass);
+                    frame.executeAlwaysOnTop(pass);
+                }
             }
         });
         particles.reset();

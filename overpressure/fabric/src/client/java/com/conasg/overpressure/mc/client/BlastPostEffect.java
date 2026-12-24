@@ -73,6 +73,7 @@ public final class BlastPostEffect {
     private static final BindGroupLayout LAYOUT = sceneInputs()
             .withUniform("SmokeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("HeatSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("SolidDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .build();
 
     private static BindGroupLayout.Builder sceneInputs() {
@@ -121,6 +122,11 @@ public final class BlastPostEffect {
         private TextureTarget smoke;
         @Nullable
         private TextureTarget heat;
+        /** Depth of the scene before anything see-through was drawn. */
+        @Nullable
+        private TextureTarget solid;
+        /** Whether {@link #solid} belongs to the picture being drawn now. */
+        private boolean solidReady;
 
         private static TextureTarget fit(@Nullable TextureTarget old, String name, int width, int height, GpuFormat format) {
             if (old != null && old.width == width && old.height == height) {
@@ -170,6 +176,34 @@ public final class BlastPostEffect {
         return wroteThermalAlphaThisFrame;
     }
 
+    /** Whether there are clouds to draw, for which {@link #keepSolidDepth} is worth calling. */
+    public static boolean wantsSolidDepth() {
+        return !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
+    }
+
+    /**
+     * Remembers how far away everything solid is. Call between drawing that and drawing glass, water and
+     * particles, or clouds will stop short at those and show holes in their shape.
+     */
+    public static void keepSolidDepth(RenderTarget target, boolean remote) {
+        GpuTexture depth = target.getDepthTexture();
+        if (depth == null) {
+            return;
+        }
+        Canvases canvases = remote ? REMOTE : PLAYER;
+        TextureTarget solid = canvases.solid;
+        if (solid == null || solid.width != target.width || solid.height != target.height) {
+            if (solid != null) {
+                solid.destroyBuffers();
+            }
+            solid = new TextureTarget("Overpressure Solid Depth", target.width, target.height,
+                    GpuFormat.RGBA8_UNORM, depth.getFormat());
+            canvases.solid = solid;
+        }
+        solid.copyDepthFrom(target);
+        canvases.solidReady = true;
+    }
+
     public static void apply(
             RenderTarget mainTarget,
             Matrix4f levelProj,
@@ -213,6 +247,9 @@ public final class BlastPostEffect {
             float partialTick,
             boolean remote,
             boolean thermalMode) {
+        Canvases canvases = remote ? REMOTE : PLAYER;
+        TextureTarget solid = canvases.solidReady ? canvases.solid : null;
+        canvases.solidReady = false;
         List<ClientBlastInstance> activeBlasts = ClientBlastManager.active();
         boolean hasTrauma = !remote && ClientTraumaState.hasActivePostEffect();
         boolean hasRad = !remote && ClientRadiationState.hasActiveEffect();
@@ -235,7 +272,9 @@ public final class BlastPostEffect {
             return false;
         }
 
-        Canvases canvases = remote ? REMOTE : PLAYER;
+        GpuTextureView kept = solid != null && solid.width == width && solid.height == height
+                ? solid.getDepthTextureView() : null;
+        GpuTextureView solidView = kept != null ? kept : depthView;
         TextureTarget scene = Canvases.fit(canvases.scene, "Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM);
         canvases.scene = scene;
         GpuTexture scratchTex = scene.getColorTexture();
@@ -484,6 +523,9 @@ public final class BlastPostEffect {
             pass.setUniform("BlastParams", params.slice());
         };
 
+        Consumer<RenderPass> cloudInputs = sceneInputs.andThen(pass -> pass.setUniform("DepthSampler", solidView,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)));
+
         // With nothing to lay over the scene, any picture will do
         GpuTextureView smokeView = scratchView;
         GpuTextureView heatView = scratchView;
@@ -493,11 +535,11 @@ public final class BlastPostEffect {
             int smokeHeight = Math.max(1, height / shrink);
             canvases.smoke = Canvases.fit(canvases.smoke, "Overpressure Blast Smoke", smokeWidth, smokeHeight,
                     GpuFormat.RGBA16_FLOAT);
-            smokeView = drawClouds(encoder, SMOKE_PIPELINE, canvases.smoke, sceneInputs, scratchView);
+            smokeView = drawClouds(encoder, SMOKE_PIPELINE, canvases.smoke, cloudInputs, scratchView);
             if (thermalMode) {
                 canvases.heat = Canvases.fit(canvases.heat, "Overpressure Blast Heat", smokeWidth, smokeHeight,
                         GpuFormat.RGBA8_UNORM);
-                heatView = drawClouds(encoder, HEAT_PIPELINE, canvases.heat, sceneInputs, scratchView);
+                heatView = drawClouds(encoder, HEAT_PIPELINE, canvases.heat, cloudInputs, scratchView);
             }
         }
 
@@ -506,6 +548,7 @@ public final class BlastPostEffect {
             sceneInputs.accept(pass);
             pass.setUniform("SmokeSampler", smokeView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("HeatSampler", heatView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("SolidDepthSampler", solidView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(3, 1, 0, 0);
         }
         return thermalMode;

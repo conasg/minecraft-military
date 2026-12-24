@@ -13,6 +13,12 @@ uniform sampler2D VoxelOccSampler;
 #ifndef SMOKE_PASS
 uniform sampler2D SmokeSampler;
 uniform sampler2D HeatSampler;
+// Depth without glass, water, particles or puffs of smoke. The passes that draw clouds get this as DepthSampler:
+// a cloud that stopped at such things would have holes in their shape.
+uniform sampler2D SolidDepthSampler;
+#define CLOUD_DEPTH SolidDepthSampler
+#else
+#define CLOUD_DEPTH DepthSampler
 #endif
 
 // std140 layout matching BlastPostEffect.java (848 bytes total)
@@ -117,8 +123,9 @@ vec3 reconstructRelWorldPos(vec2 uv, float rawDepth) {
     return world.xyz / max(abs(world.w), 1e-6);
 }
 
+// How far away the clouds end here
 float distanceAt(vec2 uv) {
-    float depth = textureLod(DepthSampler, uv, 0.0).r;
+    float depth = textureLod(CLOUD_DEPTH, uv, 0.0).r;
     return depth > 0.00001 ? length(reconstructRelWorldPos(uv, depth)) : 1200.0;
 }
 
@@ -954,6 +961,18 @@ vec3 sampleFireball(vec3 p, vec3 fc, float R, float turb, float life, float ageS
     return vec3(dens, heat, sootFold);
 }
 
+// How much light each block of a cloud stops, where it is thickest. `size` is the radius it is drawn within.
+float cloudDensity(int style, bool nuclear, float size) {
+    if (style == 3) {
+        return 0.36;
+    }
+    if (style == 2) {
+        return 1.25 / max(1.0, sqrt(size * 0.12));
+    }
+    float thin = (style == 1 && !nuclear) ? 0.58 : (style == 0 ? 0.68 : 1.0);
+    return 2.3 * thin / max(1.0, pow(size * 0.08, 0.55));
+}
+
 // Analytic chord length (in unit-sphere diameters, 0..2) of ray `ro + rd * t` (t >= 0) through
 // an axis-aligned ellipsoid centered at `center` with semi-axes `radii`. Zero loops, ~8 ALU ops.
 float analyticEllipsoidChord(vec3 ro, vec3 rd, vec3 center, vec3 radii) {
@@ -976,17 +995,26 @@ float analyticEllipsoidChord(vec3 ro, vec3 rd, vec3 center, vec3 radii) {
     return (t1 - t0) * sqrt(a);
 }
 
+// How many times over an ellipsoid of smoke stops the light, where each block of it stops `thickness`. However dark
+// the middle, the rim fades: smoke has no edge, and the sun is a disc.
+float smokeDepth(vec3 ro, vec3 rd, vec3 center, vec3 radii, float thickness) {
+    float chord = analyticEllipsoidChord(ro, rd, center, radii);
+    float stopped = 1.0 - exp(-chord * chord * 0.5 / length(rd / max(radii, vec3(0.25))) * thickness);
+    return -log(1.0 - 0.98 * stopped * smoothstep(0.0, 1.35, chord));
+}
+
 // Analytic sun-directional shadow opacity [0..1] cast by a rising mushroom cloud or dust column
-// onto world geometry at blast-local position `p0` (zero raymarch loops, zero texture fetches).
+// onto world geometry at blast-local position `p0` (zero raymarch loops, zero texture fetches). It follows how much
+// smoke the sunlight has to cross: a mushroom cloud brings darkness, the last wisps of a small one next to nothing.
 float analyticPlumeGroundShadow(
         vec3 p0, vec3 sunDir, int style, bool surfaceContact, bool nuclear,
         float capY, float majorR, float minorR, float capFlatten,
-        float ageSec, float globalFade, float fbStr) {
+        float ageSec, float globalFade, float fbStr, float phase) {
     if (globalFade <= 0.01) {
         return 0.0;
     }
 
-    float shadow = 0.0;
+    float depth = 0.0; // how many times over the light is stopped
     if (style == 1) {
         float capMajor = capRingRadius(majorR, capFlatten, nuclear);
         float vSquash = 1.0 - 0.40 * capFlatten;
@@ -996,13 +1024,9 @@ float analyticPlumeGroundShadow(
         float capRX = (capMajor + minorR * 1.15) * penumbra;
         float capRY = max(minorR * 1.18 * vSquash, 1.5) * penumbra;
 
-        float capChord = analyticEllipsoidChord(p0, sunDir, vec3(0.0, capY, 0.0), vec3(capRX, capRY, capRX));
-        float capOpacity = nuclear
-                ? mix(0.15, 0.96, smoothstep(1.2, 7.5, ageSec))
-                : 0.74;
-        float capShadow = (1.0 - exp(-capChord * 1.38)) * capOpacity;
-
-        float stemShadow = 0.0;
+        float thickness = cloudDensity(style, nuclear, max(capY * 0.62, capRX + minorR))
+                * (nuclear ? mix(0.06, 0.6, smoothstep(1.2, 7.5, ageSec)) : 0.5);
+        depth = smokeDepth(p0, sunDir, vec3(0.0, capY, 0.0), vec3(capRX, capRY, capRX), thickness);
         if (surfaceContact && capY > 3.0) {
             float stemGrow = nuclear ? smoothstep(0.6, 7.0, ageSec) : smoothstep(0.1, 1.8, ageSec);
             float stemTop = capY * stemGrow;
@@ -1031,26 +1055,31 @@ float analyticPlumeGroundShadow(
                         stemChord = 2.0 * sqrt(max(0.0, 1.0 - (rXZ * rXZ) / (stemR * stemR)));
                     }
                 }
-                stemShadow = (1.0 - exp(-stemChord * 1.10)) * (nuclear ? 0.82 : 0.56) * stemGrow;
+                depth += stemChord * stemChord * 0.5 * stemR * thickness * 0.6 * stemGrow;
             }
         }
-        shadow = 1.0 - (1.0 - capShadow) * (1.0 - stemShadow);
     } else if (style == 2) {
         float colR = max(3.5, majorR * 1.35);
         float colH = max(6.0, min(28.0, capY * 0.85 + ageSec * 1.1));
-        float colChord = analyticEllipsoidChord(p0, sunDir, vec3(0.0, colH * 0.52, 0.0), vec3(colR, colH * 0.58, colR));
-        shadow = (1.0 - exp(-colChord * 1.05)) * 0.58;
+        depth = smokeDepth(p0, sunDir, vec3(0.0, colH * 0.52, 0.0), vec3(colR, colH * 0.58, colR),
+                cloudDensity(style, nuclear, max(colR * 1.8, colH * 0.72)) * 0.5);
     } else if (style == 0) {
         float colR = max(1.4, majorR * 1.10);
         float colH = max(2.0, capY * 1.12);
-        float colChord = analyticEllipsoidChord(
-                p0, sunDir, vec3(0.0, colH * 0.55, 0.0) + smokeDrift(ageSec) * 0.55, vec3(colR, colH * 0.55, colR));
-        shadow = (1.0 - exp(-colChord * 1.05)) * 0.55 * exp(-max(0.0, ageSec - 5.0) / 11.0);
+        // The same lobes, thinning at the same pace, as the cloud in sampleGroundBurst
+        placeBurstLobes(colR, colH, surfaceContact, phase, smokeDrift(ageSec));
+        float foot = mix(1.0, 0.6, smoothstep(2.0, 7.0, ageSec));
+        float thickness = cloudDensity(style, nuclear, max(colR * 2.2, colH * 0.6)) * 0.4 * foot
+                * exp(-max(0.0, ageSec - 3.5) / 3.8) * smoothstep(0.05, 0.6, ageSec);
+        for (int k = 0; k < 5; k++) {
+            float lobe = burstLobes[k].w * 1.12;
+            depth += smokeDepth(p0, sunDir, burstLobes[k].xyz, vec3(lobe, lobe * 1.1, lobe), thickness);
+        }
     }
 
     // Incandescent young fireballs illuminate rather than shadow; shadow deepens as the cloud cools
     float coolGate = 1.0 - 0.72 * smoothstep(0.32, 0.92, fbStr);
-    return clamp(shadow * globalFade * coolGate, 0.0, 0.92);
+    return clamp((1.0 - exp(-depth * globalFade)) * coolGate, 0.0, 0.92);
 }
 
 // Raytraces direct blast-light visibility [0..1] from surface pixel hitRel toward fireball lightPos:
@@ -1271,14 +1300,17 @@ void main() {
 
         // Rising hot air above the fire and young smoke
         float heat = max(b4.z, exp(-b3.x / (nuclear ? 14.0 : 2.5)) * 0.7);
-        if (style <= 2 && heat > 0.02 && fbR > 0.5 && tClosest > 1.0 && tClosest < sceneDist) {
-            vec3 q = rd * tClosest - b0.xyz - vec3(0.0, Blasts[base + 5].x, 0.0);
+        if (style <= 2 && heat > 0.02 && fbR > 0.5) {
+            // The hottest air on the way to whatever is seen here
+            float tHot = clamp(tClosest, 0.0, sceneDist);
+            vec3 q = rd * tHot - b0.xyz - vec3(0.0, Blasts[base + 5].x, 0.0);
             q.y *= q.y > 0.0 ? 0.45 : 1.0;
-            float amount = heat * exp(-dot(q, q) / (fbR * fbR * 3.2));
-            if (amount > 0.01) {
-                vec3 c = (rd * tClosest - b0.xyz) / (fbR * 1.6) - vec3(0.0, ScreenAndTime.z * 0.55, 0.0);
+            // Air close to the eye bends the view of nothing
+            float amount = heat * exp(-dot(q, q) / (fbR * fbR * 3.2)) * smoothstep(0.0, 14.0, tHot);
+            if (amount > 0.002) {
+                vec3 c = (rd * tHot - b0.xyz) / (fbR * 1.6) - vec3(0.0, ScreenAndTime.z * 0.55, 0.0);
                 vec2 wobble = unpackCurl(noiseVol(c)).xy;
-                refractUv += wobble * amount * 0.45 * fbR / max(tClosest, 8.0) * vec2(0.10 / aspect, 0.10);
+                refractUv += wobble * amount * 0.45 * fbR / max(tHot, 8.0) * vec2(0.10 / aspect, 0.10);
             }
         }
     }
@@ -1426,7 +1458,7 @@ void main() {
                             : (pixelAtSurface ? 1.0 : smoothstep(0.10, 0.28, dot(col, LUMA)));
                     float sh = analyticPlumeGroundShadow(
                             hitLocal, sunDir, style, surfaceContact, nuclear,
-                            b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z) * sunlitMask;
+                            b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z, b6.z) * sunlitMask;
                     cloudShadowVis *= (1.0 - sh);
                 }
                 float totalShadow = (1.0 - cloudShadowVis) * sunElevGate * sunLitSurface;
@@ -1524,7 +1556,7 @@ void main() {
     // 5. Lay the clouds over the scene
     if (blastCount > 0 || GasVolumes[1].w > 0.5 || GasVolumes[4].w > 0.5) {
         vec2 corner;
-        vec4 w = smokeWeights(uv, sceneDist, vec2(textureSize(SmokeSampler, 0)), corner);
+        vec4 w = smokeWeights(uv, distanceAt(uv), vec2(textureSize(SmokeSampler, 0)), corner);
         vec4 smoke = blendTexels(SmokeSampler, corner, w);
         col = col * smoke.a + smoke.rgb;
         if (writeThermalAlpha) {
@@ -1665,12 +1697,14 @@ void main() {
         vec2 hit = intersectSphere(rd, boundCenter, boundR);
         float tMin = max(0.25, hit.x);
         float tMax = min(sceneDist, hit.y);
-        if (tMin >= tMax) {
+        // A line of sight that misses the cloud still passes through the glow around the fire
+        bool missed = tMin >= tMax;
+        if (missed && !fireballLive) {
             continue;
         }
 
         const int MAX_STEPS = 80;
-        float marchLen = tMax - tMin;
+        float marchLen = max(tMax - tMin, 0.0);
         float dtIn = max(featureStep, marchLen / 72.0);
         float t = tMin + dtIn * jitter;
 
@@ -1704,10 +1738,7 @@ void main() {
             baseAlbedo = mix(baseAlbedo, vec3(0.17, 0.16, 0.155), soot * (0.20 + 0.55 * coreHeat) * (style == 0 ? 0.72 : 0.45));
         }
 
-        float heDensityMult = (style == 1 && !nuclear) ? 0.58 : (style == 0 ? 0.68 : 1.0);
-        float densityScale = (style == 3) ? 0.36
-                : (style == 2 ? (1.25 / max(1.0, sqrt(boundR * 0.12)))
-                : ((2.3 * heDensityMult) / max(1.0, pow(boundR * 0.08, 0.55))));
+        float densityScale = cloudDensity(style, nuclear, boundR);
         float fbExt = 3.2 / max(0.5, fbRad);
         float lightStep0 = (style == 1) ? max(0.8, minorR * 0.25) : max(0.6, featureStep * 1.3);
 
@@ -1718,7 +1749,7 @@ void main() {
         float topY = (style == 1) ? capY + minorR : max(2.2, capY * 1.15);
 
         for (int s = 0; s < MAX_STEPS; s++) {
-            if (t >= tMax || transmittance < 0.02) {
+            if (missed || t >= tMax || transmittance < 0.02) {
                 break;
             }
             vec3 pRel = rd * t;
@@ -1917,8 +1948,9 @@ void main() {
         // Subtle glare/bloom around a live fireball (camera & eye scatter), tinted by its temperature
         if (fireballLive) {
             vec3 fbCenter = b0.xyz + fbCenterLocal;
-            float tFb = dot(fbCenter, rd);
-            if (tFb > 0.2) {
+            // Looking away, the nearest point of the view is the eye itself, so the glow has no edge to fly through
+            float tFb = max(dot(fbCenter, rd), 0.0);
+            {
                 float fbDepthGate = hasSceneHit ? smoothstep(tFb - 1.5, tFb + 4.5, sceneDist) : 1.0;
                 if (camUnderRoof && hasSceneHit && surfaceOutdoors < 0.5 && dot(accumEmit, accumEmit) < 0.0001) {
                     fbDepthGate = 0.0;
