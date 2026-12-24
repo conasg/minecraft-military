@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.vehicle.Cannon;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.Turret;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
@@ -21,7 +22,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * A vehicle's turret: what its gunner tells it to do, and where it points.
+ * A vehicle's turret: what its gunner or commander tells it to do, and where it points.
  *
  * <p>The server works out which way in the world the gun should point and shares that. Every game then turns the
  * turret by itself on top of its own copy of the vehicle, so the gun looks steady however the vehicle moves.
@@ -43,6 +44,8 @@ public final class VehicleTurret {
     /** A game's own idea of the turret is pulled back to the server's if it strays this far, in degrees. */
     private static final double ASTRAY = 2.0;
     private static final double FINE = 1000.0;
+    /** How fast the picture of somebody who only watches follows, each tick. */
+    private static final double SMOOTH = 0.6;
 
     private final VehicleEntity vehicle;
     private final TurretSpec spec;
@@ -51,16 +54,14 @@ public final class VehicleTurret {
     private final Random random = new Random();
 
     // Server
-    private int handTicks;
-    private double yaw;
-    private double pitch;
-    private boolean trigger;
-    private boolean besideTrigger;
-    @Nullable
-    private ServerPlayer gunner;
+    private final SightControl control = new SightControl();
+    private final Eye gunner;
+    private final Eye commander;
 
     // Both
-    private boolean manned;
+    private SightControl.Hands hands = SightControl.Hands.NOBODY;
+    private double yaw;
+    private double pitch;
     private Vec3 wanted = new Vec3(0, 0, 1);
     private double range = FURTHEST;
 
@@ -68,6 +69,10 @@ public final class VehicleTurret {
     private double turnBefore;
     private double raiseBefore;
     private double effort;
+    private double seenYaw;
+    private double seenPitch;
+    private double seenYawBefore;
+    private double seenPitchBefore;
     private int sinceShot = 100;
     private int sinceBullet = 100;
 
@@ -76,6 +81,30 @@ public final class VehicleTurret {
         this.spec = spec;
         this.turret = new Turret(spec);
         this.gun = new Cannon(spec);
+        this.gunner = new Eye(spec.gunner());
+        this.commander = new Eye(spec.commander());
+    }
+
+    /** Somebody at the sight, as their game last told us. */
+    private static final class Eye {
+        private final int seat;
+        @Nullable
+        private ServerPlayer player;
+        private double yaw;
+        private double pitch;
+        private boolean trigger;
+        private boolean beside;
+        private ShellKind kind = ShellKind.EXPLOSIVE;
+        private int ticks;
+
+        private Eye(int seat) {
+            this.seat = seat;
+        }
+
+        private boolean isThere(VehicleEntity vehicle) {
+            ServerPlayer who = player;
+            return ticks > 0 && who != null && vehicle.seatOf(who) == seat;
+        }
     }
 
     public VehicleEntity vehicle() {
@@ -88,6 +117,30 @@ public final class VehicleTurret {
 
     public Cannon gun() {
         return gun;
+    }
+
+    /** Whether somebody in this seat can use the sight. */
+    public boolean hasSight(int seat) {
+        return seat >= 0 && (seat == spec.gunner() || seat == spec.commander());
+    }
+
+    public SightControl.Hands hands() {
+        return hands;
+    }
+
+    /** Whether the other of the two at the sight has the gun, so that this one only watches. */
+    public boolean isWatchedFrom(int seat) {
+        return (hands == SightControl.Hands.GUNNER && seat == spec.commander())
+                || (hands == SightControl.Hands.COMMANDER && seat == spec.gunner());
+    }
+
+    /** Which way whoever has the gun looks, in the game's degrees, on this computer. */
+    public float seenYaw(float partialTick) {
+        return (float) (seenYawBefore + Turret.wrap(seenYaw - seenYawBefore) * partialTick);
+    }
+
+    public float seenPitch(float partialTick) {
+        return (float) (seenPitchBefore + (seenPitch - seenPitchBefore) * partialTick);
     }
 
     /** How far away the thing in the sight is. */
@@ -169,55 +222,63 @@ public final class VehicleTurret {
 
     // --- The server ----------------------------------------------------------------------------
 
-    /** What the gunner is doing: which way they look through the sight, in the game's degrees, and the triggers. */
+    /** What somebody at the sight is doing: which way they look through the sight, in the game's degrees, and the triggers. */
     public void hold(ServerPlayer player, double newYaw, double newPitch, boolean fire, boolean beside, ShellKind kind) {
-        if (vehicle.seatOf(player) != spec.gunner()) {
+        int seat = vehicle.seatOf(player);
+        if (!hasSight(seat)) {
             return;
         }
-        gunner = player;
-        yaw = newYaw;
-        pitch = Vec3.clamp(newPitch, -90, 90);
-        trigger = fire;
-        besideTrigger = beside;
-        gun.choose(kind);
-        handTicks = HAND_TICKS;
+        Eye eye = seat == spec.gunner() ? gunner : commander;
+        eye.player = player;
+        eye.yaw = newYaw;
+        eye.pitch = Vec3.clamp(newPitch, -90, 90);
+        eye.trigger = fire;
+        eye.beside = beside;
+        eye.kind = kind;
+        eye.ticks = HAND_TICKS;
     }
 
     void tick(ServerLevel level) {
         turnBefore = turret.turn();
         raiseBefore = turret.raise();
         vehicle.damage().setTurretTurn(turret.turn());
-        ServerPlayer hands = gunner;
-        if (handTicks > 0) {
-            handTicks--;
-        }
-        manned = handTicks > 0 && hands != null && vehicle.seatOf(hands) == spec.gunner() && !isBroken();
-        if (!manned || hands == null) {
-            trigger = false;
-            besideTrigger = false;
+        gunner.ticks = Math.max(0, gunner.ticks - 1);
+        commander.ticks = Math.max(0, commander.ticks - 1);
+        boolean works = !isBroken();
+        control.tick(works && gunner.isThere(vehicle), works && commander.isThere(vehicle), commander.trigger,
+                gunner.trigger || gunner.beside, commander.trigger || commander.beside);
+        hands = control.hands();
+        Eye eye = hands == SightControl.Hands.COMMANDER ? commander : gunner;
+        ServerPlayer player = eye.player;
+        if (hands == SightControl.Hands.NOBODY || player == null) {
             gun.tick(false);
             gun.tickBeside(false);
             return;
         }
+        boolean trigger = eye.trigger && control.mayFire();
+        boolean beside = eye.beside && control.mayFire();
+        gun.choose(eye.kind);
+        yaw = eye.yaw;
+        pitch = eye.pitch;
         VehicleState state = vehicle.state();
-        aim(level, state);
+        aim(level, state, beside && !trigger ? ShellKind.BULLET : gun.chosen());
         turret.step(state.rotation(), wanted);
         if (gun.tick(trigger)) {
-            shoot(level, state, hands, gun.chosen(), turret.muzzle(), SPREAD);
+            shoot(level, state, player, gun.chosen(), turret.muzzle(), SPREAD);
         }
-        if (gun.tickBeside(besideTrigger)) {
-            shoot(level, state, hands, ShellKind.BULLET, spec.portAt(turret.turn(), turret.raise()), BULLET_SPREAD);
+        if (gun.tickBeside(beside)) {
+            shoot(level, state, player, ShellKind.BULLET, spec.portAt(turret.turn(), turret.raise()), BULLET_SPREAD);
         }
     }
 
-    private void shoot(ServerLevel level, VehicleState state, ServerPlayer hands, ShellKind kind, Vec3 from, double spread) {
+    private void shoot(ServerLevel level, VehicleState state, ServerPlayer player, ShellKind kind, Vec3 from, double spread) {
         Vec3 stray = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread);
-        Shells.fire(level, vehicle, hands, kind, Conv.mc(state.toWorld(from)),
+        Shells.fire(level, vehicle, player, kind, Conv.mc(state.toWorld(from)),
                 Conv.mc(state.rotation().rotate(turret.direction()).add(stray).normalize()));
     }
 
     /** Points the gun so that its shell meets what the sight looks at. The two are half a block apart. */
-    private void aim(ServerLevel level, VehicleState state) {
+    private void aim(ServerLevel level, VehicleState state, ShellKind kind) {
         Vec3 eye = state.toWorld(spec.sightAt(turret.turn()));
         double up = Math.toRadians(-pitch);
         double round = Math.toRadians(yaw);
@@ -225,7 +286,6 @@ public final class VehicleTurret {
         range = measure(level, Conv.mc(eye), Conv.mc(look));
         Vec3 pivot = state.toWorld(spec.ring().add(TurretSpec.turned(spec.trunnion(), turret.turn())));
         Vec3 to = eye.add(look.scale(Math.max(range, NEAREST))).sub(pivot);
-        ShellKind kind = besideTrigger && !trigger ? ShellKind.BULLET : gun.chosen();
         double raise = kind.raiseFor(to.horizontalLength(), to.y());
         Vec3 over = to.horizontalLength() > 1e-3 ? to.horizontalUnit() : look.horizontalUnit();
         wanted = over.scale(Math.cos(raise)).add(0, Math.sin(raise), 0);
@@ -266,11 +326,14 @@ public final class VehicleTurret {
         List<Integer> out = new ArrayList<>(loaded.subList(0, 3));
         out.add((int) Math.round(turret.turn() * FINE));
         out.add((int) Math.round(turret.raise() * FINE));
-        out.add(manned ? 1 : 0);
+        out.add(hands.ordinal());
         out.add((int) Math.round(Math.toDegrees(Math.atan2(wanted.x(), wanted.z())) * FINE));
         out.add((int) Math.round(Math.toDegrees(Math.asin(Vec3.clamp(wanted.y(), -1, 1))) * FINE));
         out.add((int) Math.round(range * 10));
-        out.add(loaded.get(3)); // last, as vehicles saved before there was a machine gun do not have it
+        // From here on, what vehicles saved by older versions do not have
+        out.add(loaded.get(3));
+        out.add((int) Math.round(yaw * FINE));
+        out.add((int) Math.round(pitch * FINE));
         return List.copyOf(out);
     }
 
@@ -299,10 +362,16 @@ public final class VehicleTurret {
         load(in);
         double turn = in.get(3) / FINE;
         double raise = in.get(4) / FINE;
-        manned = in.get(5) != 0;
+        hands = SightControl.Hands.values()[Math.clamp(in.get(5), 0, SightControl.Hands.values().length - 1)];
+        if (in.size() > 11) {
+            seenYawBefore = seenYaw;
+            seenPitchBefore = seenPitch;
+            seenYaw += Turret.wrap(in.get(10) / FINE - seenYaw) * SMOOTH;
+            seenPitch += (in.get(11) / FINE - seenPitch) * SMOOTH;
+        }
         wanted = LauncherSpec.direction(in.get(6) / FINE, in.get(7) / FINE);
         range = in.get(8) / 10.0;
-        if (manned) {
+        if (hands != SightControl.Hands.NOBODY) {
             turret.step(vehicle.state().rotation(), wanted);
             double out = Turret.wrap(turn - turret.turn());
             if (Math.abs(out) > ASTRAY * 4) {

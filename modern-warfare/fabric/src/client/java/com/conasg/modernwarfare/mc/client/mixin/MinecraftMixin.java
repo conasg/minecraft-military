@@ -23,9 +23,6 @@ public abstract class MinecraftMixin {
     @Unique
     private static final int MARKER_CLICK_DELAY = 8;
 
-    /** Held down, the game presses it again and again. */
-    @Unique
-    private static final int SIGHT_CLICK_DELAY = 12;
 
     @Shadow
     private int rightClickDelay;
@@ -61,8 +58,7 @@ public abstract class MinecraftMixin {
                 VehicleBayMarker.click();
             }
             ci.cancel();
-        } else if (rightClickDelay == 0 && GunnerSight.toggle()) {
-            rightClickDelay = SIGHT_CLICK_DELAY;
+        } else if (GunnerSight.toggle()) {
             ci.cancel();
         } else if (GunnerSight.isOn()) {
             ci.cancel();

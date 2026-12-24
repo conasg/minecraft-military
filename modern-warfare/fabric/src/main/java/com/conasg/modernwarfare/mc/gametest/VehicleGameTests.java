@@ -16,6 +16,7 @@ import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
@@ -825,11 +826,78 @@ public class VehicleGameTests {
     }
 
     private static void sitAsGunner(ServerPlayer player, VehicleEntity vehicle) {
+        sit(player, vehicle, 1);
+    }
+
+    private static void sit(ServerPlayer player, VehicleEntity vehicle, int seat) {
         check(player.startRiding(vehicle, true, true), "there is room");
-        for (int i = 0; i < 9 && vehicle.seatOf(player) != 1; i++) {
+        for (int i = 0; i < 9 && vehicle.seatOf(player) != seat; i++) {
             vehicle.nextSeat(player);
         }
-        check(vehicle.seatOf(player) == 1, "in the gunner's seat");
+        check(vehicle.seatOf(player) == seat, "in seat " + seat + ", not " + vehicle.seatOf(player));
+    }
+
+    /** The commander watches, takes the gun by holding the trigger, and gives it back by leaving the sight. */
+    public void vehicleCommanderTakesTheGun(GameTestHelper helper) {
+        floor(helper);
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        ServerPlayer commander = GameTestFixtures.connectedPlayer(helper);
+        VehicleEntity bradley = gunship(helper, gunner);
+        commander.setPos(gunner.position());
+        bradley.fillUp();
+        VehicleTurret turret = turret(bradley);
+        Vec3 one = Vec3.atCenterOf(helper.absolutePos(new BlockPos(39, 2, 3)));
+        Vec3 other = Vec3.atCenterOf(helper.absolutePos(new BlockPos(39, 2, 9)));
+        ShellKind shell = ShellKind.EXPLOSIVE;
+        double[] turn = new double[1];
+        int[] full = new int[1];
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            sitAsGunner(gunner, bradley);
+            sit(commander, bradley, 2);
+            full[0] = turret.gun().rounds(shell);
+        }).thenExecuteFor(40, () -> {
+            aim(gunner, bradley, one, false, shell);
+            aim(commander, bradley, other, false, shell);
+        }).thenExecute(() -> {
+            check(turret.hands() == SightControl.Hands.GUNNER, "the commander only watches, not " + turret.hands());
+            turn[0] = turret.turn();
+        }).thenExecuteFor(4, () -> {
+            aim(gunner, bradley, one, false, shell);
+            aim(commander, bradley, other, true, shell);
+        }).thenExecuteFor(3, () -> {
+            aim(gunner, bradley, one, false, shell);
+            aim(commander, bradley, other, false, shell);
+        }).thenExecute(() -> check(turret.hands() == SightControl.Hands.GUNNER, "a short press does nothing"))
+                .thenExecuteFor(14, () -> {
+                    aim(gunner, bradley, one, false, shell);
+                    aim(commander, bradley, other, true, shell);
+                }).thenExecute(() -> {
+                    check(turret.hands() == SightControl.Hands.COMMANDER, "a long one takes the gun, not " + turret.hands());
+                    check(turret.gun().rounds(shell) == full[0], "without firing it");
+                }).thenExecuteFor(40, () -> {
+                    aim(gunner, bradley, one, true, shell);
+                    aim(commander, bradley, other, false, shell);
+                }).thenExecute(() -> {
+                    check(Math.abs(turret.turn() - turn[0]) > 5, "it points where the commander looks, " + turn[0] + " to " + turret.turn());
+                    check(turret.gun().rounds(shell) == full[0], "and the gunner cannot fire it");
+                    aim(commander, bradley, other, true, shell);
+                }).thenIdle(2).thenExecute(() -> check(turret.gun().rounds(shell) == full[0] - 1, "the commander can"))
+                .thenExecuteFor(20, () -> aim(gunner, bradley, one, true, shell)).thenExecute(() -> {
+                    check(turret.hands() == SightControl.Hands.GUNNER, "back to the gunner, not " + turret.hands());
+                    check(turret.gun().rounds(shell) == full[0] - 1, "who must let go of the trigger first, leaving "
+                            + (full[0] - turret.gun().rounds(shell)) + " fired");
+                }).thenExecuteFor(2, () -> aim(gunner, bradley, one, false, shell))
+                .thenExecuteFor(2, () -> aim(gunner, bradley, one, true, shell)).thenIdle(10).thenExecute(() -> {
+                    check(turret.gun().rounds(shell) == full[0] - 2, "and can then fire, leaving "
+                            + (full[0] - turret.gun().rounds(shell)) + " fired");
+                    check(turret.hands() == SightControl.Hands.NOBODY, "nobody is there");
+                    aim(commander, bradley, other, false, shell);
+                }).thenIdle(2).thenExecute(() -> {
+                    check(turret.hands() == SightControl.Hands.COMMANDER, "with no gunner it is the commander's at once");
+                    bradley.discard();
+                    gunner.discard();
+                    commander.discard();
+                }).thenSucceed();
     }
 
     /** What the gunner's own game sends each tick. */

@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-/** What the gunner reads in the sight: the cross, where the gun really points, the range and the shells left. */
+/** What the gunner and commander read in the sight: the cross, where the gun really points, the range and the shells left. */
 public final class SightHud {
 
     private static final Identifier MASK = ModernWarfare.id("textures/gui/gunner_sight.png");
@@ -29,6 +29,7 @@ public final class SightHud {
     private static final double OPENING = 0.65;
     private static final int COLUMN = 56;
     private static final int HINT_TICKS = 160;
+    private static final int GIVEN_TICKS = 50;
     private static final int LOW = 15;
     private static final int LOW_BELT = 100;
     /** How near the gun must be to the cross to count as on it, in degrees. */
@@ -160,11 +161,24 @@ public final class SightHud {
         } else if (off > 1 && turret.effort() < 0.05) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.stop"), w / 2, h / 2 - 42, AMBER);
         }
-        if (GunnerSight.ticks() < HINT_TICKS) {
-            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.fire_hint",
-                    mc.options.keyAttack.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage(),
-                    GunnerSight.CHANGE_SHELLS.getTranslatedKeyMessage()),
-                    w / 2, h / 6, GREEN);
+        boolean commands = mc.player != null && vehicle.seatOf(mc.player) == turret.spec().commander();
+        if (GunnerSight.isWatching()) {
+            g.centeredText(mc.font, Component.translatable(commands
+                    ? "gui.modern_warfare.sight.gunner_has_it" : "gui.modern_warfare.sight.commander_has_it"), w / 2, h / 2 - 56, AMBER);
+            if (commands) {
+                g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.take_hint",
+                        mc.options.keyAttack.getTranslatedKeyMessage()), w / 2, h / 6, GREEN);
+            }
+        } else if (GunnerSight.sinceGiven() < GIVEN_TICKS) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.you_have_it"), w / 2, h / 2 - 56, GREEN);
+        }
+        if (GunnerSight.ticks() < HINT_TICKS || GunnerSight.sinceGiven() < HINT_TICKS) {
+            if (!GunnerSight.isWatching()) {
+                g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.fire_hint",
+                        mc.options.keyAttack.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage(),
+                        GunnerSight.CHANGE_SHELLS.getTranslatedKeyMessage()),
+                        w / 2, h / 6, GREEN);
+            }
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.look_hint",
                     GunnerSight.THERMAL.getTranslatedKeyMessage(), mc.options.keyUse.getTranslatedKeyMessage()),
                     w / 2, h / 6 + 11, GREEN);

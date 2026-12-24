@@ -17,6 +17,7 @@ import java.util.List;
  * @param turning      degrees a second round
  * @param raising      degrees a second up and down
  * @param gunner       the seat that works it
+ * @param commander    the seat that shares the sight and can take the gun, or -1
  * @param riders       the seats that turn with it
  * @param racks        how many shells it holds ready, for each {@link ShellKind}
  * @param ticksPerShot how long the gun takes to load the next shell
@@ -24,8 +25,8 @@ import java.util.List;
  * @param ticksPerBullet how long the machine gun takes over each bullet
  */
 public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, double lowest, double lowestBehind,
-                         double highest, double turning, double raising, int gunner, List<Integer> riders,
-                         List<Integer> racks, int ticksPerShot, Vec3 port, double ticksPerBullet) {
+                         double highest, double turning, double raising, int gunner, int commander,
+                         List<Integer> riders, List<Integer> racks, int ticksPerShot, Vec3 port, double ticksPerBullet) {
 
     private static final double BEHIND = 100;
 

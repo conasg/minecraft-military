@@ -236,7 +236,10 @@ Four stages, each playable:
    loaded by clicking it or from any seat. A new one from the Vehicle Bay comes empty. The machine gun beside
    the cannon fires with the jump key, 750 a minute from a belt of 800 (boxes of 200). It kills in about three hits and
    goes through a car door, but does nothing to armour. Z goes from the wheel straight to the gunner's seat and back.
-   Not built: the commander taking over the sight.
+   The commander opens the same sight with a right click. While the gunner is at the gun the commander watches what the
+   gunner looks at, with a zoom and thermal view of their own. Holding the fire button for half a second takes the gun, and
+   leaving the sight gives it back at once. The gunner cannot take it. With no gunner at the sight it is the commander's
+   straight away. After the gun changes hands, a trigger that was already down must be let go before it fires.
 3. **Armour by side (built).** Steel has a thickness on each side: 60 mm in front, 30 at the sides, 25 behind and 15 on top.
    A shell must get through it, and one that comes in at a slant has more to cross, so turning the nose about 20 degrees
    aside helps and turning it further shows the thin side. The turret's armour turns with the gun. About 46 armour-piercing

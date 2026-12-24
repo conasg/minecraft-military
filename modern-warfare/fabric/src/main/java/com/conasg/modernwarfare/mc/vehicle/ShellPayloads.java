@@ -26,7 +26,7 @@ public final class ShellPayloads {
     }
 
     /**
-     * Gunner to server, every tick at the sight. The angles are the game's own.
+     * Gunner or commander to server, every tick at the sight. The angles are the game's own.
      *
      * @param beside whether the machine gun beside the cannon should fire
      */

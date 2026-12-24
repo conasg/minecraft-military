@@ -25,7 +25,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The gunner's eye at the sight of a turret. While it is there the player looks in a direction in the world, whatever
- * the vehicle does below, and the turret follows as fast as its motors allow.
+ * the vehicle does below, and the turret follows as fast as its motors allow. The commander shares the sight: whoever does
+ * not have the gun sees what the other one looks at.
  */
 public final class GunnerSight {
 
@@ -47,6 +48,11 @@ public final class GunnerSight {
     private static ShellKind kind = ShellKind.EXPLOSIVE;
     private static int ticks;
     private static boolean sitting;
+    private static boolean watching;
+    /** The use button is still down from last time. The game repeats a button that is held. */
+    private static boolean pressed;
+    /** When the gun last came into this player's hands from the other's, on the clock of {@link #ticks}. */
+    private static int given;
 
     private GunnerSight() {
     }
@@ -88,6 +94,16 @@ public final class GunnerSight {
         return ticks;
     }
 
+    /** Whether the other one at the sight has the gun. */
+    static boolean isWatching() {
+        return watching;
+    }
+
+    /** Ticks since the other one gave up the gun or had it taken. */
+    static int sinceGiven() {
+        return ticks - given;
+    }
+
     /** How many times bigger things look. */
     public static double magnification() {
         return isOn() ? ZOOMS[zoom] : 1;
@@ -101,7 +117,7 @@ public final class GunnerSight {
     @Nullable
     private static VehicleTurret worked(LocalPlayer player) {
         VehicleTurret its = player.getVehicle() instanceof VehicleEntity ridden ? ridden.turret() : null;
-        return its != null && its.vehicle().seatOf(player) == its.spec().gunner() ? its : null;
+        return its != null && its.hasSight(its.vehicle().seatOf(player)) ? its : null;
     }
 
     /**
@@ -115,7 +131,11 @@ public final class GunnerSight {
         if (player == null) {
             return false;
         }
+        if (pressed) {
+            return true;
+        }
         if (isOn()) {
+            pressed = true;
             leave(player);
             return true;
         }
@@ -124,6 +144,7 @@ public final class GunnerSight {
         if (mine == null || held.getItem() instanceof ShellBoxItem || held.has(DataComponents.CONSUMABLE)) {
             return false;
         }
+        pressed = true;
         if (mine.isBroken()) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.broken"));
             return true;
@@ -133,12 +154,16 @@ public final class GunnerSight {
         vehicle = mine.vehicle();
         kind = mine.gun().chosen();
         ticks = 0;
-        face(player, yaw(mine.direction(1.0f)), pitch(mine.direction(1.0f)));
+        given = -1000;
+        watching = mine.isWatchedFrom(mine.vehicle().seatOf(player));
+        // Not along the barrel, which is beside the sight, or the gun would creep a little every time
+        Vec3 aimed = mine.landing(1.0f).sub(mine.sight(1.0f)).normalize();
+        face(player, yaw(aimed), pitch(aimed));
         player.playSound(SoundEvents.SPYGLASS_USE, 0.6f, 1.0f);
         return true;
     }
 
-    /** Tells somebody who has just sat down in the gunner's seat how to begin. */
+    /** Tells somebody who has just sat down at the sight how to begin. */
     private static void explain(Minecraft mc, LocalPlayer player) {
         boolean sits = worked(player) != null;
         if (sits && !sitting) {
@@ -181,6 +206,7 @@ public final class GunnerSight {
 
     private static void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
+        pressed &= mc.options.keyUse.isDown();
         boolean change = false;
         boolean hot = false;
         while (CHANGE_SHELLS.consumeClick()) {
@@ -206,7 +232,15 @@ public final class GunnerSight {
             return;
         }
         ticks++;
-        if (change) {
+        boolean watches = mine.isWatchedFrom(mine.vehicle().seatOf(player));
+        if (watches != watching) {
+            watching = watches;
+            given = watches ? given : ticks;
+            player.playSound(SoundEvents.LEVER_CLICK, 0.6f, watches ? 0.7f : 1.1f);
+        }
+        if (watching) {
+            kind = mine.gun().chosen();
+        } else if (change) {
             kind = kind == ShellKind.EXPLOSIVE ? ShellKind.ARMOUR_PIERCING : ShellKind.EXPLOSIVE;
             player.playSound(SoundEvents.LEVER_CLICK, 0.5f, 0.8f);
         }
@@ -229,10 +263,14 @@ public final class GunnerSight {
         return true;
     }
 
-    /** Keeps the eye within reach of the gun. */
+    /** Keeps the eye within reach of the gun, or on what the other one looks at. */
     public static void hold(LocalPlayer player, float partialTick) {
         VehicleTurret mine = turret;
         if (mine == null) {
+            return;
+        }
+        if (watching) {
+            face(player, mine.seenYaw(partialTick), mine.seenPitch(partialTick));
             return;
         }
         Vec3 gun = mine.direction(partialTick);
