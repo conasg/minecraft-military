@@ -20,13 +20,17 @@ public final class Vehicles {
             axles(TRUCK_TRACK, TRUCK_TYRE, 0.42, TRUCK_AXLE, -TRUCK_AXLE),
             new VehicleSpec.Suspension(1.6, 0.5, 0.42, 1.1, 1.6),
             new VehicleSpec.Engine(5.0, 9.0, 22.0, 6.0, 11.0, 5),
-            new EngineVoice(8, 45, 175.0, 0.12, 0.22, 4, 0.66, 0.4, 0.18, 0.3, 0.2, 0.4),
+            new EngineVoice("utility_truck", 8, 45, 175.0, 0.12, 0.22, 4, 0.66, 0.4, 0.18, 0.3, 0.2, 0.4),
             new VehicleSpec.Steering(0.62, 11.0, 2.6), 1.25, 1.3,
             new VehicleSpec.Fuel(80, 0.01, 0.12, 1.5),
             List.of(seat(0.5, true), seat(-0.5, false),
                     bench(1, -1.25), bench(-1, -1.25), bench(1, -2.05), bench(-1, -2.05)),
             100, truckParts(),
             List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)), Optional.empty());
+
+    /** The big slow six, chosen by ear for the LARS-2. The HIMARS has it too. */
+    private static final EngineVoice HEAVY_DIESEL =
+            new EngineVoice("lars", 6, 27.7, 100.0, 0.16, 0.22, 6, 0.55, 0.0, 0.0, 1.0, 0.15, 0.3);
 
     private static final double LARS_TRACK = 1.05;
     private static final double[] LARS_AXLES = {2.75, -1.35, -2.75};
@@ -49,7 +53,7 @@ public final class Vehicles {
             axles(LARS_TRACK, LARS_TYRE, 0.48, LARS_AXLES),
             new VehicleSpec.Suspension(1.5, 0.55, 0.45, 1.1, 1.7),
             new VehicleSpec.Engine(3.6, 8.0, 20.0, 5.0, 10.0, 6),
-            new EngineVoice(6, 27.7, 100.0, 0.16, 0.22, 6, 0.55, 0.0, 0.0, 1.0, 0.15, 0.3),
+            HEAVY_DIESEL,
             new VehicleSpec.Steering(0.66, 9.0, 2.0), 1.25, 1.4,
             new VehicleSpec.Fuel(180, 0.02, 0.25, 2.0),
             List.of(new SeatSpec(new Vec3(0.58, 1.68, 2.9), new Vec3(0.58, 2.58, 3.02), new Vec3(1.85, 0, 2.9), 0, true),
@@ -76,8 +80,8 @@ public final class Vehicles {
                     new Box(-1.12, 1.3, 0.84, 1.12, 2.55, 1.3)),
             axles(HIMARS_TRACK, HIMARS_TYRE, 0.45, HIMARS_AXLES),
             new VehicleSpec.Suspension(1.5, 0.55, 0.45, 1.1, 1.7),
-            new VehicleSpec.Engine(4.2, 9.0, 23.0, 5.0, 10.5, 7),
-            new EngineVoice(6, 37.5, 130.0, 0.15, 0.24, 7, 0.68, 0.12, 0.12, 0.5, 0.18, 0.3),
+            new VehicleSpec.Engine(4.2, 9.0, 23.0, 5.0, 10.5, 6),
+            HEAVY_DIESEL,
             new VehicleSpec.Steering(0.66, 9.5, 2.1), 1.25, 1.3,
             new VehicleSpec.Fuel(200, 0.02, 0.24, 2.0),
             List.of(himarsSeat(0.72, new Vec3(1.8, 0, 2.2), true), himarsSeat(0, new Vec3(-1.8, 0, 1.2), false),

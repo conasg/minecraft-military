@@ -101,9 +101,9 @@ class EngineRunnerTest {
         while (!Files.exists(at.resolve("settings.gradle.kts"))) {
             at = at.getParent();
         }
-        String json = Files.readString(at.resolve("modern-warfare/blender/engines/" + spec.id() + ".json"));
+        String json = Files.readString(at.resolve("modern-warfare/blender/engines/" + spec.voice().recordings() + ".json"));
         EngineVoice v = spec.voice();
-        assertEquals(new EngineVoice((int) number(json, "cylinders"), number(json, "idleSpeed"), number(json, "topSpeed"),
+        assertEquals(new EngineVoice(spec.voice().recordings(), (int) number(json, "cylinders"), number(json, "idleSpeed"), number(json, "topSpeed"),
                 number(json, "flywheel"), number(json, "pullAway"), (int) number(json, "gears"), number(json, "shiftDrop"),
                 number(json, "shiftTime"), number(json, "shiftGap"), number(json, "pedalEase"), number(json, "revVolume"),
                 number(json, "pedalVolume")), v);

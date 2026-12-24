@@ -25,7 +25,7 @@ public final class VehicleSound extends AbstractTickableSoundInstance {
     private final boolean pulling;
 
     public static void start(SoundManager sounds, VehicleEntity vehicle) {
-        List<SoundEvent> loops = ModernWarfareSounds.ENGINES.getOrDefault(vehicle.spec().id(), List.of());
+        List<SoundEvent> loops = ModernWarfareSounds.ENGINES.getOrDefault(vehicle.spec().voice().recordings(), List.of());
         List<EngineLayer> layers = vehicle.spec().voice().layers();
         Engine engine = new Engine(vehicle);
         for (int i = 0; i < loops.size(); i++) {

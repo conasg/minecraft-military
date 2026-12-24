@@ -6,6 +6,7 @@ import java.util.List;
  * How one kind of engine sounds as it is driven. The same numbers are in {@code blender/engines}, where the recordings
  * are made from them, and were chosen by ear in {@code blender/engine_tuner.html}.
  *
+ * @param recordings  what its sound loops are called. Vehicles with the same engine share them
  * @param idleSpeed   bangs per second, ticking over
  * @param topSpeed    bangs per second, flat out
  * @param flywheel    how quickly the revs follow: low is a heavy engine
@@ -18,7 +19,7 @@ import java.util.List;
  * @param revVolume   how much of the loudness comes with revs
  * @param pedalVolume how much of the loudness comes with the pedal
  */
-public record EngineVoice(int cylinders, double idleSpeed, double topSpeed, double flywheel, double pullAway, int gears,
+public record EngineVoice(String recordings, int cylinders, double idleSpeed, double topSpeed, double flywheel, double pullAway, int gears,
                           double shiftDrop, double shiftTime, double shiftGap, double pedalEase, double revVolume,
                           double pedalVolume) {
 
