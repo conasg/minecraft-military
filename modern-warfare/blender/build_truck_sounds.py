@@ -94,5 +94,19 @@ def engine(name: str, firing: float) -> None:
     save(name, wave)
 
 
+def motor() -> None:
+    """An electric pump and the oil it drives, for turning and lifting a launcher."""
+    rng = np.random.default_rng(12)
+    n = int(RATE * 2.0)
+    t = np.arange(n) / RATE
+    # Whole numbers of turns, so the loop has no seam
+    wobble = 0.012 * np.sin(2 * np.pi * 3 * t) + 0.006 * np.sin(2 * np.pi * 7.5 * t)
+    whine = sum(loud * np.sin(2 * np.pi * hz * t + hz * wobble * 0.4)
+                for hz, loud in ((196, 1.0), (392, 0.8), (588, 0.45), (784, 0.35), (1372, 0.22), (1960, 0.10)))
+    gears = shaped(rng, n, 400, 2600) * (1 + 0.5 * np.sin(2 * np.pi * 49 * t))
+    save("launcher_motor", level(whine) * 0.8 + gears * 0.55 + shaped(rng, n, 60, 180) * 0.5)
+
+
 for loop, speed in LOOPS.items():
     engine(loop, speed)
+motor()

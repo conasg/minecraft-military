@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
@@ -12,23 +13,35 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.server.packs.resources.ResourceManager;
+import org.jetbrains.annotations.Nullable;
 
 /** The painted parts of a vehicle, for one on the road or one still being built. */
 final class VehicleMeshes {
 
-    /** From the model script. */
-    private static final Vec3 STEERING_HUB = new Vec3(0.5, 1.46, 0.56);
-    private static final float STEERING_TILT = 32.0f;
-    private static final Vec3 SPEEDOMETER = new Vec3(0.641, 1.35, 0.692);
-    private static final Vec3 FUEL_GAUGE = new Vec3(0.354, 1.35, 0.692);
+    /**
+     * Where the driver's things are, from the model scripts.
+     *
+     * @param tilt how far the steering wheel leans, in degrees
+     */
+    private record Controls(Vec3 steering, float tilt, Vec3 speedometer, Vec3 fuelGauge) {
+    }
+
+    private static final Controls TRUCK = new Controls(new Vec3(0.5, 1.46, 0.56), 32.0f,
+            new Vec3(0.641, 1.35, 0.692), new Vec3(0.354, 1.35, 0.692));
+    private static final Controls LARS = new Controls(new Vec3(0.58, 2.14, 3.58), 40.0f,
+            new Vec3(0.721, 1.97, 3.734), new Vec3(0.434, 1.97, 3.734));
     /** From one end of a dial to the other, with the needle straight up in the middle. */
     private static final float DIAL_SWEEP = 240.0f;
 
     final RenderType paint;
     final ObjEntityMesh body;
     final ObjEntityMesh wheel;
+    private final Controls controls;
     private final ObjEntityMesh steering;
+    @Nullable
     private final ObjEntityMesh bench;
+    @Nullable
+    final LauncherMeshes launcher;
     private final ObjEntityMesh needle;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
@@ -36,7 +49,9 @@ final class VehicleMeshes {
         body = load(resources, spec.id());
         wheel = load(resources, spec.id() + "_wheel");
         steering = load(resources, spec.id() + "_steering");
-        bench = load(resources, spec.id() + "_bench");
+        controls = spec.id().equals(Vehicles.LARS.id()) ? LARS : TRUCK;
+        bench = spec.cargo().isEmpty() ? null : load(resources, spec.id() + "_bench");
+        launcher = spec.launcher().map(l -> new LauncherMeshes(resources, spec.id(), l, paint)).orElse(null);
         needle = load(resources, spec.id() + "_needle");
     }
 
@@ -46,8 +61,8 @@ final class VehicleMeshes {
 
     void submitSteering(PoseStack poseStack, SubmitNodeCollector collector, int light, float turned) {
         poseStack.pushPose();
-        poseStack.translate(STEERING_HUB.x(), STEERING_HUB.y(), STEERING_HUB.z());
-        poseStack.rotate(Axis.XP.rotationDegrees(STEERING_TILT));
+        poseStack.translate(controls.steering.x(), controls.steering.y(), controls.steering.z());
+        poseStack.rotate(Axis.XP.rotationDegrees(controls.tilt));
         poseStack.rotate(Axis.ZP.rotation(-turned));
         steering.submit(poseStack, collector, paint, light);
         poseStack.popPose();
@@ -55,8 +70,8 @@ final class VehicleMeshes {
 
     /** The needles on the dashboard. Both run from 0 to 1. */
     void submitDials(PoseStack poseStack, SubmitNodeCollector collector, int light, float speed, float fuel) {
-        submitNeedle(poseStack, collector, light, SPEEDOMETER, speed);
-        submitNeedle(poseStack, collector, light, FUEL_GAUGE, fuel);
+        submitNeedle(poseStack, collector, light, controls.speedometer, speed);
+        submitNeedle(poseStack, collector, light, controls.fuelGauge, fuel);
     }
 
     private void submitNeedle(PoseStack poseStack, SubmitNodeCollector collector, int light, Vec3 dial, float reading) {
@@ -69,6 +84,9 @@ final class VehicleMeshes {
 
     /** The bench that folds away when there is a chest at this place. */
     void submitBench(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, CargoSpec place) {
+        if (bench == null) {
+            return;
+        }
         Vec3 hips = spec.seats().get(place.seat()).hips();
         poseStack.pushPose();
         poseStack.translate(0, 0, hips.z());
@@ -93,9 +111,12 @@ final class VehicleMeshes {
                 poseStack.popPose();
             }
         }
-        if (height > STEERING_HUB.y() + 0.2) {
+        if (height > controls.steering.y() + 0.2) {
             submitSteering(poseStack, collector, light, 0);
             submitDials(poseStack, collector, light, 0, 0);
+        }
+        if (launcher != null && height > spec.launcher().orElseThrow().turntable().y() + 1.2) {
+            launcher.submitStowed(poseStack, collector, light);
         }
         for (CargoSpec place : spec.cargo()) {
             if (height > place.box().minY() + 0.6) {

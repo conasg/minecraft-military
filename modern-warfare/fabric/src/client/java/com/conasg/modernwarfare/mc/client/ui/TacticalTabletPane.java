@@ -12,6 +12,7 @@ import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletCommsApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletConfigApp;
+import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletMapApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletTeamApp;
 import com.conasg.modernwarfare.mc.map.MapOverlayPayload;
@@ -36,7 +37,7 @@ import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
  * Reusable ruggedized military EUD Tablet pane built on {@link CrtCanvas} + {@link TacticalChrome}:
  * renders the olive-drab chamfered bezel, gunmetal corner bumpers with screws, side rubber grip
  * pads, embedded top-right hardware buttons, classic mobile signal bars / red offline icon, and
- * modular multi-level {@link TabletApp} switcher ({@code MAP}, {@code TEAM}, {@code NET}, {@code CFG}).
+ * modular multi-level {@link TabletApp} switcher ({@code MAP}, {@code FIRE}, {@code TEAM}, {@code NET}, {@code CFG}).
  */
 public final class TacticalTabletPane implements TacticalPane {
 
@@ -72,6 +73,7 @@ public final class TacticalTabletPane implements TacticalPane {
     public TacticalTabletPane(@Nullable String initialAppId) {
         this.apps = List.of(
                 new TabletMapApp(),
+                new TabletFireApp(),
                 new TabletTeamApp(),
                 new TabletCommsApp(),
                 new TabletConfigApp());
@@ -188,7 +190,7 @@ public final class TacticalTabletPane implements TacticalPane {
         boolean blink = ((now / 420L) & 1L) == 0L;
         Minecraft mcState = Minecraft.getInstance();
         boolean dimScrambled = mcState.level != null && DimensionInterference.isScrambled(mcState.level);
-        boolean mapActive = "map".equals(activeApp.id());
+        boolean mapActive = "map".equals(activeApp.id()) || "fire".equals(activeApp.id());
         int stateHash = java.util.Objects.hash(
                 activeApp.id(),
                 hoveredId,
@@ -198,6 +200,7 @@ public final class TacticalTabletPane implements TacticalPane {
                 onHeaderAction != null,
                 onCloseRequest != null,
                 ClientMapStore.revision(),
+                TabletFireApp.revision(),
                 ClientTeamState.team(),
                 ClientTeamState.invites().size(),
                 ClientTeamState.statusMessage(),

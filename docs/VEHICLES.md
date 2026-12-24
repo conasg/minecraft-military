@@ -99,15 +99,10 @@ Built and working in the prototype, apart from tracks and reuse, which are propo
 - **Reuse:** vehicle cameras use the camera feed system, night sights are `VisionProfile`s, and blasts come from
   Overpressure.
 
-## Open question: controls outside the vehicle
+## Controls outside the vehicle
 
-An MLRS or howitzer should not be fired from the cab, but right-clicking a vehicle already means getting in. Not
-decided. Two ideas, which could share one set of controls:
-
-- **A paired controller:** an item linked to one vehicle. Holding it up shows that vehicle's own controls, such as
-  raise, lower and fire. No clash with getting in, and the crew can stand clear. The project owner's suggestion.
-- **A panel on the hull:** the vehicle already knows which part a player is looking at, so clicking a panel could
-  open it while clicking anywhere else gets in.
+Weapons that should not be fired from the cab are worked from a tablet paired with the vehicle, so that clicking the
+vehicle still means getting in.
 
 A wrench in hand already means "work on it" and never "get in".
 
@@ -136,5 +131,47 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. A turret worked by a second player, with recoil. Eight wheels and tracks, to prove nothing assumes four.
-5. Real vehicles, including the long-range surveillance drone.
+4. The real vehicles below, one at a time (the LARS-2 is built). Each brings the new parts it needs, rather than testing them on a plain one.
+
+## Vehicles wanted
+
+From the project owner. All need working controls, a first-person interior, a realistic crew and ammunition that is
+loaded from outside. The order is proposed: each one reuses what the last one added.
+
+| Vehicle | Crew | What it adds |
+| :--- | :--- | :--- |
+| LARS-2 rocket launcher | 3 | Six wheels, a powered launcher, one visible rocket per tube, aiming by tablet |
+| HIMARS | 3 | A pod of guided rockets, or one big missile; swapping whole pods |
+| Bradley IFV | 3, and troops | Tracks, a turret with a stabilised autocannon, bullets that break glass, anti-tank missiles, armour |
+| Leopard 2 | 4 | A tank gun and its shells, a loader, heavy armour, knocking down trees |
+| Panzerhaubitze 2000 | 5 | Artillery shells, using the launcher's aiming computer |
+| RIB, any type | 1, and passengers | Water |
+| AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
+| JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
+
+The long-range surveillance drone is still wanted too.
+
+## LARS-2 (built)
+
+What the real one is. Sources disagree in places, and none found gives the order the tubes fire in.
+
+- MAN 6x6 truck: 8.3 m long, 2.5 m wide, 3 m high, about 17.5 t, 80 to 90 km/h, crew of commander, driver and gunner.
+- 36 tubes of 110 mm in two packs of 18, on a powered turntable over the rear axles. The gunner's station is between
+  the packs. Elevation 0 to 50 or 55 degrees. Two jacks go down at the back before firing.
+- All 36 rockets go in 18 seconds, to between 6.5 and 14 km. Reloading is by hand and takes 15 to 20 minutes.
+- One radar truck, FERA, serves four launchers. It tracks rockets in flight and works out corrections.
+
+How ours works.
+
+- **Rockets:** the existing artillery rocket, loaded by hand at the back or front, one tube at a time (hold the button).
+  A full tube shows its rocket, and each leaves from its own tube, one every half second, swapping between the packs so
+  that the load stays balanced. Sneak with an empty hand to take one out.
+- **Tablet:** sitting in the truck, or clicking it with the tablet, pairs them. The FIRE page works from 128 blocks. Click
+  the map or a marker and it gives range, flight time and spread, warns of hills, and turns the launcher.
+- **Gunner's seat:** movement keys turn and raise the launcher, jump fires. The panel says how far is left to go.
+- **Jacks:** G, from any seat. It fires only with them down, and drives only with them up.
+- **Correction, like FERA:** the last 36 hits stay on the map. Fire one, move the target, then fire the rest.
+- **Safety:** it never fires through its own cab. The flames burn anyone within 7 blocks behind.
+- **Spread:** 6 blocks plus 4% of the range. Range is about 265 to 2,350 blocks.
+- **Hits:** the launcher can break by itself. Rockets still aboard blow up with the truck.
+- Not yet: the roof machine gun, and other kinds of rocket such as mines and smoke.

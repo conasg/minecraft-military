@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernengineering.api.DimensionInterference;
@@ -152,15 +153,21 @@ public final class ModernWarfareCommand {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> vehicleBranch() {
-        return Commands.literal("vehicle").then(Commands.literal(Vehicles.UTILITY_TRUCK.id())
-                .executes(ctx -> spawnVehicle(ctx.getSource())));
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("vehicle");
+        for (VehicleSpec vehicle : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS)) {
+            node.then(Commands.literal(vehicle.id()).executes(ctx -> spawnVehicle(ctx.getSource(), vehicle)));
+        }
+        return node;
     }
 
     /** Sets one down in front of the player, side on, without building it at a vehicle bay. */
-    private static int spawnVehicle(CommandSourceStack src) {
+    private static int spawnVehicle(CommandSourceStack src, VehicleSpec spec) {
         ServerLevel level = src.getLevel();
         float yaw = src.getRotation().y;
-        VehicleEntity truck = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, level, Vehicles.UTILITY_TRUCK);
+        VehicleEntity truck = VehicleEntity.create(level, spec);
+        if (truck == null) {
+            return 0;
+        }
         truck.fillUp();
         truck.park(src.getPosition().add(Vec3.directionFromRotation(0.0f, yaw).scale(4.5)).add(0.0, 0.3, 0.0), yaw - 90.0f);
         level.addFreshEntity(truck);

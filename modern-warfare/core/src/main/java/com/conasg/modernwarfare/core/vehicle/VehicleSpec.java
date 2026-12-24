@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Everything that makes one kind of vehicle different from another. Vehicle space has +Z forward, +X to the left
@@ -15,12 +16,12 @@ import java.util.List;
  * @param health  how much damage makes it a wreck
  * @param parts   what can break by itself
  * @param cargo   where chests can go
+ * @param launcher the rocket launcher on its back, if it has one
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
-                          List<CargoSpec> cargo) {
-
+                          List<CargoSpec> cargo, Optional<LauncherSpec> launcher) {
 
     /**
      * @param bounce  how often the body would bob on its springs, per second: low is soft

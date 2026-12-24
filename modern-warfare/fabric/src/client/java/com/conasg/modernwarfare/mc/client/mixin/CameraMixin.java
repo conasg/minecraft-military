@@ -106,7 +106,8 @@ public abstract class CameraMixin {
     @Unique
     private void modernWarfare$rideAlong(LocalPlayer player, VehicleEntity vehicle, float partialTick) {
         VehicleState state = vehicle.state(partialTick);
-        float look = VehicleDriver.lookYaw(player);
+        int seat = Math.max(0, vehicle.seatOf(player));
+        float look = VehicleDriver.lookYaw(player) + (float) vehicle.seatTurned(seat) * (partialTick - 1.0f);
         if (detached) {
             boolean mirrored = minecraft.options.getCameraType().isMirrored();
             float yaw = (float) state.yawDegrees() + look;
@@ -115,7 +116,6 @@ public abstract class CameraMixin {
             move(-getMaxZoom(FOLLOW_DISTANCE), 0.0f, 0.0f);
             return;
         }
-        int seat = Math.max(0, vehicle.seatOf(player));
         setRotation(look, player.getXRot());
         Quat q = state.rotation();
         rotation.premul(new Quaternionf((float) q.x(), (float) q.y(), (float) q.z(), (float) q.w()));
@@ -124,6 +124,6 @@ public abstract class CameraMixin {
         LEFT.rotate(rotation, left);
         yRot = (float) Math.toDegrees(Math.atan2(-forwards.x, forwards.z));
         xRot = (float) -Math.toDegrees(Math.asin(Math.clamp(forwards.y, -1.0f, 1.0f)));
-        setPosition(Conv.mc(state.toWorld(vehicle.spec().seats().get(seat).eyes())));
+        setPosition(Conv.mc(state.toWorld(vehicle.atSeat(seat, vehicle.spec().seats().get(seat).eyes(), partialTick))));
     }
 }

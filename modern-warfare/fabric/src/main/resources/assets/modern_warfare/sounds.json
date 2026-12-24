@@ -84,6 +84,15 @@
       }
     ]
   },
+  "launcher_motor": {
+    "subtitle": "subtitles.modern_warfare.launcher_motor",
+    "sounds": [
+      {
+        "name": "modern_warfare:launcher_motor",
+        "attenuation_distance": 40
+      }
+    ]
+  },
   "truck_engine_idle": {
     "subtitle": "subtitles.modern_warfare.truck_engine",
     "sounds": [

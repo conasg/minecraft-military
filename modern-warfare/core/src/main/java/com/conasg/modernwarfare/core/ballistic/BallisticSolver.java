@@ -141,6 +141,54 @@ public final class BallisticSolver {
                 : new double[]{hiRange, loRange};  // lofted: steepest = min, flattest = max
     }
 
+    /** Where a rocket comes down if it leaves pointing this way, or nothing if it never does. */
+    public static Optional<Solution> fly(Vec3 launch, double loftRad, double azimuthRad, double targetY,
+                                         BallisticConfig cfg) {
+        Sim sim = simulate(launch, targetY, loftRad, azimuthRad, cfg);
+        if (sim == null) {
+            return Optional.empty();
+        }
+        Vec3 way = new Vec3(Math.sin(azimuthRad), 0, Math.cos(azimuthRad));
+        return Optional.of(new Solution(loftRad, azimuthRad, sim.time(), sim.apogee(),
+                launch.add(way.scale(sim.range())).withY(targetY)));
+    }
+
+    /** How high the ground is at a place, or NaN if nobody knows. */
+    public interface Heights {
+        double at(double x, double z);
+    }
+
+    /**
+     * The first piece of land that a rocket would hit on its way.
+     *
+     * @param way   which way it leaves
+     * @param range blocks to the target; the last tenth of the way does not count
+     */
+    public static Optional<Vec3> firstObstacle(Vec3 launch, Vec3 way, double range, BallisticConfig cfg, Heights ground) {
+        double loft = Math.asin(Vec3.clamp(way.y(), -1, 1));
+        double azimuth = Math.atan2(way.x(), way.z());
+        MissileState s = new MissileState(launch, BallisticMissile.initialVelocity(loft, azimuth, cfg));
+        double looked = 0;
+        for (double t = 0; t < cfg.maxFlightTime(); t += DT) {
+            boolean thrusting = cfg.motorLit(t);
+            s = BallisticMissile.integrate(s, thrusting ? BallisticMissile.boostAttitude(t, loft, azimuth, cfg) : Vec3.ZERO,
+                    thrusting, cfg, DT);
+            double gone = s.position().horizontalDistance(launch);
+            if (gone > range * 0.9) {
+                break;
+            }
+            if (gone - looked < 4) {
+                continue;
+            }
+            looked = gone;
+            double height = ground.at(s.position().x(), s.position().z());
+            if (height > s.position().y()) { // false for NaN
+                return Optional.of(s.position().withY(height));
+            }
+        }
+        return Optional.empty();
+    }
+
     private record Sim(double loftRad, double range, double time, double apogee) {
     }
 

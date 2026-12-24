@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.flight.Flight;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.network.InterceptDebrisPayload;
+import com.conasg.modernwarfare.mc.vehicle.RocketTracks;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
@@ -38,7 +39,8 @@ final class MissileOutcomeReporter {
                     server, missile.getX(), missile.getY(), missile.getZ());
         } else {
             applyImpact(server, flight, missile);
-            if (missile.originConsole() == null) {
+            Vec3 at = recordedImpact != null ? recordedImpact : missile.position();
+            if (!RocketTracks.landed(server, missile.reportId(), BlockPos.containing(at)) && missile.originConsole() == null) {
                 announce(server, missile, flight, status, recordedImpact, missile.launchOrigin());
             }
         }
@@ -49,6 +51,7 @@ final class MissileOutcomeReporter {
     static void completeVirtual(ServerLevel server, Flight flight, int missionId,
                                 @Nullable BlockPos originConsole) {
         applyImpact(server, flight, null);
+        RocketTracks.landed(server, missionId, BlockPos.containing(Conv.mc(flight.state().position())));
         reportConsole(server, originConsole, missionId, flight.status());
         LOGGER.info("Ballistic mission {} ended virtually: {}", missionId, flight.status());
     }

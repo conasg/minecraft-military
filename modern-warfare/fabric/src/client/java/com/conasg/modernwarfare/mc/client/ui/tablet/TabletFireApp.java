@@ -1,0 +1,381 @@
+package com.conasg.modernwarfare.mc.client.ui.tablet;
+
+import com.conasg.modernengineering.mc.client.display.CrtCanvas;
+import com.conasg.modernwarfare.core.map.TacticalPoi;
+import com.conasg.modernwarfare.core.vehicle.RocketLauncher.Snag;
+import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
+import com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Ask;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Status;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.core.BlockPos;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
+
+import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
+
+/**
+ * Works a rocket launcher from the map. Click a target and it says how far that is, how long the rockets take and how
+ * widely they will scatter, then turns the launcher that way and fires. The last hits stay marked, so the crew can
+ * fire one, see where it fell and move the target before sending the rest.
+ */
+public final class TabletFireApp implements TabletApp {
+
+    private static final String ZOOM_IN = "fire:zin";
+    private static final String ZOOM_OUT = "fire:zout";
+    private static final String CENTRE = "fire:ctr";
+    private static final String JACKS = "fire:jacks";
+    private static final String LAY = "fire:lay";
+    private static final String ONE = "fire:one";
+    private static final String ALL = "fire:all";
+    private static final String STOW = "fire:stow";
+    private static final int SIDE = 128;
+    private static final long ASK_EVERY = 5;
+    private static final double CLOSEST = 48;
+    private static final double WIDEST = 3000;
+    private static final double DRAG = 2.5;
+
+    @Nullable
+    private static Status status;
+    private static int revision;
+
+    private long lastAsked = -ASK_EVERY;
+    private boolean centred;
+    private double centreX;
+    private double centreZ;
+    private double halfSpan = 700;
+    private int mapX;
+    private int mapY;
+    private int mapW;
+    private int mapH;
+    private double pxPerBlock = 1;
+    private boolean pressed;
+    private boolean dragged;
+    private double pressX;
+    private double pressY;
+    private double pressCentreX;
+    private double pressCentreZ;
+
+    /** The launcher has answered. */
+    public static void receive(Status answer) {
+        if (!answer.equals(status)) {
+            status = answer;
+            revision++;
+        }
+    }
+
+    public static void clear() {
+        status = null;
+        revision++;
+    }
+
+    /** Changes whenever there is something new to draw. */
+    public static int revision() {
+        return revision;
+    }
+
+    @Override
+    public String id() {
+        return "fire";
+    }
+
+    @Override
+    public String label() {
+        return "FIRE";
+    }
+
+    @Override
+    public int accentColor() {
+        return RED;
+    }
+
+    @Override
+    public String tabTooltip() {
+        return "Rocket Launcher\nPick a target, aim & fire";
+    }
+
+    private static void ask(Order order, int x, int z) {
+        ClientPlayNetworking.send(new Ask(order, x, z));
+    }
+
+    @Override
+    public void render(CrtCanvas c, int x, int y, int w, int h, Context ctx) {
+        if (ctx.gameTick() - lastAsked >= ASK_EVERY || ctx.gameTick() < lastAsked) {
+            lastAsked = ctx.gameTick();
+            ask(Order.ASK, 0, 0);
+        }
+        Status s = status;
+        if (s == null || s.link() != Link.OK) {
+            boolean paired = s != null && s.link() == Link.OUT_OF_REACH;
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            c.drawCenteredText(cx, cy - 20, paired ? "NO LINK" : "NO LAUNCHER PAIRED", paired ? RED : AMBER, 2);
+            c.drawCenteredText(cx, cy + 4, paired ? "YOUR ROCKET LAUNCHER IS OUT OF REACH" : "SIT IN A ROCKET LAUNCHER,", MUTED, 1);
+            c.drawCenteredText(cx, cy + 15, paired ? "GO WITHIN 128 BLOCKS OF IT" : "OR CLICK ONE WITH THE TABLET IN HAND", MUTED, 1);
+            centred = false;
+            return;
+        }
+        if (!centred) {
+            centred = true;
+            centreX = s.x();
+            centreZ = s.z();
+        }
+        mapX = x + 3;
+        mapY = y + 3;
+        mapW = w - SIDE - 10;
+        mapH = h - 6;
+        pxPerBlock = Math.min(mapW, mapH) * 0.5 / halfSpan;
+        drawMap(c, s, ctx);
+        drawSide(c, s, mapX + mapW + 4, mapY, ctx);
+    }
+
+    private void drawMap(CrtCanvas c, Status s, Context ctx) {
+        c.fillRect(mapX, mapY, mapW, mapH, 0xFF040A07);
+        c.setClip(mapX + 1, mapY + 1, mapW - 2, mapH - 2);
+        var view = new TacticalMapRenderer.ViewParams(mapX, mapY, mapW, mapH, centreX, centreZ, pxPerBlock, 0,
+                ctx.teamId(), ctx.dimId(), ctx.gameTick(), halfSpan < 400, false, true, true, null, true);
+        TacticalMapRenderer.renderBaseAndOverlays(c, view, ctx.animTime());
+
+        int lx = (int) Math.round(view.worldToScreenX(s.x(), s.z()));
+        int ly = (int) Math.round(view.worldToScreenY(s.x(), s.z()));
+        c.drawDashedCircle(lx, ly, px(s.nearest()), GREEN_DIM);
+        c.drawDashedCircle(lx, ly, px(s.furthest()), GREEN_DIM);
+        if (s.problem() != Problem.NO_TARGET) {
+            int tx = (int) Math.round(view.worldToScreenX(s.target().getX() + 0.5, s.target().getZ() + 0.5));
+            int ty = (int) Math.round(view.worldToScreenY(s.target().getX() + 0.5, s.target().getZ() + 0.5));
+            int colour = canHit(s) ? AMBER : RED;
+            c.drawDashedLine(lx, ly, tx, ty, 3, s.onAim() ? GREEN : GREEN_DIM);
+            c.drawCross(tx, ty, 5, colour);
+            if (s.scatter() > 0) {
+                c.drawCircle(tx, ty, Math.max(3, px(s.scatter())), colour);
+            }
+        }
+        if (s.problem() == Problem.HILL) {
+            c.drawTriangle((int) Math.round(view.worldToScreenX(s.hill().getX(), s.hill().getZ())),
+                    (int) Math.round(view.worldToScreenY(s.hill().getX(), s.hill().getZ())), 4, RED);
+        }
+        for (int i = 0; i < s.hits().size(); i++) {
+            BlockPos hit = s.hits().get(i);
+            int hx = (int) Math.round(view.worldToScreenX(hit.getX() + 0.5, hit.getZ() + 0.5));
+            int hy = (int) Math.round(view.worldToScreenY(hit.getX() + 0.5, hit.getZ() + 0.5));
+            boolean last = i == s.hits().size() - 1;
+            c.drawLine(hx - 2, hy - 2, hx + 2, hy + 2, last ? WHITE : CYAN);
+            c.drawLine(hx - 2, hy + 2, hx + 2, hy - 2, last ? WHITE : CYAN);
+        }
+        // The lorry, and where its tubes point
+        c.fillCircle(lx, ly, 3, GREEN);
+        c.drawThickLine(lx, ly, lx + (int) Math.round(Math.sin(s.heading()) * 14),
+                ly + (int) Math.round(Math.cos(s.heading()) * 14), GREEN);
+
+        int bx = mapX + mapW - 16;
+        c.button(ZOOM_IN, bx, mapY + 3, 13, 12, "+", GREEN, false, ctx.isHovered(ZOOM_IN), 1, "Zoom In (Mouse Wheel Up)");
+        c.button(ZOOM_OUT, bx - 15, mapY + 3, 13, 12, "-", GREEN, false, ctx.isHovered(ZOOM_OUT), 1,
+                "Zoom Out (Mouse Wheel Down)");
+        c.button(CENTRE, bx - 45, mapY + 3, 28, 12, "CTR", CYAN, false, ctx.isHovered(CENTRE), 1, "Centre Map on Launcher");
+        if (s.problem() == Problem.NO_TARGET) {
+            c.fillRect(mapX + 4, mapY + 4, 112, 11, 0xCC1A2810);
+            c.drawText(mapX + 6, mapY + 6, "CLICK MAP TO AIM", AMBER, 1);
+        }
+        c.clearClip();
+        c.drawRect(mapX, mapY, mapW, mapH, BORDER_DIM);
+    }
+
+    private int px(double blocks) {
+        return (int) Math.round(blocks * pxPerBlock);
+    }
+
+    private static boolean canHit(Status s) {
+        return s.problem() == Problem.NONE || s.problem() == Problem.HILL;
+    }
+
+    private void drawSide(CrtCanvas c, Status s, int x, int y, Context ctx) {
+        c.fillRect(x, y, SIDE, mapH, BG_PANEL);
+        c.drawRect(x, y, SIDE, mapH, BORDER_DIM);
+        int px = x + 6;
+        int pw = SIDE - 12;
+        int py = y + 6;
+        c.drawText(px, py, s.name(), GREEN, 1);
+        c.drawRightText(px + pw, py, s.rockets() + "/" + s.tubes(), s.rockets() > 0 ? WHITE : RED, 1);
+        py += 11;
+        c.drawBar(px, py, pw, 5, s.tubes() == 0 ? 0 : (float) s.rockets() / s.tubes(), AMBER, BG_DARK, BORDER_DIM);
+        py += 13;
+        boolean aimed = s.problem() != Problem.NO_TARGET;
+        py = line(c, px, pw, py, "TARGET", aimed ? s.target().getX() + ", " + s.target().getZ() : "-");
+        py = line(c, px, pw, py, "RANGE", s.range() > 0 ? Math.round(s.range()) + " m" : "-");
+        py = line(c, px, pw, py, "FLIGHT", s.seconds() > 0 ? Math.round(s.seconds()) + " s" : "-");
+        py = line(c, px, pw, py, "SPREAD", s.scatter() > 0 ? Math.round(s.scatter()) + " m" : "-");
+        py += 3;
+        c.drawHLine(px, py, pw, BORDER_DIM);
+        py += 6;
+        String[] says = says(s);
+        c.drawText(px, py, says[0], colour(s), 1);
+        c.drawText(px, py + 10, says[1], MUTED, 1);
+
+        int by = y + mapH - 88;
+        boolean down = s.jacksWanted();
+        String jacks = s.jacks() > 0 && s.jacks() < 1 ? "JACKS MOVING" : down ? "RAISE JACKS" : "LOWER JACKS";
+        c.button(JACKS, px, by, pw, 15, jacks, CYAN, down, ctx.isHovered(JACKS), 1,
+                "It fires only with its jacks down,\nand drives only with them up");
+        by += 19;
+        c.button(LAY, px, by, pw, 15, s.laying() ? "TURNING..." : s.onAim() ? "ON TARGET" : "TURN TO TARGET",
+                canHit(s) ? GREEN : MUTED, s.onAim(), ctx.isHovered(LAY), 1, "Point the launcher at the target");
+        by += 19;
+        boolean ready = s.snag() == Snag.NONE;
+        int half = (pw - 4) / 2;
+        c.button(ONE, px, by, half, 20, "FIRE 1", ready ? AMBER : MUTED, false, ctx.isHovered(ONE), 1,
+                "One rocket, to see where it lands");
+        c.button(ALL, px + half + 4, by, pw - half - 4, 20, s.firing() ? "STOP" : "FIRE ALL", ready || s.firing() ? RED : MUTED,
+                s.firing(), ctx.isHovered(ALL), 1, s.firing() ? "Stop firing" : "Every rocket, two a second");
+        by += 24;
+        c.button(STOW, px, by, pw, 15, "STOW FOR THE ROAD", GREEN, false, ctx.isHovered(STOW), 1,
+                "Lay the tubes flat, facing forwards");
+    }
+
+    private static int line(CrtCanvas c, int x, int w, int y, String name, String value) {
+        c.drawText(x, y, name, GREEN_MID, 1);
+        c.drawRightText(x + w, y, value, WHITE, 1);
+        return y + 11;
+    }
+
+    private static int colour(Status s) {
+        return !canHit(s) ? s.problem() == Problem.NO_TARGET ? AMBER : RED
+                : s.problem() == Problem.HILL ? RED : s.snag() == Snag.NONE && s.onAim() ? GREEN : AMBER;
+    }
+
+    /** What stands in the way, and what to do about it. */
+    private static String[] says(Status s) {
+        if (s.firing()) {
+            return new String[] {"FIRING", "STAND CLEAR"};
+        }
+        return switch (s.problem()) {
+            case NO_TARGET -> new String[] {"NO TARGET", "CLICK THE MAP"};
+            case TOO_NEAR -> new String[] {"TOO NEAR", "BACK OFF TO " + Math.round(s.nearest()) + " m"};
+            case TOO_FAR -> new String[] {"TOO FAR", "GO WITHIN " + Math.round(s.furthest()) + " m"};
+            case TILTED -> new String[] {"TILTED TOO FAR", "PARK ON FLATTER LAND"};
+            case CAB -> new String[] {"OWN CAB IN THE WAY", "TURN THE TRUCK"};
+            case HILL -> new String[] {"HILL IN THE WAY", "SHOWN ON THE MAP"};
+            case NONE -> switch (s.snag()) {
+                case BROKEN -> new String[] {"LAUNCHER BROKEN", "MEND IT"};
+                case EMPTY -> new String[] {"NO ROCKETS", "LOAD THE TUBES"};
+                case JACKS_UP -> new String[] {"JACKS ARE UP", "LOWER THEM"};
+                case MOVING -> new String[] {"TURNING", "WAIT"};
+                case HITS_TRUCK, NONE -> s.onAim() ? new String[] {"READY", "TRY ONE ROCKET FIRST"}
+                        : new String[] {"NOT ON TARGET", "TURN TO TARGET"};
+            };
+        };
+    }
+
+    @Override
+    public boolean handleHit(String hit, double canvasX, double canvasY, Context ctx) {
+        Status s = status;
+        if (s == null || s.link() != Link.OK) {
+            return false;
+        }
+        switch (hit) {
+            case ZOOM_IN -> zoom(0.65);
+            case ZOOM_OUT -> zoom(1.54);
+            case CENTRE -> {
+                centreX = s.x();
+                centreZ = s.z();
+            }
+            case JACKS -> ask(s.jacksWanted() ? Order.JACKS_UP : Order.JACKS_DOWN, 0, 0);
+            case LAY -> ask(Order.LAY, 0, 0);
+            case ONE -> ask(Order.FIRE_ONE, 0, 0);
+            case ALL -> ask(s.firing() ? Order.STOP : Order.FIRE_ALL, 0, 0);
+            case STOW -> ask(Order.STOW, 0, 0);
+            default -> {
+                return hit.startsWith(TacticalMapRenderer.POI_HIT_PREFIX) && aimAtPoi(hit, ctx);
+            }
+        }
+        return true;
+    }
+
+    /** A marked place makes a target of its own. */
+    private static boolean aimAtPoi(String hit, Context ctx) {
+        String id = hit.substring(TacticalMapRenderer.POI_HIT_PREFIX.length());
+        for (TacticalPoi poi : ClientMapStore.pois(ctx.teamId(), ctx.dimId())) {
+            if (Objects.equals(poi.id().toString(), id)) {
+                ask(Order.TARGET, poi.x(), poi.z());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void zoom(double by) {
+        halfSpan = Math.clamp(halfSpan * by, CLOSEST, WIDEST);
+    }
+
+    private boolean isOnMap(double x, double y) {
+        return x >= mapX && x < mapX + mapW && y >= mapY && y < mapY + mapH;
+    }
+
+    private double worldX(double canvasX) {
+        return centreX + (canvasX - (mapX + mapW * 0.5)) / pxPerBlock;
+    }
+
+    private double worldZ(double canvasY) {
+        return centreZ + (canvasY - (mapY + mapH * 0.5)) / pxPerBlock;
+    }
+
+    @Override
+    public boolean onBodyClick(double canvasX, double canvasY, int button, Context ctx) {
+        if (status == null || status.link() != Link.OK || !isOnMap(canvasX, canvasY)
+                || button != InputConstants.MOUSE_BUTTON_LEFT) {
+            return false;
+        }
+        pressed = true;
+        dragged = false;
+        pressX = canvasX;
+        pressY = canvasY;
+        pressCentreX = centreX;
+        pressCentreZ = centreZ;
+        return true;
+    }
+
+    @Override
+    public boolean onMouseDragged(double canvasX, double canvasY, double dx, double dy, Context ctx) {
+        if (!pressed) {
+            return false;
+        }
+        dragged |= Math.hypot(canvasX - pressX, canvasY - pressY) >= DRAG;
+        if (dragged) {
+            centreX = pressCentreX - (canvasX - pressX) / pxPerBlock;
+            centreZ = pressCentreZ - (canvasY - pressY) / pxPerBlock;
+        }
+        return true;
+    }
+
+    /** Letting go without having moved the map picks the target. */
+    @Override
+    public boolean onMouseReleased(Context ctx) {
+        if (!pressed) {
+            return false;
+        }
+        pressed = false;
+        if (!dragged) {
+            ask(Order.TARGET, (int) Math.floor(worldX(pressX)), (int) Math.floor(worldZ(pressY)));
+            ctx.playClick().run();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onMouseScrolled(double canvasX, double canvasY, double scroll, Context ctx) {
+        if (scroll == 0 || !isOnMap(canvasX, canvasY)) {
+            return false;
+        }
+        double x = worldX(canvasX);
+        double z = worldZ(canvasY);
+        zoom(scroll > 0 ? 0.8 : 1.25);
+        pxPerBlock = Math.min(mapW, mapH) * 0.5 / halfSpan;
+        centreX += x - worldX(canvasX);
+        centreZ += z - worldZ(canvasY);
+        return true;
+    }
+}

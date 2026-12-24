@@ -76,6 +76,9 @@ public final class ModernWarfareRegistries {
             registerDataComponent("designated_target", BlockPos.CODEC, BlockPos.STREAM_CODEC);
     public static final DataComponentType<UUID> PAIRED_DRONE =
             registerDataComponent("paired_drone", UUIDUtil.CODEC, UUIDUtil.STREAM_CODEC);
+    /** The rocket launcher a tablet works. */
+    public static final DataComponentType<UUID> PAIRED_LAUNCHER =
+            registerDataComponent("paired_launcher", UUIDUtil.CODEC, UUIDUtil.STREAM_CODEC);
     public static final DataComponentType<MunitionConfig> MUNITION_CONFIG =
             registerDataComponent("munition_config", MunitionConfig.CODEC, MunitionConfig.STREAM_CODEC);
     public static final DataComponentType<Double> FIELD_BATTERY_CHARGE =
@@ -117,6 +120,8 @@ public final class ModernWarfareRegistries {
             registerEntity("ballistic_missile", BallisticMissileEntity::new, 0.6f, 0.6f, 32, 1);
     public static final EntityType<VehicleEntity> UTILITY_TRUCK = registerEntity("utility_truck",
             (type, level) -> new VehicleEntity(type, level, Vehicles.UTILITY_TRUCK), 2.4f, 2.4f, 16, 20);
+    public static final EntityType<VehicleEntity> LARS = registerEntity("lars",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.LARS), 2.6f, 3.0f, 16, 20);
 
     // --- Blocks, BlockEntities & BlockItems ---
 

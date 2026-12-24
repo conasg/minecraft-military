@@ -8,11 +8,11 @@ import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
-import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -34,15 +34,14 @@ import org.joml.Quaternionf;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Draws a vehicle from the meshes made by {@code blender/build_utility_truck.py}. */
+/** Draws a vehicle from the meshes made by its script, such as {@code blender/build_utility_truck.py}. */
 public final class VehicleRenderer extends EntityRenderer<VehicleEntity, VehicleRenderer.State> {
 
     /** How a seated player is tipped by their vehicle. */
     public static final RenderStateDataKey<Quaternionf> SEAT_TILT =
             RenderStateDataKey.create(() -> "modern_warfare:seat_tilt");
 
-    private static final RenderType WRECK = RenderTypes.entityCutoutCull(texture("utility_truck_wreck"));
-    /** Whole, cracked, broken. */
+    /** Whole, cracked, broken. Every vehicle uses the same glass. */
     private static final RenderType[] GLASS = {
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass")),
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_cracked")),
@@ -54,19 +53,21 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     private final Map<String, ObjEntityMesh> windows = new HashMap<>();
     private final ObjEntityMesh rim;
     private final ObjEntityMesh wreck;
+    private final RenderType burnt;
     private final BlockModelResolver blocks;
 
-    public VehicleRenderer(EntityRendererProvider.Context context) {
+    public VehicleRenderer(EntityRendererProvider.Context context, VehicleSpec spec) {
         super(context);
         ResourceManager resources = context.getResourceManager();
-        meshes = new VehicleMeshes(resources, Vehicles.UTILITY_TRUCK);
-        for (PartSpec part : Vehicles.UTILITY_TRUCK.parts()) {
+        meshes = new VehicleMeshes(resources, spec);
+        for (PartSpec part : spec.parts()) {
             if (part.kind() == PartSpec.Kind.WINDOW) {
-                windows.put(part.id(), VehicleMeshes.load(resources, "utility_truck_" + part.id()));
+                windows.put(part.id(), VehicleMeshes.load(resources, spec.id() + "_" + part.id()));
             }
         }
-        rim = VehicleMeshes.load(resources, "utility_truck_rim");
-        wreck = VehicleMeshes.load(resources, "utility_truck_wreck");
+        rim = VehicleMeshes.load(resources, spec.id() + "_rim");
+        wreck = VehicleMeshes.load(resources, spec.id() + "_wreck");
+        burnt = RenderTypes.entityCutoutCull(texture(spec.id() + "_wreck"));
         blocks = context.getBlockModelResolver();
         shadowRadius = 1.6f;
     }
@@ -114,6 +115,20 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 blocks.update(state.cargo[i], block, CARGO);
             }
         }
+        VehicleLauncher launcher = vehicle.launcher();
+        if (launcher != null) {
+            state.launcher.turn = launcher.turn(partialTick);
+            state.launcher.raise = launcher.raise(partialTick);
+            state.launcher.loaded = new boolean[launcher.rack().spec().tubes().size()];
+            for (int i = 0; i < state.launcher.loaded.length; i++) {
+                state.launcher.loaded[i] = launcher.rack().isLoaded(i);
+            }
+            state.launcher.jacks = new double[launcher.rack().spec().jacks().size()];
+            for (int i = 0; i < state.launcher.jacks.length; i++) {
+                state.launcher.jacks[i] = vehicle.jackDrop(i) * launcher.jacks(partialTick);
+            }
+            state.launcher.aim = vehicle.aim();
+        }
         state.pressed = new float[state.spec.wheels().size()];
         for (int i = 0; i < state.pressed.length; i++) {
             state.pressed[i] = (float) vehicle.wheelPressed(i, partialTick);
@@ -125,7 +140,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         poseStack.pushPose();
         poseStack.rotate(state.rotation);
         if (state.wreck) {
-            wreck.submit(poseStack, collector, WRECK, state.lightCoords);
+            wreck.submit(poseStack, collector, burnt, state.lightCoords);
             poseStack.popPose();
             super.submit(state, poseStack, collector, camera);
             return;
@@ -152,6 +167,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer * STEERING_LOCK);
         meshes.submitDials(poseStack, collector, state.lightCoords, state.speed, state.fuel);
 
+        if (meshes.launcher != null) {
+            meshes.launcher.submit(poseStack, collector, state.lightCoords, state.launcher);
+        }
         for (int i = 0; i < state.cargo.length; i++) {
             submitCargo(state, i, poseStack, collector);
         }
@@ -196,5 +214,6 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private BlockModelRenderState[] cargo = new BlockModelRenderState[0];
         private int flat;
         private boolean wreck;
+        private final LauncherMeshes.Pose launcher = new LauncherMeshes.Pose();
     }
 }

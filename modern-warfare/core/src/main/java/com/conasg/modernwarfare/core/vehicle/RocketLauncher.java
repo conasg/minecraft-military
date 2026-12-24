@@ -1,0 +1,329 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import com.conasg.modernwarfare.core.math.Vec3;
+
+import java.util.List;
+
+/** The moving parts of a {@link LauncherSpec}: motors, jacks, what is in each tube, and when the next one goes. */
+public final class RocketLauncher {
+
+    /** Why it will not fire, in the order they are looked at. */
+    public enum Snag { NONE, BROKEN, EMPTY, JACKS_UP, MOVING, HITS_TRUCK }
+
+    /** Ticks between rockets. The real one empties 36 tubes in 18 seconds. */
+    public static final int RIPPLE = 10;
+    /** Ticks for the jacks to go all the way. */
+    private static final int JACK_TICKS = 50;
+    /** Ticks for a motor to reach full speed. */
+    private static final double SPIN_UP = 12;
+    /** How far off, in degrees, still counts as laid. */
+    public static final double LAID = 0.05;
+    /** Room a rocket needs around it. */
+    private static final double ROOM = 0.2;
+
+    private final LauncherSpec spec;
+    private final List<Box> hull;
+    private final boolean[] loaded;
+    private double turn;
+    private double raise;
+    private double turnSpeed;
+    private double raiseSpeed;
+    private double jacks;
+    private boolean jacksWanted;
+    private boolean laying;
+    private double wantTurn;
+    private double wantRaise;
+    private int toFire;
+    private int wait;
+
+    public RocketLauncher(LauncherSpec spec, List<Box> hull) {
+        this.spec = spec;
+        this.hull = hull;
+        this.loaded = new boolean[spec.tubes().size()];
+        this.raise = spec.lowest();
+    }
+
+    public LauncherSpec spec() {
+        return spec;
+    }
+
+    /** Degrees to the left of straight ahead, from -180 to 180. */
+    public double turn() {
+        return turn;
+    }
+
+    /** Degrees above the vehicle's own deck. */
+    public double raise() {
+        return raise;
+    }
+
+    /** From 0, up, to 1, on the ground. */
+    public double jacks() {
+        return jacks;
+    }
+
+    public boolean jacksWanted() {
+        return jacksWanted;
+    }
+
+    /** Whether the jacks hold the vehicle where it is. */
+    public boolean isBraced() {
+        return jacks > 0;
+    }
+
+    public void setJacks(boolean down) {
+        jacksWanted = down;
+        if (!down) {
+            toFire = 0;
+        }
+    }
+
+    // --- Rockets -------------------------------------------------------------------------------
+
+    public boolean isLoaded(int tube) {
+        return loaded[tube];
+    }
+
+    public int rockets() {
+        int n = 0;
+        for (boolean full : loaded) {
+            n += full ? 1 : 0;
+        }
+        return n;
+    }
+
+    /**
+     * Puts a rocket in a tube, or takes it out.
+     *
+     * @return whether anything changed
+     */
+    public boolean setLoaded(int tube, boolean full) {
+        boolean changes = loaded[tube] != full;
+        loaded[tube] = full;
+        return changes;
+    }
+
+    /** The tube nearest to where someone is looking that is empty, or full, as asked; or -1. */
+    public int tubeLookedAt(Vec3 from, Vec3 toward, boolean full) {
+        Vec3 way = toward.normalize();
+        Vec3 along = LauncherSpec.direction(turn, raise);
+        int best = -1;
+        double nearest = Double.MAX_VALUE;
+        for (int i = 0; i < loaded.length; i++) {
+            if (loaded[i] != full) {
+                continue;
+            }
+            // Whichever end of the tube they are standing at
+            Vec3 mouth = spec.mouth(i, turn, raise);
+            Vec3 back = mouth.sub(along.scale(spec.tubeLength()));
+            double off = Math.min(awayFrom(mouth, from, way), awayFrom(back, from, way));
+            if (off < nearest) {
+                nearest = off;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    private static double awayFrom(Vec3 at, Vec3 from, Vec3 way) {
+        Vec3 to = at.sub(from);
+        return to.sub(way.scale(Math.max(0, to.dot(way)))).length();
+    }
+
+    /** The next to go, or -1. */
+    public int nextTube() {
+        for (int i = 0; i < loaded.length; i++) {
+            if (loaded[i]) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // --- Pointing ------------------------------------------------------------------------------
+
+    /** Drives the motors to an aim by themselves. */
+    public void layOn(double toTurn, double toRaise) {
+        laying = true;
+        wantTurn = wrap(toTurn);
+        wantRaise = Vec3.clamp(toRaise, spec.lowest(), spec.highest());
+    }
+
+    public void stopLaying() {
+        laying = false;
+    }
+
+    public boolean isLaying() {
+        return laying;
+    }
+
+    public boolean canReach(double toRaise) {
+        return toRaise >= spec.lowest() - LAID && toRaise <= spec.highest() + LAID;
+    }
+
+    /** How far there is still to turn to a heading, the short way round. Positive is left. */
+    public double turnLeftTo(double toTurn) {
+        return wrap(toTurn - turn);
+    }
+
+    /** How far it has turned since it stood there, the short way round. */
+    public double turnFrom(double from) {
+        return wrap(turn - from);
+    }
+
+    // --- Firing --------------------------------------------------------------------------------
+
+    /** Fires this many, one after another. 0 stops. */
+    public void fire(int count) {
+        toFire = count;
+    }
+
+    public boolean isFiring() {
+        return toFire > 0;
+    }
+
+    public Snag snag(boolean broken) {
+        int tube = nextTube();
+        if (broken) {
+            return Snag.BROKEN;
+        } else if (tube < 0) {
+            return Snag.EMPTY;
+        } else if (jacks < 1) {
+            return Snag.JACKS_UP;
+        } else if (laying || Math.abs(turnSpeed) + Math.abs(raiseSpeed) > 0.02) {
+            return Snag.MOVING;
+        }
+        return isClear(tube, turn, raise) ? Snag.NONE : Snag.HITS_TRUCK;
+    }
+
+    /** Whether every tube would miss the vehicle's own bodywork when pointed there. */
+    public boolean wouldClear(double toTurn, double toRaise) {
+        for (int i = 0; i < loaded.length; i++) {
+            if (!isClear(i, toTurn, toRaise)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether a rocket from this tube would miss the vehicle's own bodywork. */
+    private boolean isClear(int tube, double toTurn, double toRaise) {
+        Vec3 mouth = spec.mouth(tube, toTurn, toRaise);
+        Vec3 way = LauncherSpec.direction(toTurn, toRaise);
+        for (Box box : hull) {
+            if (box.grow(ROOM).enteredAt(mouth, way) < Double.MAX_VALUE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * One game tick.
+     *
+     * @param turning the gunner's hand on the controls, from -1 right to 1 left
+     * @param raising from -1 down to 1 up
+     * @return the tube that fires now, already emptied, or -1
+     */
+    public int tick(double turning, double raising, boolean broken) {
+        double jackStep = 1.0 / JACK_TICKS;
+        jacks = Vec3.clamp(jacks + (jacksWanted ? jackStep : -jackStep), 0, 1);
+        wait = Math.max(0, wait - 1);
+
+        if (turning != 0 || raising != 0) {
+            laying = false;
+        }
+        double fastTurn = spec.turning() / 20;
+        double fastRaise = spec.raising() / 20;
+        double goTurn = Vec3.clamp(turning, -1, 1) * fastTurn;
+        double goRaise = Vec3.clamp(raising, -1, 1) * fastRaise;
+        if (laying) {
+            goTurn = toward(turnLeftTo(wantTurn), fastTurn);
+            goRaise = toward(wantRaise - raise, fastRaise);
+        }
+        if (broken || isFiring()) {
+            goTurn = 0;
+            goRaise = 0;
+        }
+        turnSpeed = ease(turnSpeed, goTurn, fastTurn);
+        raiseSpeed = ease(raiseSpeed, goRaise, fastRaise);
+        turn = wrap(turn + turnSpeed);
+        raise = Vec3.clamp(raise + raiseSpeed, spec.lowest(), spec.highest());
+        if ((raise <= spec.lowest() && raiseSpeed < 0) || (raise >= spec.highest() && raiseSpeed > 0)) {
+            raiseSpeed = 0;
+        }
+        if (laying && Math.abs(turnLeftTo(wantTurn)) < LAID && Math.abs(wantRaise - raise) < LAID) {
+            laying = false;
+            turn = wantTurn;
+            raise = wantRaise;
+            turnSpeed = 0;
+            raiseSpeed = 0;
+        }
+
+        if (toFire <= 0 || wait > 0) {
+            return -1;
+        }
+        if (snag(broken) != Snag.NONE) {
+            toFire = 0;
+            return -1;
+        }
+        int tube = nextTube();
+        loaded[tube] = false;
+        toFire--;
+        wait = RIPPLE;
+        return tube;
+    }
+
+    /** Whether anything is happening that others need to see. */
+    public boolean isBusy() {
+        return laying || turnSpeed != 0 || raiseSpeed != 0 || toFire > 0 || jacks != (jacksWanted ? 1 : 0);
+    }
+
+    /** Full speed far away, slowing in time to stop there. */
+    private static double toward(double left, double fastest) {
+        return Vec3.clamp(left * 0.15, -fastest, fastest);
+    }
+
+    private static double ease(double speed, double wanted, double fastest) {
+        double step = fastest / SPIN_UP;
+        double next = speed + Vec3.clamp(wanted - speed, -step, step);
+        return Math.abs(next) < 1e-4 && wanted == 0 ? 0 : next;
+    }
+
+    private static double wrap(double degrees) {
+        double d = degrees % 360;
+        return d > 180 ? d - 360 : d <= -180 ? d + 360 : d;
+    }
+
+    // --- Saving and sending --------------------------------------------------------------------
+
+    private static final int BITS = 30;
+
+    /** Where everything is, in hundredths of a degree, and which tubes are full. */
+    public List<Integer> packed() {
+        Integer[] out = new Integer[5 + (loaded.length + BITS - 1) / BITS];
+        java.util.Arrays.fill(out, 0);
+        out[0] = (int) Math.round((turn + 180) * 100);
+        out[1] = (int) Math.round(raise * 100);
+        out[2] = (int) Math.round(jacks * 100);
+        out[3] = jacksWanted ? 1 : 0;
+        out[4] = loaded.length;
+        for (int i = 0; i < loaded.length; i++) {
+            out[5 + i / BITS] |= loaded[i] ? 1 << (i % BITS) : 0;
+        }
+        return List.of(out);
+    }
+
+    public void unpack(List<Integer> in) {
+        if (in.size() < 5 + (loaded.length + BITS - 1) / BITS || in.get(4) != loaded.length) {
+            return;
+        }
+        turn = wrap(in.get(0) / 100.0 - 180);
+        raise = Vec3.clamp(in.get(1) / 100.0, spec.lowest(), spec.highest());
+        jacks = Vec3.clamp(in.get(2) / 100.0, 0, 1);
+        jacksWanted = in.get(3) != 0;
+        for (int i = 0; i < loaded.length; i++) {
+            loaded[i] = (in.get(5 + i / BITS) & 1 << (i % BITS)) != 0;
+        }
+    }
+}

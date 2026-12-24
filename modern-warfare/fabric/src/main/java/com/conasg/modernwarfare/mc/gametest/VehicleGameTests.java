@@ -12,12 +12,20 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Blueprint;
 import com.conasg.modernwarfare.core.vehicle.BuildJob.Snag;
 import com.conasg.modernwarfare.core.vehicle.BuildZone;
+import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.BurstGeometry;
@@ -28,11 +36,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
@@ -484,6 +495,141 @@ public class VehicleGameTests {
             truck.discard();
             helper.succeed();
         });
+    }
+
+    private static VehicleEntity lars(GameTestHelper helper) {
+        VehicleEntity lars = VehicleEntity.create(helper.getLevel(), Vehicles.LARS);
+        if (lars == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        lars.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        lars.fillUp();
+        helper.getLevel().addFreshEntity(lars);
+        return lars;
+    }
+
+    private static VehicleLauncher launcher(VehicleEntity vehicle) {
+        VehicleLauncher launcher = vehicle.launcher();
+        if (launcher == null) {
+            throw assertFail("it should have a launcher");
+        }
+        return launcher;
+    }
+
+    /** From loading by hand to a rocket leaving its own tube, all by tablet. */
+    public void vehicleLauncherIsLoadedAimedAndFired(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity lars = lars(helper);
+        VehicleLauncher launcher = launcher(lars);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(lars.position().add(0, 0, -6));
+        crew.setYRot(0);
+        BlockPos target = lars.blockPosition().offset(500, 0, 300);
+        helper.startSequence()
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    check(FirePayloads.answer(crew, ask(Order.ASK, target)).link() == Link.NOT_PAIRED, "no tablet yet");
+                    crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET));
+                    lars.interact(crew, InteractionHand.MAIN_HAND, lars.position());
+                    CommsSlotContainer.setTabletItem(crew, crew.getMainHandItem().copy());
+                    crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM, 8));
+                    lars.interact(crew, InteractionHand.MAIN_HAND, lars.position());
+                    check(launcher.rack().rockets() == 1, "one goes in at a time");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    lars.interact(crew, InteractionHand.MAIN_HAND, lars.position());
+                    check(launcher.rack().rockets() == 2, "and then another");
+                    check(FirePayloads.answer(crew, ask(Order.FIRE_ALL, target)).snag() == RocketLauncher.Snag.JACKS_UP,
+                            "it should want its jacks down");
+                    FirePayloads.Status aimed = FirePayloads.answer(crew, ask(Order.TARGET, target));
+                    check(aimed.problem() == Problem.NONE && !aimed.onAim() && aimed.range() > 500, "a plan, not " + aimed);
+                    FirePayloads.answer(crew, ask(Order.JACKS_DOWN, target));
+                    FirePayloads.answer(crew, ask(Order.LAY, target));
+                })
+                .thenWaitUntil(() -> {
+                    FirePayloads.Status now = FirePayloads.answer(crew, ask(Order.ASK, target));
+                    check(launcher.rack().rockets() == 2 && now.onAim() && now.snag() == RocketLauncher.Snag.NONE, "still " + now);
+                })
+                .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ONE, target)))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    List<BallisticMissileEntity> flying = helper.getLevel().getEntitiesOfClass(BallisticMissileEntity.class,
+                            lars.getBoundingBox().inflate(20));
+                    check(launcher.rack().rockets() == 1 && flying.size() == 1, "one rocket out, not " + flying.size());
+                    Vec3 way = flying.getFirst().position().subtract(lars.position());
+                    check(way.x > 0 && way.z < way.x, "off towards the target, not " + way);
+                    flying.getFirst().discard();
+                })
+                .thenIdle(15)
+                .thenExecute(() -> {
+                    check(launcher.rack().rockets() == 1, "FIRE 1 means one");
+                    check(lars.damage().isUnhurt(), "its own fire should not hurt it");
+                    TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+                    lars.saveWithoutId(out);
+                    VehicleEntity copy = VehicleEntity.create(helper.getLevel(), Vehicles.LARS);
+                    if (copy == null) {
+                        throw assertFail("no copy");
+                    }
+                    copy.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), out.buildResult()));
+                    check(launcher(copy).rack().packed().equals(launcher.rack().packed()), "a restart should change nothing");
+                    lars.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** The gunner's own controls, and why nobody should stand behind it. */
+    public void vehicleLauncherBurnsWhoeverStandsBehind(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity lars = lars(helper);
+        RocketLauncher rack = launcher(lars).rack();
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        gunner.setPos(lars.position().add(2, 0, -2.6));
+        rack.setLoaded(0, true);
+        CommsSlotContainer.setTabletItem(gunner, new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET));
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    lars.interact(gunner, InteractionHand.MAIN_HAND, lars.position());
+                    while (gunner.getVehicle() == lars && lars.seatOf(gunner) != rack.spec().gunner()) {
+                        int seat = lars.seatOf(gunner);
+                        lars.nextSeat(gunner);
+                        check(lars.seatOf(gunner) != seat, "stuck in seat " + seat);
+                    }
+                    check(lars.seatOf(gunner) == rack.spec().gunner(), "in the gunner's seat");
+                    check(FirePayloads.answer(gunner, ask(Order.ASK, BlockPos.ZERO)).link() == Link.OK,
+                            "sitting in it should pair the tablet they wear");
+                    launcher(lars).setJacks(true);
+                })
+                .thenExecuteFor(60, () -> launcher(lars).hold(gunner, 0, 1, false))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    check(rack.raise() > 10 && Math.abs(rack.turn()) < 0.1, "the key should raise it, to " + rack.raise());
+                    rack.layOn(0, 20);
+                })
+                .thenWaitUntil(() -> check(launcher(lars).snag() == RocketLauncher.Snag.NONE, "still " + launcher(lars).snag()))
+                .thenExecute(() -> {
+                    var husk = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new BlockPos(6, 1, 1));
+                    husk.setPos(lars.position().add(0.8, 0, -5.2));
+                    launcher(lars).hold(gunner, 0, 0, true);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    launcher(lars).hold(gunner, 0, 0, false);
+                    helper.getLevel().getEntitiesOfClass(BallisticMissileEntity.class, lars.getBoundingBox().inflate(25))
+                            .forEach(Entity::discard);
+                    check(rack.rockets() == 0, "the trigger should fire it");
+                    var husk = helper.getLevel().getEntitiesOfClass(Husk.class, lars.getBoundingBox().inflate(8)).getFirst();
+                    check(husk.getHealth() < husk.getMaxHealth(), "the flames should reach whoever is behind");
+                    husk.discard();
+                    gunner.stopRiding();
+                    lars.discard();
+                })
+                .thenSucceed();
+    }
+
+    private static FirePayloads.Ask ask(Order order, BlockPos at) {
+        return new FirePayloads.Ask(order, at.getX(), at.getZ());
     }
 
     /** One coal generator makes half of what the work needs, so it goes in bursts. */

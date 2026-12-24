@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** The vehicles there are. Numbers here must match the models made by {@code blender/build_*.py}. */
 public final class Vehicles {
@@ -24,7 +25,38 @@ public final class Vehicles {
             List.of(seat(0.5, true), seat(-0.5, false),
                     bench(1, -1.25), bench(-1, -1.25), bench(1, -2.05), bench(-1, -2.05)),
             100, truckParts(),
-            List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)));
+            List.of(chest(1, -1.33, 2), chest(-1, -1.33, 3), chest(1, -2.13, 4), chest(-1, -2.13, 5)), Optional.empty());
+
+    private static final double LARS_TRACK = 1.05;
+    private static final double[] LARS_AXLES = {2.75, -1.35, -2.75};
+    private static final double LARS_TYRE = 0.62;
+    private static final String[] LARS_WHEELS = {"front", "middle", "rear"};
+    /** From the middle of one tube to the next, across and down. */
+    private static final double TUBE_ACROSS = 0.17;
+    private static final double TUBE_DOWN = 0.165;
+    /** The top three rows of a pack have five tubes; its lower corners are cut off. */
+    private static final int[] TUBE_ROWS = {5, 5, 5, 3};
+
+    /**
+     * The West German LARS-2: 36 rockets on a six-wheeled lorry. Driver and commander sit in the cab, the gunner
+     * between the two packs of tubes.
+     */
+    public static final VehicleSpec LARS = new VehicleSpec("lars", 17500,
+            new Vec3(0, 1.25, -0.1),
+            List.of(new Box(-1.25, 0.85, -4.1, 1.25, 1.45, 4.1), new Box(-1.25, 1.45, 2.05, 1.25, 2.95, 4.1),
+                    new Box(-1.22, 1.45, 0.55, 1.22, 2.7, 2.05)),
+            axles(LARS_TRACK, LARS_TYRE, 0.48, LARS_AXLES),
+            new VehicleSpec.Suspension(1.5, 0.55, 0.45, 1.1, 1.7),
+            new VehicleSpec.Engine(3.6, 8.0, 20.0, 5.0, 10.0, 6),
+            new VehicleSpec.Steering(0.66, 9.0, 2.0), 1.25, 1.4,
+            new VehicleSpec.Fuel(180, 0.02, 0.25, 2.0),
+            List.of(new SeatSpec(new Vec3(0.58, 1.68, 2.9), new Vec3(0.58, 2.58, 3.02), new Vec3(1.85, 0, 2.9), 0, true),
+                    new SeatSpec(new Vec3(-0.58, 1.68, 2.9), new Vec3(-0.58, 2.58, 3.02), new Vec3(-1.85, 0, 2.9), 0, false),
+                    new SeatSpec(new Vec3(0, 1.85, -2.6), new Vec3(0, 2.75, -2.5), new Vec3(1.85, 0, -2.6), 0, false)),
+            220, larsParts(), List.of(),
+            Optional.of(new LauncherSpec(new Vec3(0, 1.45, -2.05), new Vec3(0, 0.72, -0.9), tubes(), 3.2, 0, 50,
+                    12, 6, 2, List.of(new Vec3(0.95, 0.75, -3.9), new Vec3(-0.95, 0.75, -3.9)))));
+
 
     private Vehicles() {
     }
@@ -62,6 +94,38 @@ public final class Vehicles {
         parts.add(window("window_rear", -0.98, 0.98, 1.62, 2.1, -0.8, -0.8));
         parts.add(window("window_left", 1.14, 1.14, 1.55, 2.19, -0.64, 0.91));
         parts.add(window("window_right", -1.14, -1.14, 1.55, 2.19, -0.64, 0.91));
+        return parts;
+    }
+
+    /** Left pack, right pack, left pack: from the top row down, so the load stays even. */
+    private static List<Vec3> tubes() {
+        List<Vec3> tubes = new ArrayList<>();
+        for (int row = 0; row < TUBE_ROWS.length; row++) {
+            for (int i = 0; i < TUBE_ROWS[row]; i++) {
+                double across = 0.81 + ((TUBE_ROWS[row] - 1) / 2.0 - i) * TUBE_ACROSS;
+                double up = (1.5 - row) * TUBE_DOWN;
+                tubes.add(new Vec3(across, up, 2.5));
+                tubes.add(new Vec3(-across, up, 2.5));
+            }
+        }
+        return tubes;
+    }
+
+    private static List<PartSpec> larsParts() {
+        List<PartSpec> parts = new ArrayList<>(List.of(
+                new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-0.5, 0.8, 0.9, 0.5, 1.7, 2.0), 45),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(0.7, 0.62, 0.1, 1.24, 1.12, 1.2), 30),
+                new PartSpec("launcher", PartSpec.Kind.LAUNCHER, new Box(-0.6, 1.45, -2.95, 0.6, 2.0, -1.4), 50)));
+        for (int i = 0; i < 6; i++) {
+            double x = (i % 2 == 0 ? 1 : -1) * LARS_TRACK;
+            double z = LARS_AXLES[i / 2];
+            parts.add(new PartSpec("wheel_" + LARS_WHEELS[i / 2] + (i % 2 == 0 ? "_left" : "_right"), PartSpec.Kind.WHEEL,
+                    new Box(x - 0.2, 0, z - LARS_TYRE, x + 0.2, 2 * LARS_TYRE, z + LARS_TYRE), 18, i));
+        }
+        parts.add(window("windscreen_left", 0.04, 1.12, 2.1, 2.72, 4.0, 4.09));
+        parts.add(window("windscreen_right", -1.12, -0.04, 2.1, 2.72, 4.0, 4.09));
+        parts.add(window("window_left", 1.21, 1.21, 2.1, 2.72, 2.75, 3.75));
+        parts.add(window("window_right", -1.21, -1.21, 2.1, 2.72, 2.75, 3.75));
         return parts;
     }
 

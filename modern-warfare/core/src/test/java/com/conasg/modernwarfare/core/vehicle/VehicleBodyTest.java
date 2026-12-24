@@ -21,8 +21,8 @@ class VehicleBodyTest {
         int cx = (int) Math.floor(s.position().x());
         int cy = (int) Math.floor(s.position().y());
         int cz = (int) Math.floor(s.position().z());
-        for (int x = cx - 5; x <= cx + 5; x++) {
-            for (int z = cz - 5; z <= cz + 5; z++) {
+        for (int x = cx - 7; x <= cx + 7; x++) {
+            for (int z = cz - 7; z <= cz + 7; z++) {
                 int top = height.applyAsInt(x, z);
                 for (int y = Math.min(top, cy) - 4; y < top; y++) {
                     boxes.add(new Box(x, y, z, x + 1, y + 1, z + 1));
@@ -305,5 +305,44 @@ class VehicleBodyTest {
         dead.handle(0, 0);
         run(dead, GO, 60, (x, z) -> 0);
         assertTrue(Math.abs(dead.state().forwardSpeed()) < 0.3);
+    }
+
+    // --- A long, heavy, six-wheeled one ---------------------------------------------------------
+
+    private static VehicleBody lars(double yaw) {
+        return new VehicleBody(Vehicles.LARS, VehicleState.parked(new Vec3(0.5, 0, 0.5), VehicleState.facing(yaw)));
+    }
+
+    @Test
+    void theRocketLorrySitsLevelOnSixWheels() {
+        VehicleBody body = lars(30);
+        run(body, DriverInput.PARKED, 80, (x, z) -> 0);
+        assertEquals(6, body.wheelsDown());
+        assertTrue(body.state().velocity().length() < 0.02);
+        assertEquals(0, body.state().position().y(), 0.12);
+        assertTrue(body.state().up().y() > 0.999, "leans " + body.state().up());
+    }
+
+    @Test
+    void theRocketLorryDrivesTurnsAndClimbs() {
+        VehicleBody body = lars(0);
+        run(body, GO, 300, (x, z) -> 0);
+        assertTrue(body.state().forwardSpeed() > 14, "top speed " + body.state().forwardSpeed());
+        double yaw = body.state().yawDegrees();
+        double lean = 1;
+        for (int i = 0; i < 40; i++) {
+            run(body, new DriverInput(1, 1, false), 1, (x, z) -> 0);
+            lean = Math.min(lean, body.state().up().y());
+        }
+        double turned = yaw - body.state().yawDegrees();
+        assertTrue(turned > 15, "turned " + turned);
+        assertTrue(lean > 0.94, "leaned to " + lean);
+
+        VehicleBody ledge = lars(20);
+        run(ledge, new DriverInput(0.6, 0, false), 200, (x, z) -> z >= 9 ? 1 : 0);
+        assertTrue(ledge.state().position().z() > 14, "got to " + ledge.state().position());
+        VehicleBody hill = lars(0);
+        run(hill, GO, 400, (x, z) -> Math.clamp(Math.floorDiv(z - 8, 2), 0, 12));
+        assertTrue(hill.state().position().y() > 9, "climbed to " + hill.state().position());
     }
 }

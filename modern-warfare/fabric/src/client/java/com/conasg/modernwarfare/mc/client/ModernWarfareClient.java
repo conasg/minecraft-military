@@ -1,8 +1,11 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
+import com.conasg.modernwarfare.mc.client.vehicle.LauncherSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleSound;
@@ -223,7 +226,10 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.BALLISTIC_MISSILE, CruiseMissileRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.OWA_DRONE, OwaDroneRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.DRONE, DroneRenderer::new);
-        EntityRenderers.register(ModernWarfareRegistries.UTILITY_TRUCK, VehicleRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.UTILITY_TRUCK,
+                ctx -> new VehicleRenderer(ctx, Vehicles.UTILITY_TRUCK));
+        EntityRenderers.register(ModernWarfareRegistries.LARS,
+                ctx -> new VehicleRenderer(ctx, Vehicles.LARS));
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
     }
 
@@ -334,6 +340,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     LaunchEffects.clear();
                     LaserTurretRenderer.clearSlewCache();
                     ConsoleBlockRenderer.clearAll();
+                    TabletFireApp.clear();
                     com.conasg.modernwarfare.mc.client.thermal.ClientThermalWorld.clear();
                 }));
 
@@ -344,6 +351,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
             Minecraft mc = Minecraft.getInstance();
             if (entity instanceof VehicleEntity vehicle) {
                 VehicleSound.start(mc.getSoundManager(), vehicle);
+                if (vehicle.launcher() != null) {
+                    mc.getSoundManager().play(new LauncherSound(vehicle, vehicle.launcher()));
+                }
             }
             if (entity instanceof CruiseMissileEntity missile) {
                 mc.getSoundManager().play(new MissileSoundInstance(missile));

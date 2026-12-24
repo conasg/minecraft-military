@@ -17,8 +17,10 @@ import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.mc.api.BlastReceiver;
@@ -110,6 +112,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Which block stands at each cargo place, as its state number, or 0. */
     private static final EntityDataAccessor<List<Integer>> DATA_CARGO =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** Where the rocket launcher points and what is in it. Empty for vehicles without one. */
+    private static final EntityDataAccessor<List<Integer>> DATA_LAUNCHER =
+            SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** For the gunner's panel: see {@link VehicleLauncher#packedAim}. */
+    private static final EntityDataAccessor<List<Integer>> DATA_AIM =
+            SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     /** Tenths of a litre in the tank. */
     private static final EntityDataAccessor<Integer> DATA_FUEL =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
@@ -151,6 +159,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private final VehicleDamage damage;
     private final VehicleCargo cargo;
     private final FuelTank fuel;
+    @Nullable
+    private final VehicleLauncher launcher;
 
     // Server
     private int stillTicks;
@@ -166,6 +176,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private VehicleState before;
     private final double[] wheels;
     private final double[] wheelsBefore;
+    private final double[] jackDrops;
     private double rolled;
     private double rolledBefore;
 
@@ -176,6 +187,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         this.damage = new VehicleDamage(spec);
         this.cargo = new VehicleCargo(this, spec.cargo().size());
         this.fuel = new FuelTank(spec);
+        this.launcher = spec.launcher().map(l -> new VehicleLauncher(this, l)).orElse(null);
+        this.jackDrops = new double[spec.launcher().map(l -> l.jacks().size()).orElse(0)];
         this.before = body.state();
         this.wheels = new double[spec.wheels().size()];
         this.wheelsBefore = new double[wheels.length];
@@ -183,6 +196,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         entityData.set(DATA_DAMAGE, damage.packed());
         shareCargo();
         shareFuel();
+        shareLauncher();
         setBoundingBox(makeBoundingBox(position()));
     }
 
@@ -213,6 +227,57 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How much is in its tank. */
     public FuelTank fuel() {
         return fuel;
+    }
+
+    /** Its rocket launcher, if it has one. */
+    @Nullable
+    public VehicleLauncher launcher() {
+        return launcher;
+    }
+
+    /** Whether this is who works the launcher. */
+    public boolean isGunner(Entity occupant) {
+        return launcher != null && seatOf(occupant) == launcher.rack().spec().gunner();
+    }
+
+    /** What the gunner's panel shows: see {@link VehicleLauncher#packedAim}. */
+    public List<Integer> aim() {
+        return entityData.get(DATA_AIM);
+    }
+
+    /** Whether it stands on its jacks and so cannot drive. */
+    public boolean isBraced() {
+        return launcher != null && launcher.rack().isBraced();
+    }
+
+    /** How far a jack's foot is from the ground when drawn up. */
+    public double jackDrop(int jack) {
+        return jackDrops[jack];
+    }
+
+    private void shareLauncher() {
+        if (launcher != null) {
+            entityData.set(DATA_LAUNCHER, launcher.rack().packed());
+            entityData.set(DATA_AIM, launcher.packedAim());
+        }
+    }
+
+    /** A place in or on it that belongs to a seat. The gunner's turn with the launcher. */
+    public com.conasg.modernwarfare.core.math.Vec3 atSeat(int seat, com.conasg.modernwarfare.core.math.Vec3 place,
+                                                          float partialTick) {
+        return launcher != null && launcher.rack().spec().gunner() == seat
+                ? launcher.rack().spec().swing(place, launcher.turn(partialTick)) : place;
+    }
+
+    /** Which way a seat faces, in degrees to the right of the vehicle's nose. */
+    public double seatFacing(int seat) {
+        double facing = spec.seats().get(seat).facing();
+        return launcher != null && launcher.rack().spec().gunner() == seat ? facing - launcher.rack().turn() : facing;
+    }
+
+    /** How far a seat has turned in the last tick by itself, in the game's degrees. */
+    public double seatTurned(int seat) {
+        return launcher != null && launcher.rack().spec().gunner() == seat ? -launcher.turnedNow() : 0;
     }
 
     /** Whether the engine is turning over. */
@@ -285,6 +350,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         joltPause = Math.max(0, joltPause - 1);
         wearOn(level);
         useFuel(level);
+        if (launcher != null) {
+            launcher.remember();
+            launcher.tick(level);
+            shareLauncher();
+        }
         if (driverSeat() instanceof ServerPlayer) {
             stillTicks = 0;
             if (tickCount % 20 == 0) {
@@ -323,6 +393,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private void tickClient() {
         System.arraycopy(wheels, 0, wheelsBefore, 0, wheels.length);
         rolledBefore = rolled;
+        if (launcher != null) {
+            launcher.remember();
+            launcher.rack().unpack(entityData.get(DATA_LAUNCHER));
+        }
         DriverInput input = driver == null ? null : driver.input(this);
         Ground ground = VehicleGround.around(level(), spec, body.state());
         if (input != null) {
@@ -341,6 +415,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             VehicleBody.restWheels(spec, body.state(), ground, damage.flatWheels(), now);
             for (int i = 0; i < now.length; i++) {
                 wheels[i] += (now[i] - wheels[i]) * 0.7;
+            }
+            for (int i = 0; i < jackDrops.length; i++) {
+                jackDrops[i] = spec.launcher().orElseThrow().jackDrop(i, body.state(), ground);
             }
         }
         rolled += body.state().forwardSpeed() * 0.05;
@@ -634,7 +711,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         SoundEvent sound = switch (part.kind()) {
             case WINDOW -> SoundEvents.GLASS_BREAK;
             case WHEEL -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
-            case ENGINE, FUEL_TANK -> SoundEvents.ITEM_BREAK.value();
+            case ENGINE, FUEL_TANK, LAUNCHER -> SoundEvents.ITEM_BREAK.value();
         };
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.NEUTRAL, 1.0f,
                 part.kind() == PartSpec.Kind.WINDOW ? 0.8f : 0.6f);
@@ -655,6 +732,16 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         shareCargo();
         Vec3 middle = getBoundingBox().getCenter();
         OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z, litres);
+        if (launcher != null) {
+            int rockets = launcher.rack().rockets();
+            for (int i = 0; i < launcher.rack().spec().tubes().size(); i++) {
+                launcher.rack().setLoaded(i, false);
+            }
+            if (rockets > 0) {
+                Vec3 rack = Conv.mc(body.state().toWorld(launcher.rack().spec().turntable()));
+                OverpressureBridge.cookOffRockets(level, rack.x, rack.y + 0.5, rack.z, rockets);
+            }
+        }
     }
 
     /** Compares two states a tick apart: only hitting something changes speed that quickly. */
@@ -850,6 +937,32 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return -1;
     }
 
+    // --- Rockets -------------------------------------------------------------------------------
+
+    /** Loads or unloads the launcher, or pairs a tablet with it, if that is what someone clicking here wants. */
+    private boolean handleLauncher(ServerLevel level, Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (launcher == null) {
+            return false;
+        }
+        if (held.is(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM)) {
+            if (launcher.isInReach(player)) {
+                launcher.load(level, player, held);
+                stillTicks = 0;
+            } else {
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.closer"));
+            }
+            return true;
+        }
+        if (held.getItem() instanceof TacticalTabletItem) {
+            FirePayloads.pair(held, this);
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.paired", getName()));
+            return true;
+        }
+        return hand == InteractionHand.MAIN_HAND && held.isEmpty() && player.isSecondaryUseActive()
+                && launcher.isInReach(player) && launcher.unload(level, player);
+    }
+
     // --- Seats ---------------------------------------------------------------------------------
 
     /** The seat this occupant is in, or -1. */
@@ -915,6 +1028,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             work(level, player);
             return InteractionResult.SUCCESS;
         }
+        if (!damage.isWreck() && launcher != null && handleLauncher(level, player, hand)) {
+            return InteractionResult.SUCCESS;
+        }
         if (!damage.isWreck() && handleCargo(player, hand)) {
             return InteractionResult.SUCCESS;
         }
@@ -963,6 +1079,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             if (seat >= 0) {
                 setSeat(seat, passenger.getId());
                 joltPause = JOLT_PAUSE;
+                if (launcher != null && passenger instanceof Player player) {
+                    FirePayloads.pairWorn(player, this);
+                }
             }
         }
     }
@@ -983,11 +1102,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     @Override
     protected void positionRider(Entity passenger, MoveFunction move) {
         int seat = Math.max(0, seatOf(passenger));
-        com.conasg.modernwarfare.core.math.Vec3 hips = spec.seats().get(seat).hips();
+        com.conasg.modernwarfare.core.math.Vec3 hips = atSeat(seat, spec.seats().get(seat).hips(), 1.0f);
         Vec3 feet = Conv.mc(body.state().toWorld(hips.add(0, -SITTING_HIPS, 0)));
         move.accept(passenger, feet.x, feet.y, feet.z);
         if (passenger instanceof LivingEntity living) {
-            living.yBodyRot = getYRot() + (float) spec.seats().get(seat).facing();
+            living.yBodyRot = getYRot() + (float) seatFacing(seat);
         }
     }
 
@@ -1050,6 +1169,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             for (ItemStack stack : cargo.unloadAll()) {
                 drop(level, position().add(0, 1, 0), stack);
             }
+            if (launcher != null && launcher.rack().rockets() > 0) {
+                drop(level, position().add(0, 1, 0),
+                        new ItemStack(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM, launcher.rack().rockets()));
+            }
             discard();
             return true;
         }
@@ -1102,6 +1225,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_DAMAGE, List.of());
         builder.define(DATA_CARGO, List.of());
         builder.define(DATA_FUEL, 0);
+        builder.define(DATA_LAUNCHER, List.of());
+        builder.define(DATA_AIM, List.of());
     }
 
     @Override
@@ -1111,6 +1236,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         out.putDouble("Scrapped", scrapped);
         out.putDouble("Fuel", fuel.litres());
         cargo.save(out);
+        if (launcher != null) {
+            out.putIntArray("Launcher", launcher.rack().packed().stream().mapToInt(Integer::intValue).toArray());
+        }
         out.putDouble("TurnX", q.x());
         out.putDouble("TurnY", q.y());
         out.putDouble("TurnZ", q.z());
@@ -1128,6 +1256,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         shareDamage();
         cargo.load(in);
         shareCargo();
+        if (launcher != null) {
+            in.getIntArray("Launcher").ifPresent(saved ->
+                    launcher.rack().unpack(Arrays.stream(saved).boxed().toList()));
+            shareLauncher();
+        }
         body.set(VehicleState.parked(Conv.core(position()), q));
         before = body.state();
         settle();

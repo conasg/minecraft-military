@@ -32,7 +32,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare inspect <owa|cruise|ballistic|sam|abm|artillery> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
-  - `/modern_warfare vehicle utility_truck` — park a truck in front of you (hit it in creative mode to remove it).
+  - `/modern_warfare vehicle <utility_truck|lars>` — park a vehicle in front of you (hit it in creative mode to remove it).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
@@ -44,6 +44,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
   - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
   - `Z` — change seat in a vehicle. Movement keys drive, jump is the handbrake, sneak gets out.
+  - `G` — lower or raise a rocket launcher's jacks. In its gunner's seat the movement keys aim and jump fires.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -124,6 +125,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Fuel is whole litres of diesel, not a Minecraft fluid. `Diesel` (`modern-engineering:core`) holds the amounts, `JerrycanItem` moves them, and `FuelTank` (`modern-warfare:core`) is a vehicle's tank. Ask `VehicleEntity.isRunning()` whether an engine is on, not `damage().power()`, which ignores an empty tank.
 - Both generators share `GeneratorBlock` and `GeneratorBlockEntity`; a new one only says what it burns. Models and the jerrycan icon come from `modern-engineering/blender/build_diesel.py`.
 - The big dashboard dials have moving needles (`VehicleMeshes.submitDials`), whose centres must match the dials painted by `build_utility_truck.py`.
+- A rocket launcher on a vehicle is a `LauncherSpec` (`:core`), whose numbers must match `build_lars.py`. `RocketLauncher` holds its motors, jacks, tubes and firing order; `FireMission` works out the aim and each rocket's scatter; `VehicleLauncher` joins them to the world. The tablet's FIRE page (`TabletFireApp`) only asks and shows: `FirePayloads.answer` does the work on the server. `RocketTracks` tells the crew where rockets land.
+- A new vehicle needs its `VehicleSpec`, an entity type of the same id, a renderer, a `Blueprint`, and its dashboard in `VehicleMeshes.Controls`. `vehicle_kit.py` holds what the vehicle model scripts share.
 - Engine loops come from `build_truck_sounds.py`. Keep their resonances wide: narrow ones ring like bubbles.
 - To run only some GameTests while working: `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=modern_warfare:vehicle_*"`.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.

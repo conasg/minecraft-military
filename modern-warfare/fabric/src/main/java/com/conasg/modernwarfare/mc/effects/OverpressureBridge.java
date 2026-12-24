@@ -287,6 +287,17 @@ public final class OverpressureBridge {
                 .build());
     }
 
+    /** Rockets still in their tubes when a vehicle burns out. */
+    public static void cookOffRockets(ServerLevel level, double x, double y, double z, int rockets) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .tntEquivalentKg(4.0 + 2.5 * rockets)
+                .burstGeometry(BurstGeometry.SURFACE)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
     /** An interceptor that lost its target, blowing itself up high above the ground. */
     public static void selfDestruct(ServerLevel level, double x, double y, double z) {
         int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));

@@ -2,7 +2,9 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -12,6 +14,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Input;
@@ -25,13 +28,20 @@ public final class VehicleDriver implements VehicleEntity.Driver {
     private static final KeyMapping SWITCH_SEAT = new KeyMapping("key.modern_warfare.switch_seat",
             InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, FpvController.KEY_CATEGORY);
 
+    private static final KeyMapping JACKS = new KeyMapping("key.modern_warfare.vehicle_jacks",
+            InputConstants.Type.KEYBOARD, InputConstants.KEY_G, FpvController.KEY_CATEGORY);
+
     private static final int SWING_TICKS = 5;
+    /** A held key is repeated to the server this often, so that it knows the gunner is still there. */
+    private static final int HOLD_TICKS = 2;
 
     /** The vehicle's heading when the player's own was last turned with it. */
     private float heading;
     @Nullable
     private VehicleEntity riding;
+    private FirePayloads.Hold held = LET_GO;
 
+    private static final FirePayloads.Hold LET_GO = new FirePayloads.Hold(0, 0, false);
     private static final VehicleDriver INSTANCE = new VehicleDriver();
 
     private VehicleDriver() {
@@ -40,6 +50,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
     public static void register() {
         VehicleEntity.setDriver(INSTANCE);
         KeyMappingHelper.registerKeyMapping(SWITCH_SEAT);
+        KeyMappingHelper.registerKeyMapping(JACKS);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean pressed = false;
             while (SWITCH_SEAT.consumeClick()) {
@@ -48,11 +59,22 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             if (pressed && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity) {
                 ClientPlayNetworking.send(new VehiclePayloads.SwitchSeat());
             }
+            boolean jacks = false;
+            while (JACKS.consumeClick()) {
+                jacks = true;
+            }
+            if (jacks && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle
+                    && vehicle.launcher() != null) {
+                ClientPlayNetworking.send(new FirePayloads.Jacks());
+            }
+            INSTANCE.workLauncher(mc);
             mineWreck(mc);
             if (mc.player == null || mc.player.getVehicle() == null) {
                 INSTANCE.riding = null;
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(FirePayloads.Status.TYPE,
+                (payload, context) -> TabletFireApp.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(VehiclePayloads.Move.TYPE, (payload, context) -> {
             if (context.player().level().getEntity(payload.vehicle()) instanceof VehicleEntity vehicle) {
                 vehicle.receive(payload.state(), payload.jump());
@@ -63,6 +85,22 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 vehicle.push(Conv.mc(payload.impulse()), Conv.mc(vehicle.state().toWorld(payload.at())));
             }
         });
+    }
+
+    /** In the gunner's seat the movement keys turn and raise the launcher, and jump fires. */
+    private void workLauncher(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        FirePayloads.Hold now = LET_GO;
+        if (player != null && player.getVehicle() instanceof VehicleEntity vehicle
+                && vehicle.isGunner(player)) {
+            Input keys = player.input.keyPresses;
+            now = new FirePayloads.Hold((keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
+                    (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0), keys.jump());
+        }
+        if (player != null && (!now.equals(held) || (!now.equals(LET_GO) && player.tickCount % HOLD_TICKS == 0))) {
+            ClientPlayNetworking.send(now);
+        }
+        held = now;
     }
 
     /** Holding the attack button mines a wreck, as it would a block. The game itself strikes a creature only once. */
@@ -101,6 +139,13 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         Input keys = player.input.keyPresses;
         double throttle = (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0);
         double steer = (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0);
+        if (vehicle.isBraced()) {
+            if (throttle != 0) {
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.raise_jacks",
+                        JACKS.getTranslatedKeyMessage()));
+            }
+            return new DriverInput(0, steer, true);
+        }
         return new DriverInput(throttle, steer, keys.jump());
     }
 
@@ -124,15 +169,18 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         if (riding != vehicle) {
             riding = vehicle;
             heading = vehicle.getYRot();
-            float ahead = heading + (float) vehicle.spec().seats().get(Math.max(0, vehicle.seatOf(player))).facing();
+            float ahead = heading + (float) vehicle.seatFacing(Math.max(0, vehicle.seatOf(player)));
             player.setYRot(ahead);
             player.yRotO = ahead;
-            player.setXRot(8.0f);
-            player.xRotO = 8.0f;
+            // The gunner looks down a little, at the panel
+            float down = vehicle.isGunner(player) ? 18.0f : 8.0f;
+            player.setXRot(down);
+            player.xRotO = down;
         } else {
             heading += (float) turned;
-            player.setYRot(player.getYRot() + (float) turned);
-            player.yRotO += (float) turned;
+            float swung = (float) (turned + vehicle.seatTurned(Math.max(0, vehicle.seatOf(player))));
+            player.setYRot(player.getYRot() + swung);
+            player.yRotO += swung;
         }
         player.yHeadRot = player.getYRot();
     }
