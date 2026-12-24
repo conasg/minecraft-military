@@ -60,7 +60,6 @@ public final class VehicleBody {
         this.inertia = new Vec3(y * y + z * z, x * x + z * z, x * x + y * y).scale(spec.mass() / 12);
         this.compression = new double[spec.wheels().size()];
         this.support = new double[compression.length];
-        java.util.Arrays.fill(support, Double.NaN);
         set(state);
     }
 
@@ -72,7 +71,9 @@ public final class VehicleBody {
         return state;
     }
 
+    /** Puts it somewhere, whatever it was doing. Its wheels forget the ground they stood on before. */
     public void set(VehicleState next) {
+        java.util.Arrays.fill(support, Double.NaN);
         state = next;
         rotation = next.rotation().normalize();
         centre = next.position().add(rotation.rotate(spec.balance()));

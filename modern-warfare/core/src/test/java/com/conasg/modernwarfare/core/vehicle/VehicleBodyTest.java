@@ -135,6 +135,22 @@ class VehicleBodyTest {
                 lorry.state().position() + " and " + light.state().position());
     }
 
+    /** While somebody drives, the server only hears where a vehicle is. Then they get out, and it takes over. */
+    @Test
+    void staysPutWhenTheServerTakesOver() {
+        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.HIMARS)) {
+            VehicleBody driven = new VehicleBody(spec, VehicleState.parked(new Vec3(0.5, 2, 0.5), VehicleState.facing(0)));
+            run(driven, DriverInput.PARKED, 60, (x, z) -> 2);
+            VehicleBody server = new VehicleBody(spec, VehicleState.parked(new Vec3(0.5, 0, 0.5), VehicleState.facing(0)));
+            run(server, DriverInput.PARKED, 20, (x, z) -> 0);
+            server.set(driven.state());
+            for (int i = 0; i < 30; i++) {
+                run(server, DriverInput.PARKED, 1, (x, z) -> 2);
+                assertEquals(driven.state().position().y(), server.state().position().y(), 0.02, spec.id() + " after " + i);
+            }
+        }
+    }
+
     @Test
     void vehiclesParkedSideBySideStayPut() {
         VehicleBody a = truck(0.5, 0, 0.5, 0);
