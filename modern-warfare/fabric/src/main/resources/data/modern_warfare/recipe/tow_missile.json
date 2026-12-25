@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " P ",
+    "CTC",
+    " M "
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:tnt",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:tow_missile",
+    "count": 1
+  }
+}

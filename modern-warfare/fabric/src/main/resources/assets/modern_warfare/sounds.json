@@ -422,5 +422,32 @@
         "attenuation_distance": 180
       }
     ]
+  },
+  "tow_launch": {
+    "subtitle": "subtitles.modern_warfare.tow_launch",
+    "sounds": [
+      {
+        "name": "modern_warfare:tow_launch",
+        "attenuation_distance": 240
+      }
+    ]
+  },
+  "tow_launch_inside": {
+    "subtitle": "subtitles.modern_warfare.tow_launch",
+    "sounds": [
+      {
+        "name": "modern_warfare:tow_launch_inside",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "tow_flight": {
+    "subtitle": "subtitles.modern_warfare.tow_flight",
+    "sounds": [
+      {
+        "name": "modern_warfare:rocket_flight",
+        "attenuation_distance": 140
+      }
+    ]
   }
 }

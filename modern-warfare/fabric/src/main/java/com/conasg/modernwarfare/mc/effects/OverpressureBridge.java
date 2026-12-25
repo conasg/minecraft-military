@@ -293,6 +293,18 @@ public final class OverpressureBridge {
         severCables(level, x, y, z, 6.0);
     }
 
+    /** An anti-tank missile. Most of its work is done by the jet, so the blast around it is modest. */
+    public static void detonateTow(ServerLevel level, double x, double y, double z) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .energyMJ(70.0)
+                .burstGeometry(BurstGeometry.SURFACE)
+                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+        severCables(level, x, y, z, 4.0);
+    }
+
     /** A vehicle going up: mostly flame, with little behind it. The more diesel aboard, the worse. */
     public static void burnFuel(ServerLevel level, double x, double y, double z, double litres) {
         double burnt = Math.min(litres, MOST_LITRES);

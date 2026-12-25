@@ -41,7 +41,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/** Autocannon shells and machine-gun bullets in flight. They are too many and too quick to be entities, so this moves them all. */
+/**
+ * Autocannon shells and machine-gun bullets in flight. They are too many and too quick to be entities, so this moves them
+ * all. A missile is a {@link TowMissileEntity}, but the jet from its warhead goes through things the way a shell does.
+ */
 public final class Shells {
 
     private static final double TICK = 0.05;
@@ -55,6 +58,7 @@ public final class Shells {
     /** Being struck by one. If somebody in a vehicle is, it has been through the wall already. */
     private static final ResourceKey<DamageType> HIT = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell"));
     private static final ResourceKey<DamageType> BULLET = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("bullet"));
+    private static final ResourceKey<DamageType> JET = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("tow"));
     private static final ResourceKey<DamageType> SPLINTERS =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell_burst"));
 
@@ -128,8 +132,13 @@ public final class Shells {
         ShellPayloads.tell(level, muzzle, new ShellPayloads.Shot(shell.id, gun.getId(), kind, muzzle, shell.velocity));
     }
 
+    /** The jet from a missile's warhead: a few blocks long, and over at once. */
+    static void jet(ServerLevel level, VehicleEntity gun, Entity gunner, Vec3 from, Vec3 way) {
+        fly(new Flight(level, gun, gunner, ShellKind.MISSILE, from, way.scale(ShellKind.MISSILE.speed())));
+    }
+
     static boolean isShot(DamageSource source) {
-        return source.is(HIT) || source.is(BULLET);
+        return source.is(HIT) || source.is(BULLET) || source.is(JET);
     }
 
     /** Whether a shell from this vehicle stops for something. */
@@ -269,7 +278,7 @@ public final class Shells {
     /** @return what it did to a vehicle, or null if it is not one */
     @Nullable
     private static VehicleDamage.Strike strike(Flight shell, Entity other, Vec3 where) {
-        DamageSource source = damage(shell, shell.kind == ShellKind.BULLET ? BULLET : HIT, where.subtract(shell.velocity.normalize()));
+        DamageSource source = damage(shell, shell.kind == ShellKind.BULLET ? BULLET : shell.kind == ShellKind.MISSILE ? JET : HIT, where.subtract(shell.velocity.normalize()));
         if (other instanceof VehicleEntity vehicle) {
             return vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
         }
@@ -284,6 +293,9 @@ public final class Shells {
 
     private static void tellBurst(Flight shell, Obstacle o, Vec3 where, boolean stopped,
                                   @Nullable VehicleDamage.Strike strike) {
+        if (shell.kind == ShellKind.MISSILE) {
+            return; // the blast hides it
+        }
         int block = o.block == null ? 0 : Block.getId(shell.level.getBlockState(o.block));
         Vec3 out = strike != null ? Conv.mc(strike.out()) : o.block == null ? shell.velocity.normalize().scale(-1) : Vec3.atLowerCornerOf(o.side.getUnitVec3i());
         ShellPayloads.tell(shell.level, where, new ShellPayloads.Burst(shell.id, shell.kind, where, out, block,

@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.thermal.ThermalSignatureModel;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.CiwsBlock;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
+import com.conasg.modernwarfare.mc.vehicle.TowMissileEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.JammerBlock;
 import com.conasg.modernwarfare.mc.LaserTurretBlock;
@@ -229,6 +230,9 @@ public final class ClientThermalWorld {
                 return 520.0f;
             }
             return 240.0f;
+        }
+        if (entity instanceof TowMissileEntity) {
+            return 420.0f;
         }
         if (entity instanceof DroneEntity drone) {
             float spool = drone.spool();

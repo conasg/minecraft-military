@@ -50,6 +50,9 @@ public final class ModernWarfareSounds {
     public static final SoundEvent MACHINE_GUN = registerSound("machine_gun");
     public static final SoundEvent MACHINE_GUN_INSIDE = registerSound("machine_gun_inside");
     public static final SoundEvent MACHINE_GUN_END = registerSound("machine_gun_end");
+    public static final SoundEvent TOW_LAUNCH = registerSound("tow_launch");
+    public static final SoundEvent TOW_LAUNCH_INSIDE = registerSound("tow_launch_inside");
+    public static final SoundEvent TOW_FLIGHT = registerSound("tow_flight");
     public static final SoundEvent SHELL_BURST = registerSound("shell_burst");
     public static final SoundEvent SHELL_CLANG = registerSound("shell_clang");
     public static final SoundEvent SHELL_THUD = registerSound("shell_thud");

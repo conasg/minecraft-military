@@ -51,6 +51,8 @@ public final class GunnerSight {
     private static boolean watching;
     /** The use button is still down from last time. The game repeats a button that is held. */
     private static boolean pressed;
+    /** The fire button went down since the last tick. It may be up again already. */
+    private static boolean tapped;
     /** When the gun last came into this player's hands from the other's, on the clock of {@link #ticks}. */
     private static int given;
 
@@ -145,6 +147,7 @@ public final class GunnerSight {
             return false;
         }
         pressed = true;
+        tapped = false;
         if (mine.isBroken()) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.broken"));
             return true;
@@ -161,6 +164,11 @@ public final class GunnerSight {
         face(player, yaw(aimed), pitch(aimed));
         player.playSound(SoundEvents.SPYGLASS_USE, 0.6f, 1.0f);
         return true;
+    }
+
+    /** The player has pressed the fire button. */
+    public static void pull() {
+        tapped = true;
     }
 
     /** Tells somebody who has just sat down at the sight how to begin. */
@@ -240,8 +248,9 @@ public final class GunnerSight {
         }
         if (watching) {
             kind = mine.gun().chosen();
-        } else if (change) {
-            kind = kind == ShellKind.EXPLOSIVE ? ShellKind.ARMOUR_PIERCING : ShellKind.EXPLOSIVE;
+        } else if (change && mine.wire() != VehicleTurret.Wire.WHOLE) {
+            kind = kind == ShellKind.EXPLOSIVE ? ShellKind.ARMOUR_PIERCING
+                    : kind == ShellKind.ARMOUR_PIERCING && mine.tow() != null ? ShellKind.MISSILE : ShellKind.EXPLOSIVE;
             player.playSound(SoundEvents.LEVER_CLICK, 0.5f, 0.8f);
         }
         if (hot) {
@@ -249,7 +258,8 @@ public final class GunnerSight {
             player.playSound(SoundEvents.LEVER_CLICK, 0.4f, 1.4f);
         }
         boolean free = mc.gui.screen() == null;
-        boolean fire = free && mc.options.keyAttack.isDown();
+        boolean fire = free && (tapped || mc.options.keyAttack.isDown());
+        tapped = false;
         boolean beside = free && mc.options.keyJump.isDown();
         ClientPlayNetworking.send(new ShellPayloads.Aim(Mth.wrapDegrees(player.getYRot()), player.getXRot(), fire, beside, kind));
     }

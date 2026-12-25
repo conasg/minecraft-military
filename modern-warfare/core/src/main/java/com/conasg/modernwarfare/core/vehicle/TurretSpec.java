@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.core.vehicle;
 import com.conasg.modernwarfare.core.math.Vec3;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A turret with a gun. Must match the model. Angles are degrees; a positive turn is to the left.
@@ -23,10 +24,12 @@ import java.util.List;
  * @param ticksPerShot how long the gun takes to load the next shell
  * @param port         the end of the machine gun beside the cannon, from the trunnion with the gun level
  * @param ticksPerBullet how long the machine gun takes over each bullet
+ * @param tow      its missile launcher, if it has one
  */
 public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, double lowest, double lowestBehind,
                          double highest, double turning, double raising, int gunner, int commander,
-                         List<Integer> riders, List<Integer> racks, int ticksPerShot, Vec3 port, double ticksPerBullet) {
+                         List<Integer> riders, List<Integer> racks, int ticksPerShot, Vec3 port, double ticksPerBullet,
+                         Optional<TowSpec> tow) {
 
     private static final double BEHIND = 100;
 

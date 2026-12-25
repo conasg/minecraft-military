@@ -502,11 +502,11 @@ public final class VehicleLauncher {
 
         double mass = vehicle.spec().mass();
         vehicle.push(Conv.mc(way.scale(-mass * kick)), Conv.mc(state.toWorld(spec.turntable())));
-        burnBehind(level, Conv.mc(mouth.sub(way.scale(spec.tubeLength()))), Conv.mc(way.scale(-1)));
+        burnBehind(level, vehicle, Conv.mc(mouth.sub(way.scale(spec.tubeLength()))), Conv.mc(way.scale(-1)));
     }
 
     /** Nobody should stand behind it. */
-    private void burnBehind(ServerLevel level, Vec3 back, Vec3 way) {
+    static void burnBehind(ServerLevel level, VehicleEntity vehicle, Vec3 back, Vec3 way) {
         for (LivingEntity other : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(back, back.add(way.scale(FLAMES))).inflate(2.0), e -> e.getVehicle() != vehicle)) {
             Vec3 to = other.getBoundingBox().getCenter().subtract(back);

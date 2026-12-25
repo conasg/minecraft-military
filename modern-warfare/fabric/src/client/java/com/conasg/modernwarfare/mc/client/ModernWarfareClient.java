@@ -13,6 +13,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.TrackSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleSound;
+import com.conasg.modernwarfare.mc.vehicle.TowMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.mc.client.display.WallDisplayRenderer;
@@ -243,6 +244,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.ROCKET_POD_ENTITY, RocketPodRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
         Headlights.register();
     }
 
@@ -352,6 +354,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     BallisticReentryRenderer.clear();
                     LaunchEffects.clear();
                     ShellEffects.clear();
+                    TowEffects.clear();
                     LaserTurretRenderer.clearSlewCache();
                     ConsoleBlockRenderer.clearAll();
                     TabletFireApp.clear();
@@ -384,6 +387,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 } else if (!missile.isInterceptor()) {
                     mc.getSoundManager().play(MissileSoundInstance.cruiseDistant(missile));
                 }
+            } else if (entity instanceof TowMissileEntity tow) {
+                mc.getSoundManager().play(new TowEffects.Rush(tow));
             } else if (entity instanceof DroneEntity drone) {
                 mc.getSoundManager().play(new DroneSoundInstance(drone));
             }
@@ -396,6 +401,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             LaserBeamRenderer.submit(ctx);
             CiwsTracerRenderer.submit(ctx);
             ShellEffects.submit(ctx);
+            TowEffects.submit(ctx);
             BallisticReentryRenderer.submit(ctx);
             AirframeEffectsRenderer.submit(ctx);
             LaunchEffects.submit(ctx);

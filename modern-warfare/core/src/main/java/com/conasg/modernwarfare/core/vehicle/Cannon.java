@@ -2,7 +2,10 @@ package com.conasg.modernwarfare.core.vehicle;
 
 import java.util.List;
 
-/** An automatic gun fed from two racks, which the gunner switches between, and a machine gun beside it with its own belt. */
+/**
+ * An automatic gun fed from two racks, which the gunner switches between, and a machine gun beside it with its own belt.
+ * Missiles can be chosen like shells, but do not come out of this.
+ */
 public final class Cannon {
 
     /** Changing over runs the old belt back out. */
@@ -36,7 +39,7 @@ public final class Cannon {
     }
 
     public void choose(ShellKind kind) {
-        if (kind != chosen && kind != ShellKind.BULLET) {
+        if (kind != chosen && kind != ShellKind.BULLET && (kind != ShellKind.MISSILE || spec.tow().isPresent())) {
             chosen = kind;
             wait = Math.max(wait, CHANGE_TICKS);
         }
@@ -45,7 +48,7 @@ public final class Cannon {
     /** @return whether a shell leaves the barrel this tick */
     public boolean tick(boolean trigger) {
         wait = Math.max(0, wait - 1);
-        if (!trigger || wait > 0 || rounds(chosen) == 0) {
+        if (!trigger || wait > 0 || rounds(chosen) == 0 || chosen == ShellKind.MISSILE) {
             return false;
         }
         rounds[chosen.ordinal()]--;
@@ -70,7 +73,7 @@ public final class Cannon {
     }
 
     public List<Integer> packed() {
-        return List.of(chosen.ordinal(), rounds[0], rounds[1], rounds[2]);
+        return List.of(chosen.ordinal(), rounds[0], rounds[1], rounds[2], rounds[3]);
     }
 
     public void unpack(List<Integer> in) {

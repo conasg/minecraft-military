@@ -67,6 +67,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.ARMOUR_PIERCING_SHELLS,
                 ModernWarfareRegistries.EXPLOSIVE_SHELLS,
                 ModernWarfareRegistries.MACHINE_GUN_BELT,
+                ModernWarfareRegistries.TOW_MISSILE,
                 ModernWarfareRegistries.GUIDED_ROCKET,
                 ModernWarfareRegistries.TACTICAL_MISSILE,
                 ModernWarfareRegistries.ROCKET_POD,

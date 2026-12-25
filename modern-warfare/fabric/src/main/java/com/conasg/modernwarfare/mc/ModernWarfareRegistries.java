@@ -42,6 +42,7 @@ import com.conasg.modernwarfare.mc.vehicle.VehicleBayMenu;
 import com.conasg.modernwarfare.mc.vehicle.RocketPodEntity;
 import com.conasg.modernwarfare.mc.vehicle.RocketPodItem;
 import com.conasg.modernwarfare.mc.vehicle.SmokeGrenadeEntity;
+import com.conasg.modernwarfare.mc.vehicle.TowMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.Registry;
 import net.minecraft.core.UUIDUtil;
@@ -123,6 +124,8 @@ public final class ModernWarfareRegistries {
             registerEntity("bomblet", BombletEntity::new, 0.25f, 0.25f, 8, 2);
     public static final EntityType<SmokeGrenadeEntity> SMOKE_GRENADE =
             registerEntity("smoke_grenade", SmokeGrenadeEntity::new, 0.2f, 0.2f, 8, 2);
+    public static final EntityType<TowMissileEntity> TOW_MISSILE_ENTITY =
+            registerEntity("tow_missile", TowMissileEntity::new, 0.3f, 0.3f, 26, 1);
     public static final EntityType<DroneEntity> DRONE =
             registerEntity("drone", DroneEntity::new, 0.6f, 0.3f);
     public static final EntityType<OwaDroneEntity> OWA_DRONE =
@@ -388,6 +391,8 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.EXPLOSIVE));
     public static final Item MACHINE_GUN_BELT = registerItem("machine_gun_belt",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.BULLET));
+    public static final Item TOW_MISSILE = registerItem("tow_missile",
+            props -> new ShellBoxItem(props.stacksTo(4), ShellKind.MISSILE));
     public static final Item ARTILLERY_ROCKET_ITEM = registerItem("artillery_rocket", Item::new);
     public static final Item GUIDED_ROCKET = registerItem("guided_rocket", props -> new Item(props.stacksTo(16)));
     public static final Item TACTICAL_MISSILE = registerItem("tactical_missile", props -> new Item(props.stacksTo(4)));

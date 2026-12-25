@@ -138,7 +138,9 @@ public final class Vehicles {
             Optional.of(new RampSpec(new Vec3(0, 0.56, -3.14), 108, 2.5, 0.81, 1.38,
                     new Box(-0.64, 0.58, -3.14, 0.64, 2.1, -0.98))),
             Optional.of(new TurretSpec(new Vec3(-0.25, 2.05, -0.05), new Vec3(0, 0.42, 0.65), 2.36, new Vec3(0.53, 0.82, 0.70),
-                    -9, -6, 59, 60, 60, 1, 2, List.of(1, 2), List.of(75, 225, 800), 6, new Vec3(-0.17, -0.04, 0.78), 1.6)),
+                    -9, -6, 59, 60, 60, 1, 2, List.of(1, 2), List.of(75, 225, 800, 2), 6, new Vec3(-0.17, -0.04, 0.78), 1.6,
+                    Optional.of(new TowSpec(new Vec3(1.05, 0.61, 0), new Vec3(0.24, 0.19, 0),
+                            List.of(new Vec3(0.12, 0, 0.67), new Vec3(-0.12, 0, 0.67)), 40, 30)))),
             new Fittings(List.of(lamp(1.185, 1.546, 2.66, 0.065), lamp(-1.335, 1.546, 2.66, 0.065),
                     lamp(1.335, 1.546, 2.66, 0.05), lamp(-1.185, 1.546, 2.66, 0.05)),
                     shutters(), Optional.of(new SmokeSpec(smokeTubes())), 0.02, Optional.of(new Armour(60, 30, 25, 15))));

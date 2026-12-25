@@ -16,6 +16,7 @@ import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Shelter;
 import com.conasg.modernwarfare.core.vehicle.SmokeSpec;
 import com.conasg.modernwarfare.core.vehicle.TrackSpec;
+import com.conasg.modernwarfare.core.vehicle.TowLauncher;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
@@ -185,6 +186,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final double STOOPING = 1.2;
     /** Between boxes of shells. */
     private static final int LOADING_TICKS = 10;
+    private static final int TOW_LOADING_TICKS = 60;
+    /** The blast round a missile's jet adds nothing on armour the jet has just been through, for this long. */
+    private static final int JET_TICKS = 5;
     /** How far back along its path a shot is taken to have come from, in blocks. */
     private static final double SHOT_FROM = 6.0;
 
@@ -206,6 +210,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private int wantedSeat = VehicleSeats.EMPTY;
     private int leftSeat;
     private int joltPause;
+    private int jetTick = -100;
     private double scrapped;
     private int lastStroke;
 
@@ -1070,7 +1075,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (turret != null) {
             int shells = 0;
             for (ShellKind kind : ShellKind.values()) {
-                shells += kind == ShellKind.BULLET ? 0 : turret.gun().rounds(kind);
+                shells += turret.gun().rounds(kind) * (kind == ShellKind.BULLET ? 0 : kind == ShellKind.MISSILE ? 100 : 1);
                 turret.gun().setRounds(kind, 0);
             }
             if (shells > 0) {
@@ -1132,7 +1137,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             com.conasg.modernwarfare.core.math.Vec3 at = middle.sub(away.scale(Math.min(0.8 / away.length(), 1)));
             push(Conv.mc(away.scale(spec.mass() * speed / away.length())), Conv.mc(at));
         }
-        hurt(level, () -> damage.blast(local, d -> BlastPhysics.peakOverpressureKPa(blast, d) * openness));
+        if (!spec.fittings().armoured() || tickCount - jetTick > JET_TICKS) {
+            hurt(level, () -> damage.blast(local, d -> BlastPhysics.peakOverpressureKPa(blast, d) * openness));
+        }
     }
 
     @Override
@@ -1203,6 +1210,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (behind != null) {
             behind.hurtServer(level, source, (float) kind.onBodies());
         }
+        if (kind == ShellKind.MISSILE) {
+            jetTick = tickCount;
+        }
         LivingEntity crew = armoured && behind == null ? inLine(start, along, true) : null;
         VehicleDamage.Strike[] strike = new VehicleDamage.Strike[1];
         hurt(level, () -> {
@@ -1218,6 +1228,17 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return new VehicleDamage.Strike(strike[0].part(), strike[0].through(), body.state().rotation().rotate(strike[0].out()));
     }
 
+    /** Missiles go in from behind the turret, through the hatch over the soldiers or from outside, with the launcher folded. */
+    private boolean canReachTow(Player player) {
+        TowLauncher tow = turret == null ? null : turret.tow();
+        int seat = seatOf(player);
+        String snag = tow == null ? "no_tow" : seat >= 0 && !isBehindRamp(seat) ? "tow_reach" : tow.isFolded() ? null : "tow_out";
+        if (snag != null) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret." + snag));
+        }
+        return snag == null;
+    }
+
     /** Loads a box of shells into the turret's racks. */
     void loadShells(ServerLevel level, Player player, ItemStack box, ShellKind kind) {
         if (turret == null || damage.isWreck() || player.getCooldowns().isOnCooldown(box)) {
@@ -1228,11 +1249,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.full", box.getHoverName()));
             return;
         }
+        if (kind == ShellKind.MISSILE && !canReachTow(player)) {
+            return;
+        }
         turret.gun().setRounds(kind, turret.gun().rounds(kind) + kind.inBox());
         shareTurret();
         player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.loaded", box.getHoverName(),
                 turret.gun().rounds(kind), full));
-        player.getCooldowns().addCooldown(box, LOADING_TICKS);
+        player.getCooldowns().addCooldown(box, kind == ShellKind.MISSILE ? TOW_LOADING_TICKS : LOADING_TICKS);
         box.consume(1, player);
         level.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
     }
@@ -1692,6 +1716,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 dropShells(level, ShellKind.ARMOUR_PIERCING, ModernWarfareRegistries.ARMOUR_PIERCING_SHELLS);
                 dropShells(level, ShellKind.EXPLOSIVE, ModernWarfareRegistries.EXPLOSIVE_SHELLS);
                 dropShells(level, ShellKind.BULLET, ModernWarfareRegistries.MACHINE_GUN_BELT);
+                dropShells(level, ShellKind.MISSILE, ModernWarfareRegistries.TOW_MISSILE);
             }
             PodKind pod = launcher == null ? null : launcher.rack().pod();
             if (pod != null) {

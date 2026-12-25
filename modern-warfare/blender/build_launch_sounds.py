@@ -84,6 +84,20 @@ def rocket_flight() -> None:
                            + band(s, 2500, 8000, -3) * .16) * wobble, 0.72)
 
 
+def tow_launch() -> None:
+    """The bang of the charge that throws it out, then the motor lighting a moment later and rushing away."""
+    s = 2.6
+    bang = sweep(s, 190, 44, 26) * envelope(s, [(0, 0), (.002, 1), (.05, .8), (.24, 0), (s, 0)])
+    crack = band(s, 400, 9000, -2) * envelope(s, [(0, 0), (.0008, 1), (.018, .45), (.09, .08), (.25, 0), (s, 0)])
+    gas = band(s, 220, 4200, -4) * envelope(s, [(0, 0), (.004, 1), (.12, .45), (.4, .12), (.9, 0), (s, 0)])
+    motor = envelope(s, [(0, 0), (.15, 0), (.24, 1), (.6, .62), (1.3, .26), (2.2, .05), (s, 0)])
+    rush = band(s, 120, 2400, -4) * motor + crackle(s, 1100, 600, 5200) * motor * .45
+    save("tow_launch", bang * 2.0 + crack * 1.3 + gas * .8 + rush * .55, 0.97)
+    hull = bang * 2.4 + band(s, 60, 900, -3) * envelope(s, [(0, 0), (.003, 1), (.07, .5), (.3, .1), (.6, 0), (s, 0)])
+    save("tow_launch_inside", hull + band(s, 90, 700, -4) * motor * .30, 0.95)
+
+
 cold_launch()
 rocket_ignition()
 rocket_flight()
+tow_launch()

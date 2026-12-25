@@ -78,6 +78,7 @@ public final class ModernWarfareGameTests {
         reg("vehicle_guns_kill_a_pillager", vehicleGameTests::vehicleGunsKillAPillager);
         reg("vehicle_armour_depends_on_the_side", vehicleGameTests::vehicleArmourDependsOnTheSide);
         reg("vehicle_commander_takes_the_gun", vehicleGameTests::vehicleCommanderTakesTheGun);
+        reg("vehicle_missile_follows_the_cross", vehicleGameTests::vehicleMissileFollowsTheCross);
         reg("vehicle_crane_swaps_pods", vehicleGameTests::vehicleCraneSwapsPods);
         reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);
         reg("vehicle_shoves_another_vehicle", vehicleGameTests::vehicleShovesAnotherVehicle);

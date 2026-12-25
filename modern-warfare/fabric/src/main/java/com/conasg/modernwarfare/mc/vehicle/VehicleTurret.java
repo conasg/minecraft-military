@@ -6,6 +6,8 @@ import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
+import com.conasg.modernwarfare.core.vehicle.TowLauncher;
+import com.conasg.modernwarfare.core.vehicle.TowSpec;
 import com.conasg.modernwarfare.core.vehicle.Turret;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
@@ -39,11 +41,15 @@ public final class VehicleTurret {
     /** Shells spread a little: one part in this many. */
     private static final double SPREAD = 0.0008;
     private static final double BULLET_SPREAD = 0.0018;
+    /** How long the missile launcher is. */
+    private static final double TUBE = 1.3;
     /** How long after its last bullet the gun still counts as firing them. */
     private static final int RATTLE_TICKS = 4;
     /** A game's own idea of the turret is pulled back to the server's if it strays this far, in degrees. */
     private static final double ASTRAY = 2.0;
     private static final double FINE = 1000.0;
+    /** How hard the missile launcher's motor sounds. */
+    private static final double SWINGING = 0.45;
     /** How fast the picture of somebody who only watches follows, each tick. */
     private static final double SMOOTH = 0.6;
 
@@ -51,14 +57,21 @@ public final class VehicleTurret {
     private final TurretSpec spec;
     private final Turret turret;
     private final Cannon gun;
+    @Nullable
+    private final TowLauncher tow;
     private final Random random = new Random();
 
     // Server
     private final SightControl control = new SightControl();
     private final Eye gunner;
     private final Eye commander;
+    @Nullable
+    private TowMissileEntity missile;
+    /** The trigger was down last tick. Each missile takes a pull of its own. */
+    private boolean pulled;
 
     // Both
+    private Wire wire = Wire.NONE;
     private SightControl.Hands hands = SightControl.Hands.NOBODY;
     private double yaw;
     private double pitch;
@@ -69,6 +82,7 @@ public final class VehicleTurret {
     private double turnBefore;
     private double raiseBefore;
     private double effort;
+    private double openBefore;
     private double seenYaw;
     private double seenPitch;
     private double seenYawBefore;
@@ -81,8 +95,16 @@ public final class VehicleTurret {
         this.spec = spec;
         this.turret = new Turret(spec);
         this.gun = new Cannon(spec);
+        this.tow = spec.tow().map(TowLauncher::new).orElse(null);
         this.gunner = new Eye(spec.gunner());
         this.commander = new Eye(spec.commander());
+    }
+
+    /** What has become of the last missile: none in the air, one being steered, or one that no longer can be. */
+    public enum Wire { NONE, WHOLE, CUT }
+
+    /** The way somebody looks through the sight, in the world. */
+    record Line(Vec3 eye, Vec3 look) {
     }
 
     /** Somebody at the sight, as their game last told us. */
@@ -117,6 +139,27 @@ public final class VehicleTurret {
 
     public Cannon gun() {
         return gun;
+    }
+
+    /** Its missile launcher, if it has one. */
+    @Nullable
+    public TowLauncher tow() {
+        return tow;
+    }
+
+    /** How far the missile launcher is out, from 0 to 1. */
+    public double towOpen(float partialTick) {
+        return tow == null ? 0 : openBefore + (tow.open() - openBefore) * partialTick;
+    }
+
+    public Wire wire() {
+        return wire;
+    }
+
+    /** What keeps the missile launcher from firing. */
+    public TowLauncher.Snag towSnag() {
+        return tow == null ? TowLauncher.Snag.EMPTY
+                : tow.snag(gun.rounds(ShellKind.MISSILE), wire == Wire.WHOLE, vehicle.state().velocity().horizontalLength());
     }
 
     /** Whether somebody in this seat can use the sight. */
@@ -215,9 +258,14 @@ public final class VehicleTurret {
         return vehicle.state(partialTick).toWorld(spec.sightAt(turn(partialTick)));
     }
 
+    /** What the cannon would fire. With missiles chosen it follows along, for when it is wanted again. */
+    private ShellKind shell() {
+        return gun.chosen() == ShellKind.MISSILE ? ShellKind.ARMOUR_PIERCING : gun.chosen();
+    }
+
     /** Where a shell fired now would pass at the range that was measured. */
     public Vec3 landing(float partialTick) {
-        return muzzle(partialTick).add(direction(partialTick).scale(range)).add(0, -(sinceBullet < RATTLE_TICKS ? ShellKind.BULLET : gun.chosen()).drop(range), 0);
+        return muzzle(partialTick).add(direction(partialTick).scale(range)).add(0, -(sinceBullet < RATTLE_TICKS ? ShellKind.BULLET : shell()).drop(range), 0);
     }
 
     // --- The server ----------------------------------------------------------------------------
@@ -248,20 +296,30 @@ public final class VehicleTurret {
         control.tick(works && gunner.isThere(vehicle), works && commander.isThere(vehicle), commander.trigger,
                 gunner.trigger || gunner.beside, commander.trigger || commander.beside);
         hands = control.hands();
+        TowMissileEntity flying = missile;
+        if (flying != null && flying.isRemoved()) {
+            missile = null;
+        }
+        wire = missile == null ? Wire.NONE : missile.isSteered() ? Wire.WHOLE : Wire.CUT;
         Eye eye = hands == SightControl.Hands.COMMANDER ? commander : gunner;
         ServerPlayer player = eye.player;
         if (hands == SightControl.Hands.NOBODY || player == null) {
             gun.tick(false);
             gun.tickBeside(false);
+            swingTow(false);
+            pulled = true;
             return;
         }
         boolean trigger = eye.trigger && control.mayFire();
         boolean beside = eye.beside && control.mayFire();
-        gun.choose(eye.kind);
+        if (wire != Wire.WHOLE) {
+            gun.choose(eye.kind); // the launcher cannot fold with a wire hanging out of it
+        }
+        swingTow(gun.chosen() == ShellKind.MISSILE);
         yaw = eye.yaw;
         pitch = eye.pitch;
         VehicleState state = vehicle.state();
-        aim(level, state, beside && !trigger ? ShellKind.BULLET : gun.chosen());
+        aim(level, state, beside && !trigger ? ShellKind.BULLET : shell());
         turret.step(state.rotation(), wanted);
         if (gun.tick(trigger)) {
             shoot(level, state, player, gun.chosen(), turret.muzzle(), SPREAD);
@@ -269,6 +327,36 @@ public final class VehicleTurret {
         if (gun.tickBeside(beside)) {
             shoot(level, state, player, ShellKind.BULLET, spec.portAt(turret.turn(), turret.raise()), BULLET_SPREAD);
         }
+        if (trigger && !pulled && gun.chosen() == ShellKind.MISSILE && towSnag() == TowLauncher.Snag.NONE) {
+            launch(level, state, player);
+        }
+        pulled = eye.trigger;
+    }
+
+    private void swingTow(boolean out) {
+        if (tow != null) {
+            tow.tick(out);
+        }
+    }
+
+    private void launch(ServerLevel level, VehicleState state, ServerPlayer player) {
+        TowSpec launcher = spec.tow().orElseThrow();
+        int left = gun.rounds(ShellKind.MISSILE) - 1;
+        gun.setRounds(ShellKind.MISSILE, left);
+        Vec3 mouth = state.toWorld(launcher.mouthAt(spec, left, turret.turn(), turret.raise()));
+        Vec3 way = state.rotation().rotate(LauncherSpec.direction(turret.turn(), launcher.tip(turret.raise())));
+        TowMissileEntity fired = TowMissileEntity.launch(level, vehicle, player, Conv.mc(mouth), Conv.mc(way));
+        missile = fired;
+        ShellPayloads.tell(level, fired.position(), new ShellPayloads.Shot(fired.getId(), vehicle.getId(), ShellKind.MISSILE,
+                fired.position(), Conv.mc(way)));
+        VehicleLauncher.burnBehind(level, vehicle, Conv.mc(mouth.sub(way.scale(TUBE))), Conv.mc(way.scale(-1)));
+    }
+
+    /** Where whoever has the gun looks, for a missile to follow. Null if nobody does. */
+    @Nullable
+    Line line() {
+        return hands == SightControl.Hands.NOBODY ? null
+                : new Line(vehicle.state().toWorld(spec.sightAt(turret.turn())), LauncherSpec.direction(-yaw, -pitch));
     }
 
     private void shoot(ServerLevel level, VehicleState state, ServerPlayer player, ShellKind kind, Vec3 from, double spread) {
@@ -280,9 +368,7 @@ public final class VehicleTurret {
     /** Points the gun so that its shell meets what the sight looks at. The two are half a block apart. */
     private void aim(ServerLevel level, VehicleState state, ShellKind kind) {
         Vec3 eye = state.toWorld(spec.sightAt(turret.turn()));
-        double up = Math.toRadians(-pitch);
-        double round = Math.toRadians(yaw);
-        Vec3 look = new Vec3(-Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up));
+        Vec3 look = LauncherSpec.direction(-yaw, -pitch);
         range = measure(level, Conv.mc(eye), Conv.mc(look));
         Vec3 pivot = state.toWorld(spec.ring().add(TurretSpec.turned(spec.trunnion(), turret.turn())));
         Vec3 to = eye.add(look.scale(Math.max(range, NEAREST))).sub(pivot);
@@ -334,6 +420,9 @@ public final class VehicleTurret {
         out.add(loaded.get(3));
         out.add((int) Math.round(yaw * FINE));
         out.add((int) Math.round(pitch * FINE));
+        out.add(loaded.get(4));
+        out.add(tow == null ? 0 : tow.ticks());
+        out.add(wire.ordinal());
         return List.copyOf(out);
     }
 
@@ -347,7 +436,10 @@ public final class VehicleTurret {
     }
 
     private void load(List<Integer> in) {
-        gun.unpack(List.of(in.get(0), in.get(1), in.get(2), in.size() > 9 ? in.get(9) : 0));
+        gun.unpack(List.of(in.get(0), in.get(1), in.get(2), in.size() > 9 ? in.get(9) : 0, in.size() > 12 ? in.get(12) : 0));
+        if (tow != null) {
+            tow.setTicks(in.size() > 13 ? in.get(13) : 0);
+        }
     }
 
     /** A tick on a player's own computer. */
@@ -359,7 +451,9 @@ public final class VehicleTurret {
         if (in.size() < 9) {
             return;
         }
+        openBefore = tow == null ? 0 : tow.open();
         load(in);
+        wire = in.size() > 14 ? Wire.values()[Math.clamp(in.get(14), 0, Wire.values().length - 1)] : Wire.NONE;
         double turn = in.get(3) / FINE;
         double raise = in.get(4) / FINE;
         hands = SightControl.Hands.values()[Math.clamp(in.get(5), 0, SightControl.Hands.values().length - 1)];
@@ -382,6 +476,7 @@ public final class VehicleTurret {
         } else {
             turret.set(turn, raise);
         }
-        effort += (Math.min(1, Math.abs(turnedNow()) * 20 / spec.turning()) - effort) * 0.5;
+        boolean swings = tow != null && tow.open() != openBefore;
+        effort += (Math.max(swings ? SWINGING : 0, Math.min(1, Math.abs(turnedNow()) * 20 / spec.turning())) - effort) * 0.5;
     }
 }

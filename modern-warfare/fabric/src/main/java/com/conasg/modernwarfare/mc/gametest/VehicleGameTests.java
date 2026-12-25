@@ -17,6 +17,7 @@ import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
+import com.conasg.modernwarfare.core.vehicle.TowLauncher;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
@@ -830,7 +831,7 @@ public class VehicleGameTests {
     }
 
     private static void sit(ServerPlayer player, VehicleEntity vehicle, int seat) {
-        check(player.startRiding(vehicle, true, true), "there is room");
+        check(player.getVehicle() == vehicle || player.startRiding(vehicle, true, true), "there is room");
         for (int i = 0; i < 9 && vehicle.seatOf(player) != seat; i++) {
             vehicle.nextSeat(player);
         }
@@ -1081,6 +1082,78 @@ public class VehicleGameTests {
                     check(!soldier.isAlive(), "and come in through the hole, not leaving " + soldier.getHealth());
                     soldier.discard();
                     sideOn.discard();
+                    shooter.discard();
+                    gunner.discard();
+                }).thenSucceed();
+    }
+
+    /** Missiles are loaded by hand from outside, leave one for each pull of the trigger, and go where the gunner looks. */
+    public void vehicleMissileFollowsTheCross(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        VehicleEntity shooter = gunship(helper, gunner);
+        VehicleTurret turret = turret(shooter);
+        VehicleEntity target = VehicleEntity.create(level, Vehicles.BRADLEY);
+        TowLauncher tow = turret.tow();
+        if (target == null || tow == null) {
+            throw assertFail("there should be such a vehicle, with a launcher");
+        }
+        target.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(32, 1, 7))), 0.0f);
+        level.addFreshEntity(target);
+        Villager soldier = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, new BlockPos(32, 1, 2));
+        Vec3 beside = target.position().add(0, 7, -5);
+        Vec3 middle = target.position().add(0, 1.3, 0);
+        ShellKind kind = ShellKind.MISSILE;
+        boolean[] flew = new boolean[1];
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            soldier.setPos(target.position().add(0.5, 0, -4.1));
+            check(soldier.startRiding(target, true, true), "there is room in the back");
+            gunner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.TOW_MISSILE, 4));
+            shooter.interact(gunner, InteractionHand.MAIN_HAND, shooter.position());
+            shooter.interact(gunner, InteractionHand.MAIN_HAND, shooter.position());
+            check(turret.gun().rounds(kind) == 1, "they are too heavy to put in two at once");
+            for (int i = 0; i < 62; i++) {
+                gunner.getCooldowns().tick();
+            }
+            sitAsGunner(gunner, shooter);
+            gunner.getMainHandItem().use(level, gunner, InteractionHand.MAIN_HAND);
+            check(turret.gun().rounds(kind) == 1, "the gunner cannot reach the launcher");
+            gunner.stopRiding();
+            gunner.setPos(shooter.position().add(0.5, 0, -4.1));
+            check(gunner.startRiding(shooter, true, true) && shooter.seatOf(gunner) == 3, "in the back, not seat " + shooter.seatOf(gunner));
+            gunner.getMainHandItem().use(level, gunner, InteractionHand.MAIN_HAND);
+            check(turret.gun().rounds(kind) == 2, "somebody in the back can");
+            gunner.stopRiding();
+            gunner.setPos(shooter.position().add(3, 0, 0));
+            sitAsGunner(gunner, shooter);
+        }).thenExecuteFor(5, () -> aim(gunner, shooter, beside, false, kind)).thenExecute(() -> {
+            aim(gunner, shooter, beside, true, kind);
+            check(!tow.isFolded() && turret.towSnag() == TowLauncher.Snag.SWINGING, "the launcher swings out, not " + turret.towSnag());
+        }).thenExecuteFor(60, () -> aim(gunner, shooter, beside, false, kind)).thenExecute(() -> {
+            check(turret.gun().rounds(kind) == 2, "nothing leaves before it is out");
+            check(turret.towSnag() == TowLauncher.Snag.NONE, "it is ready, not " + turret.towSnag());
+        }).thenExecuteFor(5, () -> aim(gunner, shooter, beside, true, kind)).thenExecuteFor(30, () -> {
+            flew[0] |= turret.wire() == VehicleTurret.Wire.WHOLE;
+            aim(gunner, shooter, middle, true, kind); // it left pointing well over the target and to one side
+        }).thenExecute(() -> {
+            check(flew[0], "it hangs on its wire");
+            check(turret.wire() == VehicleTurret.Wire.NONE, "until it strikes, not " + turret.wire());
+            check(target.damage().isBurning() && target.damage().health() < 0.1, "one is enough, not leaving " + target.damage().health());
+            check(!target.damage().isWreck() && soldier.isAlive(), "but there is time to get out, with " + soldier.getHealth() + " left");
+            soldier.discard();
+            check(turret.gun().rounds(kind) == 1, "and one pull lets go one missile, leaving " + turret.gun().rounds(kind));
+            check(shooter.damage().health() >= 1, "it does its own vehicle no harm, leaving " + shooter.damage().health());
+            target.discard();
+        }).thenExecuteFor(20, () -> aim(gunner, shooter, beside, false, kind))
+                .thenExecuteFor(3, () -> aim(gunner, shooter, beside, true, kind)).thenExecute(() ->
+                    check(turret.wire() == VehicleTurret.Wire.WHOLE, "the second is away, not " + turret.wire())
+                ).thenIdle(8).thenExecute(() -> {
+                    check(turret.wire() == VehicleTurret.Wire.CUT, "with nobody at the sight it is lost, not " + turret.wire());
+                    check(turret.gun().rounds(kind) == 0, "the launcher is empty");
+                }).thenIdle(45).thenExecute(() -> {
+                    check(tow.isFolded(), "it folds away by itself");
+                    check(turret.wire() == VehicleTurret.Wire.NONE, "and the missile has come down");
                     shooter.discard();
                     gunner.discard();
                 }).thenSucceed();

@@ -36,7 +36,8 @@ public abstract class MinecraftMixin {
             VehicleBayMarker.stop();
             cir.setReturnValue(false);
         } else if (GunnerSight.isOn()) {
-            cir.setReturnValue(false); // the sight looks at the button itself
+            GunnerSight.pull();
+            cir.setReturnValue(false);
         }
     }
 

@@ -213,7 +213,7 @@ How ours works.
 - **Smoke grenades** (if it has tubes): N, by any of the crew, fires all that are loaded. Load them by hand from outside.
   A vehicle from the Vehicle Bay comes without any.
 
-## Bradley (under way)
+## Bradley (built)
 
 What the real one is. Sources disagree about its weight, fuel and how many soldiers it carries.
 
@@ -246,4 +246,11 @@ Four stages, each playable:
    shells in the front wreck a Bradley, against 16 in the side. One that gets through also hurts whoever is behind it.
    Every small window is armoured glass that breaks after five bullets; shots then come in until its shutter is closed. A
    wrench mends it.
-4. TOW missiles, steered by the sight and reloaded by hand.
+4. **TOW missiles (built).** R goes on from the shells to the missiles, and the launcher swings out from the turret in two
+   seconds. Each click fires one. It flies to wherever the cross is, so the gunner keeps the cross on the target until it
+   strikes. Up to 110 blocks a second, 400 blocks of wire. The vehicle must stand still: if it rolls away, the gunner
+   leaves the sight or the sight swings far off, the wire is cut and the missile falls. The launcher folds by itself afterwards.
+   Under 20 blocks it does not go off. One hit wrecks a truck, and leaves a Bradley burning with a few seconds to get out.
+   The jet goes on through about three blocks of stone. Two missiles are loaded one at a time, from outside or from the seats in the back,
+   with the launcher folded. The blast out of the back burns whoever stands there.
+   Armoured vehicles have no defence against one yet except smoke, which hides them from the gunner.

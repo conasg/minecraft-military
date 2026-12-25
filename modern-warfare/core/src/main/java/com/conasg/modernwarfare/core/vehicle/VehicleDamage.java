@@ -233,6 +233,9 @@ public final class VehicleDamage {
     public Strike shell(Vec3 from, Vec3 toward, ShellKind shell) {
         Armour armour = spec.fittings().armour().orElse(null);
         if (armour == null) {
+            if (shell == ShellKind.MISSILE) {
+                hurt(shell.onVehicles());
+            }
             return new Strike(hit(from, toward, shell.onVehicles()), 1, toward.scale(-1));
         }
         Face face = faceAlong(from, toward);

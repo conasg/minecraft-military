@@ -7,7 +7,9 @@ public enum ShellKind {
     /** Bursts on the first thing it meets, and wears walls down. */
     EXPLOSIVE(400, 24, 12, 100, 0, 1, 3.5, 25),
     /** From the machine gun beside the cannon. Goes through a plank or a car door, but only rattles on armour. */
-    BULLET(500, 8, 8, 9, 1.2, 0.05, 0, 200);
+    BULLET(500, 8, 8, 9, 1.2, 0.05, 0, 200),
+    /** The jet from a missile's warhead, which goes through any armour there is. {@link TowFlight} moves the missile itself. */
+    MISSILE(110, 700, 800, 200, 7, 40, 0, 1);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;

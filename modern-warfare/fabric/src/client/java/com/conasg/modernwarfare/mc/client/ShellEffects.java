@@ -21,6 +21,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -117,6 +118,12 @@ final class ShellEffects {
         if (mc.level == null || mc.player == null) {
             return;
         }
+        if (shot.kind() == ShellKind.MISSILE) {
+            Entity rides = mc.player.getVehicle();
+            TowEffects.launch(shot, rides != null && rides.getId() == shot.vehicle() && mc.options.getCameraType().isFirstPerson(),
+                    ears(mc).distanceTo(shot.muzzle()));
+            return;
+        }
         boolean bullet = shot.kind() == ShellKind.BULLET;
         if (!bullet || shot.id() % GLOWING == 0) {
             TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind(), LONGEST));
@@ -185,7 +192,9 @@ final class ShellEffects {
             FLASHES.add(new Flash(null, burst.at().add(out.scale(0.05)), steel ? 1.1f : 0.45f, false));
             play(steel ? ModernWarfareSounds.SHELL_CLANG : ModernWarfareSounds.SHELL_THUD, burst.at(), 1.0f, away);
         }
-        if (steel && burst.kind() != ShellKind.EXPLOSIVE) {
+        if (burst.kind() == ShellKind.MISSILE) {
+            TowEffects.brokeUp(burst.at(), out);
+        } else if (steel && burst.kind() != ShellKind.EXPLOSIVE) {
             onSteel(burst, tracer);
         }
         if (!block.isAir()) {
@@ -249,7 +258,7 @@ final class ShellEffects {
     }
 
     /** It reaches you as late as it would in life. */
-    private static void play(SoundEvent sound, Vec3 at, float volume, double away) {
+    static void play(SoundEvent sound, Vec3 at, float volume, double away) {
         play(sound, at, volume, 1, away);
     }
 

@@ -2,6 +2,8 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.TowFlight;
+import com.conasg.modernwarfare.core.vehicle.TowLauncher;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -35,6 +37,9 @@ public final class SightHud {
     /** How near the gun must be to the cross to count as on it, in degrees. */
     private static final double ON = 0.25;
 
+    private static final ShellKind[] SHELLS = {ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING};
+    private static final ShellKind[] SHELLS_AND_MISSILES = {ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING, ShellKind.MISSILE};
+
     private SightHud() {
     }
 
@@ -51,7 +56,8 @@ public final class SightHud {
         int h = g.guiHeight();
         drawMask(g, w, h);
         drawCross(g, w / 2, h / 2);
-        double off = drawGun(g, mc, turret, player, w, h, partialTick);
+        // The missile goes to the cross by itself, wherever the gun points
+        double off = GunnerSight.kind() == ShellKind.MISSILE ? 0 : drawGun(g, mc, turret, player, w, h, partialTick);
         drawText(g, mc, turret, vehicle, w, h, off);
         drawHeading(g, turret, w / 2, h - 34, partialTick);
         return true;
@@ -130,12 +136,12 @@ public final class SightHud {
         g.centeredText(mc.font, range, w / 2, h / 2 + 54, GREEN);
 
         int y = h / 2 - 14;
-        for (ShellKind kind : new ShellKind[] {ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING}) {
+        for (ShellKind kind : turret.tow() == null ? SHELLS : SHELLS_AND_MISSILES) {
             boolean chosen = kind == GunnerSight.kind();
             int rounds = turret.gun().rounds(kind);
             Component line = Component.translatable("gui.modern_warfare.sight."
                     + kind.name().toLowerCase(java.util.Locale.ROOT), rounds);
-            int colour = rounds == 0 ? RED : !chosen ? DIM : rounds <= LOW ? AMBER : GREEN;
+            int colour = rounds == 0 ? RED : !chosen ? DIM : rounds <= (kind == ShellKind.MISSILE ? 1 : LOW) ? AMBER : GREEN;
             if (chosen) {
                 g.fill(left, y + 1, left + 2, y + 7, colour);
             }
@@ -156,7 +162,9 @@ public final class SightHud {
         g.text(mc.font, hull, right - mc.font.width(hull), h / 2 + 10,
                 vehicle.damage().condition() == VehicleDamage.Condition.WORKING ? GREEN : health > 0.3 ? AMBER : RED, true);
 
-        if (turret.gun().rounds(GunnerSight.kind()) == 0) {
+        if (GunnerSight.kind() == ShellKind.MISSILE) {
+            drawMissile(g, mc, turret, w / 2, h / 2 - 42);
+        } else if (turret.gun().rounds(GunnerSight.kind()) == 0) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.empty"), w / 2, h / 2 - 42, RED);
         } else if (off > 1 && turret.effort() < 0.05) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.stop"), w / 2, h / 2 - 42, AMBER);
@@ -183,6 +191,33 @@ public final class SightHud {
                     GunnerSight.THERMAL.getTranslatedKeyMessage(), mc.options.keyUse.getTranslatedKeyMessage()),
                     w / 2, h / 6 + 11, GREEN);
         }
+    }
+
+    /** What the missile launcher is doing, and what the gunner should. */
+    private static void drawMissile(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, int x, int y) {
+        TowLauncher.Snag snag = turret.towSnag();
+        String line;
+        int colour = AMBER;
+        if (turret.wire() == VehicleTurret.Wire.CUT) {
+            line = "cut";
+            colour = RED;
+        } else {
+            switch (snag) {
+                case FLYING -> line = "flying";
+                case EMPTY -> {
+                    line = "empty";
+                    colour = RED;
+                }
+                case MOVING -> line = "moving";
+                case SWINGING -> line = "swinging";
+                default -> {
+                    boolean near = turret.range() < TowFlight.ARMS_AFTER;
+                    line = near ? "near" : "ready";
+                    colour = near ? AMBER : GREEN;
+                }
+            }
+        }
+        g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.tow_" + line), x, y, colour);
     }
 
     /** The vehicle from above, nose up, with the gun as a line. */

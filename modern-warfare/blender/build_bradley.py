@@ -28,6 +28,7 @@ ROLLERS = ((1.25, 0.97, 0.09), (-0.4, 0.97, 0.09), (-1.6, 0.95, 0.09))
 LINKS = 84
 TURRET = (-0.25, 2.05, -0.05)
 GUN_Y, GUN_Z = 0.42, 0.65  # what the gun tips about, from the ring
+TOW_HINGE, TUBES = (0.80, 2.66, -0.05), (2.30, 2.54)
 HINGE = (0.0, 0.56, -3.14)
 STEERING = (0.72, 1.28, 1.82)
 STEERING_TILT = 50.0
@@ -70,6 +71,7 @@ def paint() -> Sheet:
     s.region("glass", 488, Y, 16, 16, "233038", 0.05).rect(2, 2, 5, 3, "49616c")
     s.region("edge", 384, Y + 32, 64, 24, DARK, 0.03)
     s.region("can", 448, Y + 32, 32, 32, "4c553a", 0.03).panel(4, 4, 24, 24, 0.9)
+    s.region("band", 480, Y + 64, 8, 8, "c9a32e", 0.02)
     s.region("canvas", 480, Y + 32, 32, 32, "5b5a45", 0.05).rows((9, 21), 0.75)
     grille = s.region("grille", 384, Y + 64, 32, 32, "161815", 0)
     for y in range(1, 32, 4):
@@ -537,13 +539,10 @@ def turret(p: Part, hide: Hide, burnt: bool) -> None:
            [(0, 1), (1, 1), (1, 0), (0, 0)], "glass", FLAT)
     for name in ("gunner", "commander", "commander_side"):
         block(p, name)
-    # The missile launcher folded against the left side
-    p.box((0.80, 2.18, -0.72), (1.18, 2.66, 0.62), "plain", "plain", 0.03)
-    for y in (2.30, 2.54):
-        p.disc("dark", 0.095, 0.0, frame((0.99, y, 0.625), "z"), 14)
-        p.lathe([("edge", [(0.095, 0.0), (0.095, 0.02), (0.115, 0.02), (0.115, 0.0)])], frame((0.99, y, 0.62), "z"), 14)
-        p.disc("edge", 0.10, 0.0, frame((0.99, y, -0.725), "-z"), 14)
-    p.box((0.66, 2.30, -0.20), (0.82, 2.50, 0.10), "chassis")
+    # What the missile launcher hangs from
+    p.box((0.60, 2.36, -0.24), (0.785, 2.56, 0.14), "chassis")
+    if burnt:
+        tow_box(p)
     # Smoke grenade tubes on both cheeks
     for side in (1, -1):
         for i in range(2):
@@ -564,6 +563,54 @@ def turret(p: Part, hide: Hide, burnt: bool) -> None:
         p.lathe([("rubber", [(0.04, 0), (0.03, 0.10), (0.009, 0.14), (0.006, 1.5), (0.0, 1.51)])],
                 frame((x, hi, cz - 0.70), "y"), 6)
     inside_turret(p, burnt)
+
+
+def tow_box(p: Part) -> None:
+    """The missile launcher, folded against the turret's left side with one tube above the other."""
+    p.box((0.80, 2.18, -0.66), (1.18, 2.66, 0.56), "plain", "plain", 0.03)
+    for z in (-0.46, 0.36):  # bands round it
+        p.box((0.79, 2.17, z), (1.19, 2.67, z + 0.05), "edge")
+    p.lathe([("chassis", [(0.0, -0.52), (0.035, -0.52), (0.035, 0.42), (0.0, 0.42)])], frame((0.80, 2.66, 0), "z"), 8)
+    for y in TUBES:
+        for z, way in ((0.56, "z"), (-0.66, "-z")):
+            at = frame((0.99, y, z), way)
+            p.lathe([("edge", [(0.112, 0.0), (0.112, 0.06), (0.090, 0.06)]), ("dark", [(0.090, 0.06), (0.090, -0.02)])], at, 14)
+            p.disc("dark", 0.090, 0.004, at, 14)
+
+
+def tow_parts(s: Sheet) -> list[Part]:
+    """The launcher, about its hinge; the ends of a missile's container, about the middle of a tube; and the missile, about its own."""
+    box = Part("bradley_tow", s)
+    tow_box(box)
+    around(box, *TOW_HINGE)
+    ends = Part("bradley_tow_round", s)
+    for z, way in ((0.56, "z"), (-0.66, "-z")):
+        ends.lathe([("can", [(0.088, 0.03), (0.080, 0.045), (0.0, 0.050)]), ("band", [(0.030, 0.052), (0.0, 0.054)])],
+                   frame((0, 0, z - TOW_HINGE[2]), way), 14)
+    m = Part("tow_missile", s)
+    along = frame((0, 0, 0), "z")
+    m.lathe([("bright", [(0.0, 0.94), (0.020, 0.93), (0.020, 0.66)]), ("can", [(0.020, 0.66), (0.055, 0.62), (0.075, 0.52), (0.075, 0.44)]),
+             ("band", [(0.075, 0.44), (0.075, 0.39)]), ("can", [(0.075, 0.39), (0.075, -0.52)]),
+             ("chassis", [(0.075, -0.52), (0.060, -0.58), (0.0, -0.58)])], along, 12)
+    for k in range(4):
+        turn = Matrix.Rotation(math.radians(45 + 90 * k), 4, "Z")
+        m.box((0.06, -0.006, -0.10), (0.23, 0.006, 0.06), "edge", at=turn)  # wings
+        m.box((0.06, -0.006, -0.55), (0.21, 0.006, -0.43), "edge", at=turn)  # tail
+    for x in (1, -1):  # the motor blows out on both sides
+        m.lathe([("dark", [(0.030, 0.0), (0.024, 0.02), (0.0, 0.005)])], frame((x * 0.068, 0, 0.16), "x" if x > 0 else "-x"), 8)
+    m.disc("glow", 0.034, 0.004, frame((0, 0, -0.58), "-z"), 10)
+    return [box, ends, m]
+
+
+def tow_at(turn: float, up: float, out: float) -> tuple[Matrix, list[Matrix]]:
+    """Where the launcher is, and each of its tubes. ``out`` runs from 0, folded, to 1."""
+    x, y, z = (a - b for a, b in zip(TOW_HINGE, TURRET))
+    px, py = 0.24, 0.19
+    ring = Matrix.Translation(TURRET) @ Matrix.Rotation(math.radians(turn), 4, "Y")
+    tipped = Matrix.Translation((x + px, y + py, z)) @ Matrix.Rotation(math.radians(-min(up, 30) * out), 4, "X") @ Matrix.Translation(
+        (-px, -py, 0))
+    at = ring @ tipped @ Matrix.Rotation(math.radians(90 * out), 4, "Z")
+    return at, [at @ Matrix.Translation((0.99 - TOW_HINGE[0], tube - TOW_HINGE[1], 0)) for tube in TUBES]
 
 
 def gun(mount: Part, barrel: Part, hide: Hide) -> None:
@@ -756,6 +803,11 @@ def save_pictures() -> None:
             "..122222222223..", "..1aaaaaaaaa23..", "..1bcbcbcbcb23..", "..1bcbcbcbcb23..", "..1dcdcdcdcd23..", "..122222222223..",
             "..122222222223..", "..133333333333..", "................", "................"]
     icon("machine_gun_belt", rows, {"1": "6b7550", "2": "59633f", "3": "3b442b", "a": "b06a3c", "b": "e0b45a", "c": "4a4a44", "d": "a87a30"})
+    # A missile on its way up to the right, wings out, with a yellow band round the warhead
+    rows = ["..............ab", ".............aab", "............ab..", "..........24b...", ".........2443...", "........yy43....",
+            ".......2yy3.....", "...55.24443.....", "....5524435.....", ".....24443555...", "....24443..5....", "..52444355......",
+            "..5544355.......", "...553.5........", "...f55..........", "..f............."]
+    icon("tow_missile", rows, {"a": "b9bdbb", "b": "7e8380", "2": "76825c", "4": "59633f", "3": "3b442b", "y": "d9b23a", "5": "353b2a", "f": "f3ecd0"})
     # The dark round the gunner's sight
     size = 512
     across = (np.arange(size) + 0.5) / size * 2 - 1
@@ -770,7 +822,8 @@ def main() -> None:
     burnt = burn(sheet)
     whole, door, steer, gear, wrecked = hull(sheet), ramp(sheet), yoke(sheet), running_gear(sheet), wreck(burnt)
     top, scorched_top = turret_parts(sheet), turret_parts(burnt, True)
-    for part in [whole, door, steer, *gear.values(), wrecked, *top, *scorched_top, needle(sheet, "bradley_needle"), *shutters(sheet), *glass()]:
+    tow = tow_parts(sheet)
+    for part in [*tow, whole, door, steer, *gear.values(), wrecked, *top, *scorched_top, needle(sheet, "bradley_needle"), *shutters(sheet), *glass()]:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()
@@ -781,10 +834,14 @@ def main() -> None:
         return
     mat = material(image)
 
-    def bradley(at: Matrix, opened: float, turn: float = 0.0, up: float = 0.0) -> None:
+    def bradley(at: Matrix, opened: float, turn: float = 0.0, up: float = 0.0, out: float = 0.0) -> None:
         place(whole, mat, at)
         for part, there in turret_at(top, turn, up):
             place(part, mat, at @ there)
+        box, tubes = tow_at(turn, up, out)
+        place(tow[0], mat, at @ box)
+        for there in tubes[int(out):]:
+            place(tow[1], mat, at @ there)
         place(door, mat, at @ ramp_at(opened))
         place(steer, mat, at @ Matrix.Translation(STEERING) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X"))
         for part, there in wheels_at(gear):
@@ -797,6 +854,8 @@ def main() -> None:
 
     bradley(Matrix.Identity(4), 0)
     bradley(Matrix.Translation((9, 0, 0)), 108, 100, 50)
+    bradley(Matrix.Translation((18, 0, 0)), 0, 0, 5, 1)
+    place(tow[2], mat, Matrix.Translation((19.2, 3.4, 2.6)))
     ruined = material(scorched)
     place(wrecked, ruined, Matrix.Translation((-9, 0, 0)))
     for part, there in turret_at(scorched_top, 30, -8):
@@ -805,7 +864,8 @@ def main() -> None:
         ((5.4, 2.8, 7.0), (0, 1.3, 0), 38), ((-5.8, 3.4, -6.4), (0, 1.3, 0), 38), ((8.0, 1.2, 0.2), (0, 1.2, 0), 32),
         ((10.6, 2.2, -8.0), (9, 1.2, -2.4), 38), ((0.72, 1.80, 1.4), (0.72, 1.62, 2.4), 18),
         ((0.15, 2.48, 0.0), (0.15, 2.38, 1.0), 18), ((0.74, 1.80, -2.05), (-1.2, 1.5, -2.0), 18),
-        ((-3.4, 3.0, 6.6), (-9, 1.2, 0), 40), ((0.4, 5.4, 6.8), (0, 1.4, 0), 40), ((14.2, 3.6, 4.0), (9, 2.0, 0), 34)])
+        ((-3.4, 3.0, 6.6), (-9, 1.2, 0), 40), ((0.4, 5.4, 6.8), (0, 1.4, 0), 40), ((14.2, 3.6, 4.0), (9, 2.0, 0), 34), ((21.4, 4.0, 4.6), (18.6, 2.6, 0.6), 34),
+        ((20.4, 3.9, 4.0), (19.2, 3.4, 2.6), 40), ((3.6, 3.4, 2.6), (0.8, 2.3, 0), 34), ((20.6, 3.9, -3.6), (18.4, 2.6, 0), 34)])
 
 
 main()

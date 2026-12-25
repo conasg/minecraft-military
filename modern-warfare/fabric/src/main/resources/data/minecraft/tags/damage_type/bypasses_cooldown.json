@@ -3,6 +3,7 @@
   "values": [
     "modern_warfare:shell",
     "modern_warfare:shell_burst",
-    "modern_warfare:bullet"
+    "modern_warfare:bullet",
+    "modern_warfare:tow"
   ]
 }
