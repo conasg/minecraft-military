@@ -58,6 +58,8 @@ final class CockpitMeshes {
     private static final double PRESSED = 0.006;
     /** From one line on a screen to the next. */
     private static final double LINE = 0.0205;
+    /** How large a row of tubes is on the screen. */
+    private static final double TUBES = 0.073;
     /** A launcher this near to where it should point, in degrees, is there. */
     private static final double CLOSE = 0.5;
 
@@ -75,18 +77,21 @@ final class CockpitMeshes {
      * @param left     how far it still has to turn to the left to be on target, if there is one
      * @param up       and how far up
      * @param range    how far off the target is, or -1
-     * @param full     which tubes have a rocket in them, one bit for each
+     * @param mouths   where the mouth of each tube is
+     * @param full     which of them have a rocket in them
      * @param health   how whole the launcher is
      */
-    private record Rack(double turn, double raise, double left, double up, int range, @Nullable PodKind pod, int full,
-                        int rockets, int tubes, Snag snag, double health) {
+    private record Rack(double turn, double raise, double left, double up, int range, @Nullable PodKind pod, List<Vec3> mouths,
+                        List<Boolean> full, int rockets, int tubes, Snag snag, double health) {
 
         static Rack of(VehicleLauncher launcher, List<Integer> aim, double health, float partialTick) {
             RocketLauncher rack = launcher.rack();
             boolean aimed = aim.size() > 3;
+            List<Vec3> mouths = rack.pod() != null ? rack.pod().tubes() : rack.crane() == null ? rack.spec().tubes() : List.of();
+            List<Boolean> full = java.util.stream.IntStream.range(0, mouths.size()).mapToObj(rack::isLoaded).toList();
             double raise = launcher.raise(partialTick);
             return new Rack(launcher.turn(partialTick), raise, aimed ? rack.turnLeftTo(aim.get(1) / 100.0 - 180) : 0,
-                    aimed ? (aim.get(2) - 9000) / 100.0 - raise : 0, aimed ? aim.get(3) : -1, rack.pod(), rack.fullTubes(),
+                    aimed ? (aim.get(2) - 9000) / 100.0 - raise : 0, aimed ? aim.get(3) : -1, rack.pod(), mouths, full,
                     rack.rockets(), rack.tubes(), Snag.values()[aim.isEmpty() ? 0 : aim.getFirst()], health);
         }
 
@@ -101,6 +106,8 @@ final class CockpitMeshes {
         boolean lined;
         /** Seen from outside through gaps too narrow for anything but the walls. */
         boolean closed;
+        /** How far the turret or turntable has turned to the left, in degrees. */
+        double swung;
         boolean shown;
         Instruments tells = new Instruments(0, 1, 0, 1, false, 0, 1, true, 0, false, 0, false, true);
         int vehicle;
@@ -205,6 +212,10 @@ final class CockpitMeshes {
     private final RenderType lining;
     private final RenderType fittings;
     private final ObjEntityMesh below;
+    /** What the turret or turntable turns about. */
+    @Nullable
+    private final Vec3 swivel;
+    private final boolean gunnerOutside;
     @Nullable
     private final ObjEntityMesh above;
     private final Map<String, ObjEntityMesh> moving;
@@ -214,9 +225,11 @@ final class CockpitMeshes {
         lining = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + "_inside.png"));
         fittings = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/cockpit.png"));
         below = VehicleMeshes.load(resources, spec.id() + "_inside");
-        above = spec.turret().isPresent() ? VehicleMeshes.load(resources, spec.id() + "_turret_inside") : null;
+        swivel = spec.swivel().orElse(null);
+        gunnerOutside = spec.turret().isEmpty();
+        above = swivel != null ? VehicleMeshes.load(resources, spec.id() + "_turret_inside") : null;
         moving = new java.util.HashMap<>();
-        for (String name : List.of("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "button_lay", "button_crane", "button_fire", "crank", "parking")) {
+        for (String name : List.of("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "button_lay", "button_crane", "button_fire", "button_jacks", "crank", "parking")) {
             moving.put(name, VehicleMeshes.load(resources, "cockpit_" + name));
         }
     }
@@ -229,12 +242,13 @@ final class CockpitMeshes {
     }
 
     /** Only the walls, up to {@code height}, for a vehicle that is being built. */
-    void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, float height, @Nullable Vec3 ring) {
+    void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, float height) {
         below.submitBelow(poseStack, collector, lining, light, height);
-        if (above != null && ring != null) {
+        // A turntable comes all at once
+        if (above != null && swivel != null && (!gunnerOutside || height > swivel.y() + VehicleMeshes.LAUNCHER_TALL)) {
             poseStack.pushPose();
-            poseStack.translate(ring.x(), ring.y(), ring.z());
-            above.submitBelow(poseStack, collector, lining, light, (float) (height - ring.y()));
+            poseStack.translate(swivel.x(), swivel.y(), swivel.z());
+            above.submitBelow(poseStack, collector, lining, light, (float) (height - swivel.y()));
             poseStack.popPose();
         }
     }
@@ -248,9 +262,10 @@ final class CockpitMeshes {
         boolean shadow = IrisRenderGuard.isShadowPass();
         float least = pose.closed || shadow ? WALL : 0;
         below.submitLarge(poseStack, collector, lining, light, least);
-        if (above != null && turret != null) {
+        if (above != null && swivel != null) {
             poseStack.pushPose();
-            turret.toRing(poseStack, gun);
+            poseStack.translate(swivel.x(), swivel.y(), swivel.z());
+            poseStack.rotate(Axis.YP.rotationDegrees((float) pose.swung));
             above.submitLarge(poseStack, collector, lining, light, least);
             poseStack.popPose();
         }
@@ -259,8 +274,8 @@ final class CockpitMeshes {
         }
         for (PanelSpec panel : cockpit.panels()) {
             poseStack.pushPose();
-            if (panel.onTurret() && turret != null) {
-                turret.swing(poseStack, gun);
+            if (panel.onTurret()) {
+                swing(poseStack, pose);
             }
             poseStack.translate(panel.at().x(), panel.at().y(), panel.at().z());
             poseStack.rotate(Axis.YP.rotationDegrees((float) (180 + panel.yaw())));
@@ -270,14 +285,23 @@ final class CockpitMeshes {
         }
         for (Cockpit.Lever lever : cockpit.levers()) {
             poseStack.pushPose();
-            if (turret != null && lever.mount() == Cockpit.Mount.TURRET) {
-                turret.swing(poseStack, gun);
+            if (lever.mount() == Cockpit.Mount.TURRET) {
+                swing(poseStack, pose);
             } else if (turret != null && lever.mount() == Cockpit.Mount.GUN) {
                 turret.toBarrel(poseStack, gun);
             }
             poseStack.translate(lever.at().x(), lever.at().y(), lever.at().z());
             submitLever(poseStack, collector, light, pose, lever.what(), turret == null ? 0 : TurretGunMeshes.breechOpen(gun));
             poseStack.popPose();
+        }
+    }
+
+    /** Moves something drawn in the vehicle's space to where it belongs on what turns. */
+    private void swing(PoseStack poseStack, Pose pose) {
+        if (swivel != null) {
+            poseStack.translate(swivel.x(), swivel.y(), swivel.z());
+            poseStack.rotate(Axis.YP.rotationDegrees((float) pose.swung));
+            poseStack.translate(-swivel.x(), -swivel.y(), -swivel.z());
         }
     }
 
@@ -595,13 +619,17 @@ final class CockpitMeshes {
 
     /** The mouths of the tubes as somebody behind the launcher counts them, and how many are left. */
     private static void drawPod(PanelCanvas c, double x, double y, Rack rack) {
-        if (rack.pod == null) {
+        if (rack.mouths.isEmpty()) {
             c.text("NO POD", x, y + 0.024, 0.016, 0.18, -1, RED);
             return;
         }
-        for (int i = 0; i < rack.pod.tubes().size(); i++) {
-            Vec3 tube = rack.pod.tubes().get(i);
-            boolean full = (rack.full & 1 << i) != 0;
+        if (rack.pod == null) {
+            drawPacks(c, x, y, rack);
+            return;
+        }
+        for (int i = 0; i < rack.mouths.size(); i++) {
+            Vec3 tube = rack.mouths.get(i);
+            boolean full = rack.full.get(i);
             double size = rack.tubes == 1 ? 0.044 : 0.020;
             double cx = x + 0.034 - tube.x() / 0.34 * 0.024;
             double cy = y + 0.024 + tube.y() / 0.2 * 0.012;
@@ -612,6 +640,19 @@ final class CockpitMeshes {
         }
         c.text(rack.rockets + "/" + rack.tubes, x + 0.084, y + 0.034, 0.018, 0.10, -1, rack.rockets > 0 ? GREEN : RED);
         c.text(rack.pod == PodKind.MISSILE ? "MISSILE" : "ROCKETS", x + 0.084, y + 0.010, 0.010, 0.10, -1, FAINT);
+    }
+
+    /** The same for a launcher with many small tubes that are loaded by hand. */
+    private static void drawPacks(PanelCanvas c, double x, double y, Rack rack) {
+        for (int i = 0; i < rack.mouths.size(); i++) {
+            Vec3 tube = rack.mouths.get(i);
+            double cx = x + 0.088 - tube.x() * TUBES;
+            double cy = y + 0.026 + tube.y() * TUBES;
+            boolean full = rack.full.get(i);
+            double size = full ? 0.0095 : 0.004;
+            c.rect(cx - size / 2, cy - size / 2, size, size, full ? GREEN : FAINT);
+        }
+        c.text("ROCKETS " + rack.rockets + "/" + rack.tubes, x, y - 0.022, 0.012, 0.176, -1, rack.rockets > 0 ? GREEN : RED);
     }
 
     private static void drawLoader(PanelCanvas c, PanelSpec.Screen s, Pose pose) {

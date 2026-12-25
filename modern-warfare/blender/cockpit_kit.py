@@ -391,9 +391,9 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
     s.region("ink", 8, 32, 8, 8, "f0f2e6", 0)
     s.region("knob", 16, 32, 16, 16, "151716", 0.06, 1)
     s.region("ball", 32, 32, 16, 16, "101111", 0.05, 1).rect(3, 2, 4, 3, "4a4d4a")
-    for i, (name, dark, light) in enumerate((("LAY", "1d4a24", "3c9a4a"), ("CRANE", "8a6a12", "e0b02c"), ("FIRE", "7c1a13", "d8281a"))):
+    for i, (name, dark, light) in enumerate((("LAY", "1d4a24", "3c9a4a"), ("CRANE", "8a6a12", "e0b02c"), ("FIRE", "7c1a13", "d8281a"), ("JACKS", "8a6a12", "e0b02c"))):
         s.region(name, i * 16, 48, 16, 16, light, 0.03, 1).radial([(1.0, dark), (0.8, light)])
-    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking", "button_lay", "button_crane", "button_fire")}
+    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking", "button_lay", "button_crane", "button_fire", "button_jacks")}
     parts["toggle"].lathe([("bright", [(0.0035, 0.0), (0.0050, 0.022), (0.0062, 0.030), (0.0045, 0.036), (0.0, 0.037)])], frame((0, 0, 0.004), "z"), 8)
     knob = parts["knob"]
     knob.lathe([("knob", [(0.021, 0.005), (0.019, 0.022), (0.016, 0.024), (0.0, 0.024)])], frame((0, 0, 0), "z"), 12)
@@ -403,7 +403,7 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
         b = parts["button_" + name.lower()]
         b.lathe([(name, [(0.012, 0.004), (0.012, 0.014), (0.010, 0.016)])], frame((0, 0, 0), "z"), 12)
         b.disc(name, 0.010, 0.016, frame((0, 0, 0), "z"), 12)
-    for name, wide in (("LAY", 0.012), ("CRANE", 0.012), ("FIRE", 0.017)):
+    for name, wide in (("LAY", 0.012), ("CRANE", 0.012), ("JACKS", 0.012), ("FIRE", 0.017)):
         b = parts["button_" + name.lower()]
         b.lathe([(name, [(wide, 0.004), (wide, 0.014), (wide - 0.002, 0.017)])], frame((0, 0, 0), "z"), 12)
         b.disc(name, wide - 0.002, 0.017, frame((0, 0, 0), "z"), 12)

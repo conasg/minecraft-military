@@ -4,7 +4,6 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
 import com.conasg.modernwarfare.core.vehicle.Cockpit;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
-import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
@@ -47,6 +46,8 @@ final class VehicleMeshes {
     private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
             Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD,
             Vehicles.PZH.id(), LEOPARD);
+    /** A launcher being built appears when the work has got this far above its turntable. */
+    static final double LAUNCHER_TALL = 1.2;
     /** From one end of a dial to the other, with the needle straight up in the middle. */
     private static final float DIAL_SWEEP = 240.0f;
 
@@ -159,7 +160,7 @@ final class VehicleMeshes {
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, double height) {
         body.submitBelow(poseStack, collector, paint, light, (float) height);
         if (cockpit != null) {
-            cockpit.submitUnfinished(poseStack, collector, light, (float) height, spec.turret().map(TurretSpec::ring).orElse(null));
+            cockpit.submitUnfinished(poseStack, collector, light, (float) height);
         }
         for (WheelSpec w : spec.wheels()) {
             if (height > w.hub().y() + w.radius()) {
@@ -186,7 +187,7 @@ final class VehicleMeshes {
         if (turret != null) {
             turret.submitUnfinished(poseStack, collector, light, height);
         }
-        if (launcher != null && height > spec.launcher().orElseThrow().turntable().y() + 1.2) {
+        if (launcher != null && height > spec.launcher().orElseThrow().turntable().y() + LAUNCHER_TALL) {
             launcher.submitStowed(poseStack, collector, light);
         }
         for (CargoSpec place : spec.cargo()) {

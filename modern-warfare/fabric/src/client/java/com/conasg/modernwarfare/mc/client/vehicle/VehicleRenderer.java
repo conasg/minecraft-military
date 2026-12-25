@@ -144,6 +144,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         }
         state.cockpit.lined = meshes.cockpit != null && !state.wreck && state.distanceToCameraSq < CockpitMeshes.LINING_SEEN_FROM;
         state.cockpit.closed = state.cockpit.lined && CockpitMeshes.isClosed(state.spec, now);
+        state.cockpit.swung = vehicle.swung(partialTick);
         state.cockpit.shown = state.cockpit.lined && !state.cockpit.closed && state.distanceToCameraSq < CockpitMeshes.SEEN_FROM;
         if (state.cockpit.shown) {
             state.cockpit.take(vehicle, now, partialTick);
@@ -160,7 +161,6 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             for (int i = 0; i < state.launcher.jacks.length; i++) {
                 state.launcher.jacks[i] = vehicle.jackDrop(i) * launcher.jacks(partialTick);
             }
-            state.launcher.aim = vehicle.aim();
             state.launcher.pod = launcher.rack().pod();
             state.launcher.full = launcher.rack().fullTubes();
             PodCrane crane = launcher.rack().crane();

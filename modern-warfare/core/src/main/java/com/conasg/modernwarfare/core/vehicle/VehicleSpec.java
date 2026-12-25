@@ -107,6 +107,11 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         return best;
     }
 
+    /** What its turret turns about, or the turntable of a launcher that takes its gunner along. */
+    public Optional<Vec3> swivel() {
+        return turret.map(TurretSpec::ring).or(() -> launcher.filter(LauncherSpec::gunnerTurns).map(LauncherSpec::turntable));
+    }
+
     /** One box around the whole hull. */
     public Box bounds() {
         return around(hull);

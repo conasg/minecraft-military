@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -53,9 +54,8 @@ public final class CockpitHands {
             return;
         }
         VehicleState state = ridden.state();
-        VehicleTurret turret = ridden.turret();
         vehicle = ridden;
-        seen = Cockpit.of(ridden.spec()).flatMap(c -> c.lookedAt(ridden.seatOf(player), ridden.spec().turret(), turret == null ? 0 : turret.turn(),
+        seen = Cockpit.of(ridden.spec()).flatMap(c -> c.lookedAt(ridden.seatOf(player), ridden.spec().swivel(), ridden.swung(1),
                 state.toLocal(Conv.core(player.getEyePosition())), state.rotation().inverse().rotate(GunnerSight.look(player)))).orElse(null);
     }
 
@@ -95,6 +95,7 @@ public final class CockpitHands {
             case LAY -> VehiclePayloads.Control.LAY;
             case CRANE -> VehiclePayloads.Control.CRANE;
             case FIRE -> VehiclePayloads.Control.FIRE;
+            case JACKS -> VehiclePayloads.Control.JACKS;
         }));
         return true;
     }
@@ -109,13 +110,15 @@ public final class CockpitHands {
         Minecraft mc = Minecraft.getInstance();
         String key = "gui.modern_warfare.switch." + at.which().job().name().toLowerCase(Locale.ROOT);
         VehicleTurret turret = mine.turret();
+        VehicleLauncher launcher = mine.launcher();
         Component what = switch (at.which().job()) {
             case HEADLIGHTS -> Component.translatable(key + (mine.isLit() ? ".on" : ".off"));
             case WINDOW -> Component.translatable(key + (hasShutter(mine) ? "" : ".glass") + (isOpen(mine, at.panel().seats().getFirst()) ? ".on" : ".off"));
             case SMOKE -> Component.translatable(key, mine.smokeGrenades());
             case SHELLS -> Component.translatable(key, Component.translatable("gui.modern_warfare.sight.round_"
                     + (turret == null ? ShellKind.HEAT : turret.gun().chosen()).name().toLowerCase(Locale.ROOT)));
-            case STOW -> Component.translatable(key + (mine.launcher() == null ? "" : ".launcher"));
+            case STOW -> Component.translatable(key + (launcher == null ? "" : ".launcher"));
+            case JACKS -> Component.translatable(key + (launcher != null && launcher.rack().jacksWanted() ? ".on" : ".off"));
             case HORN, LAY, CRANE, FIRE -> Component.translatable(key);
         };
         int x = g.guiWidth() / 2;

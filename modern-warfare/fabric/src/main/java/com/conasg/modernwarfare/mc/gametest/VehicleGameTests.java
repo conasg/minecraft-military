@@ -1325,6 +1325,44 @@ public class VehicleGameTests {
         }).thenSucceed();
     }
 
+    /** The LARS's gunner rides on the turntable: from there the jacks go down, the launcher turns and a rocket leaves. */
+    public void vehicleTurntableButtonsWork(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity lars = VehicleEntity.create(helper.getLevel(), Vehicles.LARS);
+        if (lars == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        lars.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        lars.fillUp();
+        helper.getLevel().addFreshEntity(lars);
+        VehicleLauncher launcher = launcher(lars);
+        launcher.rack().setLoaded(0, true);
+        launcher.rack().setLoaded(35, true);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(lars.position().add(4, 0, 4));
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            launcher.aimAt(crew, (int) lars.getX() + 500, (int) lars.getZ() + 900);
+            sit(crew, lars, 1);
+            lars.work(crew, VehiclePayloads.Control.JACKS);
+            check(!launcher.rack().jacksWanted(), "not from the commander's seat");
+            sit(crew, lars, 2);
+            lars.work(crew, VehiclePayloads.Control.FIRE);
+            check(!launcher.rack().isFiring(), "not with the jacks up");
+            lars.work(crew, VehiclePayloads.Control.JACKS);
+            check(launcher.rack().jacksWanted(), "down they go");
+            lars.work(crew, VehiclePayloads.Control.LAY);
+            check(launcher.rack().isLaying(), "and round it turns");
+        }).thenWaitUntil(() -> check(launcher.snag() == RocketLauncher.Snag.NONE, "it should be ready by now")).thenExecute(() -> {
+            check(launcher.rack().turn() > 20, "it points to the left, not " + launcher.rack().turn());
+            lars.work(crew, VehiclePayloads.Control.FIRE);
+        }).thenWaitUntil(() -> check(launcher.rack().rockets() == 1, "one rocket should have gone")).thenExecute(() -> {
+            lars.work(crew, VehiclePayloads.Control.JACKS);
+            check(!launcher.rack().jacksWanted(), "and up again");
+            crew.discard();
+            lars.discard();
+        }).thenSucceed();
+    }
+
     /** Loaded through its door, then aimed and fired from the tablet, first once and then so that all land together. */
     public void vehicleHowitzerFiresFromTheMap(GameTestHelper helper) {
         floor(helper);

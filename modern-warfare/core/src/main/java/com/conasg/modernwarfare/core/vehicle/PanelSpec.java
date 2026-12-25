@@ -8,7 +8,7 @@ import java.util.List;
  * A control panel inside a vehicle. Things on it are placed by x to the right and y upwards from its middle, as whoever
  * works it sees them.
  *
- * @param onTurret whether it turns with the turret. {@code at} is then where it is with the turret facing forwards
+ * @param onTurret whether it turns with the turret or turntable. {@code at} is then where it is with that facing forwards
  * @param at       its middle, in the vehicle's space
  * @param yaw      which way somebody faces to read it, in degrees left of the vehicle's nose
  * @param tilt     how far its top leans away from them, in degrees
@@ -40,7 +40,7 @@ public record PanelSpec(String id, List<Integer> seats, boolean onTurret, Vec3 a
     }
 
     /** What a switch does. */
-    public enum Job { HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE }
+    public enum Job { HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS }
 
     /** What a switch looks like. */
     public enum Shape { TOGGLE, KNOB, BUTTON, CRANK }

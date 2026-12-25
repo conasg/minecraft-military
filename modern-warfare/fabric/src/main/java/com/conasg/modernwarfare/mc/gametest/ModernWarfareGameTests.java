@@ -83,6 +83,7 @@ public final class ModernWarfareGameTests {
         reg("vehicle_tank_fells_a_tree", vehicleGameTests::vehicleTankFellsATree);
         reg("vehicle_panel_switches_work", vehicleGameTests::vehiclePanelSwitchesWork);
         reg("vehicle_launcher_buttons_work", vehicleGameTests::vehicleLauncherButtonsWork);
+        reg("vehicle_turntable_buttons_work", vehicleGameTests::vehicleTurntableButtonsWork);
         reg("vehicle_howitzer_fires_from_the_map", vehicleGameTests::vehicleHowitzerFiresFromTheMap);
         reg("vehicle_crane_swaps_pods", vehicleGameTests::vehicleCraneSwapsPods);
         reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);

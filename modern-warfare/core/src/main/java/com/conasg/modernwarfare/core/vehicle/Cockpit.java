@@ -139,12 +139,12 @@ public record Cockpit(List<PanelSpec> panels, List<Lever> levers) {
     /**
      * The switch that somebody looks at from their seat, if any.
      *
-     * @param turret what turns, or null
+     * @param swivel what the turret turns about, if there is one: {@link VehicleSpec#swivel}
      * @param turn   how far it has turned, in degrees
      * @param eyes   where their eyes are, in the vehicle's space
      * @param toward which way they look, in the vehicle's space and one block long
      */
-    public Optional<Seen> lookedAt(int seat, Optional<TurretSpec> turret, double turn, Vec3 eyes, Vec3 toward) {
+    public Optional<Seen> lookedAt(int seat, Optional<Vec3> swivel, double turn, Vec3 eyes, Vec3 toward) {
         Seen best = null;
         double least = NEAR;
         for (PanelSpec panel : panels) {
@@ -152,8 +152,8 @@ public record Cockpit(List<PanelSpec> panels, List<Lever> levers) {
                 continue;
             }
             // It is simplest to turn the person back instead of the panel
-            boolean swings = panel.onTurret() && turret.isPresent();
-            Vec3 from = swings ? turret.get().swing(eyes, -turn) : eyes;
+            boolean swings = panel.onTurret() && swivel.isPresent();
+            Vec3 from = swings ? swivel.get().add(TurretSpec.turned(eyes.sub(swivel.get()), -turn)) : eyes;
             Vec3 way = swings ? TurretSpec.turned(toward, -turn) : toward;
             for (Switch each : panel.switches()) {
                 Vec3 there = panel.place(each.x(), each.y()).sub(from);

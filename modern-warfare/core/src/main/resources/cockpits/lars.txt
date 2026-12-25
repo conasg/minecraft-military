@@ -1,0 +1,45 @@
+# The LARS-2's control panels. The game and blender/build_lars.py both read this file; what each kind of line means is at
+# the top of leopard.txt. The gauges are those that any lorry with a gear lever and air brakes needs. The gunner sits on
+# the turntable, so what is fixed to the turret here turns with that.
+
+panel dash hull seats=0 at=0.565,2.05,3.665 yaw=0 tilt=24 size=0.96,0.28
+dial SPEED -0.165 0.000 0.088 KMH
+dial REVS 0.025 0.000 0.088 RPM
+dial FUEL 0.275 0.056 0.043 FUEL
+dial TEMP 0.367 0.056 0.043 TEMP
+dial OIL 0.275 -0.056 0.043 OIL
+dial AIR 0.367 -0.056 0.043 AIR
+light HEADLIGHTS -0.425 0.110 BEAM
+light BRAKES -0.350 0.110 BRAKE
+light FUEL -0.425 0.060 FUEL
+light ENGINE -0.350 0.060 ENG
+light TRACKS -0.425 0.010 TYRE
+light TURRET -0.350 0.010 TURN
+switch HEADLIGHTS TOGGLE -0.395 -0.090 LIGHTS
+
+# In the middle of the steering wheel. Nothing of it is painted or modelled but the button
+panel wheel hull seats=0 at=0.58,2.159,3.557 yaw=0 tilt=40 size=0.12,0.12
+switch HORN BUTTON 0.000 0.000 HORN
+
+panel map hull seats=1 at=-0.58,2.05,3.665 yaw=0 tilt=20 size=0.50,0.29
+screen MAP 0.000 0.000 0.460 0.250
+
+panel left_door hull seats=0 at=1.118,1.86,3.32 yaw=90 tilt=0 size=0.15,0.15
+switch WINDOW CRANK 0.000 -0.010 WINDOW
+
+panel right_door hull seats=1 at=-1.118,1.86,3.32 yaw=-90 tilt=0 size=0.15,0.15
+switch WINDOW CRANK 0.000 -0.010 WINDOW
+
+panel launcher turret seats=2 at=0,2.41,-1.96 yaw=0 tilt=14 size=0.56,0.36
+screen LAUNCHER 0.000 0.055 0.480 0.210
+light LOADED -0.215 -0.086 READY
+light TURRET -0.215 -0.135 TURN
+switch LAY BUTTON -0.115 -0.125 AIM
+switch STOW BUTTON -0.020 -0.125 STOW
+switch JACKS BUTTON 0.075 -0.125 JACKS
+switch FIRE BUTTON 0.195 -0.125 FIRE
+
+lever GEAR hull 0.14 1.67 3.24
+lever PARKING hull 0.16 1.69 2.82
+lever THROTTLE hull 0.44 1.71 3.58
+lever BRAKE hull 0.60 1.71 3.58

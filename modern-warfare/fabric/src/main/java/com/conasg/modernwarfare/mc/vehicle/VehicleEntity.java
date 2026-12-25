@@ -355,6 +355,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 ? launcher.rack().spec().swing(place, launcher.turn(partialTick)) : place;
     }
 
+    /** How far its turret or launcher has turned to the left, in degrees. */
+    public double swung(float partialTick) {
+        return turret != null ? turret.turn(partialTick) : launcher != null ? launcher.turn(partialTick) : 0;
+    }
+
     /** Which way a seat faces, in degrees to the right of the vehicle's nose. */
     public double seatFacing(int seat) {
         double facing = spec.seats().get(seat).facing();
@@ -554,7 +559,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                     level.playSound(null, at.x, at.y, at.z, ModernWarfareSounds.TRUCK_HORN, SoundSource.NEUTRAL, 1.0f, 1.0f);
                 }
             }
-            case LAY, CRANE, FIRE -> workLauncher(level, player, control);
+            case LAY, CRANE, FIRE, JACKS -> workLauncher(level, player, control);
             case SHELLS, STOW -> {
                 if (launcher != null) {
                     workLauncher(level, player, control);

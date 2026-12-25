@@ -169,7 +169,8 @@ How ours works.
   that the load stays balanced. Sneak with an empty hand to take one out.
 - **Tablet:** sitting in the truck, or clicking it with the tablet, pairs them. The FIRE page works from 128 blocks. Click
   the map or a marker and it gives range, flight time and spread, warns of hills, and turns the launcher.
-- **Gunner's seat:** movement keys turn and raise the launcher, jump fires. The panel says how far is left to go.
+- **Gunner's seat:** movement keys turn and raise the launcher, jump fires. The panel says how far is left to go,
+  and its buttons aim, stow, work the jacks and fire.
 - **Jacks:** G, from any seat. It fires only with them down, and drives only with them up.
 - **Correction, like FERA:** the last 36 hits stay on the map. Fire one, move the target, then fire the rest.
 - **Safety:** it never fires through its own cab. The flames burn anyone within 7 blocks behind.
@@ -305,7 +306,7 @@ How ours works:
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
 
-## Working interiors (Leopard 2, utility truck and HIMARS, so far)
+## Working interiors (Leopard 2, utility truck, HIMARS and LARS-2, so far)
 
 - Every panel shows what the vehicle is really doing. The driver has a speedometer, revs, fuel and engine dials, warning
   lamps and a screen with the gear and where the gun points. The gunner sees the turret, the shells and the range. The
@@ -335,4 +336,8 @@ How ours works:
   work the crane and fire one rocket. They do what the keys and the tablet do, so the target is still picked on the
   tablet. The chief has the map, with the launcher's condition, rockets and target beside it. No source shows how the
   real launcher's panel is laid out, so all of that is ours.
+- The LARS-2's driver has speed, revs, fuel, temperature, oil and brake air, a gear lever and a clutch pedal. No source found
+  lists the real gauges, so these are what any lorry with a gear lever and air brakes needs. The commander has the map.
+  The gunner's panel stands on the turntable and turns with them. It is the HIMARS's, with all 36 tubes on the screen and
+  a button for the jacks in place of the crane's. The two grips, the radio and the clutch are only for show.
 - Left for later: cabin lights, a cabin that shakes, sparks and flickering when hit, and live camera pictures.

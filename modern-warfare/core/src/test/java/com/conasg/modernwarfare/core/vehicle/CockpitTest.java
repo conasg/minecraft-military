@@ -20,9 +20,10 @@ class CockpitTest {
 
     private static final Cockpit TRUCK = Cockpit.of(Vehicles.UTILITY_TRUCK).orElseThrow();
     private static final Cockpit HIMARS = Cockpit.of(Vehicles.HIMARS).orElseThrow();
+    private static final Cockpit LARS = Cockpit.of(Vehicles.LARS).orElseThrow();
 
     private static Optional<Cockpit.Seen> look(int seat, double turn, Vec3 eyes, Vec3 at) {
-        return COCKPIT.lookedAt(seat, TANK.turret(), turn, eyes, at.sub(eyes).normalize());
+        return COCKPIT.lookedAt(seat, TANK.swivel(), turn, eyes, at.sub(eyes).normalize());
     }
 
     @Test
@@ -32,12 +33,12 @@ class CockpitTest {
             assertTrue(COCKPIT.panels().stream().anyMatch(p -> p.seats().contains(which) && !p.screens().isEmpty() && !p.switches().isEmpty()),
                     "seat " + seat);
         }
-        assertTrue(Cockpit.of(Vehicles.LARS).isEmpty());
+        assertTrue(Cockpit.of(Vehicles.BRADLEY).isEmpty());
     }
 
     @Test
     void everythingFitsOnItsPanelAndNothingOverlaps() {
-        for (PanelSpec panel : Stream.of(COCKPIT, TRUCK, HIMARS).flatMap(c -> c.panels().stream()).toList()) {
+        for (PanelSpec panel : Stream.of(COCKPIT, TRUCK, HIMARS, LARS).flatMap(c -> c.panels().stream()).toList()) {
             panel.switches().forEach(s -> assertTrue(Math.abs(s.x()) < panel.width() / 2 - 0.02 && Math.abs(s.y()) < panel.height() / 2 - 0.02, panel.id() + s));
             panel.screens().forEach(s -> assertTrue(Math.abs(s.x()) + s.width() / 2 < panel.width() / 2 && Math.abs(s.y()) + s.height() / 2 < panel.height() / 2, panel.id() + s));
             panel.dials().forEach(d -> assertTrue(Math.abs(d.x()) + d.radius() < panel.width() / 2 && Math.abs(d.y()) + d.radius() < panel.height() / 2, panel.id() + d));
@@ -74,6 +75,7 @@ class CockpitTest {
     void cabsWork() {
         cabWorks(Vehicles.UTILITY_TRUCK, TRUCK, 2);
         cabWorks(Vehicles.HIMARS, HIMARS, 3);
+        cabWorks(Vehicles.LARS, LARS, 3);
     }
 
     private static void cabWorks(VehicleSpec truck, Cockpit cab, int seats) {
@@ -81,17 +83,32 @@ class CockpitTest {
             int which = seat;
             assertTrue(cab.panels().stream().anyMatch(p -> p.seats().contains(which) && !(p.screens().isEmpty() && p.dials().isEmpty())), "seat " + seat);
             Vec3 eyes = truck.seats().get(seat).eyes();
-            assertTrue(cab.lookedAt(seat, truck.turret(), 0, eyes, new Vec3(0, 0, 1)).isEmpty());
+            assertTrue(cab.lookedAt(seat, truck.swivel(), 0, eyes, new Vec3(0, 0, 1)).isEmpty());
             int switches = 0;
             for (PanelSpec panel : cab.panels().stream().filter(p -> p.seats().contains(which)).toList()) {
                 for (PanelSpec.Switch each : panel.switches()) {
                     Vec3 toward = panel.place(each.x(), each.y()).sub(eyes);
                     assertTrue(toward.dot(panel.facing()) < 0, "it faces them: " + panel.id());
-                    assertEquals(each, cab.lookedAt(seat, truck.turret(), 0, eyes, toward.normalize()).orElseThrow().which());
+                    assertEquals(each, cab.lookedAt(seat, truck.swivel(), 0, eyes, toward.normalize()).orElseThrow().which());
                     switches++;
                 }
             }
             assertTrue(switches > 0, "seat " + seat);
+        }
+    }
+
+    /** The LARS's gunner turns with the launcher, and so must their panel. */
+    @Test
+    void theGunnersPanelTurnsWithTheTurntable() {
+        LauncherSpec launcher = Vehicles.LARS.launcher().orElseThrow();
+        PanelSpec panel = LARS.panels().stream().filter(PanelSpec::onTurret).findFirst().orElseThrow();
+        Vec3 sitting = Vehicles.LARS.seats().get(launcher.gunner()).eyes();
+        for (double turn : new double[] {0, 75, -160}) {
+            Vec3 eyes = launcher.swing(sitting, turn);
+            for (PanelSpec.Switch each : panel.switches()) {
+                Vec3 at = launcher.swing(panel.place(each.x(), each.y()), turn);
+                assertEquals(each, LARS.lookedAt(launcher.gunner(), Vehicles.LARS.swivel(), turn, eyes, at.sub(eyes).normalize()).orElseThrow().which());
+            }
         }
     }
 

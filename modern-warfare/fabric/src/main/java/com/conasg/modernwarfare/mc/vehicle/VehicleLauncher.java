@@ -314,6 +314,7 @@ public final class VehicleLauncher extends FireControl {
         team = TeamManager.teamIdOf(gunner);
         switch (button) {
             case CRANE -> FirePayloads.workCrane(gunner, this);
+            case JACKS -> FirePayloads.workJacks(gunner, this);
             case STOW -> stow();
             case LAY -> {
                 Snag snag = snag();

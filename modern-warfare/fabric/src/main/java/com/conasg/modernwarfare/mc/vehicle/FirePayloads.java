@@ -187,12 +187,18 @@ public final class FirePayloads {
             VehicleLauncher launcher = riddenBy(ctx.player());
             if (launcher != null && launcher.rack().crane() != null) {
                 workCrane(ctx.player(), launcher);
-            } else if (launcher != null && !launcher.setJacks(!launcher.rack().jacksWanted())) {
-                ctx.player().sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.stop_first"));
+            } else if (launcher != null) {
+                workJacks(ctx.player(), launcher);
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(Ask.TYPE, (p, ctx) ->
                 ServerPlayNetworking.send(ctx.player(), answer(ctx.player(), p)));
+    }
+
+    static void workJacks(ServerPlayer player, VehicleLauncher launcher) {
+        if (!launcher.setJacks(!launcher.rack().jacksWanted())) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.stop_first"));
+        }
     }
 
     static void workCrane(ServerPlayer player, FireControl launcher) {

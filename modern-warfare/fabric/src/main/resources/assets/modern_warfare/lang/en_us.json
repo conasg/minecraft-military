@@ -471,6 +471,8 @@
   "gui.modern_warfare.switch.stow.launcher": "Lower the launcher for the road",
   "gui.modern_warfare.switch.lay": "Turn the launcher to the target",
   "gui.modern_warfare.switch.crane": "Work the crane",
+  "gui.modern_warfare.switch.jacks.on": "Raise the jacks",
+  "gui.modern_warfare.switch.jacks.off": "Lower the jacks",
   "gui.modern_warfare.switch.fire": "Fire one",
   "message.modern_warfare.turret.in_use": "Somebody is at the sight",
   "gui.modern_warfare.sight.range": "RANGE %s",
