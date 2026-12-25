@@ -55,6 +55,9 @@ public final class ObjEntityMesh {
     /** Faces no larger than a square with this side, in blocks, do not show in a shadow. */
     private static final float NO_SHADOW = 0.045f;
 
+    /** Set while the game draws an entity in a menu, where there is no camera and every face counts. */
+    private static boolean inMenu;
+
     /** The largest faces first. */
     private final float[] faces;
     private final float middleX;
@@ -95,8 +98,8 @@ public final class ObjEntityMesh {
     }
 
     /**
-     * Queues this mesh at the current pose with no overlay or tint. Only for things standing in the world, as it leaves
-     * out whatever the camera there cannot see.
+     * Queues this mesh at the current pose with no overlay or tint. In the world it leaves out whatever the camera there
+     * cannot see.
      */
     public void submit(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int packedLight) {
         submitLarge(poseStack, collector, renderType, packedLight, 0);
@@ -106,7 +109,11 @@ public final class ObjEntityMesh {
     public void submitLarge(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int packedLight, float side) {
         if (!isEmpty()) {
             boolean oneSided = renderType.pipeline().isCull();
-            collector.submitCustomGeometry(poseStack, renderType, (pose, vc) -> render(pose, vc, packedLight, oneSided, side));
+            if (inMenu) {
+                collector.submitCustomGeometry(poseStack, renderType, (pose, vc) -> renderAll(pose, vc, packedLight));
+            } else {
+                collector.submitCustomGeometry(poseStack, renderType, (pose, vc) -> render(pose, vc, packedLight, oneSided, side));
+            }
         }
     }
 
@@ -178,6 +185,29 @@ public final class ObjEntityMesh {
                         light, normal.x, normal.y, normal.z);
             }
         }
+    }
+
+    /** Emits every face. */
+    private void renderAll(PoseStack.Pose pose, VertexConsumer vc, int light) {
+        for (int f = 0; f < faces.length; f += STRIDE) {
+            emit(f, pose, vc, light);
+        }
+    }
+
+    private void emit(int f, PoseStack.Pose pose, VertexConsumer vc, int light) {
+        Vector3f place = new Vector3f();
+        Vector3f normal = new Vector3f();
+        for (int c = f; c < f + PLANE; c += CORNER) {
+            pose.transformNormal(faces[c + 5], faces[c + 6], faces[c + 7], normal);
+            pose.pose().transformPosition(faces[c], faces[c + 1], faces[c + 2], place);
+            vc.addVertex(place.x, place.y, place.z, 0xFFFFFFFF, faces[c + 3], faces[c + 4], OverlayTexture.NO_OVERLAY,
+                    light, normal.x, normal.y, normal.z);
+        }
+    }
+
+    /** Whether what is queued from now on is for a menu. */
+    public static void setInMenu(boolean value) {
+        inMenu = value;
     }
 
     /** The height of one dot on the screen, seen from one block away. Smaller when a sight magnifies. */

@@ -11,6 +11,7 @@
     "ClientLevelMixin",
     "FirstPersonHandsMixin",
     "GameRendererMixin",
+    "GuiEntityRendererMixin",
     "HudMixin",
     "InventoryScreenCommsSlotMixin",
     "KeyboardInputMixin",
