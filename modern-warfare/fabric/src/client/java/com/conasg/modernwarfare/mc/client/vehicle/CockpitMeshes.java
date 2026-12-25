@@ -17,9 +17,11 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
+import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
+import com.conasg.modernengineering.mc.client.display.IrisRenderGuard;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -46,6 +48,8 @@ final class CockpitMeshes {
     static final double SEEN_FROM = 24 * 24;
     /** Through big windows the walls and seats show from farther off. */
     static final double LINING_SEEN_FROM = 96 * 96;
+    /** The side of the smallest face that is a piece of wall rather than something fixed to it. */
+    private static final float WALL = 0.12f;
     private static final float CRANK_TURNS = 3 * 360.0f;
     /** The last number on the speedometer, in blocks per second. */
     private static final double FASTEST = 80 / 3.6;
@@ -95,6 +99,8 @@ final class CockpitMeshes {
     static final class Pose {
         /** Whether the walls are drawn, and whether what is on them is too. */
         boolean lined;
+        /** Seen from outside through gaps too narrow for anything but the walls. */
+        boolean closed;
         boolean shown;
         Instruments tells = new Instruments(0, 1, 0, 1, false, 0, 1, true, 0, false, 0, false, true);
         int vehicle;
@@ -215,6 +221,13 @@ final class CockpitMeshes {
         }
     }
 
+    /** Whether the camera is outside a vehicle that has nothing but armoured slits to look in through. */
+    static boolean isClosed(VehicleSpec spec, VehicleState now) {
+        List<WindowSpec> windows = spec.fittings().windows();
+        return !windows.isEmpty() && windows.stream().allMatch(WindowSpec::shutter)
+                && !spec.outline().contains(now.toLocal(Conv.core(Minecraft.getInstance().gameRenderer.mainCamera().position())));
+    }
+
     /** Only the walls, up to {@code height}, for a vehicle that is being built. */
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, float height, @Nullable Vec3 ring) {
         below.submitBelow(poseStack, collector, lining, light, height);
@@ -231,14 +244,17 @@ final class CockpitMeshes {
         if (!pose.lined) {
             return;
         }
-        below.submit(poseStack, collector, lining, light);
+        // Nor does a shadow show more than that
+        boolean shadow = IrisRenderGuard.isShadowPass();
+        float least = pose.closed || shadow ? WALL : 0;
+        below.submitLarge(poseStack, collector, lining, light, least);
         if (above != null && turret != null) {
             poseStack.pushPose();
             turret.toRing(poseStack, gun);
-            above.submit(poseStack, collector, lining, light);
+            above.submitLarge(poseStack, collector, lining, light, least);
             poseStack.popPose();
         }
-        if (!pose.shown) {
+        if (!pose.shown || shadow) {
             return;
         }
         for (PanelSpec panel : cockpit.panels()) {

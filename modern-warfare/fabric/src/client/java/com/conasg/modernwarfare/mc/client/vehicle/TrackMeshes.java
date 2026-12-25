@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.util.List;
@@ -56,7 +55,7 @@ final class TrackMeshes {
                 PoseStack.Pose here = pose.copy();
                 here.translate(x, (float) at.y(), (float) at.z());
                 here.rotate(Axis.XP.rotation((float) -at.angle()));
-                link.render(here, vc, light, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+                link.render(here, vc, light, true, 0);
             }
         });
     }

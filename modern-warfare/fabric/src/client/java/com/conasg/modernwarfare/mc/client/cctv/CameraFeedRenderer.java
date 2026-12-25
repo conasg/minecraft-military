@@ -261,6 +261,7 @@ final class CameraFeedRenderer {
         }
         CameraAccessor aim = (CameraAccessor) camera;
         aim.modernWarfare$setPosition(eye);
+        aim.modernWarfare$setFov((float) view.fovDeg());
         aim.modernWarfare$setRotation((float) view.yawDeg(), (float) view.pitchDeg());
         return camera;
     }

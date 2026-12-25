@@ -13,6 +13,9 @@ public interface CameraAccessor {
     @Accessor("initialized")
     void modernWarfare$setInitialized(boolean initialized);
 
+    @Accessor("fov")
+    void modernWarfare$setFov(float fov);
+
     @Invoker("setPosition")
     void modernWarfare$setPosition(Vec3 position);
 
