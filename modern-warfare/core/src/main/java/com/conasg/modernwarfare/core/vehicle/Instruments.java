@@ -13,8 +13,8 @@ import com.conasg.modernwarfare.core.vehicle.PanelSpec.Telltale;
  * @param fuel   the share of the tank that is full
  * @param engine how whole the engine is, from 0 to 1
  * @param tracks whether both tracks, or all wheels, are whole
- * @param turn   how far the turret points to the left of the nose, in degrees
- * @param loaded whether the gun can fire
+ * @param turn   how far the turret or launcher points to the left of the nose, in degrees
+ * @param loaded whether the gun or launcher can fire
  * @param smoke  how many smoke grenades are ready
  * @param parked whether the parking brake is on
  */
@@ -38,6 +38,8 @@ public record Instruments(double speed, double top, double revs, int gear, boole
             case OIL -> running ? engine * (0.35 + 0.4 * revs) : 0;
             case TEMP -> running ? 0.95 - 0.45 * engine : 0.1;
             case VOLTS -> running ? 0.7 : 0.45;
+            // The same air keeps the tyres hard, and a flat one lets it out
+            case AIR -> (running ? 0.85 : 0.6) * (tracks ? 1 : 0.4);
         };
         return Math.clamp(at, 0.0, 1.0);
     }

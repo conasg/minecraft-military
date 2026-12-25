@@ -8,6 +8,9 @@ rockets themselves, and their icons.
 Faces +Z, +X is its left, origin on the ground below the middle. Everything here must match HIMARS in
 core/vehicle/Vehicles.java and PodKind.java. The turntable's mesh starts at its middle, the cage's and the crane's at
 the hinge, and a pod's at its own middle.
+
+What is inside the cab is a mesh of its own with its own, finer texture (himars_inside), and its panels come from
+core/src/main/resources/cockpits/himars.txt. The wreck keeps a plainer cab.
 """
 
 import math
@@ -18,8 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
+from cockpit_kit import (cable, chair, export_moving, extinguisher, handle, headset, inside_sheet, lamp, note, on_panel,  # noqa: E402
+                         panel_mesh, place_moving, read_layout)
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render, rgb  # noqa: E402
-from vehicle_kit import (CANVAS, RUBBER, STEEL, Hide, Livery, buckle, burn, dashboard, needle, one_colour,  # noqa: E402
+from vehicle_kit import (CANVAS, RUBBER, STEEL, Hide, Livery, buckle, burn, dashboard, one_colour,  # noqa: E402
                          rim, steering_wheel, wheel, window_panes)
 
 GREEN, DARK, LIGHT = "4d553e", "3a4130", "626a50"
@@ -223,8 +228,9 @@ def cab(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
         # Slab sides with a small armoured window, and the arch over the wheel
         a, b = span(side, 1.12, 1.20)
         hide.box((a, 1.28, 1.30), (b, 2.06, 3.40))
-        x0, x1 = span(side, 1.10, 1.12)
-        p.box((x0, 1.34, 1.38), (x1, 2.04, 3.30), "trim")
+        if burnt:
+            x0, x1 = span(side, 1.10, 1.12)
+            p.box((x0, 1.34, 1.38), (x1, 2.04, 3.30), "trim")
         hide.box((a, 2.06, 1.30), (b, 2.86, 1.94))
         hide.plate([(2.74, 2.06), (3.40, 2.06), (3.18, 2.86), (2.74, 2.86)], a, b)
         hide.box((a, 2.66, 1.94), (b, 2.86, 2.74))
@@ -277,7 +283,8 @@ def cab(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
     p.face([(-0.57, 1.20, 3.442), (0.57, 1.20, 3.442), (0.57, 1.80, 3.442), (-0.57, 1.80, 3.442)],
            [(0, 1), (1, 1), (1, 0), (0, 0)], "grille", FLAT)
     p.box((-0.02, 1.16, 3.44), (0.02, 1.84, 3.46), "edge")
-    p.box((-1.12, 1.34, 3.30), (1.12, 2.04, 3.33), "trim")
+    if burnt:
+        p.box((-1.12, 1.34, 3.30), (1.12, 2.04, 3.33), "trim")
     p.box((-1.22, 0.70, 3.32), (1.22, 0.96, 3.50), "edge", chamfer=0.03)
 
     def lean(y: float) -> float:
@@ -302,8 +309,9 @@ def cab(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
         p.box((-0.008, 0.0, 0.0), (0.008, 0.46, 0.012), "rubber", at=wiper)
     # Back wall and roof
     hide.box((-1.20, 1.28, 1.30), (1.20, 2.86, 1.36))
-    p.box((-1.12, 1.34, 1.36), (1.12, 2.84, 1.38), "trim")
-    p.box((-1.19, 2.82, 1.31), (1.19, 2.85, 3.10), "trim")
+    if burnt:
+        p.box((-1.12, 1.34, 1.36), (1.12, 2.84, 1.38), "trim")
+        p.box((-1.19, 2.82, 1.31), (1.19, 2.85, 3.10), "trim")
     hide.box((-1.20, 2.86, 1.28), (1.20, 2.92, 3.19))
     # Roof hatch, two aerials, a satellite navigation dome and a marker lamp row
     p.lathe([("edge", [(0.34, 0), (0.34, 0.07), (0.28, 0.10), (0.0, 0.11)])], frame((-0.52, 2.92, 2.20), "y"), 12)
@@ -314,9 +322,13 @@ def cab(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
                 frame((x, 2.92, 1.42), "y"), 6)
     for x in (-0.16, 0.0, 0.16):
         p.box((x - 0.035, 2.92, 3.10), (x + 0.035, 2.96, 3.15), "tail")
-
-    # Inside
     p.box((-1.12, 1.29, 1.36), (1.12, 1.34, 3.32), "chassis", "floor")
+    if burnt:
+        bare_cab(p)
+
+
+def bare_cab(p: Part) -> None:
+    """What is left inside after a fire."""
     p.box((-1.12, 1.68, DASH_Z), (1.12, 2.02, 3.32), "trim", "rubber")
     right, left = -1.0 + DASH_SHIFT, 1.10
     whole = (left - right) / 2.16
@@ -340,21 +352,147 @@ def cab(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
         p.box((0.35, 1.82, 2.72 + i * 0.07), (0.39, 1.828, 2.76 + i * 0.07), c)
     for x in SEATS:
         p.box((x - 0.21, 1.34, SEAT_Z - 0.26), (x + 0.21, 1.58, SEAT_Z + 0.18), "chassis")
-        if not burnt:
-            seat(p, (x, 1.58, SEAT_Z))
     # Racks on the back wall
     p.box((-1.08, 2.36, 1.38), (1.08, 2.40, 1.70), "chassis")
     for x, w in ((-0.95, 0.44), (-0.42, 0.5), (0.24, 0.62)):
         p.box((x, 2.40, 1.40), (x + w, 2.62, 1.66), "can", "can", 0.02)
 
 
-def seat(p: Part, at) -> None:
-    x, y, z = at
-    p.box((x - 0.235, y, z - 0.28), (x + 0.235, y + 0.11, z + 0.27), "seat", "seat", 0.04)
-    back = Matrix.Translation((x, y + 0.08, z - 0.29)) @ Matrix.Rotation(math.radians(-8), 4, "X")
-    p.box((-0.225, 0.0, -0.09), (0.225, 0.74, 0.02), "seat", "seat", at=back)
-    for dx in (-0.12, 0.08):  # harness
-        p.box((dx, 0.10, 0.02), (dx + 0.04, 0.72, 0.028), "rubber", at=back)
+def inside(panels: list[dict]) -> tuple[Sheet, Part]:
+    """The inside of the cab: thick walls, three seats, the panels in front of them, and what is stowed behind."""
+    s = inside_sheet(1420, panels, white="8b917c", lining="747b66", pale="666c5a", cloth="4c4f45",
+                     notes=(("DO NOT FIRE", "SHUTTERS UP"), ("DIESEL", "FUEL ONLY"), ("MAX SPEED", "85 KMH"), ("CRANE", "STAND CLEAR")))
+    p = Part("himars_inside", s)
+    p.box((-1.12, 1.335, 1.38), (1.12, 1.345, 3.30), "floor", "floor")
+    p.box((-1.10, 1.34, 1.36), (1.10, 2.84, 1.39), "lining", "edge")
+    p.box((-1.10, 1.34, 3.27), (1.10, 2.04, 3.32), "lining", "edge")
+    p.box((-1.12, 2.80, 1.36), (1.12, 2.85, 3.12), "white", "white")
+    for side in (1, -1):
+        wall(p, side)
+    base = Part("", s)
+    for x in SEATS:
+        chair(base, x)
+        p.box((x - 0.20, 1.34, 1.94), (x + 0.20, 1.44, 2.40), "chassis", "edge")
+        p.box((x - 0.16, 1.44, 1.98), (x + 0.16, 1.56, 2.36), "rubber", "rubber", 0.02)
+    add(p, base, Matrix.Translation((0, 0.655, 2.31)))
+    dash(p, panels)
+    beside_the_driver(p)
+    stowed(p)
+    overhead(p)
+    return s, p
+
+
+def wall(p: Part, side: int) -> None:
+    """The armour is thick, so the window sits deep in it. Below are the catch, a strap and a pocket."""
+    def x(a: float, b: float) -> tuple[float, float]:
+        return tuple(sorted((side * a, side * b)))
+
+    a, b = x(1.075, 1.12)
+    p.box((a, 1.34, 1.38), (b, 2.045, 3.30), "lining", "edge")
+    p.box((a, 2.045, 1.38), (b, 2.82, 1.93), "lining", "edge")
+    p.box((a, 2.68, 1.93), (b, 2.82, 2.75), "lining", "edge")
+    plate(p, [(2.75, 2.045), (3.30, 2.045), (3.09, 2.82), (2.75, 2.82)], a, b, "lining")
+    # A padded frame round the glass
+    a, b = x(1.055, 1.13)
+    for lo, hi in (((a, 2.02, 1.90), (b, 2.055, 2.78)), ((a, 2.665, 1.90), (b, 2.70, 2.78)), ((a, 2.055, 1.90), (b, 2.665, 1.935)), ((a, 2.055, 2.745), (b, 2.665, 2.78))):
+        p.box(lo, hi, "rubber", "rubber")
+    # The door's edge, held by bolts
+    for z in (1.86, 2.84):
+        p.box((x(1.068, 1.075)[0], 1.40, z), (x(1.068, 1.075)[1], 2.02, z + 0.02), "edge", "edge")
+        for y in (1.46, 1.70, 1.94):
+            p.lathe([("bright", [(0.012, 0.0), (0.012, 0.007), (0.0, 0.009)])], frame((side * 1.068, y, z + 0.01), "-x" if side > 0 else "x"), 6)
+    a, b = x(1.055, 1.075)
+    p.box((a, 1.765, 2.545), (b, 1.915, 2.695), "edge", "edge")
+    a, b = x(1.035, 1.075)
+    p.box((a, 1.90, 2.04), (b, 1.97, 2.16), "chassis", "chassis")
+    p.box((a - side * 0.012, 1.925, 1.97), (b - side * 0.012, 1.945, 2.11), "bright", "bright")
+    handle(p, (side * 1.075, 1.80, 2.00), (side * 1.075, 1.80, 2.36), (-side * 0.05, 0, 0), "canvas")
+    a, b = x(1.015, 1.075)
+    p.box((a, 1.42, 1.98), (b, 1.68, 2.50), "canvas", "canvas", 0.012)
+    handle(p, (side * 1.075, 2.10, 2.92), (side * 1.075, 2.56, 2.86), (-side * 0.05, 0, 0))
+    note(p, 1 if side > 0 else 3, (side * 1.073, 1.96, 2.36), (0, 0, side), (0, 1, 0), 0.13)
+
+
+def dash(p: Part, panels: list[dict]) -> None:
+    p.box((-1.08, 1.66, DASH_Z), (1.08, 2.02, 3.29), "pale", "edge")
+    p.box((-1.08, 2.015, DASH_Z - 0.03), (1.08, 2.05, 3.29), "cushion", "cushion", 0.012)
+    for panel in panels:
+        if panel["id"] == "wheel":
+            continue
+        if panel["id"] in ("dash", "launcher", "map"):
+            # Each stands in a housing of its own, leaning back
+            w, h = panel["size"]
+            p.box((-w / 2 - 0.012, -h / 2 - 0.012, -0.14), (w / 2 + 0.012, h / 2 + 0.012, -0.002), "edge", "edge", at=on_panel(panel))
+        panel_mesh(p, panel, {"gears": 0.02}.get(panel["id"], 0.004))
+        if panel["id"] == "gears":
+            # Reverse, neutral and drive, and below them two to hold a lower gear
+            for x, y, region in ((-0.032, -0.022, "red"), (0.0, -0.022, "bright"), (0.032, -0.022, "bright"), (-0.017, -0.056, "chassis"), (0.017, -0.056, "chassis")):
+                p.box((x - 0.012, y - 0.012, 0.0), (x + 0.012, y + 0.012, 0.010), region, region, at=on_panel(panel))
+    # The launcher's computer hangs below its screen, with its leads
+    p.box((-0.20, 1.46, 3.00), (0.20, 1.76, 3.26), "can", "edge")
+    p.face([(0.19, 1.48, 2.998), (-0.19, 1.48, 2.998), (-0.19, 1.74, 2.998), (0.19, 1.74, 2.998)], [(0, 1), (1, 1), (1, 0), (0, 0)], "radio", FLAT)
+    for x in (-0.216, 0.216):
+        handle(p, (x, 1.50, 3.00), (x, 1.72, 3.00), (0, 0, -0.04), "bright")
+    for i, region in enumerate(("cable", "hose", "wire")):
+        x = -0.12 + i * 0.05
+        cable(p, [(x, 1.49, 3.01), (x - 0.01, 1.43, 2.98), (x - 0.10, 1.40, 3.05), (x - 0.30, 1.40, 3.24)], 0.010, region)
+    # Fuses in front of the chief, and a rail to hold on to
+    p.box((-0.90, 1.50, 3.20), (-0.52, 1.66, 3.28), "edge", "edge")
+    p.face([(-0.53, 1.505, 3.198), (-0.89, 1.505, 3.198), (-0.89, 1.655, 3.198), (-0.53, 1.655, 3.198)], [(0, 1), (1, 1), (1, 0), (0, 0)], "fuses", FLAT)
+    handle(p, (-1.00, 1.74, DASH_Z), (-0.46, 1.74, DASH_Z), (0, 0, -0.05))
+    # Warm air for the windscreen
+    for x0 in (-0.94, -0.44, 0.20, 0.66):
+        for i in range(5):
+            p.box((x0 + i * 0.055, 2.049, 3.14), (x0 + i * 0.055 + 0.04, 2.055, 3.24), "dark", "dark")
+    note(p, 2, (0.26, 1.73, DASH_Z - 0.002), (-1, 0, 0), (0, 1, 0), 0.10)
+    tilt = Matrix.Translation(STEERING_HUB) @ Matrix.Rotation(math.radians(STEERING_TILT), 4, "X")
+    p.lathe([("rubber", [(0.03, -0.02), (0.03, 0.02)]), ("chassis", [(0.045, 0.02), (0.045, 0.42)])], tilt @ frame((0, 0, 0), "z"), 10)
+    p.box((-0.055, -0.05, 0.05), (0.055, 0.05, 0.13), "edge", "edge", at=tilt)
+    cable(p, [tilt @ Vector(q) for q in ((0.05, 0.0, 0.09), (0.12, 0.01, 0.075), (0.17, 0.02, 0.06))], 0.007, "rubber")
+    p.box((0.44, 1.65, 3.00), (0.84, 1.69, 3.10), "chassis", "chassis")
+
+
+def beside_the_driver(p: Part) -> None:
+    """The ledge with the gear buttons, and the parking brake in front of it."""
+    p.box((0.285, 1.34, 2.60), (0.415, 1.77, 3.02), "pale", "edge")
+    p.box((0.29, 1.77, 2.62), (0.41, 1.80, 2.80), "edge", "edge")
+    p.box((0.31, 1.34, 2.04), (0.41, 1.48, 2.24), "pale", "edge")
+    p.box((0.335, 1.48, 2.07), (0.385, 1.505, 2.17), "rubber", "rubber")
+    extinguisher(p, (-0.36, 1.345, 2.10), 0.30)
+
+
+def stowed(p: Part) -> None:
+    """On the back wall: a shelf with ammunition boxes and packs, two radios' worth of cable, and the first aid box."""
+    p.box((-1.06, 2.40, 1.39), (1.06, 2.425, 1.66), "chassis", "chassis")
+    p.box((-1.06, 2.425, 1.645), (1.06, 2.455, 1.66), "bright", "bright")
+    for x in (-1.0, -0.36, 0.34, 0.98):
+        plate(p, [(1.39, 2.22), (1.41, 2.22), (1.64, 2.40), (1.39, 2.40)], x, x + 0.02, "chassis")
+    for x, w, region in ((-1.02, 0.40, "can"), (-0.58, 0.44, "canvas"), (-0.08, 0.36, "can"), (0.34, 0.62, "canvas")):
+        p.box((x, 2.425, 1.42), (x + w, 2.62, 1.63), region, region, 0.02)
+        for dx in (0.25, 0.75):
+            p.box((x + w * dx - 0.012, 2.424, 1.415), (x + w * dx + 0.012, 2.625, 1.635), "cable", "cable")
+    p.box((-0.52, 1.90, 1.39), (-0.24, 2.18, 1.47), "edge", "edge")
+    p.face([(-0.51, 1.91, 1.472), (-0.25, 1.91, 1.472), (-0.25, 2.17, 1.472), (-0.51, 2.17, 1.472)], [(0, 1), (1, 1), (1, 0), (0, 0)], "aid", FLAT)
+    for x in (0.36, 1.02):
+        cable(p, [(x, 1.40, 1.40), (x, 1.80, 1.405), (x, 2.38, 1.40)], 0.010, "hose")
+    note(p, 0, (0.36, 2.12, 1.392), (1, 0, 0), (0, 1, 0), 0.18)
+
+
+def overhead(p: Part) -> None:
+    for z in (1.70, 2.72):
+        p.box((-1.075, 2.775, z), (1.075, 2.80, z + 0.05), "edge", "edge")
+    # The hatch over the chief, with its catch
+    p.lathe([("edge", [(0.32, 0.0), (0.32, 0.03), (0.28, 0.035)]), ("pale", [(0.28, 0.022), (0.0, 0.022)])], frame((-0.52, 2.80, 2.22), "-y"), 16)
+    handle(p, (-0.62, 2.778, 2.22), (-0.42, 2.778, 2.22), (0, -0.045, 0), "bright")
+    for x in (0.56, -0.56):
+        visor = Matrix.Translation((x, 2.79, 3.03)) @ Matrix.Rotation(math.radians(6), 4, "X")
+        p.box((-0.36, -0.02, -0.18), (0.36, 0.0, 0.0), "cushion", "cushion", 0.006, at=visor)
+    lamp(p, (0.30, 2.80, 2.10), "-y", 0.055)
+    cable(p, [(0.30, 2.79, 2.05), (0.31, 2.785, 1.80), (0.36, 2.77, 1.48), (0.36, 2.64, 1.41)], 0.008, "hose")
+    for x in (0.12, -0.14):
+        headset(p, (x, 2.72, 1.66))
+    for x in (-0.14, 0.12):
+        p.box((x - 0.012, 2.72, 1.62), (x + 0.012, 2.80, 1.66), "chassis", "chassis")
 
 
 def between(p: Part, hide: Hide, s: Sheet, burnt: bool) -> None:
@@ -750,10 +888,12 @@ def main() -> None:
     first, tip, hook, cable = crane(sheet)
     tyre, wheelless, wrecked = wheel(sheet, "himars_wheel", TYRE, 0.195), rim(sheet, "himars_rim", TYRE), wreck(burnt)
     steer = steering_wheel(sheet, "himars_steering")
+    panels, levers = read_layout("himars")
+    lined, cabin = inside([q for q in panels if q["id"] != "wheel"])
     pods = {m: (pod(podded, m), covers(podded, m)) for m in (False, True)}
     flying = rockets(podded)
     for part in [lorry, table, box, tube, rod, first, tip, hook, cable, tyre, wheelless, wrecked, steer,
-                 needle(sheet, "himars_needle"), *pods[False], *pods[True], *flying] + windows():
+                 cabin, *pods[False], *pods[True], *flying] + windows():
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()
@@ -761,6 +901,8 @@ def main() -> None:
     image = sheet.save(ASSETS / "textures" / "entity" / "himars.png")
     scorched = burnt.save(ASSETS / "textures" / "entity" / "himars_wreck.png")
     pod_image = podded.save(ASSETS / "textures" / "entity" / "rocket_pod.png")
+    lining = lined.save(ASSETS / "textures" / "entity" / "himars_inside.png")
+    fitted, moving = export_moving()
     if "preview" not in sys.argv:
         return
     mat, pod_mat = material(image), material(pod_image)
@@ -795,6 +937,10 @@ def main() -> None:
                 (1, BOOM_Y - POD[1] - 0.06 + down, 1, 1)))
 
     himars(Matrix.Identity(4), 0, 0)
+    place(cabin, material(lining))
+    small = material(fitted)
+    for part, there in place_moving(moving, panels, levers, Matrix.Identity(4), Matrix.Identity(4)):
+        place(part, small, there)
     himars(Matrix.Translation((9, 0, 0)), 35, 52, gone=(0, 1))
     himars(Matrix.Translation((19, 0, 0)), 90, 0, out=3.6, down=1.1, missile=True)
     place(wrecked, material(scorched), Matrix.Translation((-9, -0.17, 0)))
@@ -804,7 +950,9 @@ def main() -> None:
     render("himars", [
         ((5.6, 2.8, 7.4), (0, 1.5, 0), 40), ((-5.6, 3.6, -7.0), (0, 1.5, 0), 40), ((15.4, 3.6, 7.6), (9, 2.2, -0.8), 38),
         ((3.8, 4.0, -7.6), (9, 2.0, -1.0), 38), ((27.0, 4.2, 4.6), (20.4, 1.4, -1.6), 36),
-        ((0.72, 2.50, 2.32), (0.42, 2.1, 3.4), 18), ((0.0, 2.50, 2.32), (0.0, 2.0, 3.2), 20),
+        ((0.72, 2.50, 2.32), (0.62, 2.2, 3.4), 18), ((0.0, 2.50, 2.32), (0.0, 2.0, 3.0), 20), ((-0.72, 2.50, 2.32), (-0.72, 2.0, 3.0), 18),
+        ((0.72, 2.50, 2.32), (0.35, 1.7, 2.6), 18), ((0.72, 2.50, 2.32), (1.1, 1.95, 2.45), 18), ((0.0, 2.50, 2.32), (0.3, 2.2, 1.4), 16),
+        ((-0.72, 2.50, 2.32), (0.5, 2.0, 2.2), 16), ((0.0, 2.3, 2.6), (-0.3, 2.8, 2.1), 16), ((0.72, 2.50, 2.32), (0.68, 1.5, 3.1), 18),
         ((-3.6, 3.4, 7.2), (-9, 1.3, 0), 40), ((-3.4, 1.8, -3.0), (-5.0, 0.4, 0), 40),
         ((8.6, 1.5, 0.2), (0, 1.5, 0), 36), ((0.3, 1.6, 8.4), (0, 1.6, 0), 46)])
 

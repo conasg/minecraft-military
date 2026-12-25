@@ -25,7 +25,7 @@ FINE = 320  # texture pixels to a block on a panel
 INK, DIM = "d9dccb", "8f9486"
 LENS = {"HEADLIGHTS": "1d3350", "LOADED": "1b3a20", "SMOKE": "1b3a20", "FUEL": "46310f", "TURRET": "46310f", "ENGINE": "431512", "TRACKS": "431512", "BRAKES": "431512"}
 NOTES = (("CAUTION", "GUN RECOIL"), ("KEEP HATCH", "SHUT"), ("GEARS", "R  N  D"), ("PULL TO", "OPEN"))
-LOW_IS_BAD = ("FUEL", "ENGINE", "OIL", "VOLTS")
+LOW_IS_BAD = ("FUEL", "ENGINE", "OIL", "VOLTS", "AIR")
 
 GLYPHS = {
     "A": "010101111101101", "B": "110101110101110", "C": "011100100100011", "D": "110101101101110", "E": "111100110100111",
@@ -192,7 +192,7 @@ def paint_panel(r, panel: dict) -> None:
         if what[1] == "TOGGLE":
             write(r, x + 13, y - 8, "I", DIM)
             write(r, x + 13, y + 4, "0", DIM)
-        if what[0] == "SMOKE":
+        if what[0] in ("SMOKE", "FIRE"):
             for k in range(16):
                 r.rect(x - 8 + k, y - 8, 1, 2, "c9a32e" if k // 3 % 2 else "20211f").rect(x - 8 + k, y + 6, 1, 2, "c9a32e" if k // 3 % 2 else "20211f")
 
@@ -312,6 +312,32 @@ def plate(p: Part, region: str, lo, hi, out: str, deep: float) -> None:
     p.face([(face_x + d, y0, a), (face_x + d, y0, b), (face_x + d, y1, b), (face_x + d, y1, a)], [(0, 1), (1, 1), (1, 0), (0, 0)], region, FLAT)
 
 
+def chair(p: Part, x: float) -> None:
+    """A lorry's seat: a tube frame with cushions, and a belt lying across it. The floor is at 0.8, and its front at 0.2."""
+    for dx in (-0.22, 0.22):
+        for z in (-0.38, 0.12):
+            cable(p, [(x + dx, 0.80, z), (x + dx, 0.93, z)], 0.016, "chassis", 6)
+        cable(p, [(x + dx, 0.92, 0.14), (x + dx, 0.92, -0.42), (x + dx, 1.06, -0.52), (x + dx, 1.70, -0.62)], 0.016, "chassis", 6)
+    p.box((x - 0.27, 0.90, -0.44), (x + 0.27, 0.93, 0.18), "chassis", "chassis")
+    p.box((x - 0.21, 0.93, -0.42), (x + 0.21, 1.035, 0.20), "seat", "seat", 0.03)
+    for lo, hi in ((-0.285, -0.20), (0.20, 0.285)):
+        p.box((x + lo, 0.93, -0.42), (x + hi, 1.065, 0.19), "seat", "seat", 0.025)
+    back = Matrix.Translation((x, 1.0, -0.47)) @ Matrix.Rotation(math.radians(-9), 4, "X")
+    for y0, y1 in ((0.03, 0.35), (0.36, 0.68)):
+        p.box((-0.20, y0, -0.07), (0.20, y1, 0.025), "seat", "seat", 0.025, at=back)
+    for lo, hi in ((-0.27, -0.19), (0.19, 0.27)):
+        p.box((lo, 0.03, -0.07), (hi, 0.68, 0.045), "seat", "seat", 0.025, at=back)
+    # The belt: over one shoulder from the wall behind, and its buckle by the hump
+    out = 1 if x > 0 else -1
+    strap = [(x + out * 0.17, 1.72, -0.60), (x + out * 0.17, 1.66, -0.515), (x + out * 0.15, 1.30, -0.435), (x + out * 0.24, 1.075, -0.36)]
+    for (ax, ay, az), (bx, by, bz) in zip(strap, strap[1:]):
+        w = 0.024
+        p.face([(ax - w, ay, az), (ax + w, ay, az), (bx + w, by, bz), (bx - w, by, bz)], [(0, 0), (1, 0), (1, 1), (0, 1)], "cable", FLAT)
+        p.face([(ax + w, ay, az), (ax - w, ay, az), (bx - w, by, bz), (bx + w, by, bz)], [(0, 0), (1, 0), (1, 1), (0, 1)], "cable", FLAT)
+    p.box((x - out * 0.275 - 0.012, 1.03, -0.34), (x - out * 0.275 + 0.012, 1.13, -0.28), "bright", "bright")
+    p.box((x - out * 0.275 - 0.014, 1.115, -0.335), (x - out * 0.275 + 0.014, 1.135, -0.285), "red", "red")
+
+
 def headset(p: Part, at) -> None:
     """Earphones on a hook, seen from -z."""
     x, y, z = at
@@ -365,7 +391,9 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
     s.region("ink", 8, 32, 8, 8, "f0f2e6", 0)
     s.region("knob", 16, 32, 16, 16, "151716", 0.06, 1)
     s.region("ball", 32, 32, 16, 16, "101111", 0.05, 1).rect(3, 2, 4, 3, "4a4d4a")
-    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking")}
+    for i, (name, dark, light) in enumerate((("LAY", "1d4a24", "3c9a4a"), ("CRANE", "8a6a12", "e0b02c"), ("FIRE", "7c1a13", "d8281a"))):
+        s.region(name, i * 16, 48, 16, 16, light, 0.03, 1).radial([(1.0, dark), (0.8, light)])
+    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking", "button_lay", "button_crane", "button_fire")}
     parts["toggle"].lathe([("bright", [(0.0035, 0.0), (0.0050, 0.022), (0.0062, 0.030), (0.0045, 0.036), (0.0, 0.037)])], frame((0, 0, 0.004), "z"), 8)
     knob = parts["knob"]
     knob.lathe([("knob", [(0.021, 0.005), (0.019, 0.022), (0.016, 0.024), (0.0, 0.024)])], frame((0, 0, 0), "z"), 12)
@@ -375,6 +403,10 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
         b = parts["button_" + name.lower()]
         b.lathe([(name, [(0.012, 0.004), (0.012, 0.014), (0.010, 0.016)])], frame((0, 0, 0), "z"), 12)
         b.disc(name, 0.010, 0.016, frame((0, 0, 0), "z"), 12)
+    for name, wide in (("LAY", 0.012), ("CRANE", 0.012), ("FIRE", 0.017)):
+        b = parts["button_" + name.lower()]
+        b.lathe([(name, [(wide, 0.004), (wide, 0.014), (wide - 0.002, 0.017)])], frame((0, 0, 0), "z"), 12)
+        b.disc(name, wide - 0.002, 0.017, frame((0, 0, 0), "z"), 12)
     # A dial's needle is made for one a block across and drawn smaller
     parts["needle"].box((-0.030, -0.16, 0.04), (0.030, 0.80, 0.07), "needle")
     parts["needle"].lathe([("chassis", [(0.10, 0.03), (0.10, 0.10), (0.0, 0.11)])], frame((0, 0, 0), "z"), 10)

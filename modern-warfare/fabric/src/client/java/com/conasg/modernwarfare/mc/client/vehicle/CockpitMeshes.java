@@ -7,6 +7,9 @@ import com.conasg.modernwarfare.core.vehicle.PanelSpec;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec.Job;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec.Shape;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.PodKind;
+import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
+import com.conasg.modernwarfare.core.vehicle.RocketLauncher.Snag;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
@@ -15,6 +18,7 @@ import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -22,6 +26,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
@@ -49,6 +54,8 @@ final class CockpitMeshes {
     private static final double PRESSED = 0.006;
     /** From one line on a screen to the next. */
     private static final double LINE = 0.0205;
+    /** A launcher this near to where it should point, in degrees, is there. */
+    private static final double CLOSE = 0.5;
 
     private static final int GREEN = 0xFF66F07A;
     private static final int FAINT = 0xFF2E7A3C;
@@ -56,6 +63,33 @@ final class CockpitMeshes {
     private static final int RED = 0xFFFF4A34;
     private static final int BLUE = 0xFF6FB4FF;
     private static final int WHITE = 0xFFE8F4E8;
+
+    /**
+     * The rocket launcher on its back.
+     *
+     * @param turn     how far it points to the left of the nose, in degrees
+     * @param left     how far it still has to turn to the left to be on target, if there is one
+     * @param up       and how far up
+     * @param range    how far off the target is, or -1
+     * @param full     which tubes have a rocket in them, one bit for each
+     * @param health   how whole the launcher is
+     */
+    private record Rack(double turn, double raise, double left, double up, int range, @Nullable PodKind pod, int full,
+                        int rockets, int tubes, Snag snag, double health) {
+
+        static Rack of(VehicleLauncher launcher, List<Integer> aim, double health, float partialTick) {
+            RocketLauncher rack = launcher.rack();
+            boolean aimed = aim.size() > 3;
+            double raise = launcher.raise(partialTick);
+            return new Rack(launcher.turn(partialTick), raise, aimed ? rack.turnLeftTo(aim.get(1) / 100.0 - 180) : 0,
+                    aimed ? (aim.get(2) - 9000) / 100.0 - raise : 0, aimed ? aim.get(3) : -1, rack.pod(), rack.fullTubes(),
+                    rack.rockets(), rack.tubes(), Snag.values()[aim.isEmpty() ? 0 : aim.getFirst()], health);
+        }
+
+        boolean hasTarget() {
+            return range >= 0;
+        }
+    }
 
     /** What one frame needs to know. */
     static final class Pose {
@@ -84,6 +118,8 @@ final class CockpitMeshes {
         boolean aiming;
         ShellKind kind = ShellKind.HEAT;
         List<ShellKind> choices = List.of();
+        @Nullable
+        private Rack rack;
         final Map<ShellKind, Integer> rounds = new EnumMap<>(ShellKind.class);
 
         void take(VehicleEntity vehicle, VehicleState now, float partialTick) {
@@ -109,6 +145,8 @@ final class CockpitMeshes {
                 windowOpen[window.seats().getFirst()] |= vehicle.isWindowOpen(i);
                 cranked[window.seats().getFirst()] = (float) vehicle.window(i, partialTick);
             }
+            VehicleLauncher launcher = vehicle.launcher();
+            rack = launcher == null ? null : Rack.of(launcher, vehicle.aim(), whole(vehicle, PartSpec.Kind.LAUNCHER), partialTick);
             rounds.clear();
             if (gun != null) {
                 raise = gun.raise(partialTick);
@@ -126,8 +164,8 @@ final class CockpitMeshes {
                 }
             }
             tells = new Instruments(now.forwardSpeed(), FASTEST, engine.revs(), engine.gear(), vehicle.isRunning(), vehicle.fuel().share(),
-                    whole(vehicle, PartSpec.Kind.ENGINE), vehicle.damage().flatWheels() == 0, gun == null ? 0 : gun.turn(partialTick),
-                    gun != null && loaded >= 1, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle));
+                    whole(vehicle, PartSpec.Kind.ENGINE), vehicle.damage().flatWheels() == 0, gun != null ? gun.turn(partialTick) : rack != null ? rack.turn : 0,
+                    gun != null ? loaded >= 1 : rack != null && rack.snag == Snag.NONE, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle));
         }
 
         private static double whole(VehicleEntity vehicle, PartSpec.Kind kind) {
@@ -172,7 +210,7 @@ final class CockpitMeshes {
         below = VehicleMeshes.load(resources, spec.id() + "_inside");
         above = spec.turret().isPresent() ? VehicleMeshes.load(resources, spec.id() + "_turret_inside") : null;
         moving = new java.util.HashMap<>();
-        for (String name : List.of("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking")) {
+        for (String name : List.of("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "button_lay", "button_crane", "button_fire", "crank", "parking")) {
             moving.put(name, VehicleMeshes.load(resources, "cockpit_" + name));
         }
     }
@@ -294,6 +332,8 @@ final class CockpitMeshes {
                 case COMMANDER -> drawCommander(canvas, screen, pose);
                 case LOADER -> drawLoader(canvas, screen, pose);
                 case MAP -> drawMap(canvas, screen, pose);
+                case LAUNCHER -> drawLauncher(canvas, screen, pose);
+                case GEARS -> canvas.text(pose.tells.gearName(), screen.x(), screen.y(), screen.height() * 0.6, screen.width() * 0.8, 0, GREEN);
             }
         }
         canvas.submit(poseStack, collector);
@@ -430,6 +470,9 @@ final class CockpitMeshes {
         if (pose.armed) {
             double gun = pose.heading + Math.toRadians(pose.tells.turn());
             c.line(mx, my, mx + Math.sin(gun) * 0.060, my - Math.cos(gun) * 0.060, 0.0025, AMBER);
+        } else if (pose.rack != null) {
+            double tubes = pose.heading + Math.toRadians(pose.rack.turn);
+            c.line(mx, my, mx + Math.sin(tubes) * 0.060, my - Math.cos(tubes) * 0.060, 0.0025, AMBER);
         }
         c.over();
         double fx = Math.sin(pose.heading);
@@ -455,7 +498,13 @@ final class CockpitMeshes {
         } else {
             y = line(c, left, right, y, "KM/H", String.valueOf(Math.round(Math.abs(pose.tells.speed()) * 3.6)), FAINT, GREEN);
             line(c, left, right, y, "X", String.valueOf((int) Math.floor(pose.x)), FAINT, WHITE);
-            line(c, left, right, y - LINE, "Z", String.valueOf((int) Math.floor(pose.z)), FAINT, WHITE);
+            y -= LINE;
+            line(c, left, right, y, "Z", String.valueOf((int) Math.floor(pose.z)), FAINT, WHITE);
+            if (pose.rack != null) {
+                y = share(c, left, right, y - LINE, "RACK", pose.rack.health);
+                y = line(c, left, right, y, "ROCKETS", pose.rack.rockets + "/" + pose.rack.tubes, FAINT, pose.rack.rockets > 0 ? GREEN : RED);
+                line(c, left, right, y, "TARGET", pose.rack.hasTarget() ? pose.rack.range + " M" : "NONE", FAINT, pose.rack.hasTarget() ? WHITE : FAINT);
+            }
         }
     }
 
@@ -468,6 +517,85 @@ final class CockpitMeshes {
         c.text(name, left, y, 0.011, 0.08, -1, dim);
         c.text(value, right, y, 0.011, 0.07, 1, bright);
         return y - LINE;
+    }
+
+    /** The launcher from above and from the side, where it has to go, and what is in the pod. */
+    private static void drawLauncher(PanelCanvas c, PanelSpec.Screen s, Pose pose) {
+        Rack rack = pose.rack;
+        if (rack == null || rack.health <= 0) {
+            c.text("LAUNCHER BROKEN", s.x(), s.y(), 0.018, s.width() * 0.9, 0, RED);
+            return;
+        }
+        double left = s.x() - s.width() / 2 + 0.010;
+        double right = s.x() + s.width() / 2 - 0.010;
+        double top = s.y() + s.height() / 2;
+        double low = s.y() - s.height() / 2;
+        c.text(Component.translatable("panel.modern_warfare.launcher." + rack.snag.name().toLowerCase(Locale.ROOT)).getString(),
+                left, top - 0.018, 0.018, 0.27, -1, rack.snag == Snag.NONE ? GREEN : rack.snag == Snag.MOVING || rack.snag == Snag.CRANE ? AMBER : RED);
+        c.rect(left, top - 0.034, right - left, 0.0015, FAINT);
+
+        // From above, with the cab at the top. A turn to the left goes to the left here too
+        double x = left + 0.062;
+        double y = s.y() - 0.024;
+        c.frame(x - 0.018, y - 0.028, 0.036, 0.076, 0.0015, FAINT);
+        c.rect(x - 0.018, y + 0.024, 0.036, 0.0015, FAINT);
+        if (rack.hasTarget()) {
+            double way = Math.toRadians(rack.turn + rack.left);
+            c.line(x, y, x - Math.sin(way) * 0.058, y + Math.cos(way) * 0.058, 0.002, AMBER);
+        }
+        c.over();
+        double way = Math.toRadians(rack.turn);
+        c.line(x + Math.sin(way) * 0.020, y - Math.cos(way) * 0.020, x - Math.sin(way) * 0.034, y + Math.cos(way) * 0.034, 0.014, GREEN);
+        c.text(side(rack.turn, "LEFT ", "RIGHT "), x, low + 0.010, 0.010, 0.12, 0, GREEN);
+
+        // From the side
+        x = left + 0.145;
+        y = low + 0.034;
+        c.rect(x, y - 0.002, 0.100, 0.0015, FAINT);
+        if (rack.hasTarget()) {
+            double steep = Math.toRadians(rack.raise + rack.up);
+            c.line(x + 0.006, y + 0.006, x + 0.006 + Math.cos(steep) * 0.098, y + 0.006 + Math.sin(steep) * 0.098, 0.002, AMBER);
+        }
+        c.over();
+        double steep = Math.toRadians(rack.raise);
+        c.line(x + 0.006, y + 0.006, x + 0.006 + Math.cos(steep) * 0.072, y + 0.006 + Math.sin(steep) * 0.072, 0.012, GREEN);
+        c.text("UP " + Math.round(rack.raise), x + 0.050, low + 0.010, 0.010, 0.1, 0, GREEN);
+
+        double column = left + 0.275;
+        drawPod(c, column, top - 0.090, rack);
+        c.text(rack.hasTarget() ? rack.range + " M" : "NO TARGET", column, low + 0.062, 0.014, right - column, -1, rack.hasTarget() ? WHITE : AMBER);
+        if (rack.hasTarget()) {
+            boolean turned = Math.abs(rack.left) < CLOSE;
+            boolean raised = Math.abs(rack.up) < CLOSE;
+            c.text(turned ? "TURN OK" : "TURN " + side(rack.left, "LEFT ", "RIGHT "), column, low + 0.038, 0.011, right - column, -1, turned ? GREEN : AMBER);
+            c.text(raised ? "RAISE OK" : (rack.up > 0 ? "RAISE " : "LOWER ") + Math.round(Math.abs(rack.up)), column, low + 0.016, 0.011, right - column, -1, raised ? GREEN : AMBER);
+        }
+    }
+
+    private static String side(double degrees, String left, String right) {
+        long whole = Math.round(Math.abs(degrees));
+        return whole == 0 ? "0" : (degrees > 0 ? left : right) + whole;
+    }
+
+    /** The mouths of the tubes as somebody behind the launcher counts them, and how many are left. */
+    private static void drawPod(PanelCanvas c, double x, double y, Rack rack) {
+        if (rack.pod == null) {
+            c.text("NO POD", x, y + 0.024, 0.016, 0.18, -1, RED);
+            return;
+        }
+        for (int i = 0; i < rack.pod.tubes().size(); i++) {
+            Vec3 tube = rack.pod.tubes().get(i);
+            boolean full = (rack.full & 1 << i) != 0;
+            double size = rack.tubes == 1 ? 0.044 : 0.020;
+            double cx = x + 0.034 - tube.x() / 0.34 * 0.024;
+            double cy = y + 0.024 + tube.y() / 0.2 * 0.012;
+            c.frame(cx - size / 2, cy - size / 2, size, size, 0.0015, full ? GREEN : FAINT);
+            if (full) {
+                c.rect(cx - size / 2 + 0.004, cy - size / 2 + 0.004, size - 0.008, size - 0.008, GREEN);
+            }
+        }
+        c.text(rack.rockets + "/" + rack.tubes, x + 0.084, y + 0.034, 0.018, 0.10, -1, rack.rockets > 0 ? GREEN : RED);
+        c.text(rack.pod == PodKind.MISSILE ? "MISSILE" : "ROCKETS", x + 0.084, y + 0.010, 0.010, 0.10, -1, FAINT);
     }
 
     private static void drawLoader(PanelCanvas c, PanelSpec.Screen s, Pose pose) {

@@ -28,9 +28,7 @@ final class LauncherMeshes {
 
     /** From {@code blender/build_lars.py}, measured from the turntable's middle. */
     private static final Panel ON_TURNTABLE = new Panel(new Vec3(0, 1.0, 0.076), 0.5f, 0.058f);
-    /** The rest is from {@code blender/build_himars.py}. This is measured from the vehicle's own middle. */
-    private static final Panel IN_CAB = new Panel(new Vec3(0, 1.968, 2.944), 0.44f, 0.05f);
-    /** Each lifting ram pushes from its foot on the turntable to its head under the cage, given from the hinge. */
+    /** The rest is from {@code blender/build_himars.py}. Each lifting ram pushes from its foot on the turntable to its head under the cage, given from the hinge. */
     private static final Vec3 RAM_FOOT = new Vec3(0.30, 0.22, 0.90);
     private static final Vec3 RAM_HEAD = new Vec3(0.30, -0.46, 1.2);
     private static final double BOOM_Y = 0.53;
@@ -99,9 +97,6 @@ final class LauncherMeshes {
             poseStack.translate(at.x(), at.y() - (i < pose.jacks.length ? pose.jacks[i] : 0), at.z());
             jack.submit(poseStack, collector, paint, light);
             poseStack.popPose();
-        }
-        if (!pose.aim.isEmpty() && !spec.gunnerTurns()) {
-            submitPanel(poseStack, collector, pose, IN_CAB);
         }
         poseStack.pushPose();
         poseStack.translate(spec.turntable().x(), spec.turntable().y(), spec.turntable().z());

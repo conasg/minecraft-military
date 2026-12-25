@@ -19,6 +19,7 @@ class CockpitTest {
     private static final Cockpit COCKPIT = Cockpit.of(TANK).orElseThrow();
 
     private static final Cockpit TRUCK = Cockpit.of(Vehicles.UTILITY_TRUCK).orElseThrow();
+    private static final Cockpit HIMARS = Cockpit.of(Vehicles.HIMARS).orElseThrow();
 
     private static Optional<Cockpit.Seen> look(int seat, double turn, Vec3 eyes, Vec3 at) {
         return COCKPIT.lookedAt(seat, TANK.turret(), turn, eyes, at.sub(eyes).normalize());
@@ -36,7 +37,7 @@ class CockpitTest {
 
     @Test
     void everythingFitsOnItsPanelAndNothingOverlaps() {
-        for (PanelSpec panel : Stream.concat(COCKPIT.panels().stream(), TRUCK.panels().stream()).toList()) {
+        for (PanelSpec panel : Stream.of(COCKPIT, TRUCK, HIMARS).flatMap(c -> c.panels().stream()).toList()) {
             panel.switches().forEach(s -> assertTrue(Math.abs(s.x()) < panel.width() / 2 - 0.02 && Math.abs(s.y()) < panel.height() / 2 - 0.02, panel.id() + s));
             panel.screens().forEach(s -> assertTrue(Math.abs(s.x()) + s.width() / 2 < panel.width() / 2 && Math.abs(s.y()) + s.height() / 2 < panel.height() / 2, panel.id() + s));
             panel.dials().forEach(d -> assertTrue(Math.abs(d.x()) + d.radius() < panel.width() / 2 && Math.abs(d.y()) + d.radius() < panel.height() / 2, panel.id() + d));
@@ -68,32 +69,42 @@ class CockpitTest {
         }
     }
 
-    /** The two in the truck's cab have something to read and something to work, and so do not touch it by looking at the road. */
+    /** Everybody in a lorry's cab has something to read and something to work, and does not touch it by looking at the road. */
     @Test
-    void theTrucksCabWorks() {
-        VehicleSpec truck = Vehicles.UTILITY_TRUCK;
-        for (int seat = 0; seat < 2; seat++) {
+    void cabsWork() {
+        cabWorks(Vehicles.UTILITY_TRUCK, TRUCK, 2);
+        cabWorks(Vehicles.HIMARS, HIMARS, 3);
+    }
+
+    private static void cabWorks(VehicleSpec truck, Cockpit cab, int seats) {
+        for (int seat = 0; seat < seats; seat++) {
             int which = seat;
-            assertTrue(TRUCK.panels().stream().anyMatch(p -> p.seats().contains(which) && !(p.screens().isEmpty() && p.dials().isEmpty())), "seat " + seat);
+            assertTrue(cab.panels().stream().anyMatch(p -> p.seats().contains(which) && !(p.screens().isEmpty() && p.dials().isEmpty())), "seat " + seat);
             Vec3 eyes = truck.seats().get(seat).eyes();
-            assertTrue(TRUCK.lookedAt(seat, truck.turret(), 0, eyes, new Vec3(0, 0, 1)).isEmpty());
+            assertTrue(cab.lookedAt(seat, truck.turret(), 0, eyes, new Vec3(0, 0, 1)).isEmpty());
             int switches = 0;
-            for (PanelSpec panel : TRUCK.panels().stream().filter(p -> p.seats().contains(which)).toList()) {
+            for (PanelSpec panel : cab.panels().stream().filter(p -> p.seats().contains(which)).toList()) {
                 for (PanelSpec.Switch each : panel.switches()) {
                     Vec3 toward = panel.place(each.x(), each.y()).sub(eyes);
                     assertTrue(toward.dot(panel.facing()) < 0, "it faces them: " + panel.id());
-                    assertEquals(each, TRUCK.lookedAt(seat, truck.turret(), 0, eyes, toward.normalize()).orElseThrow().which());
+                    assertEquals(each, cab.lookedAt(seat, truck.turret(), 0, eyes, toward.normalize()).orElseThrow().which());
                     switches++;
                 }
             }
             assertTrue(switches > 0, "seat " + seat);
         }
+    }
+
+    @Test
+    void theLorrysGaugesTellTheTruth() {
         Instruments off = new Instruments(0, 20, 0.2, 1, false, 1, 1, true, 0, false, 0, false, true);
         Instruments on = new Instruments(0, 20, 0.2, 1, true, 1, 1, true, 0, false, 0, false, false);
         Instruments hit = new Instruments(0, 20, 0.2, 1, true, 1, 0.2, true, 0, false, 0, false, false);
         assertTrue(off.isLit(Telltale.BRAKES) && !on.isLit(Telltale.BRAKES));
         assertTrue(on.read(Reading.OIL) > off.read(Reading.OIL) && on.read(Reading.OIL) > hit.read(Reading.OIL));
         assertTrue(on.read(Reading.VOLTS) > off.read(Reading.VOLTS));
+        Instruments flat = new Instruments(0, 20, 0.2, 1, true, 1, 1, false, 0, false, 0, false, false);
+        assertTrue(on.read(Reading.AIR) > off.read(Reading.AIR) && off.read(Reading.AIR) > flat.read(Reading.AIR));
         assertTrue(hit.read(Reading.TEMP) > on.read(Reading.TEMP), "a damaged engine runs hot");
     }
 

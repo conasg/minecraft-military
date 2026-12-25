@@ -1,0 +1,47 @@
+# The HIMARS's control panels. The game and blender/build_himars.py both read this file; what each kind of line means is
+# at the top of leopard.txt. The driver's gauges are those that the manual of the lorry it is built on lists. It has no
+# rev counter, and the gears are chosen with push buttons.
+
+panel dash hull seats=0 at=0.71,1.97,2.965 yaw=0 tilt=24 size=0.74,0.28
+dial SPEED -0.100 0.000 0.092 KMH
+dial FUEL 0.155 0.056 0.043 FUEL
+dial TEMP 0.247 0.056 0.043 TEMP
+dial OIL 0.155 -0.056 0.043 OIL
+dial VOLTS 0.247 -0.056 0.043 VOLT
+dial AIR 0.052 -0.092 0.038 AIR
+light HEADLIGHTS -0.325 0.110 BEAM
+light BRAKES -0.250 0.110 BRAKE
+light FUEL -0.325 0.060 FUEL
+light ENGINE -0.250 0.060 ENG
+light TRACKS -0.325 0.010 TYRE
+light TURRET -0.250 0.010 TURN
+switch HEADLIGHTS TOGGLE -0.295 -0.090 LIGHTS
+
+# In the middle of the steering wheel. Nothing of it is painted or modelled but the button
+panel wheel hull seats=0 at=0.66,2.079,2.857 yaw=0 tilt=40 size=0.12,0.12
+switch HORN BUTTON 0.000 0.000 HORN
+
+panel gears hull seats=0 at=0.35,1.832,2.700 yaw=0 tilt=62 size=0.11,0.17
+screen GEARS 0.000 0.035 0.080 0.060
+
+panel launcher hull seats=1 at=0,1.97,2.945 yaw=0 tilt=20 size=0.56,0.36
+screen LAUNCHER 0.000 0.055 0.480 0.210
+light LOADED -0.215 -0.086 READY
+light TURRET -0.215 -0.135 TURN
+switch LAY BUTTON -0.115 -0.125 AIM
+switch STOW BUTTON -0.020 -0.125 STOW
+switch CRANE BUTTON 0.075 -0.125 CRANE
+switch FIRE BUTTON 0.195 -0.125 FIRE
+
+panel map hull seats=2 at=-0.72,1.97,2.965 yaw=0 tilt=20 size=0.50,0.29
+screen MAP 0.000 0.000 0.460 0.250
+
+panel left_door hull seats=0 at=1.068,1.84,2.62 yaw=90 tilt=0 size=0.15,0.15
+switch WINDOW CRANK 0.000 -0.010 WINDOW
+
+panel right_door hull seats=2 at=-1.068,1.84,2.62 yaw=-90 tilt=0 size=0.15,0.15
+switch WINDOW CRANK 0.000 -0.010 WINDOW
+
+lever PARKING hull 0.36 1.50 2.12
+lever THROTTLE hull 0.55 1.66 3.02
+lever BRAKE hull 0.73 1.66 3.02

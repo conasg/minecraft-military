@@ -195,7 +195,7 @@ public final class FirePayloads {
                 ServerPlayNetworking.send(ctx.player(), answer(ctx.player(), p)));
     }
 
-    private static void workCrane(ServerPlayer player, FireControl launcher) {
+    static void workCrane(ServerPlayer player, FireControl launcher) {
         String wrong = launcher.workCrane();
         if (wrong != null) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.crane." + wrong));

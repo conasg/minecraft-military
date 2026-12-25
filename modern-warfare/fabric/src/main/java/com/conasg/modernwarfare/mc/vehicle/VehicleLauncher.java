@@ -309,6 +309,36 @@ public final class VehicleLauncher extends FireControl {
         handTicks = HAND_TICKS;
     }
 
+    /** The gunner has pressed one of the buttons on their panel. */
+    void press(ServerPlayer gunner, VehiclePayloads.Control button) {
+        team = TeamManager.teamIdOf(gunner);
+        switch (button) {
+            case CRANE -> FirePayloads.workCrane(gunner, this);
+            case STOW -> stow();
+            case LAY -> {
+                Snag snag = snag();
+                if (snag == Snag.BROKEN || snag == Snag.CRANE || target == null) {
+                    gunner.sendOverlayMessage(Component.translatable(message(target == null ? Snag.NO_TARGET : snag)));
+                    return;
+                }
+                lay();
+                if (plan == null) {
+                    gunner.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.no_way"));
+                }
+            }
+            case FIRE -> {
+                if (!rack.isFiring()) {
+                    pull(gunner);
+                    if (snag() == Snag.NONE) {
+                        fire(1);
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
     /** Lowers the jacks if they are up, or the other way round. */
     @Override
     public boolean setJacks(boolean down) {
@@ -548,13 +578,14 @@ public final class VehicleLauncher extends FireControl {
 
     // --- For the tablet and the gunner's panel ---------------------------------------------------
 
-    /** What a gunner needs to see: what is wrong, and where the plan wants the launcher. */
+    /** What a gunner needs to see: what is wrong, where the plan wants the launcher, and how far off the target is. */
     List<Integer> packedAim() {
         List<Integer> out = new ArrayList<>();
         out.add(snag().ordinal());
         if (plan != null) {
             out.add((int) Math.round((plan.turn() + 180) * 100));
             out.add((int) Math.round(plan.raise() * 100) + 9000);
+            out.add((int) Math.round(plan.range()));
         }
         return out;
     }

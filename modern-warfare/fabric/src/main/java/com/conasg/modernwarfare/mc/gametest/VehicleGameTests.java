@@ -1288,6 +1288,43 @@ public class VehicleGameTests {
         }).thenSucceed();
     }
 
+    /** The buttons under the launcher's screen: only for the gunner, and nothing goes without a target. */
+    public void vehicleLauncherButtonsWork(GameTestHelper helper) {
+        floor(helper);
+        check(Cockpit.of(Vehicles.HIMARS).isPresent(), "the mod should carry the layout of its panels");
+        VehicleEntity himars = VehicleEntity.create(helper.getLevel(), Vehicles.HIMARS);
+        if (himars == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        himars.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        himars.fillUp();
+        helper.getLevel().addFreshEntity(himars);
+        VehicleLauncher launcher = launcher(himars);
+        launcher.rack().setPod(PodKind.ROCKETS, PodKind.ROCKETS.full());
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(himars.position().add(4, 0, 4));
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            sit(crew, himars, 1);
+            himars.work(crew, VehiclePayloads.Control.LAY);
+            himars.work(crew, VehiclePayloads.Control.FIRE);
+            check(!launcher.rack().isLaying() && !launcher.rack().isFiring(), "nowhere to aim yet");
+            launcher.aimAt(crew, (int) himars.getX() + 100, (int) himars.getZ() + 300);
+            sit(crew, himars, 0);
+            himars.work(crew, VehiclePayloads.Control.LAY);
+            check(!launcher.rack().isLaying(), "not from the driver's seat");
+            sit(crew, himars, 1);
+            himars.work(crew, VehiclePayloads.Control.LAY);
+            check(launcher.rack().isLaying(), "off it goes");
+        }).thenWaitUntil(() -> check(launcher.snag() == RocketLauncher.Snag.NONE, "it should be on target by now")).thenExecute(() -> {
+            check(launcher.rack().raise() > 40, "it points up steeply");
+            himars.work(crew, VehiclePayloads.Control.STOW);
+        }).thenWaitUntil(() -> check(!launcher.rack().isLaying() && launcher.rack().raise() < 0.1, "it should be down again")).thenExecute(() -> {
+            check(launcher.rack().rockets() == PodKind.ROCKETS.tubes().size(), "and none has gone");
+            crew.discard();
+            himars.discard();
+        }).thenSucceed();
+    }
+
     /** Loaded through its door, then aimed and fired from the tablet, first once and then so that all land together. */
     public void vehicleHowitzerFiresFromTheMap(GameTestHelper helper) {
         floor(helper);

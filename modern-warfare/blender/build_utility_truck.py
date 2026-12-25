@@ -24,7 +24,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from cockpit_kit import (cable, export_moving, extinguisher, handle, inside_sheet, lamp, note, panel_mesh, place_moving,  # noqa: E402
+from cockpit_kit import (cable, chair, export_moving, extinguisher, handle, inside_sheet, lamp, note, panel_mesh, place_moving,  # noqa: E402
                          read_layout)
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
 from vehicle_kit import (CANVAS, DARK_OLIVE, FLAT, OLIVE, RUBBER, STEEL, Hide, Livery, buckle, burn,  # noqa: E402
@@ -369,32 +369,6 @@ def door(p: Part, side: int) -> None:
         for y in (0.90, 1.40):
             p.lathe([("bright", [(0.010, 0.0), (0.010, 0.006), (0.0, 0.008)])], frame((side * 1.075, y, z), "-x" if side > 0 else "x"), 6)
     note(p, 3, (side * 1.073, 1.46, 0.42), (0, 0, side), (0, 1, 0), 0.13)
-
-
-def chair(p: Part, x: float) -> None:
-    """A tube frame with cushions, and a belt lying across it."""
-    for dx in (-0.22, 0.22):
-        for z in (-0.38, 0.12):
-            cable(p, [(x + dx, 0.80, z), (x + dx, 0.93, z)], 0.016, "chassis", 6)
-        cable(p, [(x + dx, 0.92, 0.14), (x + dx, 0.92, -0.42), (x + dx, 1.06, -0.52), (x + dx, 1.70, -0.62)], 0.016, "chassis", 6)
-    p.box((x - 0.27, 0.90, -0.44), (x + 0.27, 0.93, 0.18), "chassis", "chassis")
-    p.box((x - 0.21, 0.93, -0.42), (x + 0.21, 1.035, 0.20), "seat", "seat", 0.03)
-    for lo, hi in ((-0.285, -0.20), (0.20, 0.285)):
-        p.box((x + lo, 0.93, -0.42), (x + hi, 1.065, 0.19), "seat", "seat", 0.025)
-    back = Matrix.Translation((x, 1.0, -0.47)) @ Matrix.Rotation(math.radians(-9), 4, "X")
-    for y0, y1 in ((0.03, 0.35), (0.36, 0.68)):
-        p.box((-0.20, y0, -0.07), (0.20, y1, 0.025), "seat", "seat", 0.025, at=back)
-    for lo, hi in ((-0.27, -0.19), (0.19, 0.27)):
-        p.box((lo, 0.03, -0.07), (hi, 0.68, 0.045), "seat", "seat", 0.025, at=back)
-    # The belt: over one shoulder from the wall behind, and its buckle by the hump
-    out = 1 if x > 0 else -1
-    strap = [(x + out * 0.17, 1.72, -0.60), (x + out * 0.17, 1.66, -0.515), (x + out * 0.15, 1.30, -0.435), (x + out * 0.24, 1.075, -0.36)]
-    for (ax, ay, az), (bx, by, bz) in zip(strap, strap[1:]):
-        w = 0.024
-        p.face([(ax - w, ay, az), (ax + w, ay, az), (bx + w, by, bz), (bx - w, by, bz)], [(0, 0), (1, 0), (1, 1), (0, 1)], "cable", FLAT)
-        p.face([(ax + w, ay, az), (ax - w, ay, az), (bx - w, by, bz), (bx + w, by, bz)], [(0, 0), (1, 0), (1, 1), (0, 1)], "cable", FLAT)
-    p.box((x - out * 0.275 - 0.012, 1.03, -0.34), (x - out * 0.275 + 0.012, 1.13, -0.28), "bright", "bright")
-    p.box((x - out * 0.275 - 0.014, 1.115, -0.335), (x - out * 0.275 + 0.014, 1.135, -0.285), "red", "red")
 
 
 def dash(p: Part, panels: list[dict]) -> None:

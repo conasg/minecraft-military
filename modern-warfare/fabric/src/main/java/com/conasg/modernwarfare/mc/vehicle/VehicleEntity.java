@@ -554,7 +554,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                     level.playSound(null, at.x, at.y, at.z, ModernWarfareSounds.TRUCK_HORN, SoundSource.NEUTRAL, 1.0f, 1.0f);
                 }
             }
+            case LAY, CRANE, FIRE -> workLauncher(level, player, control);
             case SHELLS, STOW -> {
+                if (launcher != null) {
+                    workLauncher(level, player, control);
+                    return;
+                }
                 if (turret == null || !turret.hasSight(seat)) {
                     return;
                 }
@@ -564,6 +569,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 }
                 level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 0.8f);
             }
+        }
+    }
+
+    private void workLauncher(ServerLevel level, Player player, VehiclePayloads.Control control) {
+        if (launcher != null && player instanceof ServerPlayer gunner && isGunner(gunner)) {
+            level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 1.1f);
+            launcher.press(gunner, control);
         }
     }
 
