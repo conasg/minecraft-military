@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Silently mirrors {@link TeamDirectory} membership and colors one-way into vanilla Minecraft
@@ -37,13 +38,13 @@ public final class VanillaTeamMirror {
             if (pt == null) {
                 pt = scoreboard.addPlayerTeam(vanillaName);
             }
-            pt.setDisplayName(Component.literal(rec.name()));
-            ChatFormatting fmt = chatColor(rec.color());
-            pt.setColor(Optional.of(vanillaTeamColor(rec.color())));
-            pt.setAllowFriendlyFire(rec.friendlyFire());
-            pt.setPlayerPrefix(rec.solo()
+            // Each of these tells every player, even if nothing changed, and this runs whenever somebody joins
+            update(pt.getDisplayName(), Component.literal(rec.name()), pt::setDisplayName);
+            update(pt.getColor(), Optional.of(vanillaTeamColor(rec.color())), pt::setColor);
+            update(pt.isAllowFriendlyFire(), rec.friendlyFire(), pt::setAllowFriendlyFire);
+            update(pt.getPlayerPrefix(), rec.solo()
                     ? Component.empty()
-                    : Component.literal("[" + rec.callsign() + "] ").withStyle(fmt));
+                    : Component.literal("[" + rec.callsign() + "] ").withStyle(chatColor(rec.color())), pt::setPlayerPrefix);
 
             Set<String> desiredNames = new HashSet<>();
             for (UUID memberId : rec.members().keySet()) {
@@ -67,6 +68,12 @@ public final class VanillaTeamMirror {
             if (pt.getName().startsWith(PREFIX) && !activeVanillaNames.contains(pt.getName())) {
                 scoreboard.removePlayerTeam(pt);
             }
+        }
+    }
+
+    private static <T> void update(T now, T wanted, Consumer<T> set) {
+        if (!now.equals(wanted)) {
+            set.accept(wanted);
         }
     }
 

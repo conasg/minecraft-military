@@ -16,6 +16,7 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -160,11 +161,14 @@ final class GameTestFixtures {
         return new com.conasg.modernwarfare.core.math.Vec3(value.x, value.y, value.z);
     }
 
+    /** Teams go by name, so two players must never share one. */
+    private static final AtomicInteger PLAYERS = new AtomicInteger();
+
     /** Creates a creative player with a real server-side connection and player-list entry. */
     static ServerPlayer connectedPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(
-                new GameProfile(UUID.randomUUID(), "mw-test-player"), false);
+                new GameProfile(UUID.randomUUID(), "mw-test-" + PLAYERS.incrementAndGet()), false);
         ServerPlayer player = new ServerPlayer(
                 level.getServer(), level, cookie.gameProfile(), cookie.clientInformation()) {
             @Override
