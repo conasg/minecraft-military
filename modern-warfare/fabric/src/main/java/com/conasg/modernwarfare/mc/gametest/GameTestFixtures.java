@@ -14,6 +14,7 @@ import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.ReferenceCountUtil;
 import java.util.UUID;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
@@ -177,7 +178,13 @@ final class GameTestFixtures {
             }
         };
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        // Such a channel keeps whatever is sent through it, and these players stay until the server stops: that is gigabytes
+        new EmbeddedChannel(connection) {
+            @Override
+            protected void handleOutboundMessage(Object message) {
+                ReferenceCountUtil.release(message);
+            }
+        };
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         return player;
     }
