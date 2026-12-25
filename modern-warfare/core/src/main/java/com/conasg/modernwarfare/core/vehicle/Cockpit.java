@@ -41,7 +41,7 @@ public record Cockpit(List<PanelSpec> panels, List<Lever> levers) {
     }
 
     /** Something that a hand or foot moves, and what it follows. */
-    public enum Moves { GEAR, THROTTLE, BRAKE, GRIPS, BREECH, PARKING }
+    public enum Moves { GEAR, THROTTLE, BRAKE, GRIPS, BREECH, PARKING, COLLECTIVE }
 
     /** What it is fixed to. On the gun, places are measured from what the gun tips about. */
     public enum Mount { HULL, TURRET, GUN }

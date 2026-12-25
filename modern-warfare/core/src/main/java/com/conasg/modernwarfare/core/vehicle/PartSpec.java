@@ -10,7 +10,7 @@ package com.conasg.modernwarfare.core.vehicle;
  */
 public record PartSpec(String id, Kind kind, Box box, double toughness, int wheel) {
 
-    public enum Kind { ENGINE, FUEL_TANK, WHEEL, WINDOW, LAUNCHER, TRACK, TURRET }
+    public enum Kind { ENGINE, FUEL_TANK, WHEEL, WINDOW, LAUNCHER, TRACK, TURRET, ROTOR, TAIL_ROTOR }
 
     public PartSpec(String id, Kind kind, Box box, double toughness) {
         this(id, kind, box, toughness, -1);

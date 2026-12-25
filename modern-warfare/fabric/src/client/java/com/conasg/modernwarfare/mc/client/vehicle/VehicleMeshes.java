@@ -42,10 +42,12 @@ final class VehicleMeshes {
             new Vec3(0.812, 1.39, 1.974), new Vec3(0.524, 1.39, 1.974));
     private static final Controls LEOPARD = new Controls(new Vec3(-0.55, 0.98, 2.44), 50.0f, 0.6f,
             new Vec3(-0.438, 1.071, 2.594), new Vec3(-0.698, 1.071, 2.594));
+    /** The stick between the pilot's knees. */
+    private static final Controls APACHE = new Controls(new Vec3(0, 1.20, 1.88), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     // The Panzerhaubitze's driver has the Leopard's compartment
     private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
             Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD,
-            Vehicles.PZH.id(), LEOPARD);
+            Vehicles.PZH.id(), LEOPARD, Vehicles.APACHE.id(), APACHE);
     /** A launcher being built appears when the work has got this far above its turntable. */
     static final double LAUNCHER_TALL = 1.2;
     /** From one end of a dial to the other, with the needle straight up in the middle. */
@@ -71,6 +73,8 @@ final class VehicleMeshes {
     final CockpitMeshes cockpit;
     @Nullable
     final TurretGunMeshes turret;
+    @Nullable
+    final RotorMeshes rotor;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + ".png"));
@@ -84,6 +88,7 @@ final class VehicleMeshes {
         ramp = spec.ramp().isPresent() ? load(resources, spec.id() + "_ramp") : null;
         cockpit = Cockpit.of(spec).map(c -> new CockpitMeshes(resources, spec, c)).orElse(null);
         needle = cockpit == null ? load(resources, spec.id() + "_needle") : null;
+        rotor = spec.rotor().map(r -> new RotorMeshes(resources, spec.id(), r, paint)).orElse(null);
         turret = spec.turret().map(t -> new TurretGunMeshes(resources, spec.id(), t, paint,
                 RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + "_wreck.png")))).orElse(null);
     }
@@ -105,11 +110,15 @@ final class VehicleMeshes {
         poseStack.popPose();
     }
 
-    /** @param steer from -1 to 1 */
-    void submitSteering(PoseStack poseStack, SubmitNodeCollector collector, int light, float steer) {
+    /**
+     * @param steer  from -1 to 1
+     * @param pushed how far a stick leans forwards, in radians. A wheel does not
+     */
+    void submitSteering(PoseStack poseStack, SubmitNodeCollector collector, int light, float steer, float pushed) {
         poseStack.pushPose();
         poseStack.translate(controls.steering.x(), controls.steering.y(), controls.steering.z());
         poseStack.rotate(Axis.XP.rotationDegrees(controls.tilt));
+        poseStack.rotate(Axis.XP.rotation(pushed));
         poseStack.rotate(Axis.ZP.rotation(-steer * controls.lock));
         steering.submit(poseStack, collector, paint, light);
         poseStack.popPose();
@@ -147,6 +156,12 @@ final class VehicleMeshes {
         poseStack.popPose();
     }
 
+    /** All the wheels are one model, made for the first. A smaller one is drawn smaller. */
+    static void fit(PoseStack poseStack, VehicleSpec spec, WheelSpec wheel) {
+        float size = (float) (wheel.radius() / spec.wheels().getFirst().radius());
+        poseStack.scale(size, size, size);
+    }
+
     /** How far the road wheels are pressed in when their tracks stand on level ground. */
     private static float[] onTheGround(VehicleSpec spec) {
         float[] pressed = new float[spec.wheels().size()];
@@ -166,6 +181,7 @@ final class VehicleMeshes {
             if (height > w.hub().y() + w.radius()) {
                 poseStack.pushPose();
                 poseStack.translate(w.hub().x(), w.radius(), w.hub().z());
+                fit(poseStack, spec, w);
                 if (w.hub().x() < 0) {
                     poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
                 }
@@ -181,7 +197,10 @@ final class VehicleMeshes {
             submitRamp(poseStack, collector, light, spec, 0);
         }
         if (height > controls.steering.y() + 0.2) {
-            submitSteering(poseStack, collector, light, 0);
+            submitSteering(poseStack, collector, light, 0, 0);
+            if (rotor != null) {
+                rotor.submit(poseStack, collector, light, 0, 0, true, true);
+            }
             submitDials(poseStack, collector, light, 0, 0);
         }
         if (turret != null) {

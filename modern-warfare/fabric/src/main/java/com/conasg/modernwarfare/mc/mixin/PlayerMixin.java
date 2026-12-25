@@ -12,6 +12,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Player.class)
 public abstract class PlayerMixin {
 
+    /** Sneaking makes a helicopter sink, so nobody may fall out of one by it. */
+    @Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
+    private void modernWarfare$stayAboard(CallbackInfoReturnable<Boolean> cir) {
+        Player self = (Player) (Object) this;
+        if (self.getVehicle() instanceof VehicleEntity vehicle && !vehicle.mayLeave(self)) {
+            cir.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "canPlayerFitWithinBlocksAndEntitiesWhen", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$stoopInVehicles(Pose pose, CallbackInfoReturnable<Boolean> cir) {
         if (pose == Pose.STANDING && VehicleEntity.isUnderLowRoof((Player) (Object) this)) {

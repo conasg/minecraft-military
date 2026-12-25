@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:aircraft_wreck_flies_on_and_burns",
+  "environment": "modern_warfare:aircraft",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 500,
+  "sky_access": true
+}

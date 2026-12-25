@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2 and Panzerhaubitze 2000 are built). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2 and Panzerhaubitze 2000 are built, and the Apache flies). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -341,3 +341,37 @@ How ours works:
   The gunner's panel stands on the turntable and turns with them. It is the HIMARS's, with all 36 tubes on the screen and
   a button for the jacks in place of the crane's. The two grips, the radio and the clutch are only for show.
 - Left for later: cabin lights, a cabin that shakes, sparks and flickering when hit, and live camera pictures.
+
+## AH-64 Apache (flies; weapons still to come)
+
+- Public figures (the US Army, Aerospaceweb, GlobalSecurity, Army Recognition): two seats one behind the other, a hull
+  of about 15 m, four blades 14.63 m across, 293 km/h at most, a climb of about 13 m/s, about 7.3 t. Ours has the size
+  and weight, but tops out at 45 blocks/s (162 km/h), so that land and other players' games keep up.
+- W and S fly ahead and back, A and D turn, jump climbs and sneak sinks. Holding sprint makes A and D slide sideways. With
+  no key pressed it comes to a stop and keeps its height, as a real one can hold itself in a hover.
+- Sneaking must not throw the pilot out. In the air only jump and sneak together let go. After a landing the sneak key has
+  to be let up first.
+- The rotor needs 8 s to start. It lifts along its own axis, so to go anywhere the machine leans that way.
+- The blades cut leaves. Anything harder breaks them, and they kill whoever walks into them. The bay asks for a zone the
+  blades fit in.
+- Damaged engines lift less. Below about half power it cannot hover and sinks slowly, but keeps its height while it
+  flies on, as moving air helps a rotor.
+- Without engines it glides down at 6.6 blocks/s, the falling air turning the rotor. Jump close to the ground spends the
+  rotor's speed on a soft landing; too early and there is nothing left.
+- Without its tail rotor it spins against the main one. Without the main rotor it falls.
+- Destroyed in the air it does not blow up there. It falls burning, at the speed it had, and explodes and starts fires
+  where it lands. A hard crash, or any crash while it burns, does the same.
+- Radar sees it once it is more than 4 blocks up, under AIRCRAFT. A missile bursts beside it and its pieces strike what they
+  happen to strike. Of ten hovering ones hit by one real missile each, seven lost the tail rotor and one lost both
+  engines. After 13 s, six were still in the air, one was down in one piece and three were burning wrecks.
+- The crew have a horizon, speed and height on one screen and the map on the other. The same numbers float in front of the
+  eye, as the real crew's helmets show them. What the real screens look like is not public in detail, so ours are our own.
+- Left for the weapons: the gun under the nose (it is fixed for now), rockets and missiles on the empty wings, the
+  gunner's sight, and decoys against missiles.
+
+### Planes, later
+
+- A plane gets a `WingSpec` beside `RotorSpec` and its own piece of physics beside `Rotor`; the body, damage, falling wrecks,
+  radar, bay, blueprint kind, flight screen and the numbers before the eye are shared.
+- W and S will be the throttle. It needs a runway, wheels that fold away, and wings that can be lost.
+- `VehicleEntity.isFlying` and `mayLeave` ask for a rotor today; they are the places to widen.

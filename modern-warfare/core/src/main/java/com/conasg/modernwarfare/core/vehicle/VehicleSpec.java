@@ -23,12 +23,23 @@ import java.util.function.IntPredicate;
  * @param ramp     the door at its back, if it folds down
  * @param turret   the turret with a gun on its roof, if it has one
  * @param fittings its lamps, windows that open and smoke grenades
+ * @param rotor    what lifts it, if it is a helicopter
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
                           List<CargoSpec> cargo, Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks,
-                          Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings) {
+                          Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings, Optional<RotorSpec> rotor) {
+
+    /** One that stays on the ground. */
+    public VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels, Suspension suspension,
+                       Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
+                       List<SeatSpec> seats, double health, List<PartSpec> parts, List<CargoSpec> cargo,
+                       Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks, Optional<RampSpec> ramp,
+                       Optional<TurretSpec> turret, Fittings fittings) {
+        this(id, mass, balance, hull, wheels, suspension, engine, voice, steering, grip, wading, fuel, seats, health, parts,
+                cargo, launcher, tracks, ramp, turret, fittings, Optional.empty());
+    }
 
     /**
      * @param bounce  how often the body would bob on its springs, per second: low is soft
@@ -122,6 +133,13 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         List<Box> all = new ArrayList<>(hull);
         parts.forEach(part -> all.add(part.box()));
         return around(all);
+    }
+
+    /** The room it needs to stand in and be used: its outline, and the circle its blades make. */
+    public Box room() {
+        Box b = outline();
+        return rotor.map(r -> around(List.of(b, new Box(r.hub().x() - r.radius(), b.minY(), r.hub().z() - r.radius(),
+                r.hub().x() + r.radius(), r.hub().y() + 0.5, r.hub().z() + r.radius())))).orElse(b);
     }
 
     private static Box around(List<Box> boxes) {

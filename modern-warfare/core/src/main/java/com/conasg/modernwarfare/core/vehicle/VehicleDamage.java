@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.DoubleUnaryOperator;
+import java.util.random.RandomGenerator;
 
 /**
  * How badly hurt a vehicle is. Every hit lowers its overall health, which decides whether it still runs, and
@@ -146,14 +147,38 @@ public final class VehicleDamage {
         if (health() <= STOPS_BELOW) {
             return 0;
         }
-        double power = 1;
+        double power = 0;
+        int engines = 0;
         for (int i = 0; i < parts.length; i++) {
-            PartSpec.Kind kind = spec.parts().get(i).kind();
-            if (kind == PartSpec.Kind.ENGINE) {
-                power *= isBroken(i) ? 0 : 0.35 + 0.65 * part(i);
+            if (spec.parts().get(i).kind() == PartSpec.Kind.ENGINE) {
+                power += isBroken(i) ? 0 : 0.35 + 0.65 * part(i);
+                engines++;
             }
         }
-        return power;
+        return engines == 0 ? 1 : power / engines;
+    }
+
+    /** Whether every part of a kind is gone. */
+    public boolean isLost(PartSpec.Kind kind) {
+        boolean any = false;
+        for (int i = 0; i < parts.length; i++) {
+            if (spec.parts().get(i).kind() == kind) {
+                if (!isBroken(i)) {
+                    return false;
+                }
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /** Wear on every part of a kind, such as a rotor that has struck something. */
+    public void wear(PartSpec.Kind kind, double amount) {
+        for (int i = 0; i < parts.length; i++) {
+            if (spec.parts().get(i).kind() == kind) {
+                hurtPart(i, amount);
+            }
+        }
     }
 
     /** One bit for each wheel whose tyre is gone, or whose track is. */
@@ -387,6 +412,39 @@ public final class VehicleDamage {
         }
         hurt(damage);
         return hard;
+    }
+
+    /**
+     * A missile bursts beside it. What the pieces strike is luck, and so is what stops working.
+     *
+     * @param from   where, in the vehicle's space
+     * @param pieces how many come its way
+     */
+    public void shrapnel(Vec3 from, int pieces, double each, RandomGenerator random) {
+        List<Box> hull = spec.hull();
+        double[] sizes = hull.stream().mapToDouble(b -> (b.maxX() - b.minX() + 1) * (b.maxZ() - b.minZ() + 1) * (b.maxY() - b.minY() + 1)).toArray();
+        double all = Arrays.stream(sizes).sum();
+        for (int i = 0; i < pieces; i++) {
+            double pick = random.nextDouble() * all;
+            int at = 0;
+            while (at < sizes.length - 1 && pick > sizes[at]) {
+                pick -= sizes[at++];
+            }
+            // As much of it finds something that matters as only the skin
+            boolean vital = random.nextBoolean();
+            Box b = vital ? spec.parts().get(random.nextInt(parts.length)).box() : hull.get(at).grow(0.3);
+            Vec3 aim = new Vec3(within(b.minX(), b.maxX(), random), within(b.minY(), b.maxY(), random), within(b.minZ(), b.maxZ(), random));
+            hit(from, aim.sub(from).normalize(), each * random.nextDouble(0.5, 1.5));
+        }
+    }
+
+    private static double within(double low, double high, RandomGenerator random) {
+        return low + (high - low) * random.nextDouble();
+    }
+
+    /** Nothing is left to save. */
+    public void finish() {
+        hurt(OUTRIGHT * spec.health());
     }
 
     /** Fire or lava around it. */

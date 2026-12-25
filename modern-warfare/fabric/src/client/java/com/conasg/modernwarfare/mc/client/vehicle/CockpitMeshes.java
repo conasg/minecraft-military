@@ -111,6 +111,12 @@ final class CockpitMeshes {
         boolean shown;
         Instruments tells = new Instruments(0, 1, 0, 1, false, 0, 1, true, 0, false, 0, false, true);
         int vehicle;
+        double lift;
+        double rotor;
+        double nose;
+        double bank;
+        double height;
+        double climb;
         double x;
         double z;
         double heading;
@@ -140,6 +146,12 @@ final class CockpitMeshes {
             VehicleTurret gun = vehicle.turret();
             var engine = VehicleSound.engine(vehicle);
             this.vehicle = vehicle.getId();
+            lift = now.throttle();
+            rotor = vehicle.rotorSpeed();
+            nose = Math.toDegrees(Math.asin(Math.clamp(now.forward().y(), -1, 1)));
+            bank = FlightHud.bank(now);
+            height = FlightHud.height(vehicle);
+            climb = now.velocity().y();
             x = now.position().x();
             z = now.position().z();
             heading = Math.atan2(now.forward().x(), now.forward().z());
@@ -176,7 +188,7 @@ final class CockpitMeshes {
                     }
                 }
             }
-            tells = new Instruments(now.forwardSpeed(), FASTEST, engine.revs(), engine.gear(), vehicle.isRunning(), vehicle.fuel().share(),
+            tells = new Instruments(vehicle.spec().rotor().isPresent() ? now.velocity().horizontalLength() : now.forwardSpeed(), FASTEST, engine.revs(), engine.gear(), vehicle.isRunning(), vehicle.fuel().share(),
                     whole(vehicle, PartSpec.Kind.ENGINE), vehicle.damage().flatWheels() == 0, gun != null ? gun.turn(partialTick) : rack != null ? rack.turn : 0,
                     gun != null ? loaded >= 1 : rack != null && rack.snag == Snag.NONE, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle));
         }
@@ -229,7 +241,7 @@ final class CockpitMeshes {
         gunnerOutside = spec.turret().isEmpty();
         above = swivel != null ? VehicleMeshes.load(resources, spec.id() + "_turret_inside") : null;
         moving = new java.util.HashMap<>();
-        for (String name : List.of("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "button_lay", "button_crane", "button_fire", "button_jacks", "crank", "parking")) {
+        for (String name : List.of("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "button_lay", "button_crane", "button_fire", "button_jacks", "crank", "parking", "collective")) {
             moving.put(name, VehicleMeshes.load(resources, "cockpit_" + name));
         }
     }
@@ -333,6 +345,10 @@ final class CockpitMeshes {
                 poseStack.rotate(Axis.XP.rotationDegrees(pose.tells.parked() ? -38 : 0));
                 yield "parking";
             }
+            case COLLECTIVE -> {
+                poseStack.rotate(Axis.XP.rotationDegrees((float) (-32 * pose.lift)));
+                yield "collective";
+            }
         };
         moving.get(mesh).submit(poseStack, collector, fittings, light);
     }
@@ -372,6 +388,7 @@ final class CockpitMeshes {
                 case COMMANDER -> drawCommander(canvas, screen, pose);
                 case LOADER -> drawLoader(canvas, screen, pose);
                 case MAP -> drawMap(canvas, screen, pose);
+                case FLIGHT -> drawFlight(canvas, screen, pose);
                 case LAUNCHER -> drawLauncher(canvas, screen, pose);
                 case GEARS -> canvas.text(pose.tells.gearName(), screen.x(), screen.y(), screen.height() * 0.6, screen.width() * 0.8, 0, GREEN);
             }
@@ -489,6 +506,36 @@ final class CockpitMeshes {
             return;
         }
         drawMap(c, s, pose);
+    }
+
+    /** For a pilot: the horizon as it lies outside, speed on its left and height on its right, and how the rotor turns. */
+    private static void drawFlight(PanelCanvas c, PanelSpec.Screen s, Pose pose) {
+        double w = s.width();
+        double h = s.height();
+        double y = s.y() + h * 0.08;
+        double reach = h * 0.27;
+        double roll = Math.toRadians(pose.bank);
+        for (int up = -20; up <= 20; up += 10) {
+            double off = (up - pose.nose) / 30 * reach * 1.6;
+            if (Math.abs(off) < reach) {
+                double half = up == 0 ? w * 0.20 : w * 0.07;
+                double x = s.x() - Math.sin(roll) * off;
+                double at = y + Math.cos(roll) * off;
+                c.line(x - Math.cos(roll) * half, at - Math.sin(roll) * half, x + Math.cos(roll) * half, at + Math.sin(roll) * half, up == 0 ? 0.004 : 0.002, up == 0 ? BLUE : FAINT);
+            }
+        }
+        c.rect(s.x() - w * 0.07, y - 0.0015, w * 0.05, 0.003, WHITE);
+        c.rect(s.x() + w * 0.02, y - 0.0015, w * 0.05, 0.003, WHITE);
+        c.text(String.valueOf(Math.round(Math.abs(pose.tells.speed()) * 3.6)), s.x() - w * 0.46, y, h * 0.09, w * 0.2, -1, WHITE);
+        c.text("KM/H", s.x() - w * 0.46, y - h * 0.11, h * 0.05, w * 0.2, -1, FAINT);
+        c.text(String.valueOf(Math.round(pose.height)), s.x() + w * 0.46, y, h * 0.09, w * 0.2, 1, pose.height < 10 ? AMBER : WHITE);
+        c.text((pose.climb < -0.5 ? "DOWN " : "UP ") + Math.round(Math.abs(pose.climb)), s.x() + w * 0.46, y - h * 0.11, h * 0.05, w * 0.2, 1, FAINT);
+        c.text(String.format("%03d", Math.floorMod(Math.round(Math.toDegrees(-pose.heading) + 180), 360L)), s.x(), s.y() + h * 0.42, h * 0.075, w * 0.3, 0, GREEN);
+        double low = s.y() - h * 0.43;
+        c.text("ROTOR", s.x() - w * 0.46, low + h * 0.035, h * 0.05, w * 0.16, -1, FAINT);
+        c.bar(s.x() - w * 0.28, low, w * 0.24, h * 0.07, pose.rotor, pose.rotor < 0.8 ? AMBER : GREEN);
+        c.text("LIFT", s.x() + w * 0.04, low + h * 0.035, h * 0.05, w * 0.14, -1, FAINT);
+        c.bar(s.x() + w * 0.20, low, w * 0.26, h * 0.07, pose.lift, GREEN);
     }
 
     /** The land around with the vehicle in the middle, and beside it how everything is. */

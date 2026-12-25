@@ -351,7 +351,7 @@ public final class VehicleBayScreen extends AbstractContainerScreen<VehicleBayMe
     }
 
     private static String size(VehicleSpec vehicle) {
-        Box b = vehicle.outline();
+        Box b = vehicle.room();
         return (int) Math.ceil(b.maxX() - b.minX()) + "x" + (int) Math.ceil(b.maxZ() - b.minZ());
     }
 

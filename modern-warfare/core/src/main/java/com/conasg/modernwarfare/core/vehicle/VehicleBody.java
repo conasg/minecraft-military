@@ -39,6 +39,9 @@ public final class VehicleBody {
     private final Vec3 inertia;
     private final double[] compression;
     private final double[] support;
+    /** What all the wheels' loads add up to. */
+    private final double loads;
+    private final Rotor rotor;
 
     private VehicleState state;
     private Vec3 centre;
@@ -62,6 +65,8 @@ public final class VehicleBody {
         this.inertia = new Vec3(y * y + z * z, x * x + z * z, x * x + y * y).scale(spec.mass() / 12);
         this.compression = new double[spec.wheels().size()];
         this.support = new double[compression.length];
+        this.loads = spec.wheels().stream().mapToDouble(WheelSpec::load).sum();
+        this.rotor = spec.rotor().map(r -> new Rotor(r, spec.engine().topSpeed())).orElse(null);
         set(state);
     }
 
@@ -93,6 +98,31 @@ public final class VehicleBody {
     public void handle(double enginePower, int flatWheels) {
         power = enginePower;
         bare = flatWheels;
+    }
+
+    /** Whether a helicopter has lost its main rotor, or the small one that keeps it from spinning. */
+    public void loseRotors(boolean main, boolean tail) {
+        if (rotor != null) {
+            rotor.lose(main, tail);
+        }
+    }
+
+    /** One tick of the rotor speeding up or slowing down, whoever is working out where the vehicle goes. */
+    public void turnRotor(boolean running) {
+        if (rotor != null) {
+            rotor.spin(running, state);
+        }
+    }
+
+    /** How fast the rotor turns, from 0 to 1. */
+    public double rotorSpeed() {
+        return rotor == null ? 0 : rotor.revs();
+    }
+
+    public void setRotorSpeed(double value) {
+        if (rotor != null) {
+            rotor.setRevs(value);
+        }
     }
 
     private static double radius(VehicleSpec spec, int i, int flatWheels) {
@@ -156,7 +186,7 @@ public final class VehicleBody {
                 other.drift(dt);
             }
         }
-        state = capture(input.throttle());
+        state = capture(rotor == null ? input.throttle() : Math.min(1, rotor.load() * rotor.revs() / spec.rotor().orElseThrow().lift()));
     }
 
     private VehicleState capture(double throttle) {
@@ -185,6 +215,11 @@ public final class VehicleBody {
             }
         }
 
+        if (rotor != null && righting <= 0) {
+            Rotor.Moment moment = rotor.fly(input, capture(0), wheelsDown > 0, depth > 1 ? 0 : power, dt);
+            velocity = velocity.add(moment.push());
+            spin = spin.add(moment.twist());
+        }
         rollOnWheels(depth > 1 ? new DriverInput(0, input.steer(), input.handbrake()) : input, ground, up, dt);
         bump(ground);
 
@@ -198,10 +233,7 @@ public final class VehicleBody {
         wheelsDown = 0;
         VehicleSpec.Suspension s = spec.suspension();
         int count = spec.wheels().size();
-        double share = spec.mass() / count;
         double omega = 2 * Math.PI * s.bounce();
-        double stiffness = share * omega * omega;
-        double damper = 2 * s.damping() * share * omega;
         double speed = velocity.dot(rotation.rotate(new Vec3(0, 0, 1)));
         double angle = steer * spec.steering().angle() / (1 + Math.abs(speed) / spec.steering().steady());
 
@@ -212,6 +244,9 @@ public final class VehicleBody {
 
         for (int i = 0; i < count; i++) {
             WheelSpec wheel = spec.wheels().get(i);
+            double share = spec.mass() * wheel.load() / loads;
+            double stiffness = share * omega * omega;
+            double damper = 2 * s.damping() * share * omega;
             Vec3 hub = centre.add(rotation.rotate(wheel.hub().sub(spec.balance())));
             Vec3 heading = rotation.rotate(new Vec3(Math.sin(angle * wheel.steering()), 0,
                     Math.cos(angle * wheel.steering())));
@@ -412,13 +447,10 @@ public final class VehicleBody {
         if (righting > 0) {
             return;
         }
-        double reach = 4;
-        Box near = new Box(centre.x() - reach, centre.y() - reach, centre.z() - reach,
-                centre.x() + reach, centre.y() + reach, centre.z() + reach);
         List<Box> boxes = new ArrayList<>();
         Box hull = worldBounds(rotation, centre.sub(rotation.rotate(spec.balance())), spec.bounds());
         for (Box box : ground.boxes()) {
-            if (box.overlaps(hull) && box.overlaps(near.grow(4))) {
+            if (box.overlaps(hull)) {
                 boxes.add(box);
             }
         }

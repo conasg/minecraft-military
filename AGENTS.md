@@ -32,7 +32,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare inspect <owa|cruise|ballistic|sam|abm|artillery> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
-  - `/modern_warfare vehicle <utility_truck|lars|himars|bradley|leopard|pzh>` — park a vehicle in front of you (hit it in creative mode to remove it).
+  - `/modern_warfare vehicle <utility_truck|lars|himars|bradley|leopard|pzh|apache>` — park a vehicle in front of you (hit it in creative mode to remove it).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
@@ -47,6 +47,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `R` / `C` — at a turret's sight: change shells or missiles / thermal view. In a loader's seat, holding left click loads faster. Left click fires the cannon or a missile, jump the machine gun beside it. Right click opens and closes the sight, the wheel zooms. The commander has the same sight and holds left click to take the gun.
   - `H` / `B` / `N` — in a vehicle: head lamps (driver) / your own window / fire the smoke grenades (crew).
   - `G` — lower or raise a rocket launcher's jacks, work the HIMARS's crane, or move a ramp. In its gunner's seat the movement keys aim and jump fires.
+  - Helicopter: movement keys fly ahead, back and turn; jump climbs, sneak sinks, sprint with left or right slides. Jump and sneak together bail out in the air.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -159,6 +160,10 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `FireControl` is shooting at places on the map, for the tablet and the gunner's key: `VehicleLauncher` for rockets, `VehicleHowitzer` for a gun whose `TurretSpec` has an `ArtillerySpec` (`:core`). Get it from `VehicleEntity.fireControl()`. The howitzer steers the turret only while nobody is at the sight.
 - A lobbed shell is a `BallisticMissileEntity` with no motor. `ShellArc` (`:core`) works out its speed, `GunMission` which way the gun points, `Together` when each of several must leave to land at once. A shot shakes the vehicle for a second (`VehicleHowitzer.settled`), so never read that movement as driving.
 - No national markings on any vehicle.
+- A helicopter has a `RotorSpec` (`:core`) and `Rotor` flies it: it works out the lean and lift for the speed, climb and turn asked for. `VehicleBody.turnRotor` must run every tick in every game, also where the body is only watched. `RotorTest` holds how it flies, glides without engines, limps on weak ones and spins without its tail rotor.
+- An aircraft destroyed in the air is `falling`: a wreck that keeps its speed and its crew until it lands, and only then goes through `ruin` and `ImpactEffects.burnCrashSite`. A missile hurts it through `VehicleEntity.pepper`, guns and lasers through `strafe` and `burn`. `isWorthShootingDown` is what every air defence asks.
+- In GameTests a mock player as pilot leaves the server flying it, hands off. Keep helicopters above the arena: its walls are closer than the blades are long. Load one with `Rotor` 1 to start in the air.
+- `RotorMeshes` draws the blades and their blur (`rotor_disc`, shared), `FlightHud` the numbers before the eye, `RotorSound` three loops from `build_rotor_sounds.py`. The disc of blur has to stay faint, as the crew look through it.
 - A vehicle of 40 t or more fells trees (`VehicleSpec.fellsTrees`). `Trees` tells a tree by leaves that grew there, `VehicleGround` lets the vehicle through on both sides, and `FallingTreeEntity` is the tree on its way down, timed by `TreeFall` (`:core`). Never ask which vehicle it is; ask what its spec says.
 - The hull's deck and the turret's roof need holes above the places where people sit (`Hide.lid`), or the crew look down on the outside paint. To find gaps, shut every window, put a bright floor under the vehicle and look round from each seat.
 - `GunnerSight.pull` notes every click of the fire button, as a quick one can be over before the tick looks at the button.

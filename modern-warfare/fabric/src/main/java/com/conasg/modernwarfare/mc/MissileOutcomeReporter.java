@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.network.InterceptDebrisPayload;
 import com.conasg.modernwarfare.mc.vehicle.RocketTracks;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -87,6 +88,9 @@ final class MissileOutcomeReporter {
 
         Vec3 burst = threat != null && threat.isAlive()
                 ? threat.position() : recordedImpact != null ? recordedImpact : interceptor.position();
+        if (threat instanceof VehicleEntity vehicle) {
+            burst = vehicle.besideHull(interceptor.position()); // its fuse sets it off a little way out
+        }
         airburst(server, burst);
         // Whatever dropped it, a chaff cloud beside the target can set the rocket off early
         if (threat != null && threat.isAlive()
@@ -101,7 +105,9 @@ final class MissileOutcomeReporter {
             InterceptDebrisPayload.send(server, burst, threat.getDeltaMovement().scale(20.0),
                     threat instanceof DroneEntity ? 0.3f : 1.0f);
         }
-        if (threat instanceof CruiseMissileEntity missile && missile.isAlive()) {
+        if (threat instanceof VehicleEntity vehicle) {
+            vehicle.pepper(server, burst);
+        } else if (threat instanceof CruiseMissileEntity missile && missile.isAlive()) {
             if (!missile.isCrippled() && server.getRandom().nextDouble() < ModernWarfareConfig.samTumbleChance()) {
                 missile.cripple(server);
             } else {

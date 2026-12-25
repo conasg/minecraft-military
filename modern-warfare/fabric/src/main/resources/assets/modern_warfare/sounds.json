@@ -84,6 +84,33 @@
       }
     ]
   },
+  "rotor_blades": {
+    "subtitle": "subtitles.modern_warfare.rotor_blades",
+    "sounds": [
+      {
+        "name": "modern_warfare:rotor_blades",
+        "attenuation_distance": 150
+      }
+    ]
+  },
+  "rotor_far": {
+    "subtitle": "subtitles.modern_warfare.rotor_far",
+    "sounds": [
+      {
+        "name": "modern_warfare:rotor_far",
+        "attenuation_distance": 420
+      }
+    ]
+  },
+  "rotor_turbine": {
+    "subtitle": "subtitles.modern_warfare.rotor_turbine",
+    "sounds": [
+      {
+        "name": "modern_warfare:rotor_turbine",
+        "attenuation_distance": 90
+      }
+    ]
+  },
   "track_clatter": {
     "subtitle": "subtitles.modern_warfare.track_clatter",
     "sounds": [

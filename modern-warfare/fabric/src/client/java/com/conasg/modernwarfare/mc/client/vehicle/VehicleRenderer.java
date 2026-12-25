@@ -119,6 +119,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         state.rolledLeft = vehicle.trackRolled(1, partialTick);
         state.rolledRight = vehicle.trackRolled(-1, partialTick);
         state.ramp = (float) vehicle.ramp(partialTick);
+        state.pushed = state.spec.rotor().isPresent() ? (float) -now.forward().y() * 0.5f : 0;
+        state.blades = vehicle.blades(partialTick);
+        state.rotorSpeed = (float) vehicle.rotorSpeed();
+        state.hasRotor = !vehicle.damage().isLost(PartSpec.Kind.ROTOR);
+        state.hasTailRotor = !vehicle.damage().isLost(PartSpec.Kind.TAIL_ROTOR);
         state.wreck = vehicle.damage().isWreck();
         state.flat = vehicle.damage().flatWheels();
         state.glass = new int[state.spec.parts().size()];
@@ -212,6 +217,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 spin = -spin;
             }
             poseStack.rotate(Axis.XP.rotation(spin));
+            VehicleMeshes.fit(poseStack, state.spec, spec);
             ((state.flat & 1 << i) != 0 ? rim : meshes.wheel).submit(poseStack, collector, meshes.paint, state.lightCoords);
             poseStack.popPose();
         }
@@ -221,7 +227,10 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             meshes.tracks.submit(poseStack, collector, state.lightCoords, -1, state.rolledRight, state.pressed, (state.flat & 2) != 0);
         }
         meshes.submitRamp(poseStack, collector, state.lightCoords, state.spec, state.ramp);
-        meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer);
+        meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer, state.pushed);
+        if (meshes.rotor != null) {
+            meshes.rotor.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.hasRotor, state.hasTailRotor);
+        }
         if (meshes.cockpit != null) {
             meshes.cockpit.submit(poseStack, collector, state.lightCoords, state.cockpit, meshes.turret, state.turret);
         } else {
@@ -343,6 +352,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private double rolledLeft;
         private double rolledRight;
         private float ramp;
+        private float pushed;
+        private double blades;
+        private float rotorSpeed;
+        private boolean hasRotor;
+        private boolean hasTailRotor;
         private float[] pressed = new float[0];
         private int[] glass = new int[0];
         private float[] open = new float[0];

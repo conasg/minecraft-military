@@ -10,6 +10,7 @@ import com.conasg.modernwarfare.core.vehicle.Opening;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
+import com.conasg.modernwarfare.core.vehicle.RotorSpec;
 import com.conasg.modernwarfare.core.vehicle.SeatPicker;
 import com.conasg.modernwarfare.core.vehicle.SeatSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
@@ -27,6 +28,7 @@ import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
 import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.ImpactEffects;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -90,7 +92,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * A vehicle you can sit in. Its shape and handling come from its {@link VehicleSpec}.
@@ -145,6 +150,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Whether the head lamps are on, then one bit for each open window, then one for each loaded smoke tube. */
     private static final EntityDataAccessor<List<Integer>> DATA_FITTINGS =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** How fast the main rotor turns, for players who start watching later. */
+    private static final EntityDataAccessor<Float> DATA_ROTOR =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
     private static final int LIGHTS = 0;
     private static final int WINDOWS = 1;
     /** What flies about inside when a shell just gets through armour. */
@@ -196,6 +204,29 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How far back along its path a shot is taken to have come from, in blocks. */
     private static final double SHOT_FROM = 6.0;
 
+    /** Slower than this, a rotor does no harm. */
+    private static final double BLADES_BITE = 0.25;
+    /** What a rotor loses in each tick that it strikes something hard. */
+    private static final double BLADES_WEAR = 8;
+    private static final float BLADES_HURT = 14;
+    /** This far above the ground a helicopter is flying. */
+    private static final double FLYING = 0.8;
+
+    /** How far off a missile's fuse goes, how many pieces of it hit, and how hard. */
+    private static final double BURSTS_AT = 5.5;
+    private static final int PIECES = 26;
+    private static final double PIECE = 27;
+    /** What the skin stops of every shot: see {@link VehicleDamage}. */
+    private static final double SKIN_TAKES = 5;
+    /** The sideways kick at the tail of a wreck in the air, blocks per second. */
+    private static final double TUMBLES = 1.4;
+    /** Hitting something this hard is the end of an aircraft. */
+    private static final double SMASHES = 11;
+    /** Leaning further than this it does not stand on its wheels. */
+    private static final double TIPPED = 0.5;
+    /** Even nearly dry it burns like this much. */
+    private static final double CRASH_LITRES = 40;
+
     private final VehicleSpec spec;
     private final VehicleBody body;
     private final VehicleDamage damage;
@@ -216,6 +247,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private int leftSeat;
     private int joltPause;
     private int jetTick = -100;
+    /** Whether it was destroyed in the air and has not come down yet. */
+    private boolean falling;
+    /** Who has held the sneak key since before it landed. */
+    private final Set<UUID> sinking = new HashSet<>();
     private double scrapped;
     private int lastStroke;
 
@@ -230,6 +265,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How far it has turned to the right altogether, in radians. */
     private double swung;
     private double swungBefore;
+    /** Which way the main rotor points, in radians. */
+    private double blades;
+    private double bladesBefore;
     private double ramp;
     private double rampBefore;
     /** How far down each window is, from 0 to 1. */
@@ -414,6 +452,139 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How fast the quicker of the two tracks is running, on this computer. */
     public double trackSpeed() {
         return Math.max(Math.abs(trackRolled(1, 1) - trackRolled(1, 0)), Math.abs(trackRolled(-1, 1) - trackRolled(-1, 0))) * 20;
+    }
+
+    // --- Flying --------------------------------------------------------------------------------
+
+    /** How fast the main rotor turns, from 0 to 1. */
+    public double rotorSpeed() {
+        return body.rotorSpeed();
+    }
+
+    public double blades(float partialTick) {
+        return bladesBefore + (blades - bladesBefore) * partialTick;
+    }
+
+    /** Whether it is a helicopter that is off the ground. */
+    public boolean isFlying() {
+        return spec.rotor().isPresent() && !onGroundNow();
+    }
+
+    private boolean onGroundNow() {
+        if (body.state().up().y() < TIPPED) {
+            return !level().noCollision(getBoundingBox().inflate(0.2)); // on its side or its back
+        }
+        return !level().noCollision(new AABB(getX() - 1.2, getY() - FLYING, getZ() - 1.2, getX() + 1.2, getY() + 0.1, getZ() + 1.2));
+    }
+
+    /** In the air, only jumping and sneaking together lets go. After landing, the sneak key has to be let up first. */
+    public boolean mayLeave(Player player) {
+        return damage.isWreck() || (isFlying() ? player instanceof ServerPlayer pilot && pilot.getLastClientInput().jump() : !sinking.contains(player.getUUID()));
+    }
+
+    /** Whether it still flies under control, so that an air defence should go on shooting. */
+    public boolean isWorthShootingDown() {
+        return isFlying() && !damage.isBurning() && !damage.isWreck() && !damage.isLost(PartSpec.Kind.ROTOR);
+    }
+
+    /** Where a missile coming from there bursts. */
+    public Vec3 besideHull(Vec3 from) {
+        Vec3 middle = Conv.mc(body.state().toWorld(spec.balance()));
+        Vec3 way = from.subtract(middle);
+        return middle.add(way.lengthSqr() < 0.01 ? new Vec3(0, -BURSTS_AT, 0) : way.normalize().scale(BURSTS_AT));
+    }
+
+    /** The pieces of a missile that burst there. */
+    public void pepper(ServerLevel level, Vec3 burst) {
+        com.conasg.modernwarfare.core.math.Vec3 from = body.state().toLocal(Conv.core(burst));
+        hurt(level, () -> damage.shrapnel(from, PIECES, PIECE, new java.util.Random(level.getRandom().nextLong())));
+    }
+
+    /** One tick of a gun's fire from there, somewhere on the hull. */
+    public void strafe(ServerLevel level, Vec3 from, double strength) {
+        com.conasg.modernwarfare.core.math.Vec3 at = body.state().toLocal(Conv.core(from));
+        hurt(level, () -> damage.shrapnel(at, 1, SKIN_TAKES + strength, new java.util.Random(level.getRandom().nextLong())));
+    }
+
+    /** One tick of a laser. */
+    public void burn(ServerLevel level, Vec3 from, double strength) {
+        strafe(level, from, strength * 4);
+        hurt(level, () -> damage.scorch(strength));
+    }
+
+    /** Hit in the air so badly that nothing is left of it but a burning wreck, it falls on the way it was going. */
+    private void comeDown() {
+        falling = true;
+        com.conasg.modernwarfare.core.math.Vec3 side = body.state().rotation().rotate(new com.conasg.modernwarfare.core.math.Vec3(1, 0, 0));
+        spec.rotor().ifPresent(r -> push(Conv.mc(side.scale(spec.mass() * (random.nextBoolean() ? TUMBLES : -TUMBLES))), Conv.mc(body.state().toWorld(r.tail()))));
+    }
+
+    /** It has reached the ground, and goes up. */
+    private void hitTheGround(ServerLevel level) {
+        falling = false;
+        double litres = Math.max(CRASH_LITRES, fuel.litres());
+        Vec3 at = position();
+        ruin(level);
+        ImpactEffects.burnCrashSite(level, at, litres);
+    }
+
+    private void tickRotor(ServerLevel level) {
+        RotorSpec rotor = spec.rotor().orElse(null);
+        if (rotor == null) {
+            return;
+        }
+        boolean flying = isFlying();
+        for (Entity occupant : getPassengers()) {
+            if (!occupant.isShiftKeyDown()) {
+                sinking.remove(occupant.getUUID());
+            } else if (flying) {
+                sinking.add(occupant.getUUID());
+            }
+        }
+        if (tickCount % REST_CHECK == 0) {
+            entityData.set(DATA_ROTOR, (float) body.rotorSpeed());
+        }
+        if (body.rotorSpeed() > BLADES_BITE && !damage.isWreck()) {
+            chop(level, rotor);
+        }
+    }
+
+    /** The blades cut leaves, break on anything harder, and hurt whoever they meet. */
+    private void chop(ServerLevel level, RotorSpec rotor) {
+        VehicleState s = body.state();
+        ServerPlayer flying = driverSeat() instanceof ServerPlayer player ? player : null;
+        Vec3 hub = Conv.mc(s.toWorld(rotor.hub()));
+        double lean = Math.sqrt(Math.max(0, 1 - s.up().y() * s.up().y())) * rotor.radius() + 0.5;
+        AABB swept = new AABB(hub, hub).inflate(rotor.radius(), lean, rotor.radius());
+        Vec3 struck = null;
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(swept.getMinPosition()), BlockPos.containing(swept.getMaxPosition()))) {
+            BlockState block = level.getBlockState(pos);
+            if (block.isAir() || !rotor.mainReaches(s, Conv.core(Vec3.atCenterOf(pos)), 0.3)) {
+                continue;
+            }
+            if (block.is(VehicleGround.FLATTENS)) {
+                if (flying == null || (flying.mayBuild() && level.mayInteract(flying, pos))) {
+                    level.destroyBlock(pos.immutable(), false, flying);
+                }
+            } else if (!block.getCollisionShape(level, pos).isEmpty()) {
+                struck = Vec3.atCenterOf(pos);
+            }
+        }
+        if (struck != null) {
+            hurt(level, () -> damage.wear(PartSpec.Kind.ROTOR, BLADES_WEAR));
+            level.sendParticles(ParticleTypes.CRIT, struck.x, struck.y, struck.z, 12, 0.4, 0.3, 0.4, 0.6);
+            if (tickCount % 3 == 0) {
+                level.playSound(null, struck.x, struck.y, struck.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.8f, 1.4f);
+            }
+        }
+        Vec3 tail = Conv.mc(s.toWorld(rotor.tail()));
+        for (LivingEntity other : level.getEntitiesOfClass(LivingEntity.class, swept.minmax(new AABB(tail, tail).inflate(rotor.tailRadius())),
+                e -> !e.isSpectator() && !e.isPassengerOfSameVehicle(this))) {
+            com.conasg.modernwarfare.core.math.Vec3 top = Conv.core(other.position().add(0, other.getBbHeight() * 0.8, 0));
+            if (rotor.mainReaches(s, top, 0.3) || rotor.tailReaches(s, top, 0.3)) {
+                other.hurtServer(level, new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(RUN_OVER), this, flying), BLADES_HURT);
+            }
+        }
     }
 
     // --- The ramp ------------------------------------------------------------------------------
@@ -684,8 +855,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             }
         }
         if (level() instanceof ServerLevel server) {
+            body.turnRotor(isRunning());
+            tickRotor(server);
             tickServer(server);
         } else {
+            body.turnRotor(isRunning());
+            bladesBefore = blades;
+            blades += spec.rotor().map(r -> r.turns() * Math.PI / 10).orElse(0.0) * body.rotorSpeed();
             tickClient();
         }
     }
@@ -694,6 +870,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         joltPause = Math.max(0, joltPause - 1);
         wearOn(level);
         useFuel(level);
+        if (falling && (!isFlying() || isInWater())) {
+            hitTheGround(level);
+        }
         if (isRampDown() && body.state().velocity().length() > RAMP_SPEED) {
             setRamp(false);
         }
@@ -857,7 +1036,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         super.onSyncedDataUpdated(data);
         if (DATA_DAMAGE.equals(data) && level().isClientSide() && damage != null) {
             damage.unpack(entityData.get(DATA_DAMAGE));
-            body.handle(enginePower(), damage.flatWheels());
+            handle();
+        }
+        if (DATA_ROTOR.equals(data) && level().isClientSide() && body != null
+                && Math.abs(entityData.get(DATA_ROTOR) - body.rotorSpeed()) > 0.2) {
+            body.setRotorSpeed(entityData.get(DATA_ROTOR));
         }
         if (DATA_FITTINGS.equals(data) && level().isClientSide() && damage != null) {
             damage.setOpenWindows(fitting(WINDOWS));
@@ -865,7 +1048,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (DATA_FUEL.equals(data) && level().isClientSide() && fuel != null) {
             fuel.set(entityData.get(DATA_FUEL) / 10.0);
             damage.setFuel(fuel.share());
-            body.handle(enginePower(), damage.flatWheels());
+            handle();
         }
         if (DATA_ROTATION.equals(data) && level().isClientSide() && body != null && reports.isEmpty()
                 && (tickCount == 0 || body.state().velocity().length() < STILL)
@@ -1008,13 +1191,22 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         shareDamage();
         if (!wasWreck && damage.isWreck()) {
-            ruin(level);
+            if (isFlying()) {
+                comeDown();
+            } else {
+                ruin(level);
+            }
         }
     }
 
     private void shareDamage() {
         entityData.set(DATA_DAMAGE, damage.packed());
+        handle();
+    }
+
+    private void handle() {
         body.handle(enginePower(), damage.flatWheels());
+        body.loseRotors(damage.isWreck() || damage.isLost(PartSpec.Kind.ROTOR), damage.isWreck() || damage.isLost(PartSpec.Kind.TAIL_ROTOR));
     }
 
     // --- Fuel ----------------------------------------------------------------------------------
@@ -1110,7 +1302,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         SoundEvent sound = switch (part.kind()) {
             case WINDOW -> SoundEvents.GLASS_BREAK;
             case WHEEL -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
-            case ENGINE, FUEL_TANK, LAUNCHER, TRACK, TURRET -> SoundEvents.ITEM_BREAK.value();
+            case ENGINE, FUEL_TANK, LAUNCHER, TRACK, TURRET, ROTOR, TAIL_ROTOR -> SoundEvents.ITEM_BREAK.value();
         };
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.NEUTRAL, 1.0f,
                 part.kind() == PartSpec.Kind.WINDOW ? 0.8f : 0.6f);
@@ -1167,6 +1359,17 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         hurt(level, () -> hard[0] = damage.jolt(change, neighbours.isAnyClose()));
         if (hard[0] <= 0) {
             return;
+        }
+        if (spec.rotor().isPresent()) {
+            if (!damage.isWreck() && (hard[0] > SMASHES || damage.isBurning())) {
+                hurt(level, damage::finish);
+                if (!falling) {
+                    ImpactEffects.burnCrashSite(level, position(), CRASH_LITRES);
+                }
+            }
+            if (falling) {
+                hitTheGround(level);
+            }
         }
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL,
                 (float) Math.min(1.0, 0.25 + hard[0] * 0.05), 0.55f);
@@ -1689,6 +1892,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         int seat = seatOf(passenger);
         if (seat >= 0) {
             leftSeat = seat;
+            sinking.remove(passenger.getUUID());
             if (!level().isClientSide()) {
                 setSeat(seat, VehicleSeats.EMPTY);
                 stillTicks = 0;
@@ -1861,6 +2065,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_DAMAGE, List.of());
         builder.define(DATA_CARGO, List.of());
         builder.define(DATA_FUEL, 0);
+        builder.define(DATA_ROTOR, 0.0f);
         builder.define(DATA_RAMP, false);
         builder.define(DATA_FITTINGS, List.of());
         builder.define(DATA_LAUNCHER, List.of());
@@ -1873,6 +2078,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         Quat q = body.state().rotation();
         out.putIntArray("Damage", damage.packed().stream().mapToInt(Integer::intValue).toArray());
         out.putDouble("Scrapped", scrapped);
+        out.putDouble("Rotor", body.rotorSpeed());
+        out.putBoolean("Falling", falling);
         out.putDouble("Fuel", fuel.litres());
         out.putBoolean("Ramp", isRampDown());
         out.putIntArray("Fittings", new int[] {fitting(LIGHTS), fitting(WINDOWS), fitting(SMOKE)});
@@ -1895,6 +2102,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 in.getDoubleOr("TurnW", 1)).normalize();
         in.getIntArray("Damage").ifPresent(saved -> damage.unpack(Arrays.stream(saved).boxed().toList()));
         scrapped = in.getDoubleOr("Scrapped", 0);
+        body.setRotorSpeed(in.getDoubleOr("Rotor", 0));
+        falling = in.getBooleanOr("Falling", false);
+        entityData.set(DATA_ROTOR, (float) body.rotorSpeed());
         fuel.set(in.getDoubleOr("Fuel", spec.fuel().litres())); // full, if saved before there was fuel
         shareFuel();
         shareDamage();

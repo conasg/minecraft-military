@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:aircraft_blades_cut_leaves_and_break_on_stone",
+  "environment": "modern_warfare:aircraft",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 300,
+  "sky_access": true
+}

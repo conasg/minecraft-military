@@ -129,7 +129,7 @@ public abstract class CameraMixin {
             float yaw = (float) state.yawDegrees() + look;
             setRotation(mirrored ? yaw + 180.0f : yaw, mirrored ? -player.getXRot() : player.getXRot());
             setPosition(Conv.mc(state.position()).add(0.0, FOLLOW_HEIGHT, 0.0));
-            move(-getMaxZoom(FOLLOW_DISTANCE), 0.0f, 0.0f);
+            move(-getMaxZoom(vehicle.spec().rotor().isPresent() ? FOLLOW_DISTANCE * 2 : FOLLOW_DISTANCE), 0.0f, 0.0f);
             return;
         }
         setRotation(look, player.getXRot());

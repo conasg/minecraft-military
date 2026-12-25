@@ -228,6 +228,34 @@ public final class Vehicles {
             new Fittings(List.of(lamp(1.30, 1.50, 3.36, 0.085), lamp(-1.30, 1.50, 3.36, 0.085)),
                     pzhShutters(), Optional.of(new SmokeSpec(pzhSmoke())), 0.02, Optional.of(new Armour(35, 25, 20, 15))));
 
+    private static final EngineVoice TURBINES =
+            new EngineVoice("apache", 4, 12.0, 24.0, 0.05, 1.0, 1, 1.0, 0.0, 0.0, 0.2, 0.2, 0.3);
+
+    /**
+     * The American AH-64D Apache, a two-seat attack helicopter. The pilot sits behind the gunner and higher up. It
+     * stands on two wheels under the wings and one under the tail.
+     */
+    public static final VehicleSpec APACHE = new VehicleSpec("apache", 7270,
+            new Vec3(0, 1.75, 0.05),
+            List.of(new Box(-0.95, 0.95, -2.4, 0.95, 1.75, 2.9), new Box(-0.5, 0.95, 2.9, 0.5, 1.75, 4.4),
+                    new Box(-0.5, 1.75, 0.9, 0.5, 2.75, 3.5), new Box(-1.2, 1.75, -2.2, 1.2, 2.9, 0.9),
+                    new Box(-0.35, 1.35, -9.6, 0.35, 2.15, -2.4), new Box(-0.12, 2.15, -9.9, 0.12, 3.5, -8.7),
+                    new Box(-2.6, 1.5, -0.7, 2.6, 1.75, 0.35), new Box(-0.25, 2.9, -0.25, 0.25, 3.7, 0.25)),
+            List.of(new WheelSpec(new Vec3(1.02, 0.20, 1.3), 0.36, 0, 0, 0.441), new WheelSpec(new Vec3(-1.02, 0.20, 1.3), 0.36, 0, 0, 0.441),
+                    new WheelSpec(new Vec3(0, 0.07, -9.3), 0.23, 0, 0, 0.118)),
+            new VehicleSpec.Suspension(1.7, 0.7, 0.42, 0.6, 1.2),
+            new VehicleSpec.Engine(0, 1, 45.0, 14.0, 9.0, 1),
+            TURBINES,
+            new VehicleSpec.Steering(0, 1, 4.0), 1.1, 1.4,
+            new VehicleSpec.Fuel(500, 0.12, 0.75, 2.5),
+            List.of(new SeatSpec(new Vec3(0, 1.60, 1.35), new Vec3(0, 2.50, 1.45), new Vec3(-1.9, 0, 1.9), 0, true),
+                    new SeatSpec(new Vec3(0, 1.12, 2.75), new Vec3(0, 2.02, 2.85), new Vec3(-1.9, 0, 3.0), 0, false)),
+            240, apacheParts(), List.of(),
+            Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            new Fittings(List.of(lamp(0.13, 0.96, 3.62, 0.08), lamp(-0.13, 0.96, 3.62, 0.08)), List.of(), Optional.empty(), 0.35),
+            Optional.of(new RotorSpec(new Vec3(0, 3.75, 0), 7.3, new Vec3(0.32, 3.15, -9.35), 1.4, 14.0, 9.0, 1.3,
+                    Math.toRadians(24), 1.55, 8.0, 4.8)));
+
     private Vehicles() {
     }
 
@@ -474,6 +502,26 @@ public final class Vehicles {
             }
         }
         return tubes;
+    }
+
+    private static List<PartSpec> apacheParts() {
+        return List.of(
+                new PartSpec("engine_left", PartSpec.Kind.ENGINE, new Box(0.55, 1.95, -2.1, 1.2, 2.75, 0.5), 30),
+                new PartSpec("engine_right", PartSpec.Kind.ENGINE, new Box(-1.2, 1.95, -2.1, -0.55, 2.75, 0.5), 30),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.6, 0.95, -1.9, 0.6, 1.6, 0.4), 32),
+                new PartSpec("rotor", PartSpec.Kind.ROTOR, new Box(-0.45, 3.35, -0.45, 0.45, 3.95, 0.45), 34),
+                new PartSpec("tail_rotor", PartSpec.Kind.TAIL_ROTOR, new Box(0.12, 2.6, -9.9, 0.5, 3.7, -8.8), 28),
+                new PartSpec("wheel_left", PartSpec.Kind.WHEEL, new Box(0.9, 0, 0.94, 1.14, 0.72, 1.66), 18, 0),
+                new PartSpec("wheel_right", PartSpec.Kind.WHEEL, new Box(-1.14, 0, 0.94, -0.9, 0.72, 1.66), 18, 1),
+                new PartSpec("wheel_tail", PartSpec.Kind.WHEEL, new Box(-0.1, 0, -9.53, 0.1, 0.46, -9.07), 14, 2),
+                window("windscreen", -0.44, 0.44, 1.90, 2.36, 3.05, 3.52),
+                window("pilot_screen", -0.42, 0.42, 2.46, 2.78, 2.02, 2.28),
+                window("gunner_left", 0.46, 0.50, 1.90, 2.36, 2.34, 3.40),
+                window("gunner_right", -0.50, -0.46, 1.90, 2.36, 2.34, 3.40),
+                window("pilot_left", 0.46, 0.50, 1.90, 2.78, 1.02, 2.20),
+                window("pilot_right", -0.50, -0.46, 1.90, 2.78, 1.02, 2.20),
+                window("roof_gunner", -0.40, 0.40, 2.40, 2.44, 2.36, 2.98),
+                window("roof_pilot", -0.40, 0.40, 2.82, 2.86, 1.02, 1.94));
     }
 
     private static List<PartSpec> larsParts() {

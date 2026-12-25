@@ -167,6 +167,10 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         Input keys = player.input.keyPresses;
         double throttle = (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0);
         double steer = (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0);
+        if (vehicle.spec().rotor().isPresent()) {
+            double climb = (keys.jump() ? 1 : 0) - (keys.shift() ? 1 : 0);
+            return keys.sprint() ? new DriverInput(throttle, 0, true, climb, steer) : new DriverInput(throttle, steer, true, climb, 0);
+        }
         if (vehicle.isBraced()) {
             VehicleLauncher launcher = vehicle.launcher();
             boolean hasCrane = launcher != null && launcher.rack().crane() != null;
@@ -199,6 +203,11 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         if (riding != vehicle) {
             riding = vehicle;
             heading = vehicle.getYRot();
+            if (vehicle.spec().rotor().isPresent() && vehicle.driverSeat() == player) {
+                var keys = Minecraft.getInstance().options;
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.helicopter.keys", keys.keyJump.getTranslatedKeyMessage(),
+                        keys.keyShift.getTranslatedKeyMessage(), keys.keySprint.getTranslatedKeyMessage()));
+            }
             float ahead = heading + (float) vehicle.seatFacing(Math.max(0, vehicle.seatOf(player)));
             player.setYRot(ahead);
             player.yRotO = ahead;

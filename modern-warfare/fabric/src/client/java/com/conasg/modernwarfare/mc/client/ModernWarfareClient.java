@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
 import com.conasg.modernwarfare.mc.client.vehicle.Headlights;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.LauncherSound;
+import com.conasg.modernwarfare.mc.client.vehicle.RotorSound;
 import com.conasg.modernwarfare.mc.client.vehicle.TrackSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
@@ -245,6 +246,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.LEOPARD));
         EntityRenderers.register(ModernWarfareRegistries.PZH,
                 ctx -> new VehicleRenderer(ctx, Vehicles.PZH));
+        EntityRenderers.register(ModernWarfareRegistries.APACHE,
+                ctx -> new VehicleRenderer(ctx, Vehicles.APACHE));
         EntityRenderers.register(ModernWarfareRegistries.FALLING_TREE, FallingTreeRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.ROCKET_POD_ENTITY, RocketPodRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
@@ -375,6 +378,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 VehicleSound.start(mc.getSoundManager(), vehicle);
                 if (vehicle.spec().tracks().isPresent()) {
                     mc.getSoundManager().play(new TrackSound(vehicle));
+                }
+                if (vehicle.spec().rotor().isPresent()) {
+                    RotorSound.start(mc.getSoundManager(), vehicle);
                 }
                 if (vehicle.launcher() != null) {
                     mc.getSoundManager().play(new LauncherSound(vehicle, vehicle.launcher()::effort));

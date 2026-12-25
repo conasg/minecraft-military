@@ -51,7 +51,8 @@ public final class FuelTank {
 
     /** One tick of the engine running. Idling costs little, and high revs under load cost most. */
     public void burn(double speed, double throttle) {
-        double work = Math.min(1, Math.abs(throttle)) * EngineNote.revs(spec.engine(), speed, throttle);
+        // A helicopter works hardest to lift, and that is what its throttle says
+        double work = Math.min(1, Math.abs(throttle)) * (spec.rotor().isPresent() ? 1 : EngineNote.revs(spec.engine(), speed, throttle));
         VehicleSpec.Fuel f = spec.fuel();
         set(litres - (f.idle() + (f.flatOut() - f.idle()) * work) * 0.05);
     }

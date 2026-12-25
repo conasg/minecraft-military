@@ -393,7 +393,7 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
     s.region("ball", 32, 32, 16, 16, "101111", 0.05, 1).rect(3, 2, 4, 3, "4a4d4a")
     for i, (name, dark, light) in enumerate((("LAY", "1d4a24", "3c9a4a"), ("CRANE", "8a6a12", "e0b02c"), ("FIRE", "7c1a13", "d8281a"), ("JACKS", "8a6a12", "e0b02c"))):
         s.region(name, i * 16, 48, 16, 16, light, 0.03, 1).radial([(1.0, dark), (0.8, light)])
-    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking", "button_lay", "button_crane", "button_fire", "button_jacks")}
+    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking", "collective", "button_lay", "button_crane", "button_fire", "button_jacks")}
     parts["toggle"].lathe([("bright", [(0.0035, 0.0), (0.0050, 0.022), (0.0062, 0.030), (0.0045, 0.036), (0.0, 0.037)])], frame((0, 0, 0.004), "z"), 8)
     knob = parts["knob"]
     knob.lathe([("knob", [(0.021, 0.005), (0.019, 0.022), (0.016, 0.024), (0.0, 0.024)])], frame((0, 0, 0), "z"), 12)
@@ -439,6 +439,12 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
     parking.lathe([("ball", [(0.016, 0.18), (0.018, 0.20), (0.017, 0.29), (0.0, 0.295)])], frame((0, 0, 0), "z"), 8)
     parking.lathe([("SMOKE", [(0.007, 0.29), (0.007, 0.305), (0.0, 0.307)])], frame((0, 0, 0), "z"), 8)
     parking.lathe([("bright", [(0.0, -0.02), (0.022, -0.02), (0.022, 0.02), (0.0, 0.02)])], frame((0, 0, 0), "x"), 8)
+    # A helicopter's lever beside the seat, lying forward from its hinge
+    collective = parts["collective"]
+    collective.lathe([("bright", [(0.0, -0.03), (0.020, -0.03), (0.020, 0.03), (0.0, 0.03)])], frame((0, 0, 0), "x"), 8)
+    collective.lathe([("chassis", [(0.013, 0.0), (0.013, 0.30)]), ("rubber", [(0.019, 0.30), (0.021, 0.42), (0.0, 0.43)])], frame((0, 0, 0), "z"), 8)
+    collective.box((-0.024, -0.016, 0.42), (0.024, 0.026, 0.48), "knob", "knob")
+    collective.box((-0.006, 0.026, 0.44), (0.006, 0.034, 0.455), "SMOKE")
     return s, parts
 
 
@@ -453,7 +459,7 @@ def place_moving(parts: dict[str, Part], panels, levers, gun: Matrix, turret: Ma
         for (_, n, _) in panel["dial"]:
             yield parts["needle"], m @ Matrix.Translation((n[0], n[1], 0)) @ Matrix.Rotation(math.radians(120), 4, "Z") @ Matrix.Diagonal((n[2], n[2], n[2], 1))
     for what, where, at in levers:
-        name = {"GEAR": "gear", "THROTTLE": "pedal", "BRAKE": "pedal", "GRIPS": "grips", "BREECH": "breech", "PARKING": "parking"}[what]
+        name = {"GEAR": "gear", "THROTTLE": "pedal", "BRAKE": "pedal", "GRIPS": "grips", "BREECH": "breech", "PARKING": "parking", "COLLECTIVE": "collective"}[what]
         yield parts[name], {"hull": Matrix.Identity(4), "turret": turret, "gun": gun}[where] @ Matrix.Translation(at) @ Matrix.Rotation(math.radians(-38 if what == "PARKING" else 0), 4, "X")
 
 

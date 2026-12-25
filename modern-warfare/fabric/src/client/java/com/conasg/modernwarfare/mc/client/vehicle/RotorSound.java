@@ -1,0 +1,75 @@
+package com.conasg.modernwarfare.mc.client.vehicle;
+
+import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+
+/**
+ * One part of what a helicopter sounds like: the blades close by, their beat from far away, or the engines. The loops are
+ * made by {@code blender/build_rotor_sounds.py}.
+ */
+public final class RotorSound extends AbstractTickableSoundInstance {
+
+    private enum Part { BLADES, FAR, TURBINE }
+
+    /** Beyond this only the beat is left, in blocks. */
+    private static final double NEAR = 45;
+    private static final double FAR = 130;
+    private static final float ABOARD = 0.5f;
+
+    private final VehicleEntity vehicle;
+    private final Part part;
+
+    public static void start(SoundManager sounds, VehicleEntity vehicle) {
+        sounds.play(new RotorSound(vehicle, ModernWarfareSounds.ROTOR_BLADES, Part.BLADES));
+        sounds.play(new RotorSound(vehicle, ModernWarfareSounds.ROTOR_FAR, Part.FAR));
+        sounds.play(new RotorSound(vehicle, ModernWarfareSounds.ROTOR_TURBINE, Part.TURBINE));
+    }
+
+    private RotorSound(VehicleEntity vehicle, SoundEvent sound, Part part) {
+        super(sound, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
+        this.vehicle = vehicle;
+        this.part = part;
+        this.looping = true;
+        this.delay = 0;
+        this.volume = 0.0f;
+        tick();
+    }
+
+    @Override
+    public boolean canStartSilent() {
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        if (vehicle.isRemoved()) {
+            stop();
+            return;
+        }
+        x = vehicle.getX();
+        y = vehicle.getY() + 3.0;
+        z = vehicle.getZ();
+        double speed = vehicle.rotorSpeed();
+        VehicleState state = vehicle.state();
+        // Blades biting hard, as in a turn or a stop, slap louder
+        double load = Math.min(1, state.throttle() * 1.5);
+        Minecraft mc = Minecraft.getInstance();
+        double away = mc.getSoundManager().getListenerTransform().position().distanceTo(vehicle.position());
+        double close = Math.clamp((FAR - away) / (FAR - NEAR), 0.0, 1.0);
+        double loud = switch (part) {
+            case BLADES -> speed * speed * (0.45 + 0.55 * load) * close;
+            case FAR -> speed * speed * (0.5 + 0.5 * load) * (1 - close);
+            case TURBINE -> Math.min(1, speed * 1.6) * 0.55 * close * (vehicle.isRunning() ? 1 : speed * 0.5);
+        };
+        boolean aboard = mc.player != null && mc.player.getVehicle() == vehicle && mc.options.getCameraType().isFirstPerson();
+        volume = (float) (loud * (aboard ? ABOARD : 1));
+        pitch = (float) Math.clamp(part == Part.TURBINE ? 0.55 + 0.45 * speed : speed, 0.5, 1.2);
+    }
+}

@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
 import com.conasg.modernwarfare.mc.airdefense.GunCover;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.wiring.RadarLinks;
 import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -54,6 +55,8 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
     public static final int ROUNDS_PER_TICK = 2;
     /** Effective burst damage per tick (~23 HP/s — shreds drones in ~0.4s, Phantoms/missiles in ~0.9s). */
     public static final float DAMAGE_PER_TICK = 1.15f;
+    /** How much more a tick of its fire does to a helicopter, which has far more to lose than a drone. */
+    private static final double SHELLS_ON_HULLS = 6;
     /** Power draw per firing tick when requirePower is enabled. */
     public static final int ENERGY_PER_TICK = 20;
     /** World offset from block origin to the 6-barrel gun gimbal pivot. */
@@ -432,6 +435,9 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
             drone.applyPointDefenseDamage(level, dmg, tumbleChance);
         } else if (target instanceof CruiseMissileEntity missile) {
             missile.applyPointDefenseDamage(level, dmg, tumbleChance);
+        } else if (target instanceof VehicleEntity vehicle) {
+            vehicle.strafe(level, muzzleWorldPos(), dmg * SHELLS_ON_HULLS);
+            level.sendParticles(ParticleTypes.CRIT, fxPos.x, fxPos.y, fxPos.z, 2, 0.6, 0.4, 0.6, 0.1);
         } else if (target instanceof LivingEntity living) {
             // Reset Minecraft's 10-tick damageCooldownTime so continuous 4,500 RPM 20mm fire shreds flyers cleanly
             living.damageCooldownTime = 0;
@@ -508,6 +514,9 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
         if (entity instanceof DroneEntity drone) {
             return !drone.isCrippled();
         }
+        if (entity instanceof VehicleEntity vehicle) {
+            return vehicle.isWorthShootingDown();
+        }
         return entity instanceof LivingEntity;
     }
 
@@ -517,6 +526,9 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
         }
         if (entity instanceof DroneEntity d) {
             return d.isCrippled();
+        }
+        if (entity instanceof VehicleEntity vehicle) {
+            return !vehicle.isWorthShootingDown();
         }
         return false;
     }

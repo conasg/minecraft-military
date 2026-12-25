@@ -4,6 +4,7 @@ import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.sensing.Track;
 import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
 import com.conasg.modernwarfare.mc.airdefense.LayerMode;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.wiring.RadarLinks;
 import com.conasg.modernwarfare.mc.wiring.WireTerminalBlockEntity;
 import com.conasg.overpressure.mc.api.OverpressureQueries;
@@ -283,6 +284,9 @@ public class LaserTurretBlockEntity extends WireTerminalBlockEntity {
             drone.applyPointDefenseDamage(level, DAMAGE_PER_TICK, tumbleChance);
         } else if (target instanceof CruiseMissileEntity missile) {
             missile.applyPointDefenseDamage(level, DAMAGE_PER_TICK, tumbleChance);
+        } else if (target instanceof VehicleEntity vehicle) {
+            vehicle.burn(level, apertureWorldPos(), DAMAGE_PER_TICK);
+            level.sendParticles(ParticleTypes.SMOKE, aim.x, aim.y, aim.z, 2, 0.3, 0.3, 0.3, 0.02);
         } else if (target instanceof LivingEntity living) {
             living.setRemainingFireTicks(40);
             // Reset damageCooldownTime so continuous laser heating deals its full 10 HP/s burn to flyers
@@ -393,6 +397,9 @@ public class LaserTurretBlockEntity extends WireTerminalBlockEntity {
         if (entity instanceof DroneEntity drone) {
             return !drone.isCrippled();
         }
+        if (entity instanceof VehicleEntity vehicle) {
+            return vehicle.isWorthShootingDown();
+        }
         return entity instanceof LivingEntity;
     }
 
@@ -402,6 +409,9 @@ public class LaserTurretBlockEntity extends WireTerminalBlockEntity {
         }
         if (entity instanceof DroneEntity d) {
             return d.isCrippled();
+        }
+        if (entity instanceof VehicleEntity vehicle) {
+            return !vehicle.isWorthShootingDown();
         }
         return false;
     }

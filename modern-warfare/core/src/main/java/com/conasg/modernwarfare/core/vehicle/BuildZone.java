@@ -47,7 +47,7 @@ public record BuildZone(int minX, int minZ, int maxX, int maxZ, int floor) {
      * @param turns quarter turns clockwise from south, as the game counts them
      */
     public Box space(VehicleSpec vehicle, int turns) {
-        Box b = VehicleBody.worldBounds(facing(turns), middle(), vehicle.outline());
+        Box b = VehicleBody.worldBounds(facing(turns), middle(), vehicle.room());
         return new Box(b.minX(), floor + CLEARANCE, b.minZ(), b.maxX(), b.maxY(), b.maxZ());
     }
 

@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.radar;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
@@ -45,7 +46,7 @@ public enum TargetCategory {
     },
 
     /**
-     * Configured aircraft: any entity whose type id matches the {@code trackedAircraftTypes}
+     * Our own helicopters, and configured aircraft: any entity whose type id matches the {@code trackedAircraftTypes}
      * config patterns — Create (Aeronautics) contraptions, airplane mods, modded flying mobs.
      * Same genuine-altitude gate as flyers, so ground contraptions (trains, carts, parked
      * machines) are ignored; only things actually in the air read as aircraft.
@@ -53,7 +54,7 @@ public enum TargetCategory {
     AIRCRAFT(true) {
         @Override
         public boolean matches(Entity e) {
-            return AircraftTypes.matches(e) && genuinelyAirborne(e);
+            return (e instanceof VehicleEntity vehicle ? vehicle.isWorthShootingDown() : AircraftTypes.matches(e)) && genuinelyAirborne(e);
         }
     },
 

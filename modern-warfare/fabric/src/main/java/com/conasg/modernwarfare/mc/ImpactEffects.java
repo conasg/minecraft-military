@@ -215,6 +215,12 @@ public final class ImpactEffects {
         DelayedEffects.schedule(4, () -> scatterFuelFire(level, x, y, z, CRUISE_FIRE_RADIUS, CRUISE_MAX_FIRES));
     }
 
+    /** The fires round an aircraft that has come down with fuel aboard. */
+    public static void burnCrashSite(ServerLevel level, Vec3 at, double litres) {
+        double much = Math.min(1, litres / 200);
+        DelayedEffects.schedule(4, () -> scatterFuelFire(level, at.x, at.y, at.z, 3.5 + 4.5 * much, (int) (8 + 26 * much)));
+    }
+
     private static void igniteNearby(ServerLevel level, BlockPos at, double radius, float seconds) {
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, new AABB(at).inflate(radius))) {
             entity.igniteForSeconds(seconds);
