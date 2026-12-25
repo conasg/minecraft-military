@@ -94,6 +94,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -142,6 +143,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** See {@link VehicleTurret#packed}. Empty for vehicles without one. */
     private static final EntityDataAccessor<List<Integer>> DATA_TURRET =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** See {@link VehicleArms#packed}. Empty for vehicles without any. */
+    private static final EntityDataAccessor<List<Integer>> DATA_ARMS =
+            SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     /** Tenths of a litre in the tank. */
     private static final EntityDataAccessor<Integer> DATA_FUEL =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
@@ -174,6 +178,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final int GLIDE_QUEUE = 4;
     /** Faster than this, the ramp is drawn up. */
     private static final double RAMP_SPEED = 1.5;
+    /** How often decoys can be thrown out for one box of them. */
+    private static final int DECOYS_IN_BOX = 4;
     /** Blocks per tick, as a smoke grenade leaves its tube. */
     private static final double SMOKE_SPEED = 1.15;
     /** Someone on foot inside is where the server last heard, which is a few ticks behind: this many seconds. */
@@ -236,6 +242,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private final VehicleLauncher launcher;
     @Nullable
     private final VehicleTurret turret;
+    @Nullable
+    private final VehicleArms arms;
 
     private final VehicleNeighbours neighbours = new VehicleNeighbours(this);
 
@@ -283,6 +291,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         this.fuel = new FuelTank(spec);
         this.launcher = spec.launcher().map(l -> new VehicleLauncher(this, l)).orElse(null);
         this.turret = spec.turret().map(t -> new VehicleTurret(this, t)).orElse(null);
+        this.arms = spec.arms().map(a -> new VehicleArms(this, a)).orElse(null);
         this.jackDrops = new double[spec.launcher().map(l -> l.jacks().size()).orElse(0)];
         this.before = body.state();
         this.wheels = new double[spec.wheels().size()];
@@ -335,6 +344,37 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     @Nullable
     public VehicleLauncher launcher() {
         return launcher;
+    }
+
+    /** Its weapons, if it is an aircraft that has any. */
+    @Nullable
+    public VehicleArms arms() {
+        return arms;
+    }
+
+    private void shareArms() {
+        if (arms != null) {
+            entityData.set(DATA_ARMS, arms.packed());
+        }
+    }
+
+    /** How many shells of a kind it has room for, wherever they go. */
+    private int room(ShellKind kind) {
+        return turret != null ? turret.spec().room(kind) : arms != null ? arms.spec().room(kind) : 0;
+    }
+
+    private int rounds(ShellKind kind) {
+        return turret != null ? turret.gun().rounds(kind) : arms != null ? arms.store().rounds(kind) : 0;
+    }
+
+    private void setRounds(ShellKind kind, int count) {
+        if (turret != null) {
+            turret.gun().setRounds(kind, count);
+            shareTurret();
+        } else if (arms != null) {
+            arms.store().setRounds(kind, count);
+            shareArms();
+        }
     }
 
     /** Its turret, if it has one with a gun. */
@@ -778,7 +818,29 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 SoundSource.NEUTRAL, 0.5f, which.shutter() ? 0.8f : 1.5f);
     }
 
+    private void loadDecoys(ServerLevel level, Player player, ItemStack held) {
+        VehicleArms mine = Objects.requireNonNull(arms);
+        int full = mine.spec().decoys();
+        if (mine.store().decoys() == full) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.full", held.getHoverName()));
+            return;
+        }
+        mine.store().setDecoys(mine.store().decoys() + DECOYS_IN_BOX);
+        shareArms();
+        player.sendOverlayMessage(Component.translatable("message.modern_warfare.helicopter.decoys", mine.store().decoys(), full));
+        held.consume(1, player);
+        level.playSound(null, player.blockPosition(), SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.PLAYERS, 0.8f, 0.7f);
+    }
+
     private void fireSmoke(ServerLevel level, Player player, int seat) {
+        if (arms != null) {
+            if (arms.throwDecoys(level)) {
+                shareArms();
+            } else if (arms.store().decoys() == 0) {
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.helicopter.no_decoys"));
+            }
+            return;
+        }
         SmokeSpec smoke = spec.fittings().smoke().orElse(null);
         if (smoke == null || isBehindRamp(seat)) {
             return;
@@ -885,6 +947,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             turret.tick(level);
             shareTurret();
         }
+        if (arms != null) {
+            arms.tick(level);
+            shareArms();
+        }
         if (driverSeat() instanceof ServerPlayer) {
             stillTicks = 0;
             if (tickCount % 20 == 0) {
@@ -964,6 +1030,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (turret != null) {
             turret.follow(entityData.get(DATA_TURRET));
+        }
+        if (arms != null) {
+            arms.follow(entityData.get(DATA_ARMS));
         }
         rolled += body.state().forwardSpeed() * 0.05;
         swung += Math.toRadians(net.minecraft.util.Mth.wrapDegrees(body.state().yawDegrees() - before.yawDegrees()));
@@ -1255,11 +1324,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         fuel.set(spec.fuel().litres());
         shareFuel();
         fit(fitting(LIGHTS), fitting(WINDOWS), spec.fittings().smoke().map(SmokeSpec::full).orElse(0));
-        if (turret != null) {
-            for (ShellKind kind : ShellKind.values()) {
-                turret.gun().setRounds(kind, turret.spec().room(kind));
-            }
-            shareTurret();
+        for (ShellKind kind : ShellKind.values()) {
+            setRounds(kind, room(kind));
+        }
+        if (arms != null) {
+            arms.store().setDecoys(arms.spec().decoys());
+            shareArms();
         }
     }
 
@@ -1323,15 +1393,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         shareCargo();
         Vec3 middle = getBoundingBox().getCenter();
         OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z, litres);
-        if (turret != null) {
-            double shells = 0;
-            for (ShellKind kind : ShellKind.values()) {
-                shells += turret.gun().rounds(kind) * kind.cooksOff();
-                turret.gun().setRounds(kind, 0);
-            }
-            if (shells > 0) {
-                OverpressureBridge.cookOffRockets(level, middle.x, middle.y, middle.z, (int) shells);
-            }
+        double shells = 0;
+        for (ShellKind kind : ShellKind.values()) {
+            shells += rounds(kind) * kind.cooksOff();
+            setRounds(kind, 0);
+        }
+        if (shells > 0) {
+            OverpressureBridge.cookOffRockets(level, middle.x, middle.y, middle.z, (int) shells);
         }
         if (launcher != null) {
             int rockets = launcher.rack().pod() == PodKind.MISSILE ? 6 * launcher.rack().rockets()
@@ -1503,26 +1571,29 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Loads a box of shells into the turret's racks. */
     void loadShells(ServerLevel level, Player player, ItemStack box, ShellKind kind) {
-        if (turret == null || damage.isWreck() || player.getCooldowns().isOnCooldown(box)) {
+        if ((turret == null && arms == null) || damage.isWreck() || player.getCooldowns().isOnCooldown(box)) {
             return;
         }
-        int full = turret.spec().room(kind);
+        int full = room(kind);
         if (full == 0) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.wrong_gun", getName()));
             return;
         }
-        if (turret.gun().room(kind) == 0) {
+        if (isFlying()) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.helicopter.land_to_load"));
+            return;
+        }
+        if (rounds(kind) == full) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.full", box.getHoverName()));
             return;
         }
         if (kind == ShellKind.MISSILE && !canReachTow(player)) {
             return;
         }
-        turret.gun().setRounds(kind, turret.gun().rounds(kind) + kind.inBox());
-        shareTurret();
+        setRounds(kind, rounds(kind) + kind.inBox());
         player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.loaded", box.getHoverName(),
-                turret.gun().rounds(kind), full));
-        player.getCooldowns().addCooldown(box, kind == ShellKind.MISSILE ? TOW_LOADING_TICKS : LOADING_TICKS);
+                rounds(kind), full));
+        player.getCooldowns().addCooldown(box, kind.isMissile() ? TOW_LOADING_TICKS : LOADING_TICKS);
         box.consume(1, player);
         level.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
     }
@@ -1755,6 +1826,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return null;
     }
 
+    /** Whether somebody sits there. */
+    public boolean isTaken(int seat) {
+        return seat < spec.seats().size() && entityData.get(DATA_SEATS).get(seat) != VehicleSeats.EMPTY;
+    }
+
     private boolean isFree(int seat) {
         for (int i = 0; i < spec.cargo().size(); i++) {
             if (spec.cargo().get(i).seat() == seat && !cargo(i).isAir()) {
@@ -1801,8 +1877,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             loadSmoke(level, player, player.getItemInHand(hand));
             return InteractionResult.SUCCESS;
         }
-        if (!damage.isWreck() && turret != null && player.getItemInHand(hand).getItem() instanceof ShellBoxItem box) {
+        if (!damage.isWreck() && (turret != null || arms != null) && player.getItemInHand(hand).getItem() instanceof ShellBoxItem box) {
             loadShells(level, player, player.getItemInHand(hand), box.kind());
+            return InteractionResult.SUCCESS;
+        }
+        if (!damage.isWreck() && arms != null && player.getItemInHand(hand).is(ModernWarfareRegistries.MOD_CHAFF)) {
+            loadDecoys(level, player, player.getItemInHand(hand));
             return InteractionResult.SUCCESS;
         }
         if (!damage.isWreck() && handleLauncher(level, player, hand)) {
@@ -1982,10 +2062,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             if (smokeGrenades() > 0) {
                 drop(level, position().add(0, 1, 0), new ItemStack(ModernWarfareRegistries.SMOKE_GRENADE_ITEM, smokeGrenades()));
             }
-            if (turret != null) {
-                for (ShellKind kind : ShellKind.values()) {
-                    dropShells(level, kind);
-                }
+            for (ShellKind kind : ShellKind.values()) {
+                dropShells(level, kind);
             }
             PodKind pod = launcher == null ? null : launcher.rack().pod();
             if (pod != null) {
@@ -2024,7 +2102,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Only whole boxes: nobody wants loose shells. */
     private void dropShells(ServerLevel level, ShellKind kind) {
-        int boxes = turret == null ? 0 : turret.gun().rounds(kind) / kind.inBox();
+        int boxes = rounds(kind) / kind.inBox();
         if (boxes > 0) {
             drop(level, position().add(0, 1, 0), new ItemStack(ShellBoxItem.of(kind), boxes));
         }
@@ -2070,6 +2148,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_FITTINGS, List.of());
         builder.define(DATA_LAUNCHER, List.of());
         builder.define(DATA_TURRET, List.of());
+        builder.define(DATA_ARMS, List.of());
         builder.define(DATA_AIM, List.of());
     }
 
@@ -2086,6 +2165,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         cargo.save(out);
         if (launcher != null) {
             out.putIntArray("Launcher", launcher.rack().packed().stream().mapToInt(Integer::intValue).toArray());
+        }
+        if (arms != null) {
+            out.putIntArray("Arms", arms.store().packed().stream().mapToInt(Integer::intValue).toArray());
         }
         if (turret != null) {
             out.putIntArray("Turret", turret.packed().stream().mapToInt(Integer::intValue).toArray());
@@ -2117,6 +2199,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             in.getIntArray("Launcher").ifPresent(saved ->
                     launcher.rack().unpack(Arrays.stream(saved).boxed().toList()));
             shareLauncher();
+        }
+        if (arms != null) {
+            in.getIntArray("Arms").ifPresent(saved -> arms.unpack(Arrays.stream(saved).boxed().toList()));
+            shareArms();
         }
         if (turret != null) {
             in.getIntArray("Turret").ifPresent(saved -> turret.unpack(Arrays.stream(saved).boxed().toList()));

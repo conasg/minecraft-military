@@ -48,6 +48,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `H` / `B` / `N` — in a vehicle: head lamps (driver) / your own window / fire the smoke grenades (crew).
   - `G` — lower or raise a rocket launcher's jacks, work the HIMARS's crane, or move a ramp. In its gunner's seat the movement keys aim and jump fires.
   - Helicopter: movement keys fly ahead, back and turn; jump climbs, sneak sinks, sprint with left or right slides. Jump and sneak together bail out in the air.
+  - An aircraft's weapons, from either seat: look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -164,6 +165,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - An aircraft destroyed in the air is `falling`: a wreck that keeps its speed and its crew until it lands, and only then goes through `ruin` and `ImpactEffects.burnCrashSite`. A missile hurts it through `VehicleEntity.pepper`, guns and lasers through `strafe` and `burn`. `isWorthShootingDown` is what every air defence asks.
 - In GameTests a mock player as pilot leaves the server flying it, hands off. Keep helicopters above the arena: its walls are closer than the blades are long. Load one with `Rotor` 1 to start in the air.
 - `RotorMeshes` draws the blades and their blur (`rotor_disc`, shared), `FlightHud` the numbers before the eye, `RotorSound` three loops from `build_rotor_sounds.py`. The disc of blur has to stay faint, as the crew look through it.
+- An aircraft's weapons are an `ArmsSpec` (`:core`), whose numbers must match `build_apache.py`. `VehicleArms` gives each seat its own aim and weapon; `ArmsSpec.choices` says who has what, and somebody alone must always be able to fire everything from the pilot's seat. `AirArms` counts what is left, `GunMount` turns the gun, `NoseAim` brings the nose round for rockets.
+- `AirSight` is what the player does with them, `ArmsHud` what they read. It sends the direction from the camera in the nose to whatever is in the middle of the screen, so aiming works from the seat, the camera and third person alike. It shares its keys and magnification with `GunnerSight`.
+- `HunterFlight` (`:core`) steers a Hellfire, `HunterMissileEntity` finds out what it meets. `MissileWarhead` is what it and the TOW do when they strike, `Sightline` the range finder of every sight. `ArmsTest` holds how well they hit.
 - A vehicle of 40 t or more fells trees (`VehicleSpec.fellsTrees`). `Trees` tells a tree by leaves that grew there, `VehicleGround` lets the vehicle through on both sides, and `FallingTreeEntity` is the tree on its way down, timed by `TreeFall` (`:core`). Never ask which vehicle it is; ask what its spec says.
 - The hull's deck and the turret's roof need holes above the places where people sit (`Hide.lid`), or the crew look down on the outside paint. To find gaps, shut every window, put a bright floor under the vehicle and look round from each seat.
 - `GunnerSight.pull` notes every click of the fire button, as a quick one can be over before the tick looks at the button.

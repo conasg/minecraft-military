@@ -192,7 +192,7 @@ public final class Shells {
         }
         for (Obstacle o : inTheWay(shell, from, to)) {
             Vec3 where = from.lerp(to, o.along);
-            if (shell.kind.blasts() && shell.kind != ShellKind.MISSILE) {
+            if (shell.kind.blasts() && !shell.kind.isMissile()) {
                 explode(shell, where);
                 return false;
             }

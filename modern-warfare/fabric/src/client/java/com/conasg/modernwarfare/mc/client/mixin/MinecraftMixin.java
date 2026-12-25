@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.CockpitHands;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.LoaderHands;
@@ -40,6 +41,9 @@ public abstract class MinecraftMixin {
         } else if (GunnerSight.isOn()) {
             GunnerSight.pull();
             cir.setReturnValue(false);
+        } else if (AirSight.isArmed()) {
+            AirSight.pull();
+            cir.setReturnValue(false);
         } else if (LoaderHands.isAtWork()) {
             cir.setReturnValue(false);
         }
@@ -47,7 +51,7 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void ordnance$suppressContinueAttack(boolean leftClick, CallbackInfo ci) {
-        if (FpvController.active() || GunnerSight.isOn() || LoaderHands.isAtWork()) {
+        if (FpvController.active() || GunnerSight.isOn() || AirSight.isArmed() || LoaderHands.isAtWork()) {
             ci.cancel();
         }
     }
@@ -64,6 +68,8 @@ public abstract class MinecraftMixin {
             }
             ci.cancel();
         } else if (!GunnerSight.isOn() && CockpitHands.press()) {
+            ci.cancel();
+        } else if (AirSight.toggle()) {
             ci.cancel();
         } else if (GunnerSight.toggle()) {
             ci.cancel();

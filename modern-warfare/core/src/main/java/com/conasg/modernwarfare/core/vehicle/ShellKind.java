@@ -1,6 +1,6 @@
 package com.conasg.modernwarfare.core.vehicle;
 
-/** What a turret's guns fire. Real ones fly two or three times as fast, too quick to see over a view this short. */
+/** What turrets and aircraft fire. Real ones fly two or three times as fast, too quick to see over a view this short. */
 public enum ShellKind {
     /** A dense dart. Goes through walls and armour, and only hurts what it hits. */
     ARMOUR_PIERCING(500, 70, 75, 100, 2.5, 0.5, 0, 25, 0, 0.01, 0),
@@ -15,7 +15,13 @@ public enum ShellKind {
     /** A tank's other round: a jet that goes through armour, inside a charge that brings down walls. */
     HEAT(550, 750, 430, 400, 5, 40, 0, 1, 30, 0.25, 26000),
     /** A 155 mm howitzer shell: ten kilograms of explosive, and splinters that go through thin steel. */
-    HOWITZER(350, 220, 60, 400, 1.2, 60, 0, 1, 150, 0.4, 42000);
+    HOWITZER(350, 220, 60, 400, 1.2, 60, 0, 1, 150, 0.4, 42000),
+    /** From the gun under a helicopter's nose: bursts like {@link #EXPLOSIVE}, and goes through thin armour. */
+    CHAIN_GUN(420, 26, 38, 100, 0, 1, 4, 50, 0, 0.01, 0),
+    /** A 70 mm rocket that flies where it was pointed. */
+    ROCKET(240, 170, 60, 300, 1.2, 10, 0, 7, 9, 0.4, 0),
+    /** A missile that finds its own way. {@link HunterFlight} moves it, and its warhead is that of {@link #MISSILE}. */
+    HUNTER(HunterFlight.FASTEST, 700, 800, 200, 7, 40, 0, 1, 70, 1, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -106,6 +112,11 @@ public enum ShellKind {
     /** How hard firing one shoves the vehicle, in kilogram blocks per second. 0 if nobody would notice. */
     public double recoil() {
         return recoil;
+    }
+
+    /** Whether it flies by itself as a missile, rather than with the other shells. */
+    public boolean isMissile() {
+        return this == MISSILE || this == HUNTER;
     }
 
     /** Whether it bursts into splinters. */

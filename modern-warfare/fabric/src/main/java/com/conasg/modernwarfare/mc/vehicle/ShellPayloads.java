@@ -26,7 +26,8 @@ public final class ShellPayloads {
     }
 
     /**
-     * Gunner or commander to server, every tick at the sight. The angles are the game's own.
+     * Gunner or commander to server, every tick at the sight, or the crew of an aircraft, all the time. The angles are the
+     * game's own.
      *
      * @param beside whether the machine gun beside the cannon should fire
      */
@@ -116,9 +117,13 @@ public final class ShellPayloads {
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(Aim.TYPE, (p, ctx) -> {
-            VehicleTurret turret = ctx.player().getVehicle() instanceof VehicleEntity vehicle ? vehicle.turret() : null;
-            if (turret != null && Float.isFinite(p.yaw() + p.pitch())) {
-                turret.hold(ctx.player(), p.yaw(), p.pitch(), p.fire(), p.beside(), p.kind());
+            if (!(ctx.player().getVehicle() instanceof VehicleEntity vehicle) || !Float.isFinite(p.yaw() + p.pitch())) {
+                return;
+            }
+            if (vehicle.turret() != null) {
+                vehicle.turret().hold(ctx.player(), p.yaw(), p.pitch(), p.fire(), p.beside(), p.kind());
+            } else if (vehicle.arms() != null) {
+                vehicle.arms().hold(ctx.player(), p.yaw(), p.pitch(), p.fire(), p.kind());
             }
         });
     }

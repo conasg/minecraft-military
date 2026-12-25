@@ -2,14 +2,22 @@ package com.conasg.modernwarfare.mc.gametest;
 
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
+import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -87,7 +95,7 @@ public class AircraftGameTests {
         VehicleEntity apache = hovering(helper, 6);
         double from = apache.getX();
         apache.push(new Vec3(Vehicles.APACHE.mass() * 14, 0, 0),
-                com.conasg.modernwarfare.mc.flight.Conv.mc(apache.state().toWorld(Vehicles.APACHE.balance())));
+                Conv.mc(apache.state().toWorld(Vehicles.APACHE.balance())));
         boolean[] hit = new boolean[1];
         double[] carried = new double[1];
         helper.runAfterDelay(3, () -> {
@@ -133,6 +141,142 @@ public class AircraftGameTests {
             check(battery.launchCount() == 1, "waiting for the launch");
             check(!apache.damage().isUnhurt(), "waiting for the hit");
             apache.discard();
+        });
+    }
+
+    private static VehicleArms arms(VehicleEntity vehicle) {
+        VehicleArms arms = vehicle.arms();
+        if (arms == null) {
+            throw assertFail("it should have weapons");
+        }
+        return arms;
+    }
+
+    private static void sit(ServerPlayer player, VehicleEntity vehicle, int seat) {
+        player.setPos(vehicle.position());
+        check(player.getVehicle() == vehicle || player.startRiding(vehicle, true, true), "there is room");
+        if (vehicle.seatOf(player) != seat) {
+            vehicle.nextSeat(player);
+        }
+        check(vehicle.seatOf(player) == seat, "in seat " + seat + ", not " + vehicle.seatOf(player));
+    }
+
+    /** What a crew member's own game sends each tick. */
+    private static void aim(ServerPlayer crew, VehicleEntity vehicle, Vec3 at, boolean fire, ShellKind kind) {
+        Vec3 way = at.subtract(Conv.mc(arms(vehicle).sight(1.0f)));
+        arms(vehicle).hold(crew, Math.toDegrees(Math.atan2(-way.x, way.z)), -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())), fire, kind);
+    }
+
+    /** From the pilot's seat, with nobody else aboard: the gun, rockets and a missile, each at something else. */
+    public void aircraftPilotAloneFiresEverything(GameTestHelper helper) {
+        VehicleEntity apache = VehicleEntity.create(helper.getLevel(), Vehicles.APACHE);
+        VehicleEntity truck = VehicleEntity.create(helper.getLevel(), Vehicles.UTILITY_TRUCK);
+        if (apache == null || truck == null) {
+            throw assertFail("there should be such vehicles");
+        }
+        apache.fillUp();
+        apache.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, HIGH, 6))), -90);
+        helper.getLevel().addFreshEntity(apache);
+        for (int x = 34; x <= 42; x++) {
+            for (int z = 3; z <= 9; z++) {
+                helper.setBlock(new BlockPos(x, HIGH - 8, z), Blocks.OBSIDIAN);
+            }
+        }
+        truck.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(38, HIGH - 7, 6))), 0);
+        helper.getLevel().addFreshEntity(truck);
+        ServerPlayer pilot = connectedPlayer(helper);
+        ServerPlayer gunner = connectedPlayer(helper);
+        VehicleArms arms = arms(apache);
+        BlockPos first = new BlockPos(30, HIGH - 2, 3);
+        BlockPos second = new BlockPos(30, HIGH - 2, 8);
+        helper.setBlock(first, Blocks.STONE);
+        helper.setBlock(second, Blocks.STONE);
+        Vec3 stone = Vec3.atCenterOf(helper.absolutePos(first));
+        Vec3 other = Vec3.atCenterOf(helper.absolutePos(second));
+        int[] left = new int[1];
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            sit(pilot, apache, 0);
+            pilot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.HUNTER_MISSILE, 4));
+            arms.store().setRounds(ShellKind.HUNTER, 7);
+            pilot.getMainHandItem().use(helper.getLevel(), pilot, InteractionHand.MAIN_HAND);
+            check(arms.store().rounds(ShellKind.HUNTER) == 7, "nobody hangs missiles on it in the air");
+        }).thenExecuteFor(20, () -> aim(pilot, apache, stone, false, ShellKind.CHAIN_GUN)).thenExecute(() -> {
+            check(arms.store().rounds(ShellKind.CHAIN_GUN) == 300, "it waits for the trigger");
+            check(Math.abs(arms.range(0) - stone.distanceTo(Conv.mc(arms.sight(1)))) < 1, "measured " + arms.range(0));
+        }).thenExecuteFor(20, () -> aim(pilot, apache, stone, true, ShellKind.CHAIN_GUN)).thenIdle(5).thenExecute(() -> {
+            helper.assertBlockPresent(Blocks.AIR, first);
+            check(arms.store().rounds(ShellKind.CHAIN_GUN) <= 290 && arms.store().rounds(ShellKind.CHAIN_GUN) > 285, "ten a second, leaving " + arms.store().rounds(ShellKind.CHAIN_GUN));
+        }).thenExecuteFor(10, () -> aim(pilot, apache, other, false, ShellKind.ROCKET)).thenExecute(() ->
+            apache.park(apache.position(), (float) -Math.toDegrees(Math.atan2(other.x - apache.getX(), other.z - apache.getZ())))
+        ).thenExecuteFor(12, () -> aim(pilot, apache, other, true, ShellKind.ROCKET)).thenIdle(8).thenExecute(() -> {
+            helper.assertBlockPresent(Blocks.AIR, second);
+            check(arms.store().rounds(ShellKind.ROCKET) <= 34 && arms.store().rounds(ShellKind.ROCKET) >= 32, "leaving " + arms.store().rounds(ShellKind.ROCKET));
+            check(truck.damage().health() > 0.5, "the truck is further on");
+        }).thenExecuteFor(5, () -> aim(pilot, apache, truck.position().add(0, 1, 0), false, ShellKind.HUNTER)).thenExecute(() -> {
+            check(arms.target(0) == truck.getId(), "it has seen the truck");
+            check(arms.store().rounds(ShellKind.HUNTER) == 7, "but does not know it yet");
+        }).thenExecuteFor(20, () -> aim(pilot, apache, truck.position().add(0, 1, 0), true, ShellKind.HUNTER)).thenExecute(() ->
+            check(arms.store().rounds(ShellKind.HUNTER) == 6, "one for one pull, leaving " + arms.store().rounds(ShellKind.HUNTER))
+        ).thenExecuteFor(40, () -> aim(pilot, apache, stone, false, ShellKind.HUNTER)).thenExecute(() -> {
+            check(truck.damage().isWreck(), "it finds its own way, not leaving " + truck.damage().health());
+            check(apache.damage().isUnhurt(), "it does its own machine no harm");
+            sit(gunner, apache, 1);
+            left[0] = arms.store().rounds(ShellKind.CHAIN_GUN);
+        }).thenExecuteFor(10, () -> {
+            aim(pilot, apache, stone, true, ShellKind.CHAIN_GUN);
+            aim(gunner, apache, stone, false, ShellKind.CHAIN_GUN);
+        }).thenExecute(() -> {
+            check(arms.store().rounds(ShellKind.CHAIN_GUN) == left[0], "with a gunner aboard, the gun is theirs");
+            check(arms.kind(0) != ShellKind.CHAIN_GUN, "the pilot gets something else");
+        }).thenExecuteFor(20, () -> {
+            aim(gunner, apache, stone, true, ShellKind.CHAIN_GUN);
+            aim(pilot, apache, other, false, ShellKind.ROCKET);
+        }).thenExecute(() -> {
+            check(arms.store().rounds(ShellKind.CHAIN_GUN) < left[0], "the gunner fires");
+            gunner.stopRiding();
+        }).thenExecuteFor(20, () -> aim(pilot, apache, stone, false, ShellKind.CHAIN_GUN)).thenExecute(() -> {
+            check(arms.kind(0) == ShellKind.CHAIN_GUN, "and once they have gone, the pilot has it back");
+            apache.work(pilot, VehiclePayloads.Control.SMOKE);
+            check(arms.store().decoys() == 7, "decoys are the pilot's too");
+            check(ChaffDecoyManager.hasActiveCloudNear(helper.getLevel(), apache.position(), 10), "there they are");
+            apache.discard();
+            truck.discard();
+            pilot.discard();
+            gunner.discard();
+        }).thenSucceed();
+    }
+
+    /** Boxes, rockets, missiles and decoys all go in from outside, and are still there after a reload of the world. */
+    public void aircraftIsLoadedOnTheGround(GameTestHelper helper) {
+        for (int x = 20; x <= 28; x++) {
+            for (int z = 2; z <= 10; z++) {
+                helper.setBlock(new BlockPos(x, HIGH - 2, z), Blocks.STONE);
+            }
+        }
+        VehicleEntity apache = VehicleEntity.create(helper.getLevel(), Vehicles.APACHE);
+        if (apache == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        apache.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(24, HIGH - 1, 5))), 0);
+        helper.getLevel().addFreshEntity(apache);
+        ServerPlayer player = connectedPlayer(helper);
+        player.setPos(apache.position().add(3, 0, 0));
+        helper.runAfterDelay(20, () -> {
+            check(!apache.isFlying(), "it stands");
+            for (net.minecraft.world.item.Item item : new net.minecraft.world.item.Item[] {ModernWarfareRegistries.CHAIN_GUN_ROUNDS,
+                    ModernWarfareRegistries.AIRCRAFT_ROCKETS, ModernWarfareRegistries.HUNTER_MISSILE, ModernWarfareRegistries.MOD_CHAFF}) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+                apache.interact(player, InteractionHand.MAIN_HAND, apache.position());
+            }
+            VehicleEntity copy = VehicleEntity.create(helper.getLevel(), Vehicles.APACHE);
+            if (copy == null) {
+                throw assertFail("there should be such a vehicle");
+            }
+            loadEntity(copy, saveEntity(apache));
+            check(arms(copy).store().packed().equals(java.util.List.of(50, 7, 1, 4)), "loaded: " + arms(copy).store().packed());
+            apache.discard();
+            player.discard();
+            helper.succeed();
         });
     }
 }

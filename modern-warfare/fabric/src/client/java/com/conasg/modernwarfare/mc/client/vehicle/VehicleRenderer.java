@@ -15,6 +15,7 @@ import com.conasg.modernwarfare.core.vehicle.WheelSpec;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
+import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
@@ -147,6 +148,10 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         if (turret != null) {
             state.turret.take(turret, partialTick);
         }
+        VehicleArms arms = vehicle.arms();
+        if (arms != null) {
+            state.arms.take(arms, partialTick);
+        }
         state.cockpit.lined = meshes.cockpit != null && !state.wreck && state.distanceToCameraSq < CockpitMeshes.LINING_SEEN_FROM;
         state.cockpit.closed = state.cockpit.lined && CockpitMeshes.isClosed(state.spec, now);
         state.cockpit.swung = vehicle.swung(partialTick);
@@ -230,6 +235,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer, state.pushed);
         if (meshes.rotor != null) {
             meshes.rotor.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.hasRotor, state.hasTailRotor);
+        }
+        if (meshes.arms != null) {
+            meshes.arms.submit(poseStack, collector, state.lightCoords, state.arms);
         }
         if (meshes.cockpit != null) {
             meshes.cockpit.submit(poseStack, collector, state.lightCoords, state.cockpit, meshes.turret, state.turret);
@@ -365,6 +373,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private int flat;
         private boolean wreck;
         private final LauncherMeshes.Pose launcher = new LauncherMeshes.Pose();
+        private final ArmsMeshes.Pose arms = new ArmsMeshes.Pose();
         private final TurretGunMeshes.Pose turret = new TurretGunMeshes.Pose();
         private final CockpitMeshes.Pose cockpit = new CockpitMeshes.Pose();
     }

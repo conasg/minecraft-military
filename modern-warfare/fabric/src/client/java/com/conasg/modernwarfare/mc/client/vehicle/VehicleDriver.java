@@ -152,6 +152,15 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 && vehicle.driverSeat() == player;
     }
 
+    /** Which way the vehicle headed when the player's own look was last turned with it. */
+    static float heading() {
+        return INSTANCE.heading;
+    }
+
+    static Component smokeKey() {
+        return SMOKE.getTranslatedKeyMessage();
+    }
+
     /** Which way the player is looking, in degrees from straight ahead. */
     public static float lookYaw(LocalPlayer player) {
         return player.getYRot() - INSTANCE.heading;
@@ -169,7 +178,8 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         double steer = (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0);
         if (vehicle.spec().rotor().isPresent()) {
             double climb = (keys.jump() ? 1 : 0) - (keys.shift() ? 1 : 0);
-            return keys.sprint() ? new DriverInput(throttle, 0, true, climb, steer) : new DriverInput(throttle, steer, true, climb, 0);
+            return keys.sprint() ? new DriverInput(throttle, AirSight.steer(vehicle, 0), true, climb, steer)
+                    : new DriverInput(throttle, AirSight.steer(vehicle, steer), true, climb, 0);
         }
         if (vehicle.isBraced()) {
             VehicleLauncher launcher = vehicle.launcher();
@@ -217,7 +227,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             player.xRotO = down;
         } else {
             heading += (float) turned;
-            if (GunnerSight.isOn(vehicle)) {
+            if (GunnerSight.isOn(vehicle) || AirSight.isSteady(vehicle)) {
                 return; // the sight does not turn with the vehicle
             }
             float swung = (float) (turned + vehicle.seatTurned(Math.max(0, vehicle.seatOf(player))));

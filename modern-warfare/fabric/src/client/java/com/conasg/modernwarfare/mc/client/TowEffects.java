@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client;
 import com.conasg.modernengineering.mc.client.display.IrisRenderGuard;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
+import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.TowMissileEntity;
 import com.conasg.overpressure.mc.client.HeatHaze;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /** A missile leaving its tube and flying off on its wire: smoke, flame, the lamp in its tail that the sight follows, and sound. */
 final class TowEffects {
@@ -26,6 +28,7 @@ final class TowEffects {
     /** From the middle of the missile back to its tail, and forward to where the motor blows out at the sides. */
     private static final double TAIL = 0.60;
     private static final double NOZZLES = 0.16;
+    private static final double HUNTER_TAIL = 0.80;
     private static final double TUBE = 1.3;
     private static final double SPACING = 1.1;
     private static final double FLASH_SECONDS = 0.09;
@@ -100,6 +103,10 @@ final class TowEffects {
                 Vec3 at = missile.getPosition(partialTick);
                 seen.put(missile.getId(), at);
                 follow(missile, at, SEEN.getOrDefault(missile.getId(), at), missile.getViewVector(partialTick), glows);
+            } else if (entity instanceof HunterMissileEntity missile) {
+                Vec3 at = missile.getPosition(partialTick);
+                seen.put(missile.getId(), at);
+                trail(missile, at, SEEN.getOrDefault(missile.getId(), at), missile.getViewVector(partialTick), glows);
             }
         }
         SEEN.clear();
@@ -150,15 +157,36 @@ final class TowEffects {
         HeatHaze.addJet(tail, way.reverse(), 0.12f, 2.0f);
     }
 
+    /** One that burns out of its tail and leaves a thin line of smoke. */
+    private static void trail(HunterMissileEntity missile, Vec3 at, Vec3 before, Vec3 way, List<Glow> glows) {
+        if (!missile.isBurning()) {
+            return;
+        }
+        Vec3 tail = at.subtract(way.scale(HUNTER_TAIL));
+        float flicker = 0.85f + 0.3f * SmokePuffs.RNG.nextFloat();
+        for (int i = 0; i < 4; i++) {
+            glows.add(new Glow(tail.subtract(way.scale(i * 0.28)), (0.42f - 0.07f * i) * flicker, 0.86f - 0.12f * i, 0.55f - 0.12f * i, 0.9f - 0.17f * i));
+        }
+        Vec3 step = at.subtract(before);
+        double length = step.length();
+        for (double along = SPACING * SmokePuffs.RNG.nextDouble(); along < length; along += SPACING) {
+            SmokePuffs.add(tail.subtract(way.scale(along)), way.scale(-4).add(SmokePuffs.jitter(0.4)), 3.0f, 0.16f, 0.8f,
+                    1.8f + SmokePuffs.RNG.nextFloat() * 1.4f, SmokePuffs.Look.grey(0.9f, 0.30f).hot(0.8f), 0f, ++puffs);
+        }
+        HeatHaze.addJet(tail, way.reverse(), 0.16f, 2.6f);
+    }
+
     /** The rush of one going by. */
     static final class Rush extends AbstractTickableSoundInstance {
 
         private static final float COASTING = 0.35f;
-        private final TowMissileEntity missile;
+        private final Entity missile;
+        private final BooleanSupplier burning;
 
-        Rush(TowMissileEntity missile) {
+        Rush(Entity missile, BooleanSupplier burning) {
             super(ModernWarfareSounds.TOW_FLIGHT, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
             this.missile = missile;
+            this.burning = burning;
             looping = true;
             delay = 0;
             volume = 0.0f;
@@ -176,7 +204,7 @@ final class TowEffects {
                 stop();
                 return;
             }
-            volume += ((missile.isBurning() ? 1.0f : missile.tickCount > 10 ? COASTING : 0.0f) - volume) * 0.4f;
+            volume += ((burning.getAsBoolean() ? 1.0f : missile.tickCount > 10 ? COASTING : 0.0f) - volume) * 0.4f;
             follow();
         }
 

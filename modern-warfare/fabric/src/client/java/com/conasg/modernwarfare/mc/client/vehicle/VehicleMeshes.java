@@ -74,6 +74,8 @@ final class VehicleMeshes {
     @Nullable
     final TurretGunMeshes turret;
     @Nullable
+    final ArmsMeshes arms;
+    @Nullable
     final RotorMeshes rotor;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
@@ -89,6 +91,7 @@ final class VehicleMeshes {
         cockpit = Cockpit.of(spec).map(c -> new CockpitMeshes(resources, spec, c)).orElse(null);
         needle = cockpit == null ? load(resources, spec.id() + "_needle") : null;
         rotor = spec.rotor().map(r -> new RotorMeshes(resources, spec.id(), r, paint)).orElse(null);
+        arms = spec.arms().map(a -> new ArmsMeshes(resources, spec.id(), a, paint)).orElse(null);
         turret = spec.turret().map(t -> new TurretGunMeshes(resources, spec.id(), t, paint,
                 RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + "_wreck.png")))).orElse(null);
     }
@@ -202,6 +205,9 @@ final class VehicleMeshes {
                 rotor.submit(poseStack, collector, light, 0, 0, true, true);
             }
             submitDials(poseStack, collector, light, 0, 0);
+        }
+        if (arms != null && height > spec.arms().orElseThrow().pods().pivots().getFirst().y() + 0.5) {
+            arms.submit(poseStack, collector, light, new ArmsMeshes.Pose());
         }
         if (turret != null) {
             turret.submitUnfinished(poseStack, collector, light, height);

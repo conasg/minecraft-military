@@ -12,7 +12,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Something to fire from a turret: a box of small shells, a belt of bullets, or one big round. Load it by clicking the vehicle, or from any seat inside. */
+/** Something to fire from a turret or an aircraft: a box of small shells, a belt of bullets, or one big round. Load it by clicking the vehicle, or from any seat inside. */
 public final class ShellBoxItem extends Item {
 
     private static final Map<ShellKind, ShellBoxItem> BY_KIND = new EnumMap<>(ShellKind.class);
@@ -36,7 +36,7 @@ public final class ShellBoxItem extends Item {
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (!(player.getVehicle() instanceof VehicleEntity vehicle) || vehicle.turret() == null) {
+        if (!(player.getVehicle() instanceof VehicleEntity vehicle) || (vehicle.turret() == null && vehicle.arms() == null)) {
             return InteractionResult.PASS;
         }
         if (level instanceof ServerLevel server) {

@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2 and Panzerhaubitze 2000 are built, and the Apache flies). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000 and Apache are built). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -342,7 +342,7 @@ How ours works:
   a button for the jacks in place of the crane's. The two grips, the radio and the clutch are only for show.
 - Left for later: cabin lights, a cabin that shakes, sparks and flickering when hit, and live camera pictures.
 
-## AH-64 Apache (flies; weapons still to come)
+## AH-64 Apache (built)
 
 - Public figures (the US Army, Aerospaceweb, GlobalSecurity, Army Recognition): two seats one behind the other, a hull
   of about 15 m, four blades 14.63 m across, 293 km/h at most, a climb of about 13 m/s, about 7.3 t. Ours has the size
@@ -366,8 +366,27 @@ How ours works:
   engines. After 13 s, six were still in the air, one was down in one piece and three were burning wrecks.
 - The crew have a horizon, speed and height on one screen and the map on the other. The same numbers float in front of the
   eye, as the real crew's helmets show them. What the real screens look like is not public in detail, so ours are our own.
-- Left for the weapons: the gun under the nose (it is fixed for now), rockets and missiles on the empty wings, the
-  gunner's sight, and decoys against missiles.
+
+### Its weapons
+
+The owner asked that one person must be able to fly and fight, for the sake of the game. Real crews can do that too: the
+gun follows whichever helmet has it, and either seat can fire anything.
+
+- **Alone**, the pilot has the gun, the rockets and the missiles, all from the pilot's seat. **With a gunner**, the gunner has
+  the gun and missiles and the pilot the rockets and missiles, each with their own aim, both at once. When the gunner's
+  seat empties the pilot has the gun back by itself.
+- Aiming is looking. Left click fires, R changes weapon, N throws out decoys. Right click looks through the camera in the
+  nose, which zooms (wheel) and has a thermal picture (C). Flying goes on as before.
+- **Gun:** 30 mm, 300 rounds, ten a second, 86 degrees to either side and 60 down. Bursts like the Bradley's shells.
+- **Rockets:** 38 of 70 mm in two pods. They go where the nose points, so holding the button brings the nose round to where
+  the pilot looks, then fires. From a hover that takes up to 3 seconds. The pods tip 20 degrees up and down.
+- **Missiles:** 8 Hellfires. Keep a target in view for 0.8 s and it is locked: vehicles, drones, monsters and players who are
+  not in the same team, or else the spot looked at. After that it needs no help. It climbs and comes down from above.
+- **Decoys:** 8. They work on anti-air missiles as a Storm Shadow's chaff does. One Chaff Module fills four.
+- Loaded from outside or from the seats, but only on the ground. One from the bay comes empty.
+- In third person the view is over the top of the machine, so that the crosshair is clear of it.
+- Sounds are borrowed for now: the Bradley's cannon a little lower, and the TOW's launch, higher for rockets.
+- Not yet: other kinds of rocket, and a warning that something has locked on.
 
 ### Planes, later
 

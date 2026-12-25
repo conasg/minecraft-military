@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "CTC",
+    " M "
+  ],
+  "key": {
+    "G": "modern_warfare:guidance_computer",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:tnt",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:hunter_missile",
+    "count": 2
+  }
+}

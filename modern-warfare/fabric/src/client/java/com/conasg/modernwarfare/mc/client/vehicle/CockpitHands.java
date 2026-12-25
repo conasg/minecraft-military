@@ -49,7 +49,7 @@ public final class CockpitHands {
         vehicle = null;
         seen = null;
         LocalPlayer player = mc.player;
-        if (player == null || mc.gui.screen() != null || GunnerSight.isOn() || !mc.options.getCameraType().isFirstPerson()
+        if (player == null || mc.gui.screen() != null || GunnerSight.isOn() || AirSight.isOn() || !mc.options.getCameraType().isFirstPerson()
                 || !(player.getVehicle() instanceof VehicleEntity ridden) || ridden.damage().isWreck()) {
             return;
         }

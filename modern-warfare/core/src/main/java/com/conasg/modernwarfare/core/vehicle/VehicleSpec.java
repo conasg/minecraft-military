@@ -24,12 +24,13 @@ import java.util.function.IntPredicate;
  * @param turret   the turret with a gun on its roof, if it has one
  * @param fittings its lamps, windows that open and smoke grenades
  * @param rotor    what lifts it, if it is a helicopter
+ * @param arms     what an aircraft fights with
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
                           List<CargoSpec> cargo, Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks,
-                          Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings, Optional<RotorSpec> rotor) {
+                          Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings, Optional<RotorSpec> rotor, Optional<ArmsSpec> arms) {
 
     /** One that stays on the ground. */
     public VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels, Suspension suspension,
@@ -38,7 +39,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
                        Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks, Optional<RampSpec> ramp,
                        Optional<TurretSpec> turret, Fittings fittings) {
         this(id, mass, balance, hull, wheels, suspension, engine, voice, steering, grip, wading, fuel, seats, health, parts,
-                cargo, launcher, tracks, ramp, turret, fittings, Optional.empty());
+                cargo, launcher, tracks, ramp, turret, fittings, Optional.empty(), Optional.empty());
     }
 
     /**

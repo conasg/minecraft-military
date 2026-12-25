@@ -106,14 +106,15 @@ public final class GunnerSight {
         return ticks - given;
     }
 
-    /** How many times bigger things look. */
+    /** How many times bigger things look, through this or an aircraft's camera. */
     public static double magnification() {
-        return isOn() ? ZOOMS[zoom] : 1;
+        return isOn() ? ZOOMS[zoom] : AirSight.magnification();
     }
 
     /** The game's field of view, narrowed. */
     public static float narrowed(float fov) {
-        return isOn() ? (float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(fov) / 2) / ZOOMS[zoom])) : fov;
+        double bigger = magnification();
+        return bigger > 1 ? (float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(fov) / 2) / bigger)) : fov;
     }
 
     @Nullable
@@ -223,6 +224,7 @@ public final class GunnerSight {
         while (THERMAL.consumeClick()) {
             hot = !hot;
         }
+        AirSight.tick(mc, change, hot);
         VehicleTurret mine = turret;
         if (player != null) {
             explain(mc, player);
@@ -266,7 +268,7 @@ public final class GunnerSight {
     /** @return whether the wheel was meant for the sight */
     public static boolean scroll(double by) {
         if (!isOn() || by == 0) {
-            return false;
+            return AirSight.scroll(by);
         }
         zoom = Math.clamp(zoom + (by > 0 ? 1 : -1), 0, ZOOMS.length - 1);
         return true;
@@ -293,7 +295,7 @@ public final class GunnerSight {
     /** Its thermal camera, as a {@link com.conasg.modernwarfare.mc.client.vision.ClientVision.Source}. */
     @Nullable
     public static VisionProfile vision(Minecraft mc) {
-        return isOn() && thermal
+        return (isOn() && thermal) || AirSight.isThermal()
                 ? VisionProfile.of(VisionProfile.Sensor.THERMAL_WHITE_HOT, VisionProfile.Display.SCREEN) : null;
     }
 }

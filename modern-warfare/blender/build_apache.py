@@ -18,7 +18,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 from cockpit_kit import cable, handle, inside_sheet, moving_parts, panel_mesh, place_moving, read_layout  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import FLAT, Hide, Livery, buckle, burn, one_colour, quad, rim, span, window_panes, write_png  # noqa: E402
+from vehicle_kit import FLAT, Hide, Livery, buckle, burn, icon, one_colour, quad, rim, span, window_panes, write_png  # noqa: E402
 
 DRAB, DARK, STEEL = "4b4f3c", "3a3e30", "3a3d3e"
 SEED = 6464
@@ -29,6 +29,9 @@ LIVERY = Livery((-10.2, 4.9), (0.3, 4.0), 2.7, {"side": (0, 0), "top": (0, 150),
 HUB, RADIUS = (0, 3.75, 0), 7.3
 TAIL, TAIL_RADIUS = (0.32, 3.15, -9.35), 1.4
 MAIN_WHEEL, TAIL_WHEEL = (1.02, 0.36, 1.3), (0, 0.23, -9.3)
+GUN, MUZZLE = (0, 0.80, 2.62), 1.46
+PODS, POD_FRONT = [(2.25, 0.96, -0.18), (-2.25, 0.96, -0.18)], 0.86
+MISSILES = [(side * (1.45 + (-0.17 if row % 2 == 0 else 0.17)), 1.02 if row < 2 else 0.70, -0.15) for row in range(4) for side in (1, -1)]
 PILOT, GUNNER = (0, 1.60, 1.35), (0, 1.12, 2.75)
 STICK = (0, 1.20, 1.88)
 SILL = 1.86
@@ -57,6 +60,7 @@ def paint() -> Sheet:
     s.region("chassis", 128, Y, 64, 32, STEEL, 0.05, 2).rows([8, 24], 0.75)
     s.region("rubber", 128, Y + 32, 24, 24, "1f2121", 0.06)
     s.region("bright", 152, Y + 32, 16, 32, "a9adab", 0.05).cols((3, 11), 0.8)
+    s.region("stripe", 184, Y + 32, 8, 8, "c9a832", 0.04)
     s.region("dark", 168, Y + 32, 16, 16, "0b0b0a", 0)
     s.region("lamp", 192, Y, 16, 16, "8b8d86", 0).radial([(1.0, "5a5c58"), (0.82, "e9e4c8"), (0.4, "fffbe8")])
     s.region("lens", 208, Y, 32, 32, "20262b", 0).radial([(1.0, "15181a"), (0.8, "2b3a46"), (0.55, "3f5a6d"), (0.25, "8fb2c4")])
@@ -206,7 +210,7 @@ def body(s: Sheet, name: str = "apache", burnt: bool = False) -> Part:
             lean = Matrix.Translation((x + side * (0.05 + i * 0.06), 2.17 + i * 0.17, -2.05)) @ Matrix.Rotation(math.radians(-side * 24), 4, "Y")
             p.box((-0.15, -0.065, -0.42), (0.15, 0.065, 0.10), "chassis", "chassis", at=lean)
             p.box((-0.12, -0.045, -0.425), (0.12, 0.045, -0.40), "dark", "dark", at=lean)
-        # A stub wing with two pylons, and nothing hung on them yet
+        # A stub wing with two pylons: the inner one carries a rack for four missiles, the outer a pod of rockets
         x0, x1 = span(side, 0.80, 2.60)
         hide.box((x0, 1.54, -0.66), (x1, 1.68, 0.28))
         a, b = span(side, 2.60, 2.66)
@@ -215,6 +219,11 @@ def body(s: Sheet, name: str = "apache", burnt: bool = False) -> Part:
             a, b = span(side, along - 0.06, along + 0.06)
             hide.box((a, 1.26, -0.52), (b, 1.54, 0.16))
             p.box((a - 0.02, 1.20, -0.45), (b + 0.02, 1.27, 0.08), "chassis", "chassis")
+        a, b = span(side, 1.41, 1.49)
+        p.box((a, 0.62, -0.62), (b, 1.22, 0.34), "chassis", "chassis")
+        for high in (1.02, 0.70):
+            a, b = span(side, 1.24, 1.66)
+            p.box((a, high + 0.095, -0.60), (b, high + 0.125, 0.30), "dark_drab", "dark_drab")
         p.box((min(side * 2.62, side * 2.70), 1.58, 0.0), (max(side * 2.62, side * 2.70), 1.64, 0.10), "bright")
         # The leg of a wheel, trailing back from the hull, and its shock strut
         wx, wy, wz = side * MAIN_WHEEL[0], MAIN_WHEEL[1], MAIN_WHEEL[2]
@@ -252,12 +261,57 @@ def nose(p: Part, hide: Hide, burnt: bool) -> None:
     for x in (0.13, -0.13):
         p.lathe([("chassis", [(0.0, -0.10), (0.095, -0.09), (0.095, 0.0), (0.08, 0.0)])], frame((x, 0.96, 3.62), "z"), 10)
         p.disc("lamp", 0.082, -0.004, frame((x, 0.96, 3.62), "z"), 10)
-    # The 30 mm gun on its cradle. It does not turn yet
-    p.lathe([("chassis", [(0.17, 0.98), (0.17, 0.90), (0.0, 0.90)][::-1])], frame((0, 0, 2.62), "y"), 10)
-    p.box((-0.10, 0.70, 2.30), (0.10, 0.92, 2.90), "chassis", "chassis")
-    p.box((-0.13, 0.74, 2.44), (0.13, 0.86, 2.70), "dark_drab", "dark_drab")
-    gun = frame((0, 0.76, 2.88), "z")
-    p.lathe([("chassis", [(0.045, 0.0), (0.045, 0.30), (0.028, 0.32), (0.028, 1.05), (0.040, 1.06), (0.040, 1.20), (0.02, 1.20), (0.02, 1.10)])], gun, 8)
+    p.lathe([("chassis", [(0.17, 0.98), (0.17, 0.92), (0.0, 0.92)][::-1])], frame((0, 0, GUN[2]), "y"), 10)
+    if burnt:
+        for part in gun_parts(p.sheet):
+            p.faces += [([v + Vector(GUN) for v in pts], uvs) for pts, uvs in part.faces]
+
+
+def gun_parts(s: Sheet) -> list[Part]:
+    """The cradle under the nose, which turns, and the 30 mm gun in it, which tips. Both about GUN."""
+    mount, gun = Part("apache_gun_mount", s), Part("apache_gun", s)
+    mount.lathe([("chassis", [(0.0, 0.07), (0.15, 0.07), (0.15, 0.13), (0.0, 0.13)])], frame((0, 0, 0), "y"), 10)
+    for x in (0.115, -0.115):
+        mount.box((x - 0.018, -0.07, -0.13), (x + 0.018, 0.10, 0.15), "dark_drab", "dark_drab")
+        mount.lathe([("chassis", [(0.0, -0.028), (0.05, -0.024), (0.05, 0.024), (0.0, 0.028)])], frame((x, 0, 0), "x"), 8)
+    gun.box((-0.085, -0.085, -0.38), (0.085, 0.075, 0.26), "chassis", "chassis", 0.02)
+    gun.box((-0.062, 0.075, -0.24), (0.062, 0.115, 0.02), "dark_drab", "dark_drab")
+    # The drive for the chain, on the side, and the chute the rounds come down
+    gun.box((0.085, -0.055, -0.26), (0.098, 0.035, 0.06), "dark_drab", "dark_drab")
+    gun.lathe([("bright", [(0.0, 0.0), (0.022, 0.0), (0.022, 0.05), (0.0, 0.05)])], frame((0.0, -0.03, -0.43), "z"), 8)
+    gun.lathe([("chassis", [(0.0, 0.24), (0.046, 0.25), (0.046, 0.56), (0.028, 0.60), (0.028, MUZZLE - 0.18), (0.041, MUZZLE - 0.17),
+                            (0.041, MUZZLE), (0.020, MUZZLE), (0.020, MUZZLE - 0.08), (0.0, MUZZLE - 0.08)])], frame((0, 0, 0), "z"), 10)
+    # The two rods of the recoil springs beside the barrel
+    for x in (0.066, -0.066):
+        gun.lathe([("bright", [(0.0, 0.24), (0.013, 0.24), (0.013, 0.50), (0.0, 0.50)])], frame((x, -0.02, 0), "z"), 6)
+    return [mount, gun]
+
+
+def store_parts(s: Sheet) -> list[Part]:
+    """A pod for nineteen rockets, about where it tips; the nose of one rocket in its tube; and a missile about its middle."""
+    pod, rocket, missile = Part("apache_pod", s), Part("apache_pod_rocket", s), Part("hunter_missile", s)
+    front, back = POD_FRONT, POD_FRONT - 1.66
+    pod.lathe([("drab", [(0.170, back), (0.200, back + 0.06), (0.200, front - 0.04), (0.192, front)])], frame((0, 0, 0), "z"), 16)
+    pod.disc("chassis", 0.192, 0.0, frame((0, 0, front), "z"), 16)
+    pod.disc("dark", 0.170, 0.0, frame((0, 0, back), "-z"), 16)
+    for z in (-0.35, 0.18):
+        pod.lathe([("dark_drab", [(0.200, z - 0.025), (0.206, z - 0.02), (0.206, z + 0.02), (0.200, z + 0.025)])], frame((0, 0, 0), "z"), 16)
+    pod.box((-0.035, 0.19, -0.42), (0.035, 0.25, 0.24), "chassis", "chassis")
+    holes = [(0.0, 0.0)] + [(math.sin(2 * math.pi * i / (6 * ring)) * ring * 0.078, math.cos(2 * math.pi * i / (6 * ring)) * ring * 0.078)
+                            for ring in (1, 2) for i in range(6 * ring)]
+    for x, y in holes:
+        pod.disc("dark", 0.032, 0.0, frame((x, y, front + 0.003), "z"), 8)
+    rocket.lathe([("drab", [(0.028, 0.004), (0.027, 0.045)]), ("bright", [(0.027, 0.045), (0.012, 0.085), (0.0, 0.092)])], frame((0, 0, 0), "z"), 6)
+
+    missile.lathe([("dark_drab", [(0.0, -0.80), (0.070, -0.80), (0.088, -0.76), (0.088, 0.46)]), ("stripe", [(0.0885, 0.46), (0.0885, 0.50)]),
+                   ("dark_drab", [(0.088, 0.50), (0.088, 0.62)]), ("lens", [(0.088, 0.62), (0.080, 0.70), (0.055, 0.77), (0.0, 0.80)])],
+                  frame((0, 0, 0), "z"), 10)
+    missile.disc("dark", 0.058, 0.0, frame((0, 0, -0.803), "-z"), 8)
+    for i in range(4):  # Four fins at the back and four small ones ahead of the middle, set on the slant
+        turn = Matrix.Rotation(math.radians(45 + 90 * i), 4, "Z")
+        missile.box((0.086, -0.006, -0.78), (0.150, 0.006, -0.48), "chassis", "chassis", at=turn)
+        missile.box((0.086, -0.005, 0.18), (0.120, 0.005, 0.32), "chassis", "chassis", at=turn)
+    return [pod, rocket, missile]
 
 
 def tail(p: Part, hide: Hide) -> None:
@@ -458,6 +512,24 @@ def wreck(s: Sheet) -> Part:
     return p
 
 
+def icons() -> None:
+    brass = {"d": "7a5a22", "e": "e0b45a", "f": "c2933c", "g": "8f6a28", "1": "6b7550", "2": "59633f", "3": "3b442b", "a": "c9cdd0",
+             "b": "c98a2e", "c": "8f5f1c", "4": "c98a2e"}
+    # Two fat rounds in their box, bigger than the 25 mm ones
+    icon("chain_gun_rounds", ["................", "....a......a....", "...aab....aab...", "...bbc....bbc...", "..bbbcc..bbbcc..", "..bbbcc..bbbcc..",
+                              "..ddddd..ddddd..", "..eeffg..eeffg..", "..eeffg..eeffg..", ".11111111111111.", ".12222222222223.", ".12444442222223.",
+                              ".12222222222223.", ".12222222222223.", ".13333333333333.", "................"], brass)
+    # Three slim rockets, fins at the bottom
+    icon("aircraft_rockets", ["................", "...a....a....a..", "...a....a....a..", "..aab..aab..aab.", "..yyz..yyz..yyz.", "..123..123..123.",
+                              "..123..123..123.", "..123..123..123.", "..123..123..123.", "..123..123..123.", "..123..123..123.", "..123..123..123.",
+                              ".41235.1235.1235", ".4.b.5..b.5..b.5", "...f....f....f..", "................"],
+         {"a": "c9cdd0", "b": "7e8380", "y": "d9b23a", "z": "a8842a", "1": "76825c", "2": "59633f", "3": "3b442b", "4": "7e8380", "5": "4a4d48", "f": "f3a04a"})
+    icon("hunter_missile", ["............ccd.", "...........cced.", "..........yced..", ".........2yyd...", "........2443....", ".......2443.....",
+                            "..5...2443......", "..55.24435......", "...524435.......", "...24443........", "..2444355.......", ".52443.555......",
+                            ".5543...........", ".555............", ".f5.............", "................"],
+         {"c": "4d6472", "d": "22303a", "e": "7f9aa8", "y": "d9b23a", "2": "5b6156", "4": "454a40", "3": "2c302a", "5": "7e8380", "f": "f3a04a"})
+
+
 def main() -> None:
     entity, textures = ASSETS / "models" / "entity", ASSETS / "textures" / "entity"
     s = paint()
@@ -467,8 +539,10 @@ def main() -> None:
     tyre = smooth_wheel(s, "apache_wheel", MAIN_WHEEL[1], 0.11)
     bare = rim(s, "apache_rim", MAIN_WHEEL[1], 0.08)
     ruin = wreck(s)
+    guns, stores = gun_parts(s), store_parts(s)
+    icons()
     glass = window_panes("apache", {name: corners for name, corners in PANES.items()})
-    for part in [hull, *spinning, yoke, cabin, tyre, bare, ruin, disc(), *glass]:
+    for part in [hull, *spinning, *guns, *stores, yoke, cabin, tyre, bare, ruin, disc(), *glass]:
         part.export(entity / f"{part.name}.obj")
     painted = s.save(textures / "apache.png")
     inner = lined.save(textures / "apache_inside.png")
@@ -482,6 +556,13 @@ def main() -> None:
     place(hull, paintwork)
     place(cabin, lining)
     place(yoke, paintwork, Matrix.Translation(STICK))
+    for part in guns:
+        place(part, paintwork, Matrix.Translation(GUN))
+    for at in PODS:
+        place(stores[0], paintwork, Matrix.Translation(at))
+        place(stores[1], paintwork, Matrix.Translation((at[0], at[1], at[2] + POD_FRONT)))
+    for at in MISSILES:
+        place(stores[2], paintwork, Matrix.Translation(at))
     hub, blade, _, small = spinning
     place(hub, paintwork, Matrix.Translation(HUB))
     for i in range(4):
@@ -498,7 +579,8 @@ def main() -> None:
     place(ruin, material(black), Matrix.Translation((14, 0, 0)))
     render("apache", [((9, 4.5, 11), (0, 1.8, -1.5), 35), ((-13, 3.0, -3), (0, 2.0, -2.5), 32), ((7, 7, -14), (0, 1.8, -3), 32),
                       ((2.2, 2.6, 7.0), (0, 1.9, 2.5), 40), ((0, 2.50, 1.45), (0, 2.15, 3.0), 16), ((0, 2.02, 2.85), (0, 1.75, 4.0), 16),
-                      ((22, 6, 9), (14, 1.2, -2), 32), ((1.5, 3.4, 1.5), (0, 1.7, 2.2), 24)])
+                      ((22, 6, 9), (14, 1.2, -2), 32), ((1.5, 3.4, 1.5), (0, 1.7, 2.2), 24),
+                      ((4.6, 1.3, 4.4), (1.2, 0.95, 1.0), 45)])
 
 
 main()

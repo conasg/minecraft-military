@@ -254,9 +254,23 @@ public final class Vehicles {
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             new Fittings(List.of(lamp(0.13, 0.96, 3.62, 0.08), lamp(-0.13, 0.96, 3.62, 0.08)), List.of(), Optional.empty(), 0.35),
             Optional.of(new RotorSpec(new Vec3(0, 3.75, 0), 7.3, new Vec3(0.32, 3.15, -9.35), 1.4, 14.0, 9.0, 1.3,
-                    Math.toRadians(24), 1.55, 8.0, 4.8)));
+                    Math.toRadians(24), 1.55, 8.0, 4.8)),
+            Optional.of(new ArmsSpec(new ArmsSpec.Gun(new Vec3(0, 0.80, 2.62), 1.46, 86, -60, -14, 11, 130, 2),
+                    new ArmsSpec.Pods(List.of(new Vec3(2.25, 0.96, -0.18), new Vec3(-2.25, 0.96, -0.18)), 0.86, 20, 3.5, 3),
+                    new ArmsSpec.Rails(apacheMissiles(), 14), new Vec3(0, 1.20, 4.85), 1,
+                    Map.of(ShellKind.CHAIN_GUN, 300, ShellKind.ROCKET, 38, ShellKind.HUNTER, 8), 8)));
 
     private Vehicles() {
+    }
+
+    /** Four under each wing in two rows, the bottom row the first to go. */
+    private static List<Vec3> apacheMissiles() {
+        List<Vec3> places = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            int side = i % 2 == 0 ? 1 : -1;
+            places.add(new Vec3(side * (1.45 + (i / 2 % 2 == 0 ? -0.17 : 0.17)), i < 4 ? 1.02 : 0.70, -0.15));
+        }
+        return places;
     }
 
     private static LampSpec lamp(double x, double y, double z, double radius) {

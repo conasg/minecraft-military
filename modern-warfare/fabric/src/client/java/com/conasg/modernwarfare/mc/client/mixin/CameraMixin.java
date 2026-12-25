@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.flight.Conv;
@@ -80,6 +81,8 @@ public abstract class CameraMixin {
     private static final float FOLLOW_DISTANCE = 8.5f;
     @Unique
     private static final double FOLLOW_HEIGHT = 2.2;
+    @Unique
+    private static final double OVER_THE_TOP = 7.0;
 
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
@@ -98,7 +101,7 @@ public abstract class CameraMixin {
     /** The gunner's sight magnifies. */
     @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
     private void modernWarfare$zoomSight(float partialTick, CallbackInfoReturnable<Float> cir) {
-        if (GunnerSight.isOn()) {
+        if (GunnerSight.magnification() > 1) {
             cir.setReturnValue(GunnerSight.narrowed(cir.getReturnValueF()));
         }
     }
@@ -121,6 +124,12 @@ public abstract class CameraMixin {
             setPosition(Conv.mc(vehicle.turret().sight(partialTick)));
             return;
         }
+        if (AirSight.isOn() && !detached && vehicle.arms() != null) {
+            AirSight.hold(player, vehicle, partialTick);
+            setRotation(player.getYRot(), player.getXRot());
+            setPosition(Conv.mc(vehicle.arms().sight(partialTick)));
+            return;
+        }
         VehicleState state = vehicle.state(partialTick);
         int seat = Math.max(0, vehicle.seatOf(player));
         float look = VehicleDriver.lookYaw(player) + (float) vehicle.seatTurned(seat) * (partialTick - 1.0f);
@@ -128,8 +137,10 @@ public abstract class CameraMixin {
             boolean mirrored = minecraft.options.getCameraType().isMirrored();
             float yaw = (float) state.yawDegrees() + look;
             setRotation(mirrored ? yaw + 180.0f : yaw, mirrored ? -player.getXRot() : player.getXRot());
-            setPosition(Conv.mc(state.position()).add(0.0, FOLLOW_HEIGHT, 0.0));
-            move(-getMaxZoom(vehicle.spec().rotor().isPresent() ? FOLLOW_DISTANCE * 2 : FOLLOW_DISTANCE), 0.0f, 0.0f);
+            boolean flies = vehicle.spec().rotor().isPresent();
+            // Over the top of an aircraft, as its crew aim at what is in the middle of the screen
+            setPosition(Conv.mc(state.position()).add(0.0, flies ? OVER_THE_TOP : FOLLOW_HEIGHT, 0.0));
+            move(-getMaxZoom(flies ? FOLLOW_DISTANCE * 2 : FOLLOW_DISTANCE), 0.0f, 0.0f);
             return;
         }
         setRotation(look, player.getXRot());

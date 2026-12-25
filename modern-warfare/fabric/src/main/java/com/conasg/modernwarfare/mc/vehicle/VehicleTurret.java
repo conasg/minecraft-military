@@ -16,8 +16,6 @@ import com.conasg.modernwarfare.mc.flight.Conv;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -33,10 +31,9 @@ import java.util.Random;
 public final class VehicleTurret {
 
     /** How far the range finder reaches. */
-    public static final double FURTHEST = 400.0;
+    public static final double FURTHEST = Sightline.FURTHEST;
     /** Below this it is more likely the edge of something close by than a target. */
     private static final double NEAREST = 8.0;
-    private static final double STRETCH = 32.0;
     /** A gunner's hands are off if nothing is heard for this long. */
     private static final int HAND_TICKS = 5;
     /** Shells spread a little: one part in this many. */
@@ -511,40 +508,12 @@ public final class VehicleTurret {
     private void aim(ServerLevel level, VehicleState state, ShellKind kind) {
         Vec3 eye = state.toWorld(spec.sightAt(turret.turn()));
         Vec3 look = LauncherSpec.direction(-yaw, -pitch);
-        range = measure(level, Conv.mc(eye), Conv.mc(look));
+        range = Sightline.measure(level, vehicle, Conv.mc(eye), Conv.mc(look));
         Vec3 pivot = state.toWorld(spec.ring().add(TurretSpec.turned(spec.trunnion(), turret.turn())));
         Vec3 to = eye.add(look.scale(Math.max(range, NEAREST))).sub(pivot);
         double raise = kind.raiseFor(to.horizontalLength(), to.y());
         Vec3 over = to.horizontalLength() > 1e-3 ? to.horizontalUnit() : look.horizontalUnit();
         wanted = over.scale(Math.cos(raise)).add(0, Math.sin(raise), 0);
-    }
-
-    /** How far it is to the first block or creature along a line. */
-    private double measure(ServerLevel level, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 look) {
-        net.minecraft.world.phys.Vec3 end = eye;
-        for (int i = 0; i * STRETCH < FURTHEST; i++) {
-            double at = i * STRETCH;
-            net.minecraft.world.phys.Vec3 start = end;
-            end = eye.add(look.scale(at + STRETCH));
-            if (!level.isLoaded(net.minecraft.core.BlockPos.containing(end))) {
-                return FURTHEST;
-            }
-            double nearest = Double.POSITIVE_INFINITY;
-            var block = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, vehicle));
-            if (block.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
-                nearest = block.getLocation().distanceTo(eye);
-            }
-            for (Entity other : level.getEntities(vehicle, new AABB(start, end).inflate(1), e -> Shells.canHit(vehicle, e))) {
-                double entered = Shells.strikes(other, start, end);
-                if (entered <= 1) {
-                    nearest = Math.min(nearest, at + entered * STRETCH);
-                }
-            }
-            if (nearest < Double.POSITIVE_INFINITY) {
-                return nearest;
-            }
-        }
-        return FURTHEST;
     }
 
     // --- Saving and sending --------------------------------------------------------------------

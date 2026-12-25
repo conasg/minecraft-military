@@ -74,6 +74,7 @@ public final class FlightHud {
         double rotor = vehicle.rotorSpeed();
         String turns = Math.round(rotor * 100) + "%";
         g.text(mc.font, Component.translatable("gui.modern_warfare.flight.rotor", turns), x - COLUMN - 34, y + TALL - 8, rotor < 0.8 ? AMBER : DIM);
+        ArmsHud.draw(g, player, vehicle, x - COLUMN - 104, x + COLUMN + 32, y - 26, partialTick);
         int line = y + 16; // the game's own messages come lower down
         for (Component warning : warnings(vehicle, rotor)) {
             g.centeredText(mc.font, warning, x, line, RED);

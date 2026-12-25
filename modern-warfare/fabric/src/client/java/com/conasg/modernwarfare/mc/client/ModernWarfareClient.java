@@ -14,6 +14,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.TrackSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleSound;
+import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.TowMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernengineering.api.DimensionInterference;
@@ -253,6 +254,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, HunterRenderer::new);
         Headlights.register();
     }
 
@@ -399,7 +401,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     mc.getSoundManager().play(MissileSoundInstance.cruiseDistant(missile));
                 }
             } else if (entity instanceof TowMissileEntity tow) {
-                mc.getSoundManager().play(new TowEffects.Rush(tow));
+                mc.getSoundManager().play(new TowEffects.Rush(tow, tow::isBurning));
+            } else if (entity instanceof HunterMissileEntity hunter) {
+                mc.getSoundManager().play(new TowEffects.Rush(hunter, hunter::isBurning));
             } else if (entity instanceof DroneEntity drone) {
                 mc.getSoundManager().play(new DroneSoundInstance(drone));
             }
