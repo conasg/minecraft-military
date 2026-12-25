@@ -70,6 +70,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.TOW_MISSILE,
                 ModernWarfareRegistries.HEAT_ROUND,
                 ModernWarfareRegistries.SABOT_ROUND,
+                ModernWarfareRegistries.HOWITZER_SHELL,
                 ModernWarfareRegistries.GUIDED_ROCKET,
                 ModernWarfareRegistries.TACTICAL_MISSILE,
                 ModernWarfareRegistries.ROCKET_POD,

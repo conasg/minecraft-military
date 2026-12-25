@@ -17,7 +17,6 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.BallisticLaunches;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
-import com.conasg.modernwarfare.mc.map.ReconServerManager;
 import com.conasg.modernwarfare.mc.team.TeamManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -35,14 +34,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Random;
 
 /** The rocket launcher on the back of a vehicle: what its crew and tablets tell it to do, and what comes out of it. */
-public final class VehicleLauncher {
+public final class VehicleLauncher extends FireControl {
 
     private static final double ROCKET_POWER = 3.0;
     private static final double ROCKET_RADIUS = 4.5;
@@ -54,16 +51,12 @@ public final class VehicleLauncher {
     private static final int LOADING = 8;
     /** A gunner's keys are let go if nothing is heard for this long. */
     private static final int HAND_TICKS = 5;
-    private static final double PARKED = 0.3;
-    private static final int HITS_KEPT = 36;
     /** Guided rockets find their way if the launcher points this near to right, in degrees. */
     private static final double CLOSE_ENOUGH = 4;
-    private static final int UNKNOWN = Integer.MIN_VALUE;
     /** Where to put a used pod down: degrees to the left of the nose, best first. */
     private static final int[] SPOTS = {90, -90, 180, 115, -115, 145, -145, 65, -65};
     private static final double STEP = 0.0625;
 
-    private final VehicleEntity vehicle;
     private final RocketLauncher rack;
     private final Random random = new Random();
 
@@ -73,9 +66,6 @@ public final class VehicleLauncher {
     private boolean trigger;
     private int handTicks;
     private int lastLoaded;
-    private String team = "";
-    @Nullable
-    private Vec3 target;
     @Nullable
     private FireMission plan;
     @Nullable
@@ -87,7 +77,6 @@ public final class VehicleLauncher {
     private PodKind plannedFor;
     private double nearest;
     private double furthest;
-    private final Deque<BlockPos> hits = new ArrayDeque<>();
     @Nullable
     private java.util.UUID fetching;
     /** Whether to go for a fresh pod once the old one is down. */
@@ -102,7 +91,7 @@ public final class VehicleLauncher {
     private double cableBefore;
 
     VehicleLauncher(VehicleEntity vehicle, LauncherSpec spec) {
-        this.vehicle = vehicle;
+        super(vehicle);
         this.rack = new RocketLauncher(spec, vehicle.spec().hull());
     }
 
@@ -120,6 +109,7 @@ public final class VehicleLauncher {
         return vehicle.damage().isWreck();
     }
 
+    @Override
     public Snag snag() {
         Snag snag = rack.snag(isBroken());
         if (rack.crane() == null || (snag != Snag.NONE && snag != Snag.HITS_TRUCK)) {
@@ -156,6 +146,7 @@ public final class VehicleLauncher {
      *
      * @return what is wrong, as the end of a message's name, or null
      */
+    @Override
     @Nullable
     public String workCrane() {
         if (rack.crane() == null) {
@@ -309,11 +300,8 @@ public final class VehicleLauncher {
             return;
         }
         team = TeamManager.teamIdOf(gunner);
-        if (fire && !trigger && snag() == Snag.OFF_AIM) {
-            lay(); // the first pull of the trigger turns it to the target
-        }
-        if (fire && !trigger && snag() != Snag.NONE) {
-            gunner.sendOverlayMessage(Component.translatable(message(snag())));
+        if (fire && !trigger) {
+            pull(gunner);
         }
         handTurn = turn;
         handRaise = raise;
@@ -321,11 +309,8 @@ public final class VehicleLauncher {
         handTicks = HAND_TICKS;
     }
 
-    public static String message(Snag snag) {
-        return "message.modern_warfare.launcher." + snag.name().toLowerCase(java.util.Locale.ROOT);
-    }
-
     /** Lowers the jacks if they are up, or the other way round. */
+    @Override
     public boolean setJacks(boolean down) {
         if (rack.spec().jacks().isEmpty() || vehicle.damage().isWreck() || (down && vehicle.state().velocity().length() > PARKED)) {
             return false;
@@ -334,14 +319,8 @@ public final class VehicleLauncher {
         return true;
     }
 
-    /** Picks a point on the map and works out how to hit it. */
-    public void aimAt(ServerPlayer player, int x, int z) {
-        team = TeamManager.teamIdOf(player);
-        target = new Vec3(x + 0.5, ground(x, z, (int) Math.round(vehicle.getY())), z + 0.5);
-        replan();
-    }
-
-    private void replan() {
+    @Override
+    void replan() {
         VehicleState state = vehicle.state();
         planned = state;
         plannedFor = rack.pod();
@@ -384,10 +363,7 @@ public final class VehicleLauncher {
     private Vec3 hill(VehicleState state, FireMission aim, com.conasg.modernwarfare.core.math.Vec3 from,
                       BallisticConfig rocket) {
         var way = state.rotation().rotate(LauncherSpec.direction(aim.turn(), aim.raise()));
-        return BallisticSolver.firstObstacle(from, way, aim.range(), rocket, (x, z) -> {
-            int y = ground((int) Math.floor(x), (int) Math.floor(z), UNKNOWN);
-            return y == UNKNOWN ? Double.NaN : y;
-        }).map(Conv::mc).orElse(null);
+        return BallisticSolver.firstObstacle(from, way, aim.range(), rocket, this::height).map(Conv::mc).orElse(null);
     }
 
     /** A pod's rockets are given their course as they leave, so it must be from where the truck stands now. */
@@ -400,16 +376,8 @@ public final class VehicleLauncher {
         }
     }
 
-    /** How high the land is there: as it stands if loaded, else as the team last mapped it. */
-    private int ground(int x, int z, int otherwise) {
-        ServerLevel level = (ServerLevel) vehicle.level();
-        if (level.hasChunk(x >> 4, z >> 4)) {
-            return (int) Math.ceil(new LevelTerrainSampler(level).groundHeight(x + 0.5, z + 0.5));
-        }
-        return ReconServerManager.resolveTargetY(level, team, x, z, otherwise);
-    }
-
     /** Drives the launcher to where the plan says. */
+    @Override
     public void lay() {
         if (target != null) {
             replan();
@@ -419,12 +387,18 @@ public final class VehicleLauncher {
         }
     }
 
-    /** Level and facing forwards, for the road. */
+    @Override
     public void stow() {
         rack.fire(0);
         rack.layOn(0, rack.spec().lowest());
     }
 
+    @Override
+    public void fireAll() {
+        fire(rack.rockets());
+    }
+
+    @Override
     public void fire(int count) {
         rack.fire(rack.crane() != null && snag() != Snag.NONE ? 0 : count);
     }
@@ -518,14 +492,6 @@ public final class VehicleLauncher {
         }
     }
 
-    /** One of ours came down. */
-    void landed(BlockPos at) {
-        hits.addLast(at);
-        while (hits.size() > HITS_KEPT) {
-            hits.removeFirst();
-        }
-    }
-
     // --- Loading -------------------------------------------------------------------------------
 
     /** Puts a rocket in the tube being looked at, or the nearest empty one. */
@@ -593,6 +559,7 @@ public final class VehicleLauncher {
         return out;
     }
 
+    @Override
     FirePayloads.Status status() {
         VehicleState s = vehicle.state();
         if (furthest == 0) {
@@ -614,7 +581,7 @@ public final class VehicleLauncher {
                 target == null ? BlockPos.ZERO : BlockPos.containing(target),
                 hill == null ? BlockPos.ZERO : BlockPos.containing(hill), nearest, furthest,
                 plan == null ? 0 : plan.range(), plan == null ? 0 : plan.seconds(), plan == null ? 0 : plan.scatter(),
-                List.copyOf(hits));
+                hits(), false, 0);
     }
 
     // --- Client --------------------------------------------------------------------------------

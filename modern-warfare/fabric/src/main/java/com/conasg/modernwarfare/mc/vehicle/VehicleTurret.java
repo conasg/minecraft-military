@@ -64,14 +64,18 @@ public final class VehicleTurret {
     private final Cannon gun;
     @Nullable
     private final TowLauncher tow;
+    @Nullable
+    private final VehicleHowitzer howitzer;
     private final Random random = new Random();
 
     // Server
     private final SightControl control = new SightControl();
     private final Eye gunner;
     private final Eye commander;
-    /** How much longer the loader counts as working. */
-    private int loading;
+    /** For each seat, how much longer its loader counts as working. */
+    private final int[] loading;
+    /** How much of a round was loaded in the last tick. */
+    private double work;
     @Nullable
     private TowMissileEntity missile;
     /** The trigger was down last tick. Each missile takes a pull of its own. */
@@ -104,6 +108,8 @@ public final class VehicleTurret {
         this.turret = new Turret(spec);
         this.gun = new Cannon(spec);
         this.tow = spec.tow().map(TowLauncher::new).orElse(null);
+        this.howitzer = spec.artillery().map(a -> new VehicleHowitzer(vehicle, this, a)).orElse(null);
+        this.loading = new int[vehicle.spec().seats().size()];
         this.gunner = new Eye(spec.gunner(), gun.chosen());
         this.commander = new Eye(spec.commander(), gun.chosen());
     }
@@ -156,6 +162,12 @@ public final class VehicleTurret {
         return tow;
     }
 
+    /** What aims it at places on the map, if it can do that. */
+    @Nullable
+    public VehicleHowitzer howitzer() {
+        return howitzer;
+    }
+
     /** How far the missile launcher is out, from 0 to 1. */
     public double towOpen(float partialTick) {
         return tow == null ? 0 : openBefore + (tow.open() - openBefore) * partialTick;
@@ -179,7 +191,7 @@ public final class VehicleTurret {
 
     /** Whether somebody in this seat loads the gun. */
     public boolean isLoader(int seat) {
-        return seat >= 0 && spec.loader().map(l -> l.seat() == seat).orElse(false);
+        return seat >= 0 && spec.loader().map(l -> l.seats().contains(seat)).orElse(false);
     }
 
     /** Whether somebody in this seat can use the sight. */
@@ -213,6 +225,18 @@ public final class VehicleTurret {
 
     public double turn() {
         return turret.turn();
+    }
+
+    double raise() {
+        return turret.raise();
+    }
+
+    Vec3 direction() {
+        return turret.direction();
+    }
+
+    Vec3 muzzle() {
+        return turret.muzzle();
     }
 
     public double turn(float partialTick) {
@@ -309,25 +333,40 @@ public final class VehicleTurret {
     /** The loader is at work. */
     public void load(ServerPlayer player) {
         if (isLoader(vehicle.seatOf(player))) {
-            loading = HAND_TICKS;
+            loading[vehicle.seatOf(player)] = HAND_TICKS;
         }
     }
 
     /** How much of a round gets loaded in this tick. */
     private double work() {
-        loading = Math.max(0, loading - 1);
         LoaderSpec loader = spec.loader().orElse(null);
         if (loader == null || isBroken()) {
             return 0;
         }
-        boolean manned = false;
-        boolean helping = false;
+        int helping = 0;
         for (Entity aboard : vehicle.getPassengers()) {
             int seat = vehicle.seatOf(aboard);
-            manned |= seat >= 0 && spec.carries(seat);
-            helping |= loading > 0 && seat == loader.seat();
+            if (isLoader(seat) && loading[seat] > 0) {
+                loading[seat]--;
+                helping++;
+            }
         }
-        return loader.work(manned, helping);
+        return loader.work(isManned(), helping);
+    }
+
+    /** Whether anybody is in the turret. */
+    boolean isManned() {
+        return vehicle.getPassengers().stream().anyMatch(e -> spec.carries(vehicle.seatOf(e)));
+    }
+
+    /** How long a round takes to load at the rate they are working now, in ticks. */
+    double ticksPerRound() {
+        return work > 0 ? 1 / work : spec.loader().map(LoaderSpec::ticks).orElse(0);
+    }
+
+    /** How long until the gun is ready. */
+    double ticksToLoad() {
+        return (1 - gun.loaded()) * ticksPerRound();
     }
 
     void tick(ServerLevel level) {
@@ -337,7 +376,7 @@ public final class VehicleTurret {
         gunner.ticks = Math.max(0, gunner.ticks - 1);
         commander.ticks = Math.max(0, commander.ticks - 1);
         boolean works = !isBroken();
-        double work = work();
+        work = work();
         control.tick(works && gunner.isThere(vehicle), works && commander.isThere(vehicle), commander.trigger,
                 gunner.trigger || gunner.beside, commander.trigger || commander.beside);
         hands = control.hands();
@@ -349,11 +388,14 @@ public final class VehicleTurret {
         Eye eye = hands == SightControl.Hands.COMMANDER ? commander : gunner;
         ServerPlayer player = eye.player;
         if (hands == SightControl.Hands.NOBODY || player == null) {
-            gun.tick(false, work);
+            fireFar(level);
             gun.tickBeside(false);
             swingTow(false);
             pulled = true;
             return;
+        }
+        if (howitzer != null) {
+            howitzer.standAside();
         }
         boolean trigger = eye.trigger && control.mayFire();
         boolean beside = eye.beside && control.mayFire();
@@ -376,6 +418,19 @@ public final class VehicleTurret {
             launch(level, state, player);
         }
         pulled = eye.trigger;
+    }
+
+    /** Nobody is at the sight, so the gun does what the tablet has told it. */
+    private void fireFar(ServerLevel level) {
+        long now = level.getGameTime();
+        Vec3 way = howitzer == null ? null : howitzer.wanted(now);
+        if (way != null) {
+            wanted = way;
+            turret.step(vehicle.state().rotation(), way);
+        }
+        if (gun.tick(howitzer != null && howitzer.wantsToFire(now), work)) {
+            howitzer.launch(level, now);
+        }
     }
 
     private void swingTow(boolean out) {
@@ -409,11 +464,16 @@ public final class VehicleTurret {
         Shells.fire(level, vehicle, player, kind, Conv.mc(state.toWorld(from)),
                 Conv.mc(state.rotation().rotate(turret.direction()).add(stray).normalize()));
         if (kind.recoil() > 0) {
-            Vec3 way = state.rotation().rotate(turret.direction());
-            Vec3 trunnion = state.toWorld(spec.ring().add(TurretSpec.turned(spec.trunnion(), turret.turn())));
-            vehicle.push(Conv.mc(way.scale(-kind.recoil())), Conv.mc(trunnion));
-            VehicleLauncher.burnBehind(level, vehicle, Conv.mc(state.toWorld(from)), Conv.mc(way)); // nor in front of a tank's muzzle
+            recoil(level, state, kind, state.toWorld(from));
         }
+    }
+
+    /** A big gun shoves the whole vehicle, and nobody should stand in front of its muzzle. */
+    void recoil(ServerLevel level, VehicleState state, ShellKind kind, Vec3 muzzle) {
+        Vec3 way = state.rotation().rotate(turret.direction());
+        Vec3 trunnion = state.toWorld(spec.ring().add(TurretSpec.turned(spec.trunnion(), turret.turn())));
+        vehicle.push(Conv.mc(way.scale(-kind.recoil())), Conv.mc(trunnion));
+        VehicleLauncher.burnBehind(level, vehicle, Conv.mc(muzzle), Conv.mc(way));
     }
 
     /** Points the gun so that its shell meets what the sight looks at. The two are half a block apart. */

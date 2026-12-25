@@ -13,7 +13,9 @@ public enum ShellKind {
     /** A tank's long dart. Goes through a house, and any side of a tank but the front. */
     SABOT(800, 900, 480, 400, 12, 4, 0, 1, 0, 0.25, 24000),
     /** A tank's other round: a jet that goes through armour, inside a charge that brings down walls. */
-    HEAT(550, 750, 430, 400, 5, 40, 0, 1, 30, 0.25, 26000);
+    HEAT(550, 750, 430, 400, 5, 40, 0, 1, 30, 0.25, 26000),
+    /** A 155 mm howitzer shell: ten kilograms of explosive, and splinters that go through thin steel. */
+    HOWITZER(350, 220, 60, 400, 1.2, 60, 0, 1, 150, 0.4, 42000);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;

@@ -74,7 +74,9 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** In-engine tests for vehicles. How they drive is tested in {@code VehicleBodyTest}. */
 public class VehicleGameTests {
@@ -1234,6 +1236,91 @@ public class VehicleGameTests {
                     loader.discard();
                     target.discard();
                     tank.discard();
+                }).thenSucceed();
+    }
+
+    /** Loaded through its door, then aimed and fired from the tablet, first once and then so that all land together. */
+    public void vehicleHowitzerFiresFromTheMap(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        VehicleEntity gun = VehicleEntity.create(level, Vehicles.PZH);
+        if (gun == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        gun.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        level.addFreshEntity(gun);
+        VehicleTurret turret = turret(gun);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        ServerPlayer loader = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(gun.position().add(-4, 0, 0));
+        loader.setPos(gun.position().add(4, 0, 0));
+        BlockPos target = gun.blockPosition().offset(700, 0, -500);
+        List<Double> landings = new ArrayList<>();
+        Set<Integer> seen = new HashSet<>();
+        Runnable watch = () -> {
+            for (BallisticMissileEntity shell : level.getEntitiesOfClass(BallisticMissileEntity.class, gun.getBoundingBox().inflate(150))) {
+                if (seen.add(shell.missionId())) {
+                    Vec3 way = shell.position().subtract(gun.position());
+                    check(way.x > 0 && way.z < 0, "off towards the target, not " + way);
+                    double speed = shell.getDeltaMovement().length() * 20;
+                    double up = shell.getDeltaMovement().y * 20;
+                    check(speed > 60 && speed < 170, "as fast as a shell: " + speed);
+                    landings.add(level.getGameTime() + 2 * up / 9.81 * 20);
+                }
+                shell.discard();
+            }
+        };
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.SABOT_ROUND, 1));
+            gun.interact(crew, InteractionHand.MAIN_HAND, gun.position());
+            check(crew.getMainHandItem().getCount() == 1, "a tank's round does not fit");
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.HOWITZER_SHELL, 2));
+            gun.interact(crew, InteractionHand.MAIN_HAND, gun.position());
+            check(turret.gun().rounds(ShellKind.HOWITZER) == 1, "in it goes");
+            turret.gun().setRounds(ShellKind.HOWITZER, 12);
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET));
+            gun.interact(crew, InteractionHand.MAIN_HAND, gun.position());
+            CommsSlotContainer.setTabletItem(crew, crew.getMainHandItem().copy());
+            crew.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            FirePayloads.Status near = FirePayloads.answer(crew, ask(Order.TARGET, gun.blockPosition().offset(60, 0, 0)));
+            check(near.howitzer() && near.problem() == Problem.TOO_NEAR, "too near, not " + near.problem());
+            check(FirePayloads.answer(crew, ask(Order.TARGET, gun.blockPosition().offset(5000, 0, 0))).problem() == Problem.TOO_FAR, "too far");
+            FirePayloads.Status aimed = FirePayloads.answer(crew, ask(Order.TARGET, target));
+            check(aimed.problem() == Problem.NONE && aimed.range() > 800 && aimed.snag() == RocketLauncher.Snag.UNMANNED, "nobody inside, not " + aimed);
+            sit(crew, gun, 1);
+            FirePayloads.answer(crew, ask(Order.LAY, target));
+        }).thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE, "still "
+                + turret.howitzer().snag())).thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ONE, target)))
+                .thenExecuteFor(6, watch).thenIdle(110).thenExecuteFor(20, watch).thenExecute(() -> {
+                    check(landings.size() == 1 && turret.gun().rounds(ShellKind.HOWITZER) == 11, "FIRE 1 means one, not " + landings.size());
+                    check(gun.damage().isUnhurt(), "its own gun does it no harm");
+                    landings.clear();
+                    sit(loader, gun, 3);
+                    check(FirePayloads.answer(crew, ask(Order.FIRE_TOGETHER, target)).firing(), "it should start");
+                }).thenExecuteFor(460, () -> {
+                    turret.load(loader);
+                    watch.run();
+                }).thenExecute(() -> {
+                    check(landings.size() >= 3, "several, not " + landings.size());
+                    double first = landings.getFirst();
+                    check(landings.stream().allMatch(at -> Math.abs(at - first) < 16), "together: " + landings);
+                    check(!turret.howitzer().isFiring(), "and then it stops");
+                    landings.clear();
+                    FirePayloads.answer(crew, ask(Order.LAY, target));
+                    turret.gun().setRounds(ShellKind.HOWITZER, 12);
+                }).thenIdle(80).thenExecute(() -> check(FirePayloads.answer(crew, ask(Order.FIRE_ALL, target)).firing(), "it should go on firing"))
+                .thenExecuteFor(200, () -> {
+                    turret.load(loader);
+                    watch.run();
+                }).thenExecute(() -> {
+                    check(landings.size() >= 2, "one after the other, not " + landings.size());
+                    check(!FirePayloads.answer(crew, ask(Order.STOP, target)).firing(), "until told to stop");
+                    gun.push(new Vec3(0, 0, gun.spec().mass() * 6), gun.position().add(0, 1, 0));
+                }).thenIdle(3).thenExecute(() -> {
+                    check(turret.howitzer().snag() == RocketLauncher.Snag.DRIVING, "not while it moves");
+                    crew.discard();
+                    loader.discard();
+                    gun.discard();
                 }).thenSucceed();
     }
 

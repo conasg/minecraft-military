@@ -300,15 +300,22 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return turret;
     }
 
+    /** What aims it at places on the map from a tablet, if it can do that. */
+    @Nullable
+    public FireControl fireControl() {
+        return launcher != null ? launcher : turret == null ? null : turret.howitzer();
+    }
+
     private void shareTurret() {
         if (turret != null) {
             entityData.set(DATA_TURRET, turret.packed());
         }
     }
 
-    /** Whether this is who works the launcher. */
+    /** Whether this is who works the launcher, or fires a howitzer at places on the map. */
     public boolean isGunner(Entity occupant) {
-        return launcher != null && seatOf(occupant) == launcher.rack().spec().gunner();
+        int seat = seatOf(occupant);
+        return launcher != null ? seat == launcher.rack().spec().gunner() : fireControl() != null && turret != null && seat == turret.spec().gunner();
     }
 
     /** What the gunner's panel shows: see {@link VehicleLauncher#packedAim}. */
@@ -1460,6 +1467,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Loads or unloads the launcher, or pairs a tablet with it, if that is what someone clicking here wants. */
     private boolean handleLauncher(ServerLevel level, Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
+        if (fireControl() != null && held.getItem() instanceof TacticalTabletItem) {
+            FirePayloads.pair(held, this);
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.paired", getName()));
+            return true;
+        }
         if (launcher == null) {
             return false;
         }
@@ -1475,11 +1487,6 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             } else {
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.closer"));
             }
-            return true;
-        }
-        if (held.getItem() instanceof TacticalTabletItem) {
-            FirePayloads.pair(held, this);
-            player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.paired", getName()));
             return true;
         }
         return launcher.rack().crane() == null && hand == InteractionHand.MAIN_HAND && held.isEmpty()
@@ -1556,7 +1563,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             loadShells(level, player, player.getItemInHand(hand), box.kind());
             return InteractionResult.SUCCESS;
         }
-        if (!damage.isWreck() && launcher != null && handleLauncher(level, player, hand)) {
+        if (!damage.isWreck() && handleLauncher(level, player, hand)) {
             return InteractionResult.SUCCESS;
         }
         if (!damage.isWreck() && handleCargo(player, hand)) {
@@ -1630,7 +1637,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             if (seat >= 0) {
                 setSeat(seat, passenger.getId());
                 joltPause = JOLT_PAUSE;
-                if (launcher != null && passenger instanceof Player player) {
+                if (fireControl() != null && passenger instanceof Player player) {
                     FirePayloads.pairWorn(player, this);
                 }
             }

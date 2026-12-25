@@ -47,6 +47,7 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
     private static final byte FLAG_AIRBURST = 16;
     private static final byte FLAG_GUIDED_ROCKET = 32;
     private static final byte FLAG_TACTICAL_MISSILE = 64;
+    private static final byte FLAG_SHELL = -128;
 
     @Nullable
     private BallisticMissile ballistic;
@@ -172,6 +173,8 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
             flags |= FLAG_GUIDED_ROCKET;
         } else if (round == ModernWarfareRegistries.TACTICAL_MISSILE) {
             flags |= FLAG_TACTICAL_MISSILE;
+        } else if (round == ModernWarfareRegistries.HOWITZER_SHELL) {
+            flags |= FLAG_SHELL;
         }
         entityData.set(DATA_BALLISTIC_FLAGS, flags);
     }
@@ -188,6 +191,11 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
 
     public boolean isClientTacticalMissile() {
         return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0;
+    }
+
+    /** Client-synced flag: a howitzer's shell, which has no motor. */
+    public boolean isClientShell() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_SHELL) != 0;
     }
 
     /** Client-synced flag: true during hypersonic atmospheric reentry descent. */

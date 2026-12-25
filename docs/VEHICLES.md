@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley and Leopard 2 are built). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2 and Panzerhaubitze 2000 are built). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -278,3 +278,29 @@ How ours works:
   that grew there are what make it a tree, so log cabins still stop a tank.
 - Rounds left inside go off when it is wrecked. Sixteen smoke grenades. It has the Bradley's engine sound.
 - Not done: digging in, a machine gun on the roof, and deep water.
+
+## Panzerhaubitze 2000 (built)
+
+What the real one is, from its makers (KNDS) and the Bundeswehr's page, with gaps filled from other public pages.
+
+- About 11.7 m long with the gun forward, 3.6 m wide, 3.1 m high and 56 t. A 1,000 hp diesel at the front, the driver
+  at the front right, seven road wheels a side.
+- A crew of five: commander, gunner, two loaders and the driver. Three can work it.
+- A 155 mm gun 52 times as long as it is wide, which tips from -2.5 to 65 degrees. 60 shells sit in an automatic store in
+  the hull, and the charges behind them are loaded by hand. Three rounds take about 10 seconds. It can fire several
+  shells on different arcs that land together.
+- Not confirmed: how many can land together (we allow five), the hull's length alone, and the details of its rear door
+  and muzzle brake.
+
+How ours works:
+
+- **Far targets.** The tablet's FIRE page aims it as it does the rocket launchers, from 150 blocks to about 2,600. It picks
+  the lowest of four arcs that clears the hills, so it can shoot over them. No jacks, but it must stand still.
+- **Together.** "LAND AT ONCE" throws the first shell high and each one after it lower and quicker. How many fit depends on
+  the range and on how fast the crew loads, and the button says how many. "NON-STOP" fires until told to stop.
+- **Near targets.** At the sight it fires straight, like a tank, and stops whatever the tablet had told it.
+- **Loading.** Somebody has to be in the turret. A shell takes 6 seconds, and 3 with both loaders holding the attack button.
+- **Armour** is thin (35 mm in front): it stops bullets and splinters, not shells. It should stay behind a hill.
+- It has no machine gun. It carries eight smoke grenades and has the Bradley's engine sound.
+- Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
+- Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.

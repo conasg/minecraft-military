@@ -142,7 +142,7 @@ public final class Vehicles {
                     -9, -6, 59, 60, 60, 1, 2, List.of(1, 2), Map.of(ShellKind.ARMOUR_PIERCING, 75, ShellKind.EXPLOSIVE, 225,
                     ShellKind.BULLET, 800, ShellKind.MISSILE, 2), 6, Optional.empty(), 0.17, new Vec3(-0.17, -0.04, 0.78), 1.6,
                     Optional.of(new TowSpec(new Vec3(1.05, 0.61, 0), new Vec3(0.24, 0.19, 0),
-                            List.of(new Vec3(0.12, 0, 0.67), new Vec3(-0.12, 0, 0.67)), 40, 30)))),
+                            List.of(new Vec3(0.12, 0, 0.67), new Vec3(-0.12, 0, 0.67)), 40, 30)), Optional.empty())),
             new Fittings(List.of(lamp(1.185, 1.546, 2.66, 0.065), lamp(-1.335, 1.546, 2.66, 0.065),
                     lamp(1.335, 1.546, 2.66, 0.05), lamp(-1.185, 1.546, 2.66, 0.05)),
                     shutters(), Optional.of(new SmokeSpec(smokeTubes())), 0.02, Optional.of(new Armour(60, 30, 25, 15))));
@@ -182,10 +182,51 @@ public final class Vehicles {
             Optional.empty(),
             Optional.of(new TurretSpec(new Vec3(0, 1.80, 0.35), new Vec3(0, 0.42, 1.25), 4.25, new Vec3(-0.68, 0.98, 1.05),
                     -9, -3, 20, 40, 20, 1, 2, List.of(1, 2, 3), Map.of(ShellKind.HEAT, 20, ShellKind.SABOT, 22, ShellKind.BULLET, 1000),
-                    0, Optional.of(new LoaderSpec(3, 170, 80, new Vec3(0.30, 0.24, -1.00), new Vec3(0, 0, -0.75))), 0.36,
-                    new Vec3(0.24, 0.02, 0.62), 1.2, Optional.empty())),
+                    0, Optional.of(new LoaderSpec(List.of(3), 170, 80, new Vec3(0.30, 0.24, -1.00), new Vec3(0, 0, -0.75))), 0.36,
+                    new Vec3(0.24, 0.02, 0.62), 1.2, Optional.empty(), Optional.empty())),
             new Fittings(List.of(lamp(1.30, 1.50, 3.36, 0.085), lamp(-1.30, 1.50, 3.36, 0.085)),
                     leopardShutters(), Optional.of(new SmokeSpec(leopardSmoke())), 0.01, Optional.of(new Armour(600, 80, 45, 40))));
+
+    private static final double PZH_TRACK = 1.39;
+    /** Seven road wheels a side, front first. */
+    private static final double[] PZH_WHEELS = {2.40, 1.58, 0.76, -0.06, -0.88, -1.70, -2.52};
+    private static final double PZH_WHEEL = 0.41;
+    /** The turret, facing forwards. It sits over the back of the hull. */
+    private static final Box PZH_TURRET = new Box(-1.62, 1.80, -3.80, 1.62, 3.36, 0.75);
+    private static final Vec3 PZH_COMMANDER = new Vec3(-0.70, 3.10, -1.95);
+    /** The gun reaches 2,600 blocks. The real one reaches 30 to 40 km. */
+    private static final ArtillerySpec PZH_GUN = new ArtillerySpec(160, 150, 20, 64, 2.0, 0.005);
+
+    /**
+     * The Panzerhaubitze 2000: a 155 mm howitzer on tracks. The engine is at the front with the driver to its right,
+     * which leaves the back for a big turret. The gunner has the commander behind them on the right, and two loaders
+     * stand on the left.
+     */
+    public static final VehicleSpec PZH = new VehicleSpec("pzh", 55300,
+            new Vec3(0, 1.10, 0),
+            List.of(new Box(-1.78, 0.62, -3.96, 1.78, 1.80, 2.4), new Box(-1.78, 0.85, 2.4, 1.78, 1.42, 3.96), PZH_TURRET),
+            roadWheels(PZH_TRACK, 0.22, PZH_WHEEL, PZH_WHEELS),
+            new VehicleSpec.Suspension(1.5, 0.6, 0.45, 1.1, 1.7),
+            new VehicleSpec.Engine(3.8, 7.0, 16.7, 6.5, 11.0, 4),
+            V8,
+            new VehicleSpec.Steering(0, 1, 3.0), 1.3, 1.2,
+            new VehicleSpec.Fuel(1000, 0.06, 0.8, 4.0),
+            List.of(new SeatSpec(new Vec3(-0.55, 0.60, 1.95), new Vec3(-0.55, 1.50, 2.05), new Vec3(-2.4, 0, 2.05), 0, true),
+                    new SeatSpec(new Vec3(-0.60, 1.52, -0.95), new Vec3(-0.60, 2.42, -0.85), new Vec3(-2.4, 0, -0.85), 0, false),
+                    new SeatSpec(PZH_COMMANDER.sub(new Vec3(0, 0.90, 0.10)), PZH_COMMANDER, new Vec3(-2.4, 0, -2.0), 0, false),
+                    new SeatSpec(new Vec3(0.66, 1.52, -1.05), new Vec3(0.66, 2.42, -1.00), new Vec3(2.4, 0, -1.0), 50, false),
+                    new SeatSpec(new Vec3(0.62, 1.52, -1.98), new Vec3(0.62, 2.42, -1.93), new Vec3(2.4, 0, -2.1), 70, false)),
+            800, pzhParts(), List.of(), Optional.empty(),
+            Optional.of(new TrackSpec(PZH_TRACK, 0.95, 16, 0.35, List.of(new TrackSpec.Roller(3.24, 0.78, 0.31),
+                    new TrackSpec.Roller(1.99, 1.02, 0.08), new TrackSpec.Roller(0.35, 1.02, 0.08),
+                    new TrackSpec.Roller(-1.29, 1.02, 0.08), new TrackSpec.Roller(-3.24, 0.74, 0.28)), 82, 0.06)),
+            Optional.empty(),
+            Optional.of(new TurretSpec(new Vec3(0, 1.80, -1.45), new Vec3(0, 0.60, 1.60), 7.55, new Vec3(-0.70, 1.32, 1.20),
+                    -2.5, -2.5, 65, 18, 12, 1, 2, List.of(1, 2, 3, 4), Map.of(ShellKind.HOWITZER, 60),
+                    0, Optional.of(new LoaderSpec(List.of(3, 4), 120, 60, new Vec3(0.34, 0.10, -0.75), new Vec3(0, 0, -0.85))), 0.45,
+                    Vec3.ZERO, 1, Optional.empty(), Optional.of(PZH_GUN))),
+            new Fittings(List.of(lamp(1.30, 1.50, 3.36, 0.085), lamp(-1.30, 1.50, 3.36, 0.085)),
+                    pzhShutters(), Optional.of(new SmokeSpec(pzhSmoke())), 0.02, Optional.of(new Armour(35, 25, 20, 15))));
 
     private Vehicles() {
     }
@@ -285,19 +326,22 @@ public final class Vehicles {
 
     /** Steel plates over the holes that a Leopard's crew look out of. The commander sees all round. */
     private static List<WindowSpec> leopardShutters() {
-        double x = LEOPARD_COMMANDER.x();
-        double z = LEOPARD_COMMANDER.z();
-        double low = 2.63;
-        double high = 2.79;
         return List.of(
                 new WindowSpec("driver", List.of(new Box(-0.98, 1.42, 2.45, -0.12, 1.62, 2.48)), List.of(0), true),
                 new WindowSpec("gunner", List.of(new Box(-0.80, 2.17, 1.42, -0.36, 2.39, 1.45)), List.of(1, 2), true),
-                new WindowSpec("commander", List.of(
-                        new Box(x - PERISCOPE, low, z + CUPOLA - 0.03, x + PERISCOPE, high, z + CUPOLA),
-                        new Box(x - CUPOLA, low, z - PERISCOPE, x - CUPOLA + 0.03, high, z + PERISCOPE),
-                        new Box(x + CUPOLA - 0.03, low, z - PERISCOPE, x + CUPOLA, high, z + PERISCOPE),
-                        new Box(x - PERISCOPE, low, z - CUPOLA, x + PERISCOPE, high, z - CUPOLA + 0.03)), List.of(2, 1), true),
+                cupola(LEOPARD_COMMANDER, 2.63, 2.79),
                 new WindowSpec("loader", List.of(new Box(1.12, 2.17, -0.16, 1.15, 2.39, 0.36)), List.of(3), true));
+    }
+
+    /** The commander's four periscopes, one to each side. */
+    private static WindowSpec cupola(Vec3 eyes, double low, double high) {
+        double x = eyes.x();
+        double z = eyes.z();
+        return new WindowSpec("commander", List.of(
+                new Box(x - PERISCOPE, low, z + CUPOLA - 0.03, x + PERISCOPE, high, z + CUPOLA),
+                new Box(x - CUPOLA, low, z - PERISCOPE, x - CUPOLA + 0.03, high, z + PERISCOPE),
+                new Box(x + CUPOLA - 0.03, low, z - PERISCOPE, x + CUPOLA, high, z + PERISCOPE),
+                new Box(x - PERISCOPE, low, z - CUPOLA, x + PERISCOPE, high, z - CUPOLA + 0.03)), List.of(2, 1), true);
     }
 
     /** Eight on each side of the turret, in two rows, fanned out over the front. */
@@ -325,13 +369,61 @@ public final class Vehicles {
             parts.add(new PartSpec(side == 0 ? "track_left" : "track_right", PartSpec.Kind.TRACK,
                     new Box(x - 0.32, 0, -3.65, x + 0.32, 1.12, 3.5), 160, side));
         }
-        for (WindowSpec window : leopardShutters()) {
+        parts.addAll(panes(leopardShutters()));
+        return parts;
+    }
+
+    /** The armoured glass behind each shutter. */
+    private static List<PartSpec> panes(List<WindowSpec> shutters) {
+        List<PartSpec> panes = new ArrayList<>();
+        for (WindowSpec window : shutters) {
             for (int i = 0; i < window.panes().size(); i++) {
-                parts.add(new PartSpec("glass_" + window.id() + (i > 0 ? "_" + (i + 1) : ""), PartSpec.Kind.WINDOW,
+                panes.add(new PartSpec("glass_" + window.id() + (i > 0 ? "_" + (i + 1) : ""), PartSpec.Kind.WINDOW,
                         window.panes().get(i), ARMOURED_GLASS));
             }
         }
+        return panes;
+    }
+
+    private static List<PartSpec> pzhParts() {
+        List<PartSpec> parts = new ArrayList<>(List.of(
+                new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(0.05, 0.65, 1.0, 1.0, 1.7, 3.2), 180),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(1.1, 1.22, -0.4, 1.7, 1.75, 1.0), 120),
+                new PartSpec("turret", PartSpec.Kind.TURRET, PZH_TURRET, 260)));
+        for (int side = 0; side < 2; side++) {
+            double x = side == 0 ? PZH_TRACK : -PZH_TRACK;
+            parts.add(new PartSpec(side == 0 ? "track_left" : "track_right", PartSpec.Kind.TRACK,
+                    new Box(x - 0.32, 0, -3.6, x + 0.32, 1.12, 3.6), 160, side));
+        }
+        parts.addAll(panes(pzhShutters()));
         return parts;
+    }
+
+    private static List<WindowSpec> pzhShutters() {
+        List<WindowSpec> windows = new ArrayList<>(List.of(
+                new WindowSpec("driver", List.of(new Box(-0.98, 1.42, 2.45, -0.12, 1.62, 2.48)), List.of(0), true),
+                new WindowSpec("gunner", List.of(new Box(-0.84, 2.31, -0.08, -0.40, 2.53, -0.05)), List.of(1, 2), true),
+                cupola(PZH_COMMANDER, 3.04, 3.20)));
+        for (int i = 0; i < 2; i++) {
+            double z = i == 0 ? -0.90 : -1.90;
+            windows.add(new WindowSpec(i == 0 ? "loader" : "loader_b", List.of(new Box(1.32, 2.31, z - 0.26, 1.35, 2.53, z + 0.26)),
+                    List.of(3 + i, 4 - i), true));
+        }
+        return windows;
+    }
+
+    /** Four on each side of the turret's front. */
+    private static List<SmokeSpec.Tube> pzhSmoke() {
+        List<SmokeSpec.Tube> tubes = new ArrayList<>();
+        for (int side = 1; side >= -1; side -= 2) {
+            for (int i = 0; i < 4; i++) {
+                double yaw = Math.toRadians(side * (8 + 14 * i));
+                double up = Math.toRadians(28);
+                Vec3 way = new Vec3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+                tubes.add(new SmokeSpec.Tube(new Vec3(side * (1.22 + 0.10 * i), 2.62, 0.62 - 0.12 * i).add(way.scale(0.25)), way));
+            }
+        }
+        return tubes;
     }
 
     private static SeatSpec seat(double x, boolean drives) {

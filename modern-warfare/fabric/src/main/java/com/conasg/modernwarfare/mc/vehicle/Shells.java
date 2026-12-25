@@ -192,7 +192,7 @@ public final class Shells {
         }
         for (Obstacle o : inTheWay(shell, from, to)) {
             Vec3 where = from.lerp(to, o.along);
-            if (shell.kind == ShellKind.HEAT) {
+            if (shell.kind.blasts() && shell.kind != ShellKind.MISSILE) {
                 explode(shell, where);
                 return false;
             }

@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Which vehicle fired each rocket now in the air, so that its crew's map can show where it came down. The real
+ * Which vehicle fired each rocket or shell now in the air, so that its crew's map can show where it came down. The real
  * LARS-2 had a radar lorry for this. Forgotten when the game closes.
  */
 public final class RocketTracks {
@@ -37,9 +37,9 @@ public final class RocketTracks {
         if (by == null) {
             return false;
         }
-        VehicleLauncher launcher = level.getEntity(by) instanceof VehicleEntity vehicle ? vehicle.launcher() : null;
-        if (launcher != null) {
-            launcher.landed(at);
+        FireControl gun = level.getEntity(by) instanceof VehicleEntity vehicle ? vehicle.fireControl() : null;
+        if (gun != null) {
+            gun.landed(at);
         }
         return true;
     }

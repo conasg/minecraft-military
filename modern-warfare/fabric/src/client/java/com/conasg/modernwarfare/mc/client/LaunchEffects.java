@@ -85,7 +85,7 @@ final class LaunchEffects {
                 case TACTICAL_MISSILE -> TACTICAL_MISSILE;
                 case BALLISTIC -> BALLISTIC;
                 case CRUISE -> CRUISE;
-                case REENTRY -> null;
+                case REENTRY, SHELL -> null;
             };
         }
     }

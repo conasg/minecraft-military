@@ -148,9 +148,11 @@ public final class SightHud {
             g.text(mc.font, line, left + 6, y, colour, true);
             y += 12;
         }
-        int bullets = turret.gun().rounds(ShellKind.BULLET);
-        g.text(mc.font, Component.translatable("gui.modern_warfare.sight.bullet", bullets), left + 6, y,
-                bullets == 0 ? RED : bullets <= LOW_BELT ? AMBER : GREEN, true);
+        if (turret.spec().room(ShellKind.BULLET) > 0) {
+            int bullets = turret.gun().rounds(ShellKind.BULLET);
+            g.text(mc.font, Component.translatable("gui.modern_warfare.sight.bullet", bullets), left + 6, y,
+                    bullets == 0 ? RED : bullets <= LOW_BELT ? AMBER : GREEN, true);
+        }
 
         Component zoom = Component.translatable("gui.modern_warfare.sight.zoom", (int) GunnerSight.magnification());
         g.text(mc.font, zoom, right - mc.font.width(zoom), h / 2 - 14, GREEN, true);
@@ -184,7 +186,7 @@ public final class SightHud {
         }
         if (GunnerSight.ticks() < HINT_TICKS || GunnerSight.sinceGiven() < HINT_TICKS) {
             if (!GunnerSight.isWatching()) {
-                g.centeredText(mc.font, Component.translatable(turret.tow() == null ? "gui.modern_warfare.sight.fire_hint_cannon" : "gui.modern_warfare.sight.fire_hint",
+                g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.fire_hint" + (turret.spec().artillery().isPresent() ? "_howitzer" : turret.tow() == null ? "_cannon" : ""),
                         mc.options.keyAttack.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage(),
                         GunnerSight.CHANGE_SHELLS.getTranslatedKeyMessage()),
                         w / 2, h / 6, GREEN);

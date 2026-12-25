@@ -404,6 +404,41 @@
       }
     ]
   },
+  "howitzer_fire": {
+    "subtitle": "subtitles.modern_warfare.howitzer",
+    "sounds": [
+      {
+        "name": "modern_warfare:howitzer_fire1",
+        "attenuation_distance": 380
+      },
+      {
+        "name": "modern_warfare:howitzer_fire2",
+        "attenuation_distance": 380
+      }
+    ]
+  },
+  "howitzer_far": {
+    "subtitle": "subtitles.modern_warfare.howitzer",
+    "sounds": [
+      {
+        "name": "modern_warfare:howitzer_far",
+        "attenuation_distance": 640
+      }
+    ]
+  },
+  "howitzer_inside": {
+    "subtitle": "subtitles.modern_warfare.howitzer",
+    "sounds": [
+      {
+        "name": "modern_warfare:howitzer_inside1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "modern_warfare:howitzer_inside2",
+        "attenuation_distance": 64
+      }
+    ]
+  },
   "shell_burst": {
     "subtitle": "subtitles.modern_warfare.shell_burst",
     "sounds": [

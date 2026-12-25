@@ -41,8 +41,10 @@ final class VehicleMeshes {
             new Vec3(0.812, 1.39, 1.974), new Vec3(0.524, 1.39, 1.974));
     private static final Controls LEOPARD = new Controls(new Vec3(-0.55, 0.98, 2.44), 50.0f, 0.6f,
             new Vec3(-0.438, 1.071, 2.594), new Vec3(-0.698, 1.071, 2.594));
+    // The Panzerhaubitze's driver has the Leopard's compartment
     private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
-            Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD);
+            Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD,
+            Vehicles.PZH.id(), LEOPARD);
     /** From one end of a dial to the other, with the needle straight up in the middle. */
     private static final float DIAL_SWEEP = 240.0f;
 

@@ -30,16 +30,17 @@ import java.util.Optional;
  * @param port         the end of the machine gun beside the cannon, from the trunnion with the gun level
  * @param ticksPerBullet how long the machine gun takes over each bullet
  * @param tow      its missile launcher, if it has one
+ * @param artillery how it fires at things out of sight, if it can
  */
 public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, double lowest, double lowestBehind,
                          double highest, double turning, double raising, int gunner, int commander,
                          List<Integer> riders, Map<ShellKind, Integer> racks, int ticksPerShot,
                          Optional<LoaderSpec> loader, double kick, Vec3 port, double ticksPerBullet,
-                         Optional<TowSpec> tow) {
+                         Optional<TowSpec> tow, Optional<ArtillerySpec> artillery) {
 
     /** What the gunner goes through when changing over, starting with what a new turret has chosen. */
     private static final List<ShellKind> ORDER = List.of(ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING, ShellKind.HEAT,
-            ShellKind.SABOT, ShellKind.MISSILE);
+            ShellKind.SABOT, ShellKind.HOWITZER, ShellKind.MISSILE);
 
     private static final double BEHIND = 100;
 

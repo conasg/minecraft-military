@@ -134,6 +134,10 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
             stopAndCleanup();
             return;
         }
+        if (layer == Layer.PRIMARY && missile instanceof BallisticMissileEntity shot && shot.isClientShell()) {
+            stopAndCleanup(); // a shell has no motor to hear, only its whistle as it comes down
+            return;
+        }
         Vec3 listener = mc.gameRenderer.mainCamera().position();
         ++nowTick;
 

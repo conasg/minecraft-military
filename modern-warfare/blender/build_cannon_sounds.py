@@ -1,5 +1,5 @@
 """
-Synthesises the Bradley's 25 mm cannon and machine gun and the Leopard's 120 mm gun, heard close by, from far off and from inside, and its shells
+Synthesises the Bradley's 25 mm cannon and machine gun and the Leopard's 120 mm gun and the Panzerhaubitze's 155 mm howitzer, heard close by, from far off and from inside, and its shells
 landing. Needs only what Blender ships with:
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
@@ -152,6 +152,27 @@ for i in range(1, 3):
     hull = country(hull, 1.2, ((0.008, 0.8), (0.015, 0.7), (0.024, 0.6), (0.038, 0.45)), 0.10, 1200)
     hull += np.max(np.abs(hull)) * (0.70 * thump(t, 80, 36, 0.05, 0.20) + 0.14 * thump(t, 118, 114, 0.1, 0.12))
     save(f"tank_gun_inside{i}", loud(band(bright(hull, 0.6), 26, 18000), 5.0, 0.2), 0.98)
+
+# The howitzer: 155 mm, and longer still. The charge is bigger and its brake throws the blast back past whoever stands
+# beside it, so it is deeper and rolls on for longer than the tank's gun
+rng = np.random.default_rng(155)
+HUGE = PUSH * 5.6
+t = seconds(3.8)
+for i in range(1, 3):
+    near = country(shot(t, HUGE, 0.016, 0.85, 0.08), 3.6, ((0.06, 0.5), (0.16, 0.48), (0.32, 0.42), (0.58, 0.32), (0.95, 0.22), (1.4, 0.12)), 0.18, 560)
+    near += 0.95 * np.max(np.abs(near)) * thump(t, 70, 25, 0.06, 0.30)
+    save(f"howitzer_fire{i}", loud(band(bright(near, 0.9), 20, 16000), 5.8, 0.26), 0.98)
+
+t = seconds(5.0)
+far = country(band(shot(t, HUGE * 1.7, 0.028, 0.2), 15, 520, 1), 4.8, ((0.12, 0.5), (0.32, 0.5), (0.62, 0.42), (1.05, 0.32), (1.7, 0.2)), 0.18, 340)
+save("howitzer_far", loud(band(far, 17, 500, 1), 3.4, 0.3), 0.95)
+
+t = seconds(2.0)
+for i in range(1, 3):
+    hull = band(shot(t, HUGE * 1.2, 0.012, 0.5, 0.08), 16, 2000, 1)
+    hull = country(hull, 1.5, ((0.010, 0.8), (0.019, 0.7), (0.031, 0.6), (0.048, 0.45)), 0.11, 950)
+    hull += np.max(np.abs(hull)) * (0.85 * thump(t, 66, 29, 0.06, 0.28) + 0.14 * thump(t, 98, 94, 0.1, 0.14))
+    save(f"howitzer_inside{i}", loud(band(bright(hull, 0.5), 22, 16000), 5.0, 0.24), 0.98)
 rng = others
 
 # The machine gun: 750 a minute, so ten shots fill 0.8 seconds, and what still rings at the end runs on into the start

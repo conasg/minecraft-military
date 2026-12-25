@@ -15,7 +15,7 @@ public final class RocketLauncher {
      * Why it will not fire, in the order they are looked at. The last three are only for guided rockets, which must
      * know where to go.
      */
-    public enum Snag { NONE, BROKEN, EMPTY, JACKS_UP, MOVING, HITS_TRUCK, CRANE, DRIVING, NO_TARGET, OFF_AIM }
+    public enum Snag { NONE, BROKEN, EMPTY, JACKS_UP, MOVING, HITS_TRUCK, CRANE, DRIVING, NO_TARGET, OFF_AIM, UNMANNED, LOADING, AT_SIGHT }
 
     /** Ticks between rockets. The real one empties 36 tubes in 18 seconds. */
     public static final int RIPPLE = 10;

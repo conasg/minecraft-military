@@ -53,6 +53,9 @@ public final class ShellPayloads {
         }
     }
 
+    /** The number of a shell fired in a high arc. It flies as an entity, so only the gun is to be seen and heard. */
+    public static final int LOBBED = -1;
+
     /** Server to everyone near: a shell left a gun. */
     public record Shot(int id, int vehicle, ShellKind kind, Vec3 muzzle, Vec3 velocity) implements CustomPacketPayload {
         public static final Type<Shot> TYPE = new Type<>(ModernWarfare.id("shell_shot"));

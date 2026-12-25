@@ -130,7 +130,7 @@ final class ShellEffects {
             return;
         }
         boolean bullet = shot.kind() == ShellKind.BULLET;
-        if (!bullet || shot.id() % GLOWING == 0) {
+        if (shot.id() != ShellPayloads.LOBBED && (!bullet || shot.id() % GLOWING == 0)) {
             TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind(), LONGEST));
         }
         boolean inside = false;
@@ -147,11 +147,15 @@ final class ShellEffects {
         }
         double away = ears(mc).distanceTo(shot.muzzle());
         boolean big = shot.kind().recoil() > 0;
+        boolean howitzer = shot.kind() == ShellKind.HOWITZER;
         if (gun != null && big) {
             gun.kick();
             inside = mc.player.getVehicle() == gun.vehicle() && mc.options.getCameraType().isFirstPerson();
             FLASHES.add(new Flash(gun, shot.muzzle(), BIG_FLASH, false));
             muzzleBlast(mc.level, shot.muzzle(), shot.velocity().normalize());
+            if (shot.kind() == ShellKind.HOWITZER) { // its brake throws half of it out to the sides
+                brakeBlast(shot.muzzle(), shot.velocity().normalize());
+            }
             if (away < SHAKES) {
                 ClientTraumaState.addGroundRumble((float) (0.55 * (1 - away / SHAKES)), 0.7f);
             }
@@ -168,15 +172,15 @@ final class ShellEffects {
         }
         if (inside) {
             // Through the armour, and with the breech working beside your ear
-            play(big ? ModernWarfareSounds.TANK_GUN_INSIDE : ModernWarfareSounds.CANNON_INSIDE, shot.muzzle(), 0.9f, 0);
+            play(howitzer ? ModernWarfareSounds.HOWITZER_INSIDE : big ? ModernWarfareSounds.TANK_GUN_INSIDE : ModernWarfareSounds.CANNON_INSIDE, shot.muzzle(), 0.9f, 0);
             return;
         }
         float near = (float) Mth.clamp(1.4 - away / (big ? 1.8 * FAR : FAR), 0.0, 1.0);
         if (near > 0.02f) {
-            play(big ? ModernWarfareSounds.TANK_GUN_FIRE : ModernWarfareSounds.CANNON_FIRE, shot.muzzle(), near, away);
+            play(howitzer ? ModernWarfareSounds.HOWITZER_FIRE : big ? ModernWarfareSounds.TANK_GUN_FIRE : ModernWarfareSounds.CANNON_FIRE, shot.muzzle(), near, away);
         }
         if (near < 0.98f) {
-            play(big ? ModernWarfareSounds.TANK_GUN_FAR : ModernWarfareSounds.CANNON_FAR, shot.muzzle(), 1 - 0.8f * near, away);
+            play(howitzer ? ModernWarfareSounds.HOWITZER_FAR : big ? ModernWarfareSounds.TANK_GUN_FAR : ModernWarfareSounds.CANNON_FAR, shot.muzzle(), 1 - 0.8f * near, away);
         }
     }
 
@@ -208,6 +212,15 @@ final class ShellEffects {
         }
     }
 
+    private static void brakeBlast(Vec3 muzzle, Vec3 way) {
+        Vec3 right = way.cross(new Vec3(0, 1, 0)).normalize();
+        for (int i = 0; i < 18; i++) {
+            Vec3 aside = right.scale((i % 2 == 0 ? 1 : -1) * (6 + 9 * SmokePuffs.RNG.nextDouble()));
+            SmokePuffs.add(muzzle.subtract(way.scale(0.9 * SmokePuffs.RNG.nextDouble())), aside.subtract(way.scale(3)).add(SmokePuffs.jitter(1.2)),
+                    3.4f, 0.4f, 2.4f, 1.6f + SmokePuffs.RNG.nextFloat() * 1.6f, SmokePuffs.Look.grey(0.78f, 0.32f).hot(0.3f), 0f, 0);
+        }
+    }
+
     private static void burst(ShellPayloads.Burst burst) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -218,7 +231,7 @@ final class ShellEffects {
         if (tracer != null && burst.stopped()) {
             tracer.end = tracer.flown + burst.at().subtract(tracer.at).dot(tracer.velocity.normalize());
         }
-        if (burst.kind() == ShellKind.HEAT) {
+        if (burst.kind().blasts() && burst.kind() != ShellKind.MISSILE) {
             return; // its explosion has its own sights and sounds
         }
         double away = ears(mc).distanceTo(burst.at());

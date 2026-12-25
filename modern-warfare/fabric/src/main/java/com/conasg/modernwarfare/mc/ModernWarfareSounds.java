@@ -50,6 +50,9 @@ public final class ModernWarfareSounds {
     public static final SoundEvent TANK_GUN_FIRE = registerSound("tank_gun_fire");
     public static final SoundEvent TANK_GUN_FAR = registerSound("tank_gun_far");
     public static final SoundEvent TANK_GUN_INSIDE = registerSound("tank_gun_inside");
+    public static final SoundEvent HOWITZER_FIRE = registerSound("howitzer_fire");
+    public static final SoundEvent HOWITZER_FAR = registerSound("howitzer_far");
+    public static final SoundEvent HOWITZER_INSIDE = registerSound("howitzer_inside");
     public static final SoundEvent MACHINE_GUN = registerSound("machine_gun");
     public static final SoundEvent MACHINE_GUN_INSIDE = registerSound("machine_gun_inside");
     public static final SoundEvent MACHINE_GUN_END = registerSound("machine_gun_end");

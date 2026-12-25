@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.UUID;
 
-/** Working a rocket launcher, from its seat or from a tablet paired with it. */
+/** Working a rocket launcher or a howitzer, from its seat or from a tablet paired with it. */
 public final class FirePayloads {
 
     /** How far a tablet's own radio reaches. */
@@ -30,7 +30,7 @@ public final class FirePayloads {
     private static final StreamCodec<RegistryFriendlyByteBuf, List<BlockPos>> PLACES =
             BlockPos.STREAM_CODEC.<RegistryFriendlyByteBuf>cast().apply(ByteBufCodecs.list(64));
 
-    public enum Order { ASK, TARGET, LAY, JACKS_DOWN, JACKS_UP, STOW, CRANE, FIRE_ONE, FIRE_ALL, STOP }
+    public enum Order { ASK, TARGET, LAY, JACKS_DOWN, JACKS_UP, STOW, CRANE, FIRE_ONE, FIRE_ALL, STOP, FIRE_TOGETHER }
 
     /** Whether the tablet can hear its launcher. */
     public enum Link { NOT_PAIRED, OUT_OF_REACH, OK }
@@ -95,19 +95,22 @@ public final class FirePayloads {
      * @param crane    what its crane's button would do
      * @param onAim    whether they point where the plan wants
      * @param hits     where the last rockets came down, oldest first
+     * @param howitzer whether it is a gun that fires shells
+     * @param atOnce   how many shells it could make land at the same moment
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                          @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
-                         double furthest, double range, double seconds, double scatter, List<BlockPos> hits)
+                         double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
+                         boolean howitzer, int atOnce)
             implements CustomPacketPayload {
         public static final Type<Status> TYPE = new Type<>(ModernWarfare.id("launcher_status"));
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
 
         static Status without(Link link) {
             return new Status(link, "", 0, 0, 0, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false, false, false, false, 0,
-                    Problem.NO_TARGET, BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, 0, 0, List.of());
+                    Problem.NO_TARGET, BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, 0, 0, List.of(), false, 0);
         }
 
         private static void write(RegistryFriendlyByteBuf buf, Status s) {
@@ -135,6 +138,8 @@ public final class FirePayloads {
                 buf.writeFloat((float) v);
             }
             PLACES.encode(buf, s.hits);
+            buf.writeBoolean(s.howitzer);
+            buf.writeVarInt(s.atOnce);
         }
 
         private static Status read(RegistryFriendlyByteBuf buf) {
@@ -143,7 +148,7 @@ public final class FirePayloads {
                     buf.readEnum(VehicleLauncher.CraneUse.class), buf.readEnum(RocketLauncher.Snag.class), buf.readBoolean(),
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readEnum(Problem.class),
                     buf.readBlockPos(), buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), PLACES.decode(buf));
+                    buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt());
         }
 
         @Nullable
@@ -164,9 +169,14 @@ public final class FirePayloads {
         PayloadTypeRegistry.serverboundPlay().register(Ask.TYPE, Ask.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Status.TYPE, Status.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Hold.TYPE, (p, ctx) -> {
-            VehicleLauncher launcher = riddenBy(ctx.player());
-            if (launcher != null && Double.isFinite(p.turn() + p.raise())) {
-                launcher.hold(ctx.player(), p.turn(), p.raise(), p.fire());
+            if (ctx.player().getVehicle() instanceof VehicleEntity vehicle && Double.isFinite(p.turn() + p.raise())) {
+                VehicleLauncher launcher = vehicle.launcher();
+                VehicleTurret turret = vehicle.turret();
+                if (launcher != null) {
+                    launcher.hold(ctx.player(), p.turn(), p.raise(), p.fire());
+                } else if (turret != null && turret.howitzer() != null) {
+                    turret.howitzer().hold(ctx.player(), p.fire());
+                }
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(Jacks.TYPE, (p, ctx) -> {
@@ -185,7 +195,7 @@ public final class FirePayloads {
                 ServerPlayNetworking.send(ctx.player(), answer(ctx.player(), p)));
     }
 
-    private static void workCrane(ServerPlayer player, VehicleLauncher launcher) {
+    private static void workCrane(ServerPlayer player, FireControl launcher) {
         String wrong = launcher.workCrane();
         if (wrong != null) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.crane." + wrong));
@@ -207,7 +217,7 @@ public final class FirePayloads {
         if (!(player.level().getEntity(paired) instanceof VehicleEntity vehicle)) {
             return Status.without(Link.OUT_OF_REACH);
         }
-        VehicleLauncher launcher = vehicle.launcher();
+        FireControl launcher = vehicle.fireControl();
         if (launcher == null || vehicle.damage().isWreck() || vehicle.distanceTo(player) > TABLET_REACH) {
             return Status.without(Link.OUT_OF_REACH);
         }
@@ -220,7 +230,8 @@ public final class FirePayloads {
             case STOW -> launcher.stow();
             case CRANE -> workCrane(player, launcher);
             case FIRE_ONE -> launcher.fire(1);
-            case FIRE_ALL -> launcher.fire(launcher.rack().rockets());
+            case FIRE_ALL -> launcher.fireAll();
+            case FIRE_TOGETHER -> launcher.fireTogether();
             case STOP -> launcher.fire(0);
         }
         return launcher.status();

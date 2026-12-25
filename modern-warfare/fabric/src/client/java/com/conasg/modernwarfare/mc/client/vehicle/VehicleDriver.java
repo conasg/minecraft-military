@@ -119,7 +119,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         LocalPlayer player = mc.player;
         FirePayloads.Hold now = LET_GO;
         if (player != null && player.getVehicle() instanceof VehicleEntity vehicle
-                && vehicle.isGunner(player)) {
+                && vehicle.isGunner(player) && !GunnerSight.isOn()) {
             Input keys = player.input.keyPresses;
             now = new FirePayloads.Hold((keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
                     (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0), keys.jump());

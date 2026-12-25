@@ -206,7 +206,8 @@ def back(p: Part, hide: Hide) -> None:
 
 # --- Inside the hull ----------------------------------------------------------------------------
 
-def drivers_place(p: Part, burnt: bool) -> None:
+def drivers_place(p: Part, burnt: bool, rounds: bool = True) -> None:
+    """The driver's compartment. build_pzh.py uses it too, without the ammunition beside it."""
     a, b, c, d, z = DASH
     x0, x1, z0, y0 = a, b, 1.42, 0.54
     room(p, (x0, y0, z0), (x1, 1.74, 2.45), skip="+z")
@@ -224,7 +225,7 @@ def drivers_place(p: Part, burnt: bool) -> None:
     for x in (-0.70, -0.42):
         p.box((x - 0.05, 0.58, 2.78), (x + 0.05, 0.76, 2.82), "rubber")
     # The hull's ammunition, base outwards, in its rack to the driver's left
-    for row in range(3):
+    for row in range(3 if rounds else 0):
         for i in range(4):
             at = frame((x1, 0.76 + row * 0.24, 1.60 + i * 0.21 + (row % 2) * 0.05), "-x")
             p.lathe([("edge", [(0.095, 0.0), (0.095, 0.02), (0.082, 0.02)])], at, 12)
@@ -607,4 +608,5 @@ def main() -> None:
         ((-5.4, 3.4, 8.0), (-12, 1.2, 0.8), 38), ((18.4, 4.2, 5.4), (12.4, 1.6, 0), 36)])
 
 
-main()
+if __name__ == "__main__":
+    main()

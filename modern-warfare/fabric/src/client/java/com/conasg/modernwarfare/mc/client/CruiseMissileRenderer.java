@@ -38,7 +38,8 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         REENTRY("reentry_vehicle", "ballistic_missile", 0f, 0f),
         ARTILLERY("artillery_rocket", "artillery_rocket", 0f, 0f),
         GUIDED_ROCKET("guided_rocket", "rocket_pod", 0f, 0f),
-        TACTICAL_MISSILE("tactical_missile", "rocket_pod", 0f, 0f);
+        TACTICAL_MISSILE("tactical_missile", "rocket_pod", 0f, 0f),
+        SHELL("howitzer_shell", "pzh", 0f, 0f);
 
         private final Identifier mesh;
         private final RenderType renderType;
@@ -58,6 +59,8 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
                     return GUIDED_ROCKET;
                 } else if (ballistic.isClientTacticalMissile()) {
                     return TACTICAL_MISSILE;
+                } else if (ballistic.isClientShell()) {
+                    return SHELL;
                 } else if (!ballistic.isClientHeavyBallistic()) {
                     return ARTILLERY;
                 }

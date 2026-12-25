@@ -98,10 +98,9 @@ class TankTest {
     }
 
     @Test
-    void onlyATankFellsTrees() {
-        for (Blueprint blueprint : Blueprint.ALL) {
-            assertEquals(blueprint.vehicle() == TANK, blueprint.vehicle().fellsTrees(), blueprint.vehicle().id());
-        }
+    void onlyTheHeavyOnesFellTrees() {
+        List<VehicleSpec> heavy = Blueprint.ALL.stream().map(Blueprint::vehicle).filter(VehicleSpec::fellsTrees).toList();
+        assertEquals(List.of(TANK, Vehicles.PZH), heavy);
     }
 
     @Test
@@ -135,16 +134,16 @@ class TankTest {
     @Test
     void aLoaderDoublesTheRateOfFire() {
         LoaderSpec loader = TURRET.loader().orElseThrow();
-        assertEquals(0, loader.work(false, false), "an empty turret loads nothing");
+        assertEquals(0, loader.work(false, 0), "an empty turret loads nothing");
         assertTrue(loader.ticks() >= 2 * loader.helped());
         for (boolean helping : new boolean[] {false, true}) {
             Cannon gun = new Cannon(TURRET);
-            assertFalse(gun.tick(true, loader.work(true, helping)), "there is nothing to load");
+            assertFalse(gun.tick(true, loader.work(true, helping ? 1 : 0)), "there is nothing to load");
             gun.setRounds(ShellKind.HEAT, 100);
             assertEquals(20, gun.rounds(ShellKind.HEAT));
             int fired = 0;
             for (int i = 0; i < 1200; i++) {
-                fired += gun.tick(true, loader.work(true, helping)) ? 1 : 0;
+                fired += gun.tick(true, loader.work(true, helping ? 1 : 0)) ? 1 : 0;
             }
             assertEquals(1200 / ((helping ? loader.helped() : loader.ticks()) + 1), fired, helping ? "helped" : "alone");
         }
