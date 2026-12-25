@@ -162,7 +162,7 @@ public final class TowMissileEntity extends Entity {
         }
         Vec3 burst = where.subtract(way.scale(SHORT));
         Shells.jet(level, from, gunner == null ? from : gunner, burst, way);
-        OverpressureBridge.detonateTow(level, burst.x, burst.y, burst.z);
+        OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.MISSILE.megajoules());
         return true;
     }
 

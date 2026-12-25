@@ -293,10 +293,10 @@ public final class OverpressureBridge {
         severCables(level, x, y, z, 6.0);
     }
 
-    /** An anti-tank missile. Most of its work is done by the jet, so the blast around it is modest. */
-    public static void detonateTow(ServerLevel level, double x, double y, double z) {
+    /** An anti-tank warhead. Most of its work is done by the jet, so the blast around it is modest. */
+    public static void detonateShaped(ServerLevel level, double x, double y, double z, double megajoules) {
         OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
-                .energyMJ(70.0)
+                .energyMJ(megajoules)
                 .burstGeometry(BurstGeometry.SURFACE)
                 .profile(BlastProfile.HIGH_EXPLOSIVE)
                 .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)

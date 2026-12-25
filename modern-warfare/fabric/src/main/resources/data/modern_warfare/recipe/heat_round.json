@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " P ",
+    "CTC",
+    "CSC"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:tnt",
+    "S": "modern_warfare:solid_propellant"
+  },
+  "result": {
+    "id": "modern_warfare:heat_round",
+    "count": 2
+  }
+}

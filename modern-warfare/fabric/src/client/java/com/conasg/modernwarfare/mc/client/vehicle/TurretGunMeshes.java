@@ -1,6 +1,8 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
+import com.conasg.modernwarfare.core.vehicle.LoaderSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.TowSpec;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
@@ -13,12 +15,24 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
+
 /** A vehicle's turret, the mount that tips in it, and the barrel, which also kicks back. */
 final class TurretGunMeshes {
 
-    /** How far the barrel slides back as it fires, and how many ticks it takes to come most of the way out. */
-    private static final double KICK = 0.17;
-    private static final double RETURN = 1.3;
+    /** How many ticks the barrel takes to come most of the way out again, for each block that it slid back. */
+    private static final double RETURN = 7.7;
+    /** How far the breech block drops to let a round in. */
+    private static final double DROP = 0.21;
+    /** When the breech opens, the round leaves its rack, it is rammed in and the breech shuts, as shares of the whole. */
+    private static final double OPEN = 0.12;
+    private static final double AT_BREECH = 0.62;
+    private static final double IN = 0.85;
+    private static final double SHUT = 0.95;
+    /** How far behind the breech a round is held before it is rammed. */
+    private static final double BEHIND = 0.95;
     /** A burnt-out vehicle sinks on its springs. */
     private static final float SUNK = 0.06f;
 
@@ -29,11 +43,18 @@ final class TurretGunMeshes {
         double kicked;
         double open;
         int missiles;
+        double loaded = 1;
+        ShellKind round = ShellKind.HEAT;
+        boolean any;
 
         void take(VehicleTurret turret, float partialTick) {
             turn = turret.turn(partialTick);
             raise = turret.raise(partialTick);
-            kicked = KICK * Math.exp(-(turret.sinceShot() + partialTick) / RETURN);
+            double kick = turret.spec().kick();
+            kicked = kick * Math.exp(-(turret.sinceShot() + partialTick) / (kick * RETURN));
+            loaded = turret.loaded(partialTick);
+            round = turret.gun().chosen();
+            any = turret.gun().rounds(round) > 0;
             open = turret.towOpen(partialTick);
             missiles = turret.gun().rounds(ShellKind.MISSILE);
         }
@@ -49,6 +70,10 @@ final class TurretGunMeshes {
     private final ObjEntityMesh tow;
     @Nullable
     private final ObjEntityMesh towRound;
+    /** What shuts the breech of a gun that is loaded by hand, and what goes into it. */
+    @Nullable
+    private final ObjEntityMesh breech;
+    private final Map<ShellKind, ObjEntityMesh> rounds = new EnumMap<>(ShellKind.class);
     private final ObjEntityMesh turretWreck;
     private final ObjEntityMesh mountWreck;
     private final ObjEntityMesh barrelWreck;
@@ -62,6 +87,12 @@ final class TurretGunMeshes {
         barrel = VehicleMeshes.load(resources, vehicle + "_barrel");
         tow = spec.tow().isPresent() ? VehicleMeshes.load(resources, vehicle + "_tow") : null;
         towRound = spec.tow().isPresent() ? VehicleMeshes.load(resources, vehicle + "_tow_round") : null;
+        breech = spec.loader().isPresent() ? VehicleMeshes.load(resources, vehicle + "_breech") : null;
+        if (spec.loader().isPresent()) {
+            for (ShellKind kind : spec.choices()) {
+                rounds.put(kind, VehicleMeshes.load(resources, vehicle + "_round_" + kind.name().toLowerCase(Locale.ROOT)));
+            }
+        }
         turretWreck = VehicleMeshes.load(resources, vehicle + "_turret_wreck");
         mountWreck = VehicleMeshes.load(resources, vehicle + "_mount_wreck");
         barrelWreck = VehicleMeshes.load(resources, vehicle + "_barrel_wreck");
@@ -70,6 +101,7 @@ final class TurretGunMeshes {
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose) {
         submit(poseStack, collector, light, pose, pose.raise, paint, turret, mount, barrel);
         submitTow(poseStack, collector, light, pose);
+        submitLoading(poseStack, collector, light, pose);
     }
 
     /** The missile launcher, which swings up and out from the turret's side and then tips with the gun. */
@@ -94,6 +126,46 @@ final class TurretGunMeshes {
             poseStack.translate(middle.x(), middle.y(), middle.z());
             towRound.submit(poseStack, collector, paint, light);
             poseStack.popPose();
+        }
+        poseStack.popPose();
+    }
+
+    private static double part(double from, double to, double at) {
+        double t = Math.clamp((at - from) / (to - from), 0.0, 1.0);
+        return t * t * (3 - 2 * t);
+    }
+
+    /** The breech dropping open, and the next round on its way from the rack, into line, and in. */
+    private void submitLoading(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose) {
+        LoaderSpec at = spec.loader().orElse(null);
+        if (at == null || breech == null) {
+            return;
+        }
+        double open = Math.min(part(0, OPEN, pose.loaded), 1 - part(IN, SHUT, pose.loaded));
+        if (!pose.any) {
+            open = 1;
+        }
+        poseStack.pushPose();
+        poseStack.translate(spec.ring().x(), spec.ring().y(), spec.ring().z());
+        poseStack.rotate(Axis.YP.rotationDegrees((float) pose.turn));
+        poseStack.pushPose();
+        poseStack.translate(spec.trunnion().x(), spec.trunnion().y(), spec.trunnion().z());
+        poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.raise));
+        poseStack.translate(at.breech().x(), at.breech().y() - DROP * open, at.breech().z() - pose.kicked);
+        breech.submit(poseStack, collector, paint, light);
+        poseStack.popPose();
+        ObjEntityMesh round = rounds.get(pose.round);
+        if (round != null && pose.any && pose.loaded > OPEN && pose.loaded < IN + 0.02) {
+            // It swings round from lying across the rack to lying along the barrel
+            double carried = part(OPEN, AT_BREECH, pose.loaded);
+            double rammed = part(AT_BREECH, IN, pose.loaded);
+            Vec3 along = LauncherSpec.direction(0, pose.raise);
+            Vec3 behind = spec.trunnion().add(along.scale(at.breech().z() - BEHIND + rammed * (BEHIND + 0.05)));
+            Vec3 now = at.rack().lerp(behind, carried).add(0, 0.12 * Math.sin(Math.PI * carried), 0);
+            poseStack.translate(now.x(), now.y(), now.z());
+            poseStack.rotate(Axis.YP.rotationDegrees((float) (-24 * Math.sin(Math.PI * carried))));
+            poseStack.rotate(Axis.XP.rotationDegrees((float) (-pose.raise * carried)));
+            round.submit(poseStack, collector, paint, light);
         }
         poseStack.popPose();
     }

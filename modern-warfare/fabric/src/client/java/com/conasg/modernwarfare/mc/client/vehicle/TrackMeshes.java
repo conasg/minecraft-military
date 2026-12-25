@@ -13,7 +13,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.util.List;
 
-/** The sprockets, the idlers, and every link of both tracks. */
+/** The sprockets and idlers at both ends, and every link of both tracks. */
 final class TrackMeshes {
 
     private final VehicleSpec spec;
@@ -27,8 +27,8 @@ final class TrackMeshes {
         this.spec = spec;
         this.tracks = tracks;
         this.paint = paint;
-        sprocket = VehicleMeshes.load(resources, spec.id() + "_sprocket");
-        idler = VehicleMeshes.load(resources, spec.id() + "_idler");
+        sprocket = VehicleMeshes.load(resources, spec.id() + "_roller_front");
+        idler = VehicleMeshes.load(resources, spec.id() + "_roller_rear");
         link = VehicleMeshes.load(resources, spec.id() + "_link");
     }
 

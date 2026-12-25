@@ -24,7 +24,7 @@ class FittingsTest {
 
     @Test
     void youSitWhereYouLook() {
-        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY)) {
+        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY, Vehicles.LEOPARD)) {
             for (int i = 0; i < spec.seats().size(); i++) {
                 SeatSpec seat = spec.seats().get(i);
                 boolean inTheBack = spec.ramp().isPresent() && RAMP.leadsTo(seat);
@@ -133,7 +133,7 @@ class FittingsTest {
 
     @Test
     void everyVehicleHasAPairOfHeadLamps() {
-        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY)) {
+        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY, Vehicles.LEOPARD)) {
             assertTrue(spec.fittings().lamps().get(0).at().x() > 0.5, spec.id());
             assertTrue(spec.fittings().lamps().get(1).at().x() < -0.5, spec.id());
         }

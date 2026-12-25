@@ -24,6 +24,7 @@ import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.vehicle.FallingTreeEntity;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
 import com.conasg.modernwarfare.mc.vehicle.RocketPodEntity;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
@@ -65,6 +66,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -1161,6 +1163,120 @@ public class VehicleGameTests {
 
     private static Vec3 part(VehicleEntity vehicle, int part) {
         return Conv.mc(vehicle.state().toWorld(vehicle.spec().parts().get(part).box().middle()));
+    }
+
+    /** One round at a time, faster with a loader. A dart goes through a wall and whoever is behind it; the other round wrecks a Bradley. */
+    public void vehicleTankGunIsLoadedByHand(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        ServerPlayer loader = GameTestFixtures.connectedPlayer(helper);
+        gunship(helper, gunner).discard(); // only for the wall at the end
+        VehicleEntity tank = VehicleEntity.create(level, Vehicles.LEOPARD);
+        VehicleEntity target = VehicleEntity.create(level, Vehicles.BRADLEY);
+        if (tank == null || target == null) {
+            throw assertFail("there should be such vehicles");
+        }
+        tank.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        level.addFreshEntity(tank);
+        target.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(33, 1, 6))), 0.0f);
+        level.addFreshEntity(target);
+        loader.setPos(gunner.position());
+        for (int y = 1; y <= 2; y++) {
+            helper.setBlock(new BlockPos(22, y, 2), Blocks.BRICKS);
+            helper.setBlock(new BlockPos(23, y, 2), Blocks.BRICKS);
+        }
+        Villager hiding = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, new BlockPos(26, 1, 1));
+        VehicleTurret turret = turret(tank);
+        Vec3 wall = Vec3.atCenterOf(helper.absolutePos(new BlockPos(22, 2, 2)));
+        Vec3 side = target.position().add(0, 1.3, 0);
+        double[] seen = new double[2];
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            gunner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.EXPLOSIVE_SHELLS, 1));
+            tank.interact(gunner, InteractionHand.MAIN_HAND, tank.position());
+            check(gunner.getMainHandItem().getCount() == 1, "an autocannon's shells do not fit");
+            gunner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.SABOT_ROUND, 1));
+            tank.interact(gunner, InteractionHand.MAIN_HAND, tank.position());
+            check(turret.gun().rounds(ShellKind.SABOT) == 1 && gunner.getMainHandItem().isEmpty(), "in it goes");
+            turret.gun().setRounds(ShellKind.HEAT, 3);
+        }).thenIdle(20).thenExecute(() -> {
+            check(turret.gun().loaded() == 0, "nobody is aboard to load it");
+            sitAsGunner(gunner, tank);
+            sit(loader, tank, 3);
+        }).thenExecuteFor(20, () -> aim(gunner, tank, wall, false, ShellKind.SABOT)).thenExecute(() -> seen[0] = turret.gun().loaded())
+                .thenExecuteFor(20, () -> {
+                    aim(gunner, tank, wall, true, ShellKind.SABOT);
+                    turret.load(loader);
+                }).thenExecute(() -> {
+                    seen[1] = turret.gun().loaded() - seen[0];
+                    check(seen[0] > 0.08 && seen[1] > 1.8 * seen[0], "a loader helps: " + seen[0] + " then " + seen[1]);
+                    check(turret.gun().rounds(ShellKind.SABOT) == 1, "the trigger does nothing until it is loaded");
+                }).thenExecuteFor(70, () -> {
+                    aim(gunner, tank, wall, false, ShellKind.SABOT);
+                    turret.load(loader);
+                }).thenExecute(() -> {
+                    check(turret.gun().loaded() == 1, "loaded, not " + turret.gun().loaded());
+                    aim(gunner, tank, wall, true, ShellKind.SABOT);
+                }).thenExecuteFor(4, () -> seen[0] = Math.max(seen[0], tank.state().spin().length())).thenExecute(() -> {
+                    check(turret.gun().rounds(ShellKind.SABOT) == 0, "one round");
+                    check(!hiding.isAlive(), "two walls do not stop a dart");
+                    helper.assertBlockPresent(Blocks.AIR, new BlockPos(22, 2, 2));
+                    check(tank.state().velocity().length() > 0.02 || tank.state().spin().length() > 0.02, "firing rocks even a tank");
+                    check(tank.damage().health() >= 1, "but does it no harm");
+                }).thenExecuteFor(120, () -> {
+                    aim(gunner, tank, side, false, ShellKind.HEAT);
+                    turret.load(loader);
+                }).thenExecute(() -> aim(gunner, tank, side, true, ShellKind.HEAT)).thenIdle(6).thenExecute(() -> {
+                    check(turret.gun().rounds(ShellKind.HEAT) == 2, "one HEAT round");
+                    check(target.damage().isBurning(), "it is as good as finished, at " + target.damage().health());
+                    hiding.discard();
+                    gunner.discard();
+                    loader.discard();
+                    target.discard();
+                    tank.discard();
+                }).thenSucceed();
+    }
+
+    /** A tank fells a tree that a truck would stop at, and leaves a log cabin alone. */
+    public void vehicleTankFellsATree(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        BlockPos trunk = START.offset(9, 0, 0);
+        BlockPos cabin = START.offset(9, 0, 5);
+        for (int y = 0; y < 6; y++) {
+            helper.setBlock(trunk.above(y), Blocks.OAK_LOG);
+        }
+        for (BlockPos leaf : BlockPos.betweenClosed(trunk.offset(-1, 4, -1), trunk.offset(1, 6, 1))) {
+            if (level.getBlockState(helper.absolutePos(leaf)).isAir()) {
+                helper.setBlock(leaf, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, Math.clamp(leaf.distManhattan(trunk.atY(leaf.getY())), 1, 2)));
+            }
+        }
+        helper.setBlock(cabin, Blocks.OAK_LOG);
+        helper.setBlock(cabin.above(), Blocks.OAK_LOG);
+        helper.setBlock(cabin.above(2), Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true));
+        VehicleEntity tank = VehicleEntity.create(level, Vehicles.LEOPARD);
+        if (tank == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        tank.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), -90.0f);
+        level.addFreshEntity(tank);
+        boolean[] fell = new boolean[1];
+        helper.startSequence().thenExecuteAfter(20, () -> tank.push(new Vec3(Vehicles.LEOPARD.mass() * 14, 0, 0), tank.position().add(0, 1.05, 0)))
+                .thenExecuteFor(60, () -> fell[0] |= !level.getEntitiesOfClass(FallingTreeEntity.class, tank.getBoundingBox().inflate(20)).isEmpty())
+                .thenIdle(40).thenExecute(() -> {
+                    check(fell[0], "it goes over in one piece");
+                    for (int y = 0; y < 6; y++) {
+                        helper.assertBlockPresent(Blocks.AIR, trunk.above(y));
+                    }
+                    helper.assertBlockPresent(Blocks.OAK_LOG, cabin.above());
+                    int logs = level.getEntitiesOfClass(ItemEntity.class, tank.getBoundingBox().inflate(20)).stream()
+                            .filter(e -> e.getItem().is(Items.OAK_LOG)).mapToInt(e -> e.getItem().getCount()).sum();
+                    check(logs == 6, "its six logs lie there, not " + logs);
+                    double went = tank.getX() - helper.absolutePos(START).getX();
+                    check(went > 5.5, "it drives on: " + went);
+                    check(tank.damage().health() >= 1, "unhurt");
+                    tank.discard();
+                }).thenSucceed();
     }
 
     /** Its crane fetches a pod, then swaps it for another, leaving the first on the ground. */

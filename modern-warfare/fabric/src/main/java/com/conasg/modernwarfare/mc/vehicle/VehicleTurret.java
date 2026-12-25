@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Cannon;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
+import com.conasg.modernwarfare.core.vehicle.LoaderSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
@@ -53,6 +54,10 @@ public final class VehicleTurret {
     /** How fast the picture of somebody who only watches follows, each tick. */
     private static final double SMOOTH = 0.6;
 
+    /** The first numbers of {@link Cannon#packed} are spread out for the sake of old worlds. The rest come from here on. */
+    private static final int KEPT = 5;
+    private static final int AFTER = 15;
+
     private final VehicleEntity vehicle;
     private final TurretSpec spec;
     private final Turret turret;
@@ -65,6 +70,8 @@ public final class VehicleTurret {
     private final SightControl control = new SightControl();
     private final Eye gunner;
     private final Eye commander;
+    /** How much longer the loader counts as working. */
+    private int loading;
     @Nullable
     private TowMissileEntity missile;
     /** The trigger was down last tick. Each missile takes a pull of its own. */
@@ -83,6 +90,7 @@ public final class VehicleTurret {
     private double raiseBefore;
     private double effort;
     private double openBefore;
+    private double loadedBefore;
     private double seenYaw;
     private double seenPitch;
     private double seenYawBefore;
@@ -96,8 +104,8 @@ public final class VehicleTurret {
         this.turret = new Turret(spec);
         this.gun = new Cannon(spec);
         this.tow = spec.tow().map(TowLauncher::new).orElse(null);
-        this.gunner = new Eye(spec.gunner());
-        this.commander = new Eye(spec.commander());
+        this.gunner = new Eye(spec.gunner(), gun.chosen());
+        this.commander = new Eye(spec.commander(), gun.chosen());
     }
 
     /** What has become of the last missile: none in the air, one being steered, or one that no longer can be. */
@@ -116,11 +124,12 @@ public final class VehicleTurret {
         private double pitch;
         private boolean trigger;
         private boolean beside;
-        private ShellKind kind = ShellKind.EXPLOSIVE;
+        private ShellKind kind;
         private int ticks;
 
-        private Eye(int seat) {
+        private Eye(int seat, ShellKind kind) {
             this.seat = seat;
+            this.kind = kind;
         }
 
         private boolean isThere(VehicleEntity vehicle) {
@@ -160,6 +169,17 @@ public final class VehicleTurret {
     public TowLauncher.Snag towSnag() {
         return tow == null ? TowLauncher.Snag.EMPTY
                 : tow.snag(gun.rounds(ShellKind.MISSILE), wire == Wire.WHOLE, vehicle.state().velocity().horizontalLength());
+    }
+
+    /** How far the next round has got into the breech, from 0 to 1. */
+    public double loaded(float partialTick) {
+        double now = gun.loaded();
+        return now < loadedBefore ? now : loadedBefore + (now - loadedBefore) * partialTick;
+    }
+
+    /** Whether somebody in this seat loads the gun. */
+    public boolean isLoader(int seat) {
+        return seat >= 0 && spec.loader().map(l -> l.seat() == seat).orElse(false);
     }
 
     /** Whether somebody in this seat can use the sight. */
@@ -286,6 +306,30 @@ public final class VehicleTurret {
         eye.ticks = HAND_TICKS;
     }
 
+    /** The loader is at work. */
+    public void load(ServerPlayer player) {
+        if (isLoader(vehicle.seatOf(player))) {
+            loading = HAND_TICKS;
+        }
+    }
+
+    /** How much of a round gets loaded in this tick. */
+    private double work() {
+        loading = Math.max(0, loading - 1);
+        LoaderSpec loader = spec.loader().orElse(null);
+        if (loader == null || isBroken()) {
+            return 0;
+        }
+        boolean manned = false;
+        boolean helping = false;
+        for (Entity aboard : vehicle.getPassengers()) {
+            int seat = vehicle.seatOf(aboard);
+            manned |= seat >= 0 && spec.carries(seat);
+            helping |= loading > 0 && seat == loader.seat();
+        }
+        return loader.work(manned, helping);
+    }
+
     void tick(ServerLevel level) {
         turnBefore = turret.turn();
         raiseBefore = turret.raise();
@@ -293,6 +337,7 @@ public final class VehicleTurret {
         gunner.ticks = Math.max(0, gunner.ticks - 1);
         commander.ticks = Math.max(0, commander.ticks - 1);
         boolean works = !isBroken();
+        double work = work();
         control.tick(works && gunner.isThere(vehicle), works && commander.isThere(vehicle), commander.trigger,
                 gunner.trigger || gunner.beside, commander.trigger || commander.beside);
         hands = control.hands();
@@ -304,7 +349,7 @@ public final class VehicleTurret {
         Eye eye = hands == SightControl.Hands.COMMANDER ? commander : gunner;
         ServerPlayer player = eye.player;
         if (hands == SightControl.Hands.NOBODY || player == null) {
-            gun.tick(false);
+            gun.tick(false, work);
             gun.tickBeside(false);
             swingTow(false);
             pulled = true;
@@ -321,7 +366,7 @@ public final class VehicleTurret {
         VehicleState state = vehicle.state();
         aim(level, state, beside && !trigger ? ShellKind.BULLET : shell());
         turret.step(state.rotation(), wanted);
-        if (gun.tick(trigger)) {
+        if (gun.tick(trigger, work)) {
             shoot(level, state, player, gun.chosen(), turret.muzzle(), SPREAD);
         }
         if (gun.tickBeside(beside)) {
@@ -363,6 +408,12 @@ public final class VehicleTurret {
         Vec3 stray = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread);
         Shells.fire(level, vehicle, player, kind, Conv.mc(state.toWorld(from)),
                 Conv.mc(state.rotation().rotate(turret.direction()).add(stray).normalize()));
+        if (kind.recoil() > 0) {
+            Vec3 way = state.rotation().rotate(turret.direction());
+            Vec3 trunnion = state.toWorld(spec.ring().add(TurretSpec.turned(spec.trunnion(), turret.turn())));
+            vehicle.push(Conv.mc(way.scale(-kind.recoil())), Conv.mc(trunnion));
+            VehicleLauncher.burnBehind(level, vehicle, Conv.mc(state.toWorld(from)), Conv.mc(way)); // nor in front of a tank's muzzle
+        }
     }
 
     /** Points the gun so that its shell meets what the sight looks at. The two are half a block apart. */
@@ -423,6 +474,7 @@ public final class VehicleTurret {
         out.add(loaded.get(4));
         out.add(tow == null ? 0 : tow.ticks());
         out.add(wire.ordinal());
+        out.addAll(loaded.subList(KEPT, loaded.size()));
         return List.copyOf(out);
     }
 
@@ -436,7 +488,12 @@ public final class VehicleTurret {
     }
 
     private void load(List<Integer> in) {
-        gun.unpack(List.of(in.get(0), in.get(1), in.get(2), in.size() > 9 ? in.get(9) : 0, in.size() > 12 ? in.get(12) : 0));
+        List<Integer> loaded = new ArrayList<>(List.of(in.get(0), in.get(1), in.get(2), in.size() > 9 ? in.get(9) : 0, in.size() > 12 ? in.get(12) : 0));
+        for (int i = KEPT; i < ShellKind.values().length + 2; i++) {
+            int at = AFTER + i - KEPT;
+            loaded.add(in.size() > at ? in.get(at) : 0);
+        }
+        gun.unpack(loaded);
         if (tow != null) {
             tow.setTicks(in.size() > 13 ? in.get(13) : 0);
         }
@@ -452,6 +509,7 @@ public final class VehicleTurret {
             return;
         }
         openBefore = tow == null ? 0 : tow.open();
+        loadedBefore = gun.loaded();
         load(in);
         wire = in.size() > 14 ? Wire.values()[Math.clamp(in.get(14), 0, Wire.values().length - 1)] : Wire.NONE;
         double turn = in.get(3) / FINE;

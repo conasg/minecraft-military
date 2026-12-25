@@ -3,13 +3,17 @@ package com.conasg.modernwarfare.core.vehicle;
 /** What a turret's guns fire. Real ones fly two or three times as fast, too quick to see over a view this short. */
 public enum ShellKind {
     /** A dense dart. Goes through walls and armour, and only hurts what it hits. */
-    ARMOUR_PIERCING(500, 70, 75, 100, 2.5, 0.5, 0, 25),
+    ARMOUR_PIERCING(500, 70, 75, 100, 2.5, 0.5, 0, 25, 0, 0.01, 0),
     /** Bursts on the first thing it meets, and wears walls down. */
-    EXPLOSIVE(400, 24, 12, 100, 0, 1, 3.5, 25),
+    EXPLOSIVE(400, 24, 12, 100, 0, 1, 3.5, 25, 0, 0.01, 0),
     /** From the machine gun beside the cannon. Goes through a plank or a car door, but only rattles on armour. */
-    BULLET(500, 8, 8, 9, 1.2, 0.05, 0, 200),
+    BULLET(500, 8, 8, 9, 1.2, 0.05, 0, 200, 0, 0, 0),
     /** The jet from a missile's warhead, which goes through any armour there is. {@link TowFlight} moves the missile itself. */
-    MISSILE(110, 700, 800, 200, 7, 40, 0, 1);
+    MISSILE(110, 700, 800, 200, 7, 40, 0, 1, 70, 1, 0),
+    /** A tank's long dart. Goes through a house, and any side of a tank but the front. */
+    SABOT(800, 900, 480, 400, 12, 4, 0, 1, 0, 0.25, 24000),
+    /** A tank's other round: a jet that goes through armour, inside a charge that brings down walls. */
+    HEAT(550, 750, 430, 400, 5, 40, 0, 1, 30, 0.25, 26000);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -24,8 +28,12 @@ public enum ShellKind {
     private final double wear;
     private final double reach;
     private final int inBox;
+    private final double megajoules;
+    private final double cooksOff;
+    private final double recoil;
 
-    ShellKind(double speed, double onVehicles, double pierces, double onBodies, double punch, double wear, double reach, int inBox) {
+    ShellKind(double speed, double onVehicles, double pierces, double onBodies, double punch, double wear, double reach, int inBox,
+              double megajoules, double cooksOff, double recoil) {
         this.speed = speed;
         this.onVehicles = onVehicles;
         this.pierces = pierces;
@@ -34,6 +42,9 @@ public enum ShellKind {
         this.wear = wear;
         this.reach = reach;
         this.inBox = inBox;
+        this.megajoules = megajoules;
+        this.cooksOff = cooksOff;
+        this.recoil = recoil;
     }
 
     /** Blocks per second. */
@@ -75,6 +86,27 @@ public enum ShellKind {
         return inBox;
     }
 
+    /** The size of its explosion, or 0 if it has none to speak of. */
+    public double megajoules() {
+        return megajoules;
+    }
+
+    /** Whether it goes off with a real explosion, behind a jet that goes through armour. */
+    public boolean blasts() {
+        return megajoules > 0;
+    }
+
+    /** What one of them adds to the explosion of a vehicle that burns out, counted in rockets. */
+    public double cooksOff() {
+        return cooksOff;
+    }
+
+    /** How hard firing one shoves the vehicle, in kilogram blocks per second. 0 if nobody would notice. */
+    public double recoil() {
+        return recoil;
+    }
+
+    /** Whether it bursts into splinters. */
     public boolean bursts() {
         return reach > 0;
     }

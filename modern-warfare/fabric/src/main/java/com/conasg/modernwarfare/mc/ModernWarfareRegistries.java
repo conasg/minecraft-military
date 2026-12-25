@@ -39,6 +39,7 @@ import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlock;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayMenu;
+import com.conasg.modernwarfare.mc.vehicle.FallingTreeEntity;
 import com.conasg.modernwarfare.mc.vehicle.RocketPodEntity;
 import com.conasg.modernwarfare.mc.vehicle.RocketPodItem;
 import com.conasg.modernwarfare.mc.vehicle.SmokeGrenadeEntity;
@@ -140,6 +141,10 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.HIMARS), 2.5f, 3.0f, 16, 20);
     public static final EntityType<VehicleEntity> BRADLEY = registerEntity("bradley",
             (type, level) -> new VehicleEntity(type, level, Vehicles.BRADLEY), 3.2f, 2.9f, 16, 20);
+    public static final EntityType<VehicleEntity> LEOPARD = registerEntity("leopard",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.LEOPARD), 3.7f, 2.9f, 16, 20);
+    public static final EntityType<FallingTreeEntity> FALLING_TREE =
+            registerEntity("falling_tree", FallingTreeEntity::new, 2.0f, 2.0f, 10, 20);
     public static final EntityType<RocketPodEntity> ROCKET_POD_ENTITY =
             registerEntity("rocket_pod", RocketPodEntity::new, 1.06f, 0.84f, 10, 3);
 
@@ -393,6 +398,10 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.BULLET));
     public static final Item TOW_MISSILE = registerItem("tow_missile",
             props -> new ShellBoxItem(props.stacksTo(4), ShellKind.MISSILE));
+    public static final Item HEAT_ROUND = registerItem("heat_round",
+            props -> new ShellBoxItem(props.stacksTo(8), ShellKind.HEAT));
+    public static final Item SABOT_ROUND = registerItem("sabot_round",
+            props -> new ShellBoxItem(props.stacksTo(8), ShellKind.SABOT));
     public static final Item ARTILLERY_ROCKET_ITEM = registerItem("artillery_rocket", Item::new);
     public static final Item GUIDED_ROCKET = registerItem("guided_rocket", props -> new Item(props.stacksTo(16)));
     public static final Item TACTICAL_MISSILE = registerItem("tactical_missile", props -> new Item(props.stacksTo(4)));

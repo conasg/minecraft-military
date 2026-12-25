@@ -9,13 +9,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
+import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from mesh_kit import Part, Sheet, face_normal, frame, rgb  # noqa: E402
+from mesh_kit import ASSETS, Part, Sheet, face_normal, frame, rgb  # noqa: E402
 
 OLIVE, DARK_OLIVE = "59633f", "424a31"
 BROWN, BLACK = "57442f", "2a2b27"
 STEEL, RUBBER, CANVAS = "3a3d3e", "242526", "4a4a38"
+GREEN, DARK, LIGHT = "59633f", "424a31", "6b7550"
+FLAT = Matrix.Identity(4)
 SQUASH = 0.58
 
 
@@ -157,6 +160,31 @@ class Hide:
         view = "top" if ay >= max(ax, az) else "side" if ax >= az else "front" if n.z > 0 else "rear"
         uvs = [self.livery.uv(view, p) for p in pts]
         self.part.face(pts, uvs, view, Matrix.Identity(4))
+
+    def lid(self, outline, hole, y: float) -> None:
+        """A level plate facing up with a hole in it. Both outlines are convex, as (x, z) points."""
+        def cut(shape, a, b, keep):
+            """The part of a shape on one side of the line from a to b."""
+            def side(q):
+                return keep * ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]))
+            out = []
+            for q, r in zip(shape, shape[1:] + shape[:1]):
+                here, there = side(q), side(r)
+                if here >= 0:
+                    out.append(q)
+                if here * there < 0:
+                    t = here / (here - there)
+                    out.append((q[0] + (r[0] - q[0]) * t, q[1] + (r[1] - q[1]) * t))
+            return out
+
+        middle = (sum(q[0] for q in hole) / len(hole), sum(q[1] for q in hole) / len(hole))
+        left = list(outline)
+        for a, b in zip(hole, hole[1:] + hole[:1]):
+            inside = 1 if (b[0] - a[0]) * (middle[1] - a[1]) - (b[1] - a[1]) * (middle[0] - a[0]) > 0 else -1
+            piece = cut(left, a, b, -inside)
+            left = cut(left, a, b, inside)
+            for i in range(1, len(piece) - 1, 2):
+                self.quad([(x, y, z) for x, z in [piece[0]] + piece[i:i + 3]], (0, 1, 0))
 
     def box(self, lo, hi, skip: str = "") -> None:
         (x0, y0, z0), (x1, y1, z1) = lo, hi
@@ -310,3 +338,226 @@ def buckle(p: Part, seed: int, sag) -> None:
     # Bolts and wires too small to bend are lost in the fire
     p.faces = [(pts, uvs) for pts, uvs in bent if face_normal(pts).length > 0.5
                and all((a - b).length > 1e-4 for a, b in zip(pts, pts[1:] + pts[:1]))]
+
+
+# --- Plain shapes --------------------------------------------------------------------------------
+
+def span(side: int, a: float, b: float) -> tuple[float, float]:
+    return tuple(sorted((side * a, side * b)))
+
+
+def quad(p: Part, points, region: str, out) -> None:
+    """A flat panel of plain material, turned to face ``out``."""
+    pts = [Vector(q) for q in points]
+    uv = [(0, 1), (1, 1), (1, 0), (0, 0)]
+    if (pts[1] - pts[0]).cross(pts[2] - pts[0]).dot(Vector(out)) < 0:
+        pts, uv = pts[::-1], uv[::-1]
+    p.face(pts, uv, region, FLAT)
+
+
+def room(p: Part, lo, hi, region: str = "lining", skip: str = "") -> None:
+    """The inside of a box."""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    walls = {
+        "-x": ([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], (1, 0, 0), region),
+        "+x": ([(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)], (-1, 0, 0), region),
+        "-y": ([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, 1, 0), "floor"),
+        "+y": ([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], (0, -1, 0), region),
+        "-z": ([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], (0, 0, 1), region),
+        "+z": ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, -1), region)}
+    for name, (pts, inward, what) in walls.items():
+        if name not in skip.split():
+            quad(p, pts, what, inward)
+
+
+def wall(p: Part, axis: str, at: float, u, v, holes, inward: float, region: str = "lining") -> None:
+    """
+    An inner wall with oblong openings to look through, each in a thick frame. ``u`` runs along the wall and ``v`` is
+    up; all holes are at the same height.
+    """
+    def put(a, b):
+        return (a, b, at) if axis == "z" else (at, b, a)
+
+    out = (0, 0, inward) if axis == "z" else (inward, 0, 0)
+    low, high = holes[0][1]
+    strips = [(u, (v[0], low)), (u, (high, v[1]))]
+    edge = u[0]
+    for (a, b), _ in sorted(holes):
+        strips.append(((edge, a), (low, high)))
+        edge = b
+    strips.append(((edge, u[1]), (low, high)))
+    for (a0, a1), (b0, b1) in strips:
+        if a1 - a0 > 1e-6 and b1 - b0 > 1e-6:
+            quad(p, [put(a0, b0), put(a1, b0), put(a1, b1), put(a0, b1)], region, out)
+    t, deep = 0.018, 0.03 * inward
+    for (a, b), (c, d) in holes:
+        for lo_a, lo_b, hi_a, hi_b in ((a - t, c - t, b + t, c), (a - t, d, b + t, d + t), (a - t, c, a, d), (b, c, b + t, d)):
+            z0, z1 = sorted((at, at + deep))
+            if axis == "z":
+                p.box((lo_a, lo_b, z0), (hi_a, hi_b, z1), "rubber")
+            else:
+                p.box((z0, lo_b, lo_a), (z1, hi_b, hi_a), "rubber")
+
+
+def add(p: Part, other: Part, at: Matrix) -> None:
+    p.faces += [([at @ v for v in pts], uvs) for pts, uvs in other.faces]
+
+
+def around(p: Part, x: float, y: float, z: float) -> Part:
+    """Moves a part so that it turns about this place."""
+    p.faces = [([v - Vector((x, y, z)) for v in pts], uvs) for pts, uvs in p.faces]
+    return p
+
+
+def seat(p: Part, at, burnt: bool) -> None:
+    x, y, z = at
+    p.box((x - 0.10, y - 0.16, z - 0.10), (x + 0.10, y, z + 0.10), "chassis")
+    if burnt:
+        return
+    p.box((x - 0.21, y, z - 0.24), (x + 0.21, y + 0.10, z + 0.22), "seat", "seat", 0.03)
+    back = Matrix.Translation((x, y + 0.08, z - 0.25)) @ Matrix.Rotation(math.radians(-6), 4, "X")
+    p.box((-0.20, 0.0, -0.07), (0.20, 0.62, 0.02), "seat", "seat", at=back)
+
+
+# --- Tracked vehicles ----------------------------------------------------------------------------
+
+def materials(s: Sheet, top: int) -> None:
+    """The plain colours, fittings and running gear of a tracked vehicle, in a band across the sheet that starts at ``top``."""
+    s.region("plain", 0, top, 64, 64, GREEN, 0.03)
+    s.region("chassis", 64, top, 64, 32, STEEL, 0.05, 2).rows([8, 24], 0.75)
+    floor = s.region("floor", 64, top + 32, 64, 48, "4b4d49", 0.04)
+    for y in range(3, 48, 6):
+        for x in range(3 + (y // 6 % 2) * 4, 64, 8):
+            floor.rect(x, y, 3, 1, "60625c")
+    # Inside it is painted a pale green, with bolted panels
+    lining = s.region("lining", 128, top, 64, 48, "8d9a84", 0.03)
+    lining.panel(3, 3, 27, 42, 0.97, 0.8).panel(33, 3, 28, 42, 0.97, 0.8)
+    lining.dots([(x, y) for x in (6, 27, 36, 58) for y in (6, 24, 41)], 0.6)
+    s.region("pale", 192, top + 48, 32, 32, "7f8b77", 0.04)
+    s.region("seat", 192, top, 64, 48, CANVAS, 0.05).cols([10, 21, 32, 43, 54], 0.72).rows([2, 45], 0.75)
+    dashboard(s, 256, top)
+    s.region("rubber", 384, top, 24, 24, RUBBER, 0.06)
+    s.region("lamp", 408, top, 16, 16, "8b8d86", 0).radial([(1.0, "5a5c58"), (0.82, "e9e4c8"), (0.4, "fffbe8")])
+    s.region("tail", 424, top, 16, 16, "7e1d18", 0).rect(0, 10, 16, 6, "c9762c")
+    s.region("needle", 440, top, 8, 8, "ff7a2c", 0)
+    s.region("glow", 448, top, 8, 8, "f3ecd0", 0)
+    s.region("dark", 456, top, 16, 16, "0b0b0a", 0)
+    s.region("bright", 472, top, 16, 32, "a9adab", 0.05).cols((3, 11), 0.8)
+    s.region("glass", 488, top, 16, 16, "233038", 0.05).rect(2, 2, 5, 3, "49616c")
+    s.region("edge", 384, top + 32, 64, 24, DARK, 0.03)
+    s.region("can", 448, top + 32, 32, 32, "4c553a", 0.03).panel(4, 4, 24, 24, 0.9)
+    s.region("band", 480, top + 64, 8, 8, "c9a32e", 0.02)
+    s.region("canvas", 480, top + 32, 32, 32, "5b5a45", 0.05).rows((9, 21), 0.75)
+    grille = s.region("grille", 384, top + 64, 32, 32, "161815", 0)
+    for y in range(1, 32, 4):
+        grille.rect(0, y, 32, 2, "343a2b")
+    disc = [(1.0, "202122"), (0.84, "2b2c2d"), (0.80, "1a1b1b"), (0.76, GREEN), (0.58, DARK), (0.46, GREEN),
+            (0.28, DARK), (0.18, STEEL)]
+    s.region("wheel", 0, top + 80, 40, 40, RUBBER, 0.04).radial(disc).dots(
+        [(20 + round(10.4 * math.cos(a / 8 * math.tau)), 20 + round(10.4 * math.sin(a / 8 * math.tau))) for a in range(8)], 0.3)
+    s.region("hub", 40, top + 80, 40, 40, DARK, 0.04).radial([
+        (1.0, "2f3130"), (0.86, GREEN), (0.62, DARK), (0.40, GREEN), (0.2, STEEL)])
+    s.region("link", 80, top + 80, 48, 16, "4a4946", 0.08, 1).cols((0, 11, 36, 47), 0.6)
+    s.region("pad", 80, top + 96, 32, 16, "1c1d1d", 0.08, 1)
+    panel = s.region("panel", 128, top + 80, 64, 40, "2c2f2a", 0.04)
+    panel.rect(4, 4, 26, 18, "0d1a11").rect(6, 7, 14, 1, "5fe06a").rect(6, 11, 19, 1, "5fe06a").rect(6, 15, 9, 1, "5fe06a")
+    for i, c in enumerate(("b23a2a", "c9a02c", "4f8a3c", "8b8d86", "8b8d86", "c9a02c")):
+        panel.rect(35 + i % 3 * 9, 6 + i // 3 * 9, 5, 5, c)
+    panel.rect(4, 28, 56, 7, "1d1f1c")
+    for i in range(9):
+        panel.rect(6 + i * 6, 30, 3, 3, "8b8d86")
+
+
+def turned(s: Sheet, name: str, radius: float, face: str, half: float = 0.20) -> Part:
+    """A pair of wheels on one hub with a gap for the track's guides. Turns about X, and its best side looks along +X."""
+    p = Part(name, s)
+    at = frame((0, 0, 0), "x")
+    for a, b in ((-half, -0.05), (0.05, half)):
+        p.lathe([("rubber", [(radius, a), (radius, b)])], at, 18)
+        p.disc(face, radius, b, at, 18, bulge=-0.05 if b == half else 0.0)
+        p.disc(face, radius, -a, frame((0, 0, 0), "-x"), 18)
+    p.lathe([("chassis", [(0.07, -0.05), (0.07, 0.05)])], at, 8)
+    p.lathe([("chassis", [(0.075, half - 0.05), (0.07, half + 0.04), (0.0, half + 0.05)])], at, 10)
+    return p
+
+
+def sprocket(s: Sheet, name: str, radius: float, half: float = 0.18) -> Part:
+    p = turned(s, name, radius, "hub", half)
+    for i in range(11):
+        turn = Matrix.Rotation(i / 11 * math.tau, 4, "X")
+        for x in (-half, half - 0.05):
+            p.box((x, radius - 0.02, -0.035), (x + 0.05, radius + 0.06, 0.035), "chassis", at=turn)
+    return p
+
+
+def link(s: Sheet, name: str, shoe: float, half: float = 0.26, along: float = 0.066) -> Part:
+    """One link of track. Its outer side is down, -Y, and it runs along +Z."""
+    p = Part(name, s)
+    p.box((-half, -0.02, -along), (half, 0.02, along), "link", "link")
+    for x in (0.03 - half, 0.03):
+        p.box((x, -shoe / 2, 0.016 - along), (x + half - 0.06, -0.02, along - 0.016), "pad", "pad")
+    p.box((-0.025, 0.02, -0.03), (0.025, 0.085, 0.03), "link", "link")
+    return p
+
+
+def yoke(s: Sheet, name: str) -> Part:
+    """What the driver of a tracked vehicle steers with. Faces them along -Z and turns about Z."""
+    p = Part(name, s)
+    p.box((-0.17, -0.018, -0.015), (0.17, 0.018, 0.015), "chassis", "chassis")
+    p.box((-0.05, -0.05, -0.02), (0.05, 0.05, 0.02), "edge", "edge")
+    for side in (1, -1):
+        x0, x1 = span(side, 0.15, 0.19)
+        p.box((x0, -0.05, -0.02), (x1, 0.12, 0.02), "rubber")
+    return p
+
+
+def track_loop(rollers, wheels, wheel: float, shoe: float, links: int, rolled: float = 0.0):
+    """Where every link lies on level ground: the same as TrackPath, for previews and the wreck."""
+    half = shoe / 2
+    circles = [(z, y, r + half) for z, y, r in rollers] + [
+        (z, wheel + shoe, wheel + half) for z in reversed(wheels)]
+    points = []
+    n = len(circles)
+
+    def outward(a, b):
+        dz, dy = b[0] - a[0], b[1] - a[1]
+        return math.atan2(dy, dz) - math.acos(max(-1, min(1, (a[2] - b[2]) / math.hypot(dz, dy))))
+    for i, c in enumerate(circles):
+        first = outward(circles[i - 1], c)
+        turn = (outward(c, circles[(i + 1) % n]) - first) % math.tau
+        steps = 0 if turn > math.pi else math.ceil(turn / math.radians(12))
+        points += [(c[0] + math.cos(first + (turn * k / steps if steps else 0)) * c[2],
+                    c[1] + math.sin(first + (turn * k / steps if steps else 0)) * c[2]) for k in range(steps + 1)]
+    points.append(points[0])
+    lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
+    pitch = sum(lengths) / links
+    s, at, done = rolled % pitch, 0, 0.0
+    for i in range(links):
+        while at < len(lengths) - 1 and done + lengths[at] < s:
+            done += lengths[at]
+            at += 1
+        t = (s - done) / lengths[at] if lengths[at] else 0
+        a, b = points[at], points[at + 1]
+        yield Matrix.Translation((0, a[1] + (b[1] - a[1]) * t, a[0] + (b[0] - a[0]) * t)) @ Matrix.Rotation(
+            -math.atan2(b[1] - a[1], b[0] - a[0]), 4, "X")
+        s += pitch
+
+
+# --- Pictures ------------------------------------------------------------------------------------
+
+def write_png(path, width: int, height: int, pixels) -> None:
+    """``pixels`` run from the bottom row up, red, green, blue and how solid."""
+    image = bpy.data.images.new(path.stem, width, height, alpha=True)
+    image.colorspace_settings.name = "sRGB"
+    image.pixels.foreach_set(pixels)
+    image.filepath_raw = str(path)
+    image.file_format = "PNG"
+    image.save()
+
+
+def icon(name: str, rows, colours) -> None:
+    pixels = []
+    for row in reversed(rows):
+        for c in row:
+            pixels += [int(colours[c][i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1.0] if c in colours else [0.0] * 4
+    write_png(ASSETS / "textures" / "item" / f"{name}.png", 16, 16, pixels)

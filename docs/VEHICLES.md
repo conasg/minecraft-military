@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2 and HIMARS are built, the Bradley is under way). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley and Leopard 2 are built). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -254,3 +254,27 @@ Four stages, each playable:
    The jet goes on through about three blocks of stone. Two missiles are loaded one at a time, from outside or from the seats in the back,
    with the launcher folded. The blast out of the back burns whoever stands there.
    Armoured vehicles have no defence against one yet except smoke, which hides them from the gunner.
+
+## Leopard 2 (built)
+
+What the real one is, from its makers and the Canadian and Danish armies' pages about the 2A4.
+
+- 7.7 m long, 9.7 m with the gun forward, 3.7 m wide and 55 t. A 1,500 hp V12 diesel, seven road wheels a side, 1,200 l of fuel.
+- A crew of four: the driver at the front right, the gunner and commander on the right of the turret, the loader on the left.
+- A 120 mm gun with 42 rounds: 15 in the back of the turret and 27 beside the driver. Not confirmed: how far the gun tips
+  up and down (we use -9 to 20 degrees) and how long loading takes.
+
+How ours works:
+
+- **The gun.** HEAT explodes and is for buildings, trucks and people. SABOT is a steel dart that goes through walls and
+  armour and does not explode. Each round is loaded one at a time, and R changes the kind, which means loading again.
+  The whole tank rocks back when it fires, and the blast at the muzzle hurts whoever stands there.
+- **The loader.** With anybody in the turret a round takes 8.5 seconds. A player in the loader's seat who holds the attack button
+  does it in 4. The round is seen going from its rack into the breech. Z goes from the wheel to the gunner's, loader's
+  and commander's seats and back, so that one person can do it all.
+- **Armour.** 600 mm in front, 80 at the sides, 45 behind and 40 on top. Its own rounds hardly hurt it from the front, and up to
+  three from the side or behind finish it. An autocannon has to get behind it.
+- **Trees.** A tree falls the way the tank is going, and its logs lie where it lands. It hurts anybody under it. Leaves
+  that grew there are what make it a tree, so log cabins still stop a tank.
+- Rounds left inside go off when it is wrecked. Sixteen smoke grenades. It has the Bradley's engine sound.
+- Not done: digging in, a machine gun on the roof, and deep water.

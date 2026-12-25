@@ -37,8 +37,8 @@ public final class SightHud {
     /** How near the gun must be to the cross to count as on it, in degrees. */
     private static final double ON = 0.25;
 
-    private static final ShellKind[] SHELLS = {ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING};
-    private static final ShellKind[] SHELLS_AND_MISSILES = {ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING, ShellKind.MISSILE};
+    /** Half as wide as the bar that shows how far the next round is in. */
+    private static final int BAR = 30;
 
     private SightHud() {
     }
@@ -58,7 +58,7 @@ public final class SightHud {
         drawCross(g, w / 2, h / 2);
         // The missile goes to the cross by itself, wherever the gun points
         double off = GunnerSight.kind() == ShellKind.MISSILE ? 0 : drawGun(g, mc, turret, player, w, h, partialTick);
-        drawText(g, mc, turret, vehicle, w, h, off);
+        drawText(g, mc, turret, vehicle, w, h, off, partialTick);
         drawHeading(g, turret, w / 2, h - 34, partialTick);
         return true;
     }
@@ -124,7 +124,7 @@ public final class SightHud {
     }
 
     private static void drawText(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, VehicleEntity vehicle,
-                                 int w, int h, double off) {
+                                 int w, int h, double off, float partialTick) {
         // Beside the opening if the screen is wide enough, else just inside it
         int beside = w / 2 - (int) (h * OPENING) - COLUMN;
         int left = beside >= 0 ? beside : Math.max(6, w / 2 - (int) (h * OPENING) + 8);
@@ -136,12 +136,12 @@ public final class SightHud {
         g.centeredText(mc.font, range, w / 2, h / 2 + 54, GREEN);
 
         int y = h / 2 - 14;
-        for (ShellKind kind : turret.tow() == null ? SHELLS : SHELLS_AND_MISSILES) {
+        for (ShellKind kind : turret.spec().choices()) {
             boolean chosen = kind == GunnerSight.kind();
             int rounds = turret.gun().rounds(kind);
             Component line = Component.translatable("gui.modern_warfare.sight."
                     + kind.name().toLowerCase(java.util.Locale.ROOT), rounds);
-            int colour = rounds == 0 ? RED : !chosen ? DIM : rounds <= (kind == ShellKind.MISSILE ? 1 : LOW) ? AMBER : GREEN;
+            int colour = rounds == 0 ? RED : !chosen ? DIM : rounds <= low(turret, kind) ? AMBER : GREEN;
             if (chosen) {
                 g.fill(left, y + 1, left + 2, y + 7, colour);
             }
@@ -166,6 +166,8 @@ public final class SightHud {
             drawMissile(g, mc, turret, w / 2, h / 2 - 42);
         } else if (turret.gun().rounds(GunnerSight.kind()) == 0) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.empty"), w / 2, h / 2 - 42, RED);
+        } else if (turret.spec().loader().isPresent() && (off <= 1 || turret.loaded(1.0f) < 1)) {
+            drawLoading(g, mc, turret, w / 2, h / 2 - 46, partialTick);
         } else if (off > 1 && turret.effort() < 0.05) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.stop"), w / 2, h / 2 - 42, AMBER);
         }
@@ -182,7 +184,7 @@ public final class SightHud {
         }
         if (GunnerSight.ticks() < HINT_TICKS || GunnerSight.sinceGiven() < HINT_TICKS) {
             if (!GunnerSight.isWatching()) {
-                g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.fire_hint",
+                g.centeredText(mc.font, Component.translatable(turret.tow() == null ? "gui.modern_warfare.sight.fire_hint_cannon" : "gui.modern_warfare.sight.fire_hint",
                         mc.options.keyAttack.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage(),
                         GunnerSight.CHANGE_SHELLS.getTranslatedKeyMessage()),
                         w / 2, h / 6, GREEN);
@@ -190,6 +192,24 @@ public final class SightHud {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.look_hint",
                     GunnerSight.THERMAL.getTranslatedKeyMessage(), mc.options.keyUse.getTranslatedKeyMessage()),
                     w / 2, h / 6 + 11, GREEN);
+        }
+    }
+
+    /** How few are left before the number turns amber. */
+    private static int low(VehicleTurret turret, ShellKind kind) {
+        return Math.clamp(turret.spec().room(kind) / 5, 1, LOW);
+    }
+
+    /** How far the next round is in, for a gun that is loaded by hand. */
+    static void drawLoading(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, int x, int y, float partialTick) {
+        double loaded = turret.loaded(partialTick);
+        boolean ready = loaded >= 1;
+        String kind = "gui.modern_warfare.sight.round_" + turret.gun().chosen().name().toLowerCase(java.util.Locale.ROOT);
+        g.centeredText(mc.font, Component.translatable(ready ? "gui.modern_warfare.sight.loaded" : "gui.modern_warfare.sight.loading",
+                Component.translatable(kind)), x, y, ready ? GREEN : AMBER);
+        if (!ready) {
+            g.outline(x - BAR - 1, y + 11, 2 * BAR + 2, 5, DIM);
+            g.fill(x - BAR, y + 12, x - BAR + (int) Math.round(2 * BAR * loaded), y + 15, AMBER);
         }
     }
 

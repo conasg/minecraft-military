@@ -42,6 +42,17 @@ public final class ShellPayloads {
         }
     }
 
+    /** Loader to server, every tick that the button is held down. */
+    public record Load() implements CustomPacketPayload {
+        public static final Type<Load> TYPE = new Type<>(ModernWarfare.id("turret_load"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Load> CODEC = StreamCodec.unit(new Load());
+
+        @Override
+        public Type<Load> type() {
+            return TYPE;
+        }
+    }
+
     /** Server to everyone near: a shell left a gun. */
     public record Shot(int id, int vehicle, ShellKind kind, Vec3 muzzle, Vec3 velocity) implements CustomPacketPayload {
         public static final Type<Shot> TYPE = new Type<>(ModernWarfare.id("shell_shot"));
@@ -90,9 +101,17 @@ public final class ShellPayloads {
 
     static void register() {
         Shells.register();
+        FallingTreeEntity.register();
         PayloadTypeRegistry.serverboundPlay().register(Aim.TYPE, Aim.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Load.TYPE, Load.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Shot.TYPE, Shot.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Burst.TYPE, Burst.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Load.TYPE, (p, ctx) -> {
+            VehicleTurret turret = ctx.player().getVehicle() instanceof VehicleEntity vehicle ? vehicle.turret() : null;
+            if (turret != null) {
+                turret.load(ctx.player());
+            }
+        });
         ServerPlayNetworking.registerGlobalReceiver(Aim.TYPE, (p, ctx) -> {
             VehicleTurret turret = ctx.player().getVehicle() instanceof VehicleEntity vehicle ? vehicle.turret() : null;
             if (turret != null && Float.isFinite(p.yaw() + p.pitch())) {

@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** The vehicles there are. Numbers here must match the models made by {@code blender/build_*.py}. */
@@ -121,7 +122,7 @@ public final class Vehicles {
             new Vec3(0, 1.15, 0),
             List.of(new Box(-1.6, 0.62, -3.1, 1.6, 2.05, 2.1), new Box(-1.6, 0.85, 2.1, 1.6, 1.5, 3.25),
                     new Box(-1.3, 2.05, -1.15, 0.8, 2.85, 1.05)),
-            roadWheels(),
+            roadWheels(BRADLEY_TRACK, 0.18, BRADLEY_WHEEL, BRADLEY_WHEELS),
             new VehicleSpec.Suspension(1.6, 0.6, 0.42, 1.1, 1.7),
             new VehicleSpec.Engine(4.2, 7.0, 17.8, 5.0, 11.0, 4),
             V8,
@@ -138,12 +139,53 @@ public final class Vehicles {
             Optional.of(new RampSpec(new Vec3(0, 0.56, -3.14), 108, 2.5, 0.81, 1.38,
                     new Box(-0.64, 0.58, -3.14, 0.64, 2.1, -0.98))),
             Optional.of(new TurretSpec(new Vec3(-0.25, 2.05, -0.05), new Vec3(0, 0.42, 0.65), 2.36, new Vec3(0.53, 0.82, 0.70),
-                    -9, -6, 59, 60, 60, 1, 2, List.of(1, 2), List.of(75, 225, 800, 2), 6, new Vec3(-0.17, -0.04, 0.78), 1.6,
+                    -9, -6, 59, 60, 60, 1, 2, List.of(1, 2), Map.of(ShellKind.ARMOUR_PIERCING, 75, ShellKind.EXPLOSIVE, 225,
+                    ShellKind.BULLET, 800, ShellKind.MISSILE, 2), 6, Optional.empty(), 0.17, new Vec3(-0.17, -0.04, 0.78), 1.6,
                     Optional.of(new TowSpec(new Vec3(1.05, 0.61, 0), new Vec3(0.24, 0.19, 0),
                             List.of(new Vec3(0.12, 0, 0.67), new Vec3(-0.12, 0, 0.67)), 40, 30)))),
             new Fittings(List.of(lamp(1.185, 1.546, 2.66, 0.065), lamp(-1.335, 1.546, 2.66, 0.065),
                     lamp(1.335, 1.546, 2.66, 0.05), lamp(-1.185, 1.546, 2.66, 0.05)),
                     shutters(), Optional.of(new SmokeSpec(smokeTubes())), 0.02, Optional.of(new Armour(60, 30, 25, 15))));
+
+    private static final double LEOPARD_TRACK = 1.39;
+    /** Seven road wheels a side, front first. */
+    private static final double[] LEOPARD_WHEELS = {2.36, 1.54, 0.72, -0.10, -0.92, -1.74, -2.56};
+    private static final double LEOPARD_WHEEL = 0.41;
+    /** The turret, facing forwards, with the ammunition behind it. */
+    private static final Box LEOPARD_TURRET = new Box(-1.38, 1.80, -1.95, 1.38, 2.94, 1.95);
+    /** From the middle of the commander's cupola to its periscopes, and how wide each is to each side. */
+    private static final double CUPOLA = 0.31;
+    private static final double PERISCOPE = 0.17;
+    private static final Vec3 LEOPARD_COMMANDER = new Vec3(-0.55, 2.70, -0.15);
+
+    /**
+     * The German Leopard 2A4: a tank with a 120 mm gun. The driver sits low in the front of the hull. The gunner has the
+     * commander behind them on the right of the turret, and the loader is on the left, with the ammunition.
+     */
+    public static final VehicleSpec LEOPARD = new VehicleSpec("leopard", 55150,
+            new Vec3(0, 1.05, 0),
+            List.of(new Box(-1.8, 0.62, -3.85, 1.8, 1.80, 2.4), new Box(-1.8, 0.85, 2.4, 1.8, 1.42, 3.85), LEOPARD_TURRET),
+            roadWheels(LEOPARD_TRACK, 0.22, LEOPARD_WHEEL, LEOPARD_WHEELS),
+            new VehicleSpec.Suspension(1.5, 0.6, 0.45, 1.1, 1.7),
+            new VehicleSpec.Engine(5.0, 7.0, 20.0, 8.5, 12.0, 4),
+            V8,
+            new VehicleSpec.Steering(0, 1, 3.0), 1.3, 1.2,
+            new VehicleSpec.Fuel(1200, 0.08, 1.0, 5.0),
+            List.of(new SeatSpec(new Vec3(-0.55, 0.60, 1.95), new Vec3(-0.55, 1.50, 2.05), new Vec3(-2.4, 0, 2.05), 0, true),
+                    new SeatSpec(new Vec3(-0.55, 1.36, 0.70), new Vec3(-0.55, 2.26, 0.80), new Vec3(-2.4, 0, 0.8), 0, false),
+                    new SeatSpec(LEOPARD_COMMANDER.sub(new Vec3(0, 0.90, 0.10)), LEOPARD_COMMANDER, new Vec3(-2.4, 0, -0.3), 0, false),
+                    new SeatSpec(new Vec3(0.66, 1.36, 0.05), new Vec3(0.66, 2.26, 0.10), new Vec3(2.4, 0, 0.1), 50, false)),
+            1200, leopardParts(), List.of(), Optional.empty(),
+            Optional.of(new TrackSpec(LEOPARD_TRACK, 0.95, 16, 0.35, List.of(new TrackSpec.Roller(3.16, 0.74, 0.28),
+                    new TrackSpec.Roller(1.95, 1.02, 0.08), new TrackSpec.Roller(0.31, 1.02, 0.08),
+                    new TrackSpec.Roller(-1.33, 1.02, 0.08), new TrackSpec.Roller(-3.30, 0.74, 0.31)), 82, 0.06)),
+            Optional.empty(),
+            Optional.of(new TurretSpec(new Vec3(0, 1.80, 0.35), new Vec3(0, 0.42, 1.25), 4.25, new Vec3(-0.68, 0.98, 1.05),
+                    -9, -3, 20, 40, 20, 1, 2, List.of(1, 2, 3), Map.of(ShellKind.HEAT, 20, ShellKind.SABOT, 22, ShellKind.BULLET, 1000),
+                    0, Optional.of(new LoaderSpec(3, 170, 80, new Vec3(0.30, 0.24, -1.00), new Vec3(0, 0, -0.75))), 0.36,
+                    new Vec3(0.24, 0.02, 0.62), 1.2, Optional.empty())),
+            new Fittings(List.of(lamp(1.30, 1.50, 3.36, 0.085), lamp(-1.30, 1.50, 3.36, 0.085)),
+                    leopardShutters(), Optional.of(new SmokeSpec(leopardSmoke())), 0.01, Optional.of(new Armour(600, 80, 45, 40))));
 
     private Vehicles() {
     }
@@ -206,12 +248,11 @@ public final class Vehicles {
         return tubes;
     }
 
-    private static List<WheelSpec> roadWheels() {
+    private static List<WheelSpec> roadWheels(double apart, double hub, double radius, double... along) {
         List<WheelSpec> wheels = new ArrayList<>();
-        for (double z : BRADLEY_WHEELS) {
+        for (double z : along) {
             for (int side = 1; side >= -1; side -= 2) {
-                wheels.add(new WheelSpec(new Vec3(side * BRADLEY_TRACK, 0.18, z), BRADLEY_WHEEL, 0,
-                        1.0 / (2 * BRADLEY_WHEELS.length)));
+                wheels.add(new WheelSpec(new Vec3(side * apart, hub, z), radius, 0, 1.0 / (2 * along.length)));
             }
         }
         return wheels;
@@ -236,6 +277,57 @@ public final class Vehicles {
         for (WindowSpec window : shutters()) {
             for (int i = 0; i < window.panes().size(); i++) {
                 parts.add(new PartSpec("glass_" + window.id() + (i > 0 ? "_side" : ""), PartSpec.Kind.WINDOW,
+                        window.panes().get(i), ARMOURED_GLASS));
+            }
+        }
+        return parts;
+    }
+
+    /** Steel plates over the holes that a Leopard's crew look out of. The commander sees all round. */
+    private static List<WindowSpec> leopardShutters() {
+        double x = LEOPARD_COMMANDER.x();
+        double z = LEOPARD_COMMANDER.z();
+        double low = 2.63;
+        double high = 2.79;
+        return List.of(
+                new WindowSpec("driver", List.of(new Box(-0.98, 1.42, 2.45, -0.12, 1.62, 2.48)), List.of(0), true),
+                new WindowSpec("gunner", List.of(new Box(-0.80, 2.17, 1.42, -0.36, 2.39, 1.45)), List.of(1, 2), true),
+                new WindowSpec("commander", List.of(
+                        new Box(x - PERISCOPE, low, z + CUPOLA - 0.03, x + PERISCOPE, high, z + CUPOLA),
+                        new Box(x - CUPOLA, low, z - PERISCOPE, x - CUPOLA + 0.03, high, z + PERISCOPE),
+                        new Box(x + CUPOLA - 0.03, low, z - PERISCOPE, x + CUPOLA, high, z + PERISCOPE),
+                        new Box(x - PERISCOPE, low, z - CUPOLA, x + PERISCOPE, high, z - CUPOLA + 0.03)), List.of(2, 1), true),
+                new WindowSpec("loader", List.of(new Box(1.12, 2.17, -0.16, 1.15, 2.39, 0.36)), List.of(3), true));
+    }
+
+    /** Eight on each side of the turret, in two rows, fanned out over the front. */
+    private static List<SmokeSpec.Tube> leopardSmoke() {
+        List<SmokeSpec.Tube> tubes = new ArrayList<>();
+        for (int side = 1; side >= -1; side -= 2) {
+            for (int i = 0; i < 8; i++) {
+                int back = i / 2;
+                double yaw = Math.toRadians(side * (6 + 7 * i));
+                double up = Math.toRadians(28);
+                Vec3 way = new Vec3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+                tubes.add(new SmokeSpec.Tube(new Vec3(side * 1.46, 2.16 + 0.16 * (i % 2), -0.55 - 0.15 * back).add(way.scale(0.25)), way));
+            }
+        }
+        return tubes;
+    }
+
+    private static List<PartSpec> leopardParts() {
+        List<PartSpec> parts = new ArrayList<>(List.of(
+                new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-1.0, 0.65, -3.6, 1.0, 1.7, -1.5), 220),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(1.1, 1.22, -2.4, 1.7, 1.75, -1.0), 140),
+                new PartSpec("turret", PartSpec.Kind.TURRET, LEOPARD_TURRET, 340)));
+        for (int side = 0; side < 2; side++) {
+            double x = side == 0 ? LEOPARD_TRACK : -LEOPARD_TRACK;
+            parts.add(new PartSpec(side == 0 ? "track_left" : "track_right", PartSpec.Kind.TRACK,
+                    new Box(x - 0.32, 0, -3.65, x + 0.32, 1.12, 3.5), 160, side));
+        }
+        for (WindowSpec window : leopardShutters()) {
+            for (int i = 0; i < window.panes().size(); i++) {
+                parts.add(new PartSpec("glass_" + window.id() + (i > 0 ? "_" + (i + 1) : ""), PartSpec.Kind.WINDOW,
                         window.panes().get(i), ARMOURED_GLASS));
             }
         }

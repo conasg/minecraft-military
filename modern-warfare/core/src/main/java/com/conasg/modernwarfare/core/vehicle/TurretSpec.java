@@ -2,7 +2,10 @@ package com.conasg.modernwarfare.core.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -20,22 +23,45 @@ import java.util.Optional;
  * @param gunner       the seat that works it
  * @param commander    the seat that shares the sight and can take the gun, or -1
  * @param riders       the seats that turn with it
- * @param racks        how many shells it holds ready, for each {@link ShellKind}
- * @param ticksPerShot how long the gun takes to load the next shell
+ * @param racks        how many of each kind it has room for
+ * @param ticksPerShot how long a gun fed from a belt takes over each shell
+ * @param loader       how the gun is loaded, if that is done by hand
+ * @param kick         how far the barrel slides back as it fires
  * @param port         the end of the machine gun beside the cannon, from the trunnion with the gun level
  * @param ticksPerBullet how long the machine gun takes over each bullet
  * @param tow      its missile launcher, if it has one
  */
 public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, double lowest, double lowestBehind,
                          double highest, double turning, double raising, int gunner, int commander,
-                         List<Integer> riders, List<Integer> racks, int ticksPerShot, Vec3 port, double ticksPerBullet,
+                         List<Integer> riders, Map<ShellKind, Integer> racks, int ticksPerShot,
+                         Optional<LoaderSpec> loader, double kick, Vec3 port, double ticksPerBullet,
                          Optional<TowSpec> tow) {
+
+    /** What the gunner goes through when changing over, starting with what a new turret has chosen. */
+    private static final List<ShellKind> ORDER = List.of(ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING, ShellKind.HEAT,
+            ShellKind.SABOT, ShellKind.MISSILE);
 
     private static final double BEHIND = 100;
 
     public TurretSpec {
         riders = List.copyOf(riders);
-        racks = List.copyOf(racks);
+        racks = Collections.unmodifiableMap(new EnumMap<>(racks));
+    }
+
+    /** How many of a kind it has room for. */
+    public int room(ShellKind kind) {
+        return racks.getOrDefault(kind, 0);
+    }
+
+    /** What its gunner can choose from: everything but the machine gun, which is always to hand. */
+    public List<ShellKind> choices() {
+        return ORDER.stream().filter(kind -> room(kind) > 0).toList();
+    }
+
+    /** What comes after this one when the gunner changes over. */
+    public ShellKind after(ShellKind kind) {
+        List<ShellKind> all = choices();
+        return all.get((all.indexOf(kind) + 1) % all.size());
     }
 
     /** Whether a seat turns with it. */

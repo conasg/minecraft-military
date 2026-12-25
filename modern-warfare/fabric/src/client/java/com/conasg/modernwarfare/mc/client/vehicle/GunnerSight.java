@@ -249,8 +249,7 @@ public final class GunnerSight {
         if (watching) {
             kind = mine.gun().chosen();
         } else if (change && mine.wire() != VehicleTurret.Wire.WHOLE) {
-            kind = kind == ShellKind.EXPLOSIVE ? ShellKind.ARMOUR_PIERCING
-                    : kind == ShellKind.ARMOUR_PIERCING && mine.tow() != null ? ShellKind.MISSILE : ShellKind.EXPLOSIVE;
+            kind = mine.spec().after(kind);
             player.playSound(SoundEvents.LEVER_CLICK, 0.5f, 0.8f);
         }
         if (hot) {

@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
+import com.conasg.overpressure.mc.client.ClientTraumaState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -33,7 +34,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/** Autocannon and machine-gun fire as seen and heard: the flash, the glowing shells, and what they do where they land. */
+/** Cannon and machine-gun fire as seen and heard: the flash, the glowing shells, and what they do where they land. */
 final class ShellEffects {
 
     private static final double SPEED_OF_SOUND = 343.0;
@@ -41,6 +42,10 @@ final class ShellEffects {
     private static final double FAR = 110.0;
     private static final double FLASH_SECONDS = 0.055;
     private static final double BURST_SECONDS = 0.10;
+    /** The same for a tank's gun, whose fireball is as big as a car, and how far off it shakes the ground. */
+    private static final double BIG_FLASH_SECONDS = 0.13;
+    private static final float BIG_FLASH = 3.4f;
+    private static final double SHAKES = 40.0;
     private static final double LONGEST = 2.0;
     private static final double STREAK = 7.0;
     /** How square on a shell can strike and still be flung off, as a cosine, and for how many seconds it is seen. */
@@ -95,7 +100,7 @@ final class ShellEffects {
         }
 
         double life() {
-            return gun != null ? FLASH_SECONDS : BURST_SECONDS;
+            return gun == null ? BURST_SECONDS : size > 2 ? BIG_FLASH_SECONDS : FLASH_SECONDS;
         }
     }
 
@@ -140,7 +145,17 @@ final class ShellEffects {
             MachineGunSound.heard(gun, ears(mc).distanceTo(shot.muzzle()));
             return;
         }
-        if (gun != null) {
+        double away = ears(mc).distanceTo(shot.muzzle());
+        boolean big = shot.kind().recoil() > 0;
+        if (gun != null && big) {
+            gun.kick();
+            inside = mc.player.getVehicle() == gun.vehicle() && mc.options.getCameraType().isFirstPerson();
+            FLASHES.add(new Flash(gun, shot.muzzle(), BIG_FLASH, false));
+            muzzleBlast(mc.level, shot.muzzle(), shot.velocity().normalize());
+            if (away < SHAKES) {
+                ClientTraumaState.addGroundRumble((float) (0.55 * (1 - away / SHAKES)), 0.7f);
+            }
+        } else if (gun != null) {
             gun.kick();
             FLASHES.add(new Flash(gun, shot.muzzle(), 1.0f, false));
             inside = mc.player.getVehicle() == gun.vehicle() && mc.options.getCameraType().isFirstPerson();
@@ -153,16 +168,43 @@ final class ShellEffects {
         }
         if (inside) {
             // Through the armour, and with the breech working beside your ear
-            play(ModernWarfareSounds.CANNON_INSIDE, shot.muzzle(), 0.9f, 0);
+            play(big ? ModernWarfareSounds.TANK_GUN_INSIDE : ModernWarfareSounds.CANNON_INSIDE, shot.muzzle(), 0.9f, 0);
             return;
         }
-        double away = ears(mc).distanceTo(shot.muzzle());
-        float near = (float) Mth.clamp(1.4 - away / FAR, 0.0, 1.0);
+        float near = (float) Mth.clamp(1.4 - away / (big ? 1.8 * FAR : FAR), 0.0, 1.0);
         if (near > 0.02f) {
-            play(ModernWarfareSounds.CANNON_FIRE, shot.muzzle(), near, away);
+            play(big ? ModernWarfareSounds.TANK_GUN_FIRE : ModernWarfareSounds.CANNON_FIRE, shot.muzzle(), near, away);
         }
         if (near < 0.98f) {
-            play(ModernWarfareSounds.CANNON_FAR, shot.muzzle(), 1 - 0.8f * near, away);
+            play(big ? ModernWarfareSounds.TANK_GUN_FAR : ModernWarfareSounds.CANNON_FAR, shot.muzzle(), 1 - 0.8f * near, away);
+        }
+    }
+
+    /** The cloud in front of a tank's gun, thrown ahead and out to both sides, and the dust its breath lifts off the ground. */
+    private static void muzzleBlast(ClientLevel level, Vec3 muzzle, Vec3 way) {
+        Vec3 right = way.cross(new Vec3(0, 1, 0)).normalize();
+        for (int i = 0; i < 16; i++) {
+            double ahead = SmokePuffs.RNG.nextDouble();
+            double aside = SmokePuffs.RNG.nextGaussian() * 2.4;
+            SmokePuffs.add(muzzle.add(way.scale(0.4 + 2.2 * ahead)), way.scale(4 + 13 * ahead).add(right.scale(aside)).add(SmokePuffs.jitter(1.2)).add(0, 0.5, 0),
+                    3.2f, 0.45f, 2.3f, 1.5f + SmokePuffs.RNG.nextFloat() * 1.6f, SmokePuffs.Look.grey(0.80f, 0.34f).hot(0.35f), 0f, 0);
+        }
+        BlockPos under = BlockPos.containing(muzzle);
+        for (int down = 0; down < 5; down++) {
+            BlockState ground = level.getBlockState(under.below(down));
+            if (!ground.isAir() && ground.isSolid()) {
+                int colour = ground.getMapColor(level, under.below(down)).col;
+                SmokePuffs.Look dust = new SmokePuffs.Look(0.62f + 0.12f * (colour >> 16 & 0xFF) / 255f, 0.56f + 0.12f * (colour >> 8 & 0xFF) / 255f,
+                        0.47f + 0.12f * (colour & 0xFF) / 255f, 0.42f / (1 + 0.35f * down), 0f);
+                Vec3 at = new Vec3(muzzle.x, under.getY() - down + 1.2, muzzle.z);
+                for (int i = 0; i < 26; i++) {
+                    double turn = SmokePuffs.RNG.nextDouble() * Math.PI * 2;
+                    Vec3 out = new Vec3(Math.cos(turn), 0, Math.sin(turn)).scale(3 + 6 * SmokePuffs.RNG.nextDouble()).add(way.scale(3));
+                    SmokePuffs.add(at.add(out.scale(0.12)), out.add(0, 0.8 + SmokePuffs.RNG.nextDouble(), 0), 2.6f, 0.4f, 1.9f,
+                            1.6f + SmokePuffs.RNG.nextFloat() * 1.8f, dust, 0f, 0);
+                }
+                return;
+            }
         }
     }
 
@@ -175,6 +217,9 @@ final class ShellEffects {
         Tracer tracer = TRACERS.get(burst.id());
         if (tracer != null && burst.stopped()) {
             tracer.end = tracer.flown + burst.at().subtract(tracer.at).dot(tracer.velocity.normalize());
+        }
+        if (burst.kind() == ShellKind.HEAT) {
+            return; // its explosion has its own sights and sounds
         }
         double away = ears(mc).distanceTo(burst.at());
         BlockState block = Block.stateById(burst.block());
@@ -190,6 +235,9 @@ final class ShellEffects {
             play(steel ? ModernWarfareSounds.SHELL_CLANG : ModernWarfareSounds.SHELL_THUD, burst.at(), 0.35f, 1.7f, away);
         } else {
             FLASHES.add(new Flash(null, burst.at().add(out.scale(0.05)), steel ? 1.1f : 0.45f, false));
+            if (burst.kind() == ShellKind.SABOT && steel) {
+                FLASHES.add(new Flash(null, burst.at().add(out.scale(0.3)), 2.4f, false));
+            }
             play(steel ? ModernWarfareSounds.SHELL_CLANG : ModernWarfareSounds.SHELL_THUD, burst.at(), 1.0f, away);
         }
         if (burst.kind() == ShellKind.MISSILE) {
@@ -296,7 +344,7 @@ final class ShellEffects {
                 Vec3 tail = head.subtract(way.scale(back));
                 // Far off it would be thinner than a dot on the screen
                 float wide = (float) Math.max(0.05, head.length() * 0.0011 / com.conasg.modernwarfare.mc.client.vehicle.GunnerSight.magnification())
-                        * (t.kind == ShellKind.BULLET ? 0.5f : 1);
+                        * (t.kind == ShellKind.BULLET ? 0.5f : t.kind.recoil() > 0 ? 1.7f : 1);
                 float green = t.kind == ShellKind.EXPLOSIVE ? 0.40f : 0.18f;
                 CiwsTracerRenderer.drawStreak(vc, entry.pose(), (float) tail.x, (float) tail.y, (float) tail.z,
                         (float) head.x, (float) head.y, (float) head.z, wide * 1.9f, 1.0f, green, 0.06f, 0.5f);

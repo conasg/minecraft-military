@@ -241,6 +241,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.HIMARS));
         EntityRenderers.register(ModernWarfareRegistries.BRADLEY,
                 ctx -> new VehicleRenderer(ctx, Vehicles.BRADLEY));
+        EntityRenderers.register(ModernWarfareRegistries.LEOPARD,
+                ctx -> new VehicleRenderer(ctx, Vehicles.LEOPARD));
+        EntityRenderers.register(ModernWarfareRegistries.FALLING_TREE, FallingTreeRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.ROCKET_POD_ENTITY, RocketPodRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);

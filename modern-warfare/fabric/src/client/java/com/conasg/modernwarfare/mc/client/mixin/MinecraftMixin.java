@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
+import com.conasg.modernwarfare.mc.client.vehicle.LoaderHands;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,12 +39,14 @@ public abstract class MinecraftMixin {
         } else if (GunnerSight.isOn()) {
             GunnerSight.pull();
             cir.setReturnValue(false);
+        } else if (LoaderHands.isAtWork()) {
+            cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void ordnance$suppressContinueAttack(boolean leftClick, CallbackInfo ci) {
-        if (FpvController.active() || GunnerSight.isOn()) {
+        if (FpvController.active() || GunnerSight.isOn() || LoaderHands.isAtWork()) {
             ci.cancel();
         }
     }

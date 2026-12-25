@@ -1,5 +1,5 @@
 """
-Synthesises the Bradley's 25 mm cannon and machine gun, heard close by, from far off and from inside, and its shells
+Synthesises the Bradley's 25 mm cannon and machine gun and the Leopard's 120 mm gun, heard close by, from far off and from inside, and its shells
 landing. Needs only what Blender ships with:
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
@@ -131,6 +131,28 @@ for i in range(1, 4):
     hull = country(hull, 0.5, ((0.007, 0.8), (0.012, 0.7), (0.019, 0.55), (0.028, 0.4)), 0.09, 1800)
     hull += np.max(np.abs(hull)) * (0.42 * thump(t, 120, 64, 0.03, 0.08) + 0.16 * thump(t, 171, 168, 0.1, 0.07))
     save(f"cannon_inside{i}", loud(band(bright(hull, 0.8), 45, 20000), 4.5), 0.98)
+
+# The Leopard's 120 mm gun. It burns eighty times as much powder as the 25 mm, so the blast lasts over four times longer.
+# It has numbers of its own, so that the sounds above and below come out as they were
+others, rng = rng, np.random.default_rng(120)
+BIG = PUSH * 4.2
+t = seconds(3.0)
+for i in range(1, 3):
+    near = country(shot(t, BIG, 0.011, 1.0, 0.08), 2.8, ((0.045, 0.5), (0.12, 0.45), (0.23, 0.38), (0.42, 0.28), (0.70, 0.18)), 0.16, 700)
+    near += 0.75 * np.max(np.abs(near)) * thump(t, 88, 31, 0.05, 0.20)
+    save(f"tank_gun_fire{i}", loud(band(bright(near, 1.1), 24, 18000), 5.5, 0.22), 0.98)
+
+t = seconds(4.0)
+far = country(band(shot(t, BIG * 1.7, 0.02, 0.25), 18, 700, 1), 3.8, ((0.09, 0.5), (0.24, 0.48), (0.46, 0.40), (0.80, 0.28), (1.3, 0.16)), 0.16, 420)
+save("tank_gun_far", loud(band(far, 20, 650, 1), 3.2, 0.25), 0.95)
+
+t = seconds(1.6)
+for i in range(1, 3):
+    hull = band(shot(t, BIG * 1.2, 0.009, 0.6, 0.08), 18, 2600, 1)
+    hull = country(hull, 1.2, ((0.008, 0.8), (0.015, 0.7), (0.024, 0.6), (0.038, 0.45)), 0.10, 1200)
+    hull += np.max(np.abs(hull)) * (0.70 * thump(t, 80, 36, 0.05, 0.20) + 0.14 * thump(t, 118, 114, 0.1, 0.12))
+    save(f"tank_gun_inside{i}", loud(band(bright(hull, 0.6), 26, 18000), 5.0, 0.2), 0.98)
+rng = others
 
 # The machine gun: 750 a minute, so ten shots fill 0.8 seconds, and what still rings at the end runs on into the start
 SHOTS, EVERY = 10, 0.08

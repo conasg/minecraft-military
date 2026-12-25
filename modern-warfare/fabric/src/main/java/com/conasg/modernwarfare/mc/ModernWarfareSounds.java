@@ -47,6 +47,9 @@ public final class ModernWarfareSounds {
     public static final SoundEvent CANNON_FIRE = registerSound("cannon_fire");
     public static final SoundEvent CANNON_FAR = registerSound("cannon_far");
     public static final SoundEvent CANNON_INSIDE = registerSound("cannon_inside");
+    public static final SoundEvent TANK_GUN_FIRE = registerSound("tank_gun_fire");
+    public static final SoundEvent TANK_GUN_FAR = registerSound("tank_gun_far");
+    public static final SoundEvent TANK_GUN_INSIDE = registerSound("tank_gun_inside");
     public static final SoundEvent MACHINE_GUN = registerSound("machine_gun");
     public static final SoundEvent MACHINE_GUN_INSIDE = registerSound("machine_gun_inside");
     public static final SoundEvent MACHINE_GUN_END = registerSound("machine_gun_end");

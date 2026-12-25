@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Wall;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.overpressure.core.world.VoxelMaterial;
 import com.conasg.overpressure.mc.world.BlockMaterialMapper;
@@ -42,7 +43,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Autocannon shells and machine-gun bullets in flight. They are too many and too quick to be entities, so this moves them
+ * Shells and machine-gun bullets in flight. They are too many and too quick to be entities, so this moves them
  * all. A missile is a {@link TowMissileEntity}, but the jet from its warhead goes through things the way a shell does.
  */
 public final class Shells {
@@ -53,6 +54,10 @@ public final class Shells {
     private static final double BODY = 1.0;
     /** How much of a burst reaches the blocks beside the one it struck. */
     private static final double BESIDE = 0.35;
+    /** How far the jet from a tank's round reaches past what it struck. */
+    private static final double JET_REACH = 3.0;
+    /** The charge goes off this far short, so that the thing it struck does not swallow the blast. */
+    private static final double SHORT = 0.3;
     /** A damaged block is as good as new after this many ticks without another hit. */
     private static final int FORGET = 1200;
     /** Being struck by one. If somebody in a vehicle is, it has been through the wall already. */
@@ -187,6 +192,10 @@ public final class Shells {
         }
         for (Obstacle o : inTheWay(shell, from, to)) {
             Vec3 where = from.lerp(to, o.along);
+            if (shell.kind == ShellKind.HEAT) {
+                explode(shell, where);
+                return false;
+            }
             if (shell.kind.bursts()) {
                 burst(shell, o, where);
                 return false;
@@ -198,6 +207,20 @@ public final class Shells {
         shell.at = to;
         shell.velocity = shell.velocity.add(0, -ShellKind.GRAVITY * TICK, 0);
         return true;
+    }
+
+    /** The jet goes on into what it struck, and the charge goes off outside. */
+    private static void explode(Flight shell, Vec3 where) {
+        Vec3 way = shell.velocity.normalize();
+        Vec3 from = where.subtract(way.scale(0.05));
+        Vec3 to = where.add(way.scale(JET_REACH));
+        for (Obstacle o : inTheWay(shell, from, to)) {
+            if (!pierce(shell, o, from.lerp(to, o.along))) {
+                break;
+            }
+        }
+        Vec3 burst = where.subtract(way.scale(SHORT));
+        OverpressureBridge.detonateShaped(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
     }
 
     /** Everything along this stretch, nearest first. */

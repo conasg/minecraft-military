@@ -369,6 +369,41 @@
       }
     ]
   },
+  "tank_gun_fire": {
+    "subtitle": "subtitles.modern_warfare.tank_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:tank_gun_fire1",
+        "attenuation_distance": 320
+      },
+      {
+        "name": "modern_warfare:tank_gun_fire2",
+        "attenuation_distance": 320
+      }
+    ]
+  },
+  "tank_gun_far": {
+    "subtitle": "subtitles.modern_warfare.tank_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:tank_gun_far",
+        "attenuation_distance": 480
+      }
+    ]
+  },
+  "tank_gun_inside": {
+    "subtitle": "subtitles.modern_warfare.tank_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:tank_gun_inside1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "modern_warfare:tank_gun_inside2",
+        "attenuation_distance": 64
+      }
+    ]
+  },
   "shell_burst": {
     "subtitle": "subtitles.modern_warfare.shell_burst",
     "sounds": [

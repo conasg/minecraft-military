@@ -840,18 +840,24 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private void sweep(ServerLevel level, @Nullable ServerPlayer driving) {
         VehicleState s = body.state();
         double speed = s.velocity().length();
-        if (speed > TEARING_SPEED) {
+        boolean felling = VehicleGround.isFelling(spec, s);
+        if (speed > TEARING_SPEED || felling) {
             AABB box = getBoundingBox();
             for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()),
                     BlockPos.containing(box.getMaxPosition()))) {
                 BlockState block = level.getBlockState(pos);
                 boolean flattened = block.is(VehicleGround.FLATTENS);
-                boolean gives = flattened
+                boolean log = felling && block.is(BlockTags.LOGS);
+                boolean gives = flattened || log
                         || (speed > VehicleGround.BREAKING_SPEED && block.is(VehicleGround.BREAKS));
                 if (gives
                         && HullShape.touches(spec, s, Conv.core(Vec3.atBottomCenterOf(pos)), 0.45, 1.0)
                         && (driving == null || (driving.mayBuild() && level.mayInteract(driving, pos)))) {
-                    level.destroyBlock(pos.immutable(), !flattened, driving);
+                    if (log) {
+                        FallingTreeEntity.fell(level, pos.immutable(), heading(s), speed);
+                    } else {
+                        level.destroyBlock(pos.immutable(), !flattened, driving);
+                    }
                 }
             }
         }
@@ -859,6 +865,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 e -> !e.isSpectator() && !e.isPassengerOfSameVehicle(this) && !(e instanceof VehicleEntity))) {
             shove(level, other, driving);
         }
+    }
+
+    /** The way it is going over the ground, or trying to. */
+    private static Vec3 heading(VehicleState s) {
+        com.conasg.modernwarfare.core.math.Vec3 way = s.velocity().horizontalLength() > STILL ? s.velocity()
+                : s.rotation().rotate(new com.conasg.modernwarfare.core.math.Vec3(0, 0, s.throttle() < 0 ? -1 : 1));
+        return Conv.mc(way.horizontalUnit());
     }
 
     private void shove(ServerLevel level, Entity other, @Nullable ServerPlayer driving) {
@@ -1006,7 +1019,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         fit(fitting(LIGHTS), fitting(WINDOWS), spec.fittings().smoke().map(SmokeSpec::full).orElse(0));
         if (turret != null) {
             for (ShellKind kind : ShellKind.values()) {
-                turret.gun().setRounds(kind, turret.spec().racks().get(kind.ordinal()));
+                turret.gun().setRounds(kind, turret.spec().room(kind));
             }
             shareTurret();
         }
@@ -1073,13 +1086,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         Vec3 middle = getBoundingBox().getCenter();
         OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z, litres);
         if (turret != null) {
-            int shells = 0;
+            double shells = 0;
             for (ShellKind kind : ShellKind.values()) {
-                shells += turret.gun().rounds(kind) * (kind == ShellKind.BULLET ? 0 : kind == ShellKind.MISSILE ? 100 : 1);
+                shells += turret.gun().rounds(kind) * kind.cooksOff();
                 turret.gun().setRounds(kind, 0);
             }
             if (shells > 0) {
-                OverpressureBridge.cookOffRockets(level, middle.x, middle.y, middle.z, shells / 100);
+                OverpressureBridge.cookOffRockets(level, middle.x, middle.y, middle.z, (int) shells);
             }
         }
         if (launcher != null) {
@@ -1210,7 +1223,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (behind != null) {
             behind.hurtServer(level, source, (float) kind.onBodies());
         }
-        if (kind == ShellKind.MISSILE) {
+        if (kind.blasts()) {
             jetTick = tickCount;
         }
         LivingEntity crew = armoured && behind == null ? inLine(start, along, true) : null;
@@ -1244,7 +1257,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (turret == null || damage.isWreck() || player.getCooldowns().isOnCooldown(box)) {
             return;
         }
-        int full = turret.spec().racks().get(kind.ordinal());
+        int full = turret.spec().room(kind);
+        if (full == 0) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.wrong_gun", getName()));
+            return;
+        }
         if (turret.gun().room(kind) == 0) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.full", box.getHoverName()));
             return;
@@ -1704,6 +1721,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (source.isDirect() && source.getEntity() instanceof Player inside && inside.getVehicle() == this) {
+            return false; // a stray click inside must not break it, or remove it in creative mode
+        }
         if (source.getEntity() instanceof Player player && player.isCreative() && source.isDirect()) {
             ejectPassengers();
             for (ItemStack stack : cargo.unloadAll()) {
@@ -1713,10 +1733,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 drop(level, position().add(0, 1, 0), new ItemStack(ModernWarfareRegistries.SMOKE_GRENADE_ITEM, smokeGrenades()));
             }
             if (turret != null) {
-                dropShells(level, ShellKind.ARMOUR_PIERCING, ModernWarfareRegistries.ARMOUR_PIERCING_SHELLS);
-                dropShells(level, ShellKind.EXPLOSIVE, ModernWarfareRegistries.EXPLOSIVE_SHELLS);
-                dropShells(level, ShellKind.BULLET, ModernWarfareRegistries.MACHINE_GUN_BELT);
-                dropShells(level, ShellKind.MISSILE, ModernWarfareRegistries.TOW_MISSILE);
+                for (ShellKind kind : ShellKind.values()) {
+                    dropShells(level, kind);
+                }
             }
             PodKind pod = launcher == null ? null : launcher.rack().pod();
             if (pod != null) {
@@ -1754,10 +1773,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     /** Only whole boxes: nobody wants loose shells. */
-    private void dropShells(ServerLevel level, ShellKind kind, net.minecraft.world.item.Item item) {
+    private void dropShells(ServerLevel level, ShellKind kind) {
         int boxes = turret == null ? 0 : turret.gun().rounds(kind) / kind.inBox();
         if (boxes > 0) {
-            drop(level, position().add(0, 1, 0), new ItemStack(item, boxes));
+            drop(level, position().add(0, 1, 0), new ItemStack(ShellBoxItem.of(kind), boxes));
         }
     }
 

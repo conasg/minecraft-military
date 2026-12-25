@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
@@ -33,10 +34,18 @@ public final class VehicleGround {
     /** Fast enough to break a fence, blocks per second. */
     public static final double BREAKING_SPEED = 2.0;
 
+    /** Slower than this and with nobody pushing on, a tank leans on a tree without felling it. */
+    private static final double LEANING = 0.5;
+
     private static final double SOFT_GRIP = 0.7;
     private static final double ICE_GRIP = 0.3;
 
     private VehicleGround() {
+    }
+
+    /** Whether trees give way to a vehicle now. One heavy enough need not be moving, only trying to. */
+    static boolean isFelling(VehicleSpec spec, VehicleState state) {
+        return spec.fellsTrees() && (state.velocity().length() > LEANING || Math.abs(state.throttle()) > 0.1);
     }
 
     /** Null if part of it is not loaded, in which case the vehicle should wait. */
@@ -53,15 +62,16 @@ public final class VehicleGround {
             return null;
         }
         boolean breaking = state.velocity().length() > BREAKING_SPEED;
+        boolean felling = isFelling(spec, state);
         int nx = x1 - x0 + 1;
         int nz = z1 - z0 + 1;
         // Shapes of three layers at a time, so that each block can ask about the ones beside and above it.
         VoxelShape[] below = null;
-        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking);
+        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking, felling);
         List<Box> boxes = new ArrayList<>();
         List<Boolean> open = new ArrayList<>();
         for (int y = y0; y <= y1; y++) {
-            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking);
+            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking, felling);
             for (int i = 0; i < here.length; i++) {
                 VoxelShape shape = here[i];
                 if (shape.isEmpty() || isBuried(below, here, above, i, nx, nz)) {
@@ -86,12 +96,13 @@ public final class VehicleGround {
         return new Ground(boxes, tops, grip(level, middle), waterLevel(level, middle));
     }
 
-    private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking) {
+    private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking, boolean felling) {
         VoxelShape[] shapes = new VoxelShape[nx * nz];
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int i = 0; i < shapes.length; i++) {
             BlockState block = level.getBlockState(at.set(x0 + i % nx, y, z0 + i / nx));
             shapes[i] = block.is(FLATTENS) || (breaking && block.is(BREAKS))
+                    || (felling && block.is(BlockTags.LOGS) && Trees.isTree(level, at))
                     ? net.minecraft.world.phys.shapes.Shapes.empty() : block.getCollisionShape(level, at);
         }
         return shapes;

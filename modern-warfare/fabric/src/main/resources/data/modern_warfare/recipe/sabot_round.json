@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " P ",
+    "CPC",
+    "CSC"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "C": "minecraft:copper_ingot",
+    "S": "modern_warfare:solid_propellant"
+  },
+  "result": {
+    "id": "modern_warfare:sabot_round",
+    "count": 2
+  }
+}

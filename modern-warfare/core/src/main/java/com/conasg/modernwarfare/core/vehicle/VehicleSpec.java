@@ -78,6 +78,14 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         cargo = List.copyOf(cargo);
     }
 
+    /** Heavy enough to push a tree over. */
+    private static final double FELLS_TREES = 40_000;
+
+    /** Whether trees give way to it, where they stop anything lighter. */
+    public boolean fellsTrees() {
+        return mass >= FELLS_TREES;
+    }
+
     /**
      * Which cargo place someone is looking at, if the hull is not in the way, or -1.
      *
@@ -127,7 +135,8 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
 
     /**
      * Where someone goes when they change seat. From the wheel it is the gunner's seat first, so that one person can
-     * stop and shoot; otherwise the next one down that is free.
+     * stop and shoot; otherwise the next one down that is free. Where a gun is loaded by hand it goes all the way
+     * round, so that somebody alone can load too.
      *
      * @return the seat, or -1 if there is none
      */
@@ -136,13 +145,19 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         if (seats.get(from).drives() && gunner != from && free.test(gunner)) {
             return gunner;
         }
-        for (int i = 1; i < seats.size(); i++) {
-            int to = (from - i + seats.size()) % seats.size();
-            if (free.test(to)) {
-                return to;
+        boolean round = turret.flatMap(TurretSpec::loader).isPresent();
+        int start = round && from == gunner ? seats.size() : from;
+        int last = -1;
+        for (int i = 1; i <= seats.size(); i++) {
+            int to = Math.floorMod(start - i, seats.size());
+            if (to != from && free.test(to)) {
+                if (!round || to != gunner) {
+                    return to;
+                }
+                last = to; // only if every other seat is taken
             }
         }
-        return -1;
+        return last;
     }
 
     /** Whether a part turns with the turret. */
