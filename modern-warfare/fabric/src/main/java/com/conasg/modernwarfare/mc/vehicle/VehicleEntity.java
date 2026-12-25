@@ -30,6 +30,7 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
@@ -114,6 +115,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     @Nullable
     private static Driver driver;
+
+    /** About as long as one honk. */
+    private static final int HONK_TICKS = 10;
 
     private static final EntityDataAccessor<Quaternionfc> DATA_ROTATION =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.QUATERNION);
@@ -206,6 +210,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     // Server
     private int stillTicks;
+    private long honked;
     private int restingOn;
     private int wantedSeat = VehicleSeats.EMPTY;
     private int leftSeat;
@@ -542,6 +547,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             }
             case WINDOW -> workWindow(level, player, seat);
             case SMOKE -> fireSmoke(level, player, seat);
+            case HORN -> {
+                if (spec.seats().get(seat).drives() && level.getGameTime() - honked >= HONK_TICKS) {
+                    honked = level.getGameTime();
+                    Vec3 at = Conv.mc(body.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, 1, spec.hull().getFirst().maxZ())));
+                    level.playSound(null, at.x, at.y, at.z, ModernWarfareSounds.TRUCK_HORN, SoundSource.NEUTRAL, 1.0f, 1.0f);
+                }
+            }
             case SHELLS, STOW -> {
                 if (turret == null || !turret.hasSight(seat)) {
                     return;

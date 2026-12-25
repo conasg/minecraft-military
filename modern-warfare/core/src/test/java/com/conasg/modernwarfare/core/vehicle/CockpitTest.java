@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.vehicle.PanelSpec.Telltale;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,6 +17,8 @@ class CockpitTest {
 
     private static final VehicleSpec TANK = Vehicles.LEOPARD;
     private static final Cockpit COCKPIT = Cockpit.of(TANK).orElseThrow();
+
+    private static final Cockpit TRUCK = Cockpit.of(Vehicles.UTILITY_TRUCK).orElseThrow();
 
     private static Optional<Cockpit.Seen> look(int seat, double turn, Vec3 eyes, Vec3 at) {
         return COCKPIT.lookedAt(seat, TANK.turret(), turn, eyes, at.sub(eyes).normalize());
@@ -28,12 +31,12 @@ class CockpitTest {
             assertTrue(COCKPIT.panels().stream().anyMatch(p -> p.seats().contains(which) && !p.screens().isEmpty() && !p.switches().isEmpty()),
                     "seat " + seat);
         }
-        assertTrue(Cockpit.of(Vehicles.UTILITY_TRUCK).isEmpty());
+        assertTrue(Cockpit.of(Vehicles.LARS).isEmpty());
     }
 
     @Test
     void everythingFitsOnItsPanelAndNothingOverlaps() {
-        for (PanelSpec panel : COCKPIT.panels()) {
+        for (PanelSpec panel : Stream.concat(COCKPIT.panels().stream(), TRUCK.panels().stream()).toList()) {
             panel.switches().forEach(s -> assertTrue(Math.abs(s.x()) < panel.width() / 2 - 0.02 && Math.abs(s.y()) < panel.height() / 2 - 0.02, panel.id() + s));
             panel.screens().forEach(s -> assertTrue(Math.abs(s.x()) + s.width() / 2 < panel.width() / 2 && Math.abs(s.y()) + s.height() / 2 < panel.height() / 2, panel.id() + s));
             panel.dials().forEach(d -> assertTrue(Math.abs(d.x()) + d.radius() < panel.width() / 2 && Math.abs(d.y()) + d.radius() < panel.height() / 2, panel.id() + d));
@@ -65,6 +68,35 @@ class CockpitTest {
         }
     }
 
+    /** The two in the truck's cab have something to read and something to work, and so do not touch it by looking at the road. */
+    @Test
+    void theTrucksCabWorks() {
+        VehicleSpec truck = Vehicles.UTILITY_TRUCK;
+        for (int seat = 0; seat < 2; seat++) {
+            int which = seat;
+            assertTrue(TRUCK.panels().stream().anyMatch(p -> p.seats().contains(which) && !(p.screens().isEmpty() && p.dials().isEmpty())), "seat " + seat);
+            Vec3 eyes = truck.seats().get(seat).eyes();
+            assertTrue(TRUCK.lookedAt(seat, truck.turret(), 0, eyes, new Vec3(0, 0, 1)).isEmpty());
+            int switches = 0;
+            for (PanelSpec panel : TRUCK.panels().stream().filter(p -> p.seats().contains(which)).toList()) {
+                for (PanelSpec.Switch each : panel.switches()) {
+                    Vec3 toward = panel.place(each.x(), each.y()).sub(eyes);
+                    assertTrue(toward.dot(panel.facing()) < 0, "it faces them: " + panel.id());
+                    assertEquals(each, TRUCK.lookedAt(seat, truck.turret(), 0, eyes, toward.normalize()).orElseThrow().which());
+                    switches++;
+                }
+            }
+            assertTrue(switches > 0, "seat " + seat);
+        }
+        Instruments off = new Instruments(0, 20, 0.2, 1, false, 1, 1, true, 0, false, 0, false, true);
+        Instruments on = new Instruments(0, 20, 0.2, 1, true, 1, 1, true, 0, false, 0, false, false);
+        Instruments hit = new Instruments(0, 20, 0.2, 1, true, 1, 0.2, true, 0, false, 0, false, false);
+        assertTrue(off.isLit(Telltale.BRAKES) && !on.isLit(Telltale.BRAKES));
+        assertTrue(on.read(Reading.OIL) > off.read(Reading.OIL) && on.read(Reading.OIL) > hit.read(Reading.OIL));
+        assertTrue(on.read(Reading.VOLTS) > off.read(Reading.VOLTS));
+        assertTrue(hit.read(Reading.TEMP) > on.read(Reading.TEMP), "a damaged engine runs hot");
+    }
+
     @Test
     void lookingOutOfTheWindowTouchesNothing() {
         for (int seat = 0; seat < TANK.seats().size(); seat++) {
@@ -78,16 +110,16 @@ class CockpitTest {
 
     @Test
     void instrumentsTellTheTruth() {
-        Instruments well = new Instruments(10, 20, 0.6, 3, true, 0.8, 1, true, 0, true, 16, false);
+        Instruments well = new Instruments(10, 20, 0.6, 3, true, 0.8, 1, true, 0, true, 16, false, false);
         assertEquals(0.5, well.read(Reading.SPEED), 1e-9);
         assertEquals("D3", well.gearName());
         assertFalse(well.isLit(Telltale.FUEL) || well.isLit(Telltale.ENGINE) || well.isLit(Telltale.TRACKS) || well.isLit(Telltale.TURRET));
         assertTrue(well.isLit(Telltale.LOADED) && well.isLit(Telltale.SMOKE));
-        Instruments ill = new Instruments(-2, 20, 0.6, 1, true, 0.1, 0.3, false, -170, false, 0, true);
+        Instruments ill = new Instruments(-2, 20, 0.6, 1, true, 0.1, 0.3, false, -170, false, 0, true, false);
         assertEquals("R", ill.gearName());
         assertTrue(ill.isLit(Telltale.FUEL) && ill.isLit(Telltale.ENGINE) && ill.isLit(Telltale.TRACKS) && ill.isLit(Telltale.TURRET) && ill.isLit(Telltale.HEADLIGHTS));
         assertFalse(ill.isLit(Telltale.LOADED) || ill.isLit(Telltale.SMOKE));
-        Instruments off = new Instruments(0, 20, 0.2, 1, false, 0, 1, true, 0, false, 0, false);
+        Instruments off = new Instruments(0, 20, 0.2, 1, false, 0, 1, true, 0, false, 0, false, false);
         assertEquals("N", off.gearName());
         assertEquals(0, off.read(Reading.REVS), 1e-9);
     }

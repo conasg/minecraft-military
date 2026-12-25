@@ -16,9 +16,11 @@ import com.conasg.modernwarfare.core.vehicle.PanelSpec.Telltale;
  * @param turn   how far the turret points to the left of the nose, in degrees
  * @param loaded whether the gun can fire
  * @param smoke  how many smoke grenades are ready
+ * @param parked whether the parking brake is on
  */
 public record Instruments(double speed, double top, double revs, int gear, boolean running, double fuel, double engine,
-                          boolean tracks, double turn, boolean loaded, int smoke, boolean headlights) {
+                          boolean tracks, double turn, boolean loaded, int smoke, boolean headlights,
+                          boolean parked) {
 
     private static final double LOW_FUEL = 0.15;
     private static final double WORN = 0.5;
@@ -33,6 +35,9 @@ public record Instruments(double speed, double top, double revs, int gear, boole
             case REVS -> running ? revs : 0;
             case FUEL -> fuel;
             case ENGINE -> engine;
+            case OIL -> running ? engine * (0.35 + 0.4 * revs) : 0;
+            case TEMP -> running ? 0.95 - 0.45 * engine : 0.1;
+            case VOLTS -> running ? 0.7 : 0.45;
         };
         return Math.clamp(at, 0.0, 1.0);
     }
@@ -46,6 +51,7 @@ public record Instruments(double speed, double top, double revs, int gear, boole
             case TURRET -> Math.abs(Turret.wrap(turn)) > AHEAD;
             case LOADED -> loaded;
             case SMOKE -> smoke > 0;
+            case BRAKES -> parked;
         };
     }
 

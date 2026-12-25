@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.vehicle.Cockpit;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
@@ -90,6 +91,7 @@ public final class CockpitHands {
             case SMOKE -> VehiclePayloads.Control.SMOKE;
             case SHELLS -> VehiclePayloads.Control.SHELLS;
             case STOW -> VehiclePayloads.Control.STOW;
+            case HORN -> VehiclePayloads.Control.HORN;
         }));
         return true;
     }
@@ -106,16 +108,20 @@ public final class CockpitHands {
         VehicleTurret turret = mine.turret();
         Component what = switch (at.which().job()) {
             case HEADLIGHTS -> Component.translatable(key + (mine.isLit() ? ".on" : ".off"));
-            case WINDOW -> Component.translatable(key + (isOpen(mine, at.panel().seats().getFirst()) ? ".on" : ".off"));
+            case WINDOW -> Component.translatable(key + (hasShutter(mine) ? "" : ".glass") + (isOpen(mine, at.panel().seats().getFirst()) ? ".on" : ".off"));
             case SMOKE -> Component.translatable(key, mine.smokeGrenades());
             case SHELLS -> Component.translatable(key, Component.translatable("gui.modern_warfare.sight.round_"
                     + (turret == null ? ShellKind.HEAT : turret.gun().chosen()).name().toLowerCase(Locale.ROOT)));
-            case STOW -> Component.translatable(key);
+            case STOW, HORN -> Component.translatable(key);
         };
         int x = g.guiWidth() / 2;
         int y = g.guiHeight() / 2 + 12;
         g.centeredText(mc.font, what, x, y, 0xFFFFFFFF);
         g.centeredText(mc.font, Component.translatable("gui.modern_warfare.switch.hint", mc.options.keyUse.getTranslatedKeyMessage()), x, y + 11, 0xFF7DFF8C);
+    }
+
+    private static boolean hasShutter(VehicleEntity mine) {
+        return mine.spec().fittings().windows().stream().anyMatch(WindowSpec::shutter);
     }
 
     private static boolean isOpen(VehicleEntity mine, int seat) {

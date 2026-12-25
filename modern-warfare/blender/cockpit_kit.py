@@ -23,7 +23,9 @@ from vehicle_kit import FLAT, add, quad  # noqa: E402
 LAYOUTS = BLENDER_DIR.parent / "core" / "src" / "main" / "resources" / "cockpits"
 FINE = 320  # texture pixels to a block on a panel
 INK, DIM = "d9dccb", "8f9486"
-LENS = {"HEADLIGHTS": "1d3350", "LOADED": "1b3a20", "SMOKE": "1b3a20", "FUEL": "46310f", "TURRET": "46310f", "ENGINE": "431512", "TRACKS": "431512"}
+LENS = {"HEADLIGHTS": "1d3350", "LOADED": "1b3a20", "SMOKE": "1b3a20", "FUEL": "46310f", "TURRET": "46310f", "ENGINE": "431512", "TRACKS": "431512", "BRAKES": "431512"}
+NOTES = (("CAUTION", "GUN RECOIL"), ("KEEP HATCH", "SHUT"), ("GEARS", "R  N  D"), ("PULL TO", "OPEN"))
+LOW_IS_BAD = ("FUEL", "ENGINE", "OIL", "VOLTS")
 
 GLYPHS = {
     "A": "010101111101101", "B": "110101110101110", "C": "011100100100011", "D": "110101101101110", "E": "111100110100111",
@@ -73,7 +75,7 @@ def on_panel(panel: dict) -> Matrix:
 
 # --- Paint --------------------------------------------------------------------------------------
 
-def inside_sheet(seed: int, panels: list[dict]) -> Sheet:
+def inside_sheet(seed: int, panels: list[dict], white="c6cabf", lining="97a38e", pale="87937f", cloth="3d4236", notes=NOTES) -> Sheet:
     """Everything that is painted inside a vehicle. The names match those that vehicle_kit's rooms and seats ask for."""
     s = Sheet(seed, 512)
 
@@ -92,16 +94,16 @@ def inside_sheet(seed: int, panels: list[dict]) -> Sheet:
         r.tint(0, h - 3, w, 3, 0.86)
         return r
 
-    plates("white", 0, 0, 160, 64, "c6cabf", 4, 1)
-    plates("lining", 160, 0, 128, 64, "97a38e", 3, 1)
-    plates("pale", 288, 0, 96, 48, "87937f", 2, 1)
+    plates("white", 0, 0, 160, 64, white, 4, 1)
+    plates("lining", 160, 0, 128, 64, lining, 3, 1)
+    plates("pale", 288, 0, 96, 48, pale, 2, 1)
     tread = s.region("floor", 384, 0, 96, 96, "484b47", 0.04, 1)
     for y in range(2, 96, 6):
         for x in range(2 + (y // 6 % 2) * 4, 96, 8):
             tread.rect(x, y, 4, 1, "686b65").rect(x, y + 1, 4, 1, "343633")
     s.region("edge", 288, 48, 64, 32, "3b4239", 0.05, 1).rows((0, 31), 1.25)
     s.region("chassis", 0, 64, 64, 32, "33363a", 0.06, 1).rows((8, 24), 0.8)
-    s.region("seat", 64, 64, 64, 48, "3d4236", 0.06, 1).cols((10, 21, 32, 43, 54), 0.62).cols((11, 22, 33, 44, 55), 1.15).rows((2, 45), 0.7)
+    s.region("seat", 64, 64, 64, 48, cloth, 0.06, 1).cols((10, 21, 32, 43, 54), 0.62).cols((11, 22, 33, 44, 55), 1.15).rows((2, 45), 0.7)
     s.region("can", 128, 64, 48, 32, "57634a", 0.03, 1).panel(3, 3, 42, 26, 0.94).panel(6, 6, 36, 20, 1.03, 0.85)
     s.region("canvas", 176, 64, 48, 32, "6a664b", 0.08, 1).rows((7, 8, 22), 0.72).cols((14, 33), 0.78)
     s.region("bright", 224, 64, 32, 32, "a9adab", 0.06, 1).cols((4, 21), 0.8)
@@ -123,7 +125,7 @@ def inside_sheet(seed: int, panels: list[dict]) -> Sheet:
     radio(s.region("radio", 208, 96, 80, 64, "3c4438", 0.03, 1))
     aid = s.region("aid", 64, 112, 32, 32, "3c5a3c", 0.03, 1).panel(1, 1, 30, 30, 1.0)
     aid.rect(13, 7, 6, 18, INK).rect(7, 13, 18, 6, INK)
-    for i, lines in enumerate((("CAUTION", "GUN RECOIL"), ("KEEP HATCH", "SHUT"), ("GEARS", "R  N  D"), ("PULL TO", "OPEN"))):
+    for i, lines in enumerate(notes):
         plate = s.region(f"note{i}", 288 + i % 2 * 48, 96 + i // 2 * 20, 46, 18, "c9a32e" if i == 0 else "20231f", 0.02, 1)
         plate.panel(0, 0, 46, 18, 1.0, 0.7)
         for k, words in enumerate(lines):
@@ -208,7 +210,7 @@ def paint_dial(r, x: int, y: int, radius: float, what: str, name: str) -> None:
     for i in range(ticks + 1):
         share = i / ticks
         turn = math.radians((share - 0.5) * 240)
-        red = share > 0.86 if what == "REVS" else share < 0.2 if what in ("FUEL", "ENGINE") else False
+        red = share > 0.86 if what == "REVS" else share > 0.8 if what == "TEMP" else share < 0.2 if what in LOW_IS_BAD else False
         long = i % 5 == 0
         for k in range(int(radius * (0.22 if long else 0.1))):
             q = radius - 3 - k
@@ -363,7 +365,7 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
     s.region("ink", 8, 32, 8, 8, "f0f2e6", 0)
     s.region("knob", 16, 32, 16, 16, "151716", 0.06, 1)
     s.region("ball", 32, 32, 16, 16, "101111", 0.05, 1).rect(3, 2, 4, 3, "4a4d4a")
-    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech")}
+    parts = {name: Part("cockpit_" + name, s) for name in ("toggle", "knob", "button_smoke", "button_stow", "needle", "gear", "pedal", "grips", "breech", "button_horn", "crank", "parking")}
     parts["toggle"].lathe([("bright", [(0.0035, 0.0), (0.0050, 0.022), (0.0062, 0.030), (0.0045, 0.036), (0.0, 0.037)])], frame((0, 0, 0.004), "z"), 8)
     knob = parts["knob"]
     knob.lathe([("knob", [(0.021, 0.005), (0.019, 0.022), (0.016, 0.024), (0.0, 0.024)])], frame((0, 0, 0), "z"), 12)
@@ -394,6 +396,17 @@ def moving_parts() -> tuple[Sheet, dict[str, Part]]:
     breech.lathe([("chassis", [(0.022, -0.01), (0.022, 0.03), (0.0, 0.03)])], frame((0, 0, 0), "x"), 8)
     breech.box((0.012, -0.012, -0.17), (0.028, 0.012, 0.01), "bright", "bright")
     breech.lathe([("ball", [(0.0, 0.0), (0.014, 0.004), (0.016, 0.07), (0.0, 0.075)])], frame((0.02, 0, -0.165), "x"), 8)
+    horn = parts["button_horn"]
+    horn.lathe([("rubber", [(0.036, 0.0), (0.036, 0.008), (0.030, 0.013)]), ("knob", [(0.030, 0.013), (0.018, 0.017), (0.0, 0.018)])], frame((0, 0, 0), "z"), 14)
+    crank = parts["crank"]
+    crank.lathe([("bright", [(0.016, 0.0), (0.016, 0.020), (0.0, 0.022)])], frame((0, 0, 0), "z"), 10)
+    crank.box((-0.008, -0.075, 0.018), (0.008, 0.008, 0.027), "bright", "bright")
+    crank.lathe([("ball", [(0.007, 0.024), (0.013, 0.030), (0.013, 0.056), (0.0, 0.060)])], frame((0, -0.068, 0), "z"), 10)
+    parking = parts["parking"]
+    parking.box((-0.012, -0.012, -0.02), (0.012, 0.012, 0.20), "chassis", "chassis")
+    parking.lathe([("ball", [(0.016, 0.18), (0.018, 0.20), (0.017, 0.29), (0.0, 0.295)])], frame((0, 0, 0), "z"), 8)
+    parking.lathe([("SMOKE", [(0.007, 0.29), (0.007, 0.305), (0.0, 0.307)])], frame((0, 0, 0), "z"), 8)
+    parking.lathe([("bright", [(0.0, -0.02), (0.022, -0.02), (0.022, 0.02), (0.0, 0.02)])], frame((0, 0, 0), "x"), 8)
     return s, parts
 
 
@@ -402,14 +415,14 @@ def place_moving(parts: dict[str, Part], panels, levers, gun: Matrix, turret: Ma
     for panel in panels:
         m = (turret if panel["place"] == "turret" else Matrix.Identity(4)) @ on_panel(panel)
         for (what, n, _) in panel["switch"]:
-            name = {"TOGGLE": "toggle", "KNOB": "knob", "BUTTON": "button_" + what[0].lower()}[what[1]]
+            name = {"TOGGLE": "toggle", "KNOB": "knob", "CRANK": "crank", "BUTTON": "button_" + what[0].lower()}[what[1]]
             lean = Matrix.Rotation(math.radians(25), 4, "X") if name == "toggle" else Matrix.Identity(4)
             yield parts[name], m @ Matrix.Translation((n[0], n[1], 0)) @ lean
         for (_, n, _) in panel["dial"]:
             yield parts["needle"], m @ Matrix.Translation((n[0], n[1], 0)) @ Matrix.Rotation(math.radians(120), 4, "Z") @ Matrix.Diagonal((n[2], n[2], n[2], 1))
     for what, where, at in levers:
-        name = {"GEAR": "gear", "THROTTLE": "pedal", "BRAKE": "pedal", "GRIPS": "grips", "BREECH": "breech"}[what]
-        yield parts[name], {"hull": Matrix.Identity(4), "turret": turret, "gun": gun}[where] @ Matrix.Translation(at)
+        name = {"GEAR": "gear", "THROTTLE": "pedal", "BRAKE": "pedal", "GRIPS": "grips", "BREECH": "breech", "PARKING": "parking"}[what]
+        yield parts[name], {"hull": Matrix.Identity(4), "turret": turret, "gun": gun}[where] @ Matrix.Translation(at) @ Matrix.Rotation(math.radians(-38 if what == "PARKING" else 0), 4, "X")
 
 
 def export_moving() -> tuple:

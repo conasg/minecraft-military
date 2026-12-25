@@ -493,6 +493,15 @@
       }
     ]
   },
+  "truck_horn": {
+    "subtitle": "subtitles.modern_warfare.truck_horn",
+    "sounds": [
+      {
+        "name": "modern_warfare:truck_horn",
+        "attenuation_distance": 80
+      }
+    ]
+  },
   "tow_launch": {
     "subtitle": "subtitles.modern_warfare.tow_launch",
     "sounds": [

@@ -305,7 +305,7 @@ How ours works:
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
 
-## Working interiors (Leopard 2 only, so far)
+## Working interiors (Leopard 2 and utility truck, so far)
 
 - Every panel shows what the vehicle is really doing. The driver has a speedometer, revs, fuel and engine dials, warning
   lamps and a screen with the gear and where the gun points. The gunner sees the turret, the shells and the range. The
@@ -322,4 +322,9 @@ How ours works:
   periscopes' heads on the roof. The commander's must stay above the turret's roof, or they look in under it.
 - The layout of the panels is our own. Public pages (Army Recognition, Tank Encyclopedia, Army Technology, inetres,
   Wikipedia) only confirmed where the crew sit, the sights, the breech between them and the ammunition behind a door.
+- The utility truck has the gauges that the Humvee's operator's manual (TM 9-2320-280-10) lists: speed, fuel, oil
+  pressure, engine temperature and volts, and no rev counter. The manual gives no positions, so where they sit is ours.
+  The lamps are for the headlamps, parking brake, low fuel, engine and flat tyres. A crank on each door winds its window,
+  the horn is in the steering wheel, and the parking brake goes on when nobody drives. The passenger has a map screen.
+  The radio, the second gear lever and the heater are only for show.
 - Left for later: cabin lights, a cabin that shakes, sparks and flickering when hit, and live camera pictures.
