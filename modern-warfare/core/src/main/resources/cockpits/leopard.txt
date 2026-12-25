@@ -1,0 +1,53 @@
+# The Leopard 2's control panels. The game and blender/build_leopard.py both read this file.
+# Distances are in blocks. A panel's own x runs to the right and y upwards, from its middle, as the crew see it.
+#
+# panel  <name> <hull|turret> seats=0,1 at=x,y,z yaw=degrees tilt=degrees size=w,h
+# screen <kind> x y w h
+# dial   <reading> x y radius label
+# light  <telltale> x y label
+# switch <job> <shape> x y label
+
+panel dash hull seats=0 at=-0.53,1.062,2.598 yaw=0 tilt=0 size=0.98,0.284
+screen DRIVER -0.400 0.000 0.150 0.190
+dial FUEL -0.262 0.052 0.046 FUEL
+dial ENGINE -0.262 -0.068 0.046 ENG
+dial SPEED -0.110 -0.012 0.080 KMH
+dial REVS 0.130 -0.012 0.080 RPM
+light HEADLIGHTS -0.150 0.124 LAMP
+light FUEL -0.070 0.124 FUEL
+light ENGINE 0.010 0.124 ENG
+light TRACKS 0.090 0.124 TRACK
+light TURRET 0.170 0.124 GUN
+switch HEADLIGHTS TOGGLE 0.290 0.010 LAMPS
+switch WINDOW TOGGLE 0.365 0.010 PORTS
+switch SMOKE BUTTON 0.440 0.010 SMOKE
+
+panel gunner turret seats=1 at=-0.55,1.93,1.10 yaw=0 tilt=14 size=0.50,0.32
+screen GUNNER -0.055 0.045 0.310 0.190
+light LOADED 0.175 0.115 READY
+light TURRET 0.175 0.060 TURNED
+light SMOKE 0.175 0.005 SMOKE
+switch SHELLS KNOB -0.180 -0.118 ROUND
+switch STOW BUTTON -0.060 -0.118 CENTRE
+switch WINDOW TOGGLE 0.060 -0.118 PORT
+switch SMOKE BUTTON 0.180 -0.118 SMOKE
+
+panel commander turret seats=2 at=-0.60,2.33,0.22 yaw=0 tilt=40 size=0.42,0.32
+screen COMMANDER 0.000 0.045 0.390 0.200
+switch SHELLS KNOB -0.150 -0.118 ROUND
+switch STOW BUTTON -0.050 -0.118 CENTRE
+switch WINDOW TOGGLE 0.050 -0.118 PORTS
+switch SMOKE BUTTON 0.150 -0.118 SMOKE
+
+panel loader turret seats=3 at=0.80,2.26,1.40 yaw=0 tilt=0 size=0.46,0.32
+screen LOADER -0.060 0.030 0.300 0.230
+light LOADED 0.165 0.110 READY
+light SMOKE 0.165 0.040 SMOKE
+switch WINDOW TOGGLE 0.165 -0.100 PORT
+
+# lever <what moves it> <hull|turret|gun> x y z    (on the gun, from what it tips about)
+lever GEAR hull -0.92 0.84 2.18
+lever THROTTLE hull -0.72 0.80 2.84
+lever BRAKE hull -0.40 0.80 2.84
+lever GRIPS turret -0.55 1.74 0.99
+lever BREECH gun 0.20 0.02 -0.62

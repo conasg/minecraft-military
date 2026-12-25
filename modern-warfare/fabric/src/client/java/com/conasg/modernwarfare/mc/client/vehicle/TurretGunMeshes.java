@@ -135,16 +135,18 @@ final class TurretGunMeshes {
         return t * t * (3 - 2 * t);
     }
 
+    /** How far the breech has dropped open, from 0 to 1. */
+    static double breechOpen(Pose pose) {
+        return pose.any ? Math.min(part(0, OPEN, pose.loaded), 1 - part(IN, SHUT, pose.loaded)) : 1;
+    }
+
     /** The breech dropping open, and the next round on its way from the rack, into line, and in. */
     private void submitLoading(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose) {
         LoaderSpec at = spec.loader().orElse(null);
         if (at == null || breech == null) {
             return;
         }
-        double open = Math.min(part(0, OPEN, pose.loaded), 1 - part(IN, SHUT, pose.loaded));
-        if (!pose.any) {
-            open = 1;
-        }
+        double open = breechOpen(pose);
         poseStack.pushPose();
         poseStack.translate(spec.ring().x(), spec.ring().y(), spec.ring().z());
         poseStack.rotate(Axis.YP.rotationDegrees((float) pose.turn));
@@ -208,6 +210,20 @@ final class TurretGunMeshes {
         if (height > pivot) {
             submitTow(poseStack, collector, light, new Pose());
         }
+    }
+
+    /** To the middle of the ring that it turns on. */
+    void toRing(PoseStack poseStack, Pose pose) {
+        poseStack.translate(spec.ring().x(), spec.ring().y(), spec.ring().z());
+        poseStack.rotate(Axis.YP.rotationDegrees((float) pose.turn));
+    }
+
+    /** To what the gun tips about, for something that slides back with the barrel. */
+    void toBarrel(PoseStack poseStack, Pose pose) {
+        toRing(poseStack, pose);
+        poseStack.translate(spec.trunnion().x(), spec.trunnion().y(), spec.trunnion().z());
+        poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.raise));
+        poseStack.translate(0, 0, -pose.kicked);
     }
 
     /** Moves something drawn in the vehicle's space to where it belongs on the turret. */

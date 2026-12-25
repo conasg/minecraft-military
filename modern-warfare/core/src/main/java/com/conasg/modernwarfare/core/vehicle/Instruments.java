@@ -1,0 +1,56 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import com.conasg.modernwarfare.core.vehicle.PanelSpec.Reading;
+import com.conasg.modernwarfare.core.vehicle.PanelSpec.Telltale;
+
+/**
+ * What a vehicle's dials and lamps have to show.
+ *
+ * @param speed  blocks per second, forwards or backwards
+ * @param top    the fastest it goes
+ * @param revs   the engine's, from 0 to 1
+ * @param gear   counted from 1
+ * @param fuel   the share of the tank that is full
+ * @param engine how whole the engine is, from 0 to 1
+ * @param tracks whether both tracks, or all wheels, are whole
+ * @param turn   how far the turret points to the left of the nose, in degrees
+ * @param loaded whether the gun can fire
+ * @param smoke  how many smoke grenades are ready
+ */
+public record Instruments(double speed, double top, double revs, int gear, boolean running, double fuel, double engine,
+                          boolean tracks, double turn, boolean loaded, int smoke, boolean headlights) {
+
+    private static final double LOW_FUEL = 0.15;
+    private static final double WORN = 0.5;
+    /** The turret counts as facing forwards within this many degrees. */
+    private static final double AHEAD = 3;
+    private static final double STANDING = 0.15;
+
+    /** Where a needle points, from 0 to 1. */
+    public double read(Reading what) {
+        double at = switch (what) {
+            case SPEED -> Math.abs(speed) / top;
+            case REVS -> running ? revs : 0;
+            case FUEL -> fuel;
+            case ENGINE -> engine;
+        };
+        return Math.clamp(at, 0.0, 1.0);
+    }
+
+    public boolean isLit(Telltale what) {
+        return switch (what) {
+            case HEADLIGHTS -> headlights;
+            case FUEL -> fuel < LOW_FUEL;
+            case ENGINE -> engine < WORN;
+            case TRACKS -> !tracks;
+            case TURRET -> Math.abs(Turret.wrap(turn)) > AHEAD;
+            case LOADED -> loaded;
+            case SMOKE -> smoke > 0;
+        };
+    }
+
+    /** What the gear lever is in: D and a number, R, or N. */
+    public String gearName() {
+        return !running || Math.abs(speed) < STANDING ? "N" : speed < 0 ? "R" : "D" + gear;
+    }
+}

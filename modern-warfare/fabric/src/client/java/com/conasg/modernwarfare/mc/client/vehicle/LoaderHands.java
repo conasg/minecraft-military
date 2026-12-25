@@ -76,7 +76,7 @@ public final class LoaderHands {
     public static void draw(GuiGraphicsExtractor g, float partialTick) {
         VehicleTurret its = mine();
         Minecraft mc = Minecraft.getInstance();
-        if (its == null || !mc.options.getCameraType().isFirstPerson()) {
+        if (its == null || CockpitHands.isLooking() || !mc.options.getCameraType().isFirstPerson()) {
             return;
         }
         int x = g.guiWidth() / 2;

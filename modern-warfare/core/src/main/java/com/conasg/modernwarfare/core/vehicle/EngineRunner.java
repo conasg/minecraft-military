@@ -67,6 +67,11 @@ public final class EngineRunner {
         return gear;
     }
 
+    /** How fast it turns, from 0 to 1. */
+    public double revs() {
+        return revs;
+    }
+
     /** From 0, off the pedal, to 1. */
     public double power() {
         return power;

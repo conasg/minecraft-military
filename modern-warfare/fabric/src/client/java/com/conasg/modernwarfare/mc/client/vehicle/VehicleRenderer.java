@@ -53,8 +53,6 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass")),
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_cracked")),
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass_broken"))};
-    private static final RenderType SHINING = RenderTypes.eyes(
-            net.minecraft.resources.Identifier.withDefaultNamespace("textures/misc/white.png"));
     private static final int LAMP_SIDES = 12;
     private static final BlockDisplayContext CARGO = BlockDisplayContext.create();
 
@@ -144,6 +142,10 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         if (turret != null) {
             state.turret.take(turret, partialTick);
         }
+        state.cockpit.shown = meshes.cockpit != null && !state.wreck && state.distanceToCameraSq < CockpitMeshes.SEEN_FROM;
+        if (state.cockpit.shown) {
+            state.cockpit.take(vehicle, now, partialTick);
+        }
         VehicleLauncher launcher = vehicle.launcher();
         if (launcher != null) {
             state.launcher.turn = launcher.turn(partialTick);
@@ -218,7 +220,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         }
         meshes.submitRamp(poseStack, collector, state.lightCoords, state.spec, state.ramp);
         meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer);
-        meshes.submitDials(poseStack, collector, state.lightCoords, state.speed, state.fuel);
+        if (meshes.cockpit != null) {
+            meshes.cockpit.submit(poseStack, collector, state.lightCoords, state.cockpit, meshes.turret, state.turret);
+        } else {
+            meshes.submitDials(poseStack, collector, state.lightCoords, state.speed, state.fuel);
+        }
 
         if (meshes.launcher != null) {
             meshes.launcher.submit(poseStack, collector, state.lightCoords, state.launcher);
@@ -286,7 +292,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
 
     /** Lamps that are on shine whatever the light around them. */
     private static void submitLamps(VehicleSpec spec, PoseStack poseStack, SubmitNodeCollector collector) {
-        collector.submitCustomGeometry(poseStack, SHINING, (pose, vc) -> {
+        collector.submitCustomGeometry(poseStack, PanelCanvas.SHINING, (pose, vc) -> {
             for (LampSpec lamp : spec.fittings().lamps()) {
                 for (int i = 0; i < LAMP_SIDES; i += 2) {
                     shine(pose, vc, lamp, 0, 0);
@@ -344,5 +350,6 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private boolean wreck;
         private final LauncherMeshes.Pose launcher = new LauncherMeshes.Pose();
         private final TurretGunMeshes.Pose turret = new TurretGunMeshes.Pose();
+        private final CockpitMeshes.Pose cockpit = new CockpitMeshes.Pose();
     }
 }

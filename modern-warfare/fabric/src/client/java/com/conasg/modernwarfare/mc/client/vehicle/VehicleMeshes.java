@@ -2,7 +2,9 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
+import com.conasg.modernwarfare.core.vehicle.Cockpit;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
+import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
@@ -61,7 +63,11 @@ final class VehicleMeshes {
     final TrackMeshes tracks;
     @Nullable
     private final ObjEntityMesh ramp;
+    /** Only for the plain dashboards of vehicles without a {@link Cockpit}. */
+    @Nullable
     private final ObjEntityMesh needle;
+    @Nullable
+    final CockpitMeshes cockpit;
     @Nullable
     final TurretGunMeshes turret;
 
@@ -75,7 +81,8 @@ final class VehicleMeshes {
         launcher = spec.launcher().map(l -> new LauncherMeshes(resources, spec.id(), l, paint)).orElse(null);
         tracks = spec.tracks().map(t -> new TrackMeshes(resources, spec, t, paint)).orElse(null);
         ramp = spec.ramp().isPresent() ? load(resources, spec.id() + "_ramp") : null;
-        needle = load(resources, spec.id() + "_needle");
+        cockpit = Cockpit.of(spec).map(c -> new CockpitMeshes(resources, spec, c)).orElse(null);
+        needle = cockpit == null ? load(resources, spec.id() + "_needle") : null;
         turret = spec.turret().map(t -> new TurretGunMeshes(resources, spec.id(), t, paint,
                 RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + "_wreck.png")))).orElse(null);
     }
@@ -114,6 +121,9 @@ final class VehicleMeshes {
     }
 
     private void submitNeedle(PoseStack poseStack, SubmitNodeCollector collector, int light, Vec3 dial, float reading) {
+        if (needle == null) {
+            return;
+        }
         poseStack.pushPose();
         poseStack.translate(dial.x(), dial.y(), dial.z());
         poseStack.rotate(Axis.ZP.rotationDegrees((Math.clamp(reading, 0.0f, 1.0f) - 0.5f) * DIAL_SWEEP));
@@ -148,6 +158,9 @@ final class VehicleMeshes {
     /** As much of it as has been built, from the ground up to {@code height}. */
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, double height) {
         body.submitBelow(poseStack, collector, paint, light, (float) height);
+        if (cockpit != null) {
+            cockpit.submitUnfinished(poseStack, collector, light, (float) height, spec.turret().map(TurretSpec::ring).orElse(null));
+        }
         for (WheelSpec w : spec.wheels()) {
             if (height > w.hub().y() + w.radius()) {
                 poseStack.pushPose();

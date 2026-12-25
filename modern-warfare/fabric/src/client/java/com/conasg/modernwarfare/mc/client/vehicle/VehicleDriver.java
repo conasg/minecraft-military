@@ -64,6 +64,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         KeyMappingHelper.registerKeyMapping(SMOKE);
         GunnerSight.register();
         LoaderHands.register();
+        CockpitHands.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean pressed = false;
             while (SWITCH_SEAT.consumeClick()) {

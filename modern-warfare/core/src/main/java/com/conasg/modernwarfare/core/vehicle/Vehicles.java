@@ -156,7 +156,7 @@ public final class Vehicles {
     /** From the middle of the commander's cupola to its periscopes, and how wide each is to each side. */
     private static final double CUPOLA = 0.31;
     private static final double PERISCOPE = 0.17;
-    private static final Vec3 LEOPARD_COMMANDER = new Vec3(-0.55, 2.70, -0.15);
+    private static final Vec3 LEOPARD_COMMANDER = new Vec3(-0.55, 2.76, -0.15);
 
     /**
      * The German Leopard 2A4: a tank with a 120 mm gun. The driver sits low in the front of the hull. The gunner has the
@@ -324,24 +324,24 @@ public final class Vehicles {
         return parts;
     }
 
-    /** Steel plates over the holes that a Leopard's crew look out of. The commander sees all round. */
+    /** Steel plates over the narrow periscopes, each at the height of the eyes behind it, that a Leopard's crew look out of. The commander sees all round. */
     private static List<WindowSpec> leopardShutters() {
         return List.of(
-                new WindowSpec("driver", List.of(new Box(-0.98, 1.42, 2.45, -0.12, 1.62, 2.48)), List.of(0), true),
-                new WindowSpec("gunner", List.of(new Box(-0.80, 2.17, 1.42, -0.36, 2.39, 1.45)), List.of(1, 2), true),
-                cupola(LEOPARD_COMMANDER, 2.63, 2.79),
-                new WindowSpec("loader", List.of(new Box(1.12, 2.17, -0.16, 1.15, 2.39, 0.36)), List.of(3), true));
+                new WindowSpec("driver", List.of(new Box(-0.98, 1.43, 2.45, -0.12, 1.55, 2.48)), List.of(0), true),
+                new WindowSpec("gunner", List.of(new Box(-0.70, 2.20, 1.42, -0.40, 2.31, 1.45)), List.of(1, 2), true),
+                cupola(LEOPARD_COMMANDER, 0.15, 2.70, 2.80),
+                new WindowSpec("loader", List.of(new Box(1.12, 2.20, -0.05, 1.15, 2.31, 0.25)), List.of(3), true));
     }
 
-    /** The commander's four periscopes, one to each side. */
-    private static WindowSpec cupola(Vec3 eyes, double low, double high) {
+    /** The commander's four periscopes, one to each side. {@code half} is half their width. */
+    private static WindowSpec cupola(Vec3 eyes, double half, double low, double high) {
         double x = eyes.x();
         double z = eyes.z();
         return new WindowSpec("commander", List.of(
-                new Box(x - PERISCOPE, low, z + CUPOLA - 0.03, x + PERISCOPE, high, z + CUPOLA),
-                new Box(x - CUPOLA, low, z - PERISCOPE, x - CUPOLA + 0.03, high, z + PERISCOPE),
-                new Box(x + CUPOLA - 0.03, low, z - PERISCOPE, x + CUPOLA, high, z + PERISCOPE),
-                new Box(x - PERISCOPE, low, z - CUPOLA, x + PERISCOPE, high, z - CUPOLA + 0.03)), List.of(2, 1), true);
+                new Box(x - half, low, z + CUPOLA - 0.03, x + half, high, z + CUPOLA),
+                new Box(x - CUPOLA, low, z - half, x - CUPOLA + 0.03, high, z + half),
+                new Box(x + CUPOLA - 0.03, low, z - half, x + CUPOLA, high, z + half),
+                new Box(x - half, low, z - CUPOLA, x + half, high, z - CUPOLA + 0.03)), List.of(2, 1), true);
     }
 
     /** Eight on each side of the turret, in two rows, fanned out over the front. */
@@ -403,7 +403,7 @@ public final class Vehicles {
         List<WindowSpec> windows = new ArrayList<>(List.of(
                 new WindowSpec("driver", List.of(new Box(-0.98, 1.42, 2.45, -0.12, 1.62, 2.48)), List.of(0), true),
                 new WindowSpec("gunner", List.of(new Box(-0.84, 2.31, -0.08, -0.40, 2.53, -0.05)), List.of(1, 2), true),
-                cupola(PZH_COMMANDER, 3.04, 3.20)));
+                cupola(PZH_COMMANDER, PERISCOPE, 3.04, 3.20)));
         for (int i = 0; i < 2; i++) {
             double z = i == 0 ? -0.90 : -1.90;
             windows.add(new WindowSpec(i == 0 ? "loader" : "loader_b", List.of(new Box(1.32, 2.31, z - 0.26, 1.35, 2.53, z + 0.26)),

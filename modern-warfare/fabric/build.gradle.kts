@@ -31,6 +31,7 @@ val voicechatStub = sourceSets.create("voicechatStub") {
 sourceSets {
     named("main") {
         java.srcDir(project(":modern-warfare:core").file("src/main/java"))
+        resources.srcDir(project(":modern-warfare:core").file("src/main/resources"))
         compileClasspath += voicechatStub.output
     }
 }

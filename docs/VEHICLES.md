@@ -304,3 +304,22 @@ How ours works:
 - It has no machine gun. It carries eight smoke grenades and has the Bradley's engine sound.
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
+
+## Working interiors (Leopard 2 only, so far)
+
+- Every panel shows what the vehicle is really doing. The driver has a speedometer, revs, fuel and engine dials, warning
+  lamps and a screen with the gear and where the gun points. The gunner sees the turret, the shells and the range. The
+  commander has a map of the land within 80 blocks, the vehicle's condition and how many crew are aboard. The loader
+  sees which round is wanted and how far it has got.
+- Look at a switch and press the use button to work it. The keys still do the same. Headlamps, shutters and smoke are on
+  the panels; the gunner and commander can also change the kind of shell and turn the gun to the front, but only while
+  nobody is at the sight.
+- The pedals, gear lever, gunner's hand grips and breech lever move with what they belong to. The handwheel, fuses,
+  radios and other fittings are only for show.
+- If the turret is broken, the gunner's and commander's screens go dead.
+- The crew look out through narrow periscopes, each at the height of the eyes behind it, not through windows. They are a
+  little larger than real ones so that it can be driven. They show only from inside; outside there are just the
+  periscopes' heads on the roof. The commander's must stay above the turret's roof, or they look in under it.
+- The layout of the panels is our own. Public pages (Army Recognition, Tank Encyclopedia, Army Technology, inetres,
+  Wikipedia) only confirmed where the crew sit, the sights, the breech between them and the ammunition behind a door.
+- Left for later: cabin lights, a cabin that shakes, sparks and flickering when hit, and live camera pictures.

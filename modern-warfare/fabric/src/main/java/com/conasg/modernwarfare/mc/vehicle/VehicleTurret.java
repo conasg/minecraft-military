@@ -48,6 +48,8 @@ public final class VehicleTurret {
     private static final int RATTLE_TICKS = 4;
     /** A game's own idea of the turret is pulled back to the server's if it strays this far, in degrees. */
     private static final double ASTRAY = 2.0;
+    /** Near enough to facing forwards, in degrees. */
+    private static final double CENTRED = 0.1;
     private static final double FINE = 1000.0;
     /** How hard the missile launcher's motor sounds. */
     private static final double SWINGING = 0.45;
@@ -78,6 +80,8 @@ public final class VehicleTurret {
     private double work;
     @Nullable
     private TowMissileEntity missile;
+    /** Somebody has asked for the gun to face forwards. */
+    private boolean centring;
     /** The trigger was down last tick. Each missile takes a pull of its own. */
     private boolean pulled;
 
@@ -337,6 +341,28 @@ public final class VehicleTurret {
         }
     }
 
+    /** Changes over to the next kind of shell from a switch. @return false while somebody is at the sight, who chooses there */
+    boolean changeShells() {
+        if (hands != SightControl.Hands.NOBODY || wire == Wire.WHOLE || isBroken()) {
+            return false;
+        }
+        gun.choose(spec.after(gun.chosen()));
+        return true;
+    }
+
+    /** Turns the gun to face forwards. @return false while somebody is at the sight */
+    boolean centre() {
+        if (hands != SightControl.Hands.NOBODY || isBroken()) {
+            return false;
+        }
+        if (howitzer != null) {
+            howitzer.stow();
+        } else {
+            centring = true;
+        }
+        return true;
+    }
+
     /** How much of a round gets loaded in this tick. */
     private double work() {
         LoaderSpec loader = spec.loader().orElse(null);
@@ -394,6 +420,7 @@ public final class VehicleTurret {
             pulled = true;
             return;
         }
+        centring = false;
         if (howitzer != null) {
             howitzer.standAside();
         }
@@ -424,6 +451,10 @@ public final class VehicleTurret {
     private void fireFar(ServerLevel level) {
         long now = level.getGameTime();
         Vec3 way = howitzer == null ? null : howitzer.wanted(now);
+        if (centring) {
+            way = vehicle.state().rotation().rotate(LauncherSpec.direction(0, 0));
+            centring = Math.abs(turret.turn()) > CENTRED || Math.abs(turret.raise()) > CENTRED;
+        }
         if (way != null) {
             wanted = way;
             turret.step(vehicle.state().rotation(), way);

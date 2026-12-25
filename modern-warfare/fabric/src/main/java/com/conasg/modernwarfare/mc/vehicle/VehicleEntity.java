@@ -542,6 +542,16 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             }
             case WINDOW -> workWindow(level, player, seat);
             case SMOKE -> fireSmoke(level, player, seat);
+            case SHELLS, STOW -> {
+                if (turret == null || !turret.hasSight(seat)) {
+                    return;
+                }
+                if (!(control == VehiclePayloads.Control.SHELLS ? turret.changeShells() : turret.centre())) {
+                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.in_use"));
+                    return;
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 0.8f);
+            }
         }
     }
 

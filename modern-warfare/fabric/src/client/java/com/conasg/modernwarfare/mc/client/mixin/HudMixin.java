@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvHud;
 import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
+import com.conasg.modernwarfare.mc.client.vehicle.CockpitHands;
 import com.conasg.modernwarfare.mc.client.vehicle.LoaderHands;
 import com.conasg.modernwarfare.mc.client.vehicle.SightHud;
 import net.minecraft.client.DeltaTracker;
@@ -46,6 +47,7 @@ public abstract class HudMixin {
                                                     CallbackInfo ci) {
         if (!this.isHidden) {
             com.conasg.modernwarfare.mc.client.thermal.ThermalHud.renderIfActive(graphics);
+            CockpitHands.draw(graphics);
             LoaderHands.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
             com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.renderIfHeld(graphics);
         }

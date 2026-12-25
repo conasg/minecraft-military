@@ -12,6 +12,8 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * One layer of a vehicle's engine, which runs while somebody is at the wheel and rises and falls with the gears.
@@ -19,24 +21,25 @@ import java.util.List;
  */
 public final class VehicleSound extends AbstractTickableSoundInstance {
 
+    /** It must not hold on to the vehicle itself, or none would ever be forgotten. */
+    private static final Map<VehicleEntity, Engine> ENGINES = new WeakHashMap<>();
+
     private final VehicleEntity vehicle;
-    private final Engine engine;
     private final EngineLayer layer;
     private final boolean pulling;
 
     public static void start(SoundManager sounds, VehicleEntity vehicle) {
         List<SoundEvent> loops = ModernWarfareSounds.ENGINES.getOrDefault(vehicle.spec().voice().recordings(), List.of());
+        ENGINES.remove(vehicle); // the game uses the same numbers again in another world, and tells vehicles apart by them
         List<EngineLayer> layers = vehicle.spec().voice().layers();
-        Engine engine = new Engine(vehicle);
         for (int i = 0; i < loops.size(); i++) {
-            sounds.play(new VehicleSound(vehicle, engine, loops.get(i), layers.get(i % layers.size()), i < layers.size()));
+            sounds.play(new VehicleSound(vehicle, loops.get(i), layers.get(i % layers.size()), i < layers.size()));
         }
     }
 
-    private VehicleSound(VehicleEntity vehicle, Engine engine, SoundEvent sound, EngineLayer layer, boolean pulling) {
+    private VehicleSound(VehicleEntity vehicle, SoundEvent sound, EngineLayer layer, boolean pulling) {
         super(sound, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
         this.vehicle = vehicle;
-        this.engine = engine;
         this.layer = layer;
         this.pulling = pulling;
         this.looping = true;
@@ -57,7 +60,7 @@ public final class VehicleSound extends AbstractTickableSoundInstance {
             return;
         }
         follow();
-        EngineRunner runner = engine.now();
+        EngineRunner runner = engine(vehicle);
         double speed = runner.firing();
         double share = pulling ? runner.power() : 1 - runner.power();
         volume = (float) (runner.loudness() * layer.gain(speed) * share);
@@ -70,19 +73,22 @@ public final class VehicleSound extends AbstractTickableSoundInstance {
         z = vehicle.getZ();
     }
 
+    /** A vehicle's engine as it is heard now, and as its dials show it. */
+    static EngineRunner engine(VehicleEntity vehicle) {
+        return ENGINES.computeIfAbsent(vehicle, v -> new Engine(new EngineRunner(v.spec()))).now(vehicle);
+    }
+
     /** The one engine that all the layers of a vehicle listen to. Whichever asks first in a tick moves it on. */
     private static final class Engine {
 
-        private final VehicleEntity vehicle;
         private final EngineRunner runner;
         private int age = -1;
 
-        Engine(VehicleEntity vehicle) {
-            this.vehicle = vehicle;
-            this.runner = new EngineRunner(vehicle.spec());
+        Engine(EngineRunner runner) {
+            this.runner = runner;
         }
 
-        EngineRunner now() {
+        EngineRunner now(VehicleEntity vehicle) {
             if (vehicle.tickCount != age) {
                 age = vehicle.tickCount;
                 VehicleState state = vehicle.state();

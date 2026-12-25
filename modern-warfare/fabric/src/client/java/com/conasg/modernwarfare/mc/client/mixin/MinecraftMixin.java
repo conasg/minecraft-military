@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.vehicle.CockpitHands;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.LoaderHands;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
@@ -61,6 +62,8 @@ public abstract class MinecraftMixin {
                 rightClickDelay = MARKER_CLICK_DELAY;
                 VehicleBayMarker.click();
             }
+            ci.cancel();
+        } else if (!GunnerSight.isOn() && CockpitHands.press()) {
             ci.cancel();
         } else if (GunnerSight.toggle()) {
             ci.cancel();

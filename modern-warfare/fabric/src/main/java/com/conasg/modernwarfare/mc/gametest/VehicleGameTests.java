@@ -9,6 +9,7 @@ import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
 import com.conasg.modernwarfare.mc.registry.IndustrialMaterials;
 import com.conasg.modernwarfare.core.math.Quat;
+import com.conasg.modernwarfare.core.vehicle.Cockpit;
 import com.conasg.modernwarfare.core.vehicle.Blueprint;
 import com.conasg.modernwarfare.core.vehicle.BuildJob.Snag;
 import com.conasg.modernwarfare.core.vehicle.BuildZone;
@@ -1237,6 +1238,54 @@ public class VehicleGameTests {
                     target.discard();
                     tank.discard();
                 }).thenSucceed();
+    }
+
+    /** The switches on the panels: only for whoever sits there, and not while the gun is in somebody's hands. */
+    public void vehiclePanelSwitchesWork(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        check(Cockpit.of(Vehicles.LEOPARD).isPresent(), "the mod should carry the layout of its panels");
+        VehicleEntity tank = VehicleEntity.create(level, Vehicles.LEOPARD);
+        if (tank == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        tank.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        level.addFreshEntity(tank);
+        VehicleTurret turret = turret(tank);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        ServerPlayer other = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(tank.position().add(-4, 0, 0));
+        other.setPos(tank.position().add(4, 0, 0));
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            turret.gun().setRounds(ShellKind.HEAT, 5);
+            turret.gun().setRounds(ShellKind.SABOT, 5);
+            sit(crew, tank, 0);
+            ShellKind was = turret.gun().chosen();
+            tank.work(crew, VehiclePayloads.Control.SHELLS);
+            check(turret.gun().chosen() == was, "not from the driver's seat");
+            tank.work(crew, VehiclePayloads.Control.HEADLIGHTS);
+            check(tank.isLit(), "lamps on");
+            sit(crew, tank, 1);
+            tank.work(crew, VehiclePayloads.Control.HEADLIGHTS);
+            check(tank.isLit(), "the lamps are the driver's");
+            tank.work(crew, VehiclePayloads.Control.SHELLS);
+            check(turret.gun().chosen() != was, "the next kind");
+            sit(other, tank, 2);
+        }).thenExecuteFor(40, () -> turret.hold(crew, tank.getYRot() + 60, 0, false, false, turret.gun().chosen())).thenExecute(() -> {
+            check(Math.abs(turret.turn()) > 20, "turned aside, not " + turret.turn());
+            ShellKind was = turret.gun().chosen();
+            tank.work(other, VehiclePayloads.Control.SHELLS);
+            tank.work(other, VehiclePayloads.Control.STOW);
+            check(turret.gun().chosen() == was, "the gunner has it");
+        }).thenIdle(10).thenExecute(() -> {
+            check(Math.abs(turret.turn()) > 20, "and it stays there");
+            tank.work(other, VehiclePayloads.Control.STOW);
+        }).thenIdle(110).thenExecute(() -> {
+            check(Math.abs(turret.turn()) < 0.2, "back to the front, not " + turret.turn());
+            crew.discard();
+            other.discard();
+            tank.discard();
+        }).thenSucceed();
     }
 
     /** Loaded through its door, then aimed and fired from the tablet, first once and then so that all land together. */
