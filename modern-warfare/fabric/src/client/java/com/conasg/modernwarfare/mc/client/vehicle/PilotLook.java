@@ -9,8 +9,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Where the pilot of a plane at this computer looks. In the air the plane flies there, so their eyes stay on the place in
- * the world while the plane turns beneath them. Holding the sprint key lets them look round without steering, and so does
- * looking through the camera ({@link AirSight}).
+ * the world while the plane turns beneath them. A key held down lets them look round without steering, and so does looking through the
+ * camera ({@link AirSight}). With a tablet, the chat or any other screen open the plane keeps its heading and stops sinking.
  */
 public final class PilotLook {
 
@@ -21,6 +21,8 @@ public final class PilotLook {
     private static boolean looking;
     private static float keptYaw;
     private static float keptPitch;
+    /** A screen is open, so nobody is looking where they are going. */
+    private static boolean autopilot;
 
     private PilotLook() {
     }
@@ -45,7 +47,7 @@ public final class PilotLook {
     static void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
         VehicleEntity plane = mine(player);
-        boolean wanted = plane != null && plane.isFlying() && (mc.options.keySprint.isDown() || AirSight.isOn());
+        boolean wanted = plane != null && plane.isFlying() && (VehicleKeys.LOOK_AROUND.isDown() || AirSight.isOn() || mc.gui.screen() != null);
         if (player != null && wanted) {
             keep(player);
         } else if (player != null && looking && plane != null && plane.isFlying()) {
@@ -57,6 +59,14 @@ public final class PilotLook {
             player.yHeadRot = keptYaw;
         }
         looking = wanted;
+        autopilot = wanted && mc.gui.screen() != null;
+        if (autopilot) {
+            keptPitch = Math.min(keptPitch, 0);
+        }
+    }
+
+    static boolean isAutopilot() {
+        return autopilot;
     }
 
     static boolean isLookingAround() {

@@ -97,11 +97,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
 
 /**
  * A vehicle you can sit in. Its shape and handling come from its {@link VehicleSpec}.
@@ -247,12 +244,17 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How hard an ejection seat goes up, in blocks per tick, how much it hurts, and how long it stays clear of the plane. */
     private static final double EJECTS = 1.5;
     private static final float SEAT_HURTS = 4.0f;
+    /** Slower than this, in blocks per second, somebody can step out, and with a rotor or engine slower than this. */
+    private static final double STEPS_OUT = 1.5;
+    private static final double STANDS_STILL = 0.3;
     /** A plane whose pilot has gone keeps the land ahead of it loaded for so many ticks. */
     private static final int ALONE_FOR = 1200;
     /** Nobody at the stick: the throttle closes and the nose drops, a little more each tick until it goes down steeply. */
     private static final double NOSES_OVER = 0.0065;
     private static final double STEEPEST = 1.3;
     private static final int CLEAR_TICKS = 40;
+    /** For so many ticks after somebody has got out, a creative player's blow does not remove it. */
+    private static final int JUST_OUT = 20;
     private static final double SEAT_LANDS_ABOVE = 5.5;
     /** Even nearly dry it burns like this much. */
     private static final double CRASH_LITRES = 40;
@@ -277,13 +279,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private int restingOn;
     private int wantedSeat = VehicleSeats.EMPTY;
     private int leftSeat;
+    private int leftAt = -JUST_OUT;
     private int joltPause;
     private boolean wet;
     private int jetTick = -100;
     /** Whether it was destroyed in the air and has not come down yet. */
     private boolean falling;
-    /** Who has held the sneak key since before it landed. */
-    private final Set<UUID> sinking = new HashSet<>();
+    /** The pilot is on their way out by the ejection seat. */
+    private boolean pulled;
     /** When it was last flown by somebody. */
     private int flownAt = -ALONE_FOR;
     /** Whether its pilot left it in the air. However gently it meets the ground after that, it is the end of it. */
@@ -600,9 +603,35 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return !level().noCollision(new AABB(getX() - 1.2, getY() - FLYING, getZ() - 1.2, getX() + 1.2, getY() + 0.1, getZ() + 1.2));
     }
 
-    /** In the air, only jumping and sneaking together lets go. After landing, the sneak key has to be let up first. */
-    public boolean mayLeave(Player player) {
-        return damage.isWreck() || (isFlying() ? player instanceof ServerPlayer pilot && pilot.getLastClientInput().jump() : !sinking.contains(player.getUUID()));
+    /** Whether somebody could step out here: it stands, or as good as stands, on something. */
+    public boolean mayLeave() {
+        if (damage.isWreck()) {
+            return !falling;
+        }
+        if (body.state().velocity().length() > STEPS_OUT) {
+            return false;
+        }
+        // With its rotor or its engine still it can only be lying on something, however oddly
+        return !isFlying() || isInWater() || body.rotorSpeed() < STANDS_STILL;
+    }
+
+    private void letOut(Player player) {
+        if (mayLeave()) {
+            player.stopRiding();
+        } else {
+            player.sendOverlayMessage(Component.translatable(isFlying() ? "message.modern_warfare.vehicle.land_first" : "message.modern_warfare.vehicle.stop_first"));
+        }
+    }
+
+    /** The pilot pulls the loop between their knees. The seat works at any height, also from the ground. */
+    private void eject(Player player) {
+        int seat = seatOf(player);
+        if (spec.wing().isEmpty() || seat < 0 || !spec.seats().get(seat).drives()) {
+            return;
+        }
+        pulled = true;
+        player.stopRiding();
+        pulled = false;
     }
 
     /** Whether it still flies under control, so that an air defence should go on shooting. */
@@ -666,13 +695,6 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             return;
         }
         boolean flying = isFlying();
-        for (Entity occupant : getPassengers()) {
-            if (!occupant.isShiftKeyDown()) {
-                sinking.remove(occupant.getUUID());
-            } else if (flying) {
-                sinking.add(occupant.getUUID());
-            }
-        }
         if (tickCount % REST_CHECK == 0) {
             entityData.set(DATA_ROTOR, (float) body.rotorSpeed());
         }
@@ -849,10 +871,23 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** An occupant works something from their seat. */
     public void work(Player player, VehiclePayloads.Control control) {
         int seat = seatOf(player);
-        if (seat < 0 || damage.isWreck() || !(level() instanceof ServerLevel level)) {
+        if (seat < 0 || !(level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (control == VehiclePayloads.Control.GET_OUT) {
+            letOut(player);
+            return;
+        }
+        if (control == VehiclePayloads.Control.EJECT) {
+            eject(player);
+            return;
+        }
+        if (damage.isWreck()) {
             return;
         }
         switch (control) {
+            case GET_OUT, EJECT -> {
+            } // above, as they work in a wreck too
             case HEADLIGHTS -> {
                 if (spec.seats().get(seat).drives() && !spec.fittings().lamps().isEmpty()) {
                     fit(1 - fitting(LIGHTS), fitting(WINDOWS), fitting(SMOKE));
@@ -2132,7 +2167,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         int seat = seatOf(passenger);
         if (seat >= 0) {
             leftSeat = seat;
-            sinking.remove(passenger.getUUID());
+            leftAt = tickCount;
             if (!level().isClientSide() && ejects()) {
                 ejected = passenger;
                 ejectedAt = tickCount;
@@ -2146,7 +2181,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Whether somebody who leaves it now goes by the ejection seat. That still works on the way down, but not in the crash. */
     private boolean ejects() {
-        return spec.wing().isPresent() && isFlying() && (falling || !damage.isWreck());
+        return pulled || (spec.wing().isPresent() && isFlying() && (falling || !damage.isWreck()));
     }
 
     /** The rocket under the seat, once the game has put its passenger down beside the plane. */
@@ -2251,7 +2286,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             return false; // a stray click inside must not break it, or remove it in creative mode
         }
         if (source.getEntity() instanceof Player player && player.isCreative() && source.isDirect()) {
-            ejectPassengers();
+            if (!getPassengers().isEmpty() || tickCount - leftAt < JUST_OUT) {
+                return false; // never from under somebody, nor by the last click of whoever has just got out
+            }
             for (ItemStack stack : cargo.unloadAll()) {
                 drop(level, position().add(0, 1, 0), stack);
             }

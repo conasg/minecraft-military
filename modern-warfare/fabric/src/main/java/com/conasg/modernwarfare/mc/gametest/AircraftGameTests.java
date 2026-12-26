@@ -191,8 +191,9 @@ public class AircraftGameTests {
                 plane.pepper(helper.getLevel(), plane.besideHull(plane.position().add(0, -9, 0)));
             }
             check(plane.damage().isWreck() && plane.isFlying() && pilot.getVehicle() == plane, "shot down with the pilot aboard");
-            check(plane.mayLeave(pilot), "the seat still works");
-            pilot.stopRiding();
+            plane.work(pilot, VehiclePayloads.Control.GET_OUT);
+            check(pilot.getVehicle() == plane, "nobody climbs out up there");
+            plane.work(pilot, VehiclePayloads.Control.EJECT);
         });
         helper.runAfterDelay(5, () -> {
             check(Parachutes.of(pilot) != null && pilot.getDeltaMovement().y > 0.8, "thrown clear");
@@ -223,15 +224,18 @@ public class AircraftGameTests {
             sit(visitor, parked, 0);
             parked.work(visitor, VehiclePayloads.Control.GEAR);
             check(parked.wantsWheels(), "it stands on them");
-            visitor.stopRiding();
-            check(Parachutes.of(visitor) == null, "on the ground they just climb out");
+            parked.work(visitor, VehiclePayloads.Control.GET_OUT);
+            check(visitor.getVehicle() == null && Parachutes.of(visitor) == null, "on the ground they just climb out");
             check(plane.isFlying(), "it should be flying");
             out[0] = (Player) plane.getPassengers().getFirst();
-            out[0].stopRiding();
+            plane.work(out[0], VehiclePayloads.Control.GET_OUT);
+            check(out[0].getVehicle() == plane, "in the air that key does nothing");
+            plane.work(out[0], VehiclePayloads.Control.EJECT);
+            check(out[0].getVehicle() == null, "but the seat goes");
         });
         helper.runAfterDelay(8, () -> {
             check(Parachutes.of(visitor) == null, "still no parachute on the ground");
-            check(Parachutes.of(out[0]) != null, "a parachute");
+            check(Parachutes.isSeated(out[0]), "on the seat");
             check(out[0].getDeltaMovement().y > 0.8, "thrown up, not " + out[0].getDeltaMovement());
             check(out[0].getY() > plane.getY() + 4, "clear of the plane");
             check(plane.damage().isUnhurt(), "leaving should not hurt it");
@@ -247,6 +251,34 @@ public class AircraftGameTests {
             visitor.discard();
             plane.discard();
             parked.discard();
+            helper.succeed();
+        });
+    }
+
+    /** The seat works from the ground too, takes a little health but never the last of it, and lets go for the parachute. */
+    public void ejectionSeatHurtsButDoesNotKill(GameTestHelper helper) {
+        VehicleEntity plane = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
+        if (plane == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        plane.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 1, 6))), -90);
+        helper.getLevel().addFreshEntity(plane);
+        ServerPlayer pilot = connectedPlayer(helper);
+        pilot.setGameMode(GameType.SURVIVAL);
+        int loaded = 65; // until then the game lets nothing hurt somebody who has just joined
+        helper.runAfterDelay(loaded, () -> {
+            sit(pilot, plane, 0);
+            pilot.setHealth(3);
+            plane.work(pilot, VehiclePayloads.Control.EJECT);
+        });
+        helper.runAfterDelay(loaded + 3, () -> {
+            check(pilot.getHealth() == 1, "it should leave them a little, but left " + pilot.getHealth());
+            check(pilot.getDeltaMovement().y > 0.8 && Parachutes.isSeated(pilot), "up they go");
+        });
+        helper.runAfterDelay(loaded + 5 + Parachutes.SEAT_TICKS, () -> {
+            check(Parachutes.of(pilot) != null && !Parachutes.isSeated(pilot), "the parachute opens by itself");
+            pilot.discard();
+            plane.discard();
             helper.succeed();
         });
     }
@@ -276,6 +308,22 @@ public class AircraftGameTests {
             Parachutes.tick(player);
             check(Parachutes.of(player) == null, "landing folds it up");
             player.discard();
+            helper.succeed();
+        });
+    }
+
+    /** A plane that its pilot has left flies on by itself, but always comes down. */
+    public void planeWithoutPilotGoesOver(GameTestHelper helper) {
+        VehicleEntity plane = flying(helper, Vehicles.GRIPEN, 22);
+        plane.push(new Vec3(Vehicles.GRIPEN.mass() * 30, 0, 0), Conv.mc(plane.state().toWorld(Vehicles.GRIPEN.balance())));
+        double[] high = new double[1];
+        helper.runAfterDelay(4, () -> {
+            plane.work((Player) plane.getPassengers().getFirst(), VehiclePayloads.Control.EJECT);
+            high[0] = plane.getY();
+        });
+        helper.runAfterDelay(34, () -> {
+            check(plane.isRemoved() || plane.getY() < high[0] - 1, "it should be going down, but is at " + (plane.getY() - high[0]));
+            plane.discard();
             helper.succeed();
         });
     }

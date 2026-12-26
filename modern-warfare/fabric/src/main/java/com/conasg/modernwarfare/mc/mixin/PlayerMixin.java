@@ -8,15 +8,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** People stoop under a vehicle's low roof, as they do under a low ceiling. */
+/** People stay in a vehicle until they mean to get out, and stoop under its low roof as they do under a low ceiling. */
 @Mixin(Player.class)
 public abstract class PlayerMixin {
 
-    /** Sneaking makes a helicopter sink, so nobody may fall out of one by it. */
+    /** Sneaking does not get anybody out of a vehicle: there is a key for that, which {@code VehicleEntity.work} hears of. */
     @Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$stayAboard(CallbackInfoReturnable<Boolean> cir) {
         Player self = (Player) (Object) this;
-        if (self.getVehicle() instanceof VehicleEntity vehicle && !vehicle.mayLeave(self)) {
+        if (self.getVehicle() instanceof VehicleEntity) {
             cir.setReturnValue(false);
         }
     }

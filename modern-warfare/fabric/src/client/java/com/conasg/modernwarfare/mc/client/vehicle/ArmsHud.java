@@ -117,10 +117,10 @@ final class ArmsHud {
                 default -> drawGun(g, mc, arms, seat, x, y, partialTick);
             }
         }
-        if (AirSight.ticks() < HINT_TICKS) {
+        if (AirSight.ticks() < HINT_TICKS && !VehicleKeys.isListed()) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.hint", mc.options.keyAttack.getTranslatedKeyMessage(),
-                    GunnerSight.CHANGE_SHELLS.getTranslatedKeyMessage(), mc.options.keyUse.getTranslatedKeyMessage(),
-                    VehicleDriver.smokeKey()), x, g.guiHeight() / 6 + 14, GREEN);
+                    VehicleKeys.name(VehicleKeys.CHANGE_WEAPON), mc.options.keyUse.getTranslatedKeyMessage(),
+                    VehicleKeys.name(VehicleKeys.DECOYS)), x, g.guiHeight() / 6 + 14, GREEN);
         }
     }
 

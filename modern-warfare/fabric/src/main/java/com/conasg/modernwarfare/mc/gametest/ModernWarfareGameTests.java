@@ -65,7 +65,9 @@ public final class ModernWarfareGameTests {
         reg("plane_breaks_on_water_at_speed", aircraftGameTests::planeBreaksOnWaterAtSpeed);
         reg("plane_pilot_ejects_from_a_wreck", aircraftGameTests::planePilotEjectsFromAWreck);
         reg("plane_pilot_ejects", aircraftGameTests::planePilotEjects);
+        reg("ejection_seat_hurts_but_does_not_kill", aircraftGameTests::ejectionSeatHurtsButDoesNotKill);
         reg("parachute_opens_only_in_the_air", aircraftGameTests::parachuteOpensOnlyInTheAir);
+        reg("plane_without_pilot_goes_over", aircraftGameTests::planeWithoutPilotGoesOver);
         reg("aircraft_is_hit_by_a_real_missile", aircraftGameTests::aircraftIsHitByARealMissile);
         reg("aircraft_pilot_alone_fires_everything", aircraftGameTests::aircraftPilotAloneFiresEverything);
         reg("aircraft_is_loaded_on_the_ground", aircraftGameTests::aircraftIsLoadedOnTheGround);
@@ -81,6 +83,7 @@ public final class ModernWarfareGameTests {
         reg("plane_bomb_lands_where_it_should", aircraftGameTests::planeBombLandsWhereItShould);
         reg("plane_is_loaded_and_sends_cruise_missiles", aircraftGameTests::planeIsLoadedAndSendsCruiseMissiles);
         VehicleGameTests vehicleGameTests = new VehicleGameTests();
+        reg("vehicle_lets_people_out_only_when_it_stands", vehicleGameTests::vehicleLetsPeopleOutOnlyWhenItStands);
         reg("runway_light_works", vehicleGameTests::runwayLightWorks);
         reg("vehicle_seats_its_crew_and_lets_them_swap", vehicleGameTests::vehicleSeatsItsCrewAndLetsThemSwap);
         reg("vehicle_is_hurt_and_mended", vehicleGameTests::vehicleIsHurtAndMended);

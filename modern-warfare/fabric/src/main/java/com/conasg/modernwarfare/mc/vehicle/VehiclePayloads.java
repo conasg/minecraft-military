@@ -96,7 +96,7 @@ public final class VehiclePayloads {
 
     /** What an occupant can switch, open or fire from their seat. */
     public enum Control {
-        HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR
+        HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR, GET_OUT, EJECT
     }
 
     /** Occupant to server: I worked this. */

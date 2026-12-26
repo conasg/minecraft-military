@@ -7,7 +7,6 @@ import com.conasg.modernwarfare.core.vehicle.RotorSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.flight.Conv;
-import com.conasg.modernwarfare.mc.vehicle.ShellBoxItem;
 import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
 import com.conasg.modernwarfare.mc.vehicle.Sightline;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
@@ -17,7 +16,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
@@ -112,7 +110,7 @@ public final class AirSight {
             return true;
         }
         var held = player.getMainHandItem();
-        if (!on && (held.getItem() instanceof ShellBoxItem || held.has(DataComponents.CONSUMABLE))) {
+        if (!on && GunnerSight.isForUse(held)) {
             return false;
         }
         pressed = true;

@@ -187,12 +187,12 @@ public final class SightHud {
         if (GunnerSight.ticks() < HINT_TICKS || GunnerSight.sinceGiven() < HINT_TICKS) {
             if (!GunnerSight.isWatching()) {
                 g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.fire_hint" + (turret.spec().artillery().isPresent() ? "_howitzer" : turret.tow() == null ? "_cannon" : ""),
-                        mc.options.keyAttack.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage(),
-                        GunnerSight.CHANGE_SHELLS.getTranslatedKeyMessage()),
+                        mc.options.keyAttack.getTranslatedKeyMessage(), VehicleKeys.name(VehicleKeys.SECOND_TRIGGER),
+                        VehicleKeys.name(VehicleKeys.CHANGE_WEAPON)),
                         w / 2, h / 6, GREEN);
             }
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.look_hint",
-                    GunnerSight.THERMAL.getTranslatedKeyMessage(), mc.options.keyUse.getTranslatedKeyMessage()),
+                    VehicleKeys.name(VehicleKeys.THERMAL), mc.options.keyUse.getTranslatedKeyMessage()),
                     w / 2, h / 6 + 11, GREEN);
         }
     }

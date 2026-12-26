@@ -4,23 +4,22 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vision.VisionProfile;
-import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.comms.TacticalRadioItem;
+import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
 import com.conasg.modernwarfare.mc.vehicle.ShellBoxItem;
 import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -29,11 +28,6 @@ import org.jetbrains.annotations.Nullable;
  * not have the gun sees what the other one looks at.
  */
 public final class GunnerSight {
-
-    static final KeyMapping CHANGE_SHELLS = new KeyMapping("key.modern_warfare.turret_shells",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_R, FpvController.KEY_CATEGORY);
-    static final KeyMapping THERMAL = new KeyMapping("key.modern_warfare.turret_thermal",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_C, FpvController.KEY_CATEGORY);
 
     private static final double[] ZOOMS = {2, 4, 12};
     /** The eye can run this far ahead of the gun, in degrees. Beyond that it waits for the turret. */
@@ -60,8 +54,6 @@ public final class GunnerSight {
     }
 
     static void register() {
-        KeyMappingHelper.registerKeyMapping(CHANGE_SHELLS);
-        KeyMappingHelper.registerKeyMapping(THERMAL);
         ClientTickEvents.END_CLIENT_TICK.register(GunnerSight::tick);
     }
 
@@ -144,7 +136,7 @@ public final class GunnerSight {
         }
         VehicleTurret mine = worked(player);
         var held = player.getMainHandItem();
-        if (mine == null || held.getItem() instanceof ShellBoxItem || held.has(DataComponents.CONSUMABLE)) {
+        if (mine == null || isForUse(held)) {
             return false;
         }
         pressed = true;
@@ -165,6 +157,12 @@ public final class GunnerSight {
         face(player, yaw(aimed), pitch(aimed));
         player.playSound(SoundEvents.SPYGLASS_USE, 0.6f, 1.0f);
         return true;
+    }
+
+    /** Whether the use button is meant for what they hold: food, shells to load, a tablet or a radio. */
+    static boolean isForUse(ItemStack held) {
+        return held.getItem() instanceof ShellBoxItem || held.has(DataComponents.CONSUMABLE)
+                || held.getItem() instanceof TacticalTabletItem || held.getItem() instanceof TacticalRadioItem;
     }
 
     /** The player has pressed the fire button. */
@@ -216,14 +214,8 @@ public final class GunnerSight {
     private static void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
         pressed &= mc.options.keyUse.isDown();
-        boolean change = false;
-        boolean hot = false;
-        while (CHANGE_SHELLS.consumeClick()) {
-            change = !change;
-        }
-        while (THERMAL.consumeClick()) {
-            hot = !hot;
-        }
+        boolean change = VehicleKeys.pressed(VehicleKeys.CHANGE_WEAPON);
+        boolean hot = VehicleKeys.pressed(VehicleKeys.THERMAL);
         AirSight.tick(mc, change, hot);
         VehicleTurret mine = turret;
         if (player != null) {
@@ -261,7 +253,7 @@ public final class GunnerSight {
         boolean free = mc.gui.screen() == null;
         boolean fire = free && (tapped || mc.options.keyAttack.isDown());
         tapped = false;
-        boolean beside = free && mc.options.keyJump.isDown();
+        boolean beside = free && VehicleKeys.SECOND_TRIGGER.isDown();
         ClientPlayNetworking.send(new ShellPayloads.Aim(Mth.wrapDegrees(player.getYRot()), player.getXRot(), fire, beside, kind));
     }
 

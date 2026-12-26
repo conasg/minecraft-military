@@ -219,7 +219,7 @@ final class CockpitMeshes {
                 int seat = vehicle.seatOf(occupant);
                 if (seat >= 0 && vehicle.spec().seats().get(seat).drives()) {
                     Minecraft mc = Minecraft.getInstance();
-                    return occupant == mc.player && mc.gui.screen() == null && mc.options.keyJump.isDown();
+                    return occupant == mc.player && mc.gui.screen() == null && VehicleKeys.HANDBRAKE.isDown();
                 }
             }
             return true;

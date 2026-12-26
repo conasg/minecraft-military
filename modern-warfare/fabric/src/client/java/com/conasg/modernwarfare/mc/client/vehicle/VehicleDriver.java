@@ -1,17 +1,13 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
-import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
-import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -19,26 +15,12 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /** The player at this computer: their hands on the wheel, and which way they look from their seat. */
 public final class VehicleDriver implements VehicleEntity.Driver {
-
-    private static final KeyMapping SWITCH_SEAT = new KeyMapping("key.modern_warfare.switch_seat",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, FpvController.KEY_CATEGORY);
-
-    private static final KeyMapping JACKS = new KeyMapping("key.modern_warfare.vehicle_jacks",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_G, FpvController.KEY_CATEGORY);
-
-    private static final KeyMapping LIGHTS = new KeyMapping("key.modern_warfare.vehicle_lights",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_H, FpvController.KEY_CATEGORY);
-    private static final KeyMapping WINDOW = new KeyMapping("key.modern_warfare.vehicle_window",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_B, FpvController.KEY_CATEGORY);
-    private static final KeyMapping SMOKE = new KeyMapping("key.modern_warfare.vehicle_smoke",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_N, FpvController.KEY_CATEGORY);
 
     private static final int SWING_TICKS = 5;
     /** A held key is repeated to the server this often, so that it knows the gunner is still there. */
@@ -58,11 +40,8 @@ public final class VehicleDriver implements VehicleEntity.Driver {
 
     public static void register() {
         VehicleEntity.setDriver(INSTANCE);
-        KeyMappingHelper.registerKeyMapping(SWITCH_SEAT);
-        KeyMappingHelper.registerKeyMapping(JACKS);
-        KeyMappingHelper.registerKeyMapping(LIGHTS);
-        KeyMappingHelper.registerKeyMapping(WINDOW);
-        KeyMappingHelper.registerKeyMapping(SMOKE);
+        VehicleKeys.register();
+        ClientTickEvents.END_CLIENT_TICK.register(VehicleKeys::tick); // before anything that asks for a key
         GunnerSight.register();
         LoaderHands.register();
         CockpitHands.register();
@@ -71,26 +50,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         SensorHud.register();
         ClientTickEvents.END_CLIENT_TICK.register(PilotLook::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            boolean pressed = false;
-            while (SWITCH_SEAT.consumeClick()) {
-                pressed = true;
-            }
-            if (pressed && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity) {
-                ClientPlayNetworking.send(new VehiclePayloads.SwitchSeat());
-            }
-            boolean jacks = false;
-            while (JACKS.consumeClick()) {
-                jacks = true;
-            }
-            if (jacks && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle
-                    && (vehicle.launcher() != null || vehicle.spec().ramp().isPresent())) {
-                ClientPlayNetworking.send(new FirePayloads.Jacks());
-            } else if (jacks && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle && vehicle.spec().wing().isPresent()) {
-                ClientPlayNetworking.send(new VehiclePayloads.Work(VehiclePayloads.Control.GEAR));
-            }
-            work(mc, LIGHTS, VehiclePayloads.Control.HEADLIGHTS);
-            work(mc, WINDOW, hasRadar(mc) ? VehiclePayloads.Control.RADAR : VehiclePayloads.Control.WINDOW);
-            work(mc, SMOKE, VehiclePayloads.Control.SMOKE);
+            work(mc);
             Headlights.tick(mc);
             INSTANCE.workLauncher(mc);
             mineWreck(mc);
@@ -112,22 +72,41 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         });
     }
 
-    /** A plane's cockpit has no window to open, so that key works its radar. */
-    private static boolean hasRadar(Minecraft mc) {
-        return mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle
-                && vehicle.spec().arms().flatMap(ArmsSpec::radar).isPresent();
-    }
-
-    static Component radarKey() {
-        return WINDOW.getTranslatedKeyMessage();
-    }
-
-    private static void work(Minecraft mc, KeyMapping key, VehiclePayloads.Control control) {
-        boolean pressed = false;
-        while (key.consumeClick()) {
-            pressed = true;
+    /** Everything that takes one press of a key. */
+    private static void work(Minecraft mc) {
+        press(mc, VehicleKeys.LIGHTS, VehiclePayloads.Control.HEADLIGHTS);
+        press(mc, VehicleKeys.WINDOW, VehiclePayloads.Control.WINDOW);
+        press(mc, VehicleKeys.RADAR, VehiclePayloads.Control.RADAR);
+        press(mc, VehicleKeys.GEAR, VehiclePayloads.Control.GEAR);
+        press(mc, VehicleKeys.SMOKE, VehiclePayloads.Control.SMOKE);
+        press(mc, VehicleKeys.DECOYS, VehiclePayloads.Control.SMOKE);
+        press(mc, VehicleKeys.GET_OUT, VehiclePayloads.Control.GET_OUT);
+        boolean held = VehicleKeys.EJECT_HOLD.isDown();
+        if (VehicleKeys.pressed(VehicleKeys.EJECT) && isAboard(mc)) {
+            if (held) {
+                ClientPlayNetworking.send(new VehiclePayloads.Work(VehiclePayloads.Control.EJECT));
+            } else if (mc.player != null) {
+                mc.player.sendOverlayMessage(Component.translatable("gui.modern_warfare.plane.eject", VehicleKeys.eject()));
+            }
         }
-        if (pressed && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity) {
+        if (VehicleKeys.pressed(VehicleKeys.SWITCH_SEAT) && isAboard(mc)) {
+            ClientPlayNetworking.send(new VehiclePayloads.SwitchSeat());
+        }
+        if (VehicleKeys.pressed(VehicleKeys.JACKS) && isAboard(mc)) {
+            ClientPlayNetworking.send(new FirePayloads.Jacks());
+        }
+        // Everywhere else in the game this gets you out
+        if (mc.player != null && isAboard(mc) && mc.options.keyShift.isDown()) {
+            mc.player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.get_out", VehicleKeys.name(VehicleKeys.GET_OUT)));
+        }
+    }
+
+    private static boolean isAboard(Minecraft mc) {
+        return mc.player != null && mc.player.getVehicle() instanceof VehicleEntity;
+    }
+
+    private static void press(Minecraft mc, KeyMapping key, VehiclePayloads.Control control) {
+        if (VehicleKeys.pressed(key) && isAboard(mc)) {
             ClientPlayNetworking.send(new VehiclePayloads.Work(control));
         }
     }
@@ -138,9 +117,8 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         FirePayloads.Hold now = LET_GO;
         if (player != null && player.getVehicle() instanceof VehicleEntity vehicle
                 && vehicle.isGunner(player) && !GunnerSight.isOn()) {
-            Input keys = player.input.keyPresses;
-            now = new FirePayloads.Hold((keys.left() ? 1 : 0) - (keys.right() ? 1 : 0),
-                    (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0), keys.jump());
+            now = new FirePayloads.Hold(VehicleKeys.axis(VehicleKeys.AIM_LEFT, VehicleKeys.AIM_RIGHT),
+                    VehicleKeys.axis(VehicleKeys.AIM_UP, VehicleKeys.AIM_DOWN), VehicleKeys.SECOND_TRIGGER.isDown());
         }
         if (player != null && (!now.equals(held) || (!now.equals(LET_GO) && player.tickCount % HOLD_TICKS == 0))) {
             ClientPlayNetworking.send(now);
@@ -174,14 +152,6 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         return INSTANCE.heading;
     }
 
-    static Component smokeKey() {
-        return SMOKE.getTranslatedKeyMessage();
-    }
-
-    static Component gearKey() {
-        return JACKS.getTranslatedKeyMessage();
-    }
-
     /** Which way the player is looking, in degrees from straight ahead. */
     public static float lookYaw(LocalPlayer player) {
         return player.getYRot() - INSTANCE.heading;
@@ -194,27 +164,27 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         if (player == null || vehicle.driverSeat() != player) {
             return null;
         }
-        Input keys = player.input.keyPresses;
-        double throttle = (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0);
-        double steer = (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0);
         if (vehicle.spec().rotor().isPresent()) {
-            double climb = (keys.jump() ? 1 : 0) - (keys.shift() ? 1 : 0);
-            return keys.sprint() ? new DriverInput(throttle, AirSight.steer(vehicle, 0), true, climb, steer)
-                    : new DriverInput(throttle, AirSight.steer(vehicle, steer), true, climb, 0);
+            return new DriverInput(VehicleKeys.axis(VehicleKeys.FLY_FORWARD, VehicleKeys.FLY_BACK),
+                    AirSight.steer(vehicle, VehicleKeys.axis(VehicleKeys.TURN_LEFT, VehicleKeys.TURN_RIGHT)), true,
+                    VehicleKeys.axis(VehicleKeys.CLIMB, VehicleKeys.SINK), VehicleKeys.axis(VehicleKeys.SLIDE_LEFT, VehicleKeys.SLIDE_RIGHT));
         }
         if (vehicle.spec().wing().isPresent()) {
-            return DriverInput.flying(throttle, steer, keys.jump(), PilotLook.aim(player));
+            return DriverInput.flying(VehicleKeys.axis(VehicleKeys.THROTTLE_UP, VehicleKeys.THROTTLE_DOWN),
+                    VehicleKeys.axis(VehicleKeys.ROLL_LEFT, VehicleKeys.ROLL_RIGHT), VehicleKeys.WHEEL_BRAKE.isDown(), PilotLook.aim(player));
         }
+        double throttle = VehicleKeys.axis(VehicleKeys.FORWARD, VehicleKeys.BACK);
+        double steer = VehicleKeys.axis(VehicleKeys.LEFT, VehicleKeys.RIGHT);
         if (vehicle.isBraced()) {
             VehicleLauncher launcher = vehicle.launcher();
             boolean hasCrane = launcher != null && launcher.rack().crane() != null;
             if (throttle != 0) {
                 player.sendOverlayMessage(Component.translatable(hasCrane ? "message.modern_warfare.crane.working" : "message.modern_warfare.launcher.raise_jacks",
-                        JACKS.getTranslatedKeyMessage()));
+                        VehicleKeys.name(VehicleKeys.JACKS)));
             }
             return new DriverInput(0, steer, true);
         }
-        return new DriverInput(throttle, steer, keys.jump());
+        return new DriverInput(throttle, steer, VehicleKeys.HANDBRAKE.isDown());
     }
 
     @Override
@@ -237,16 +207,6 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         if (riding != vehicle) {
             riding = vehicle;
             heading = vehicle.getYRot();
-            if (vehicle.spec().rotor().isPresent() && vehicle.driverSeat() == player) {
-                var keys = Minecraft.getInstance().options;
-                player.sendOverlayMessage(Component.translatable("message.modern_warfare.helicopter.keys", keys.keyJump.getTranslatedKeyMessage(),
-                        keys.keyShift.getTranslatedKeyMessage(), keys.keySprint.getTranslatedKeyMessage()));
-            }
-            if (vehicle.spec().wing().isPresent() && vehicle.driverSeat() == player) {
-                var keys = Minecraft.getInstance().options;
-                player.sendOverlayMessage(Component.translatable("message.modern_warfare.plane.keys", keys.keyUp.getTranslatedKeyMessage(),
-                        keys.keyDown.getTranslatedKeyMessage(), JACKS.getTranslatedKeyMessage(), radarKey(), keys.keySprint.getTranslatedKeyMessage()));
-            }
             float ahead = heading + (float) vehicle.seatFacing(Math.max(0, vehicle.seatOf(player)));
             player.setYRot(ahead);
             player.yRotO = ahead;

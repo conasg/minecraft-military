@@ -64,7 +64,7 @@ final class PlaneHud {
     static void draw(GuiGraphicsExtractor g, Minecraft mc, VehicleEntity plane, VehicleState now, int x, int y, double height, float partialTick) {
         if (plane.damage().isWreck()) {
             if (plane.isFlying()) {
-                g.centeredText(mc.font, eject(mc), x, y + 16, RED);
+                g.centeredText(mc.font, eject(), x, y + 16, RED);
             }
             return;
         }
@@ -100,7 +100,7 @@ final class PlaneHud {
             g.text(mc.font, Component.translatable(gear < 1 ? "gui.modern_warfare.plane.wheels_moving" : "gui.modern_warfare.plane.wheels_down"), x + COLUMN, y + 24, gear < 1 ? AMBER : GREEN);
         }
         if (PilotLook.isLookingAround()) {
-            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.plane.looking"), x, y + 58, DIM);
+            g.centeredText(mc.font, Component.translatable(PilotLook.isAutopilot() ? "gui.modern_warfare.plane.autopilot" : "gui.modern_warfare.plane.looking"), x, y + 58, DIM);
         }
         if (mc.player != null) {
             ArmsHud.draw(g, mc.player, plane, x - COLUMN - 104, x + COLUMN + 32, y - 48, partialTick);
@@ -109,7 +109,7 @@ final class PlaneHud {
         int line = ThreatHud.draw(g, mc, plane, x, y, y + 16, partialTick);
         List<Component> warnings = warnings(plane, now, height, flying);
         if (flying && (!plane.isRunning() || plane.damage().isWingLost(true) || plane.damage().isWingLost(false))) {
-            warnings.add(eject(mc));
+            warnings.add(eject());
         }
         for (Component warning : warnings) {
             g.centeredText(mc.font, warning, x, line, RED);
@@ -117,8 +117,8 @@ final class PlaneHud {
         }
     }
 
-    private static Component eject(Minecraft mc) {
-        return Component.translatable("gui.modern_warfare.plane.eject", mc.options.keyJump.getTranslatedKeyMessage(), mc.options.keyShift.getTranslatedKeyMessage());
+    private static Component eject() {
+        return Component.translatable("gui.modern_warfare.plane.eject", VehicleKeys.eject());
     }
 
     /** The horizon, and a rung for every ten degrees above and below it, in front of the nose. */
@@ -189,7 +189,7 @@ final class PlaneHud {
             return out;
         }
         if (forgotWheels(plane, now, height)) {
-            out.add(Component.translatable("gui.modern_warfare.plane.no_wheels", VehicleDriver.gearKey()));
+            out.add(Component.translatable("gui.modern_warfare.plane.no_wheels", VehicleKeys.name(VehicleKeys.GEAR)));
         }
         if (isSlow(plane, now, height)) {
             out.add(Component.translatable("gui.modern_warfare.plane.too_slow"));

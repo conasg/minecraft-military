@@ -43,13 +43,13 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
 - **Default Keybinds (`modern_warfare`):**
   - `Tab` — Tactical Workspace (EUD Tablet / VHF Radio; requires equipped item in dedicated Tablet / Comms inventory slot)
   - `V` — Radio Push-To-Talk (when Tactical Radio is equipped in Comms slot)
-  - `Z` — change seat in a vehicle; from the wheel it goes to the gunner's seat first (`VehicleSpec.seatAfter`). Movement keys drive, jump is the handbrake, sneak gets out.
-  - `R` / `C` — at a turret's sight: change shells or missiles / thermal view. In a loader's seat, holding left click loads faster. Left click fires the cannon or a missile, jump the machine gun beside it. Right click opens and closes the sight, the wheel zooms. The commander has the same sight and holds left click to take the gun.
-  - `H` / `B` / `N` — in a vehicle: head lamps (driver) / your own window / fire the smoke grenades (crew).
-  - `G` — lower or raise a rocket launcher's jacks, work the HIMARS's crane, or move a ramp. In its gunner's seat the movement keys aim and jump fires.
-  - Helicopter: movement keys fly ahead, back and turn; jump climbs, sneak sinks, sprint with left or right slides. Jump and sneak together bail out in the air.
-  - Plane: it flies where you look. Forward and back work the throttle (all the way back is the airbrakes), left and right roll it or steer on the ground, jump is the wheel brake, `G` the wheels, `B` the radar, holding sprint looks around. Jump and sneak together eject.
-  - An aircraft's weapons, from either seat (a plane's right click looks around without steering): look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
+  - In a vehicle, `VehicleKeys` gives each seat its own set of keys, and the game's own keys on the same buttons do nothing meanwhile. All can be changed under Options > Controls. The list shows after sitting down and with `K`.
+  - Any vehicle: `F` get out (only where it stands still on the ground), `Z` change seat (from the wheel to the gunner's seat first, `VehicleSpec.seatAfter`), `H` lights (driver), `B` your own window, `G` jacks, crane or ramp, `N` smoke grenades. Sneaking does not get anybody out.
+  - Driving: `W` `A` `S` `D`, `Space` handbrake.
+  - Turret: `R` change shells or missiles, `C` thermal view, left click fires, `Space` the machine gun beside it. Right click opens and closes the sight, the wheel zooms. In a loader's seat, holding left click loads faster. The commander has the same sight and holds left click to take the gun. In a rocket launcher's gunner's seat `W` `A` `S` `D` aim and `Space` fires.
+  - Helicopter: `W` `S` ahead and back, `A` `D` turn, `Q` `E` slide, `Space` climbs, `Left Shift` sinks. There is no way out in the air.
+  - Plane: it flies where you look. `W` `S` throttle (all the way back is the airbrakes), `A` `D` roll or steer on the ground, `Space` wheel brakes, `G` the wheels, `B` the radar, hold `Left Alt` to look around without steering. `Left Shift` + `X` ejects.
+  - An aircraft's weapons, from either seat: look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
   - Falling with a parachute on: `Space` opens it, then `W` `A` `S` `D` steer.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
@@ -166,6 +166,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - A helicopter has a `RotorSpec` (`:core`) and `Rotor` flies it: it works out the lean and lift for the speed, climb and turn asked for. `VehicleBody.turnRotor` must run every tick in every game, also where the body is only watched. `RotorTest` holds how it flies, glides without engines, limps on weak ones and spins without its tail rotor.
 - An aircraft destroyed in the air is `falling`: a wreck that keeps its speed and its crew until it lands, and only then goes through `ruin` and `ImpactEffects.burnCrashSite`. A missile hurts it through `VehicleEntity.pepper`, guns and lasers through `strafe` and `burn`. `isWorthShootingDown` is what every air defence asks.
 - In GameTests a mock player as pilot leaves the server flying it, hands off. Guns left standing by finished tests shoot at them, so call `removeForeignGuns` first. Keep helicopters above the arena: its walls are closer than the blades are long. Load one with `Rotor` 1 to start in the air.
+- Every key used in a seat is a binding in `VehicleKeys`: add it there, to `of(...)` and `SEATS`, and give it a name and a `.short` one in the lang file. Never read `options.keyUp` and the like in a vehicle: `KeyMappingMixin` keeps them quiet. Only left and right click stay the game's own.
+- While any screen is open, a plane holds its course (`PilotLook.isAutopilot`).
+- `VehicleEntity.mayLeave` says who may climb out, `letOut` does it and `eject` fires the seat, also from a wreck in the air. A plane without its pilot noses over by itself (`unmanned`), keeps its land loaded and always goes up when it lands. In creative mode a blow removes a vehicle only when nobody is aboard.
 - `Parachutes` holds who sits on an ejection seat or hangs under a canopy, for the item and the seat alike. `Canopy` (`:core`) is how one sinks and steers; the player's own game moves them (`ParachuteRider`). `ParachuteRenderer` draws canopies and seats, `ParachuteLayer` the pack and the pose. Models come from `build_parachute.py`.
 - An aircraft's small lamps are `Beacon`s in its `Fittings`. `AirfieldLights` draws their glow and that of the Runway Light block (`build_runway_light.py`), which stays visible from far away. Its landing beam reaches farther than head lamps and is aimed a little down (`Headlights.LANDING`, `Way`).
 - Window glass is drawn after everything else (`BEHIND_GLASS_FIRST`), because the game picks the order of see-through things by chance and glass hides what comes later.

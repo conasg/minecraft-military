@@ -113,7 +113,7 @@ public final class ThreatHud {
                 var arms = vehicle.arms();
                 boolean armed = arms != null && arms.store().decoys() > 0;
                 yield new Line(Threat.isTimeForDecoys(seconds) && armed
-                        ? Component.translatable("gui.modern_warfare.threat.decoys", VehicleDriver.smokeKey())
+                        ? Component.translatable("gui.modern_warfare.threat.decoys", VehicleKeys.name(VehicleKeys.DECOYS))
                         : seconds > LONGEST_COUNT ? Component.translatable("gui.modern_warfare.threat.missile")
                         : Component.translatable("gui.modern_warfare.threat.missile_in", String.format(Locale.ROOT, "%.0f", Math.ceil(seconds))), RED);
             }

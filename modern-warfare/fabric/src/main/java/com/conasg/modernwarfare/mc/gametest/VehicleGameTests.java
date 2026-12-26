@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.connectedPlayer;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 
 import com.conasg.modernengineering.core.Diesel;
@@ -384,6 +385,48 @@ public class VehicleGameTests {
         VehicleEntity copy = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, helper.getLevel(), Vehicles.UTILITY_TRUCK);
         copy.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), out.buildResult()));
         return copy;
+    }
+
+    /** People get out where it stands, by their own key, and nobody makes a vehicle vanish from under anybody. */
+    public void vehicleLetsPeopleOutOnlyWhenItStands(GameTestHelper helper) {
+        VehicleEntity truck = VehicleEntity.create(helper.getLevel(), Vehicles.UTILITY_TRUCK);
+        if (truck == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        for (int x = 0; x <= 12; x++) {
+            for (int z = 0; z <= 12; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        truck.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 1, 4))), 0);
+        helper.getLevel().addFreshEntity(truck);
+        ServerPlayer driver = connectedPlayer(helper);
+        ServerPlayer vandal = connectedPlayer(helper);
+        helper.runAfterDelay(3, () -> {
+            sit(driver, truck, 0);
+            driver.setShiftKeyDown(true);
+            driver.rideTick();
+            check(driver.getVehicle() == truck, "sneaking does not get them out");
+            driver.setShiftKeyDown(false);
+            var now = truck.state();
+            truck.driveTo(driver, new VehicleState(now.position(), now.rotation(), new com.conasg.modernwarfare.core.math.Vec3(0, 0, 6), now.spin(), 0, 1));
+            truck.work(driver, VehiclePayloads.Control.GET_OUT);
+            check(driver.getVehicle() == truck, "not while it is moving");
+            truck.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(vandal), 1);
+            check(!truck.isRemoved() && driver.getVehicle() == truck, "nor can a creative player take it away from under them");
+            truck.driveTo(driver, now);
+            truck.work(driver, VehiclePayloads.Control.GET_OUT);
+            check(driver.getVehicle() == null, "but once it stands they can");
+            truck.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(driver), 1);
+            check(!truck.isRemoved(), "a last click as they get out does no harm");
+        });
+        helper.runAfterDelay(30, () -> {
+            truck.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(vandal), 1);
+            check(truck.isRemoved(), "empty, it goes as before");
+            driver.discard();
+            vandal.discard();
+            helper.succeed();
+        });
     }
 
     /** Runway lights change colour by hand, go out with a signal and fall with the ground under them. */

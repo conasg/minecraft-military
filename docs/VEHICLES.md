@@ -214,6 +214,14 @@ How ours works.
 - **Smoke grenades** (if it has tubes): N, by any of the crew, fires all that are loaded. Load them by hand from outside.
   A vehicle from the Vehicle Bay comes without any.
 
+### Keys and getting out
+
+- Each seat has its own keys, in five groups in the game's Controls menu, and all of them can be changed. While somebody sits
+  there the game's own keys on the same buttons do nothing: E slides the helicopter and does not open the inventory.
+- The keys are listed for ten seconds after sitting down, and whenever K is pressed.
+- F gets out, only where the vehicle stands on the ground or in water. Sneaking never does. The Gripen's pilot can eject.
+- In creative mode hitting a vehicle removes it only when nobody is aboard, and not in the second after somebody got out.
+
 ### Parachute
 
 - Worn like an elytra, made of wool, string, leather and an iron ingot. Space opens it while falling. It sinks 3.4 blocks a
@@ -359,10 +367,9 @@ How ours works:
 - Public figures (the US Army, Aerospaceweb, GlobalSecurity, Army Recognition): two seats one behind the other, a hull
   of about 15 m, four blades 14.63 m across, 293 km/h at most, a climb of about 13 m/s, about 7.3 t. Ours has the size
   and weight, but tops out at 45 blocks/s (162 km/h), so that land and other players' games keep up.
-- W and S fly ahead and back, A and D turn, jump climbs and sneak sinks. Holding sprint makes A and D slide sideways. With
+- W and S fly ahead and back, A and D turn, Q and E slide sideways, Space climbs and Left Shift sinks. With
   no key pressed it comes to a stop and keeps its height, as a real one can hold itself in a hover.
-- Sneaking must not throw the pilot out. In the air only jump and sneak together let go. After a landing the sneak key has
-  to be let up first.
+- There is no way out in the air: no ejection seats, so the crew land it or go down with it.
 - The rotor needs 8 s to start. It lifts along its own axis, so to go anywhere the machine leans that way.
 - The blades cut leaves. Anything harder breaks them, and they kill whoever walks into them. The bay asks for a zone the
   blades fit in.
@@ -413,16 +420,17 @@ gun follows whichever helmet has it, and either seat can fire anything.
   for landing on roads. Ours has the size, weighs 8.5 t and tops out at 78 blocks/s (280 km/h), so that land can keep up.
 - **It flies where the pilot looks.** The plane banks, pulls and levels out by itself. W and S are the throttle, which stays
   where it is left: full thrust at 80 %, a short stop, then the afterburner. S past zero opens the airbrakes. A and D
-  roll it by hand, or steer the nose wheel. G works the wheels. Holding sprint looks around without steering.
+  roll it by hand, or steer the nose wheel. G works the wheels. Holding Left Alt looks around without steering.
 - **Take-off:** hold W, and at about 85 km/h look up a little. About 60 blocks from standing still with the afterburner.
 - **Landing:** throttle back, wheels down below 160 km/h, look at the start of the runway, level out just above it. S and
   jump brake; the front wings tip over to help. S at a standstill rolls it slowly backwards.
 - Below 20 blocks/s the wings no longer carry it: the nose drops until it is faster. The harder it turns the faster it
   must be, and turning costs speed. At cruising speed it pulls about 3.6 G and turns a right angle in two seconds.
 - Without its engine it glides. With one wing gone it rolls and falls. Belly landings are possible, if gentle.
-- **Jump and sneak together eject the pilot**, also on the way down after being shot down. The seat costs two hearts but
-  never the last of them, throws them some 16 blocks up, and drops away as the parachute opens. The plane flies on, noses
-  over by itself and burns where it lands.
+- **Left Shift and X together eject the pilot**, at any height and also on the way down after being shot down. The seat costs
+  two hearts but never the last of them, throws them some 16 blocks up, and drops away as the parachute opens. The plane
+  flies on, noses over by itself and burns where it lands.
+- With the tablet, the inventory or any other screen open it holds its course, and levels out if it was sinking.
 - Water is as hard as ground to something fast. Ditching slowly only gets it wet.
 - The display shows the horizon, where the plane really goes (the ring) and where its nose points, and warns TOO SLOW, PULL UP
   and WHEELS ARE UP.
