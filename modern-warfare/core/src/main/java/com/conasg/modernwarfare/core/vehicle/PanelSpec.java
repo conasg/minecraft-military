@@ -18,14 +18,16 @@ public record PanelSpec(String id, List<Integer> seats, boolean onTurret, Vec3 a
                         List<Switch> switches) {
 
     /** What a screen shows. */
-    public enum View { DRIVER, GUNNER, COMMANDER, LOADER, MAP, LAUNCHER, GEARS, FLIGHT }
+    public enum View { DRIVER, GUNNER, COMMANDER, LOADER, MAP, LAUNCHER, GEARS, FLIGHT, JET }
 
     /** What a needle shows. */
     public enum Reading { SPEED, REVS, FUEL, ENGINE, OIL, TEMP, VOLTS, AIR }
 
     /** What a small lamp tells. */
     public enum Telltale {
-        HEADLIGHTS(false), FUEL(true), ENGINE(true), TRACKS(true), TURRET(true), LOADED(false), SMOKE(false), BRAKES(true);
+        HEADLIGHTS(false), FUEL(true), ENGINE(true), TRACKS(true), TURRET(true), LOADED(false), SMOKE(false), BRAKES(true),
+        /** The wheels of a plane are down and locked. */
+        WHEELS(false);
 
         private final boolean warns;
 
@@ -40,7 +42,7 @@ public record PanelSpec(String id, List<Integer> seats, boolean onTurret, Vec3 a
     }
 
     /** What a switch does. */
-    public enum Job { HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS }
+    public enum Job { HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR }
 
     /** What a switch looks like. */
     public enum Shape { TOGGLE, KNOB, BUTTON, CRANK }

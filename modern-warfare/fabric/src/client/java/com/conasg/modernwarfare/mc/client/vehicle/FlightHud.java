@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What a helicopter's crew read in front of one eye, whichever way they look: speed, height, heading and warnings. */
+/** What an aircraft's crew read in front of one eye, whichever way they look: speed, height, heading and warnings. */
 public final class FlightHud {
 
     private static final int GREEN = 0xFF7DFF8C;
@@ -48,7 +48,7 @@ public final class FlightHud {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.gui.screen() != null || !(player.getVehicle() instanceof VehicleEntity vehicle)
-                || vehicle.spec().rotor().isEmpty() || vehicle.damage().isWreck()) {
+                || !vehicle.spec().flies() || (vehicle.damage().isWreck() && vehicle.spec().wing().isEmpty())) {
             return;
         }
         VehicleState now = vehicle.state(partialTick);
@@ -57,7 +57,7 @@ public final class FlightHud {
         drawHeading(g, mc, now, x, Math.max(18, y - 86));
 
         double height = height(vehicle);
-        String speed = String.valueOf(Math.round(now.velocity().horizontalLength() * 3.6));
+        String speed = String.valueOf(Math.round((vehicle.spec().wing().isPresent() ? now.velocity().length() : now.velocity().horizontalLength()) * 3.6));
         g.text(mc.font, speed, x - COLUMN - mc.font.width(speed), y - 4, GREEN);
         g.text(mc.font, "km/h", x - COLUMN - mc.font.width("km/h"), y + 7, DIM);
         g.text(mc.font, String.valueOf(Math.round(height)), x + COLUMN, y - 4, height < 8 && vehicle.isFlying() ? AMBER : GREEN);
@@ -72,6 +72,10 @@ public final class FlightHud {
         g.fill(bar - 1, Math.min(y, tip), bar + 2, Math.max(y, tip) + 1, now.velocity().y() < -8 ? AMBER : GREEN);
 
         double rotor = vehicle.rotorSpeed();
+        if (vehicle.spec().wing().isPresent()) {
+            PlaneHud.draw(g, mc, vehicle, now, x, y, height, partialTick);
+            return;
+        }
         String turns = Math.round(rotor * 100) + "%";
         g.text(mc.font, Component.translatable("gui.modern_warfare.flight.rotor", turns), x - COLUMN - 34, y + TALL - 8, rotor < 0.8 ? AMBER : DIM);
         ArmsHud.draw(g, player, vehicle, x - COLUMN - 104, x + COLUMN + 32, y - 26, partialTick);

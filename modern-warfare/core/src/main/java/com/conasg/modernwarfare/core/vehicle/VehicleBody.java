@@ -13,7 +13,7 @@ import java.util.List;
 public final class VehicleBody {
 
     /** Heavier than Earth's, to match how things fall in Minecraft. */
-    static final double GRAVITY = 18.0;
+    public static final double GRAVITY = 18.0;
     private static final int STEPS = 10;
     /** Below this the tyres push from higher up than they touch, so that a tight turn does not tip it over. */
     private static final double STEADYING = 0.65;
@@ -42,6 +42,7 @@ public final class VehicleBody {
     /** What all the wheels' loads add up to. */
     private final double loads;
     private final Rotor rotor;
+    private final Wing wing;
 
     private VehicleState state;
     private Vec3 centre;
@@ -67,6 +68,7 @@ public final class VehicleBody {
         this.support = new double[compression.length];
         this.loads = spec.wheels().stream().mapToDouble(WheelSpec::load).sum();
         this.rotor = spec.rotor().map(r -> new Rotor(r, spec.engine().topSpeed())).orElse(null);
+        this.wing = spec.wing().map(Wing::new).orElse(null);
         set(state);
     }
 
@@ -87,6 +89,9 @@ public final class VehicleBody {
         velocity = next.velocity();
         spin = next.spin();
         steer = next.steer();
+        if (wing != null) {
+            wing.setThrottle(next.throttle());
+        }
     }
 
     /**
@@ -107,22 +112,68 @@ public final class VehicleBody {
         }
     }
 
-    /** One tick of the rotor speeding up or slowing down, whoever is working out where the vehicle goes. */
+    /** Whether a plane has lost its wings. */
+    public void loseWings(boolean left, boolean right) {
+        if (wing != null) {
+            wing.lose(left, right);
+        }
+    }
+
+    /**
+     * One tick of an aircraft's engine and rotor speeding up or slowing down and its wheels folding, whoever is working
+     * out where the vehicle goes.
+     */
     public void turnRotor(boolean running) {
         if (rotor != null) {
             rotor.spin(running, state);
         }
+        if (wing != null) {
+            wing.work(running);
+        }
     }
 
-    /** How fast the rotor turns, from 0 to 1. */
+    /** How fast the rotor or a plane's engine turns, from 0 to 1. */
     public double rotorSpeed() {
-        return rotor == null ? 0 : rotor.revs();
+        return rotor != null ? rotor.revs() : wing == null ? 0 : wing.revs();
     }
 
     public void setRotorSpeed(double value) {
         if (rotor != null) {
             rotor.setRevs(value);
         }
+        if (wing != null) {
+            wing.setRevs(value);
+        }
+    }
+
+    /** How far down a plane's wheels are, from 0 to 1. */
+    public double gear() {
+        return wing == null ? 1 : wing.gear();
+    }
+
+    /** Puts the wheels up or down at once. */
+    public void setGear(boolean down) {
+        if (wing != null) {
+            wing.setGear(down ? 1 : 0);
+            wing.wantWheels(down);
+        }
+    }
+
+    /** Starts them folding, or coming down. */
+    public void wantWheels(boolean down) {
+        if (wing != null) {
+            wing.wantWheels(down);
+        }
+    }
+
+    /** How hard a plane's wings lift, 1 being as much as it weighs. */
+    public double load() {
+        return wing == null ? 1 : wing.load();
+    }
+
+    /** How far a plane's nose points above the way it flies, in radians. */
+    public double noseAbovePath() {
+        return wing == null ? 0 : wing.nose();
     }
 
     private static double radius(VehicleSpec spec, int i, int flatWheels) {
@@ -177,6 +228,9 @@ public final class VehicleBody {
         double wantSteer = Vec3.clamp(input.steer(), -1, 1);
         double turn = spec.steering().rate() * 0.05 * (wantSteer * steer <= 0 ? 1.6 : 1);
         steer += Vec3.clamp(wantSteer - steer, -turn, turn);
+        if (wing != null) {
+            wing.hold(input);
+        }
         for (int i = 0; i < STEPS; i++) {
             step(input, ground, dt);
             for (VehicleBody other : others) {
@@ -186,7 +240,7 @@ public final class VehicleBody {
                 other.drift(dt);
             }
         }
-        state = capture(rotor == null ? input.throttle() : Math.min(1, rotor.load() * rotor.revs() / spec.rotor().orElseThrow().lift()));
+        state = capture(wing != null ? wing.throttle() : rotor == null ? input.throttle() : Math.min(1, rotor.load() * rotor.revs() / spec.rotor().orElseThrow().lift()));
     }
 
     private VehicleState capture(double throttle) {
@@ -220,7 +274,16 @@ public final class VehicleBody {
             velocity = velocity.add(moment.push());
             spin = spin.add(moment.twist());
         }
-        rollOnWheels(depth > 1 ? new DriverInput(0, input.steer(), input.handbrake()) : input, ground, up, dt);
+        if (wing != null && righting <= 0) {
+            Rotor.Moment moment = wing.fly(input, capture(0), wheelsDown > 0, depth > 1 ? 0 : power, dt);
+            velocity = velocity.add(moment.push());
+            spin = spin.add(moment.twist());
+        }
+        if (wing != null && !wing.standsOnWheels()) {
+            wheelsDown = 0;
+        } else {
+            rollOnWheels(depth > 1 ? new DriverInput(0, input.steer(), input.handbrake()) : wing != null ? wing.onWheels(input) : input, ground, up, dt);
+        }
         bump(ground);
 
         centre = centre.add(velocity.scale(dt));

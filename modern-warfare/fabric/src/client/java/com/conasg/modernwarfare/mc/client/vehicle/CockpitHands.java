@@ -96,6 +96,7 @@ public final class CockpitHands {
             case CRANE -> VehiclePayloads.Control.CRANE;
             case FIRE -> VehiclePayloads.Control.FIRE;
             case JACKS -> VehiclePayloads.Control.JACKS;
+            case GEAR -> VehiclePayloads.Control.GEAR;
         }));
         return true;
     }
@@ -119,6 +120,7 @@ public final class CockpitHands {
                     + (turret == null ? ShellKind.HEAT : turret.gun().chosen()).name().toLowerCase(Locale.ROOT)));
             case STOW -> Component.translatable(key + (launcher == null ? "" : ".launcher"));
             case JACKS -> Component.translatable(key + (launcher != null && launcher.rack().jacksWanted() ? ".on" : ".off"));
+            case GEAR -> Component.translatable(key + (mine.wantsWheels() ? ".on" : ".off"));
             case HORN, LAY, CRANE, FIRE -> Component.translatable(key);
         };
         int x = g.guiWidth() / 2;

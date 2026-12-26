@@ -25,12 +25,14 @@ import java.util.function.IntPredicate;
  * @param fittings its lamps, windows that open and smoke grenades
  * @param rotor    what lifts it, if it is a helicopter
  * @param arms     what an aircraft fights with
+ * @param wing     what lifts it, if it is a plane
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
                           List<CargoSpec> cargo, Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks,
-                          Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings, Optional<RotorSpec> rotor, Optional<ArmsSpec> arms) {
+                          Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings, Optional<RotorSpec> rotor, Optional<ArmsSpec> arms,
+                          Optional<WingSpec> wing) {
 
     /** One that stays on the ground. */
     public VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels, Suspension suspension,
@@ -39,7 +41,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
                        Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks, Optional<RampSpec> ramp,
                        Optional<TurretSpec> turret, Fittings fittings) {
         this(id, mass, balance, hull, wheels, suspension, engine, voice, steering, grip, wading, fuel, seats, health, parts,
-                cargo, launcher, tracks, ramp, turret, fittings, Optional.empty(), Optional.empty());
+                cargo, launcher, tracks, ramp, turret, fittings, Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     /**
@@ -88,6 +90,11 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         seats = List.copyOf(seats);
         parts = List.copyOf(parts);
         cargo = List.copyOf(cargo);
+    }
+
+    /** Whether it can leave the ground. */
+    public boolean flies() {
+        return rotor.isPresent() || wing.isPresent();
     }
 
     /** Heavy enough to push a tree over. */

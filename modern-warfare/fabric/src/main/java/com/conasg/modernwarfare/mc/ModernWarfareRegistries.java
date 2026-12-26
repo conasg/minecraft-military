@@ -150,6 +150,8 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.PZH), 3.6f, 3.2f, 16, 20);
     public static final EntityType<VehicleEntity> APACHE = registerEntity("apache",
             (type, level) -> new VehicleEntity(type, level, Vehicles.APACHE), 5.2f, 4.0f, 32, 20);
+    public static final EntityType<VehicleEntity> GRIPEN = registerEntity("gripen",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.GRIPEN), 6.0f, 4.4f, 32, 20);
     public static final EntityType<FallingTreeEntity> FALLING_TREE =
             registerEntity("falling_tree", FallingTreeEntity::new, 2.0f, 2.0f, 10, 20);
     public static final EntityType<RocketPodEntity> ROCKET_POD_ENTITY =

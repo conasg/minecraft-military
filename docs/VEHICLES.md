@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000 and Apache are built). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000, Apache and Gripen are built). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -395,9 +395,26 @@ gun follows whichever helmet has it, and either seat can fire anything.
 - Sounds are borrowed for now: the Bradley's cannon a little lower, and the TOW's launch, higher for rockets.
 - Not yet: other kinds of rocket.
 
-### Planes, later
+## JAS 39C Gripen (built, no weapons yet)
 
-- A plane gets a `WingSpec` beside `RotorSpec` and its own piece of physics beside `Rotor`; the body, damage, falling wrecks,
-  radar, bay, blueprint kind, flight screen and the numbers before the eye are shared.
-- W and S will be the throttle. It needs a runway, wheels that fold away, and wings that can be lost.
-- `VehicleEntity.isFlying` and `mayLeave` ask for a rotor today; they are the places to widen.
+- Public figures (Saab, Aerospaceweb): one seat, 14.1 m long, 8.4 m across, 6.8 t empty, a short take-off, wheels stressed
+  for landing on roads. Ours has the size, weighs 8.5 t and tops out at 78 blocks/s (280 km/h), so that land can keep up.
+- **It flies where the pilot looks.** The plane banks, pulls and levels out by itself. W and S are the throttle, which stays
+  where it is left: full thrust at 80 %, a short stop, then the afterburner. S past zero opens the airbrakes. A and D
+  roll it by hand, or steer the nose wheel. G works the wheels. Holding sprint looks around without steering.
+- **Take-off:** hold W, and at about 85 km/h look up a little. About 60 blocks from standing still with the afterburner.
+- **Landing:** throttle back, wheels down below 160 km/h, look at the start of the runway, level out just above it. S and
+  jump brake; the front wings tip over to help. S at a standstill rolls it slowly backwards.
+- Below 20 blocks/s the wings no longer carry it: the nose drops until it is faster. The harder it turns the faster it
+  must be, and turning costs speed. At cruising speed it pulls about 3.6 G and turns a right angle in two seconds.
+- Without its engine it glides. With one wing gone it rolls and falls. Belly landings are possible, if gentle.
+- **Jump and sneak together eject the pilot**, also on the way down after being shot down: up, clear, and slowly down.
+- Water is as hard as ground to something fast. Ditching slowly only gets it wet.
+- The display shows the horizon, where the plane really goes (the ring) and where its nose points, and warns TOO SLOW, PULL UP
+  and WHEELS ARE UP.
+- **Land:** new land is made equally fast on all sides of a player, which left a pilot in unexplored country 4 to 6 chunks ahead at
+  full speed. The server now makes a lane in front of the plane first, and in the same flight there were always 10.
+- The jet is heard late, from where it was, higher as it comes and lower as it goes: the whine in front, the roar behind.
+- Mist trails from the wing tips when it pulls hard, and hot air shimmers behind the nozzle.
+- What the real screens look like is not public in detail, so ours are our own.
+- Not yet: weapons, and with them decoys and missile warnings, which belong to `VehicleArms`.

@@ -172,6 +172,17 @@ public final class VehicleDamage {
         return any;
     }
 
+    /** Whether a wing is gone. */
+    public boolean isWingLost(boolean left) {
+        for (int i = 0; i < parts.length; i++) {
+            PartSpec part = spec.parts().get(i);
+            if (part.kind() == PartSpec.Kind.WING && part.wheel() == (left ? 0 : 1) && isBroken(i)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Wear on every part of a kind, such as a rotor that has struck something. */
     public void wear(PartSpec.Kind kind, double amount) {
         for (int i = 0; i < parts.length; i++) {

@@ -1,0 +1,16 @@
+# The Gripen's control panel. The game and blender/build_gripen.py both read this file; what each kind of line means is
+# at the top of leopard.txt. The real one has three colour screens side by side. What ours show is our own.
+
+panel pilot hull seats=0 at=0,2.13,4.74 yaw=0 tilt=22 size=0.86,0.34
+screen FLIGHT -0.280 0.050 0.250 0.200
+screen MAP 0.000 0.050 0.280 0.200
+screen JET 0.280 0.050 0.250 0.200
+light HEADLIGHTS -0.390 -0.100 BEAM
+light FUEL -0.335 -0.100 FUEL
+light ENGINE 0.335 -0.100 ENG
+light TRACKS 0.390 -0.100 TYRE
+light WHEELS -0.215 -0.100 DOWN
+switch GEAR TOGGLE -0.140 -0.115 WHEELS
+switch HEADLIGHTS TOGGLE 0.140 -0.115 LIGHTS
+
+lever THRUST hull 0.34 1.86 4.18

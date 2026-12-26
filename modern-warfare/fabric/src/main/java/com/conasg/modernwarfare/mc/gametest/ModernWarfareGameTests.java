@@ -61,6 +61,10 @@ public final class ModernWarfareGameTests {
         reg("aircraft_hovers_with_hands_off", aircraftGameTests::aircraftHoversWithHandsOff);
         reg("aircraft_blades_cut_leaves_and_break_on_stone", aircraftGameTests::aircraftBladesCutLeavesAndBreakOnStone);
         reg("aircraft_wreck_flies_on_and_burns", aircraftGameTests::aircraftWreckFliesOnAndBurns);
+        reg("plane_wreck_flies_on_and_burns", aircraftGameTests::planeWreckFliesOnAndBurns);
+        reg("plane_breaks_on_water_at_speed", aircraftGameTests::planeBreaksOnWaterAtSpeed);
+        reg("plane_pilot_ejects_from_a_wreck", aircraftGameTests::planePilotEjectsFromAWreck);
+        reg("plane_pilot_ejects", aircraftGameTests::planePilotEjects);
         reg("aircraft_is_hit_by_a_real_missile", aircraftGameTests::aircraftIsHitByARealMissile);
         reg("aircraft_pilot_alone_fires_everything", aircraftGameTests::aircraftPilotAloneFiresEverything);
         reg("aircraft_is_loaded_on_the_ground", aircraftGameTests::aircraftIsLoadedOnTheGround);

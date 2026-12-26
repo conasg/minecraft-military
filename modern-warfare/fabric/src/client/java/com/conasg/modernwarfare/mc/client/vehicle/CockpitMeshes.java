@@ -15,6 +15,7 @@ import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
+import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.flight.Conv;
@@ -113,6 +114,9 @@ final class CockpitMeshes {
         int vehicle;
         double lift;
         double rotor;
+        /** Of a plane: how hard it pulls, and where its wheels are. */
+        double load;
+        double gear;
         double nose;
         double bank;
         double height;
@@ -124,6 +128,7 @@ final class CockpitMeshes {
         double braking;
         double turning;
         double raising;
+        boolean rotary;
         boolean[] windowOpen = new boolean[0];
         float[] cranked = new float[0];
         boolean armed;
@@ -147,7 +152,10 @@ final class CockpitMeshes {
             var engine = VehicleSound.engine(vehicle);
             this.vehicle = vehicle.getId();
             lift = now.throttle();
+            rotary = spec.rotor().isPresent();
             rotor = vehicle.rotorSpeed();
+            load = vehicle.load();
+            gear = vehicle.gear(partialTick);
             nose = Math.toDegrees(Math.asin(Math.clamp(now.forward().y(), -1, 1)));
             bank = FlightHud.bank(now);
             height = FlightHud.height(vehicle);
@@ -188,9 +196,9 @@ final class CockpitMeshes {
                     }
                 }
             }
-            tells = new Instruments(vehicle.spec().rotor().isPresent() ? now.velocity().horizontalLength() : now.forwardSpeed(), FASTEST, engine.revs(), engine.gear(), vehicle.isRunning(), vehicle.fuel().share(),
+            tells = new Instruments(vehicle.spec().wing().isPresent() ? now.velocity().length() : vehicle.spec().rotor().isPresent() ? now.velocity().horizontalLength() : now.forwardSpeed(), FASTEST, engine.revs(), engine.gear(), vehicle.isRunning(), vehicle.fuel().share(),
                     whole(vehicle, PartSpec.Kind.ENGINE), vehicle.damage().flatWheels() == 0, gun != null ? gun.turn(partialTick) : rack != null ? rack.turn : 0,
-                    gun != null ? loaded >= 1 : rack != null && rack.snag == Snag.NONE, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle));
+                    gun != null ? loaded >= 1 : rack != null && rack.snag == Snag.NONE, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle), vehicle.gear(partialTick) >= 1);
         }
 
         private static double whole(VehicleEntity vehicle, PartSpec.Kind kind) {
@@ -349,6 +357,10 @@ final class CockpitMeshes {
                 poseStack.rotate(Axis.XP.rotationDegrees((float) (-32 * pose.lift)));
                 yield "collective";
             }
+            case THRUST -> {
+                poseStack.rotate(Axis.XP.rotationDegrees((float) (-24 + 52 * Math.max(0, pose.lift))));
+                yield "gear";
+            }
         };
         moving.get(mesh).submit(poseStack, collector, fittings, light);
     }
@@ -376,7 +388,7 @@ final class CockpitMeshes {
                     case HEADLIGHTS -> BLUE;
                     case ENGINE, TRACKS, BRAKES -> RED;
                     case FUEL, TURRET -> AMBER;
-                    case LOADED, SMOKE -> GREEN;
+                    case LOADED, SMOKE, WHEELS -> GREEN;
                 };
                 canvas.rect(lamp.x() - 0.0065, lamp.y() - 0.0065, 0.013, 0.013, colour);
             }
@@ -389,6 +401,7 @@ final class CockpitMeshes {
                 case LOADER -> drawLoader(canvas, screen, pose);
                 case MAP -> drawMap(canvas, screen, pose);
                 case FLIGHT -> drawFlight(canvas, screen, pose);
+                case JET -> drawJet(canvas, screen, pose);
                 case LAUNCHER -> drawLauncher(canvas, screen, pose);
                 case GEARS -> canvas.text(pose.tells.gearName(), screen.x(), screen.y(), screen.height() * 0.6, screen.width() * 0.8, 0, GREEN);
             }
@@ -399,7 +412,7 @@ final class CockpitMeshes {
     private void submitSwitch(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose, PanelSpec panel, PanelSpec.Switch each) {
         String mesh = each.shape().name().toLowerCase(Locale.ROOT);
         if (each.shape() == Shape.TOGGLE) {
-            boolean on = each.job() == Job.HEADLIGHTS ? pose.tells.headlights() : pose.windowOpen[panel.seats().getFirst()];
+            boolean on = each.job() == Job.HEADLIGHTS ? pose.tells.headlights() : each.job() == Job.GEAR ? pose.gear > 0.5 : pose.windowOpen[panel.seats().getFirst()];
             poseStack.rotate(Axis.XP.rotationDegrees(on ? -FLICKED : FLICKED));
         } else if (each.shape() == Shape.KNOB) {
             int all = pose.choices.size();
@@ -531,11 +544,42 @@ final class CockpitMeshes {
         c.text(String.valueOf(Math.round(pose.height)), s.x() + w * 0.46, y, h * 0.09, w * 0.2, 1, pose.height < 10 ? AMBER : WHITE);
         c.text((pose.climb < -0.5 ? "DOWN " : "UP ") + Math.round(Math.abs(pose.climb)), s.x() + w * 0.46, y - h * 0.11, h * 0.05, w * 0.2, 1, FAINT);
         c.text(String.format("%03d", Math.floorMod(Math.round(Math.toDegrees(-pose.heading) + 180), 360L)), s.x(), s.y() + h * 0.42, h * 0.075, w * 0.3, 0, GREEN);
+        if (!pose.rotary) {
+            return;
+        }
         double low = s.y() - h * 0.43;
         c.text("ROTOR", s.x() - w * 0.46, low + h * 0.035, h * 0.05, w * 0.16, -1, FAINT);
         c.bar(s.x() - w * 0.28, low, w * 0.24, h * 0.07, pose.rotor, pose.rotor < 0.8 ? AMBER : GREEN);
         c.text("LIFT", s.x() + w * 0.04, low + h * 0.035, h * 0.05, w * 0.14, -1, FAINT);
         c.bar(s.x() + w * 0.20, low, w * 0.26, h * 0.07, pose.lift, GREEN);
+    }
+
+    /** For a jet's pilot: the throttle with its afterburner, the engine, the fuel, how hard it pulls, and the wheels. */
+    private static void drawJet(PanelCanvas c, PanelSpec.Screen s, Pose pose) {
+        double w = s.width();
+        double h = s.height();
+        double left = s.x() - w * 0.44;
+        double right = s.x() + w * 0.44;
+        double top = s.y() + h * 0.40;
+        double lever = Math.max(0, pose.lift);
+        boolean burning = lever > WingSpec.DRY + 0.01;
+        c.text("THRUST", left, top, h * 0.06, w * 0.3, -1, FAINT);
+        c.text(pose.lift < 0 ? "BRAKES" : burning ? "BURNER" : percent(lever / WingSpec.DRY) + "%", right, top, h * 0.07, w * 0.5, 1, pose.lift < 0 || burning ? AMBER : WHITE);
+        c.bar(left, top - h * 0.16, w * 0.88, h * 0.08, lever, burning ? AMBER : GREEN);
+        c.over();
+        c.rect(left + w * 0.88 * WingSpec.DRY, top - h * 0.17, 0.002, h * 0.10, WHITE);
+        double y = top - h * 0.27;
+        for (Object[] each : new Object[][] {{"ENGINE", pose.rotor, pose.rotor < 0.2 ? RED : GREEN}, {"FUEL", pose.tells.fuel(), health(pose.tells.fuel() * 2)}}) {
+            c.text((String) each[0], left, y, h * 0.055, w * 0.3, -1, FAINT);
+            c.bar(left + w * 0.34, y - h * 0.035, w * 0.54, h * 0.07, (double) each[1], (int) each[2]);
+            y -= h * 0.12;
+        }
+        c.text("PULL", left, y, h * 0.055, w * 0.3, -1, FAINT);
+        c.text(String.format(Locale.ROOT, "%.1f G", pose.load), right, y, h * 0.065, w * 0.5, 1, pose.load > 3.5 ? AMBER : WHITE);
+        y -= h * 0.14;
+        boolean moving = pose.gear > 0 && pose.gear < 1;
+        c.text("WHEELS", left, y, h * 0.055, w * 0.3, -1, FAINT);
+        c.text(moving ? "MOVING" : pose.gear >= 1 ? "DOWN" : "UP", right, y, h * 0.065, w * 0.5, 1, moving ? AMBER : pose.gear >= 1 ? GREEN : WHITE);
     }
 
     /** The land around with the vehicle in the middle, and beside it how everything is. */

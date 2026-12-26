@@ -38,6 +38,14 @@ public final class FlightChunkTickets {
     public static final TicketType REENTRY = Registry.register(
             BuiltInRegistries.TICKET_TYPE, ModernWarfare.id("reentry"), new TicketType(40L, LIVE_FLAGS));
 
+    /** Land in front of a plane with somebody in it. They bring their own land along, so this only has to be ready sooner. */
+    public static final TicketType PLANE = Registry.register(
+            BuiltInRegistries.TICKET_TYPE, ModernWarfare.id("plane"), new TicketType(40L, TicketType.FLAG_LOADING | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED));
+    /** In chunks: half the width of the lane, how far apart its pieces lie and where the last one is. */
+    private static final int LANE = 3;
+    private static final int LANE_STEP = 3;
+    private static final int LANE_ENDS = 12;
+
     private FlightChunkTickets() {
     }
 
@@ -69,6 +77,19 @@ public final class FlightChunkTickets {
 
     public static void keepDroneLoaded(Entity entity, int radius) {
         keepLoaded(entity, DRONE, radius);
+    }
+
+    /**
+     * The game makes new land equally fast on every side of a player. Somebody in a jet needs what lies ahead first, or
+     * they fly off the edge of it.
+     */
+    public static void prepareLane(ServerLevel level, Vec3 from, Vec3 velocity) {
+        double speed = velocity.horizontalLength();
+        int far = Math.min(LANE_ENDS, level.getServer().getPlayerList().getViewDistance());
+        for (int ahead = LANE_STEP; speed > 0 && ahead <= far; ahead += LANE_STEP) {
+            Vec3 at = from.add(velocity.scale(ahead * 16 / speed));
+            level.getChunkSource().addTicketWithRadius(PLANE, ChunkPos.containing(BlockPos.containing(at.x(), 0, at.z())), LANE);
+        }
     }
 
     public static void prewarmReentry(ServerLevel level, ChunkPos chunk, int radius) {

@@ -106,7 +106,7 @@ public final class Headlights {
         }
         List<VehicleEntity> lit = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof VehicleEntity vehicle && vehicle.isLit()) {
+            if (entity instanceof VehicleEntity vehicle && vehicle.isShining()) {
                 lit.add(vehicle);
             }
         }

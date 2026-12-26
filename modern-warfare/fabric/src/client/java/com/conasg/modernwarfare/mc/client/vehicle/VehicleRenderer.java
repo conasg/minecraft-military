@@ -120,7 +120,10 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         state.rolledLeft = vehicle.trackRolled(1, partialTick);
         state.rolledRight = vehicle.trackRolled(-1, partialTick);
         state.ramp = (float) vehicle.ramp(partialTick);
-        state.pushed = state.spec.rotor().isPresent() ? (float) -now.forward().y() * 0.5f : 0;
+        state.pushed = state.spec.rotor().isPresent() ? (float) -now.forward().y() * 0.5f : state.spec.wing().isPresent() ? (float) (vehicle.load() - 1) * -0.08f : 0;
+        if (meshes.plane != null) {
+            state.plane.take(vehicle, now, partialTick);
+        }
         state.blades = vehicle.blades(partialTick);
         state.rotorSpeed = (float) vehicle.rotorSpeed();
         state.hasRotor = !vehicle.damage().isLost(PartSpec.Kind.ROTOR);
@@ -135,7 +138,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         for (int i = 0; i < state.open.length; i++) {
             state.open[i] = (float) vehicle.window(i, partialTick);
         }
-        state.lit = vehicle.isLit();
+        state.lit = vehicle.isShining();
         state.cargo = new BlockModelRenderState[state.spec.cargo().size()];
         for (int i = 0; i < state.cargo.length; i++) {
             BlockState block = vehicle.cargo(i);
@@ -207,10 +210,16 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             meshes.turret.submit(poseStack, collector, state.lightCoords, state.turret);
         }
 
-        for (int i = 0; i < state.pressed.length; i++) {
+        if (meshes.plane != null) {
+            meshes.plane.submit(poseStack, collector, state.lightCoords, state.plane);
+        }
+        for (int i = 0; i < state.pressed.length && (meshes.plane == null || state.plane.hasWheels()); i++) {
             WheelSpec spec = state.spec.wheels().get(i);
             Vec3 hub = spec.hub();
             poseStack.pushPose();
+            if (meshes.plane != null) {
+                PlaneMeshes.fold(poseStack, i, state.plane);
+            }
             poseStack.translate(hub.x(), hub.y() + state.pressed[i], hub.z());
             poseStack.rotate(Axis.YP.rotation(state.turned * (float) spec.steering()));
             boolean tracked = state.spec.tracks().isPresent();
@@ -365,6 +374,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private float rotorSpeed;
         private boolean hasRotor;
         private boolean hasTailRotor;
+        private final PlaneMeshes.Pose plane = new PlaneMeshes.Pose();
         private float[] pressed = new float[0];
         private int[] glass = new int[0];
         private float[] open = new float[0];

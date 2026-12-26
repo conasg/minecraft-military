@@ -258,7 +258,30 @@ public final class Vehicles {
             Optional.of(new ArmsSpec(new ArmsSpec.Gun(new Vec3(0, 0.80, 2.62), 1.46, 86, -60, -14, 11, 130, 2),
                     new ArmsSpec.Pods(List.of(new Vec3(2.25, 0.96, -0.18), new Vec3(-2.25, 0.96, -0.18)), 0.86, 20, 3.5, 3),
                     new ArmsSpec.Rails(apacheMissiles(), 14), new Vec3(0, 1.20, 4.85), 1,
-                    Map.of(ShellKind.CHAIN_GUN, 300, ShellKind.ROCKET, 38, ShellKind.HUNTER, 8), 8)));
+                    Map.of(ShellKind.CHAIN_GUN, 300, ShellKind.ROCKET, 38, ShellKind.HUNTER, 8), 8)), Optional.empty());
+
+    /**
+     * The Swedish JAS 39C Gripen, a small single-seat fighter with one engine, made to fly from short strips of road.
+     */
+    public static final VehicleSpec GRIPEN = new VehicleSpec("gripen", 8500,
+            new Vec3(0, 1.75, 0),
+            List.of(new Box(-1.0, 1.2, -5.6, 1.0, 2.4, 3.0), new Box(-0.5, 1.3, 3.0, 0.5, 2.3, 6.0),
+                    new Box(-0.2, 1.55, 6.0, 0.2, 1.95, 7.4), new Box(-0.4, 2.3, 2.7, 0.4, 3.0, 5.2),
+                    new Box(-4.2, 1.90, -4.2, 4.2, 2.05, -1.8), new Box(-2.6, 1.90, -1.8, 2.6, 2.05, 0.3),
+                    new Box(-0.08, 2.4, -6.3, 0.08, 4.4, -3.8), new Box(-0.55, 1.3, -6.6, 0.55, 2.3, -5.6)),
+            List.of(new WheelSpec(new Vec3(0, 0.082, 4.5), 0.24, 1, 0, 0.135), new WheelSpec(new Vec3(1.2, 0.172, -0.7), 0.33, 0, 0, 0.4325),
+                    new WheelSpec(new Vec3(-1.2, 0.172, -0.7), 0.33, 0, 0, 0.4325)),
+            new VehicleSpec.Suspension(1.7, 0.7, 0.42, 0.6, 1.2),
+            new VehicleSpec.Engine(0, 1, 78.0, 2.0, 9.0, 1),
+            TURBINES,
+            new VehicleSpec.Steering(0.9, 5, 3.0), 1.2, 1.4,
+            new VehicleSpec.Fuel(900, 0.12, 3.2, 4.0),
+            List.of(new SeatSpec(new Vec3(0, 1.75, 3.90), new Vec3(0, 2.65, 4.00), new Vec3(1.9, 0, 4.0), 0, true)),
+            220, gripenParts(), List.of(),
+            Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            new Fittings(lamps(0.10, 0.95, 4.63, 0.07), List.of(), Optional.empty(), 0.35),
+            Optional.empty(), Optional.empty(),
+            Optional.of(new WingSpec(20, Math.toRadians(24), 4.0, 7.5, 13.0, 0.00212, 3.2, 5.0, 2.2)));
 
     private Vehicles() {
     }
@@ -536,6 +559,23 @@ public final class Vehicles {
                 window("pilot_right", -0.50, -0.46, 1.90, 2.78, 1.02, 2.20),
                 window("roof_gunner", -0.40, 0.40, 2.40, 2.44, 2.36, 2.98),
                 window("roof_pilot", -0.40, 0.40, 2.82, 2.86, 1.02, 1.94));
+    }
+
+    private static List<PartSpec> gripenParts() {
+        return List.of(
+                new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-0.55, 1.3, -6.2, 0.55, 2.3, -2.6), 45),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.7, 1.4, -1.8, 0.7, 2.3, 2.2), 38),
+                new PartSpec("wing_left", PartSpec.Kind.WING, new Box(1.0, 1.85, -4.2, 4.2, 2.10, 0.6), 48, 0),
+                new PartSpec("wing_right", PartSpec.Kind.WING, new Box(-4.2, 1.85, -4.2, -1.0, 2.10, 0.6), 48, 1),
+                new PartSpec("wheel_nose", PartSpec.Kind.WHEEL, new Box(-0.18, 0, 4.26, 0.18, 0.48, 4.74), 14, 0),
+                new PartSpec("wheel_left", PartSpec.Kind.WHEEL, new Box(1.06, 0, -1.03, 1.34, 0.66, -0.37), 18, 1),
+                new PartSpec("wheel_right", PartSpec.Kind.WHEEL, new Box(-1.34, 0, -1.03, -1.06, 0.66, -0.37), 18, 2),
+                window("windscreen", -0.42, 0.42, 2.32, 2.88, 4.24, 5.35),
+                window("screen_left", 0.33, 0.49, 2.32, 2.88, 4.24, 5.27),
+                window("screen_right", -0.49, -0.33, 2.32, 2.88, 4.24, 5.27),
+                window("canopy_left", 0.33, 0.50, 2.32, 2.93, 2.90, 4.20),
+                window("canopy_right", -0.50, -0.33, 2.32, 2.93, 2.90, 4.20),
+                window("canopy_top", -0.32, 0.32, 2.92, 2.98, 2.90, 4.20));
     }
 
     private static List<PartSpec> larsParts() {

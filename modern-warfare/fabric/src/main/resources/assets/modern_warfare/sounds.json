@@ -129,6 +129,51 @@
       }
     ]
   },
+  "jet_roar": {
+    "subtitle": "subtitles.modern_warfare.jet_roar",
+    "sounds": [
+      {
+        "name": "modern_warfare:jet_roar",
+        "attenuation_distance": 280
+      }
+    ]
+  },
+  "jet_far": {
+    "subtitle": "subtitles.modern_warfare.jet_far",
+    "sounds": [
+      {
+        "name": "modern_warfare:jet_far",
+        "attenuation_distance": 700
+      }
+    ]
+  },
+  "jet_whine": {
+    "subtitle": "subtitles.modern_warfare.jet_whine",
+    "sounds": [
+      {
+        "name": "modern_warfare:jet_whine",
+        "attenuation_distance": 130
+      }
+    ]
+  },
+  "jet_burner": {
+    "subtitle": "subtitles.modern_warfare.jet_burner",
+    "sounds": [
+      {
+        "name": "modern_warfare:jet_burner",
+        "attenuation_distance": 420
+      }
+    ]
+  },
+  "jet_wind": {
+    "subtitle": "subtitles.modern_warfare.jet_wind",
+    "sounds": [
+      {
+        "name": "modern_warfare:jet_wind",
+        "attenuation_distance": 16
+      }
+    ]
+  },
   "track_clatter": {
     "subtitle": "subtitles.modern_warfare.track_clatter",
     "sounds": [

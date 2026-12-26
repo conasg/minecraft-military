@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
+import com.conasg.modernwarfare.mc.client.vehicle.PilotLook;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -83,6 +84,10 @@ public abstract class CameraMixin {
     private static final double FOLLOW_HEIGHT = 2.2;
     @Unique
     private static final double OVER_THE_TOP = 7.0;
+    @Unique
+    private static final double OVER_A_PLANE = 4.5;
+    @Unique
+    private static final float FOLLOW_A_PLANE = 19.0f;
 
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
@@ -131,6 +136,10 @@ public abstract class CameraMixin {
             return;
         }
         VehicleState state = vehicle.state(partialTick);
+        if (vehicle.spec().wing().isPresent()) {
+            modernWarfare$flyAlong(player, vehicle, state, partialTick);
+            return;
+        }
         int seat = Math.max(0, vehicle.seatOf(player));
         float look = VehicleDriver.lookYaw(player) + (float) vehicle.seatTurned(seat) * (partialTick - 1.0f);
         if (detached) {
@@ -146,11 +155,38 @@ public abstract class CameraMixin {
         setRotation(look, player.getXRot());
         Quat q = state.rotation();
         rotation.premul(new Quaternionf((float) q.x(), (float) q.y(), (float) q.z(), (float) q.w()));
-        FORWARDS.rotate(rotation, forwards);
-        UP.rotate(rotation, up);
-        LEFT.rotate(rotation, left);
+        modernWarfare$turnAxes();
         yRot = (float) Math.toDegrees(Math.atan2(-forwards.x, forwards.z));
         xRot = (float) -Math.toDegrees(Math.asin(Math.clamp(forwards.y, -1.0f, 1.0f)));
         setPosition(Conv.mc(state.toWorld(vehicle.atSeat(seat, vehicle.spec().seats().get(seat).eyes(), partialTick))));
+    }
+
+    /**
+     * In a plane the eyes stay on the place in the world that the pilot looks at, and the cockpit turns round them. They
+     * lean with it a little, but not so far that moving the mouse sideways would no longer go sideways.
+     */
+    @Unique
+    private void modernWarfare$flyAlong(LocalPlayer player, VehicleEntity vehicle, VehicleState state, float partialTick) {
+        boolean steady = PilotLook.isSteady(vehicle);
+        float yaw = steady ? player.getYRot(partialTick) : (float) state.yawDegrees() + VehicleDriver.lookYaw(player);
+        float pitch = player.getXRot(partialTick);
+        if (detached) {
+            boolean mirrored = minecraft.options.getCameraType().isMirrored();
+            setRotation(mirrored ? yaw + 180.0f : yaw, mirrored ? -pitch : pitch);
+            setPosition(Conv.mc(state.position()).add(0.0, OVER_A_PLANE, 0.0));
+            move(-getMaxZoom(FOLLOW_A_PLANE), 0.0f, 0.0f);
+            return;
+        }
+        setRotation(yaw, pitch);
+        rotation.rotateZ((float) PilotLook.lean(state));
+        modernWarfare$turnAxes();
+        setPosition(Conv.mc(state.toWorld(vehicle.spec().seats().getFirst().eyes())));
+    }
+
+    @Unique
+    private void modernWarfare$turnAxes() {
+        FORWARDS.rotate(rotation, forwards);
+        UP.rotate(rotation, up);
+        LEFT.rotate(rotation, left);
     }
 }

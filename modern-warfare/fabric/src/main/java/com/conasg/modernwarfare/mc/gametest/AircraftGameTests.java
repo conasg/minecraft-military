@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.terrain.FlatTerrain;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Threat;
+import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.MissileOutcomeReporter;
@@ -19,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -43,8 +45,12 @@ public class AircraftGameTests {
 
     /** In the air with its blades at full speed, and somebody aboard who touches nothing. */
     private static VehicleEntity hovering(GameTestHelper helper, int x) {
+        return flying(helper, Vehicles.APACHE, x);
+    }
+
+    private static VehicleEntity flying(GameTestHelper helper, VehicleSpec spec, int x) {
         removeForeignGuns(helper);
-        VehicleEntity apache = VehicleEntity.create(helper.getLevel(), Vehicles.APACHE);
+        VehicleEntity apache = VehicleEntity.create(helper.getLevel(), spec);
         if (apache == null) {
             throw assertFail("there should be such a vehicle");
         }
@@ -91,15 +97,22 @@ public class AircraftGameTests {
 
     /** Destroyed in the air, it keeps the speed it had, and burns where it lands. */
     public void aircraftWreckFliesOnAndBurns(GameTestHelper helper) {
+        fliesOnAndBurns(helper, Vehicles.APACHE, 14);
+    }
+
+    public void planeWreckFliesOnAndBurns(GameTestHelper helper) {
+        fliesOnAndBurns(helper, Vehicles.GRIPEN, 16);
+    }
+
+    private static void fliesOnAndBurns(GameTestHelper helper, VehicleSpec spec, double speed) {
         for (int x = 1; x <= 46; x++) {
             for (int z = 1; z <= 10; z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
             }
         }
-        VehicleEntity apache = hovering(helper, 6);
+        VehicleEntity apache = flying(helper, spec, 6);
         double from = apache.getX();
-        apache.push(new Vec3(Vehicles.APACHE.mass() * 14, 0, 0),
-                Conv.mc(apache.state().toWorld(Vehicles.APACHE.balance())));
+        apache.push(new Vec3(spec.mass() * speed, 0, 0), Conv.mc(apache.state().toWorld(spec.balance())));
         boolean[] hit = new boolean[1];
         double[] carried = new double[1];
         helper.runAfterDelay(3, () -> {
@@ -124,6 +137,97 @@ public class AircraftGameTests {
                 }
             }
             check(fires > 5, "fires: " + fires);
+        });
+    }
+
+    /** Water is hard for somebody who is fast, and lets a slow one down gently. */
+    public void planeBreaksOnWaterAtSpeed(GameTestHelper helper) {
+        for (int x = 1; x <= 46; x++) {
+            for (int z = 1; z <= 10; z++) {
+                helper.setBlock(new BlockPos(x, HIGH - 24, z), Blocks.STONE);
+                for (int y = HIGH - 23; y <= HIGH - 19; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), x == 1 || x == 46 || z == 1 || z == 10 ? Blocks.STONE : Blocks.WATER);
+                }
+            }
+        }
+        VehicleEntity fast = flying(helper, Vehicles.GRIPEN, 12);
+        VehicleEntity slow = flying(helper, Vehicles.GRIPEN, 34);
+        fast.push(new Vec3(Vehicles.GRIPEN.mass() * 26, -Vehicles.GRIPEN.mass() * 26, 0), Conv.mc(fast.state().toWorld(Vehicles.GRIPEN.balance())));
+        helper.runAfterDelay(50, () -> {
+            check(fast.damage().isWreck(), "it should be in pieces");
+            check(!slow.damage().isWreck(), "it should only be wet");
+            fast.discard();
+            slow.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Shot down, the pilot can still get out before it lands. */
+    public void planePilotEjectsFromAWreck(GameTestHelper helper) {
+        VehicleEntity plane = flying(helper, Vehicles.GRIPEN, 12);
+        Player pilot = (Player) plane.getPassengers().getFirst();
+        helper.runAfterDelay(3, () -> {
+            for (int i = 0; i < 60 && !plane.damage().isWreck(); i++) {
+                plane.pepper(helper.getLevel(), plane.besideHull(plane.position().add(0, -9, 0)));
+            }
+            check(plane.damage().isWreck() && plane.isFlying() && pilot.getVehicle() == plane, "shot down with the pilot aboard");
+            check(plane.mayLeave(pilot), "the seat still works");
+            pilot.stopRiding();
+        });
+        helper.runAfterDelay(5, () -> {
+            check(pilot.hasEffect(MobEffects.SLOW_FALLING) && pilot.getDeltaMovement().y > 0.8, "thrown clear");
+            plane.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Its wheels only fold in the air, and whoever leaves it there goes up and floats down. */
+    public void planePilotEjects(GameTestHelper helper) {
+        VehicleEntity parked = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
+        if (parked == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        for (int x = 1; x <= 14; x++) {
+            for (int z = 1; z <= 10; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        parked.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 1, 6))), -90);
+        helper.getLevel().addFreshEntity(parked);
+        VehicleEntity plane = flying(helper, Vehicles.GRIPEN, 6);
+        plane.push(new Vec3(Vehicles.GRIPEN.mass() * 30, 0, 0), Conv.mc(plane.state().toWorld(Vehicles.GRIPEN.balance())));
+        ServerPlayer visitor = connectedPlayer(helper);
+        visitor.setGameMode(GameType.SURVIVAL);
+        Player[] out = new Player[1];
+        helper.runAfterDelay(6, () -> {
+            sit(visitor, parked, 0);
+            parked.work(visitor, VehiclePayloads.Control.GEAR);
+            check(parked.wantsWheels(), "it stands on them");
+            visitor.stopRiding();
+            check(!visitor.hasEffect(MobEffects.SLOW_FALLING), "on the ground they just climb out");
+            check(plane.isFlying(), "it should be flying");
+            out[0] = (Player) plane.getPassengers().getFirst();
+            out[0].stopRiding();
+        });
+        helper.runAfterDelay(8, () -> {
+            check(!visitor.hasEffect(MobEffects.SLOW_FALLING), "still no parachute on the ground");
+            check(out[0].hasEffect(MobEffects.SLOW_FALLING), "a parachute");
+            check(out[0].getDeltaMovement().y > 0.8, "thrown up, not " + out[0].getDeltaMovement());
+            check(out[0].getY() > plane.getY() + 4, "clear of the plane");
+            check(plane.damage().isUnhurt(), "leaving should not hurt it");
+            sit(visitor, plane, 0);
+            plane.work(visitor, VehiclePayloads.Control.GEAR);
+            check(!plane.wantsWheels(), "in the air they fold");
+            VehicleEntity copy = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
+            if (copy == null) {
+                throw assertFail("there should be such a vehicle");
+            }
+            loadEntity(copy, saveEntity(plane));
+            check(!copy.wantsWheels() && copy.gear(1) == 0, "and stay so when the world is loaded again");
+            visitor.discard();
+            plane.discard();
+            parked.discard();
+            helper.succeed();
         });
     }
 

@@ -52,12 +52,16 @@ public final class VehicleGround {
     @Nullable
     public static Ground around(Level level, VehicleSpec spec, VehicleState state) {
         Box hull = VehicleBody.worldBounds(state.rotation(), state.position(), spec.bounds());
-        int x0 = (int) Math.floor(hull.minX() - 1.8);
-        int y0 = Math.max((int) Math.floor(hull.minY() - 2.0), level.getMinY());
-        int z0 = (int) Math.floor(hull.minZ() - 1.8);
-        int x1 = (int) Math.floor(hull.maxX() + 1.8);
-        int y1 = Math.min((int) Math.floor(hull.maxY() + 1.0), level.getMaxY());
-        int z1 = (int) Math.floor(hull.maxZ() + 1.8);
+        // As far ahead as it can get in this tick, or something fast would be inside a wall before it knew of it
+        double ax = state.velocity().x() * 0.05;
+        double ay = state.velocity().y() * 0.05;
+        double az = state.velocity().z() * 0.05;
+        int x0 = (int) Math.floor(hull.minX() - 1.8 + Math.min(0, ax));
+        int y0 = Math.max((int) Math.floor(hull.minY() - 2.0 + Math.min(0, ay)), level.getMinY());
+        int z0 = (int) Math.floor(hull.minZ() - 1.8 + Math.min(0, az));
+        int x1 = (int) Math.floor(hull.maxX() + 1.8 + Math.max(0, ax));
+        int y1 = Math.min((int) Math.floor(hull.maxY() + 1.0 + Math.max(0, ay)), level.getMaxY());
+        int z1 = (int) Math.floor(hull.maxZ() + 1.8 + Math.max(0, az));
         if (!level.hasChunksAt(x0, z0, x1, z1)) {
             return null;
         }

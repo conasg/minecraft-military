@@ -66,6 +66,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         LoaderHands.register();
         CockpitHands.register();
         ClientTickEvents.END_CLIENT_TICK.register(ThreatHud::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(PilotLook::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean pressed = false;
             while (SWITCH_SEAT.consumeClick()) {
@@ -81,6 +82,8 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             if (jacks && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle
                     && (vehicle.launcher() != null || vehicle.spec().ramp().isPresent())) {
                 ClientPlayNetworking.send(new FirePayloads.Jacks());
+            } else if (jacks && mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle && vehicle.spec().wing().isPresent()) {
+                ClientPlayNetworking.send(new VehiclePayloads.Work(VehiclePayloads.Control.GEAR));
             }
             work(mc, LIGHTS, VehiclePayloads.Control.HEADLIGHTS);
             work(mc, WINDOW, VehiclePayloads.Control.WINDOW);
@@ -162,6 +165,10 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         return SMOKE.getTranslatedKeyMessage();
     }
 
+    static Component gearKey() {
+        return JACKS.getTranslatedKeyMessage();
+    }
+
     /** Which way the player is looking, in degrees from straight ahead. */
     public static float lookYaw(LocalPlayer player) {
         return player.getYRot() - INSTANCE.heading;
@@ -181,6 +188,9 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             double climb = (keys.jump() ? 1 : 0) - (keys.shift() ? 1 : 0);
             return keys.sprint() ? new DriverInput(throttle, AirSight.steer(vehicle, 0), true, climb, steer)
                     : new DriverInput(throttle, AirSight.steer(vehicle, steer), true, climb, 0);
+        }
+        if (vehicle.spec().wing().isPresent()) {
+            return DriverInput.flying(throttle, steer, keys.jump(), PilotLook.aim(player));
         }
         if (vehicle.isBraced()) {
             VehicleLauncher launcher = vehicle.launcher();
@@ -219,6 +229,11 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.helicopter.keys", keys.keyJump.getTranslatedKeyMessage(),
                         keys.keyShift.getTranslatedKeyMessage(), keys.keySprint.getTranslatedKeyMessage()));
             }
+            if (vehicle.spec().wing().isPresent() && vehicle.driverSeat() == player) {
+                var keys = Minecraft.getInstance().options;
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.plane.keys", keys.keyUp.getTranslatedKeyMessage(),
+                        keys.keyDown.getTranslatedKeyMessage(), JACKS.getTranslatedKeyMessage(), keys.keySprint.getTranslatedKeyMessage()));
+            }
             float ahead = heading + (float) vehicle.seatFacing(Math.max(0, vehicle.seatOf(player)));
             player.setYRot(ahead);
             player.yRotO = ahead;
@@ -228,7 +243,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             player.xRotO = down;
         } else {
             heading += (float) turned;
-            if (GunnerSight.isOn(vehicle) || AirSight.isSteady(vehicle)) {
+            if (GunnerSight.isOn(vehicle) || AirSight.isSteady(vehicle) || PilotLook.isSteady(vehicle)) {
                 return; // the sight does not turn with the vehicle
             }
             float swung = (float) (turned + vehicle.seatTurned(Math.max(0, vehicle.seatOf(player))));

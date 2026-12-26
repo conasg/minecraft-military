@@ -44,10 +44,11 @@ final class VehicleMeshes {
             new Vec3(-0.438, 1.071, 2.594), new Vec3(-0.698, 1.071, 2.594));
     /** The stick between the pilot's knees. */
     private static final Controls APACHE = new Controls(new Vec3(0, 1.20, 1.88), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
+    private static final Controls GRIPEN = new Controls(new Vec3(0, 1.52, 4.40), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     // The Panzerhaubitze's driver has the Leopard's compartment
     private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
             Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD,
-            Vehicles.PZH.id(), LEOPARD, Vehicles.APACHE.id(), APACHE);
+            Vehicles.PZH.id(), LEOPARD, Vehicles.APACHE.id(), APACHE, Vehicles.GRIPEN.id(), GRIPEN);
     /** A launcher being built appears when the work has got this far above its turntable. */
     static final double LAUNCHER_TALL = 1.2;
     /** From one end of a dial to the other, with the needle straight up in the middle. */
@@ -77,6 +78,8 @@ final class VehicleMeshes {
     final ArmsMeshes arms;
     @Nullable
     final RotorMeshes rotor;
+    @Nullable
+    final PlaneMeshes plane;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + ".png"));
@@ -91,6 +94,7 @@ final class VehicleMeshes {
         cockpit = Cockpit.of(spec).map(c -> new CockpitMeshes(resources, spec, c)).orElse(null);
         needle = cockpit == null ? load(resources, spec.id() + "_needle") : null;
         rotor = spec.rotor().map(r -> new RotorMeshes(resources, spec.id(), r, paint)).orElse(null);
+        plane = spec.wing().isPresent() ? new PlaneMeshes(resources, spec, paint) : null;
         arms = spec.arms().map(a -> new ArmsMeshes(resources, spec.id(), a, paint)).orElse(null);
         turret = spec.turret().map(t -> new TurretGunMeshes(resources, spec.id(), t, paint,
                 RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + "_wreck.png")))).orElse(null);
@@ -179,6 +183,9 @@ final class VehicleMeshes {
         body.submitBelow(poseStack, collector, paint, light, (float) height);
         if (cockpit != null) {
             cockpit.submitUnfinished(poseStack, collector, light, (float) height);
+        }
+        if (plane != null) {
+            plane.submitUnfinished(poseStack, collector, light, (float) height);
         }
         for (WheelSpec w : spec.wheels()) {
             if (height > w.hub().y() + w.radius()) {

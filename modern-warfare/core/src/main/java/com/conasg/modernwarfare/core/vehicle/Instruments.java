@@ -17,10 +17,17 @@ import com.conasg.modernwarfare.core.vehicle.PanelSpec.Telltale;
  * @param loaded whether the gun or launcher can fire
  * @param smoke  how many smoke grenades are ready
  * @param parked whether the parking brake is on
+ * @param wheels whether a plane's wheels are down and locked
  */
 public record Instruments(double speed, double top, double revs, int gear, boolean running, double fuel, double engine,
                           boolean tracks, double turn, boolean loaded, int smoke, boolean headlights,
-                          boolean parked) {
+                          boolean parked, boolean wheels) {
+
+    /** For something whose wheels stay down. */
+    public Instruments(double speed, double top, double revs, int gear, boolean running, double fuel, double engine,
+                       boolean tracks, double turn, boolean loaded, int smoke, boolean headlights, boolean parked) {
+        this(speed, top, revs, gear, running, fuel, engine, tracks, turn, loaded, smoke, headlights, parked, true);
+    }
 
     private static final double LOW_FUEL = 0.15;
     private static final double WORN = 0.5;
@@ -54,6 +61,7 @@ public record Instruments(double speed, double top, double revs, int gear, boole
             case LOADED -> loaded;
             case SMOKE -> smoke > 0;
             case BRAKES -> parked;
+            case WHEELS -> wheels;
         };
     }
 

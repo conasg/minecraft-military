@@ -1382,7 +1382,8 @@ public class VehicleGameTests {
         List<Double> landings = new ArrayList<>();
         Set<Integer> seen = new HashSet<>();
         Runnable watch = () -> {
-            for (BallisticMissileEntity shell : level.getEntitiesOfClass(BallisticMissileEntity.class, gun.getBoundingBox().inflate(150))) {
+            // No further, or it would find what other tests have fired
+            for (BallisticMissileEntity shell : level.getEntitiesOfClass(BallisticMissileEntity.class, gun.getBoundingBox().inflate(40))) {
                 if (seen.add(shell.missionId())) {
                     Vec3 way = shell.position().subtract(gun.position());
                     check(way.x > 0 && way.z < 0, "off towards the target, not " + way);
