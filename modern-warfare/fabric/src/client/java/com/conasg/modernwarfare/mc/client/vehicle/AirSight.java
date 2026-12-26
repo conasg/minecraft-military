@@ -26,7 +26,8 @@ import java.util.List;
 
 /**
  * The player at this computer in a seat of an aircraft with weapons. They aim by looking, with the picture in their helmet
- * or, after the use button, through the camera in the nose, which zooms. A pilot does this while flying.
+ * or, after the use button, through the camera in the nose, which zooms. A pilot does this while flying. A plane goes where
+ * its pilot looks, so through the camera it goes on the way it was going ({@link PilotLook}).
  */
 public final class AirSight {
 
@@ -126,6 +127,7 @@ public final class AirSight {
     /** The camera goes on looking at what the eye looked at. */
     private static void enter(LocalPlayer player) {
         Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        PilotLook.keep(player);
         on = true;
         face(player, aimed);
         player.playSound(SoundEvents.SPYGLASS_USE, 0.6f, 1.0f);
@@ -136,12 +138,15 @@ public final class AirSight {
         on = false;
         VehicleEntity ridden = vehicle;
         if (ridden != null && player.getVehicle() == ridden) {
+            player.playSound(SoundEvents.SPYGLASS_STOP_USING, 0.6f, 1.0f);
+            if (PilotLook.isLookingAround()) {
+                return; // it turns their eyes back to where they were flying
+            }
             VehicleState state = ridden.state();
             Vec3 local = state.rotation().inverse().rotate(aimed);
             player.setYRot((float) (VehicleDriver.heading() - Math.toDegrees(Math.atan2(local.x(), local.z()))));
             player.setXRot((float) -Math.toDegrees(Math.asin(Math.clamp(local.y(), -1, 1))));
             still(player);
-            player.playSound(SoundEvents.SPYGLASS_STOP_USING, 0.6f, 1.0f);
         }
     }
 
@@ -185,7 +190,9 @@ public final class AirSight {
         if (change || !choices.contains(kind)) {
             kind = change ? ArmsSpec.after(kind, choices) : choices.getFirst();
             stale = mc.options.keyAttack.isDown();
-            player.playSound(SoundEvents.LEVER_CLICK, 0.5f, 0.8f);
+            if (change) {
+                player.playSound(SoundEvents.LEVER_CLICK, 0.5f, 0.8f);
+            }
         }
         if (hot && on) {
             thermal = !thermal;
@@ -197,7 +204,7 @@ public final class AirSight {
         tapped = false;
         aimed = aim(mc, arms);
         ClientPlayNetworking.send(new ShellPayloads.Aim(Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-aimed.x(), aimed.z()))),
-                (float) -Math.toDegrees(Math.asin(Math.clamp(aimed.y(), -1, 1))), firing, false, kind));
+                (float) -Math.toDegrees(Math.asin(Math.clamp(aimed.y(), -1, 1))), firing, on, kind));
     }
 
     /**
@@ -251,7 +258,7 @@ public final class AirSight {
     public static void hold(LocalPlayer player, VehicleEntity ridden, float partialTick) {
         float ahead = (float) ridden.state(partialTick).yawDegrees();
         float across = Mth.wrapDegrees(player.getYRot() - ahead);
-        if (Math.abs(across) > SIDEWAYS) {
+        if (Math.abs(across) > SIDEWAYS && ridden.spec().wing().isEmpty()) { // a plane's hangs below it and looks all round
             player.setYRot(player.getYRot() - across + Math.clamp(across, -SIDEWAYS, SIDEWAYS));
         }
         player.setXRot(Math.max(player.getXRot(), HIGHEST));

@@ -116,6 +116,7 @@ public final class AssemblyBenchScreen extends AbstractContainerScreen<AssemblyB
                 case MIRV -> "MIRV BUS";
                 case OWA -> "STRIKE UAV";
                 case FPV_DRONE -> "FPV DRONE";
+                case BOMB -> "AIR BOMB";
             };
             g.text(font, typeName, rx + 5, ry + 6, CrtGuiPrimitives.CYAN, false);
             g.fill(rx + 4, ry + 17, rx + rw - 4, ry + 18, CrtGuiPrimitives.BORDER_DIM);

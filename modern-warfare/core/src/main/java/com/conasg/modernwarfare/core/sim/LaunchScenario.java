@@ -85,6 +85,22 @@ public final class LaunchScenario {
                 initial, warhead, fuze);
     }
 
+    /** A cruise missile let go by a plane: the same flight plan, from wherever it is and however fast it goes. */
+    public static FlightController dropped(MissileState from, Vec3 target, TerrainSampler terrain, MissileConfig config,
+                                           Warhead warhead) {
+        FlightContext ctx = new FlightContext(TargetSource.fixed(target), terrain, config);
+        FlightController flight = new FlightController(new ScriptedMotionModel(), null, cruisePlan(), ctx, from, warhead);
+        flight.startInFlight();
+        return flight;
+    }
+
+    /** An interceptor let go by a plane, which cannot burst until it is well clear. */
+    public static FlightController airToAir(MissileState from, TargetSource target, TerrainSampler terrain,
+                                            MissileConfig config, Warhead warhead, InterceptorFuze fuze) {
+        FlightContext ctx = new FlightContext(target, terrain, config);
+        return new FlightController(new ScriptedMotionModel(), null, List.of(new ProNav()), ctx, from, warhead, fuze);
+    }
+
     /**
      * An interceptor launched airborne with the given velocity, homing on a (moving) target via
      * {@link ProNav}. No opening phase — a battery launches it already moving toward the threat.

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:plane_missile_misses_a_silent_radar",
+  "environment": "modern_warfare:plane_silent_radar",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 300,
+  "sky_access": true
+}

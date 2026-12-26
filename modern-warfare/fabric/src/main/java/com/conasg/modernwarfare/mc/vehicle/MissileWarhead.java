@@ -12,7 +12,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** What an anti-tank missile does when it meets something: a jet that goes through armour, inside an explosion. */
+/** What a guided missile does when it meets something: an anti-tank one sends a jet through armour, inside an explosion. */
 final class MissileWarhead {
 
     /** It goes off this far short, so that the thing it struck does not swallow the blast. */
@@ -59,6 +59,10 @@ final class MissileWarhead {
     static void explode(ServerLevel level, Entity missile, VehicleEntity from, Entity gunner, Vec3 where, Vec3 way) {
         missile.discard();
         Vec3 burst = where.subtract(way.scale(SHORT));
+        if (missile instanceof HunterMissileEntity hunter && hunter.huntsRadars()) {
+            OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.HARM.megajoules());
+            return;
+        }
         Shells.jet(level, from, gunner, burst, way);
         OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.MISSILE.megajoules());
     }

@@ -19,7 +19,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 from aircraft_kit import armchair, bars, beam, skin, smooth_wheel  # noqa: E402
 from cockpit_kit import cable, inside_sheet, moving_parts, panel_mesh, place_moving, read_layout  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import Hide, Livery, buckle, burn, one_colour, quad, rim, span, window_panes  # noqa: E402
+from vehicle_kit import Hide, Livery, buckle, burn, icon, one_colour, quad, rim, span, window_panes  # noqa: E402
 
 GREY, DARK, STEEL = "8b9298", "6d747a", "43474a"
 SEED = 3939
@@ -34,6 +34,8 @@ CANARD, ELEVON, BRAKE = (1.05, 2.22, 2.05), (0.0, 1.98, -3.50), (0.86, 1.90, -4.
 MAIN_LEG, NOSE_LEG = (0.95, 1.36, -0.7), (0, 1.40, 4.5)
 STICK = (0, 1.52, 4.40)
 NOZZLE = (0, 1.81, -6.55)
+# Under each wing: how far out, how low, and from where to where along the plane. The places are in Vehicles.gripenStores
+PYLONS = [(1.72, 1.64, -3.0, -0.75), (2.40, 1.60, -3.1, -1.05), (3.05, 1.61, -3.3, -1.45)]
 SILL = 2.30
 
 # The hull from nose to tail: (z, half its width, bottom, top)
@@ -65,6 +67,10 @@ def paint() -> Sheet:
     s.region("red", 208, Y, 8, 8, "c0342a", 0)
     s.region("green", 216, Y, 8, 8, "3aa35a", 0)
     s.region("white", 224, Y, 8, 8, "e6e8e4", 0)
+    s.region("olive", 408, Y, 32, 32, "4f5540", 0.05)
+    s.region("yellow", 440, Y, 8, 8, "c9a832", 0.04)
+    s.region("pale", 448, Y, 32, 32, "c4c6c2", 0.03)
+    s.region("seeker", 480, Y, 16, 16, "d8d4c6", 0.02)
     s.region("tread", 192, Y + 32, 128, 24, "1f2121", 0.08).rows((6, 12, 18), 0.55)
     s.region("tyre", 320, Y, 48, 48, "1f2121", 0.05).radial([
         (1.0, "202122"), (0.93, "2b2c2d"), (0.66, "1a1b1b"), (0.58, "d4d6cf"), (0.46, "9da099"), (0.18, STEEL)])
@@ -200,6 +206,12 @@ def body(s: Sheet, name: str = "gripen", burnt: bool = False) -> Part:
     # The scoop at the foot of the fin
     hide.box((-0.13, 2.44, -3.35), (0.13, 2.68, -2.50), skip="+z")
     quad(p, [(-0.13, 2.44, -2.60), (0.13, 2.44, -2.60), (0.13, 2.68, -2.60), (-0.13, 2.68, -2.60)], "dark", (0, 0, 1))
+    # The camera below the nose, which looks out where Vehicles.GRIPEN has its sight
+    p.lathe([("chassis", [(0.105, 1.43), (0.105, 1.34)][::-1]), ("dark", [(0.0, 1.235), (0.06, 1.25), (0.10, 1.30), (0.105, 1.34)])], frame((0, 0, 5.75), "y"), 10)
+    # The racks for the bombs, two behind each other on either side
+    for z in (-2.60, 0.90):
+        for x in (0.30, -0.30):
+            hide.box((x - 0.05, 1.07, z - 0.42), (x + 0.05, 1.23, z + 0.42))
     # The nozzle: petals outside and in, and at the bottom of it the burner
     p.lathe([("petals", [(0.60, -5.62), (0.585, -6.0), (0.50, -6.56)][::-1]), ("dark", [(0.46, -5.95), (0.46, -6.56), (0.50, -6.56)][::1])],
             frame((0, NOZZLE[1], 0), "z"), 18)
@@ -270,7 +282,46 @@ def wing(s: Sheet, side: int) -> Part:
     for x in (1.75, 3.05):
         a, b = span(side, x - 0.05, x + 0.05)
         hide.box((a, 1.80, -3.62), (b, 1.96, -2.4 if x < 2 else -2.75))
+    # What the missiles hang from, deeper for the big one
+    for x, low, back, front in PYLONS:
+        hide.plate([(back, 1.94), (back + 0.14, low), (front - 0.34, low), (front, 1.94)], *span(side, x - 0.042, x + 0.042))
     return p
+
+
+def store_parts(s: Sheet) -> list[Part]:
+    """A bomb and a missile that hunts radars, each about its middle."""
+    bomb, hunter = Part("gravity_bomb", s), Part("radar_missile", s)
+    bomb.lathe([("olive", [(0.045, -0.98), (0.075, -0.60), (0.118, -0.30), (0.137, 0.0), (0.134, 0.34)]), ("yellow", [(0.134, 0.34), (0.131, 0.39)]),
+                ("olive", [(0.131, 0.39), (0.100, 0.66), (0.045, 0.90)]), ("chassis", [(0.045, 0.90), (0.030, 0.98), (0.0, 0.99)])], frame((0, 0, 0), "z"), 10)
+    bomb.disc("dark", 0.045, 0.0, frame((0, 0, -0.98), "-z"), 10)
+    for i in range(4):
+        turn = Matrix.Rotation(math.radians(45 + 90 * i), 4, "Z")
+        bomb.box((0.03, -0.006, -1.02), (0.195, 0.006, -0.62), "olive", "olive", at=turn)
+    for z in (-0.18, 0.18):
+        bomb.box((-0.012, 0.12, z - 0.03), (0.012, 0.165, z + 0.03), "chassis", "chassis")
+    r = 0.127
+    hunter.lathe([("pale", [(0.105, -1.66), (r, -1.62), (r, -0.55)]), ("yellow", [(r + 0.001, -0.55), (r + 0.001, -0.50)]), ("pale", [(r, -0.50), (r, 0.62)]),
+                  ("chassis", [(r + 0.001, 0.62), (r + 0.001, 0.66)]), ("pale", [(r, 0.66), (r, 1.10)]),
+                  ("seeker", [(r, 1.10), (0.115, 1.30), (0.075, 1.52), (0.0, 1.68)])], frame((0, 0, 0), "z"), 12)
+    hunter.disc("dark", 0.105, 0.0, frame((0, 0, -1.66), "-z"), 12)
+    for i in range(4):  # Small fins at the back, and the big pointed ones that steer it at the middle
+        turn = Matrix.Rotation(math.radians(45 + 90 * i), 4, "Z")
+        hunter.box((r - 0.01, -0.007, -1.62), (0.28, 0.007, -1.30), "chassis", "chassis", at=turn)
+        for way in (1, -1):
+            points = [turn @ Vector(q) for q in ((r - 0.01, way * 0.007, -0.18), (0.40, way * 0.007, 0.02), (0.40, way * 0.007, 0.10), (r - 0.01, way * 0.007, 0.42))]
+            quad(hunter, points, "chassis", turn.to_3x3() @ Vector((0, way, 0)))
+    return [bomb, hunter]
+
+
+def icons() -> None:
+    icon("gravity_bomb", ["................", ".22.........22..", ".233.......332..", "..2433...3342...", "...24433344 2...".replace(" ", "4"), "....2222222.....",
+                          "....2344432.....", "...234444432....", "...234444432....", "...234444432....", "...yyyyyyyyy....", "...234444432....",
+                          "....2344432.....", ".....23432......", "......ccc.......", "................"],
+         {"2": "33382a", "3": "5b6249", "4": "717a5b", "y": "d9b23a", "c": "9da09c"})
+    icon("radar_missile", ["............eed.", "...........eeed.", "..........peed..", ".........2ppd...", "........2pp3....", "...5...2pp3.....",
+                           "...55.2pp3......", "....52pp3.......", "....2pp355......", "...2pp3.555.....", "..2yy3..........", ".52pp3..........",
+                           ".552355.........", ".5555...........", ".f5.............", "................"],
+         {"e": "ece7d6", "d": "b3ad9a", "p": "d2d4d0", "2": "eceeea", "3": "9a9d99", "5": "7e8380", "y": "d9b23a", "f": "f3a04a"})
 
 
 def fixtures(s: Sheet) -> list[tuple[Part, Matrix]]:
@@ -424,7 +475,9 @@ def main() -> None:
     bare = rim(s, "gripen_rim", NOSE_WHEEL[1], 0.06)
     ruin = wreck(s)
     glass = window_panes("gripen", PANES)
-    for part in [hull, *wings, *(m for m, _ in moves), yoke, cabin, tyre, bare, ruin, *glass]:
+    stores = store_parts(s)
+    icons()
+    for part in [hull, *stores, *wings, *(m for m, _ in moves), yoke, cabin, tyre, bare, ruin, *glass]:
         part.export(entity / f"{part.name}.obj")
     s.save(textures / "gripen.png")
     lined.save(textures / "gripen_inside.png")
@@ -444,6 +497,10 @@ def main() -> None:
         place(tyre, paintwork, Matrix.Translation((side * MAIN_WHEEL[0], MAIN_WHEEL[1], MAIN_WHEEL[2])) @ Matrix.Rotation(0 if side > 0 else math.pi, 4, "Y")
               @ Matrix.Scale(MAIN_WHEEL[1] / NOSE_WHEEL[1], 4))
     place(tyre, paintwork, Matrix.Translation(NOSE_WHEEL))
+    for part, places in zip(stores, (((0.30, 0.93, -2.60), (0.30, 0.93, 0.90)), ((3.05, 1.48, -2.50),))):
+        for x, y, z in places:
+            for k in (1, -1):
+                place(part, paintwork, Matrix.Translation((k * x, y, z)))
     kit, movers = moving_parts()
     kit.save(textures / "cockpit.png")
     small_parts = material(bpy.data.images.load(str(textures / "cockpit.png")))
@@ -452,7 +509,8 @@ def main() -> None:
     place(ruin, material(black), Matrix.Translation((16, 0, 0)))
     render("gripen", [((9, 4.5, 11), (0, 1.8, 0.5), 35), ((-11, 5.0, -9), (0, 1.8, -1), 35), ((0.1, 20, -0.5), (0, 1.8, 0.4), 42),
                       ((3.6, 2.6, 7.4), (0, 2.1, 3.6), 40), ((0, 2.65, 4.00), (0, 2.45, 6.0), 16), ((0, 2.65, 4.00), (0, 1.95, 4.8), 18),
-                      ((24, 5, 8), (16, 0.8, 0), 35), ((12, 1.7, 0.2), (0, 1.9, 0.2), 32), ((0, 1.6, 14), (0, 2.0, 0), 45)])
+                      ((24, 5, 8), (16, 0.8, 0), 35), ((12, 1.7, 0.2), (0, 1.9, 0.2), 32), ((0, 1.6, 14), (0, 2.0, 0), 45),
+                      ((6.5, 0.6, 4.5), (1.2, 1.3, -1.6), 40)])
 
 
 main()

@@ -8,6 +8,11 @@ import com.conasg.modernwarfare.core.flight.FlightController;
 import com.conasg.modernwarfare.core.flight.RailLaunch;
 import com.conasg.modernwarfare.core.intercept.DecoyCloud;
 import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
+import com.conasg.modernwarfare.core.MissileState;
+import com.conasg.modernwarfare.core.flight.BombFall;
+import com.conasg.modernwarfare.core.intercept.AirShot;
+import com.conasg.modernwarfare.core.intercept.InterceptorProfiles;
+import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.warhead.ImpactContext;
@@ -173,6 +178,28 @@ public class CruiseMissileEntity extends Entity {
                 config, warhead);
     }
 
+    /** Let go by a plane that flies this fast, in blocks per second. It turns onto its course from there. */
+    public void launchFromAir(Vec3 velocity, Vec3 target, MissileConfig config, Warhead warhead) {
+        LevelTerrainSampler sampler = new LevelTerrainSampler(level());
+        var targetPoint = Conv.core(onSurface(target, sampler));
+        persistence.setTarget(targetPoint);
+        beginConfiguredFlight(LaunchScenario.dropped(new MissileState(Conv.core(position()), Conv.core(velocity)), targetPoint, sampler,
+                config, warhead), config, warhead);
+    }
+
+    /** Let go by a plane to chase another aircraft. */
+    public void interceptFromAir(Vec3 velocity, Entity threat) {
+        Warhead none = new MarkerWarhead();
+        MissileConfig config = InterceptorProfiles.ANTI_AIR;
+        beginInterceptorFlight(LaunchScenario.airToAir(new MissileState(Conv.core(position()), Conv.core(velocity)), new EntityTargetSource(threat),
+                new LevelTerrainSampler(level()), config, none, new InterceptorFuze(AirShot.ARMS_AFTER)), InterceptionTarget.entity(threat), config, none);
+    }
+
+    /** Let go by a plane to fall wherever it falls. */
+    public void fall(MissileState from, Warhead warhead) {
+        beginConfiguredFlight(new BombFall(from, new LevelTerrainSampler(level()), warhead), MissileConfig.defaults(), warhead);
+    }
+
     /** Still in its tube or on its rail, as seen by either side. */
     public boolean isLeavingLauncher() {
         return entityData.get(DATA_IN_TUBE);
@@ -293,7 +320,7 @@ public class CruiseMissileEntity extends Entity {
         if (controller.status().isTerminal()) {
             return; // already finished (awaiting removal next line below in normal flow)
         }
-        if (level() instanceof ServerLevel server && DimensionInterference.isScrambled(server)) {
+        if (isGuided() && level() instanceof ServerLevel server && DimensionInterference.isScrambled(server)) {
             if (!applyJamDisruption(server, true)) {
                 discard();
             }
@@ -747,12 +774,17 @@ public class CruiseMissileEntity extends Entity {
         return jamSpoofed;
     }
 
+    /** Whether there is anything in it that could be jammed. */
+    protected boolean isGuided() {
+        return true;
+    }
+
     /**
      * Triggered by an active EM Jammer when this cruise missile or OWA drone fails its EW check:
      * either spoofs guidance into a wild off-course veer or fries guidance into a tumbling crash.
      */
     public boolean applyJamDisruption(ServerLevel server, boolean hardKill) {
-        if (isRemoved() || isInterceptor() || crippled || jamSpoofed || this instanceof BallisticMissileEntity) {
+        if (!isGuided() || isRemoved() || isInterceptor() || crippled || jamSpoofed || this instanceof BallisticMissileEntity) {
             return false;
         }
         Vec3 pos = position();

@@ -71,6 +71,12 @@ public final class ModernWarfareGameTests {
         reg("aircraft_decoys_draw_rockets_away", aircraftGameTests::aircraftDecoysDrawRocketsAway);
         reg("aircraft_is_unhurt_by_a_fooled_rocket", aircraftGameTests::aircraftIsUnhurtByAFooledRocket);
         reg("aircraft_decoys_draw_missiles_away", aircraftGameTests::aircraftDecoysDrawMissilesAway);
+        reg("plane_pilot_is_warned_and_throws_decoys", aircraftGameTests::planePilotIsWarnedAndThrowsDecoys);
+        reg("plane_missile_hits_an_aircraft", aircraftGameTests::planeMissileHitsAnAircraft);
+        reg("plane_missile_finds_a_radar", aircraftGameTests::planeMissileFindsARadar);
+        reg("plane_missile_misses_a_silent_radar", aircraftGameTests::planeMissileMissesASilentRadar);
+        reg("plane_bomb_lands_where_it_should", aircraftGameTests::planeBombLandsWhereItShould);
+        reg("plane_is_loaded_and_sends_cruise_missiles", aircraftGameTests::planeIsLoadedAndSendsCruiseMissiles);
         VehicleGameTests vehicleGameTests = new VehicleGameTests();
         reg("vehicle_seats_its_crew_and_lets_them_swap", vehicleGameTests::vehicleSeatsItsCrewAndLetsThemSwap);
         reg("vehicle_is_hurt_and_mended", vehicleGameTests::vehicleIsHurtAndMended);

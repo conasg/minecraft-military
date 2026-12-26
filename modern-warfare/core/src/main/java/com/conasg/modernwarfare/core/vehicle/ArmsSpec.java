@@ -6,18 +6,20 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * What an aircraft fights with: a gun on a mount, rockets in pods and guided missiles on rails. Must match the model.
+ * What an aircraft fights with: a gun on a mount, rockets in pods, and missiles and bombs on rails. Must match the model.
  * Angles are degrees; a positive turn is to the left. Unlike a turret's, these are worked by both of the crew at once,
  * and by a pilot who flies alone.
  *
+ * @param rails  what hangs in the open, and where
  * @param sight  where the crew's cameras look out, in the vehicle's space
- * @param gunner the seat that has the gun while somebody is in it. The pilot has it otherwise
+ * @param gunner the seat that has the gun while somebody is in it. The pilot has it otherwise. -1 if there is only a pilot
  * @param racks  how many of each kind it has room for
  * @param decoys how many times it can throw out decoys
  */
-public record ArmsSpec(Gun gun, Pods pods, Rails rails, Vec3 sight, int gunner, Map<ShellKind, Integer> racks, int decoys) {
+public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Rails> rails, Vec3 sight, int gunner, Map<ShellKind, Integer> racks, int decoys) {
 
     /**
      * @param pivot    what the gun turns and tips about, in the vehicle's space
@@ -51,7 +53,7 @@ public record ArmsSpec(Gun gun, Pods pods, Rails rails, Vec3 sight, int gunner, 
         }
     }
 
-    /** @param places the middle of each missile, in the vehicle's space. The last one goes first */
+    /** @param places the middle of each missile or bomb, in the vehicle's space. The last one goes first */
     public record Rails(List<Vec3> places, int ticksPerMissile) {
 
         public Rails {
@@ -60,6 +62,7 @@ public record ArmsSpec(Gun gun, Pods pods, Rails rails, Vec3 sight, int gunner, 
     }
 
     public ArmsSpec {
+        rails = Collections.unmodifiableMap(new EnumMap<>(rails));
         racks = Collections.unmodifiableMap(new EnumMap<>(racks));
     }
 
@@ -67,8 +70,16 @@ public record ArmsSpec(Gun gun, Pods pods, Rails rails, Vec3 sight, int gunner, 
         return racks.getOrDefault(kind, 0);
     }
 
+    /** Everything it can carry, in the order that somebody goes through it. */
+    public List<ShellKind> kinds() {
+        return List.copyOf(racks.keySet());
+    }
+
     /** What somebody can fire from their seat. Alone, either of the crew has everything they can aim. */
     public List<ShellKind> choices(int seat, boolean hasGunner) {
+        if (gunner < 0) {
+            return kinds();
+        }
         if (seat == gunner) {
             return List.of(ShellKind.CHAIN_GUN, ShellKind.HUNTER);
         }
@@ -81,10 +92,8 @@ public record ArmsSpec(Gun gun, Pods pods, Rails rails, Vec3 sight, int gunner, 
     }
 
     int ticksBetween(ShellKind kind) {
-        return switch (kind) {
-            case ROCKET -> pods.ticksPerRocket();
-            case HUNTER -> rails.ticksPerMissile();
-            default -> gun.ticksPerShot();
-        };
+        Rails hung = rails.get(kind);
+        return hung != null ? hung.ticksPerMissile() : kind == ShellKind.ROCKET ? pods.orElseThrow().ticksPerRocket()
+                : gun.orElseThrow().ticksPerShot();
     }
 }

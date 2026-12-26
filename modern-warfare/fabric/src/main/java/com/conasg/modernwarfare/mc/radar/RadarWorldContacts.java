@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.BallisticFlightManager;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.GravityBombEntity;
 import com.conasg.modernwarfare.mc.OwaDroneEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
@@ -51,6 +52,8 @@ public final class RadarWorldContacts {
             signature = DroneEntity.DRONE_SIGNATURE;
         } else if (entity instanceof OwaDroneEntity owa) {
             signature = OwaDroneEntity.SIGNATURE * owa.stealthSignatureMultiplier();
+        } else if (entity instanceof GravityBombEntity) {
+            signature = GravityBombEntity.SIGNATURE;
         } else if (entity instanceof CruiseMissileEntity cruise) {
             signature = cruise.stealthSignatureMultiplier();
         } else {

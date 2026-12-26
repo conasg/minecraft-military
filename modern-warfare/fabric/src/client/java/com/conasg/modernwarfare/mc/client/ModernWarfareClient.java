@@ -23,6 +23,7 @@ import com.conasg.modernengineering.mc.client.display.WallDisplayRenderer;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.GravityBombEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.OwaDroneEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
@@ -259,7 +260,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
-        EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, HunterRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, context -> new HunterRenderer(context, "hunter_missile", "apache"));
+        EntityRenderers.register(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, context -> new HunterRenderer(context, "radar_missile", "gripen"));
+        EntityRenderers.register(ModernWarfareRegistries.GRAVITY_BOMB, CruiseMissileRenderer::new);
         Headlights.register();
     }
 
@@ -399,7 +402,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     mc.getSoundManager().play(new LauncherSound(vehicle, vehicle.turret()::effort));
                 }
             }
-            if (entity instanceof CruiseMissileEntity missile) {
+            if (entity instanceof GravityBombEntity bomb) {
+                mc.getSoundManager().play(MissileSoundInstance.incoming(bomb));
+            } else if (entity instanceof CruiseMissileEntity missile) {
                 mc.getSoundManager().play(new MissileSoundInstance(missile));
                 if (missile instanceof BallisticMissileEntity ballistic) {
                     mc.getSoundManager().play(MissileSoundInstance.incoming(ballistic));

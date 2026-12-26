@@ -613,7 +613,7 @@ public final class VehicleLauncher extends FireControl {
                 target == null ? BlockPos.ZERO : BlockPos.containing(target),
                 hill == null ? BlockPos.ZERO : BlockPos.containing(hill), nearest, furthest,
                 plan == null ? 0 : plan.range(), plan == null ? 0 : plan.seconds(), plan == null ? 0 : plan.scatter(),
-                hits(), false, 0);
+                hits(), false, 0, false);
     }
 
     // --- Client --------------------------------------------------------------------------------

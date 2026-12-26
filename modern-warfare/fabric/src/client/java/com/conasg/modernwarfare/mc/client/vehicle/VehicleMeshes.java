@@ -213,7 +213,7 @@ final class VehicleMeshes {
             }
             submitDials(poseStack, collector, light, 0, 0);
         }
-        if (arms != null && height > spec.arms().orElseThrow().pods().pivots().getFirst().y() + 0.5) {
+        if (arms != null && spec.arms().orElseThrow().pods().filter(p -> height > p.pivots().getFirst().y() + 0.5).isPresent()) {
             arms.submit(poseStack, collector, light, new ArmsMeshes.Pose());
         }
         if (turret != null) {

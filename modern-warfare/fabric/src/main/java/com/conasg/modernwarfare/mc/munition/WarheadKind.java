@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 
 /**
- * Modular warhead types installable into Cruise Missiles, Ballistic Missiles, MIRV RVs, and
+ * Modular warhead types installable into Cruise Missiles, Gravity Bombs, Ballistic Missiles, MIRV RVs, and
  * Kamikaze (OWA) Strike Drones via the ModernWarfare Assembly Bench.
  */
 public enum WarheadKind {
@@ -122,7 +122,7 @@ public enum WarheadKind {
 
     public boolean fits(AirframeKind airframe) {
         return switch (airframe) {
-            case CRUISE -> fitsCruise;
+            case CRUISE, BOMB -> fitsCruise;
             case BALLISTIC, MIRV -> fitsBallistic;
             case OWA -> fitsOwa;
             case FPV_DRONE -> false;
@@ -203,6 +203,7 @@ public enum WarheadKind {
         BALLISTIC,
         MIRV,
         OWA,
-        FPV_DRONE
+        FPV_DRONE,
+        BOMB
     }
 }

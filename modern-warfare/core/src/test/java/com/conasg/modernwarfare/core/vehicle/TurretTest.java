@@ -93,6 +93,9 @@ class TurretTest {
     @Test
     void theAimAllowsForTheFall() {
         for (ShellKind kind : ShellKind.values()) {
+            if (kind.isDropped()) {
+                continue; // no gun fires these
+            }
             double raise = kind.raiseFor(200, 15);
             Vec3 at = Vec3.ZERO;
             Vec3 v = new Vec3(0, Math.sin(raise), Math.cos(raise)).scale(kind.speed());

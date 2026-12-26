@@ -85,7 +85,7 @@ final class LaunchEffects {
                 case TACTICAL_MISSILE -> TACTICAL_MISSILE;
                 case BALLISTIC -> BALLISTIC;
                 case CRUISE -> CRUISE;
-                case REENTRY, SHELL -> null;
+                case REENTRY, SHELL, BOMB -> null;
             };
         }
     }
@@ -201,7 +201,7 @@ final class LaunchEffects {
             TRACKS.put(missile.getId(), track);
             if (!lit && perTick.y > 0.3 && speed < TUBE_EXIT_SPEED) {
                 popFromTube(missile.position(), motor);
-            } else if (lit && motor.leavesLit() && missile.tickCount < 5) {
+            } else if (lit && missile.tickCount < 5 && (motor.leavesLit() || motor == Motor.SAM)) { // a plane's missile is lit as it goes
                 ignite(level, nozzle, forward, motor); // leaves the rail already burning
                 track.litAt = now;
             } else if (lit) {

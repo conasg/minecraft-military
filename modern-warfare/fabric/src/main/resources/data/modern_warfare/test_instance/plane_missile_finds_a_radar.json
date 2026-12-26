@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:plane_missile_finds_a_radar",
+  "environment": "modern_warfare:plane_radar",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 300,
+  "sky_access": true
+}

@@ -1,9 +1,15 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import com.conasg.modernwarfare.core.MissileState;
+import com.conasg.modernwarfare.core.flight.BombFall;
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
 import com.conasg.modernwarfare.core.vehicle.NoseAim;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
+import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.Sightline;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -16,6 +22,7 @@ import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Objects;
 
 /** What an aircraft's crew see of their weapons: what is chosen and left, where it would go, and what a missile has found. */
 final class ArmsHud {
@@ -27,6 +34,8 @@ final class ArmsHud {
     private static final int HINT_TICKS = 200;
     /** How near the gun must be to where it should be to count as there, in degrees. */
     private static final double ON = 1.0;
+    /** A mark this close to the bottom of the screen is hidden behind what the player carries. */
+    private static final int HOTBAR = 26;
 
     private ArmsHud() {
     }
@@ -71,7 +80,12 @@ final class ArmsHud {
             if (kind == chosen) {
                 g.fill(left - 5, line + 1, left - 3, line + 7, colour);
             }
-            g.text(mc.font, Component.translatable("gui.modern_warfare.arms." + kind.name().toLowerCase(Locale.ROOT), rounds), left, line, colour);
+            Component name = Component.translatable("gui.modern_warfare.arms." + kind.name().toLowerCase(Locale.ROOT), rounds);
+            g.text(mc.font, name, left, line, colour);
+            if (rounds > 0 && (kind == ShellKind.BOMB || kind == ShellKind.CRUISE)) {
+                WarheadKind inside = arms.nextWarhead(kind);
+                g.text(mc.font, inside == null ? "INERT" : inside.shortCode(), left + mc.font.width(name) + 5, line, inside == null ? AMBER : colour);
+            }
             line += 11;
         }
         int decoys = arms.store().decoys();
@@ -94,7 +108,9 @@ final class ArmsHud {
         } else {
             switch (chosen) {
                 case ROCKET -> drawRockets(g, mc, arms, x, y);
-                case HUNTER -> drawMissile(g, mc, arms, seat, x, y, partialTick);
+                case HUNTER, SEEKER -> drawMissile(g, mc, arms, chosen, seat, x, y, partialTick);
+                case HARM, CRUISE -> drawPlace(g, mc, arms, chosen, seat, x, y);
+                case BOMB -> drawBomb(g, mc, vehicle, x, y, partialTick);
                 default -> drawGun(g, mc, arms, seat, x, y, partialTick);
             }
         }
@@ -131,10 +147,72 @@ final class ArmsHud {
         }
     }
 
+    /** A radar that a missile hears, or the place a cruise missile is sent to. */
+    private static void drawPlace(GuiGraphicsExtractor g, Minecraft mc, VehicleArms arms, ShellKind kind, int seat, int x, int y) {
+        int locked = arms.locked(seat);
+        boolean cruise = kind == ShellKind.CRUISE;
+        boolean ready = locked >= VehicleArms.LOCK_TICKS && !arms.isOutOfReach(seat);
+        int colour = ready ? GREEN : AMBER;
+        Spot at = locked == 0 ? null : spot(g, arms.spot(seat));
+        if (at != null) {
+            corners(g, at, 9 + 9 * (VehicleArms.LOCK_TICKS - locked) / VehicleArms.LOCK_TICKS, colour);
+        }
+        long away = Math.round(arms.spot(seat).sub(arms.sight(1)).horizontalLength());
+        String key = locked == 0 ? cruise ? "no_place" : "no_radar" : arms.isOutOfReach(seat) ? away < 200 ? "too_near" : "too_far"
+                : !ready ? "locking" : !cruise ? "radar" : arms.isFromMap(seat) ? "from_map" : "from_sight";
+        g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms." + key, away), x, y - 30, colour);
+    }
+
+    /** Where a bomb would land if it were let go now, on a line from where the plane is going. */
+    private static void drawBomb(GuiGraphicsExtractor g, Minecraft mc, VehicleEntity vehicle, int x, int y, float partialTick) {
+        VehicleArms arms = vehicle.arms();
+        if (mc.level == null || arms == null) {
+            return;
+        }
+        if (!vehicle.isFlying()) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.on_ground"), x, y - 30, AMBER);
+            return;
+        }
+        VehicleState now = vehicle.state(partialTick);
+        Vec3 rack = now.toWorld(Objects.requireNonNull(arms.spec().rails().get(ShellKind.BOMB)).places().get(arms.store().rounds(ShellKind.BOMB) - 1));
+        BombFall.Landing landing = BombFall.landing(new MissileState(rack, BombFall.letGo(now.rotation(), now.velocity())),
+                new LevelTerrainSampler(mc.level)).orElse(null);
+        Spot at = landing == null ? null : spot(g, landing.at());
+        int colour = landing != null && landing.isArmed() ? GREEN : RED;
+        if (at != null) {
+            g.fill(at.x, at.y, at.x + 1, at.y + 1, colour);
+            for (int side = -1; side <= 1; side += 2) {
+                g.fill(at.x + side * 7, at.y - 3, at.x + side * 7 + 1, at.y + 4, colour);
+                g.fill(at.x - 3, at.y + side * 7, at.x + 4, at.y + side * 7 + 1, colour);
+                g.fill(at.x + side * 5, at.y - 5, at.x + side * 5 + 1, at.y - 4, colour);
+                g.fill(at.x + side * 5, at.y + 5, at.x + side * 5 + 1, at.y + 6, colour);
+            }
+            Spot goes = spot(g, now.position().add(now.velocity().normalize().scale(1000)));
+            if (goes != null) {
+                dots(g, goes, at, colour);
+            }
+        }
+        if (landing != null && !landing.isArmed()) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.too_low_to_drop"), x, y - 30, RED);
+        } else if (at == null || at.y > g.guiHeight() - HOTBAR) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.lands_unseen"), x, y - 30, AMBER);
+        }
+    }
+
+    private static void dots(GuiGraphicsExtractor g, Spot from, Spot to, int colour) {
+        double length = Math.hypot(to.x - from.x, to.y - from.y);
+        for (double d = 10; d < length - 8; d += 4) {
+            int px = (int) Math.round(from.x + (to.x - from.x) * d / length);
+            int py = (int) Math.round(from.y + (to.y - from.y) * d / length);
+            g.fill(px, py, px + 1, py + 1, colour);
+        }
+    }
+
     /** Which way the nose has to go, and when it is there. */
     private static void drawRockets(GuiGraphicsExtractor g, Minecraft mc, VehicleArms arms, int x, int y) {
         NoseAim nose = AirSight.noseAim(arms);
-        boolean on = nose.isOn(arms.spec().pods(), Math.clamp(nose.raise(), -arms.spec().pods().tips(), arms.spec().pods().tips()));
+        ArmsSpec.Pods pods = arms.spec().pods().orElseThrow();
+        boolean on = nose.isOn(pods, Math.clamp(nose.raise(), -pods.tips(), pods.tips()));
         int shift = (int) Math.round(Math.clamp(-nose.turn() * 2, -70, 70));
         int colour = on ? GREEN : AMBER;
         // The nose as an upright bar pair that closes on the cross
@@ -142,15 +220,15 @@ final class ArmsHud {
             g.fill(x - shift + side * 9, y - 9, x - shift + side * 9 + 1, y + 10, colour);
         }
         if (!on) {
-            String key = Math.abs(nose.turn()) <= arms.spec().pods().aside() ? nose.raise() > 0 ? "too_high" : "too_low"
+            String key = Math.abs(nose.turn()) <= pods.aside() ? nose.raise() > 0 ? "too_high" : "too_low"
                     : AirSight.isFiring() ? "turning" : "turn";
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms." + key, mc.options.keyAttack.getTranslatedKeyMessage()), x, y - 30, AMBER);
         }
     }
 
-    private static void drawMissile(GuiGraphicsExtractor g, Minecraft mc, VehicleArms arms, int seat, int x, int y, float partialTick) {
+    private static void drawMissile(GuiGraphicsExtractor g, Minecraft mc, VehicleArms arms, ShellKind kind, int seat, int x, int y, float partialTick) {
         int locked = arms.locked(seat);
-        boolean ready = locked >= VehicleArms.LOCK_TICKS;
+        boolean ready = locked >= VehicleArms.LOCK_TICKS && !arms.isOutOfReach(seat);
         Entity target = mc.level == null || arms.target(seat) < 0 ? null : mc.level.getEntity(arms.target(seat));
         Spot at = new Spot(x, y);
         if (target != null) {
@@ -164,7 +242,9 @@ final class ArmsHud {
         if (locked > 0 || target != null) {
             corners(g, at, half, colour);
         }
-        Component text = locked == 0 && target == null ? Component.translatable("gui.modern_warfare.arms.no_target")
+        boolean chases = kind == ShellKind.SEEKER;
+        Component text = locked == 0 && target == null ? Component.translatable(chases ? "gui.modern_warfare.arms.nothing_flies" : "gui.modern_warfare.arms.no_target")
+                : chases && arms.isOutOfReach(seat) ? Component.translatable("gui.modern_warfare.arms.gets_away")
                 : !ready ? Component.translatable("gui.modern_warfare.arms.locking")
                 : target == null ? Component.translatable("gui.modern_warfare.arms.locked_ground")
                 : Component.translatable("gui.modern_warfare.arms.locked", target.getDisplayName());

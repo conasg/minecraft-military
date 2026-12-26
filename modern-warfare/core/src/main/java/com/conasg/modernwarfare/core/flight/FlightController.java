@@ -119,6 +119,11 @@ public final class FlightController implements Flight {
         currentPhaseName = "RailLaunch";
     }
 
+    /** Starts it off in the air, facing the way it goes: it turns onto its course in a wide curve. Call before the first step. */
+    public void startInFlight() {
+        gentleTurn = new GentleTurn(state.forward());
+    }
+
     /** The launch it is still on, or null. */
     public RailLaunch rail() {
         return rail;

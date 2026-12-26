@@ -13,6 +13,7 @@ import com.conasg.modernwarfare.mc.vehicle.TowMissileEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.JammerBlock;
 import com.conasg.modernwarfare.mc.LaserTurretBlock;
+import com.conasg.modernwarfare.mc.GravityBombEntity;
 import com.conasg.modernwarfare.mc.OwaDroneEntity;
 import com.conasg.modernwarfare.mc.RadarBlock;
 import com.conasg.overpressure.mc.burn.CharredLogBlock;
@@ -230,6 +231,9 @@ public final class ClientThermalWorld {
             if (missile instanceof BallisticMissileEntity) {
                 return 520.0f;
             }
+            if (missile instanceof GravityBombEntity) {
+                return ambientC + 6.0f;
+            }
             return 240.0f;
         }
         if (entity instanceof TowMissileEntity || entity instanceof HunterMissileEntity) {
@@ -363,7 +367,7 @@ public final class ClientThermalWorld {
             }
             float dist = (float) Math.sqrt(distSq);
 
-            if (entity instanceof CruiseMissileEntity missile) {
+            if (entity instanceof CruiseMissileEntity missile && !(missile instanceof GravityBombEntity)) {
                 boolean isOwa = missile instanceof OwaDroneEntity;
                 boolean isBallistic = missile instanceof BallisticMissileEntity;
                 Vec3 vel = missile.getDeltaMovement();

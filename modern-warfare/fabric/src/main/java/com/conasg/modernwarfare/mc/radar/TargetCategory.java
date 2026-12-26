@@ -103,6 +103,16 @@ public enum TargetCategory {
 
     public abstract boolean matches(Entity e);
 
+    /** Whether something flies that a plane could shoot at: anything these know, except somebody gliding. */
+    public static boolean fliesFree(Entity e) {
+        for (TargetCategory category : values()) {
+            if (category != GLIDING_PLAYER && category.matches(e)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public int bit() {
         return 1 << ordinal();
     }

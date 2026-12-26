@@ -321,6 +321,6 @@ public final class VehicleHowitzer extends FireControl {
                 VehicleLauncher.CraneUse.NONE, snag(), isFiring(), (laid != null || stowing) && !isOnAim(), isOnAim(), false, 0, problem,
                 target == null ? BlockPos.ZERO : BlockPos.containing(target), hill == null ? BlockPos.ZERO : BlockPos.containing(hill),
                 gun.nearest(), gun.furthest(), plan == null ? 0 : plan.range(), plan == null ? 0 : plan.arc().seconds(),
-                plan == null ? 0 : plan.scatter(), hits(), true, atOnce);
+                plan == null ? 0 : plan.scatter(), hits(), true, atOnce, false);
     }
 }

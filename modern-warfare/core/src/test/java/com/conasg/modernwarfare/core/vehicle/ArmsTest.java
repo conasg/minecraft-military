@@ -20,17 +20,17 @@ class ArmsTest {
         assertEquals(List.of(ShellKind.CHAIN_GUN, ShellKind.ROCKET, ShellKind.HUNTER), ARMS.choices(0, false));
         assertFalse(ARMS.choices(0, true).contains(ShellKind.CHAIN_GUN), "the gunner has the gun");
         assertTrue(ARMS.choices(1, true).contains(ShellKind.CHAIN_GUN));
-        for (ShellKind kind : AirArms.KINDS) {
+        for (ShellKind kind : ARMS.kinds()) {
             assertTrue(ARMS.choices(0, true).contains(kind) || ARMS.choices(1, true).contains(kind), "nobody has the " + kind);
             assertTrue(ARMS.room(kind) > 0);
         }
         assertEquals(ShellKind.ROCKET, ArmsSpec.after(ShellKind.CHAIN_GUN, ARMS.choices(0, true)), "one that is taken away gives the first left");
-        assertEquals(ARMS.room(ShellKind.HUNTER), ARMS.rails().places().size());
+        assertEquals(ARMS.room(ShellKind.HUNTER), ARMS.rails().get(ShellKind.HUNTER).places().size());
     }
 
     @Test
     void theGunStaysOnItsMarkWhileTheMachineMoves() {
-        GunMount gun = new GunMount(ARMS.gun());
+        GunMount gun = new GunMount(ARMS.gun().orElseThrow());
         Vec3 mark = LauncherSpec.direction(-50, -20);
         for (int i = 0; i < 100; i++) {
             Quat lies = Quat.aroundAxis(Vec3.UP, Math.sin(i * 0.05) * 0.6).times(Quat.aroundAxis(new Vec3(1, 0, 0), 0.2 * Math.sin(i * 0.08)));
@@ -43,12 +43,12 @@ class ArmsTest {
 
     @Test
     void theGunNeverPointsBackAtTheRotorOrTheTail() {
-        GunMount gun = new GunMount(ARMS.gun());
+        GunMount gun = new GunMount(ARMS.gun().orElseThrow());
         for (int i = 0; i < 400; i++) {
             gun.step(Quat.IDENTITY, LauncherSpec.direction(i * 3, 80 - i), i < 200);
-            assertTrue(Math.abs(gun.turn()) <= ARMS.gun().sideways() && gun.raise() <= ARMS.gun().highest());
+            assertTrue(Math.abs(gun.turn()) <= ARMS.gun().orElseThrow().sideways() && gun.raise() <= ARMS.gun().orElseThrow().highest());
             if (i < 200) {
-                assertTrue(ARMS.gun().muzzleAt(gun.turn(), gun.raise()).y() > 0.3, "the barrel is in the ground");
+                assertTrue(ARMS.gun().orElseThrow().muzzleAt(gun.turn(), gun.raise()).y() > 0.3, "the barrel is in the ground");
             }
         }
     }
@@ -74,7 +74,7 @@ class ArmsTest {
         AirArms copy = new AirArms(ARMS);
         copy.unpack(arms.packed());
         assertEquals(arms.packed(), copy.packed());
-        assertEquals(AirArms.PACKED, arms.packed().size());
+        assertEquals(arms.size(), arms.packed().size());
     }
 
     /** Holding the trigger with rockets chosen swings the machine round, without rocking to and fro. */
@@ -90,7 +90,7 @@ class ArmsTest {
                 NoseAim aim = NoseAim.at(body.state().rotation(), mark);
                 body.turnRotor(true);
                 body.tick(new DriverInput(speed > 0 ? 1 : 0, aim.steer(Vehicles.APACHE.rotor().orElseThrow(), body.state().velocity().horizontalLength()), true, 0, 0), Ground.of(List.of()));
-                if (Math.abs(aim.turn()) > ARMS.pods().aside()) {
+                if (Math.abs(aim.turn()) > ARMS.pods().orElseThrow().aside()) {
                     settled = (i + 1) * TICK;
                 }
             }

@@ -25,7 +25,7 @@ public final class ShellBoxItem extends Item {
         BY_KIND.put(kind, this);
     }
 
-    /** The item that a kind comes as. Every kind has one. */
+    /** The item that a kind comes as. {@link Stores} knows about those that are something else. */
     static ShellBoxItem of(ShellKind kind) {
         return Objects.requireNonNull(BY_KIND.get(kind));
     }

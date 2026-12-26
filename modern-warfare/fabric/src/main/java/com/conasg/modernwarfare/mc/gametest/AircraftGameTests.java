@@ -1,17 +1,27 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.core.MissileState;
+import com.conasg.modernwarfare.core.flight.BombFall;
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
+import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
+import com.conasg.modernwarfare.mc.CruiseMissileEntity;
+import com.conasg.modernwarfare.mc.GravityBombEntity;
 import com.conasg.modernwarfare.mc.MissileOutcomeReporter;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
+import com.conasg.modernwarfare.mc.munition.MunitionConfig;
+import com.conasg.modernwarfare.mc.munition.WarheadKind;
+import com.conasg.modernwarfare.mc.vehicle.FireControl;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
@@ -152,6 +162,9 @@ public class AircraftGameTests {
         }
         VehicleEntity fast = flying(helper, Vehicles.GRIPEN, 12);
         VehicleEntity slow = flying(helper, Vehicles.GRIPEN, 34);
+        for (ShellKind kind : arms(fast).spec().kinds()) { // or its own bombs would take the other one with it
+            arms(fast).store().setRounds(kind, 0);
+        }
         fast.push(new Vec3(Vehicles.GRIPEN.mass() * 26, -Vehicles.GRIPEN.mass() * 26, 0), Conv.mc(fast.state().toWorld(Vehicles.GRIPEN.balance())));
         helper.runAfterDelay(50, () -> {
             check(fast.damage().isWreck(), "it should be in pieces");
@@ -468,6 +481,219 @@ public class AircraftGameTests {
             hunter.discard();
             hunted.discard();
             pilot.discard();
+        }).thenSucceed();
+    }
+
+    // --- A plane's weapons ---------------------------------------------------------------------
+
+    /** A plane with a player at the controls, whose game says that it flies along the arena at a steady speed. */
+    private static final class Sortie {
+        private final VehicleEntity plane;
+        private final ServerPlayer pilot;
+        private final double speed;
+
+        Sortie(GameTestHelper helper, double x, double y, double speed) {
+            this.speed = speed;
+            removeForeignGuns(helper);
+            VehicleEntity made = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
+            if (made == null) {
+                throw assertFail("there should be such a vehicle");
+            }
+            plane = made;
+            plane.fillUp();
+            Vec3 start = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(0, 0, 6))).add(x, y, 0);
+            plane.park(start, -90);
+            helper.getLevel().addFreshEntity(plane);
+            pilot = connectedPlayer(helper);
+            sit(pilot, plane, 0);
+        }
+
+        /** One tick of flying, with the trigger held or not. */
+        void fly(boolean moving, Vec3 at, boolean fire, ShellKind kind) {
+            var now = plane.state();
+            var ahead = new com.conasg.modernwarfare.core.math.Vec3(speed, 0, 0);
+            plane.driveTo(pilot, new VehicleState(moving ? now.position().add(ahead.scale(0.05)) : now.position(), VehicleState.facing(-90), ahead,
+                    com.conasg.modernwarfare.core.math.Vec3.ZERO, 0, 0.8));
+            aim(pilot, plane, at, fire, kind);
+        }
+
+        int left(ShellKind kind) {
+            return arms(plane).store().rounds(kind);
+        }
+
+        void end() {
+            plane.discard();
+            pilot.discard();
+        }
+    }
+
+    /** Against a helicopter that nobody warns: it is told of the lock and of the missile, and then hit. */
+    public void planeMissileHitsAnAircraft(GameTestHelper helper) {
+        VehicleEntity prey = hovering(helper, 42);
+        Sortie sortie = new Sortie(helper, 1, HIGH, 40);
+        boolean[] warned = new boolean[2];
+        helper.onEachTick(() -> {
+            warned[0] |= warnsOf(prey, Threat.Kind.LOCK);
+            warned[1] |= warnsOf(prey, Threat.Kind.MISSILE);
+        });
+        helper.startSequence().thenExecuteFor(30, () -> sortie.fly(false, prey.position().add(0, 2, 0), false, ShellKind.SEEKER)).thenExecute(() -> {
+            check(arms(sortie.plane).target(0) == prey.getId() && arms(sortie.plane).locked(0) >= VehicleArms.LOCK_TICKS, "it should have locked on");
+            check(!arms(sortie.plane).isOutOfReach(0), "it hangs still, well within reach");
+            check(sortie.left(ShellKind.SEEKER) == 4, "it waits for the trigger");
+        }).thenExecuteFor(4, () -> sortie.fly(true, prey.position().add(0, 2, 0), true, ShellKind.SEEKER)).thenExecute(() -> {
+            check(sortie.left(ShellKind.SEEKER) == 3, "one for one pull, leaving " + sortie.left(ShellKind.SEEKER));
+            check(sortie.plane.damage().isUnhurt(), "its own missile did it harm");
+            sortie.end();
+        }).thenWaitUntil(() -> check(!prey.damage().isUnhurt(), "waiting for the missile")).thenExecute(() -> {
+            check(warned[0], "nobody spoke of the lock");
+            check(warned[1], "nobody spoke of the missile");
+            prey.discard();
+        }).thenSucceed();
+    }
+
+    /** It hears a radar that is switched on, and takes it out. */
+    public void planeMissileFindsARadar(GameTestHelper helper) {
+        BlockPos radar = new BlockPos(42, 4, 6);
+        helper.setBlock(radar, ModernWarfareRegistries.RADAR);
+        Vec3 there = Vec3.atCenterOf(helper.absolutePos(radar));
+        Sortie sortie = new Sortie(helper, 1, HIGH, 20);
+        helper.startSequence().thenExecuteFor(30, () -> sortie.fly(false, there, false, ShellKind.HARM)).thenExecute(() ->
+            check(arms(sortie.plane).locked(0) >= VehicleArms.LOCK_TICKS, "it should hear it")
+        ).thenExecuteFor(4, () -> sortie.fly(true, there, true, ShellKind.HARM)).thenExecute(() -> {
+            check(sortie.left(ShellKind.HARM) == 1, "one for one pull, leaving " + sortie.left(ShellKind.HARM));
+            sortie.end();
+        }).thenWaitUntil(() -> check(!helper.getBlockState(radar).is(ModernWarfareRegistries.RADAR), "waiting for the missile")).thenSucceed();
+    }
+
+    /** Switching the radar off in time saves it. Nothing hears it then, either. */
+    public void planeMissileMissesASilentRadar(GameTestHelper helper) {
+        BlockPos place = new BlockPos(42, 4, 6);
+        helper.setBlock(place, ModernWarfareRegistries.RADAR);
+        Vec3 there = Vec3.atCenterOf(helper.absolutePos(place));
+        Sortie sortie = new Sortie(helper, 1, HIGH, 20);
+        helper.startSequence().thenExecuteFor(30, () -> sortie.fly(false, there, false, ShellKind.HARM))
+                .thenExecuteFor(4, () -> sortie.fly(true, there, true, ShellKind.HARM)).thenExecute(() -> {
+            check(sortie.left(ShellKind.HARM) == 1, "it was fired");
+            if (!(blockEntity(helper, place) instanceof RadarBlockEntity radar)) {
+                throw assertFail("the radar is gone already");
+            }
+            radar.applyConfig(false, radar.categoryMask());
+        }).thenExecuteFor(60, () -> sortie.fly(false, there, false, ShellKind.HARM)).thenExecute(() -> {
+            check(helper.getLevel().getEntities(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, e -> true).isEmpty(), "it should have come down");
+            helper.assertBlockPresent(ModernWarfareRegistries.RADAR, place);
+            check(arms(sortie.plane).locked(0) == 0, "there is nothing to hear");
+            sortie.end();
+        }).thenSucceed();
+    }
+
+    /** A bomb with the warhead it was given comes down where the sight says, and one without only makes a hole. */
+    public void planeBombLandsWhereItShould(GameTestHelper helper) {
+        for (int x = 1; x <= 46; x++) {
+            for (int z = 1; z <= 10; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+            }
+        }
+        Sortie sortie = new Sortie(helper, 4, HIGH, 14);
+        Vec3 below = Vec3.atCenterOf(helper.absolutePos(new BlockPos(40, 1, 6)));
+        BombFall.Landing[] landing = new BombFall.Landing[1];
+        helper.startSequence().thenExecuteFor(3, () -> sortie.fly(false, below, false, ShellKind.BOMB)).thenExecute(() -> {
+            check(arms(sortie.plane).nextWarhead(ShellKind.BOMB) == null || sortie.left(ShellKind.BOMB) == 4, "filled up");
+            sortie.fly(false, below, true, ShellKind.BOMB);
+        }).thenExecuteAfter(1, () -> {
+            sortie.fly(false, below, false, ShellKind.BOMB);
+            check(sortie.left(ShellKind.BOMB) == 3, "one bomb, leaving " + sortie.left(ShellKind.BOMB));
+            var now = sortie.plane.state();
+            var rack = now.toWorld(java.util.Objects.requireNonNull(Vehicles.GRIPEN.arms().orElseThrow().rails().get(ShellKind.BOMB)).places().get(3));
+            landing[0] = BombFall.landing(new MissileState(rack, BombFall.letGo(now.rotation(), now.velocity())),
+                    new LevelTerrainSampler(helper.getLevel())).orElseThrow();
+            check(landing[0].isArmed(), "high enough");
+        }).thenWaitUntil(() -> {
+            BlockPos hole = BlockPos.containing(Conv.mc(landing[0].at())).below();
+            check(helper.getLevel().getBlockState(hole).isAir(), "waiting for the bomb at " + helper.relativePos(hole));
+        }).thenExecute(() -> {
+            check(sortie.plane.damage().isUnhurt(), "the plane should be out of its reach");
+            sortie.end();
+        }).thenSucceed();
+    }
+
+    /** What is in each cruise missile and bomb stays with it, from the ground through a reload of the world into the air. */
+    public void planeIsLoadedAndSendsCruiseMissiles(GameTestHelper helper) {
+        for (int x = 14; x <= 34; x++) {
+            for (int z = 1; z <= 11; z++) {
+                helper.setBlock(new BlockPos(x, HIGH - 2, z), Blocks.STONE);
+            }
+        }
+        VehicleEntity parked = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
+        VehicleEntity copy = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
+        if (parked == null || copy == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        parked.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(24, HIGH - 1, 5))), -90);
+        helper.getLevel().addFreshEntity(parked);
+        ServerPlayer player = connectedPlayer(helper);
+        player.setPos(parked.position().add(3, 0, 0));
+        helper.runAfterDelay(20, () -> {
+            check(!parked.isFlying(), "it stands");
+            ItemStack bunker = new ItemStack(ModernWarfareRegistries.MISSILE_ITEM);
+            MunitionConfig.write(bunker, new MunitionConfig(java.util.List.of(WarheadKind.BUNKER_BUSTER), true, false, true, false));
+            ItemStack napalm = new ItemStack(ModernWarfareRegistries.GRAVITY_BOMB_ITEM);
+            MunitionConfig.write(napalm, new MunitionConfig(java.util.List.of(WarheadKind.NAPALM), false, false, false, false));
+            for (ItemStack stack : new ItemStack[] {new ItemStack(ModernWarfareRegistries.INTERCEPTOR_ROCKET_ITEM), new ItemStack(ModernWarfareRegistries.RADAR_MISSILE),
+                    bunker, new ItemStack(ModernWarfareRegistries.GRAVITY_BOMB_ITEM), napalm}) {
+                player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(stack));
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                parked.interact(player, InteractionHand.MAIN_HAND, parked.position());
+            }
+            loadEntity(copy, saveEntity(parked));
+            check(arms(copy).store().packed().equals(java.util.List.of(1, 1, 1, 2, 0)), "loaded: " + arms(copy).store().packed());
+            parked.discard();
+            player.discard();
+            Sortie sortie = new Sortie(helper, 6, HIGH + 6, 30);
+            loadEntity(sortie.plane, saveEntity(copy));
+            sit(sortie.pilot, sortie.plane, 0);
+            sortie.plane.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, HIGH + 6, 6))), -90);
+            FireControl strike = sortie.plane.fireControl();
+            if (strike == null) {
+                throw assertFail("the map should know its cruise missiles");
+            }
+            strike.fire(1);
+            check(sortie.left(ShellKind.CRUISE) == 1, "it has no target yet");
+            int x = sortie.plane.getBlockX() - 400;
+            strike.aimAt(sortie.pilot, x, sortie.plane.getBlockZ());
+            sortie.fly(true, sortie.plane.position().add(60, 0, 0), false, ShellKind.CRUISE);
+            strike.fire(1);
+            check(sortie.left(ShellKind.CRUISE) == 0, "it should be gone");
+            CruiseMissileEntity missile = helper.getLevel().getEntitiesOfClass(CruiseMissileEntity.class, sortie.plane.getBoundingBox().inflate(6)).getFirst();
+            check(missile.munitionConfig().primaryWarheadKind() == WarheadKind.BUNKER_BUSTER && missile.munitionConfig().eccm(), "with what was in it");
+            check(missile.getType() == ModernWarfareRegistries.CRUISE_MISSILE, "a cruise missile");
+            missile.discard();
+            helper.runAfterDelay(2, () -> sortie.fly(true, sortie.plane.position().add(60, -20, 0), true, ShellKind.BOMB));
+            helper.runAfterDelay(4, () -> {
+                GravityBombEntity bomb = helper.getLevel().getEntitiesOfClass(GravityBombEntity.class, sortie.plane.getBoundingBox().inflate(20)).getFirst();
+                check(bomb.munitionConfig().primaryWarheadKind() == WarheadKind.NAPALM, "the last one on goes first");
+                bomb.discard();
+                check(sortie.left(ShellKind.BOMB) == 1, "one is left");
+                sortie.end();
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A plane's pilot hears of a radar that has seen it, and one key throws decoys out. */
+    public void planePilotIsWarnedAndThrowsDecoys(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(4, 1, 6), ModernWarfareRegistries.RADAR);
+        Sortie sortie = new Sortie(helper, 34, HIGH, 40);
+        helper.onEachTick(() -> {
+            if (!sortie.plane.isRemoved()) {
+                sortie.fly(false, sortie.plane.position().add(60, 0, 0), false, ShellKind.SEEKER);
+            }
+        });
+        helper.startSequence().thenWaitUntil(() -> check(warnsOf(sortie.plane, Threat.Kind.RADAR), "waiting for the radar to see it")).thenExecute(() ->
+            sortie.plane.work(sortie.pilot, VehiclePayloads.Control.SMOKE)
+        ).thenIdle(3).thenExecute(() -> {
+            check(arms(sortie.plane).store().decoys() == 7, "one salvo gone, leaving " + arms(sortie.plane).store().decoys());
+            check(ChaffDecoyManager.hasActiveCloudNear(helper.getLevel(), sortie.plane.position(), 12), "there they are");
+            sortie.end();
         }).thenSucceed();
     }
 }

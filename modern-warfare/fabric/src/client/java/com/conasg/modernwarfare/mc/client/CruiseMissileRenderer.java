@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
+import com.conasg.modernwarfare.mc.GravityBombEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -39,7 +40,8 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         ARTILLERY("artillery_rocket", "artillery_rocket", 0f, 0f),
         GUIDED_ROCKET("guided_rocket", "rocket_pod", 0f, 0f),
         TACTICAL_MISSILE("tactical_missile", "rocket_pod", 0f, 0f),
-        SHELL("howitzer_shell", "pzh", 0f, 0f);
+        SHELL("howitzer_shell", "pzh", 0f, 0f),
+        BOMB("gravity_bomb", "gripen", 0f, 0f);
 
         private final Identifier mesh;
         private final RenderType renderType;
@@ -69,7 +71,7 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
             if (missile.isInterceptor()) {
                 return missile.isAntiBallistic() ? ABM : SAM;
             }
-            return CRUISE;
+            return missile instanceof GravityBombEntity ? BOMB : CRUISE;
         }
     }
 
@@ -83,7 +85,7 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
     /** Folded, a wing is this fraction of its chord, lies along the spine and hides inside the hull. */
     private static final float FOLDED_CHORD = 0.45f;
     private static final float WING_SWEEP = 0.57f / 1.38f;
-    private static final float FOLDED_TAIL = 0.48f;
+    public static final float FOLDED_TAIL = 0.48f;
 
     private final Map<Airframe, ObjEntityMesh> meshes = new EnumMap<>(Airframe.class);
     private final ObjEntityMesh leftWing;
@@ -127,6 +129,9 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         poseStack.translate(0.0f, state.airframe.lift - state.sunk, 0.0f);
         poseStack.rotate(Axis.YP.rotationDegrees(180f + state.yaw));
         poseStack.rotate(Axis.XP.rotationDegrees(state.pitch));
+        if (state.airframe == Airframe.BOMB) { // modelled nose first, like everything on a vehicle
+            poseStack.rotate(Axis.YP.rotationDegrees(180f));
+        }
         RenderType renderType = state.airframe.renderType;
         meshes.get(state.airframe).submit(poseStack, collector, renderType, state.lightCoords);
         if (state.airframe == Airframe.CRUISE) {

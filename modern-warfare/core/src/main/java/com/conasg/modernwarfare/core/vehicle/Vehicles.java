@@ -255,9 +255,9 @@ public final class Vehicles {
             new Fittings(List.of(lamp(0.13, 0.96, 3.62, 0.08), lamp(-0.13, 0.96, 3.62, 0.08)), List.of(), Optional.empty(), 0.35),
             Optional.of(new RotorSpec(new Vec3(0, 3.75, 0), 7.3, new Vec3(0.32, 3.15, -9.35), 1.4, 14.0, 9.0, 1.3,
                     Math.toRadians(24), 1.55, 8.0, 4.8)),
-            Optional.of(new ArmsSpec(new ArmsSpec.Gun(new Vec3(0, 0.80, 2.62), 1.46, 86, -60, -14, 11, 130, 2),
-                    new ArmsSpec.Pods(List.of(new Vec3(2.25, 0.96, -0.18), new Vec3(-2.25, 0.96, -0.18)), 0.86, 20, 3.5, 3),
-                    new ArmsSpec.Rails(apacheMissiles(), 14), new Vec3(0, 1.20, 4.85), 1,
+            Optional.of(new ArmsSpec(Optional.of(new ArmsSpec.Gun(new Vec3(0, 0.80, 2.62), 1.46, 86, -60, -14, 11, 130, 2)),
+                    Optional.of(new ArmsSpec.Pods(List.of(new Vec3(2.25, 0.96, -0.18), new Vec3(-2.25, 0.96, -0.18)), 0.86, 20, 3.5, 3)),
+                    Map.of(ShellKind.HUNTER, new ArmsSpec.Rails(apacheMissiles(), 14)), new Vec3(0, 1.20, 4.85), 1,
                     Map.of(ShellKind.CHAIN_GUN, 300, ShellKind.ROCKET, 38, ShellKind.HUNTER, 8), 8)), Optional.empty());
 
     /**
@@ -280,10 +280,29 @@ public final class Vehicles {
             220, gripenParts(), List.of(),
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             new Fittings(lamps(0.10, 0.95, 4.63, 0.07), List.of(), Optional.empty(), 0.35),
-            Optional.empty(), Optional.empty(),
+            Optional.empty(), Optional.of(new ArmsSpec(Optional.empty(), Optional.empty(), gripenStores(), new Vec3(0, 1.28, 5.75), -1,
+                    Map.of(ShellKind.SEEKER, 4, ShellKind.HARM, 2, ShellKind.CRUISE, 2, ShellKind.BOMB, 4), 8)),
             Optional.of(new WingSpec(20, Math.toRadians(24), 4.0, 7.5, 13.0, 0.00212, 3.2, 5.0, 2.2)));
 
     private Vehicles() {
+    }
+
+    /** Left and right in turn, so that the load stays balanced. The outermost go last, as they weigh least. */
+    private static Map<ShellKind, ArmsSpec.Rails> gripenStores() {
+        return Map.of(
+                ShellKind.SEEKER, new ArmsSpec.Rails(pairs(new Vec3(4.31, 1.93, -3.10), new Vec3(2.40, 1.50, -2.10)), 14),
+                ShellKind.HARM, new ArmsSpec.Rails(pairs(new Vec3(3.05, 1.48, -2.50)), 20),
+                ShellKind.CRUISE, new ArmsSpec.Rails(pairs(new Vec3(1.72, 1.42, -1.90)), 30),
+                ShellKind.BOMB, new ArmsSpec.Rails(pairs(new Vec3(0.30, 0.93, -2.60), new Vec3(0.30, 0.93, 0.90)), 5));
+    }
+
+    private static List<Vec3> pairs(Vec3... left) {
+        List<Vec3> places = new ArrayList<>();
+        for (Vec3 one : left) {
+            places.add(one);
+            places.add(new Vec3(-one.x(), one.y(), one.z()));
+        }
+        return places;
     }
 
     /** Four under each wing in two rows, the bottom row the first to go. */

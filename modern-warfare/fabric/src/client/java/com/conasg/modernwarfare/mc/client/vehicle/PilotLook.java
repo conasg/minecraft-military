@@ -9,7 +9,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Where the pilot of a plane at this computer looks. In the air the plane flies there, so their eyes stay on the place in
- * the world while the plane turns beneath them. Holding the sprint key lets them look round without steering.
+ * the world while the plane turns beneath them. Holding the sprint key lets them look round without steering, and so does
+ * looking through the camera ({@link AirSight}).
  */
 public final class PilotLook {
 
@@ -31,14 +32,23 @@ public final class PilotLook {
                 && vehicle.driverSeat() == player ? vehicle : null;
     }
 
+    /** From now on their eyes do not steer. Call it before turning them to something else. */
+    static void keep(LocalPlayer player) {
+        VehicleEntity plane = mine(player);
+        if (plane != null && plane.isFlying() && !looking) {
+            keptYaw = player.getYRot();
+            keptPitch = player.getXRot();
+            looking = true;
+        }
+    }
+
     static void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
         VehicleEntity plane = mine(player);
-        boolean wanted = plane != null && plane.isFlying() && mc.options.keySprint.isDown();
-        if (player != null && wanted && !looking) {
-            keptYaw = player.getYRot();
-            keptPitch = player.getXRot();
-        } else if (player != null && looking && !wanted && plane != null) {
+        boolean wanted = plane != null && plane.isFlying() && (mc.options.keySprint.isDown() || AirSight.isOn());
+        if (player != null && wanted) {
+            keep(player);
+        } else if (player != null && looking && plane != null && plane.isFlying()) {
             // Back to where they were flying, or the plane would swerve to wherever they looked last
             player.setYRot(keptYaw);
             player.setXRot(keptPitch);

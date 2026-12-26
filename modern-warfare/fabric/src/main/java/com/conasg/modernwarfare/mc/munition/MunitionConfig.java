@@ -159,6 +159,9 @@ public record MunitionConfig(
         if (stack == null || stack.isEmpty()) {
             return null;
         }
+        if (stack.getItem() instanceof GravityBombItem) {
+            return WarheadKind.AirframeKind.BOMB;
+        }
         if (stack.getItem() instanceof MirvBallisticMissileItem) {
             return WarheadKind.AirframeKind.MIRV;
         }
@@ -180,7 +183,7 @@ public record MunitionConfig(
     public static int maxWarheadSlots(WarheadKind.AirframeKind airframe) {
         return switch (airframe) {
             case MIRV -> MAX_MIRV_SLOTS;
-            case CRUISE, BALLISTIC, OWA -> 1;
+            case CRUISE, BALLISTIC, OWA, BOMB -> 1;
             case FPV_DRONE -> 0;
         };
     }
@@ -209,7 +212,7 @@ public record MunitionConfig(
                 tooltip.accept(Component.literal("Warhead: " + primary.displayName())
                         .withStyle(primary == WarheadKind.DUMMY ? ChatFormatting.GRAY : ChatFormatting.YELLOW));
             }
-        } else if (airframe == WarheadKind.AirframeKind.CRUISE || airframe == WarheadKind.AirframeKind.OWA) {
+        } else if (airframe == WarheadKind.AirframeKind.CRUISE || airframe == WarheadKind.AirframeKind.OWA || airframe == WarheadKind.AirframeKind.BOMB) {
             WarheadKind primary = cfg.primaryWarheadKind();
             if (primary == null) {
                 tooltip.accept(Component.literal("Warhead: Dummy / Inert (configure at Assembly Bench)")
@@ -252,7 +255,7 @@ public record MunitionConfig(
         if (!mods.isEmpty()) {
             tooltip.accept(Component.literal("Modules: " + String.join(" · ", mods))
                     .withStyle(ChatFormatting.AQUA));
-        } else if (airframe != WarheadKind.AirframeKind.FPV_DRONE) {
+        } else if (airframe != WarheadKind.AirframeKind.FPV_DRONE && airframe != WarheadKind.AirframeKind.BOMB) {
             tooltip.accept(Component.literal("Modules: None").withStyle(ChatFormatting.DARK_GRAY));
         }
     }

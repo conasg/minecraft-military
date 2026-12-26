@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.UUID;
 
-/** Working a rocket launcher or a howitzer, from its seat or from a tablet paired with it. */
+/** Working a rocket launcher, a howitzer or a plane's cruise missiles, from its seat or from a tablet paired with it. */
 public final class FirePayloads {
 
     /** How far a tablet's own radio reaches. */
@@ -97,20 +97,21 @@ public final class FirePayloads {
      * @param hits     where the last rockets came down, oldest first
      * @param howitzer whether it is a gun that fires shells
      * @param atOnce   how many shells it could make land at the same moment
+     * @param plane    whether it is a plane with cruise missiles
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                          @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
                          double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
-                         boolean howitzer, int atOnce)
+                         boolean howitzer, int atOnce, boolean plane)
             implements CustomPacketPayload {
         public static final Type<Status> TYPE = new Type<>(ModernWarfare.id("launcher_status"));
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
 
         static Status without(Link link) {
             return new Status(link, "", 0, 0, 0, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false, false, false, false, 0,
-                    Problem.NO_TARGET, BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, 0, 0, List.of(), false, 0);
+                    Problem.NO_TARGET, BlockPos.ZERO, BlockPos.ZERO, 0, 0, 0, 0, 0, List.of(), false, 0, false);
         }
 
         private static void write(RegistryFriendlyByteBuf buf, Status s) {
@@ -140,6 +141,7 @@ public final class FirePayloads {
             PLACES.encode(buf, s.hits);
             buf.writeBoolean(s.howitzer);
             buf.writeVarInt(s.atOnce);
+            buf.writeBoolean(s.plane);
         }
 
         private static Status read(RegistryFriendlyByteBuf buf) {
@@ -148,7 +150,7 @@ public final class FirePayloads {
                     buf.readEnum(VehicleLauncher.CraneUse.class), buf.readEnum(RocketLauncher.Snag.class), buf.readBoolean(),
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readEnum(Problem.class),
                     buf.readBlockPos(), buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt());
+                    buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
         }
 
         @Nullable

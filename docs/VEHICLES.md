@@ -395,7 +395,7 @@ gun follows whichever helmet has it, and either seat can fire anything.
 - Sounds are borrowed for now: the Bradley's cannon a little lower, and the TOW's launch, higher for rockets.
 - Not yet: other kinds of rocket.
 
-## JAS 39C Gripen (built, no weapons yet)
+## JAS 39C Gripen (built)
 
 - Public figures (Saab, Aerospaceweb): one seat, 14.1 m long, 8.4 m across, 6.8 t empty, a short take-off, wheels stressed
   for landing on roads. Ours has the size, weighs 8.5 t and tops out at 78 blocks/s (280 km/h), so that land can keep up.
@@ -417,4 +417,19 @@ gun follows whichever helmet has it, and either seat can fire anything.
 - The jet is heard late, from where it was, higher as it comes and lower as it goes: the whine in front, the roar behind.
 - Mist trails from the wing tips when it pulls hard, and hot air shimmers behind the nozzle.
 - What the real screens look like is not public in detail, so ours are our own.
-- Not yet: weapons, and with them decoys and missile warnings, which belong to `VehicleArms`.
+- **Weapons.** One pilot has them all: R changes, left click fires, right click looks through the camera under the nose while
+  the plane flies on the way it was going, N throws decoys. They only work in the air, and are loaded on the ground by
+  clicking the plane with them.
+  - *Air-to-air, 4.* The anti-air batteries' own rocket (same item), but already high and fast. It locks onto the flying thing
+    nearest to where the pilot looks: planes, helicopters, drones, missiles and monsters, never the pilot's own team. The
+    sight flies the shot beforehand and says OUT OF REACH if a target that does not turn would get away. A hard turn at the
+    right moment still saves it about half the time from near, more often from far.
+  - *HARM, 2.* Hears radars that are switched on up to 700 blocks away and flies to one. Switched off in time, the radar is
+    missed by 7 blocks.
+  - *Cruise missiles, 2.* The launcher's own item, with whatever the Assembly Bench put in it. It goes to the target on the
+    tablet's FIRE page, in any direction, or else to the place the pilot looks at. 90 to 4000 blocks.
+  - *Bombs, 4.* A new item that takes the warheads of a cruise missile at the Assembly Bench. The mark on the display shows
+    where one would land. Below about one second of falling it is a dud, so that it cannot take the plane with it.
+- The gun of the real one is left out, as nobody asked for it.
+- A plane shot down or crashed with everything aboard explodes hard: all of it goes up.
+- Borrowed for now: the TOW's launch and the shells' whistle.

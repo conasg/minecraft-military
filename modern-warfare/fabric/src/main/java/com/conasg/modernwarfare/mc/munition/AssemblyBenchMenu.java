@@ -209,6 +209,7 @@ public final class AssemblyBenchMenu extends AbstractContainerMenu {
             return List.of();
         }
         return switch (airframe) {
+            case BOMB -> List.of();
             case CRUISE -> List.of(ModuleBay.ECCM, ModuleBay.STEALTH, ModuleBay.CHAFF, ModuleBay.IFF);
             case BALLISTIC, MIRV -> List.of(ModuleBay.MARV, ModuleBay.IFF);
             case OWA -> List.of(ModuleBay.ECCM, ModuleBay.STEALTH, ModuleBay.COMMS, ModuleBay.IFF);

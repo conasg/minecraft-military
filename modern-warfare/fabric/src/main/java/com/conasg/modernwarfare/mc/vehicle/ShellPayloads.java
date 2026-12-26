@@ -29,7 +29,7 @@ public final class ShellPayloads {
      * Gunner or commander to server, every tick at the sight, or the crew of an aircraft, all the time. The angles are the
      * game's own.
      *
-     * @param beside whether the machine gun beside the cannon should fire
+     * @param beside whether the machine gun beside the cannon should fire. In an aircraft, whether they look through the camera
      */
     public record Aim(float yaw, float pitch, boolean fire, boolean beside, ShellKind kind) implements CustomPacketPayload {
         public static final Type<Aim> TYPE = new Type<>(ModernWarfare.id("turret_aim"));
@@ -123,7 +123,7 @@ public final class ShellPayloads {
             if (vehicle.turret() != null) {
                 vehicle.turret().hold(ctx.player(), p.yaw(), p.pitch(), p.fire(), p.beside(), p.kind());
             } else if (vehicle.arms() != null) {
-                vehicle.arms().hold(ctx.player(), p.yaw(), p.pitch(), p.fire(), p.kind());
+                vehicle.arms().hold(ctx.player(), p.yaw(), p.pitch(), p.fire(), p.beside(), p.kind());
             }
         });
     }

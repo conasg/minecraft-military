@@ -74,6 +74,8 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.CHAIN_GUN_ROUNDS,
                 ModernWarfareRegistries.AIRCRAFT_ROCKETS,
                 ModernWarfareRegistries.HUNTER_MISSILE,
+                ModernWarfareRegistries.RADAR_MISSILE,
+                ModernWarfareRegistries.GRAVITY_BOMB_ITEM,
                 ModernWarfareRegistries.GUIDED_ROCKET,
                 ModernWarfareRegistries.TACTICAL_MISSILE,
                 ModernWarfareRegistries.ROCKET_POD,

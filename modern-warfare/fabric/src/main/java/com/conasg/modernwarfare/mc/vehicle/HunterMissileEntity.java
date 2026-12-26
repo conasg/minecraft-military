@@ -4,9 +4,11 @@ import com.conasg.modernwarfare.core.intercept.DecoyCloud;
 import com.conasg.modernwarfare.core.vehicle.HunterFlight;
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -27,7 +29,10 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
-/** A missile from a helicopter, on its way to something it has been shown. {@link HunterFlight} does the flying. */
+/**
+ * A missile on its way to something it has been shown: a helicopter's Hellfire, or a plane's HARM, which flies to a radar
+ * for as long as that is switched on. {@link HunterFlight} does the flying.
+ */
 public final class HunterMissileEntity extends Entity {
 
     private static final double TICK = 0.05;
@@ -37,6 +42,8 @@ public final class HunterMissileEntity extends Entity {
     private static final int BREAKS_UP = 25;
     /** It need only come this near to something that flies. */
     private static final double NEAR_ENOUGH = 2.6;
+    /** A radar that goes quiet is remembered, but only about this well. */
+    private static final double REMEMBERS = 7;
 
     private static final EntityDataAccessor<Boolean> DATA_BURNING =
             SynchedEntityData.defineId(HunterMissileEntity.class, EntityDataSerializers.BOOLEAN);
@@ -50,6 +57,9 @@ public final class HunterMissileEntity extends Entity {
     @Nullable
     private Entity target;
     private Vec3 spot = Vec3.ZERO;
+    /** The radar it listens to, or null. */
+    @Nullable
+    private BlockPos radar;
     /** Ticks since a decoy fooled it, or 0. From then on it cannot go off, so that it does no harm where it comes down. */
     private int strayed;
     private final Set<Integer> metDecoys = new HashSet<>();
@@ -64,7 +74,18 @@ public final class HunterMissileEntity extends Entity {
      */
     static HunterMissileEntity launch(ServerLevel level, VehicleEntity launcher, Entity gunner, Vec3 rail, Vec3 way,
                                       @Nullable Entity target, Vec3 spot) {
-        HunterMissileEntity missile = new HunterMissileEntity(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, level);
+        return launch(new HunterMissileEntity(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, level), level, launcher, gunner, rail, way, target, spot);
+    }
+
+    /** One that goes for a radar. */
+    static HunterMissileEntity launchAtRadar(ServerLevel level, VehicleEntity launcher, Entity gunner, Vec3 rail, Vec3 way, BlockPos radar) {
+        HunterMissileEntity missile = new HunterMissileEntity(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, level);
+        missile.radar = radar;
+        return launch(missile, level, launcher, gunner, rail, way, null, Vec3.atCenterOf(radar));
+    }
+
+    private static HunterMissileEntity launch(HunterMissileEntity missile, ServerLevel level, VehicleEntity launcher, Entity gunner, Vec3 rail,
+                                              Vec3 way, @Nullable Entity target, Vec3 spot) {
         HunterFlight flying = new HunterFlight(Conv.core(rail), Conv.core(way), launcher.state().velocity());
         missile.flight = flying;
         missile.launcher = launcher;
@@ -76,6 +97,20 @@ public final class HunterMissileEntity extends Entity {
         missile.point(way);
         level.addFreshEntity(missile);
         return missile;
+    }
+
+    /** Whether this is the big one that goes for radars. */
+    public boolean huntsRadars() {
+        return getType() == ModernWarfareRegistries.RADAR_MISSILE_ENTITY;
+    }
+
+    /** With the beam gone it goes on to where it thinks the radar is, which gives whoever switched it off a chance. */
+    private void listen(ServerLevel level, BlockPos to) {
+        if (level.isLoaded(to) && !(level.getBlockEntity(to) instanceof RadarBlockEntity one && one.isActive() && one.isPowered() && !one.isEmpDisabled())) {
+            radar = null;
+            double side = random.nextDouble() * Math.PI * 2;
+            spot = Vec3.atBottomCenterOf(to).add(Math.sin(side) * REMEMBERS, 0, Math.cos(side) * REMEMBERS);
+        }
     }
 
     public boolean isBurning() {
@@ -123,6 +158,9 @@ public final class HunterMissileEntity extends Entity {
         if (hunted != null && (hunted.isRemoved() || !hunted.isAlive())) {
             target = null; // it goes on to where that was
             hunted = null;
+        }
+        if (radar != null) {
+            listen(level, radar);
         }
         Vec3 moving = Vec3.ZERO;
         boolean airborne = false;

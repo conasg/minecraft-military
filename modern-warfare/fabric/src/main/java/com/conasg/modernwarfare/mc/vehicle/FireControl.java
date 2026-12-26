@@ -75,8 +75,13 @@ public abstract class FireControl {
     /** Picks a point on the map and works out how to hit it. */
     public void aimAt(ServerPlayer player, int x, int z) {
         team = TeamManager.teamIdOf(player);
-        target = new Vec3(x + 0.5, ground(x, z, (int) Math.round(vehicle.getY())), z + 0.5);
+        target = new Vec3(x + 0.5, ground(x, z, unknownGround()), z + 0.5);
         replan();
+    }
+
+    /** What to take for the height of land that nobody has seen: as high as here. */
+    int unknownGround() {
+        return (int) Math.round(vehicle.getY());
     }
 
     /** How high the land is there: as it stands if loaded, else as the team last mapped it. */

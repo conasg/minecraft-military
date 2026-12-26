@@ -29,6 +29,7 @@ final class TowEffects {
     private static final double TAIL = 0.60;
     private static final double NOZZLES = 0.16;
     private static final double HUNTER_TAIL = 0.80;
+    private static final double RADAR_TAIL = 1.7;
     private static final double TUBE = 1.3;
     private static final double SPACING = 1.1;
     private static final double FLASH_SECONDS = 0.09;
@@ -162,15 +163,16 @@ final class TowEffects {
         if (!missile.isBurning()) {
             return;
         }
-        Vec3 tail = at.subtract(way.scale(HUNTER_TAIL));
+        float big = missile.huntsRadars() ? 1.5f : 1.0f;
+        Vec3 tail = at.subtract(way.scale(missile.huntsRadars() ? RADAR_TAIL : HUNTER_TAIL));
         float flicker = 0.85f + 0.3f * SmokePuffs.RNG.nextFloat();
         for (int i = 0; i < 4; i++) {
-            glows.add(new Glow(tail.subtract(way.scale(i * 0.28)), (0.42f - 0.07f * i) * flicker, 0.86f - 0.12f * i, 0.55f - 0.12f * i, 0.9f - 0.17f * i));
+            glows.add(new Glow(tail.subtract(way.scale(i * 0.28)), (0.42f - 0.07f * i) * flicker * big, 0.86f - 0.12f * i, 0.55f - 0.12f * i, 0.9f - 0.17f * i));
         }
         Vec3 step = at.subtract(before);
         double length = step.length();
         for (double along = SPACING * SmokePuffs.RNG.nextDouble(); along < length; along += SPACING) {
-            SmokePuffs.add(tail.subtract(way.scale(along)), way.scale(-4).add(SmokePuffs.jitter(0.4)), 3.0f, 0.16f, 0.8f,
+            SmokePuffs.add(tail.subtract(way.scale(along)), way.scale(-4).add(SmokePuffs.jitter(0.4)), 3.0f, 0.16f * big, 0.8f * big,
                     1.8f + SmokePuffs.RNG.nextFloat() * 1.4f, SmokePuffs.Look.grey(0.9f, 0.30f).hot(0.8f), 0f, ++puffs);
         }
         HeatHaze.addJet(tail, way.reverse(), 0.16f, 2.6f);

@@ -39,6 +39,7 @@ import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
+import com.conasg.modernwarfare.mc.munition.MunitionConfig;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.mc.api.BlastReceiver;
@@ -398,7 +399,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             turret.gun().setRounds(kind, count);
             shareTurret();
         } else if (arms != null) {
-            arms.store().setRounds(kind, count);
+            arms.setRounds(kind, count);
             shareArms();
         }
     }
@@ -412,7 +413,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** What aims it at places on the map from a tablet, if it can do that. */
     @Nullable
     public FireControl fireControl() {
-        return launcher != null ? launcher : turret == null ? null : turret.howitzer();
+        return launcher != null ? launcher : turret != null ? turret.howitzer() : arms != null ? arms.strike() : null;
     }
 
     private void shareTurret() {
@@ -1157,7 +1158,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     /** A driver says where they have got to. */
-    void driveTo(ServerPlayer player, VehicleState next) {
+    public void driveTo(ServerPlayer player, VehicleState next) {
         if (driverSeat() != player || !(level() instanceof ServerLevel level)) {
             return;
         }
@@ -1700,7 +1701,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (kind == ShellKind.MISSILE && !canReachTow(player)) {
             return;
         }
-        setRounds(kind, rounds(kind) + kind.inBox());
+        if (arms != null && Stores.isModular(kind)) {
+            arms.hang(kind, MunitionConfig.of(box));
+        } else {
+            setRounds(kind, rounds(kind) + kind.inBox());
+        }
         player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.loaded", box.getHoverName(),
                 rounds(kind), full));
         player.getCooldowns().addCooldown(box, kind.isMissile() ? TOW_LOADING_TICKS : LOADING_TICKS);
@@ -1987,8 +1992,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             loadSmoke(level, player, player.getItemInHand(hand));
             return InteractionResult.SUCCESS;
         }
-        if (!damage.isWreck() && (turret != null || arms != null) && player.getItemInHand(hand).getItem() instanceof ShellBoxItem box) {
-            loadShells(level, player, player.getItemInHand(hand), box.kind());
+        ShellKind shells = Stores.kindOf(player.getItemInHand(hand));
+        if (!damage.isWreck() && shells != null && (turret != null || arms != null) && (player.getItemInHand(hand).getItem() instanceof ShellBoxItem || room(shells) > 0)) {
+            loadShells(level, player, player.getItemInHand(hand), shells);
             return InteractionResult.SUCCESS;
         }
         if (!damage.isWreck() && arms != null && player.getItemInHand(hand).is(ModernWarfareRegistries.MOD_CHAFF)) {
@@ -2244,9 +2250,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Only whole boxes: nobody wants loose shells. */
     private void dropShells(ServerLevel level, ShellKind kind) {
+        if (arms != null && Stores.isModular(kind)) {
+            arms.hung(kind).forEach(each -> drop(level, position().add(0, 1, 0), Stores.stack(kind, each)));
+            return;
+        }
         int boxes = rounds(kind) / kind.inBox();
         if (boxes > 0) {
-            drop(level, position().add(0, 1, 0), new ItemStack(ShellBoxItem.of(kind), boxes));
+            drop(level, position().add(0, 1, 0), Stores.stack(kind, boxes));
         }
     }
 
@@ -2312,6 +2322,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (arms != null) {
             out.putIntArray("Arms", arms.store().packed().stream().mapToInt(Integer::intValue).toArray());
+            arms.save(out);
         }
         if (turret != null) {
             out.putIntArray("Turret", turret.packed().stream().mapToInt(Integer::intValue).toArray());
@@ -2348,6 +2359,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (arms != null) {
             in.getIntArray("Arms").ifPresent(saved -> arms.unpack(Arrays.stream(saved).boxed().toList()));
+            arms.load(in);
             shareArms();
         }
         if (turret != null) {

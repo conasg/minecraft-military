@@ -78,6 +78,7 @@ public enum MunitionModuleKind {
             case MIRV -> fitsMirv;
             case OWA -> fitsOwa;
             case FPV_DRONE -> fitsFpv;
+            case BOMB -> false;
         };
     }
 

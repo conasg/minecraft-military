@@ -22,7 +22,7 @@ import java.util.Objects;
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /**
- * Works a rocket launcher or a howitzer from the map. Click a target and it says how far that is, how long the rockets take and how
+ * Works a rocket launcher, a howitzer or a plane's cruise missiles from the map. Click a target and it says how far that is, how long the rockets take and how
  * widely they will scatter, then turns the launcher that way and fires. The last hits stay marked, so the crew can
  * fire one, see where it fell and move the target before sending the rest.
  */
@@ -100,7 +100,7 @@ public final class TabletFireApp implements TabletApp {
 
     @Override
     public String tabTooltip() {
-        return "Rockets & Artillery\nPick a target, aim & fire";
+        return "Rockets, Artillery & Cruise Missiles\nPick a target, aim & fire";
     }
 
     private static void ask(Order order, int x, int z) {
@@ -119,7 +119,7 @@ public final class TabletFireApp implements TabletApp {
             int cx = x + w / 2;
             int cy = y + h / 2;
             c.drawCenteredText(cx, cy - 20, paired ? "NO LINK" : "NOTHING PAIRED", paired ? RED : AMBER, 2);
-            c.drawCenteredText(cx, cy + 4, paired ? "YOUR LAUNCHER IS OUT OF REACH" : "SIT IN A ROCKET LAUNCHER OR HOWITZER,", MUTED, 1);
+            c.drawCenteredText(cx, cy + 4, paired ? "YOUR LAUNCHER IS OUT OF REACH" : "SIT IN A ROCKET LAUNCHER, HOWITZER OR PLANE,", MUTED, 1);
             c.drawCenteredText(cx, cy + 15, paired ? "GO WITHIN 128 BLOCKS OF IT" : "OR CLICK ONE WITH THE TABLET IN HAND", MUTED, 1);
             centred = false;
             return;
@@ -203,7 +203,7 @@ public final class TabletFireApp implements TabletApp {
         int px = x + 6;
         int pw = SIDE - 12;
         int py = y + 6;
-        c.drawText(px, py, s.howitzer() ? "SHELLS" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
+        c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : s.howitzer() ? "SHELLS" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
         c.drawRightText(px + pw, py, s.rockets() + "/" + s.tubes(), s.rockets() > 0 ? WHITE : RED, 1);
         py += 11;
         c.drawBar(px, py, pw, 5, s.tubes() == 0 ? 0 : (float) s.rockets() / s.tubes(), AMBER, BG_DARK, BORDER_DIM);
@@ -212,7 +212,9 @@ public final class TabletFireApp implements TabletApp {
         py = line(c, px, pw, py, "TARGET", aimed ? s.target().getX() + ", " + s.target().getZ() : "-");
         py = line(c, px, pw, py, "RANGE", s.range() > 0 ? Math.round(s.range()) + " m" : "-");
         py = line(c, px, pw, py, "FLIGHT", s.seconds() > 0 ? Math.round(s.seconds()) + " s" : "-");
-        py = line(c, px, pw, py, "SPREAD", s.scatter() > 0 ? Math.round(s.scatter()) + " m" : "-");
+        if (!s.plane()) {
+            py = line(c, px, pw, py, "SPREAD", s.scatter() > 0 ? Math.round(s.scatter()) + " m" : "-");
+        }
         py += 3;
         c.drawHLine(px, py, pw, BORDER_DIM);
         py += 6;
@@ -221,6 +223,14 @@ public final class TabletFireApp implements TabletApp {
         c.drawText(px, py + 10, says[1], MUTED, 1);
 
         int by = y + mapH - 88;
+        if (s.plane()) {
+            boolean clear = s.snag() == Snag.NONE;
+            c.button(ONE, px, by + 38, pw, 20, "LAUNCH", clear ? RED : MUTED, false, ctx.isHovered(ONE), 1,
+                    "Sends one to the target. It finds\nits own way, whichever way you fly");
+            c.button(STOW, px, by + 62, pw, 15, "FORGET TARGET", aimed ? GREEN : MUTED, false, ctx.isHovered(STOW), 1,
+                    "Then a cruise missile goes to\nthe place you look at instead");
+            return;
+        }
         boolean ready = s.howitzer() ? s.snag() == Snag.NONE || s.snag() == Snag.LOADING : s.snag() == Snag.NONE;
         if (s.howitzer()) {
             boolean able = canHit(s) && s.atOnce() > 1 && (ready || s.snag() == Snag.OFF_AIM);
@@ -273,6 +283,15 @@ public final class TabletFireApp implements TabletApp {
 
     /** What stands in the way, and what to do about it. */
     private static String[] says(Status s) {
+        if (s.plane()) {
+            return s.rockets() == 0 ? new String[] {"NONE LEFT", "LAND AND LOAD SOME"} : switch (s.problem()) {
+                case NO_TARGET -> new String[] {"NO TARGET", "CLICK THE MAP"};
+                case TOO_NEAR -> new String[] {"TOO NEAR", "IT NEEDS " + Math.round(s.nearest()) + " m"};
+                case TOO_FAR -> new String[] {"TOO FAR", "GO WITHIN " + Math.round(s.furthest()) + " m"};
+                default -> s.snag() == Snag.DRIVING ? new String[] {"ON THE GROUND", "TAKE OFF FIRST"}
+                        : new String[] {"READY", "LAUNCH IT FROM HERE"};
+            };
+        }
         if (s.snag() == Snag.CRANE) {
             return new String[] {"CRANE WORKING", "STAND CLEAR"};
         }

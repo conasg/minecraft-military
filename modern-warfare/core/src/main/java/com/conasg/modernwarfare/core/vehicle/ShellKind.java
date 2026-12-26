@@ -21,7 +21,15 @@ public enum ShellKind {
     /** A 70 mm rocket that flies where it was pointed. */
     ROCKET(240, 170, 60, 300, 1.2, 10, 0, 7, 9, 0.4, 0),
     /** A missile that finds its own way. {@link HunterFlight} moves it, and its warhead is that of {@link #MISSILE}. */
-    HUNTER(HunterFlight.FASTEST, 700, 800, 200, 7, 40, 0, 1, 70, 1, 0);
+    HUNTER(HunterFlight.FASTEST, 700, 800, 200, 7, 40, 0, 1, 70, 1, 0),
+    /** A plane's missile against other aircraft: the rocket that the anti-air batteries fire, let go in flight. */
+    SEEKER(105, 0, 0, 0, 0, 0, 0, 1, 20, 1, 0),
+    /** A missile that flies to a radar by its own beam. {@link HunterFlight} moves it. */
+    HARM(HunterFlight.FASTEST, 0, 0, 0, 0, 0, 0, 1, 130, 1.5, 0),
+    /** A cruise missile dropped from a plane, with whatever warhead it was given. */
+    CRUISE(80, 0, 0, 0, 0, 0, 0, 1, 0, 3, 0),
+    /** A bomb that only falls. {@link com.conasg.modernwarfare.core.flight.BombFall} moves it. */
+    BOMB(0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -116,7 +124,12 @@ public enum ShellKind {
 
     /** Whether it flies by itself as a missile, rather than with the other shells. */
     public boolean isMissile() {
-        return this == MISSILE || this == HUNTER;
+        return this == MISSILE || this == HUNTER || isDropped();
+    }
+
+    /** Whether it only hangs under a plane. These fly as entities of their own and do their harm in their own way. */
+    public boolean isDropped() {
+        return this == SEEKER || this == HARM || this == CRUISE || this == BOMB;
     }
 
     /** Whether it bursts into splinters. */

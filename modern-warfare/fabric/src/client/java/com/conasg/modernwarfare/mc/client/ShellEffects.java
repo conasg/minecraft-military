@@ -21,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -231,9 +232,22 @@ final class ShellEffects {
         boolean inside = mc.player != null && mc.player.getVehicle() == arms.vehicle() && mc.options.getCameraType().isFirstPerson();
         double away = ears(mc).distanceTo(shot.muzzle());
         Vec3 way = shot.velocity().normalize();
-        if (shot.kind() == ShellKind.HUNTER) {
-            FLASHES.add(new Flash(null, shot.muzzle().subtract(way.scale(0.8)), 1.8f));
-            play(inside ? ModernWarfareSounds.TOW_LAUNCH_INSIDE : ModernWarfareSounds.TOW_LAUNCH, shot.muzzle(), 1.0f, 0.9f, inside ? 0 : away);
+        if (shot.kind() == ShellKind.HUNTER || shot.kind() == ShellKind.HARM) {
+            boolean big = shot.kind() == ShellKind.HARM;
+            FLASHES.add(new Flash(null, shot.muzzle().subtract(way.scale(big ? 1.7 : 0.8)), big ? 2.6f : 1.8f));
+            play(inside ? ModernWarfareSounds.TOW_LAUNCH_INSIDE : ModernWarfareSounds.TOW_LAUNCH, shot.muzzle(), 1.0f, big ? 0.75f : 0.9f, inside ? 0 : away);
+            return;
+        }
+        if (shot.kind() == ShellKind.SEEKER) { // LaunchEffects sees its motor light, and does the rest
+            if (inside) {
+                play(ModernWarfareSounds.TOW_LAUNCH_INSIDE, shot.muzzle(), 1.0f, 1.1f, 0);
+            }
+            return;
+        }
+        if (shot.kind() == ShellKind.BOMB || shot.kind() == ShellKind.CRUISE) { // only the hooks that let go of it
+            if (inside) {
+                play(SoundEvents.PISTON_EXTEND, shot.muzzle(), 0.7f, 0.55f, 0);
+            }
             return;
         }
         TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind(), LONGEST));

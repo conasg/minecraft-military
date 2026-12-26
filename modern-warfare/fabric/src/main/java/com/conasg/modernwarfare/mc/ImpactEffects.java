@@ -89,7 +89,8 @@ public final class ImpactEffects {
         if ((report.type() == WarheadType.INERT || report.type() == WarheadType.MARKER)
                 && airframe != null
                 && !airframe.isInterceptor()
-                && !(airframe instanceof BallisticMissileEntity)) {
+                && !(airframe instanceof BallisticMissileEntity)
+                && !(airframe instanceof GravityBombEntity)) {
             if (airframe instanceof OwaDroneEntity) {
                 applyShahedFuelCrash(level, x, y, z, at);
             } else {
@@ -118,7 +119,8 @@ public final class ImpactEffects {
                     // Air-breathing airframes carry unburnt hydrocarbon fuel on impact (Shahed ~45 kg petrol,
                     // Storm Shadow ~240 kg Jet-A1), producing the huge buoyant orange fireball seen in real footage.
                     double fuelKg = 0.0;
-                    if (airframe != null && !airframe.isInterceptor() && !(airframe instanceof BallisticMissileEntity)) {
+                    if (airframe != null && !airframe.isInterceptor() && !(airframe instanceof BallisticMissileEntity)
+                            && !(airframe instanceof GravityBombEntity)) {
                         fuelKg = (airframe instanceof OwaDroneEntity) ? 45.0 : 240.0;
                     }
                     OverpressureBridge.detonateHighExplosive(level, report, fuelKg);

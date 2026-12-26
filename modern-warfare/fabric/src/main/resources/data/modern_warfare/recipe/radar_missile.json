@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "CTC",
+    "PMP"
+  ],
+  "key": {
+    "G": "modern_warfare:guidance_computer",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:tnt",
+    "P": "#c:plates/steel",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:radar_missile",
+    "count": 1
+  }
+}

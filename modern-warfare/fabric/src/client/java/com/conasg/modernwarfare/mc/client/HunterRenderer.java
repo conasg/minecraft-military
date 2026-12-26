@@ -13,15 +13,16 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 
-/** Draws a helicopter's missile in flight. */
+/** Draws a missile that an aircraft has fired at something on the ground. */
 final class HunterRenderer extends EntityRenderer<HunterMissileEntity, HunterRenderer.State> {
 
     private final ObjEntityMesh mesh;
-    private final RenderType paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/apache.png"));
+    private final RenderType paint;
 
-    HunterRenderer(EntityRendererProvider.Context context) {
+    HunterRenderer(EntityRendererProvider.Context context, String model, String texture) {
         super(context);
-        mesh = ObjEntityMesh.load(context.getResourceManager(), ModernWarfare.id("models/entity/hunter_missile.obj"));
+        paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + texture + ".png"));
+        mesh = ObjEntityMesh.load(context.getResourceManager(), ModernWarfare.id("models/entity/" + model + ".obj"));
     }
 
     @Override

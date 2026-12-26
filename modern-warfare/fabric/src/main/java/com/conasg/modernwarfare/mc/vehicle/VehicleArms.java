@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.MissileState;
+import com.conasg.modernwarfare.core.flight.BombFall;
+import com.conasg.modernwarfare.core.intercept.AirShot;
 import com.conasg.modernwarfare.core.intercept.DecoySalvo;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.AirArms;
@@ -10,23 +13,41 @@ import com.conasg.modernwarfare.core.vehicle.NoseAim;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.core.warhead.InertWarhead;
+import com.conasg.modernwarfare.mc.CruiseMissileEntity;
+import com.conasg.modernwarfare.mc.CruiseMissileItem;
 import com.conasg.modernwarfare.mc.DroneEntity;
+import com.conasg.modernwarfare.mc.GravityBombEntity;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
+import com.conasg.modernwarfare.mc.munition.MunitionConfig;
+import com.conasg.modernwarfare.mc.munition.WarheadKind;
+import com.conasg.modernwarfare.mc.radar.ActiveRadars;
+import com.conasg.modernwarfare.mc.radar.Iff;
+import com.conasg.modernwarfare.mc.radar.TargetCategory;
 import com.conasg.modernwarfare.mc.team.TeamManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 
 /**
@@ -53,8 +74,20 @@ public final class VehicleArms {
     /** How fast the pods tip, in degrees a tick. */
     private static final double POD_TIPS = 3.0;
     private static final double FINE = 1000.0;
-    private static final int SHARED = 6;
-    private static final int PER_SEAT = 4;
+    private static final int SHARED = 8;
+    private static final int PER_SEAT = 8;
+    /** A plane's missiles look for their targets themselves, further to each side of where the pilot looks. As cosines. */
+    private static final double PLANE_PICKS = Math.cos(Math.toRadians(9));
+    private static final double PLANE_KEEPS = Math.cos(Math.toRadians(35));
+    private static final double RADAR_KEEPS = Math.cos(Math.toRadians(50));
+    /** How far off a radar can be heard. */
+    private static final double HEARS = 700;
+    /** Looking for something new goes through everything there is, so it is only done this often. */
+    private static final int SEARCHES = 4;
+    /** And working out whether a missile would get there flies the whole way. */
+    private static final int REACH_EVERY = 10;
+    private static final int OUT_OF_REACH = 1;
+    private static final int FROM_MAP = 2;
 
     private final VehicleEntity vehicle;
     private final ArmsSpec spec;
@@ -62,7 +95,16 @@ public final class VehicleArms {
     /** Where decoys leave its left side: low at the back, clear of the crew's view. */
     private static final Vec3 THROWS_FROM = new Vec3(1.2, 1.4, -4.0);
 
+    /** Null without a gun that turns. */
+    @Nullable
     private final GunMount gun;
+    /** Null unless it carries cruise missiles. */
+    @Nullable
+    private final VehicleStrike strike;
+    /** What is in each bomb and cruise missile. The last goes first. */
+    private final Map<ShellKind, List<MunitionConfig>> hung = new EnumMap<>(ShellKind.class);
+    /** What is in the next one, by its number, or 0 for nothing. */
+    private final Map<ShellKind, Integer> nextIn = new EnumMap<>(ShellKind.class);
     private final Random random = new Random();
     private final Hand[] hands;
     private Vec3 gunWanted = new Vec3(0, 0, 1);
@@ -93,12 +135,21 @@ public final class VehicleArms {
         private int targetId = -1;
         private int locked;
         private int astray;
+        private boolean camera;
+        /** Where that is, or the place it was shown. */
+        private Vec3 spot = Vec3.ZERO;
+        /** The radar it hears, or null. */
+        @Nullable
+        private BlockPos radar;
+        private int says;
 
         private void forget() {
             target = null;
             targetId = -1;
             locked = 0;
             astray = 0;
+            radar = null;
+            says = 0;
         }
     }
 
@@ -106,11 +157,13 @@ public final class VehicleArms {
         this.vehicle = vehicle;
         this.spec = spec;
         this.store = new AirArms(spec);
-        this.gun = new GunMount(spec.gun());
+        this.gun = spec.gun().map(GunMount::new).orElse(null);
+        this.strike = spec.room(ShellKind.CRUISE) > 0 ? new VehicleStrike(vehicle, this) : null;
         this.threats = new ThreatWatch(vehicle);
         this.hands = new Hand[vehicle.spec().seats().size()];
         for (int i = 0; i < hands.length; i++) {
             hands[i] = new Hand();
+            hands[i].kind = spec.choices(i, false).getFirst();
         }
     }
 
@@ -127,8 +180,14 @@ public final class VehicleArms {
         return store;
     }
 
+    /** What sends its cruise missiles to places on the map, or null. */
+    @Nullable
+    public VehicleStrike strike() {
+        return strike;
+    }
+
     public List<ShellKind> choices(int seat) {
-        return spec.choices(seat, vehicle.isTaken(spec.gunner()));
+        return spec.choices(seat, spec.gunner() >= 0 && vehicle.isTaken(spec.gunner()));
     }
 
     /** What somebody in this seat has chosen, as the server knows it. */
@@ -151,12 +210,34 @@ public final class VehicleArms {
         return hands[seat].locked;
     }
 
+    /** Where their missile is meant to go, if it has been shown anything. */
+    public Vec3 spot(int seat) {
+        return hands[seat].spot;
+    }
+
+    /** Whether what they aim at would get away, or is too near or far. */
+    public boolean isOutOfReach(int seat) {
+        return (hands[seat].says & OUT_OF_REACH) != 0;
+    }
+
+    /** Whether the place comes from the map and not from their eyes. */
+    public boolean isFromMap(int seat) {
+        return (hands[seat].says & FROM_MAP) != 0;
+    }
+
+    /** What the next bomb or cruise missile has in it, or null for nothing. */
+    @Nullable
+    public WarheadKind nextWarhead(ShellKind kind) {
+        int which = nextIn.getOrDefault(kind, 0);
+        return which <= 0 || which > WarheadKind.values().length ? null : WarheadKind.values()[which - 1];
+    }
+
     public double turn(float partialTick) {
-        return turnBefore + (gun.turn() - turnBefore) * partialTick;
+        return gun == null ? 0 : turnBefore + (gun.turn() - turnBefore) * partialTick;
     }
 
     public double raise(float partialTick) {
-        return raiseBefore + (gun.raise() - raiseBefore) * partialTick;
+        return gun == null ? 0 : raiseBefore + (gun.raise() - raiseBefore) * partialTick;
     }
 
     /** How far the rocket pods are tipped up, in degrees. */
@@ -180,7 +261,7 @@ public final class VehicleArms {
     }
 
     public Vec3 muzzle(float partialTick) {
-        return vehicle.state(partialTick).toWorld(spec.gun().muzzleAt(turn(partialTick), raise(partialTick)));
+        return vehicle.state(partialTick).toWorld(spec.gun().orElseThrow().muzzleAt(turn(partialTick), raise(partialTick)));
     }
 
     public Vec3 direction(float partialTick) {
@@ -202,6 +283,11 @@ public final class VehicleArms {
 
     /** What somebody aboard does: which way they look from the camera in the nose, in the game's degrees, and the trigger. */
     public void hold(ServerPlayer player, double yaw, double pitch, boolean fire, ShellKind kind) {
+        hold(player, yaw, pitch, fire, false, kind);
+    }
+
+    /** @param camera whether they look through the camera, and so at something in particular */
+    public void hold(ServerPlayer player, double yaw, double pitch, boolean fire, boolean camera, ShellKind kind) {
         int seat = vehicle.seatOf(player);
         if (seat < 0) {
             return;
@@ -214,6 +300,7 @@ public final class VehicleArms {
         hand.yaw = yaw;
         hand.pitch = Vec3.clamp(pitch, -90, 90);
         hand.trigger = fire;
+        hand.camera = camera;
         hand.ticks = HAND_TICKS;
         List<ShellKind> choices = choices(seat);
         ShellKind chosen = choices.contains(kind) ? kind : choices.getFirst();
@@ -224,8 +311,8 @@ public final class VehicleArms {
     }
 
     void tick(ServerLevel level) {
-        turnBefore = gun.turn();
-        raiseBefore = gun.raise();
+        turnBefore = gun == null ? 0 : gun.turn();
+        raiseBefore = gun == null ? 0 : gun.raise();
         store.tick();
         throwOne(level);
         threats.tick(level);
@@ -262,16 +349,39 @@ public final class VehicleArms {
                         hand.pulled = true; // each takes a pull of its own
                     }
                 }
+                case SEEKER -> {
+                    seek(level, hand, player, eye, look);
+                    if (fires && chase(level, state, hand, player)) {
+                        hand.pulled = true;
+                    }
+                }
+                case HARM -> {
+                    listen(level, hand, player, eye, look);
+                    if (fires && hunt(level, state, hand, player)) {
+                        hand.pulled = true;
+                    }
+                }
+                case CRUISE -> {
+                    mark(hand, spot);
+                    if (fires && hand.locked >= LOCK_TICKS && (hand.says & OUT_OF_REACH) == 0 && sendCruise(player, Conv.mc(hand.spot))) {
+                        hand.pulled = true;
+                    }
+                }
+                case BOMB -> {
+                    if (fires) {
+                        drop(level, state, player);
+                    }
+                }
                 default -> {
-                    if (!gunHeld) {
+                    if (!gunHeld && gun != null) {
                         gunHeld = true;
-                        aimGun(level, state, player, look, spot, fires);
+                        aimGun(gun, level, state, player, look, spot, fires);
                     }
                 }
             }
             hand.pulled &= hand.trigger;
         }
-        if (!gunHeld) {
+        if (!gunHeld && gun != null) {
             gun.rest(!vehicle.isFlying());
         }
         if (!podsHeld) {
@@ -291,23 +401,24 @@ public final class VehicleArms {
         return way.add(new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread)).normalize();
     }
 
-    private void aimGun(ServerLevel level, VehicleState state, ServerPlayer player, Vec3 look, Vec3 spot, boolean fires) {
-        gunWanted = lobbed(ShellKind.CHAIN_GUN, state.toWorld(spec.gun().pivot()), spot, look);
+    private void aimGun(GunMount gun, ServerLevel level, VehicleState state, ServerPlayer player, Vec3 look, Vec3 spot, boolean fires) {
+        ArmsSpec.Gun built = spec.gun().orElseThrow();
+        gunWanted = lobbed(ShellKind.CHAIN_GUN, state.toWorld(built.pivot()), spot, look);
         gun.step(state.rotation(), gunWanted, !vehicle.isFlying());
         if (fires && gun.off(state.rotation(), gunWanted) < ON_AIM && store.fire(ShellKind.CHAIN_GUN)) {
             Vec3 way = state.rotation().rotate(LauncherSpec.direction(gun.turn(), gun.raise()));
-            Shells.fire(level, vehicle, player, ShellKind.CHAIN_GUN, Conv.mc(state.toWorld(spec.gun().muzzleAt(gun.turn(), gun.raise()))),
+            Shells.fire(level, vehicle, player, ShellKind.CHAIN_GUN, Conv.mc(state.toWorld(built.muzzleAt(gun.turn(), gun.raise()))),
                     Conv.mc(strayed(way, GUN_SPREAD)));
         }
     }
 
     private void aimRockets(ServerLevel level, VehicleState state, ServerPlayer player, Vec3 look, Vec3 spot, boolean fires) {
-        int pod = store.nextPod();
-        Vec3 mouth = state.toWorld(spec.pods().mouthAt(pod, podRaise));
+        ArmsSpec.Pods pods = spec.pods().orElseThrow();
+        Vec3 mouth = state.toWorld(pods.mouthAt(store.nextPod(), podRaise));
         Vec3 wanted = lobbed(ShellKind.ROCKET, mouth, spot, look);
-        NoseAim nose = NoseAim.at(state.rotation(), lobbed(ShellKind.ROCKET, state.toWorld(spec.gun().pivot()), spot, look));
-        podRaise += Vec3.clamp(Vec3.clamp(nose.raise(), -spec.pods().tips(), spec.pods().tips()) - podRaise, -POD_TIPS, POD_TIPS);
-        if (fires && nose.isOn(spec.pods(), podRaise) && store.fire(ShellKind.ROCKET)) {
+        NoseAim nose = NoseAim.at(state.rotation(), lobbed(ShellKind.ROCKET, state.toWorld(spec.gun().orElseThrow().pivot()), spot, look));
+        podRaise += Vec3.clamp(Vec3.clamp(nose.raise(), -pods.tips(), pods.tips()) - podRaise, -POD_TIPS, POD_TIPS);
+        if (fires && nose.isOn(pods, podRaise) && store.fire(ShellKind.ROCKET)) {
             Shells.fire(level, vehicle, player, ShellKind.ROCKET, Conv.mc(mouth), Conv.mc(strayed(wanted, ROCKET_SPREAD)));
         }
     }
@@ -329,14 +440,14 @@ public final class VehicleArms {
     }
 
     /** How near the middle of the view something is, as a cosine, or -1 if it is hidden or too far. */
-    private double inView(ServerLevel level, Entity other, Vec3 eye, Vec3 look) {
+    private double inView(ServerLevel level, Entity other, Vec3 eye, Vec3 look, double keeps) {
         Vec3 to = Conv.core(HunterMissileEntity.middle(other)).sub(eye);
         double away = to.length();
         if (away > Sightline.FURTHEST || away < 1) {
             return -1;
         }
         double near = to.dot(look) / away;
-        if (near < KEEPS) {
+        if (near < keeps) {
             return -1;
         }
         var seen = level.clip(new ClipContext(Conv.mc(eye), Conv.mc(eye.add(to)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, vehicle));
@@ -350,7 +461,7 @@ public final class VehicleArms {
             hand.forget();
             had = null;
         }
-        if (had != null && inView(level, had, eye, look) > 0) {
+        if (had != null && inView(level, had, eye, look, KEEPS) > 0) {
             hand.astray = 0;
             hand.locked = Math.min(LOCK_TICKS, hand.locked + 1);
             if (had instanceof VehicleEntity one) {
@@ -365,7 +476,7 @@ public final class VehicleArms {
         double nearest = PICKS;
         AABB ahead = new AABB(Conv.mc(eye), Conv.mc(eye.add(look.scale(Sightline.FURTHEST)))).inflate(18);
         for (Entity other : level.getEntities(vehicle, ahead, e -> isWorthAMissile(level, player, e))) {
-            double near = inView(level, other, eye, look);
+            double near = inView(level, other, eye, look, KEEPS);
             // Vehicles before whoever stands beside them
             double wins = near < PICKS ? -1 : other instanceof VehicleEntity ? near + 1 : near;
             if (wins > nearest) {
@@ -389,12 +500,246 @@ public final class VehicleArms {
         if (hand.locked < LOCK_TICKS || !store.fire(ShellKind.HUNTER)) {
             return false;
         }
-        Vec3 rail = state.toWorld(spec.rails().places().get(store.rounds(ShellKind.HUNTER)));
+        Vec3 rail = rail(state, ShellKind.HUNTER);
         Vec3 way = state.rotation().rotate(new Vec3(0, 0, 1));
         HunterMissileEntity fired = HunterMissileEntity.launch(level, vehicle, player, Conv.mc(rail), Conv.mc(way), hand.target, Conv.mc(spot));
         ShellPayloads.tell(level, fired.position(), new ShellPayloads.Shot(fired.getId(), vehicle.getId(), ShellKind.HUNTER,
                 fired.position(), Conv.mc(way)));
         return true;
+    }
+
+    // --- What a plane carries -------------------------------------------------------------------
+
+    /** Where the one that has just been taken off hung. */
+    private Vec3 rail(VehicleState state, ShellKind kind) {
+        return state.toWorld(Objects.requireNonNull(spec.rails().get(kind)).places().get(store.rounds(kind)));
+    }
+
+    /** What it does the moment it comes off. */
+    private static MissileState letGo(VehicleState state, Vec3 rail) {
+        return new MissileState(rail, BombFall.letGo(state.rotation(), state.velocity()));
+    }
+
+    private void tellGone(ServerLevel level, ShellKind kind, int id, Vec3 rail, VehicleState state) {
+        ShellPayloads.tell(level, Conv.mc(rail), new ShellPayloads.Shot(id, vehicle.getId(), kind, Conv.mc(rail), Conv.mc(state.forward())));
+    }
+
+    private boolean isWorthChasing(ServerLevel level, ServerPlayer player, Entity other) {
+        if (other == vehicle || other.isRemoved() || !other.isAlive() || other instanceof Player || !TargetCategory.fliesFree(other)) {
+            return false;
+        }
+        String team = TeamManager.teamIdOf(player);
+        return switch (other) {
+            case VehicleEntity one -> one.getPassengers().stream()
+                    .noneMatch(e -> e instanceof Player crew && TeamManager.sameTeam(level, crew.getUUID(), player.getUUID()));
+            case CruiseMissileEntity missile -> !missile.isCrippled() && (team.isEmpty() || !team.equals(missile.iffCode()));
+            case DroneEntity drone -> !drone.isCrippled() && (team.isEmpty() || !team.equals(drone.iffCode()));
+            default -> true;
+        };
+    }
+
+    /** The missile finds the flying thing nearest to where its owner looks, and follows it with its own eye. */
+    private void seek(ServerLevel level, Hand hand, ServerPlayer player, Vec3 eye, Vec3 look) {
+        Entity had = hand.target;
+        if (had != null && (!isWorthChasing(level, player, had) || inView(level, had, eye, look, PLANE_KEEPS) < 0)) {
+            if (!had.isAlive() || ++hand.astray >= KEEPS_TICKS) {
+                hand.forget();
+                had = null;
+            } else {
+                return;
+            }
+        }
+        if (had == null) {
+            if (vehicle.tickCount % SEARCHES != 0) {
+                return;
+            }
+            double nearest = PLANE_PICKS;
+            for (Entity other : level.getAllEntities()) {
+                if (other.position().distanceToSqr(Conv.mc(eye)) < Sightline.FURTHEST * Sightline.FURTHEST && isWorthChasing(level, player, other)) {
+                    double near = inView(level, other, eye, look, PLANE_PICKS);
+                    if (near > nearest) {
+                        nearest = near;
+                        had = other;
+                    }
+                }
+            }
+            if (had == null) {
+                return;
+            }
+            hand.forget();
+            hand.target = had;
+            hand.targetId = had.getId();
+        }
+        hand.astray = 0;
+        hand.locked = Math.min(LOCK_TICKS, hand.locked + 1);
+        hand.spot = Conv.core(HunterMissileEntity.middle(had));
+        Vec3 moving = had instanceof VehicleEntity one ? one.state().velocity() : Conv.core(had.getDeltaMovement().scale(20));
+        if (vehicle.tickCount % REACH_EVERY == 0 || hand.locked == 1) {
+            VehicleState state = vehicle.state();
+            hand.says = AirShot.reaches(letGo(state, state.position()), hand.spot, moving) ? 0 : OUT_OF_REACH;
+        }
+        if (had instanceof VehicleEntity one) {
+            one.warn(Threat.Kind.LOCK, vehicle, Conv.mc(vehicle.state().velocity()));
+        }
+    }
+
+    private boolean chase(ServerLevel level, VehicleState state, Hand hand, ServerPlayer player) {
+        Entity prey = hand.target;
+        if (prey == null || hand.locked < LOCK_TICKS || !vehicle.isFlying() || !store.fire(ShellKind.SEEKER)) {
+            return false;
+        }
+        MissileState from = letGo(state, rail(state, ShellKind.SEEKER));
+        CruiseMissileEntity missile = new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, level);
+        missile.setPos(Conv.mc(from.position()));
+        missile.interceptFromAir(Conv.mc(from.velocity()), prey);
+        missile.setIffCode(TeamManager.teamIdOf(player));
+        level.addFreshEntity(missile);
+        tellGone(level, ShellKind.SEEKER, missile.getId(), from.position(), state);
+        return true;
+    }
+
+    private static boolean isHeard(RadarBlockEntity radar) {
+        return !radar.isRemoved() && radar.isActive() && radar.isPowered() && !radar.isEmpDisabled();
+    }
+
+    /** The missile hears radars that are switched on. The one nearest to where its owner looks is picked. */
+    private void listen(ServerLevel level, Hand hand, ServerPlayer player, Vec3 eye, Vec3 look) {
+        double nearest = PLANE_PICKS;
+        BlockPos best = null;
+        for (RadarBlockEntity radar : ActiveRadars.allIn(level)) {
+            Vec3 to = Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(radar.getBlockPos())).sub(eye);
+            double away = to.length();
+            if (away > HEARS || away < NEAREST || !isHeard(radar) || Iff.isFriendly(radar.iffCode(), player)) {
+                continue;
+            }
+            double near = to.dot(look) / away;
+            if (radar.getBlockPos().equals(hand.radar) && near > RADAR_KEEPS) {
+                best = hand.radar;
+                break;
+            }
+            if (near > nearest) {
+                nearest = near;
+                best = radar.getBlockPos();
+            }
+        }
+        if (best == null) {
+            hand.forget();
+            return;
+        }
+        if (!best.equals(hand.radar)) {
+            hand.forget();
+            hand.radar = best;
+        }
+        hand.spot = Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(best));
+        hand.locked = Math.min(LOCK_TICKS, hand.locked + 1);
+    }
+
+    private boolean hunt(ServerLevel level, VehicleState state, Hand hand, ServerPlayer player) {
+        BlockPos radar = hand.radar;
+        if (radar == null || hand.locked < LOCK_TICKS || !vehicle.isFlying() || !store.fire(ShellKind.HARM)) {
+            return false;
+        }
+        Vec3 rail = rail(state, ShellKind.HARM);
+        HunterMissileEntity fired = HunterMissileEntity.launchAtRadar(level, vehicle, player, Conv.mc(rail), Conv.mc(state.forward()), radar);
+        tellGone(level, ShellKind.HARM, fired.getId(), rail, state);
+        return true;
+    }
+
+    /** A cruise missile goes where the map says, unless its owner looks at something else through the camera. */
+    private void mark(Hand hand, Vec3 seen) {
+        VehicleStrike map = Objects.requireNonNull(strike);
+        net.minecraft.world.phys.Vec3 place = map.target();
+        if (place != null && !hand.camera) {
+            hand.spot = Conv.core(place);
+            hand.locked = LOCK_TICKS;
+            hand.says = FROM_MAP | (map.reaches(place) ? 0 : OUT_OF_REACH);
+            return;
+        }
+        if (hand.range >= Sightline.FURTHEST) {
+            hand.locked = 0;
+            hand.says = 0;
+            return;
+        }
+        hand.locked = (hand.says & FROM_MAP) != 0 ? 1 : Math.min(LOCK_TICKS, hand.locked + 1);
+        hand.spot = seen;
+        hand.says = map.reaches(Conv.mc(seen)) ? 0 : OUT_OF_REACH;
+    }
+
+    /** Lets go of a cruise missile. @return whether it could */
+    boolean sendCruise(ServerPlayer pilot, net.minecraft.world.phys.Vec3 target) {
+        if (!(vehicle.level() instanceof ServerLevel level) || !vehicle.isFlying() || vehicle.damage().isWreck() || !store.fire(ShellKind.CRUISE)) {
+            return false;
+        }
+        VehicleState state = vehicle.state();
+        ItemStack round = Stores.stack(ShellKind.CRUISE, takeOff(ShellKind.CRUISE));
+        MissileState from = letGo(state, rail(state, ShellKind.CRUISE));
+        CruiseMissileEntity missile = new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, level);
+        missile.setPos(Conv.mc(from.position()));
+        missile.launchFromAir(Conv.mc(from.velocity()), target, CruiseMissileItem.STORM_SHADOW_CONFIG, CruiseMissileItem.warheadOf(round));
+        missile.setMunitionConfig(MunitionConfig.of(round));
+        missile.enableBuiltInChaff();
+        missile.setRoundItem(round.getItem());
+        missile.setIffCode(TeamManager.teamIdOf(pilot));
+        level.addFreshEntity(missile);
+        RocketTracks.follow(missile.reportId(), vehicle);
+        tellGone(level, ShellKind.CRUISE, missile.getId(), from.position(), state);
+        return true;
+    }
+
+    private void drop(ServerLevel level, VehicleState state, ServerPlayer player) {
+        if (!vehicle.isFlying() || !store.fire(ShellKind.BOMB)) {
+            return;
+        }
+        MunitionConfig inside = takeOff(ShellKind.BOMB);
+        WarheadKind warhead = inside.primaryWarheadKind();
+        MissileState from = letGo(state, rail(state, ShellKind.BOMB));
+        GravityBombEntity bomb = new GravityBombEntity(ModernWarfareRegistries.GRAVITY_BOMB, level);
+        bomb.setPos(Conv.mc(from.position()));
+        bomb.fall(from, warhead == null ? new InertWarhead() : warhead.createWarhead(false));
+        bomb.setMunitionConfig(inside);
+        bomb.setIffCode(TeamManager.teamIdOf(player));
+        level.addFreshEntity(bomb);
+        tellGone(level, ShellKind.BOMB, bomb.getId(), from.position(), state);
+    }
+
+    private List<MunitionConfig> hanging(ShellKind kind) {
+        return hung.computeIfAbsent(kind, k -> new ArrayList<>());
+    }
+
+    /** What is in each of those still aboard. */
+    List<MunitionConfig> hung(ShellKind kind) {
+        return List.copyOf(hanging(kind));
+    }
+
+    private MunitionConfig takeOff(ShellKind kind) {
+        List<MunitionConfig> all = hanging(kind);
+        return all.isEmpty() ? MunitionConfig.EMPTY : all.removeLast();
+    }
+
+    /** Hangs up one more, as it was put together. */
+    void hang(ShellKind kind, MunitionConfig config) {
+        hanging(kind).add(config);
+        store.setRounds(kind, store.rounds(kind) + 1);
+    }
+
+    /** Any that come out of nowhere are plain high explosive. */
+    void setRounds(ShellKind kind, int count) {
+        store.setRounds(kind, count);
+        if (Stores.isModular(kind)) {
+            List<MunitionConfig> all = hanging(kind);
+            while (all.size() > store.rounds(kind)) {
+                all.removeLast();
+            }
+            while (all.size() < store.rounds(kind)) {
+                all.add(Stores.PLAIN);
+            }
+        }
+    }
+
+    private int next(ShellKind kind) {
+        List<MunitionConfig> all = hanging(kind);
+        WarheadKind inside = all.isEmpty() ? null : all.getLast().primaryWarheadKind();
+        return inside == null ? 0 : inside.ordinal() + 1;
     }
 
     /** What is after the aircraft. */
@@ -422,55 +767,80 @@ public final class VehicleArms {
 
     // --- Saving and sending --------------------------------------------------------------------
 
+    void save(ValueOutput out) {
+        hung.forEach((kind, all) -> out.store("Hung" + kind.name(), MunitionConfig.CODEC.listOf(), all));
+    }
+
+    void load(ValueInput in) {
+        for (ShellKind kind : spec.kinds()) {
+            if (Stores.isModular(kind)) {
+                hung.put(kind, new ArrayList<>(in.read("Hung" + kind.name(), MunitionConfig.CODEC.listOf()).orElse(List.of())));
+                setRounds(kind, store.rounds(kind));
+            }
+        }
+    }
+
     List<Integer> packed() {
         List<Integer> out = new ArrayList<>(store.packed());
-        out.add((int) Math.round(gun.turn() * FINE));
-        out.add((int) Math.round(gun.raise() * FINE));
+        out.add(gun == null ? 0 : (int) Math.round(gun.turn() * FINE));
+        out.add(gun == null ? 0 : (int) Math.round(gun.raise() * FINE));
         out.add(gunHeld ? 1 : 0);
         out.add((int) Math.round(Math.toDegrees(Math.atan2(gunWanted.x(), gunWanted.z())) * FINE));
         out.add((int) Math.round(Math.toDegrees(Math.asin(Vec3.clamp(gunWanted.y(), -1, 1))) * FINE));
         out.add((int) Math.round(podRaise * FINE));
+        out.add(next(ShellKind.CRUISE));
+        out.add(next(ShellKind.BOMB));
         for (Hand hand : hands) {
             out.add(hand.kind.ordinal());
             out.add((int) Math.round(hand.range * 10));
             out.add(hand.targetId);
             out.add(hand.locked);
+            out.add((int) Math.round(hand.spot.x() * 10));
+            out.add((int) Math.round(hand.spot.y() * 10));
+            out.add((int) Math.round(hand.spot.z() * 10));
+            out.add(hand.says);
         }
         return List.copyOf(out);
     }
 
     void unpack(List<Integer> in) {
-        if (in.size() >= AirArms.PACKED) {
+        if (in.size() >= store.size()) {
             store.unpack(in);
         }
     }
 
     /** A tick on a player's own computer. */
     void follow(List<Integer> in) {
-        turnBefore = gun.turn();
-        raiseBefore = gun.raise();
+        turnBefore = gun == null ? 0 : gun.turn();
+        raiseBefore = gun == null ? 0 : gun.raise();
         podBefore = podRaise;
         sinceShot++;
-        if (in.size() < AirArms.PACKED + SHARED + PER_SEAT * hands.length) {
+        if (in.size() < store.size() + SHARED + PER_SEAT * hands.length) {
             return;
         }
         store.unpack(in);
-        int at = AirArms.PACKED;
+        int at = store.size();
         double turn = in.get(at) / FINE;
         double raise = in.get(at + 1) / FINE;
-        if (in.get(at + 2) == 1) {
+        if (gun == null) {
+            gunHeld = false;
+        } else if (in.get(at + 2) == 1) {
             // Worked out here on top of this game's own copy of the machine, so that it looks steady
             gun.step(vehicle.state().rotation(), LauncherSpec.direction(in.get(at + 3) / FINE, in.get(at + 4) / FINE), !vehicle.isFlying());
         } else {
             gun.set(turn, raise);
         }
         podRaise += (in.get(at + 5) / FINE - podRaise) * 0.6;
+        nextIn.put(ShellKind.CRUISE, in.get(at + 6));
+        nextIn.put(ShellKind.BOMB, in.get(at + 7));
         for (int i = 0; i < hands.length; i++) {
             int from = at + SHARED + PER_SEAT * i;
             hands[i].kind = ShellKind.values()[Math.clamp(in.get(from), 0, ShellKind.values().length - 1)];
             hands[i].range = in.get(from + 1) / 10.0;
             hands[i].targetId = in.get(from + 2);
             hands[i].locked = in.get(from + 3);
+            hands[i].spot = new Vec3(in.get(from + 4) / 10.0, in.get(from + 5) / 10.0, in.get(from + 6) / 10.0);
+            hands[i].says = in.get(from + 7);
         }
     }
 }

@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
+import com.conasg.modernwarfare.mc.GravityBombEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.OwaDroneEntity;
 import com.conasg.overpressure.core.physics.BlastPhysics;
@@ -106,7 +107,7 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
         return new MissileSoundInstance(missile, Layer.OWA_DIVE, ModernWarfareSounds.OWA_DIVE);
     }
 
-    public static MissileSoundInstance incoming(BallisticMissileEntity missile) {
+    public static MissileSoundInstance incoming(CruiseMissileEntity missile) {
         return new MissileSoundInstance(missile, Layer.BALLISTIC_INCOMING, ModernWarfareSounds.BALLISTIC_INCOMING);
     }
 
@@ -266,7 +267,7 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
         Vec3 velocity = missile.getDeltaMovement().scale(20.0);
         double speed = velocity.length();
 
-        boolean ballisticPlunging = missile instanceof BallisticMissileEntity
+        boolean ballisticPlunging = (missile instanceof BallisticMissileEntity || missile instanceof GravityBombEntity)
                 && speed > ModernWarfareSounds.INCOMING_MIN_SPEED
                 && -velocity.y > ModernWarfareSounds.INCOMING_DIVE_FRACTION * speed;
         liveBallisticDive += ((ballisticPlunging ? 1.0f : 0.0f) - liveBallisticDive) * 0.25f;
