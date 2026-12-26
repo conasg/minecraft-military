@@ -122,6 +122,11 @@ public final class Shells {
         }
     }
 
+    /** Forgets every shell in the air there, for tests that must not be hit by those of the one before. */
+    public static void clear(ServerLevel level) {
+        FLYING.removeIf(shell -> shell.level == level);
+    }
+
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> tick());
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {

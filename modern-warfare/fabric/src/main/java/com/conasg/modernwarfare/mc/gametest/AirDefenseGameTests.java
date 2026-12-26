@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.clearTheAir;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.*;
 
 /** In-engine integration tests for the air defense subsystem. */
@@ -269,6 +270,7 @@ public class AirDefenseGameTests {
 
     /** A battery with no rockets must track-but-hold-fire: detection without ammo never launches. */
     public void batteryOutOfAmmoHoldsFire(GameTestHelper helper) {
+        clearTheAir(helper); // or a neighbour shoots the threat down, right onto the radar
         ServerLevel level = helper.getLevel();
         double footY = helper.absolutePos(new BlockPos(0, 2, 0)).getY();
         BlockPos radarRel = new BlockPos(4, 1, 6);

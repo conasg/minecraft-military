@@ -66,7 +66,7 @@ public class AircraftGameTests {
     }
 
     private static VehicleEntity flying(GameTestHelper helper, VehicleSpec spec, int x) {
-        removeForeignGuns(helper);
+        clearTheAir(helper);
         VehicleEntity apache = VehicleEntity.create(helper.getLevel(), spec);
         if (apache == null) {
             throw assertFail("there should be such a vehicle");
@@ -374,7 +374,7 @@ public class AircraftGameTests {
 
     /** From the pilot's seat, with nobody else aboard: the gun, rockets and a missile, each at something else. */
     public void aircraftPilotAloneFiresEverything(GameTestHelper helper) {
-        removeForeignGuns(helper);
+        clearTheAir(helper);
         VehicleEntity apache = VehicleEntity.create(helper.getLevel(), Vehicles.APACHE);
         VehicleEntity truck = VehicleEntity.create(helper.getLevel(), Vehicles.UTILITY_TRUCK);
         if (apache == null || truck == null) {
@@ -578,7 +578,7 @@ public class AircraftGameTests {
 
         Sortie(GameTestHelper helper, double x, double y, double speed) {
             this.speed = speed;
-            removeForeignGuns(helper);
+            clearTheAir(helper);
             VehicleEntity made = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
             if (made == null) {
                 throw assertFail("there should be such a vehicle");

@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.mc.vehicle.Shells;
+import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.CableType;
 import com.conasg.modernwarfare.core.MissileConfig;
@@ -148,11 +150,14 @@ final class GameTestFixtures {
     }
 
     /**
-     * Takes away the guns, lasers and batteries that finished tests have left standing nearby. They are still loaded and
+     * Takes away shells and decoys in the air, and the guns, lasers and batteries that finished tests have left standing
+     * nearby. They are still loaded and
      * shoot at anything that flies. Only for batches in which no other test has any.
      */
-    static void removeForeignGuns(GameTestHelper helper) {
+    static void clearTheAir(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        Shells.clear(level);
+        ChaffDecoyManager.clear(level);
         ChunkPos middle = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
         for (int cx = middle.x() - 16; cx <= middle.x() + 16; cx++) {
             for (int cz = middle.z() - 16; cz <= middle.z() + 16; cz++) {

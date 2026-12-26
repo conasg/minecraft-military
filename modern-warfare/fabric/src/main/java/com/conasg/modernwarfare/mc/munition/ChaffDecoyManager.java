@@ -46,6 +46,11 @@ public final class ChaffDecoyManager {
         ServerTickEvents.END_SERVER_TICK.register(ChaffDecoyManager::onServerTick);
     }
 
+    /** Takes every cloud there out of the air, for tests that must not be drawn to those of the one before. */
+    public static void clear(ServerLevel level) {
+        CLOUDS.remove(level.dimension());
+    }
+
     /** Deploy a dramatic shimmering metallic chaff & decoy burst trailing downward behind an evading missile. */
     public static void deployBurst(ServerLevel level, Vec3 origin, Vec3 missileVel) {
         Vec3 forward = missileVel.lengthSqr() > 1.0E-4 ? missileVel.normalize() : new Vec3(1, 0, 0);
