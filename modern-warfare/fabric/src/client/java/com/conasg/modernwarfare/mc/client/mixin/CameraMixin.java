@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.PilotLook;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -88,6 +89,10 @@ public abstract class CameraMixin {
     private static final double OVER_A_PLANE = 4.5;
     @Unique
     private static final float FOLLOW_A_PLANE = 19.0f;
+    @Unique
+    private static final double UNDER_A_CANOPY = 3.6;
+    @Unique
+    private static final float FOLLOW_A_CANOPY = 11.0f;
 
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
@@ -117,6 +122,10 @@ public abstract class CameraMixin {
             setRotation(FpvController.cameraYaw(), FpvController.cameraPitch());
         } else if (entity instanceof LocalPlayer player && player.getVehicle() instanceof VehicleEntity vehicle) {
             modernWarfare$rideAlong(player, vehicle, partialTick);
+        } else if (detached && entity instanceof LocalPlayer player && Parachutes.of(player) != null) {
+            // Far enough back to see the canopy too
+            setPosition(player.getPosition(partialTick).add(0.0, UNDER_A_CANOPY, 0.0));
+            move(-getMaxZoom(FOLLOW_A_CANOPY), 0.0f, 0.0f);
         }
     }
 

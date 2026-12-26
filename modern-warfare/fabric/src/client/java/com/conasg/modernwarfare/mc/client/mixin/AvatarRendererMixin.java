@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
+import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -38,6 +39,9 @@ public abstract class AvatarRendererMixin {
             at = @At("TAIL"))
     private void modernWarfare$leanWithVehicle(Avatar avatar, AvatarRenderState state, float partialTick,
                                                CallbackInfo ci) {
+        if (avatar instanceof Player player) {
+            ParachuteLayer.mark(player, state);
+        }
         state.setData(VehicleRenderer.SEAT_TILT, avatar.getVehicle() instanceof VehicleEntity vehicle
                 ? VehicleRenderer.tilt(vehicle.state(partialTick)) : null);
     }

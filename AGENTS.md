@@ -50,6 +50,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - Helicopter: movement keys fly ahead, back and turn; jump climbs, sneak sinks, sprint with left or right slides. Jump and sneak together bail out in the air.
   - Plane: it flies where you look. Forward and back work the throttle (all the way back is the airbrakes), left and right roll it or steer on the ground, jump is the wheel brake, `G` the wheels, `B` the radar, holding sprint looks around. Jump and sneak together eject.
   - An aircraft's weapons, from either seat (a plane's right click looks around without steering): look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
+  - Falling with a parachute on: `Space` opens it, then `W` `A` `S` `D` steer.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -165,6 +166,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - A helicopter has a `RotorSpec` (`:core`) and `Rotor` flies it: it works out the lean and lift for the speed, climb and turn asked for. `VehicleBody.turnRotor` must run every tick in every game, also where the body is only watched. `RotorTest` holds how it flies, glides without engines, limps on weak ones and spins without its tail rotor.
 - An aircraft destroyed in the air is `falling`: a wreck that keeps its speed and its crew until it lands, and only then goes through `ruin` and `ImpactEffects.burnCrashSite`. A missile hurts it through `VehicleEntity.pepper`, guns and lasers through `strafe` and `burn`. `isWorthShootingDown` is what every air defence asks.
 - In GameTests a mock player as pilot leaves the server flying it, hands off. Guns left standing by finished tests shoot at them, so call `removeForeignGuns` first. Keep helicopters above the arena: its walls are closer than the blades are long. Load one with `Rotor` 1 to start in the air.
+- `Parachutes` holds who sits on an ejection seat or hangs under a canopy, for the item and the seat alike. `Canopy` (`:core`) is how one sinks and steers; the player's own game moves them (`ParachuteRider`). `ParachuteRenderer` draws canopies and seats, `ParachuteLayer` the pack and the pose. Models come from `build_parachute.py`.
 - An aircraft's small lamps are `Beacon`s in its `Fittings`. `AirfieldLights` draws their glow and that of the Runway Light block (`build_runway_light.py`), which stays visible from far away. Its landing beam reaches farther than head lamps and is aimed a little down (`Headlights.LANDING`, `Way`).
 - Window glass is drawn after everything else (`BEHIND_GLASS_FIRST`), because the game picks the order of see-through things by chance and glass hides what comes later.
 - `RotorMeshes` draws the blades and their blur (`rotor_disc`, shared), `FlightHud` the numbers before the eye, `RotorSound` three loops from `build_rotor_sounds.py`. The disc of blur has to stay faint, as the crew look through it.

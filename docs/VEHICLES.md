@@ -214,6 +214,11 @@ How ours works.
 - **Smoke grenades** (if it has tubes): N, by any of the crew, fires all that are loaded. Load them by hand from outside.
   A vehicle from the Vehicle Bay comes without any.
 
+### Parachute
+
+- Worn like an elytra, made of wool, string, leather and an iron ingot. Space opens it while falling. It sinks 3.4 blocks a
+  second, goes where the movement keys say at up to 4.5, and lasts 40 jumps. Wool mends it.
+
 ### Lights of an airfield
 
 - H switches on an aircraft's landing light, which reaches 125 blocks, and its small lamps: red on the left, green on the
@@ -415,7 +420,9 @@ gun follows whichever helmet has it, and either seat can fire anything.
 - Below 20 blocks/s the wings no longer carry it: the nose drops until it is faster. The harder it turns the faster it
   must be, and turning costs speed. At cruising speed it pulls about 3.6 G and turns a right angle in two seconds.
 - Without its engine it glides. With one wing gone it rolls and falls. Belly landings are possible, if gentle.
-- **Jump and sneak together eject the pilot**, also on the way down after being shot down: up, clear, and slowly down.
+- **Jump and sneak together eject the pilot**, also on the way down after being shot down. The seat costs two hearts but
+  never the last of them, throws them some 16 blocks up, and drops away as the parachute opens. The plane flies on, noses
+  over by itself and burns where it lands.
 - Water is as hard as ground to something fast. Ditching slowly only gets it wet.
 - The display shows the horizon, where the plane really goes (the ring) and where its nose points, and warns TOO SLOW, PULL UP
   and WHEELS ARE UP.

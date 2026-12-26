@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.BuildZone;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -151,6 +152,7 @@ public final class VehiclePayloads {
         ShellPayloads.register();
         ThreatWatch.register();
         AirSensors.register();
+        Parachutes.register();
         // Someone sitting inside is often what the crosshair finds first. Reach past them to the vehicle.
         UseEntityCallback.EVENT.register((player, level, hand, target, hit) ->
                 target.getVehicle() instanceof VehicleEntity vehicle && !player.isPassenger()

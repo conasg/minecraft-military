@@ -126,6 +126,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ModernWarfareRegistries.THERMAL_HELMET);
         FpvController.register();
         FpvPilotLayer.register();
+        ParachuteLayer.register();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(ParachuteRider::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(ParachuteRenderer::tick);
         CameraFeeds.register();
         com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge.setLabelSupplier(() -> {
             Minecraft mc = Minecraft.getInstance();
@@ -373,6 +376,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     BallisticReentryRenderer.clear();
                     LaunchEffects.clear();
                     ShellEffects.clear();
+                    ParachuteRenderer.clear();
                     TowEffects.clear();
                     LaserTurretRenderer.clearSlewCache();
                     ConsoleBlockRenderer.clearAll();
@@ -435,6 +439,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             AirframeEffectsRenderer.submit(ctx);
             JetEffects.submit(ctx);
             AirfieldLights.submit(ctx);
+            ParachuteRenderer.submit(ctx);
             LaunchEffects.submit(ctx);
             BomberSightRenderer.submit(ctx);
             VehicleBayMarker.submit(ctx);

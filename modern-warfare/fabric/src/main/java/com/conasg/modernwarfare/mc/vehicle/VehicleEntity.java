@@ -29,6 +29,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
 import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
+import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ImpactEffects;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -242,9 +243,15 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** A plane faster than this, in blocks per second, has the land ahead made first, asked for every so many ticks. */
     private static final double LANE_SPEED = 25;
     private static final int LANE_EVERY = 5;
-    /** How hard an ejection seat goes up, in blocks per tick, how long its parachute carries, and what it stays clear of. */
+    private static final int LANE_KEPT = 3;
+    /** How hard an ejection seat goes up, in blocks per tick, how much it hurts, and how long it stays clear of the plane. */
     private static final double EJECTS = 1.5;
-    private static final int PARACHUTE_TICKS = 900;
+    private static final float SEAT_HURTS = 4.0f;
+    /** A plane whose pilot has gone keeps the land ahead of it loaded for so many ticks. */
+    private static final int ALONE_FOR = 1200;
+    /** Nobody at the stick: the throttle closes and the nose drops, a little more each tick until it goes down steeply. */
+    private static final double NOSES_OVER = 0.0065;
+    private static final double STEEPEST = 1.3;
     private static final int CLEAR_TICKS = 40;
     private static final double SEAT_LANDS_ABOVE = 5.5;
     /** Even nearly dry it burns like this much. */
@@ -277,6 +284,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private boolean falling;
     /** Who has held the sneak key since before it landed. */
     private final Set<UUID> sinking = new HashSet<>();
+    /** When it was last flown by somebody. */
+    private int flownAt = -ALONE_FOR;
+    /** Whether its pilot left it in the air. However gently it meets the ground after that, it is the end of it. */
+    private boolean abandoned;
     /** Who has just left it by the ejection seat, and when. */
     @Nullable
     private Entity ejected;
@@ -665,8 +676,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (tickCount % REST_CHECK == 0) {
             entityData.set(DATA_ROTOR, (float) body.rotorSpeed());
         }
-        if (spec.wing().isPresent() && flying && tickCount % LANE_EVERY == 0 && driverSeat() instanceof Player && body.state().velocity().length() > LANE_SPEED) {
+        boolean alone = !(driverSeat() instanceof Player);
+        if (spec.wing().isPresent() && flying && tickCount % LANE_EVERY == 0 && tickCount - flownAt < ALONE_FOR && (alone || body.state().velocity().length() > LANE_SPEED)) {
             FlightChunkTickets.prepareLane(level, body.state().position(), body.state().velocity());
+            if (alone) {
+                FlightChunkTickets.keepDroneLoaded(this, LANE_KEPT);
+            }
         }
         if (body.rotorSpeed() > BLADES_BITE && !damage.isWreck()) {
             spec.rotor().ifPresent(rotor -> chop(level, rotor));
@@ -1053,6 +1068,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             shareArms();
         }
         if (driverSeat() instanceof ServerPlayer) {
+            flownAt = tickCount;
+            abandoned = false;
             stillTicks = 0;
             if (tickCount % 20 == 0) {
                 shareRotation();
@@ -1075,9 +1092,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (ground == null) {
             return;
         }
-        neighbours.tick(body, damage.isWreck() ? ABANDONED : DriverInput.PARKED, ground);
+        neighbours.tick(body, damage.isWreck() ? ABANDONED : unmanned(), ground);
         settle();
         crash(level, before, body.state());
+        if (abandoned && !damage.isWreck() && (!isFlying() || isInWater())) {
+            hurt(level, damage::finish);
+            ImpactEffects.burnCrashSite(level, position(), CRASH_LITRES);
+        }
+        abandoned = abandoned && isFlying();
         sweep(level, null);
         VehicleState s = body.state();
         boolean still = s.velocity().length() < STILL && s.spin().length() < STILL;
@@ -1088,6 +1110,18 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             shareRotation();
         }
         tell(false);
+    }
+
+    /** What it does with nobody at the controls. A plane whose pilot has just got out goes over slowly, and down. */
+    private DriverInput unmanned() {
+        if (spec.wing().isEmpty() || !isFlying() || tickCount - flownAt > ALONE_FOR) {
+            return DriverInput.PARKED;
+        }
+        com.conasg.modernwarfare.core.math.Vec3 way = body.state().velocity();
+        abandoned = true;
+        double level = Math.max(1, way.horizontalLength());
+        double drop = -Math.min(STEEPEST, (tickCount - flownAt) * NOSES_OVER);
+        return DriverInput.flying(body.state().throttle() > 0.05 ? -1 : 0, 0, false, new com.conasg.modernwarfare.core.math.Vec3(way.x() / level, drop, way.z() / level).normalize());
     }
 
     /** How hard its last tick pressed on those aboard, along its own up. */
@@ -2122,13 +2156,17 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         Entity seat = ejected;
         Vec3 up = Conv.mc(body.state().up());
+        seat.resetFallDistance();
+        if (seat instanceof LivingEntity living && level() instanceof ServerLevel here) {
+            // It bruises, but it does not kill
+            living.hurtServer(here, here.damageSources().flyIntoWall(), Math.min(SEAT_HURTS, living.getHealth() - 1));
+        }
+        if (seat instanceof Player pilot) {
+            Parachutes.eject(pilot);
+        }
         // Whatever way up it is, the seat rights itself
         seat.setDeltaMovement(getDeltaMovement().scale(0.7).add(up.x * 0.4, EJECTS, up.z * 0.4));
         seat.syncVelocity = true;
-        seat.resetFallDistance();
-        if (seat instanceof LivingEntity living) {
-            living.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, PARACHUTE_TICKS, 0, false, false, true));
-        }
         level().playSound(null, seat.getX(), seat.getY(), seat.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.NEUTRAL, 1.5f, 0.6f);
         if (level() instanceof ServerLevel level) {
             level.sendParticles(ParticleTypes.LARGE_SMOKE, seat.getX(), seat.getY(), seat.getZ(), 30, 0.3, 0.8, 0.3, 0.05);

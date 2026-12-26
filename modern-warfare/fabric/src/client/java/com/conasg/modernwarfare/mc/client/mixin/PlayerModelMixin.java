@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
+import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -8,12 +9,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Puts a drone pilot's hands on the controller. */
+/** Puts a drone pilot's hands on the controller, and those of somebody under a parachute on its straps. */
 @Mixin(PlayerModel.class)
 public abstract class PlayerModelMixin {
 
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"))
     private void modernWarfare$holdController(AvatarRenderState state, CallbackInfo ci) {
+        ParachuteLayer.pose((PlayerModel) (Object) this, state);
         if (state.getDataOrDefault(FpvPilotLayer.PILOTING, false)) {
             FpvPilotLayer.poseArms((PlayerModel) (Object) this, state);
         }

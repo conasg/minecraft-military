@@ -30,13 +30,14 @@ import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.FireControl;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -194,7 +195,7 @@ public class AircraftGameTests {
             pilot.stopRiding();
         });
         helper.runAfterDelay(5, () -> {
-            check(pilot.hasEffect(MobEffects.SLOW_FALLING) && pilot.getDeltaMovement().y > 0.8, "thrown clear");
+            check(Parachutes.of(pilot) != null && pilot.getDeltaMovement().y > 0.8, "thrown clear");
             plane.discard();
             helper.succeed();
         });
@@ -223,14 +224,14 @@ public class AircraftGameTests {
             parked.work(visitor, VehiclePayloads.Control.GEAR);
             check(parked.wantsWheels(), "it stands on them");
             visitor.stopRiding();
-            check(!visitor.hasEffect(MobEffects.SLOW_FALLING), "on the ground they just climb out");
+            check(Parachutes.of(visitor) == null, "on the ground they just climb out");
             check(plane.isFlying(), "it should be flying");
             out[0] = (Player) plane.getPassengers().getFirst();
             out[0].stopRiding();
         });
         helper.runAfterDelay(8, () -> {
-            check(!visitor.hasEffect(MobEffects.SLOW_FALLING), "still no parachute on the ground");
-            check(out[0].hasEffect(MobEffects.SLOW_FALLING), "a parachute");
+            check(Parachutes.of(visitor) == null, "still no parachute on the ground");
+            check(Parachutes.of(out[0]) != null, "a parachute");
             check(out[0].getDeltaMovement().y > 0.8, "thrown up, not " + out[0].getDeltaMovement());
             check(out[0].getY() > plane.getY() + 4, "clear of the plane");
             check(plane.damage().isUnhurt(), "leaving should not hurt it");
@@ -246,6 +247,35 @@ public class AircraftGameTests {
             visitor.discard();
             plane.discard();
             parked.discard();
+            helper.succeed();
+        });
+    }
+
+    /** One worn on the back opens once in the air, not on the ground, and wears a little each time. */
+    public void parachuteOpensOnlyInTheAir(GameTestHelper helper) {
+        ServerPlayer player = connectedPlayer(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        ItemStack pack = new ItemStack(ModernWarfareRegistries.PARACHUTE);
+        Vec3 up = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 12, 4)));
+        player.setPos(up);
+        player.setOnGround(false);
+        Parachutes.open(player);
+        check(Parachutes.of(player) == null, "without one there is nothing to open");
+        player.setItemSlot(EquipmentSlot.CHEST, pack);
+        player.setOnGround(true);
+        Parachutes.open(player);
+        check(Parachutes.of(player) == null, "it stays shut on the ground");
+        player.setOnGround(false);
+        player.fallDistance = 30;
+        Parachutes.open(player);
+        check(Parachutes.of(player) != null && player.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() == 1, "it opens, and wears");
+        Parachutes.tick(player);
+        check(player.fallDistance == 0, "falling no longer counts");
+        helper.runAfterDelay(12, () -> {
+            player.setOnGround(true);
+            Parachutes.tick(player);
+            check(Parachutes.of(player) == null, "landing folds it up");
+            player.discard();
             helper.succeed();
         });
     }
