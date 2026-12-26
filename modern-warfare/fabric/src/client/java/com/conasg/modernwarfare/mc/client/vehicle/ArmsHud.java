@@ -289,6 +289,7 @@ final class ArmsHud {
         Component text = locked == 0 && target == null ? Component.translatable(chases ? "gui.modern_warfare.arms.nothing_flies" : "gui.modern_warfare.arms.no_target")
                 : chases && arms.isOutOfReach(seat) ? Component.translatable("gui.modern_warfare.arms.gets_away")
                 : !ready ? Component.translatable("gui.modern_warfare.arms.locking")
+                : arms.target(seat) >= 0 && target == null ? Component.translatable("gui.modern_warfare.arms.locked_far")
                 : target == null ? Component.translatable("gui.modern_warfare.arms.locked_ground")
                 : Component.translatable("gui.modern_warfare.arms.locked", target.getDisplayName());
         g.centeredText(mc.font, text, x, y - 30, colour);

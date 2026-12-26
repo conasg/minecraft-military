@@ -29,6 +29,7 @@ import com.conasg.modernwarfare.mc.munition.MunitionConfig;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.FireControl;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
+import com.conasg.modernwarfare.mc.vehicle.SeatKeeper;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
@@ -569,6 +570,44 @@ public class AircraftGameTests {
             hunted.discard();
             pilot.discard();
         }).thenSucceed();
+    }
+
+    /** A pilot whose game drops out comes back to their seat, and to a parachute if there is no aircraft any more. */
+    public void aircraftPilotComesBack(GameTestHelper helper) {
+        VehicleEntity apache = hovering(helper, 20);
+        apache.ejectPassengers();
+        ServerPlayer pilot = connectedPlayer(helper);
+        sit(pilot, apache, 1);
+        SeatKeeper.leave(pilot);
+        pilot.stopRiding();
+        SeatKeeper.tick(pilot);
+        check(pilot.getVehicle() == apache && apache.seatOf(pilot) == 1, "back in the same seat, not " + apache.seatOf(pilot));
+        SeatKeeper.leave(pilot);
+        pilot.stopRiding();
+        apache.discard();
+        pilot.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(20, HIGH, 6))));
+        pilot.setOnGround(false);
+        for (int i = 0; i < 10; i++) {
+            SeatKeeper.tick(pilot);
+        }
+        check(Parachutes.of(pilot) != null, "a parachute should have opened");
+        pilot.discard();
+        helper.succeed();
+    }
+
+    public void aircraftKeepsItsSpeedWhenSaved(GameTestHelper helper) {
+        VehicleEntity gripen = flying(helper, Vehicles.GRIPEN, 20);
+        gripen.push(new Vec3(0, 0, gripen.spec().mass() * 60), Conv.mc(gripen.state().toWorld(gripen.spec().balance())));
+        double before = gripen.state().velocity().length();
+        CompoundTag saved = saveEntity(gripen);
+        VehicleEntity again = VehicleEntity.create(helper.getLevel(), Vehicles.GRIPEN);
+        if (again == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        loadEntity(again, saved);
+        check(before > 50 && Math.abs(again.state().velocity().length() - before) < 0.01, "had " + before + ", has " + again.state().velocity().length());
+        gripen.discard();
+        helper.succeed();
     }
 
     // --- A plane's weapons ---------------------------------------------------------------------

@@ -147,6 +147,7 @@ public final class VehiclePayloads {
 
     public static void register() {
         VehicleSeats.register();
+        SeatKeeper.register();
         FirePayloads.register();
         RocketTracks.register();
         ShellPayloads.register();

@@ -110,7 +110,8 @@ public final class Parachutes {
         player.setAttached(RIDE, new Ride(true, player.level().getGameTime()));
     }
 
-    private static void fill(Player player) {
+    /** A canopy opens above them, whether they had one or not. */
+    public static void fill(Player player) {
         player.setAttached(RIDE, new Ride(false, player.level().getGameTime()));
         player.level().playSound(null, player.getX(), player.getY() + 3, player.getZ(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.9f, 1.25f);
     }

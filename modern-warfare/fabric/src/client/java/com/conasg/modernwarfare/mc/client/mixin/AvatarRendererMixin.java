@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import org.joml.Quaternionf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -41,6 +42,10 @@ public abstract class AvatarRendererMixin {
                                                CallbackInfo ci) {
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);
+        }
+        LocalPlayer me = Minecraft.getInstance().player;
+        if (me != null && avatar.getVehicle() instanceof VehicleEntity vehicle && me.getVehicle() == vehicle) {
+            state.nameTag = null; // it would hang in front of the instruments
         }
         state.setData(VehicleRenderer.SEAT_TILT, avatar.getVehicle() instanceof VehicleEntity vehicle
                 ? VehicleRenderer.tilt(vehicle.state(partialTick)) : null);

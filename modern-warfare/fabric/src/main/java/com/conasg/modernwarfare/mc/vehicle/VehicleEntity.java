@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.core.vehicle.FuelTank;
+import com.conasg.modernwarfare.core.vehicle.Glide;
 import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
 import com.conasg.modernwarfare.core.vehicle.Opening;
@@ -54,6 +55,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -93,10 +95,8 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 
@@ -180,7 +180,6 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Low branches and tall grass go even at a crawl, or they would hang through the cab. */
     private static final double TEARING_SPEED = 0.5;
     private static final double HURTING_SPEED = 4.0;
-    private static final int GLIDE_QUEUE = 4;
     /** Faster than this, the ramp is drawn up. */
     private static final double RAMP_SPEED = 1.5;
     /** How often decoys can be thrown out for one box of them. */
@@ -299,7 +298,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private int lastStroke;
 
     // Client
-    private final Deque<VehicleState> reports = new ArrayDeque<>();
+    private final Glide glide = new Glide();
     private VehicleState before;
     private final double[] wheels;
     private final double[] wheelsBefore;
@@ -1186,14 +1185,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         DriverInput input = driver == null ? null : driver.input(this);
         Ground ground = VehicleGround.around(level(), spec, body.state());
         if (input != null) {
-            reports.clear();
+            glide.clear();
             if (ground != null) {
                 neighbours.tick(body, input, ground);
             }
-        } else if (!reports.isEmpty()) {
-            do {
-                body.set(reports.poll());
-            } while (reports.size() > GLIDE_QUEUE);
+        } else if (!glide.isIdle()) {
+            body.set(glide.tick(body.state()));
         }
         settle();
         pressed += (pull() - pressed) * 0.4;
@@ -1224,15 +1221,24 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
     }
 
+    /** Without this it would be drawn in the middle of the world until its first tick. */
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        VehicleState s = body.state();
+        body.set(new VehicleState(Conv.core(position()), s.rotation(), s.velocity(), s.spin(), s.steer(), s.throttle()));
+        before = body.state();
+    }
+
     /** The server's word on where this is. */
     public void receive(VehicleState state, boolean jump) {
         if (jump) {
-            reports.clear();
+            glide.clear();
             body.set(state);
             before = body.state();
             settle();
         } else {
-            reports.add(state);
+            glide.add(state);
         }
     }
 
@@ -1273,6 +1279,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
     }
 
+    /** Their game only knows where it is. Without this, a pilot who comes back to a flying plane would find it standing still. */
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        ServerPlayNetworking.send(player, new VehiclePayloads.Move(getId(), body.state(), true));
+    }
+
     /** For players who start watching later. */
     private void shareRotation() {
         Quat q = body.state().rotation();
@@ -1306,7 +1319,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             damage.setFuel(fuel.share());
             handle();
         }
-        if (DATA_ROTATION.equals(data) && level().isClientSide() && body != null && reports.isEmpty()
+        if (DATA_ROTATION.equals(data) && level().isClientSide() && body != null && glide.isIdle()
                 && (tickCount == 0 || body.state().velocity().length() < STILL)
                 && (driver == null || driver.input(this) == null)) {
             Quaternionfc q = entityData.get(DATA_ROTATION);
@@ -2168,7 +2181,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (seat >= 0) {
             leftSeat = seat;
             leftAt = tickCount;
-            if (!level().isClientSide() && ejects()) {
+            if (!level().isClientSide() && ejects() && !(passenger instanceof ServerPlayer player && player.hasDisconnected())) {
                 ejected = passenger;
                 ejectedAt = tickCount;
             }
@@ -2177,6 +2190,15 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 stillTicks = 0;
             }
         }
+    }
+
+    /** Somebody who left the game in this seat is back. */
+    boolean takeBack(ServerPlayer player, int seat) {
+        if (damage.isWreck() || nearestFreeSeat(player) < 0) {
+            return false;
+        }
+        wantedSeat = seat;
+        return player.startRiding(this, true, true);
     }
 
     /** Whether somebody who leaves it now goes by the ejection seat. That still works on the way down, but not in the crash. */
@@ -2416,6 +2438,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         out.putDouble("TurnY", q.y());
         out.putDouble("TurnZ", q.z());
         out.putDouble("TurnW", q.w());
+        com.conasg.modernwarfare.core.math.Vec3 v = body.state().velocity();
+        out.putDouble("SpeedX", v.x());
+        out.putDouble("SpeedY", v.y());
+        out.putDouble("SpeedZ", v.z());
     }
 
     @Override
@@ -2451,7 +2477,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             in.getIntArray("Turret").ifPresent(saved -> turret.unpack(Arrays.stream(saved).boxed().toList()));
             shareTurret();
         }
-        body.set(VehicleState.parked(Conv.core(position()), q));
+        com.conasg.modernwarfare.core.math.Vec3 speed = new com.conasg.modernwarfare.core.math.Vec3(in.getDoubleOr("SpeedX", 0), in.getDoubleOr("SpeedY", 0), in.getDoubleOr("SpeedZ", 0));
+        body.set(new VehicleState(Conv.core(position()), q, speed, com.conasg.modernwarfare.core.math.Vec3.ZERO, 0, 0));
         before = body.state();
         settle();
         shareRotation();

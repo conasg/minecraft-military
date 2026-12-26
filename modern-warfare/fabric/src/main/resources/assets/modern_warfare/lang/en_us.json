@@ -676,6 +676,7 @@
   "gui.modern_warfare.arms.no_target": "NO TARGET",
   "gui.modern_warfare.arms.locking": "LOCKING",
   "gui.modern_warfare.arms.locked": "LOCKED: %s",
+  "gui.modern_warfare.arms.locked_far": "LOCKED",
   "gui.modern_warfare.arms.locked_ground": "LOCKED ON THIS SPOT",
   "gui.modern_warfare.arms.nothing_flies": "LOOK AT AN AIRCRAFT",
   "gui.modern_warfare.arms.gets_away": "OUT OF REACH: GET CLOSER",

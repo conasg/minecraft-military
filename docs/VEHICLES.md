@@ -150,7 +150,8 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
-The long-range surveillance drone is still wanted too.
+Next, in this order: the RIB, a long-range surveillance drone, the Bayraktar TB2 (a drone that also carries small
+missiles), and working interiors for the Bradley and the Panzerhaubitze 2000.
 
 ## LARS-2 (built)
 
@@ -230,6 +231,14 @@ How ours works.
 - It shows 80 blocks to each side, turns so that the vehicle always points up, and has an N on the edge where north is. The
   minimap turns too, with whichever way the vehicle points or, on foot, the player looks. The tablet's CFG page can set it
   back to north up. The big map always has north up.
+
+### With other players
+
+Tried on a real server with two games and 90 ms of delay between them. Other people's vehicles stay about a tick behind
+the newest report and are drawn evenly, however unevenly the reports come in. Whoever drops out of the game aboard a
+vehicle gets their seat back when they return, or a parachute if it is gone and they are in the air. The same goes for
+leaving a single-player world in flight. Nobody sees the name tags of their own crew, which hung before the instruments.
+A vehicle is only drawn as far away as the server's view distance reaches; sights and radar know of it further off.
 
 ### Parachute
 
