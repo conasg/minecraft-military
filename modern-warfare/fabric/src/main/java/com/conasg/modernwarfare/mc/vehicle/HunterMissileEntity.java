@@ -4,7 +4,7 @@ import com.conasg.modernwarfare.core.intercept.DecoyCloud;
 import com.conasg.modernwarfare.core.vehicle.HunterFlight;
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
-import com.conasg.modernwarfare.mc.RadarBlockEntity;
+import com.conasg.modernwarfare.mc.radar.RadarMemory;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
@@ -106,10 +106,13 @@ public final class HunterMissileEntity extends Entity {
 
     /** With the beam gone it goes on to where it thinks the radar is, which gives whoever switched it off a chance. */
     private void listen(ServerLevel level, BlockPos to) {
-        if (level.isLoaded(to) && !(level.getBlockEntity(to) instanceof RadarBlockEntity one && one.isActive() && one.isPowered() && !one.isEmpDisabled())) {
+        if (!RadarMemory.isOn(level, to)) {
             radar = null;
-            double side = random.nextDouble() * Math.PI * 2;
-            spot = Vec3.atBottomCenterOf(to).add(Math.sin(side) * REMEMBERS, 0, Math.cos(side) * REMEMBERS);
+            // To the left or right of its way: a spot before or behind the radar would still take it there
+            Vec3 there = Vec3.atBottomCenterOf(to);
+            double ahead = Math.atan2(there.x - getX(), there.z - getZ());
+            double side = ahead + (random.nextBoolean() ? 1 : -1) * (Math.PI / 2 + (random.nextDouble() - 0.5) * 0.8);
+            spot = there.add(Math.sin(side) * REMEMBERS, 0, Math.cos(side) * REMEMBERS);
         }
     }
 

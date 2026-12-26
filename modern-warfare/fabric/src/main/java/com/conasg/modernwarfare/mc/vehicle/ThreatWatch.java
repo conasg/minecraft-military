@@ -6,6 +6,8 @@ import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.radar.ActiveRadars;
+import com.conasg.modernwarfare.mc.radar.Emitters;
+import com.conasg.modernwarfare.mc.radar.Iff;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -29,6 +31,8 @@ public final class ThreatWatch {
 
     private static final int KEEPS = 3;
     private static final int LOOKS_FOR_RADARS = 10;
+    /** A plane can see somebody with its radar and hold them in its sight at once. */
+    private static final long BESIDE_LOCK = 1L << 40;
 
     private final VehicleEntity vehicle;
     private final Map<Long, Seen> seen = new HashMap<>();
@@ -80,9 +84,14 @@ public final class ThreatWatch {
         if (vehicle.isWorthShootingDown() && vehicle.tickCount % LOOKS_FOR_RADARS == 0) {
             for (RadarBlockEntity radar : ActiveRadars.allIn(level)) {
                 if (!radar.isFriendly(vehicle.getId()) && sees(radar)) {
-                    // Places and entities must not share a number
-                    note(Threat.Kind.RADAR, radar.getBlockPos().asLong() | Long.MIN_VALUE, Vec3.atCenterOf(radar.getBlockPos()),
+                    note(Threat.Kind.RADAR, Emitters.idOf(radar.getBlockPos()), Vec3.atCenterOf(radar.getBlockPos()),
                             Vec3.ZERO, LOOKS_FOR_RADARS + KEEPS);
+                }
+            }
+            for (AirSensors other : AirSensors.switchedOn(level)) {
+                VehicleEntity plane = other.vehicle();
+                if (plane != vehicle && other.sees(vehicle) && !Iff.isFriendly(AirSensors.teamOf(plane), vehicle)) {
+                    note(Threat.Kind.RADAR, plane.getId() | BESIDE_LOCK, plane.position(), Conv.mc(plane.state().velocity()), LOOKS_FOR_RADARS + KEEPS);
                 }
             }
         }

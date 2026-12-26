@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
@@ -66,6 +67,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         LoaderHands.register();
         CockpitHands.register();
         ClientTickEvents.END_CLIENT_TICK.register(ThreatHud::tick);
+        SensorHud.register();
         ClientTickEvents.END_CLIENT_TICK.register(PilotLook::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean pressed = false;
@@ -86,7 +88,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 ClientPlayNetworking.send(new VehiclePayloads.Work(VehiclePayloads.Control.GEAR));
             }
             work(mc, LIGHTS, VehiclePayloads.Control.HEADLIGHTS);
-            work(mc, WINDOW, VehiclePayloads.Control.WINDOW);
+            work(mc, WINDOW, hasRadar(mc) ? VehiclePayloads.Control.RADAR : VehiclePayloads.Control.WINDOW);
             work(mc, SMOKE, VehiclePayloads.Control.SMOKE);
             Headlights.tick(mc);
             INSTANCE.workLauncher(mc);
@@ -107,6 +109,16 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 vehicle.push(Conv.mc(payload.impulse()), Conv.mc(vehicle.state().toWorld(payload.at())));
             }
         });
+    }
+
+    /** A plane's cockpit has no window to open, so that key works its radar. */
+    private static boolean hasRadar(Minecraft mc) {
+        return mc.player != null && mc.player.getVehicle() instanceof VehicleEntity vehicle
+                && vehicle.spec().arms().flatMap(ArmsSpec::radar).isPresent();
+    }
+
+    static Component radarKey() {
+        return WINDOW.getTranslatedKeyMessage();
     }
 
     private static void work(Minecraft mc, KeyMapping key, VehiclePayloads.Control control) {
@@ -232,7 +244,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             if (vehicle.spec().wing().isPresent() && vehicle.driverSeat() == player) {
                 var keys = Minecraft.getInstance().options;
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.plane.keys", keys.keyUp.getTranslatedKeyMessage(),
-                        keys.keyDown.getTranslatedKeyMessage(), JACKS.getTranslatedKeyMessage(), keys.keySprint.getTranslatedKeyMessage()));
+                        keys.keyDown.getTranslatedKeyMessage(), JACKS.getTranslatedKeyMessage(), radarKey(), keys.keySprint.getTranslatedKeyMessage()));
             }
             float ahead = heading + (float) vehicle.seatFacing(Math.max(0, vehicle.seatOf(player)));
             player.setYRot(ahead);

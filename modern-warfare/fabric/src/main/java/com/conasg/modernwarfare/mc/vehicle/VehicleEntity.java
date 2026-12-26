@@ -859,6 +859,16 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                     workGear(level, player);
                 }
             }
+            case RADAR -> {
+                AirSensors sensors = arms == null ? null : arms.sensors();
+                if (sensors != null && spec.seats().get(seat).drives()) {
+                    if (sensors.toggle()) {
+                        level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, sensors.isOn() ? 1.1f : 0.8f);
+                    } else {
+                        player.sendOverlayMessage(Component.translatable("message.modern_warfare.plane.radar_needs_engine"));
+                    }
+                }
+            }
             case LAY, CRANE, FIRE, JACKS -> workLauncher(level, player, control);
             case SHELLS, STOW -> {
                 if (launcher != null) {

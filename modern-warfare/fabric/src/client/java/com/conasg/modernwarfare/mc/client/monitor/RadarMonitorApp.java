@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.mc.network.AirDefenseCommandPayload;
 import com.conasg.modernwarfare.mc.network.MonitorActionPayload;
 import com.conasg.modernwarfare.mc.network.RadarConfigPayload;
 import com.conasg.modernwarfare.mc.radar.CoastedBlip;
+import com.conasg.modernwarfare.mc.radar.HeardBlip;
 import com.conasg.modernwarfare.mc.radar.ScopeBlip;
 import com.conasg.modernwarfare.mc.radar.SiteAsset;
 import com.conasg.modernwarfare.mc.radar.TargetCategory;
@@ -66,6 +67,9 @@ public final class RadarMonitorApp {
     private static final String BTN_MAP_COV = "radar:map_cov";
     private static final String BTN_MAP_ROT = "radar:map_rot";
 
+    /** A direction is drawn this many blocks long, which is off any map. */
+    private static final double HEARD_LINE = 4000;
+
     private static final int MAX_CALLSIGN_LEN = 16;
 
     private RadarMonitorApp() {
@@ -82,7 +86,7 @@ public final class RadarMonitorApp {
                 .getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
         state.ensureMapInitialized(range, facing);
         state.updateTrails(blips, coasted);
-        checkNewHostileAlert(state, blips, coasted);
+        checkNewHostileAlert(state, blips, coasted, panel.heardBlips());
 
         if (w < 360) {
             renderCompact(c, panel, state, x, y, w, h, op, blips, coasted, assets, gameTime);
@@ -891,6 +895,8 @@ public final class RadarMonitorApp {
             }
         }
 
+        drawHeard(c, state, panel.heardBlips(), mx, my, mw, mh);
+
         // 6. Live Air Contacts & Interceptors
         if (op) {
             for (ScopeBlip b : blips) {
@@ -992,6 +998,48 @@ public final class RadarMonitorApp {
             c.drawRect(bx, by, bw, 14, RED);
             c.drawCenteredText(mx + mw / 2, by + 4, msg, RED, 1);
         }
+    }
+
+    /** Other people's radars: a line toward each, or the place itself where two of our own hear it. */
+    private static void drawHeard(CrtCanvas c, MonitorViewState state, List<HeardBlip> heard, int mx, int my, int mw, int mh) {
+        for (HeardBlip one : heard) {
+            int col = one.friendly() ? CYAN : AMBER;
+            String name = one.flies() ? "JET RADAR" : "RADAR";
+            double x = one.placed() ? one.toX() : one.fromX() + (one.toX() - one.fromX()) * HEARD_LINE;
+            double z = one.placed() ? one.toZ() : one.fromZ() + (one.toZ() - one.fromZ()) * HEARD_LINE;
+            int fx = (int) Math.round(state.worldToScreenX(one.fromX(), one.fromZ()));
+            int fy = (int) Math.round(state.worldToScreenY(one.fromX(), one.fromZ()));
+            int tx = (int) Math.round(state.worldToScreenX(x, z));
+            int ty = (int) Math.round(state.worldToScreenY(x, z));
+            boolean onMap = tx > mx + 4 && tx < mx + mw - 5 && ty > my + 4 && ty < my + mh - 5;
+            if (one.placed() && onMap) {
+                c.drawDiamond(tx, ty, 4, col);
+                c.drawDiamond(tx, ty, 7, col);
+                c.drawText(tx + 10, ty - 3, name, col, 1);
+                continue;
+            }
+            if (one.placed()) {
+                name += " " + Math.round(Math.hypot(one.toX(), one.toZ())) + "M";
+            }
+            // Cut off at the edge of the map, where its name goes
+            double length = Math.max(1, Math.hypot(tx - fx, ty - fy));
+            double ux = (tx - fx) / length;
+            double uy = (ty - fy) / length;
+            double out = Math.min(reach(fx, ux, mx + 4, mx + mw - 5), reach(fy, uy, my + 4, my + mh - 5));
+            if (out <= 0) {
+                continue;
+            }
+            int ex = fx + (int) Math.round(ux * out);
+            int ey = fy + (int) Math.round(uy * out);
+            c.drawDashedLine(fx, fy, ex, ey, col);
+            int wide = name.length() * 6;
+            c.drawText(Math.clamp(ex - wide / 2, mx + 4, Math.max(mx + 4, mx + mw - wide - 4)), Math.clamp(ey - 4, my + 18, my + mh - 24), name, col, 1);
+        }
+    }
+
+    /** How far along one axis until the edge. */
+    private static double reach(double from, double step, double low, double high) {
+        return Math.abs(step) < 1e-6 ? (from >= low && from <= high ? Double.POSITIVE_INFINITY : 0) : Math.max(0, ((step > 0 ? high : low) - from) / step);
     }
 
     public static boolean handleClick(PanelBlockEntity panel, MonitorViewState state, String hitId) {
@@ -1224,7 +1272,7 @@ public final class RadarMonitorApp {
     }
 
     private static void checkNewHostileAlert(MonitorViewState state, List<ScopeBlip> blips,
-                                             List<CoastedBlip> coasted) {
+                                             List<CoastedBlip> coasted, List<HeardBlip> heard) {
         Set<Long> current = new HashSet<>();
         boolean hasNew = false;
         for (ScopeBlip b : blips) {
@@ -1233,6 +1281,12 @@ public final class RadarMonitorApp {
                 if (state.hostilesInitialized && !state.seenHostileIds.contains(b.id())) {
                     hasNew = true;
                 }
+            }
+        }
+        for (HeardBlip one : heard) {
+            if (!one.friendly()) {
+                current.add(one.id());
+                hasNew |= state.hostilesInitialized && !state.seenHostileIds.contains(one.id());
             }
         }
         // Keep coasted hostile IDs in seen set so flickering LOS across hills doesn't re-chime

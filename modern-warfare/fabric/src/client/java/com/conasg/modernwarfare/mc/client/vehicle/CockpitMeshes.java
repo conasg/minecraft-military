@@ -19,6 +19,8 @@ import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.vehicle.AirSensors;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
@@ -401,7 +403,14 @@ final class CockpitMeshes {
                 case LOADER -> drawLoader(canvas, screen, pose);
                 case MAP -> drawMap(canvas, screen, pose);
                 case FLIGHT -> drawFlight(canvas, screen, pose);
-                case JET -> drawJet(canvas, screen, pose);
+                case JET -> {
+                    AirSensors.Picture picture = SensorHud.of(pose.vehicle);
+                    if (picture != null && picture.on()) {
+                        drawScope(canvas, screen, pose, picture);
+                    } else {
+                        drawJet(canvas, screen, pose);
+                    }
+                }
                 case LAUNCHER -> drawLauncher(canvas, screen, pose);
                 case GEARS -> canvas.text(pose.tells.gearName(), screen.x(), screen.y(), screen.height() * 0.6, screen.width() * 0.8, 0, GREEN);
             }
@@ -412,7 +421,7 @@ final class CockpitMeshes {
     private void submitSwitch(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose, PanelSpec panel, PanelSpec.Switch each) {
         String mesh = each.shape().name().toLowerCase(Locale.ROOT);
         if (each.shape() == Shape.TOGGLE) {
-            boolean on = each.job() == Job.HEADLIGHTS ? pose.tells.headlights() : each.job() == Job.GEAR ? pose.gear > 0.5 : pose.windowOpen[panel.seats().getFirst()];
+            boolean on = each.job() == Job.HEADLIGHTS ? pose.tells.headlights() : each.job() == Job.GEAR ? pose.gear > 0.5 : each.job() == Job.RADAR ? SensorHud.isOn(pose.vehicle) : pose.windowOpen[panel.seats().getFirst()];
             poseStack.rotate(Axis.XP.rotationDegrees(on ? -FLICKED : FLICKED));
         } else if (each.shape() == Shape.KNOB) {
             int all = pose.choices.size();
@@ -580,6 +589,86 @@ final class CockpitMeshes {
         boolean moving = pose.gear > 0 && pose.gear < 1;
         c.text("WHEELS", left, y, h * 0.055, w * 0.3, -1, FAINT);
         c.text(moving ? "MOVING" : pose.gear >= 1 ? "DOWN" : "UP", right, y, h * 0.065, w * 0.5, 1, moving ? AMBER : pose.gear >= 1 ? GREEN : WHITE);
+    }
+
+    /** What the radar sees and the listener hears, from above, with the plane near the bottom and its nose up. */
+    private static void drawScope(PanelCanvas c, PanelSpec.Screen s, Pose pose, AirSensors.Picture picture) {
+        double w = s.width();
+        double h = s.height();
+        double range = Vehicles.GRIPEN.arms().orElseThrow().radar().orElseThrow().range();
+        double edge = Math.toRadians(Vehicles.GRIPEN.arms().orElseThrow().radar().orElseThrow().halfWidth());
+        double ox = s.x();
+        double oy = s.y() - h * 0.34;
+        double scale = h * 0.76 / range;
+        for (int ring = 1; ring <= 2; ring++) {
+            double far = range * scale * ring / 2;
+            for (int i = -6; i < 6; i++) {
+                double a = edge * i / 6;
+                double b = edge * (i + 1) / 6;
+                scopeLine(c, s, ox + Math.sin(a) * far, oy + Math.cos(a) * far, ox + Math.sin(b) * far, oy + Math.cos(b) * far, 0.0012, FAINT);
+            }
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            scopeLine(c, s, ox, oy, ox + side * Math.sin(edge) * range * scale, oy + Math.cos(edge) * range * scale, 0.0012, FAINT);
+            c.line(ox, oy + 0.006, ox + side * 0.005, oy - 0.005, 0.002, WHITE);
+        }
+        c.over();
+        double sin = Math.sin(pose.heading);
+        double cos = Math.cos(pose.heading);
+        for (AirSensors.Heard one : picture.heard()) {
+            int colour = one.friendly() ? BLUE : one.quiet() ? FAINT : AMBER;
+            double dx = one.place().map(p -> p.x - pose.x).orElse(one.way().x * 2 * range);
+            double dz = one.place().map(p -> p.z - pose.z).orElse(one.way().z * 2 * range);
+            double px = ox + (dz * sin - dx * cos) * scale;
+            double py = oy + (dx * sin + dz * cos) * scale;
+            if (one.place().isEmpty()) {
+                scopeLine(c, s, ox, oy, px, py, 0.0016, colour);
+            } else if (within(s, px, py)) {
+                c.frame(px - 0.005, py - 0.005, 0.010, 0.010, 0.0018, colour);
+            }
+        }
+        for (AirSensors.Contact one : picture.contacts()) {
+            double dx = one.at().x - pose.x;
+            double dz = one.at().z - pose.z;
+            double px = ox + (dz * sin - dx * cos) * scale;
+            double py = oy + (dx * sin + dz * cos) * scale;
+            if (within(s, px, py)) {
+                int colour = one.friendly() ? BLUE : GREEN;
+                double vx = (one.velocity().z * sin - one.velocity().x * cos) * scale * 2;
+                double vy = (one.velocity().x * sin + one.velocity().z * cos) * scale * 2;
+                scopeLine(c, s, px, py, px + vx, py + vy, 0.0014, colour);
+                c.rect(px - 0.0035, py - 0.0035, 0.007, 0.007, colour);
+            }
+        }
+        c.text("RADAR", s.x() - w * 0.46, s.y() + h * 0.42, h * 0.055, w * 0.3, -1, GREEN);
+        c.text(String.valueOf((int) range), s.x() + w * 0.46, s.y() + h * 0.42, h * 0.055, w * 0.3, 1, FAINT);
+    }
+
+    private static boolean within(PanelSpec.Screen s, double x, double y) {
+        return Math.abs(x - s.x()) < s.width() / 2 - 0.006 && Math.abs(y - s.y()) < s.height() / 2 - 0.006;
+    }
+
+    /** A line that stops at the edge of the glass. */
+    private static void scopeLine(PanelCanvas c, PanelSpec.Screen s, double x0, double y0, double x1, double y1, double thick, int colour) {
+        double from = 0;
+        double to = 1;
+        double[][] sides = {{x0, x1 - x0, s.x() - s.width() / 2 + 0.004, s.x() + s.width() / 2 - 0.004},
+                {y0, y1 - y0, s.y() - s.height() / 2 + 0.004, s.y() + s.height() / 2 - 0.004}};
+        for (double[] one : sides) {
+            if (Math.abs(one[1]) < 1e-9) {
+                if (one[0] < one[2] || one[0] > one[3]) {
+                    return;
+                }
+                continue;
+            }
+            double a = (one[2] - one[0]) / one[1];
+            double b = (one[3] - one[0]) / one[1];
+            from = Math.max(from, Math.min(a, b));
+            to = Math.min(to, Math.max(a, b));
+        }
+        if (from < to) {
+            c.line(x0 + (x1 - x0) * from, y0 + (y1 - y0) * from, x0 + (x1 - x0) * to, y0 + (y1 - y0) * to, thick, colour);
+        }
     }
 
     /** The land around with the vehicle in the middle, and beside it how everything is. */

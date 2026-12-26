@@ -95,7 +95,7 @@ public final class VehiclePayloads {
 
     /** What an occupant can switch, open or fire from their seat. */
     public enum Control {
-        HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR
+        HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR
     }
 
     /** Occupant to server: I worked this. */
@@ -150,6 +150,7 @@ public final class VehiclePayloads {
         RocketTracks.register();
         ShellPayloads.register();
         ThreatWatch.register();
+        AirSensors.register();
         // Someone sitting inside is often what the crosshair finds first. Reach past them to the vehicle.
         UseEntityCallback.EVENT.register((player, level, hand, target, hit) ->
                 target.getVehicle() instanceof VehicleEntity vehicle && !player.isPassenger()

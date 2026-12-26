@@ -42,7 +42,8 @@ public record RadarInstallationSnapshot(
         boolean jammerEnabled,
         WeaponPriority weaponPriority,
         List<SiteAsset> assets,
-        List<CoastedBlip> coasted) {
+        List<CoastedBlip> coasted,
+        List<HeardBlip> heard) {
 
     public static final double FALLBACK_RANGE = 160.0;
     private static final float SAM_DISPLAY_ENVELOPE = 180.0f;
@@ -58,6 +59,7 @@ public record RadarInstallationSnapshot(
         ciwsMode = ciwsMode != null ? ciwsMode : LayerMode.AUTO;
         assets = assets != null ? List.copyOf(assets) : List.of();
         coasted = coasted != null ? List.copyOf(coasted) : List.of();
+        heard = List.copyOf(heard);
     }
 
     public static RadarInstallationSnapshot empty() {
@@ -65,14 +67,14 @@ public record RadarInstallationSnapshot(
                 List.of(), FALLBACK_RANGE, 0, false, true, TargetCategory.defaultMask(),
                 "", 0, 0, false, 0, 0,
                 FireDoctrine.FREE, LayerMode.AUTO, LayerMode.AUTO, LayerMode.AUTO, LayerMode.AUTO, true,
-                WeaponPriority.SMART, List.of(), List.of());
+                WeaponPriority.SMART, List.of(), List.of(), List.of());
     }
 
     public RadarInstallationSnapshot withCoasted(List<CoastedBlip> nextCoasted) {
         return new RadarInstallationSnapshot(
                 blips, displayRange, radarCount, anyOperational, primaryActive, categoryMask,
                 iffCode, ammoLoaded, ammoCapacity, requiresPower, energyStored, energyCapacity,
-                doctrine, samMode, abmMode, laserMode, ciwsMode, jammerEnabled, weaponPriority, assets, nextCoasted);
+                doctrine, samMode, abmMode, laserMode, ciwsMode, jammerEnabled, weaponPriority, assets, nextCoasted, heard);
     }
 
     public static RadarInstallationSnapshot capture(ServerLevel level, BlockPos panelPos,
@@ -219,7 +221,8 @@ public record RadarInstallationSnapshot(
                 primary == null || primary.jammerEnabled(),
                 primary != null ? primary.weaponPriority() : WeaponPriority.SMART,
                 assets,
-                List.of());
+                List.of(),
+                HeardBlip.of(panelPos, radars, fused.keySet()));
     }
 
     private static SiteAsset.AssetKind classifyRadar(RadarBlockEntity radar) {
@@ -253,6 +256,7 @@ public record RadarInstallationSnapshot(
         ScopeBlip.saveAll(out, "Blips", blips);
         out.store("Assets", SiteAsset.CODEC.listOf(), assets);
         out.store("Coasted", CoastedBlip.CODEC.listOf(), coasted);
+        out.store("Heard", HeardBlip.CODEC.listOf(), heard);
     }
 
     public static RadarInstallationSnapshot load(ValueInput in) {
@@ -277,6 +281,7 @@ public record RadarInstallationSnapshot(
                 in.getBooleanOr("JammerOn", true),
                 WeaponPriority.byId(in.getStringOr("WeaponPriority", "")),
                 in.read("Assets", SiteAsset.CODEC.listOf()).orElse(List.of()),
-                in.read("Coasted", CoastedBlip.CODEC.listOf()).orElse(List.of()));
+                in.read("Coasted", CoastedBlip.CODEC.listOf()).orElse(List.of()),
+                in.read("Heard", HeardBlip.CODEC.listOf()).orElse(List.of()));
     }
 }

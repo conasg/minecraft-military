@@ -26,10 +26,14 @@ public final class RadarWorldContacts {
 
     public static List<DetectableTarget> collect(ServerLevel level, BlockPos radarPos,
                                                   RadarSpec spec, int categoryMask) {
+        return collect(level, net.minecraft.world.phys.Vec3.atCenterOf(radarPos), spec.range(), categoryMask);
+    }
+
+    public static List<DetectableTarget> collect(ServerLevel level, net.minecraft.world.phys.Vec3 from, double range, int categoryMask) {
         if (DimensionInterference.isScrambled(level)) {
             return List.of();
         }
-        AABB area = new AABB(radarPos).inflate(spec.range() * BallisticMissileEntity.BOOST_PLUME_SIGNATURE);
+        AABB area = new AABB(from, from).inflate(range * BallisticMissileEntity.BOOST_PLUME_SIGNATURE);
         List<DetectableTarget> targets = new ArrayList<>();
         for (Entity entity : level.getEntities((Entity) null, area,
                 candidate -> TargetCategory.anyMatch(categoryMask, candidate))) {

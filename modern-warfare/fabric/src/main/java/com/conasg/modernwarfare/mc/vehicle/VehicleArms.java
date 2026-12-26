@@ -20,13 +20,13 @@ import com.conasg.modernwarfare.mc.CruiseMissileItem;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.GravityBombEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
-import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
-import com.conasg.modernwarfare.mc.radar.ActiveRadars;
+import com.conasg.modernwarfare.mc.radar.Emitters;
 import com.conasg.modernwarfare.mc.radar.Iff;
+import com.conasg.modernwarfare.mc.radar.RadarMemory;
 import com.conasg.modernwarfare.mc.radar.TargetCategory;
 import com.conasg.modernwarfare.mc.team.TeamManager;
 import net.minecraft.core.BlockPos;
@@ -86,8 +86,8 @@ public final class VehicleArms {
     private static final double PLANE_PICKS = Math.cos(Math.toRadians(9));
     private static final double PLANE_KEEPS = Math.cos(Math.toRadians(35));
     private static final double RADAR_KEEPS = Math.cos(Math.toRadians(50));
-    /** How far off a radar can be heard. */
-    private static final double HEARS = 700;
+    /** How far off a radar may be for the missile to get there. */
+    private static final double FLIES = 700;
     /** Looking for something new goes through everything there is, so it is only done this often. */
     private static final int SEARCHES = 4;
     /** And working out whether a missile would get there flies the whole way. */
@@ -118,6 +118,9 @@ public final class VehicleArms {
     private double podRaise;
     private final DecoySalvo salvo = new DecoySalvo();
     private final ThreatWatch threats;
+    /** Null without a radar in the nose. */
+    @Nullable
+    private final AirSensors sensors;
 
     // Client
     private double turnBefore;
@@ -166,6 +169,7 @@ public final class VehicleArms {
         this.gun = spec.gun().map(GunMount::new).orElse(null);
         this.strike = spec.room(ShellKind.CRUISE) > 0 ? new VehicleStrike(vehicle, this) : null;
         this.threats = new ThreatWatch(vehicle);
+        this.sensors = spec.radar().map(r -> new AirSensors(vehicle, r)).orElse(null);
         this.hands = new Hand[vehicle.spec().seats().size()];
         for (int i = 0; i < hands.length; i++) {
             hands[i] = new Hand();
@@ -332,6 +336,9 @@ public final class VehicleArms {
         store.tick();
         throwOne(level);
         threats.tick(level);
+        if (sensors != null) {
+            sensors.tick(level);
+        }
         gunHeld = false;
         boolean podsHeld = false;
         VehicleState state = vehicle.state();
@@ -638,28 +645,25 @@ public final class VehicleArms {
         return true;
     }
 
-    private static boolean isHeard(RadarBlockEntity radar) {
-        return !radar.isRemoved() && radar.isActive() && radar.isPowered() && !radar.isEmpDisabled();
-    }
-
     /** The missile hears radars that are switched on. The one nearest to where its owner looks is picked. */
     private void listen(ServerLevel level, Hand hand, ServerPlayer player, Vec3 eye, Vec3 look) {
         double nearest = PLANE_PICKS;
         BlockPos best = null;
-        for (RadarBlockEntity radar : ActiveRadars.allIn(level)) {
-            Vec3 to = Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(radar.getBlockPos())).sub(eye);
+        for (Emitters.Emitter radar : sensors == null ? List.<Emitters.Emitter>of() : sensors.hostileSites()) {
+            BlockPos site = Objects.requireNonNull(radar.block());
+            Vec3 to = Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(site)).sub(eye);
             double away = to.length();
-            if (away > HEARS || away < NEAREST || !isHeard(radar) || Iff.isFriendly(radar.iffCode(), player)) {
+            if (away > FLIES || away < NEAREST || !RadarMemory.isOn(level, site) || Iff.isFriendly(radar.code(), player)) {
                 continue;
             }
             double near = to.dot(look) / away;
-            if (radar.getBlockPos().equals(hand.radar) && near > RADAR_KEEPS) {
+            if (site.equals(hand.radar) && near > RADAR_KEEPS) {
                 best = hand.radar;
                 break;
             }
             if (near > nearest) {
                 nearest = near;
-                best = radar.getBlockPos();
+                best = site;
             }
         }
         if (best == null) {
@@ -785,6 +789,12 @@ public final class VehicleArms {
     /** What is after the aircraft. */
     public ThreatWatch threats() {
         return threats;
+    }
+
+    /** Its radar, and what hears other radars, or null. */
+    @Nullable
+    public AirSensors sensors() {
+        return sensors;
     }
 
     /** Throws out strips and flares that draw missiles away. @return whether there were any */

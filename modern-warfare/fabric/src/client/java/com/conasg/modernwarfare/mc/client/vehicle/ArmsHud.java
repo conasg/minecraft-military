@@ -43,12 +43,12 @@ final class ArmsHud {
     }
 
     /** A place on the screen. */
-    private record Spot(int x, int y) {
+    record Spot(int x, int y) {
     }
 
     /** Where something in the world is on the screen, or null if it is behind the player or off to the side. */
     @Nullable
-    private static Spot spot(GuiGraphicsExtractor g, Vec3 at) {
+    static Spot spot(GuiGraphicsExtractor g, Vec3 at) {
         Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         Vec3 to = at.sub(Conv.core(camera.position()));
         double ahead = dot(to, camera.forwardVector());

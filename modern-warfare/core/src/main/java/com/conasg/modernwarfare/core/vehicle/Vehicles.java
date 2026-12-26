@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.core.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.sensing.NoseRadar;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -258,7 +259,7 @@ public final class Vehicles {
             Optional.of(new ArmsSpec(Optional.of(new ArmsSpec.Gun(new Vec3(0, 0.80, 2.62), 1.46, 86, -60, -14, 11, 130, 2)),
                     Optional.of(new ArmsSpec.Pods(List.of(new Vec3(2.25, 0.96, -0.18), new Vec3(-2.25, 0.96, -0.18)), 0.86, 20, 3.5, 3)),
                     Map.of(ShellKind.HUNTER, new ArmsSpec.Rails(apacheMissiles(), 14)), new Vec3(0, 1.20, 4.85), 1,
-                    Map.of(ShellKind.CHAIN_GUN, 300, ShellKind.ROCKET, 38, ShellKind.HUNTER, 8), 8)), Optional.empty());
+                    Map.of(ShellKind.CHAIN_GUN, 300, ShellKind.ROCKET, 38, ShellKind.HUNTER, 8), 8, Optional.empty())), Optional.empty());
 
     /**
      * The Swedish JAS 39C Gripen, a small single-seat fighter with one engine, made to fly from short strips of road.
@@ -282,7 +283,8 @@ public final class Vehicles {
             new Fittings(lamps(0.10, 0.95, 4.63, 0.07), List.of(), Optional.empty(), 0.35),
             Optional.empty(), Optional.of(new ArmsSpec(Optional.of(new ArmsSpec.Gun(new Vec3(0.40, 1.13, 1.70), 1.70, 3, -3, -3, 3, 60, 1)),
                     Optional.empty(), gripenStores(), new Vec3(0, 1.28, 5.75), -1,
-                    Map.of(ShellKind.SEEKER, 4, ShellKind.HARM, 2, ShellKind.CRUISE, 2, ShellKind.BOMB, 4, ShellKind.FIGHTER_GUN, 120), 8)),
+                    Map.of(ShellKind.SEEKER, 4, ShellKind.HARM, 2, ShellKind.CRUISE, 2, ShellKind.BOMB, 4, ShellKind.FIGHTER_GUN, 120), 8,
+                    Optional.of(new NoseRadar.Spec(600, 60)))),
             Optional.of(new WingSpec(20, Math.toRadians(24), 4.0, 7.5, 13.0, 0.00212, 3.2, 5.0, 2.2)));
 
     private Vehicles() {

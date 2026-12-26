@@ -424,7 +424,7 @@ gun follows whichever helmet has it, and either seat can fire anything.
     nearest to where the pilot looks: planes, helicopters, drones, missiles and monsters, never the pilot's own team. The
     sight flies the shot beforehand and says OUT OF REACH if a target that does not turn would get away. A hard turn at the
     right moment still saves it about half the time from near, more often from far.
-  - *HARM, 2.* Hears radars that are switched on up to 700 blocks away and flies to one. Switched off in time, the radar is
+  - *HARM, 2.* Flies to a radar on the ground that the plane hears, up to 700 blocks away. Switched off in time, the radar is
     missed by 7 blocks.
   - *Cruise missiles, 2.* The launcher's own item, with whatever the Assembly Bench put in it. It goes to the target on the
     tablet's FIRE page, in any direction, or else to the place the pilot looks at. 90 to 4000 blocks.
@@ -433,5 +433,14 @@ gun follows whichever helmet has it, and either seat can fire anything.
   - *Gun, 120 rounds.* A fixed 27 mm under the left of the belly, 20 shots a second, so six seconds in all. Its shells keep the
     plane's speed. A cross shows where they go. For something that flies, a ring shows how far ahead of it to aim: with the
     pilot's eye on the ring the nose follows, and the gun trims the last 3 degrees. Good to about 300 blocks.
+- Its radar is off until the pilot switches it on (B, or the switch on the dashboard). It sees what flies up to 600 blocks away
+  within 60 degrees of the nose, and not through hills. The right-hand screen becomes its scope.
+- A radar that is on is heard: twice as far as it sees by whoever it shines on, and 0.6 times as far by anybody else. The
+  plane always listens. One bearing gives only a direction; flying on until it has turned by 7 degrees gives the place, which is
+  kept for 15 minutes for things on the ground. Hearing works through land that is not loaded, so a base can be found with
+  nobody at home. The marks are on the display, the scope and the tablet's maps.
+- Air defence radars listen too, also while they are silent (EMCON), as long as they have power. The monitor draws a line
+  toward each radar it hears, or marks the place if two radars that stand well apart both hear it. Nothing fires at a bearing.
+- The crew of an aircraft are warned of another plane's radar that sees them just as of one on the ground.
 - A plane shot down or crashed with everything aboard explodes hard: all of it goes up.
 - Borrowed for now: the TOW's launch and the shells' whistle.

@@ -4,7 +4,10 @@ import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.core.map.ChunkTile;
 import com.conasg.modernwarfare.core.map.MapColorGrade;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
+import com.conasg.modernwarfare.mc.client.vehicle.SensorHud;
+import com.conasg.modernwarfare.mc.vehicle.AirSensors;
 import com.conasg.modernwarfare.mc.map.MapOverlayPayload;
+import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -27,6 +30,10 @@ import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
  * </ol>
  */
 public final class TacticalMapRenderer {
+
+    private static final int GREEN_BLIP = 0xFF33FF66;
+    /** A direction is drawn this many blocks long, which is off most maps. */
+    private static final double HEARD_LINE = 1200;
 
     public static final String POI_HIT_PREFIX = "map:poi:";
 
@@ -358,6 +365,12 @@ public final class TacticalMapRenderer {
             }
         }
 
+        // 2b. For somebody in a plane with the tablet open: the radars that plane hears, and what its own sees
+        AirSensors.Picture air = SensorHud.aboard();
+        if (air != null) {
+            drawAirPicture(c, v, air);
+        }
+
         // 3. POIs (icon + priority color ONLY until hovered/clicked)
         if (v.showPois) {
             for (TacticalPoi poi : ClientMapStore.pois(v.teamId, v.dimId)) {
@@ -375,6 +388,33 @@ public final class TacticalMapRenderer {
                     c.registerHit(POI_HIT_PREFIX + poi.id(), px - 6, py - 6, 13, 13, tip);
                 }
             }
+        }
+    }
+
+    private static void drawAirPicture(CrtCanvas c, ViewParams v, AirSensors.Picture air) {
+        var me = Minecraft.getInstance().player;
+        if (me == null) {
+            return;
+        }
+        int ox = (int) Math.round(v.worldToScreenX(me.getX(), me.getZ()));
+        int oy = (int) Math.round(v.worldToScreenY(me.getX(), me.getZ()));
+        for (AirSensors.Heard one : air.heard()) {
+            int colour = one.friendly() ? CYAN : one.quiet() ? AMBER_DIM : AMBER;
+            if (one.place().isEmpty()) {
+                c.drawDashedLine(ox, oy, (int) Math.round(v.worldToScreenX(me.getX() + one.way().x * HEARD_LINE, me.getZ() + one.way().z * HEARD_LINE)),
+                        (int) Math.round(v.worldToScreenY(me.getX() + one.way().x * HEARD_LINE, me.getZ() + one.way().z * HEARD_LINE)), colour);
+                continue;
+            }
+            int px = (int) Math.round(v.worldToScreenX(one.place().get().x, one.place().get().z));
+            int py = (int) Math.round(v.worldToScreenY(one.place().get().x, one.place().get().z));
+            c.drawDiamond(px, py, 4, colour);
+            c.drawDiamond(px, py, 6, colour);
+            c.drawText(px + 9, py - 3, one.flies() ? "JET" : "RADAR", colour, 1);
+        }
+        for (AirSensors.Contact one : air.contacts()) {
+            int px = (int) Math.round(v.worldToScreenX(one.at().x, one.at().z));
+            int py = (int) Math.round(v.worldToScreenY(one.at().x, one.at().z));
+            c.fillDiamond(px, py, 3, one.friendly() ? CYAN : GREEN_BLIP);
         }
     }
 

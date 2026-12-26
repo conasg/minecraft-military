@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.core.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.sensing.NoseRadar;
 
 import java.util.Collections;
 import java.util.EnumMap;
@@ -18,8 +19,10 @@ import java.util.Optional;
  * @param gunner the seat that has the gun while somebody is in it. The pilot has it otherwise. -1 if there is only a pilot
  * @param racks  how many of each kind it has room for
  * @param decoys how many times it can throw out decoys
+ * @param radar  the one in its nose, if it has one. With it comes a set that listens for other radars
  */
-public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Rails> rails, Vec3 sight, int gunner, Map<ShellKind, Integer> racks, int decoys) {
+public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Rails> rails, Vec3 sight, int gunner, Map<ShellKind, Integer> racks, int decoys,
+                       Optional<NoseRadar.Spec> radar) {
 
     private static final double FIXED = 10;
 

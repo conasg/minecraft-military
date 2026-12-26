@@ -105,7 +105,8 @@ final class PlaneHud {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.plane.looking"), x, y + 58, DIM);
         }
         if (mc.player != null) {
-            ArmsHud.draw(g, mc.player, plane, x - COLUMN - 104, x + COLUMN + 32, y - 37, partialTick);
+            ArmsHud.draw(g, mc.player, plane, x - COLUMN - 104, x + COLUMN + 32, y - 48, partialTick);
+            SensorHud.draw(g, mc, plane, x, y, x + COLUMN + 32, y - 10, partialTick);
         }
         int line = ThreatHud.draw(g, mc, plane, x, y, y + 16, partialTick);
         List<Component> warnings = warnings(plane, now, height, flying);

@@ -1,5 +1,11 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.mc.vehicle.AirSensors;
+import com.conasg.modernwarfare.mc.radar.RadarInstallationSnapshot;
+import com.conasg.modernwarfare.mc.radar.HeardBlip;
+import com.conasg.modernwarfare.mc.radar.Emitters;
+import java.util.List;
+import java.util.ArrayList;
 import com.conasg.modernwarfare.core.MissileState;
 import com.conasg.modernwarfare.core.flight.BombFall;
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
@@ -567,6 +573,48 @@ public class AircraftGameTests {
             check(sortie.plane.damage().isUnhurt(), "it hit itself");
             sortie.end();
         }).thenWaitUntil(() -> check(!prey.damage().isUnhurt(), "not one shell hit")).thenExecute(prey::discard).thenSucceed();
+    }
+
+    /** Silent, a plane hears others and nobody hears it. With its radar on it sees them, and they hear it. */
+    public void planeRadarSeesAndIsHeard(GameTestHelper helper) {
+        VehicleEntity other = hovering(helper, 42);
+        List<RadarBlockEntity> site = new ArrayList<>();
+        for (BlockPos at : List.of(new BlockPos(36, 1, 1), new BlockPos(36, 1, 11))) {
+            helper.setBlock(at, ModernWarfareRegistries.RADAR);
+            if (blockEntity(helper, at) instanceof RadarBlockEntity radar) {
+                site.add(radar);
+            }
+        }
+        List<BlockPos> places = site.stream().map(RadarBlockEntity::getBlockPos).toList();
+        Sortie sortie = new Sortie(helper, 1, HIGH, 40);
+        AirSensors sensors = java.util.Objects.requireNonNull(arms(sortie.plane).sensors());
+        long id = sortie.plane.getId();
+        helper.startSequence().thenExecuteFor(25, () -> sortie.fly(false, other.position(), false, ShellKind.SEEKER)).thenExecute(() -> {
+            check(sensors.picture().heard().stream().filter(one -> !one.flies()).count() >= 2, "it hears both radars on the ground");
+            check(!sensors.isOn() && sensors.picture().contacts().isEmpty(), "its own is off");
+            site.forEach(radar -> radar.applyConfig(false, radar.categoryMask()));
+            sortie.plane.work(sortie.pilot, VehiclePayloads.Control.RADAR);
+            check(sensors.isOn(), "and now it is on");
+        }).thenExecuteFor(75, () -> sortie.fly(false, other.position(), false, ShellKind.SEEKER)).thenExecute(() -> {
+            check(sensors.picture().contacts().stream().anyMatch(one -> one.id() == other.getId()), "it should see the helicopter");
+            check(sensors.picture().heard().stream().noneMatch(one -> !one.quiet() && places.stream().anyMatch(at -> Emitters.idOf(at) == one.id())), "the site has fallen silent");
+            check(warnsOf(other, Threat.Kind.RADAR), "whose crew are warned");
+            HeardBlip one = heardBy(helper, site.subList(0, 1), places, id);
+            check(one != null && !one.placed() && one.flies(), "a silent radar hears which way the plane is");
+            HeardBlip both = heardBy(helper, site, places, id);
+            check(both != null && both.placed(), "two know where");
+            sortie.plane.work(sortie.pilot, VehiclePayloads.Control.RADAR);
+        }).thenExecuteFor(12, () -> sortie.fly(false, other.position(), false, ShellKind.SEEKER)).thenExecute(() -> {
+            check(heardBy(helper, site, places, id) == null, "off again, there is nothing to hear");
+            sortie.end();
+            other.discard();
+        }).thenSucceed();
+    }
+
+    @org.jspecify.annotations.Nullable
+    private static HeardBlip heardBy(GameTestHelper helper, List<RadarBlockEntity> radars, List<BlockPos> places, long id) {
+        return RadarInstallationSnapshot.capture(helper.getLevel(), places.getFirst(), radars, places).heard().stream()
+                .filter(one -> one.id() == id).findFirst().orElse(null);
     }
 
     /** It hears a radar that is switched on, and takes it out. */

@@ -74,6 +74,7 @@ public final class ModernWarfareGameTests {
         reg("plane_pilot_is_warned_and_throws_decoys", aircraftGameTests::planePilotIsWarnedAndThrowsDecoys);
         reg("plane_missile_hits_an_aircraft", aircraftGameTests::planeMissileHitsAnAircraft);
         reg("plane_gun_hits_an_aircraft", aircraftGameTests::planeGunHitsAnAircraft);
+        reg("plane_radar_sees_and_is_heard", aircraftGameTests::planeRadarSeesAndIsHeard);
         reg("plane_missile_finds_a_radar", aircraftGameTests::planeMissileFindsARadar);
         reg("plane_missile_misses_a_silent_radar", aircraftGameTests::planeMissileMissesASilentRadar);
         reg("plane_bomb_lands_where_it_should", aircraftGameTests::planeBombLandsWhereItShould);

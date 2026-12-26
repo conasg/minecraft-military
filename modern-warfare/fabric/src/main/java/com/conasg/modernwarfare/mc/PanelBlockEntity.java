@@ -12,6 +12,7 @@ import com.conasg.modernwarfare.mc.monitor.MonitorMode;
 import com.conasg.modernwarfare.mc.monitor.StrikeState;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.radar.CoastedBlip;
+import com.conasg.modernwarfare.mc.radar.HeardBlip;
 import com.conasg.modernwarfare.mc.radar.RadarInstallationSnapshot;
 import com.conasg.modernwarfare.mc.radar.ScopeBlip;
 import com.conasg.modernwarfare.mc.radar.SiteAsset;
@@ -201,7 +202,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
             return;
         }
         if (DimensionInterference.isScrambled(server)) {
-            if (!panel.drones.isEmpty() || !panel.coastMemory.isEmpty() || !panel.snapshot.blips().isEmpty()) {
+            if (!panel.drones.isEmpty() || !panel.coastMemory.isEmpty() || !panel.snapshot.blips().isEmpty() || !panel.snapshot.heard().isEmpty()) {
                 panel.drones = List.of();
                 panel.coastMemory.clear();
                 panel.snapshot = RadarInstallationSnapshot.empty();
@@ -668,7 +669,7 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
                     raw.requiresPower(), raw.energyStored(), raw.energyCapacity(),
                     standbyDoctrine, standbySamMode, standbyAbmMode,
                     standbyLaserMode, standbyCiwsMode, standbyJammerEnabled, standbyWeaponPriority,
-                    raw.assets(), List.of());
+                    raw.assets(), List.of(), List.of());
             return;
         }
 
@@ -824,6 +825,11 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
 
     public List<CoastedBlip> coastedBlips() {
         return snapshot.coasted();
+    }
+
+    /** Other people's radars that this installation hears. */
+    public List<HeardBlip> heardBlips() {
+        return snapshot.heard();
     }
 
     // --- Persistence & client sync ---

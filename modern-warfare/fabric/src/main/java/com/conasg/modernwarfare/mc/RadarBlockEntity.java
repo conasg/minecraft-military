@@ -7,6 +7,9 @@ import com.conasg.modernwarfare.core.sensing.RadarSensor;
 import com.conasg.modernwarfare.core.sensing.Track;
 import com.conasg.modernwarfare.core.sensing.TrackStore;
 import com.conasg.modernwarfare.mc.radar.ActiveRadars;
+import com.conasg.modernwarfare.mc.radar.Emitters;
+import com.conasg.modernwarfare.mc.radar.RadarMemory;
+import com.conasg.modernwarfare.core.sensing.Emission;
 import com.conasg.modernwarfare.mc.radar.LevelLineOfSight;
 import com.conasg.modernwarfare.mc.radar.RadarControlState;
 import com.conasg.modernwarfare.mc.radar.RadarPicture;
@@ -31,6 +34,9 @@ import java.util.List;
 public class RadarBlockEntity extends WireTerminalBlockEntity implements com.conasg.modernengineering.api.PowerTelemetry {
 
     private static final double TICK_SECONDS = 1.0 / 20.0;
+    /** Ticks between listening, and between noting down that it is on. */
+    private static final int LISTENS = 10;
+    private static final int REMEMBERS = 20;
     private static final int ENERGY_CAPACITY = 100_000;
     private static final int ENERGY_RECEIVE = 4096;
 
@@ -38,6 +44,7 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
     private final RadarPicture picture = new RadarPicture(this);
     private int syncCounter;
     private int empDisabledTicks;
+    private List<Emitters.Emitter> audible = List.of();
     private final RadarControlState controls =
             new RadarControlState(ENERGY_CAPACITY, ENERGY_RECEIVE, this::setChanged);
     private final RadarSpec spec;
@@ -61,6 +68,16 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
     }
 
     private void tickServer(ServerLevel level) {
+        if (level.getGameTime() % REMEMBERS == 0) {
+            if (isEmitting()) {
+                RadarMemory.get(level).put(getBlockPos(), spec.range(), facing(), beamWidth(), iffCode());
+            } else {
+                RadarMemory.get(level).remove(getBlockPos());
+            }
+        }
+        if (level.getGameTime() % LISTENS == 0) {
+            audible = isListening() ? Emitters.heardFrom(level, RadarMemory.dish(getBlockPos())) : List.of();
+        }
         if (DimensionInterference.isScrambled(level)) {
             goDark(level);
             return;
@@ -90,6 +107,34 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
             picture.snapshot(level, radar.tracks(), spec.range());
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
+    }
+
+    /** Whether it is on, so that others can hear it. */
+    public boolean isEmitting() {
+        return !isRemoved() && operational();
+    }
+
+    /** It listens with its dish even while it is silent, as long as it has any power. */
+    private boolean isListening() {
+        return empDisabledTicks <= 0 && !DimensionInterference.isScrambled(level) && (!ModernWarfareConfig.requirePower() || energyStored() > 0);
+    }
+
+    private double facing() {
+        return spec.directional() ? Math.toRadians(180 - boresightDeg()) : 0;
+    }
+
+    private double beamWidth() {
+        return spec.directional() ? spec.beamHalfWidthRad() : Math.PI;
+    }
+
+    public Emission emission() {
+        double facing = facing();
+        return new Emission(RadarMemory.dish(getBlockPos()), spec.range(), new com.conasg.modernwarfare.core.math.Vec3(Math.sin(facing), 0, Math.cos(facing)), beamWidth());
+    }
+
+    /** The radars it hears at the moment, its own among them. */
+    public List<Emitters.Emitter> audible() {
+        return audible;
     }
 
     public boolean isFriendly(int trackId) {
@@ -358,6 +403,14 @@ public class RadarBlockEntity extends WireTerminalBlockEntity implements com.con
         super.setLevel(level);
         if (level != null && !level.isClientSide()) {
             ActiveRadars.add(this);
+        }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel server) { // broken, and not only unloaded
+            RadarMemory.get(server).remove(pos);
         }
     }
 
