@@ -67,6 +67,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         LoaderHands.register();
         CockpitHands.register();
         ClientTickEvents.END_CLIENT_TICK.register(ThreatHud::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(PilotAlarms::tick);
         SensorHud.register();
         ClientTickEvents.END_CLIENT_TICK.register(PilotLook::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {

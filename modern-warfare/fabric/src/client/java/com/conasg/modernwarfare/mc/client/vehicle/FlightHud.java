@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.GroundAhead;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleBinaryOperator;
 
 /** What an aircraft's crew read in front of one eye, whichever way they look: speed, height, heading and warnings. */
 public final class FlightHud {
@@ -36,6 +38,16 @@ public final class FlightHud {
     static double height(VehicleEntity vehicle) {
         Level level = vehicle.level();
         return Math.max(0, vehicle.getY() - level.getHeight(Heightmap.Types.MOTION_BLOCKING, vehicle.getBlockX(), vehicle.getBlockZ()));
+    }
+
+    /** The land as far as the game has it, for {@link com.conasg.modernwarfare.core.vehicle.GroundAhead}. */
+    static DoubleBinaryOperator land(VehicleEntity vehicle) {
+        Level level = vehicle.level();
+        return (x, z) -> {
+            int bx = (int) Math.floor(x);
+            int bz = (int) Math.floor(z);
+            return level.hasChunk(bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz) : Double.NaN;
+        };
     }
 
     /** How far it leans, in degrees. Positive is to the left, so the horizon seems to tip the other way. */
@@ -106,6 +118,9 @@ public final class FlightHud {
             out.add(Component.translatable("gui.modern_warfare.flight.no_rotor"));
         } else if (vehicle.damage().isLost(PartSpec.Kind.TAIL_ROTOR)) {
             out.add(Component.translatable("gui.modern_warfare.flight.no_tail"));
+        }
+        if (vehicle.isFlying() && GroundAhead.helicopter(vehicle.state(), land(vehicle)) == GroundAhead.PULL_UP) {
+            out.addFirst(Component.translatable("gui.modern_warfare.plane.pull_up"));
         }
         if (vehicle.driverSeat() != null && !vehicle.isRunning()) {
             out.add(Component.translatable("gui.modern_warfare.flight.no_engine"));

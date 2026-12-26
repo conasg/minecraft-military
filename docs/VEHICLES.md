@@ -441,6 +441,21 @@ gun follows whichever helmet has it, and either seat can fire anything.
   nobody at home. The marks are on the display, the scope and the tablet's maps.
 - Air defence radars listen too, also while they are silent (EMCON), as long as they have power. The monitor draws a line
   toward each radar it hears, or marks the place if two radars that stand well apart both hear it. Nothing fires at a bearing.
+- **What the crew hear.** No public description of the real Gripen's sounds was found, so the tones follow what is told of the
+  F-16's by people who simulate it. The voice is a set of clips made for this project. It says one word at a time, the most urgent first:
+  - *Pull up*: about to hit the ground. It cuts off any other word, silences every tone and repeats until it is over.
+  - *Terrain*: a hill rises ahead, up to 6.5 seconds away. It becomes *Pull up* 2.2 seconds before.
+  - *Missile* when one is fired at it, *Counter* when it is time for decoys. After a throw *Counter* waits 2.5 seconds.
+  - *Engine fire*, *Engine out* (of the Apache's two, one is enough), *Warning* (a wing or rotor gone, or hardly anything left).
+  - *Altitude*: low and still sinking.
+  - *Chaff, flare* for each throw, then *Low* with two or fewer left, or *Out*.
+  - *Lock* (its own missile has its target), *Caution* (damage, a leak, forgotten wheels), *Bingo* (fuel below 15 %).
+- The Apache leaves out *Terrain*, as it flies between hills all day, and *Chaff*. A landing at normal speed is never *Pull up*.
+- There is one kind of decoy in the game and it works against every missile, so the plane says both words.
+- Tones of the Gripen: a chirp twice for a new radar, high for one in the air and low for one on the ground; a fast buzz while
+  somebody aims a missile; two seconds of beeps when one is fired, then lower beeps that hurry as it nears; slow low beeps
+  shortly before a stall; one soft note for something new on its own radar. The air-to-air missile growls when it catches
+  something and rings clearly once locked. The Apache keeps its own tones, with the slow beeps for a rotor losing speed.
 - The crew of an aircraft are warned of another plane's radar that sees them just as of one on the ground.
 - A plane shot down or crashed with everything aboard explodes hard: all of it goes up.
 - Borrowed for now: the TOW's launch and the shells' whistle.

@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvent;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -28,14 +28,12 @@ public final class ThreatHud {
     private static final int RING = 58;
     /** News older than this is not shown, in ticks. */
     private static final int STALE = 15;
-    private static final int LOCK_BEEP = 9;
     /** A radar is only announced again after this long without one. */
     private static final int QUIET = 100;
     private static final int LONGEST_COUNT = 9;
 
     private static List<Threat> threats = List.of();
     private static int age;
-    private static int sinceBeep = QUIET;
     private static int sinceRadar = QUIET;
 
     private ThreatHud() {
@@ -49,7 +47,7 @@ public final class ThreatHud {
     }
 
     /** The one to worry about most, or null. */
-    private static Threat worst(VehicleState state) {
+    static @Nullable Threat worst(VehicleState state) {
         Threat worst = null;
         for (Threat one : threats) {
             if (worst == null || one.kind().compareTo(worst.kind()) > 0
@@ -60,7 +58,11 @@ public final class ThreatHud {
         return worst;
     }
 
-    private static double seconds(Threat one, VehicleState state) {
+    static int missiles() {
+        return (int) threats.stream().filter(one -> one.kind() == Threat.Kind.MISSILE).count();
+    }
+
+    static double seconds(Threat one, VehicleState state) {
         return one.seconds(state.position(), state.velocity());
     }
 
@@ -68,29 +70,14 @@ public final class ThreatHud {
         if (!threats.isEmpty() && (age++ > STALE || mc.player == null || !(mc.player.getVehicle() instanceof VehicleEntity))) {
             threats = List.of();
         }
-        sinceBeep = Math.min(QUIET, sinceBeep + 1);
         sinceRadar = Math.min(QUIET, sinceRadar + 1);
         if (threats.isEmpty() || mc.player == null || !(mc.player.getVehicle() instanceof VehicleEntity vehicle)) {
             return;
         }
-        Threat worst = worst(vehicle.state());
-        switch (worst.kind()) {
-            case MISSILE -> beep(mc, ModernWarfareSounds.WARNING_MISSILE, Threat.beepTicks(seconds(worst, vehicle.state())));
-            case LOCK -> beep(mc, ModernWarfareSounds.WARNING_LOCK, LOCK_BEEP);
-            case RADAR -> {
-                if (sinceRadar == QUIET) {
-                    beep(mc, ModernWarfareSounds.WARNING_RADAR, 0);
-                }
-            }
+        if (vehicle.spec().wing().isEmpty() && sinceRadar == QUIET && worst(vehicle.state()).kind() == Threat.Kind.RADAR && !PilotAlarms.isPullingUp()) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModernWarfareSounds.WARNING_RADAR, 1.0f, 0.6f)); // a plane hears more of them: SensorHud
         }
         sinceRadar = 0;
-    }
-
-    private static void beep(Minecraft mc, SoundEvent sound, int every) {
-        if (sinceBeep >= every) {
-            sinceBeep = 0;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, 0.6f));
-        }
     }
 
     /** @return the next free line below */

@@ -75,6 +75,150 @@
       }
     ]
   },
+  "jet_new_air": {
+    "subtitle": "subtitles.modern_warfare.jet_new_air",
+    "sounds": [
+      "modern_warfare:jet_new_air"
+    ]
+  },
+  "jet_new_ground": {
+    "subtitle": "subtitles.modern_warfare.jet_new_ground",
+    "sounds": [
+      "modern_warfare:jet_new_ground"
+    ]
+  },
+  "jet_contact": {
+    "subtitle": "subtitles.modern_warfare.jet_contact",
+    "sounds": [
+      "modern_warfare:jet_contact"
+    ]
+  },
+  "jet_aimed_at": {
+    "subtitle": "subtitles.modern_warfare.jet_aimed_at",
+    "sounds": [
+      "modern_warfare:jet_aimed_at"
+    ]
+  },
+  "jet_launch": {
+    "subtitle": "subtitles.modern_warfare.jet_launch",
+    "sounds": [
+      "modern_warfare:jet_launch"
+    ]
+  },
+  "jet_missile": {
+    "subtitle": "subtitles.modern_warfare.jet_missile",
+    "sounds": [
+      "modern_warfare:jet_missile"
+    ]
+  },
+  "jet_slow": {
+    "subtitle": "subtitles.modern_warfare.jet_slow",
+    "sounds": [
+      "modern_warfare:jet_slow"
+    ]
+  },
+  "seeker_search": {
+    "subtitle": "subtitles.modern_warfare.seeker_search",
+    "sounds": [
+      "modern_warfare:seeker_search"
+    ]
+  },
+  "seeker_locked": {
+    "subtitle": "subtitles.modern_warfare.seeker_locked",
+    "sounds": [
+      "modern_warfare:seeker_locked"
+    ]
+  },
+  "voice_terrain": {
+    "subtitle": "subtitles.modern_warfare.voice_terrain",
+    "sounds": [
+      "modern_warfare:voice_terrain"
+    ]
+  },
+  "voice_missile": {
+    "subtitle": "subtitles.modern_warfare.voice_missile",
+    "sounds": [
+      "modern_warfare:voice_missile"
+    ]
+  },
+  "voice_engine_fire": {
+    "subtitle": "subtitles.modern_warfare.voice_engine_fire",
+    "sounds": [
+      "modern_warfare:voice_engine_fire"
+    ]
+  },
+  "voice_engine_out": {
+    "subtitle": "subtitles.modern_warfare.voice_engine_out",
+    "sounds": [
+      "modern_warfare:voice_engine_out"
+    ]
+  },
+  "voice_altitude": {
+    "subtitle": "subtitles.modern_warfare.voice_altitude",
+    "sounds": [
+      "modern_warfare:voice_altitude"
+    ]
+  },
+  "voice_chaff": {
+    "subtitle": "subtitles.modern_warfare.voice_chaff",
+    "sounds": [
+      "modern_warfare:voice_chaff"
+    ]
+  },
+  "voice_flare": {
+    "subtitle": "subtitles.modern_warfare.voice_flare",
+    "sounds": [
+      "modern_warfare:voice_flare"
+    ]
+  },
+  "voice_low": {
+    "subtitle": "subtitles.modern_warfare.voice_low",
+    "sounds": [
+      "modern_warfare:voice_low"
+    ]
+  },
+  "voice_out": {
+    "subtitle": "subtitles.modern_warfare.voice_out",
+    "sounds": [
+      "modern_warfare:voice_out"
+    ]
+  },
+  "voice_pull_up": {
+    "subtitle": "subtitles.modern_warfare.voice_pull_up",
+    "sounds": [
+      "modern_warfare:voice_pull_up"
+    ]
+  },
+  "voice_counter": {
+    "subtitle": "subtitles.modern_warfare.voice_counter",
+    "sounds": [
+      "modern_warfare:voice_counter"
+    ]
+  },
+  "voice_warning": {
+    "subtitle": "subtitles.modern_warfare.voice_warning",
+    "sounds": [
+      "modern_warfare:voice_warning"
+    ]
+  },
+  "voice_lock": {
+    "subtitle": "subtitles.modern_warfare.voice_lock",
+    "sounds": [
+      "modern_warfare:voice_lock"
+    ]
+  },
+  "voice_caution": {
+    "subtitle": "subtitles.modern_warfare.voice_caution",
+    "sounds": [
+      "modern_warfare:voice_caution"
+    ]
+  },
+  "voice_bingo": {
+    "subtitle": "subtitles.modern_warfare.voice_bingo",
+    "sounds": [
+      "modern_warfare:voice_bingo"
+    ]
+  },
   "warning_radar": {
     "subtitle": "subtitles.modern_warfare.warning_radar",
     "sounds": [

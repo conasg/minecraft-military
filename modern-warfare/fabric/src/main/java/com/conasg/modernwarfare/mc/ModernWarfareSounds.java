@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.Alarms;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import net.minecraft.core.Registry;
@@ -7,6 +8,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
+import java.util.Locale;
+import java.util.EnumMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -39,6 +43,13 @@ public final class ModernWarfareSounds {
     public static final SoundEvent WARNING_RADAR = registerSound("warning_radar");
     public static final SoundEvent WARNING_LOCK = registerSound("warning_lock");
     public static final SoundEvent WARNING_MISSILE = registerSound("warning_missile");
+    /** The voice in an aircraft, and its tones for what is after it. */
+    public static final Map<Alarms.Sound, SoundEvent> ALARMS = alarms();
+    public static final SoundEvent JET_NEW_AIR = registerSound("jet_new_air");
+    public static final SoundEvent JET_NEW_GROUND = registerSound("jet_new_ground");
+    public static final SoundEvent JET_CONTACT = registerSound("jet_contact");
+    public static final SoundEvent SEEKER_SEARCH = registerSound("seeker_search");
+    public static final SoundEvent SEEKER_LOCKED = registerSound("seeker_locked");
     public static final SoundEvent LAUNCHER_MOTOR = registerSound("launcher_motor");
     /** By vehicle: idling, pulling and flat out, then the same three with the driver's foot off the pedal. */
     public static final Map<String, List<SoundEvent>> ENGINES = Map.of(
@@ -129,5 +140,14 @@ public final class ModernWarfareSounds {
     private static SoundEvent registerSound(String name) {
         Identifier id = ModernWarfare.id(name);
         return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
+    }
+
+    private static Map<Alarms.Sound, SoundEvent> alarms() {
+        Map<Alarms.Sound, SoundEvent> all = new EnumMap<>(Alarms.Sound.class);
+        for (Alarms.Sound one : Alarms.Sound.values()) {
+            String name = one.name().toLowerCase(Locale.ROOT);
+            all.put(one, registerSound(one.isWord() ? "voice_" + name : one == Alarms.Sound.NEARING ? "jet_missile" : "jet_" + name));
+        }
+        return Collections.unmodifiableMap(all);
     }
 }

@@ -49,19 +49,26 @@ public final class SensorHud {
             picture = news;
             age = 0;
             Set<Long> now = new HashSet<>();
-            boolean fresh = false;
+            boolean air = false;
+            boolean ground = false;
+            boolean seen = false;
             for (AirSensors.Heard one : news.heard()) {
                 now.add(one.id());
-                fresh |= !one.friendly() && !one.quiet() && !KNOWN.contains(one.id());
+                boolean fresh = !one.friendly() && !one.quiet() && !KNOWN.contains(one.id());
+                air |= fresh && one.flies();
+                ground |= fresh && !one.flies();
             }
             for (AirSensors.Contact one : news.contacts()) {
                 now.add(one.id());
-                fresh |= !one.friendly() && !KNOWN.contains(one.id());
+                seen |= !one.friendly() && !KNOWN.contains(one.id());
             }
             KNOWN.clear();
             KNOWN.addAll(now);
-            if (fresh) {
-                ctx.client().getSoundManager().play(SimpleSoundInstance.forUI(ModernWarfareSounds.RADAR_DETECT, 1.5f, 0.35f));
+            if (air || ground) {
+                ctx.client().getSoundManager().play(SimpleSoundInstance.forUI(air ? ModernWarfareSounds.JET_NEW_AIR : ModernWarfareSounds.JET_NEW_GROUND, 1, 0.5f));
+            }
+            if (seen) {
+                ctx.client().getSoundManager().play(SimpleSoundInstance.forUI(ModernWarfareSounds.JET_CONTACT, 1, 0.6f));
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {

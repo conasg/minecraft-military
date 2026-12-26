@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.GroundAhead;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -30,9 +31,6 @@ final class PlaneHud {
     private static final int COLUMN = 92;
     /** Below this much above its slowest speed the pilot is warned. */
     private static final double SLOW = 1.2;
-    /** How far ahead the ground is watched, in seconds, and how much room there should be over it. */
-    private static final double[] AHEAD = {0.7, 1.4, 2.2, 3.0};
-    private static final double ROOM = 3;
     /** Coming down below this height and speed it looks as if the pilot wants to land. */
     private static final double LANDING_HEIGHT = 30;
     private static final double LANDING_SPEED = 36;
@@ -190,31 +188,32 @@ final class PlaneHud {
         if (!flying) {
             return out;
         }
-        double speed = now.velocity().length();
-        boolean down = plane.gear(1) >= 1;
-        boolean landing = height < LANDING_HEIGHT && speed < LANDING_SPEED && now.velocity().y() < 0;
-        if (landing && !plane.wantsWheels()) {
+        if (forgotWheels(plane, now, height)) {
             out.add(Component.translatable("gui.modern_warfare.plane.no_wheels", VehicleDriver.gearKey()));
         }
-        if (speed < plane.spec().wing().orElseThrow().slowest() * SLOW && height > 5) {
+        if (isSlow(plane, now, height)) {
             out.add(Component.translatable("gui.modern_warfare.plane.too_slow"));
         }
-        if (!(landing && down) && meetsGround(plane.level(), now)) {
-            out.add(Component.translatable("gui.modern_warfare.plane.pull_up"));
+        GroundAhead ground = ground(plane, now, height);
+        if (ground == GroundAhead.PULL_UP || ground == GroundAhead.TERRAIN) {
+            out.addFirst(Component.translatable(ground == GroundAhead.PULL_UP ? "gui.modern_warfare.plane.pull_up" : "gui.modern_warfare.plane.terrain"));
         }
         return out;
     }
 
-    /** Whether it would fly into the ground if it went on like this. */
-    private static boolean meetsGround(Level level, VehicleState now) {
-        for (double seconds : AHEAD) {
-            Vec3 at = now.position().add(now.velocity().scale(seconds));
-            int x = (int) Math.floor(at.x());
-            int z = (int) Math.floor(at.z());
-            if (level.hasChunk(x >> 4, z >> 4) && at.y() < level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + ROOM) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean isLanding(VehicleState now, double height) {
+        return height < LANDING_HEIGHT && now.velocity().length() < LANDING_SPEED && now.velocity().y() < 0;
+    }
+
+    static boolean forgotWheels(VehicleEntity plane, VehicleState now, double height) {
+        return isLanding(now, height) && !plane.wantsWheels();
+    }
+
+    static boolean isSlow(VehicleEntity plane, VehicleState now, double height) {
+        return now.velocity().length() < plane.spec().wing().orElseThrow().slowest() * SLOW && height > 5;
+    }
+
+    static GroundAhead ground(VehicleEntity plane, VehicleState now, double height) {
+        return GroundAhead.plane(now, FlightHud.land(plane), isLanding(now, height) && plane.gear(1) >= 1);
     }
 }
