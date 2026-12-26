@@ -11,7 +11,8 @@ uniform sampler2D ReachSampler;
 layout(std140) uniform HeadlightParams {
     mat4 InvViewProj;
     vec4 Screen;       // xy = size, z = 1 if depth runs from 0 to 1, w = how many vehicles
-    vec4 Beams[28];    // for each vehicle: lamp + strip, lamp + strength, forward, up, where its strip was made from,
+    vec4 Beams[28];    // for each vehicle: lamp + strip, lamp + strength, forward + how many times farther than a car's
+                       // it shines, up, where its strip was made from,
                        // and forward and up then
 };
 
@@ -32,10 +33,10 @@ vec3 worldAt(vec2 uv, float depth) {
     return at.xyz / max(abs(at.w), 1e-6);
 }
 
-float reach(ivec2 cell, float strip) {
+float reach(ivec2 cell, float strip, float strong) {
     cell = clamp(cell, ivec2(0), ivec2(STRIP) - 1);
     vec4 t = texelFetch(ReachSampler, cell + ivec2(0, int(strip * STRIP.y)), 0);
-    return (t.r * 255.0 * 256.0 + t.g * 255.0) / 65535.0 * 64.0;
+    return (t.r * 255.0 * 256.0 + t.g * 255.0) / 65535.0 * 64.0 * strong;
 }
 
 // 1 where the lamps can see it. Rays skim the ground, so the farthest of four neighbours counts, or it would be striped.
@@ -54,7 +55,7 @@ float seen(vec3 p, int v) {
     float need = dist - 0.7 - dist * 0.03;
     float r[9];
     for (int i = 0; i < 9; i++) {
-        r[i] = reach(c + ivec2(i % 3, i / 3) - ivec2(k.x < 0.5 ? 1 : 0, k.y < 0.5 ? 1 : 0), strip);
+        r[i] = reach(c + ivec2(i % 3, i / 3) - ivec2(k.x < 0.5 ? 1 : 0, k.y < 0.5 ? 1 : 0), strip, Beams[v + 2].w);
     }
     vec2 w = vec2(k.x < 0.5 ? k.x + 0.5 : k.x - 0.5, k.y < 0.5 ? k.y + 0.5 : k.y - 0.5);
     float a = step(need, max(max(r[0], r[1]), max(r[3], r[4])));
@@ -79,7 +80,8 @@ float beam(vec3 way, vec3 f, vec3 u) {
     return spot + 0.30 * wide;
 }
 
-float fades(float d) {
+float fades(float d, float strong) {
+    d /= strong;
     return 1.0 / (1.0 + d * d / 210.0) * smoothstep(RANGE, RANGE * 0.6, d);
 }
 
@@ -103,8 +105,9 @@ void main() {
         vec3 f = Beams[v + 2].xyz;
         vec3 u = Beams[v + 3].xyz;
         float strength = Beams[v + 1].w;
+        float strong = Beams[v + 2].w;
         vec3 middle = (Beams[v].xyz + Beams[v + 1].xyz) * 0.5;
-        if (!sky && dot(p - middle, f) > 0.0 && length(p - middle) < RANGE) {
+        if (!sky && dot(p - middle, f) > 0.0 && length(p - middle) < RANGE * strong) {
             float both = 0.0;
             for (int k = 0; k < 2; k++) {
                 vec3 to = p - Beams[v + k].xyz;
@@ -112,11 +115,11 @@ void main() {
                 vec3 way = to / max(d, 0.001);
                 // The road is lit at a very flat angle, and would stay black if that counted in full
                 float faces = max(dot(n, -way), 0.0);
-                both += beam(way, f, u) * fades(d) * (faces > 0.0 ? 0.35 + 0.65 * faces : 0.0);
+                both += beam(way, f, u) * fades(d, strong) * (faces > 0.0 ? 0.35 + 0.65 * faces : 0.0);
             }
             if (both > 0.002) {
                 // A little off the surface, or the road would shade itself where the rays are far apart
-                lit += both * seen(p + n * (0.1 + 0.032 * length(p - middle)), v) * strength;
+                lit += both * seen(p + n * (0.1 + 0.032 * length(p - middle)), v) * strength * strong;
             }
         }
         // Haze: a few steps through the stretch of this pixel's line that is near the beam
@@ -131,7 +134,7 @@ void main() {
                 float d = length(q - middle);
                 float b = beam((q - middle) / max(d, 0.001), f, u);
                 if (b > 0.02) {
-                    sum += b * fades(d) * smoothstep(0.0, 1.5, d) * seen(q, v);
+                    sum += b * fades(d, strong) * smoothstep(0.0, 1.5, d) * seen(q, v);
                 }
             }
             haze += sum * step_ * strength * 0.0065;

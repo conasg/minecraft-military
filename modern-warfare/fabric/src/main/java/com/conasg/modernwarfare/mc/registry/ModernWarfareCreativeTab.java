@@ -84,6 +84,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.EMPTY_POD,
                 // Infrastructure & Tools
                 ModernWarfareRegistries.SIREN_ITEM,
+                ModernWarfareRegistries.RUNWAY_LIGHT_ITEM,
                 ModernWarfareRegistries.FIELD_RELAY_ITEM,
                 ModernWarfareRegistries.TACTICAL_TABLET,
                 ModernWarfareRegistries.DESIGNATOR,

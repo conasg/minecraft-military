@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_warfare:block/runway_light_white_off",
+    "all": "modern_warfare:block/runway_light_white_off"
+  },
+  "elements": []
+}

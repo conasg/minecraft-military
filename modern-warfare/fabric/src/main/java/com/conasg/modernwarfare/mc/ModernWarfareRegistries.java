@@ -28,6 +28,8 @@ import com.conasg.modernwarfare.mc.munition.MunitionModuleItem;
 import com.conasg.modernwarfare.mc.munition.MunitionModuleKind;
 import com.conasg.modernwarfare.mc.munition.WarheadItem;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
+import com.conasg.modernwarfare.mc.airfield.RunwayLightBlock;
+import com.conasg.modernwarfare.mc.airfield.RunwayLightBlockEntity;
 import com.conasg.modernwarfare.mc.registry.ModernWarfareCreativeTab;
 import com.conasg.modernwarfare.mc.registry.RadarRegistrations;
 import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
@@ -279,6 +281,12 @@ public final class ModernWarfareRegistries {
             registerBlockEntity("siren",
                     props -> new SirenBlock(props.lightLevel(state -> state.getValue(SirenBlock.LIT) ? 7 : 0)),
                     2.5f, 1.0f, true, SirenBlockEntity::new);
+    private static final BlockEntityRegistration<RunwayLightBlock, RunwayLightBlockEntity> RUNWAY_LIGHT_REG =
+            registerBlockEntity("runway_light",
+                    props -> new RunwayLightBlock(props.noCollision().lightLevel(state -> state.getValue(RunwayLightBlock.LIT) ? RunwayLightBlock.BRIGHTNESS : 0)),
+                    0.3f, 0.5f, true, RunwayLightBlockEntity::new);
+    public static final BlockEntityType<RunwayLightBlockEntity> RUNWAY_LIGHT_BE = RUNWAY_LIGHT_REG.blockEntity();
+    public static final BlockItem RUNWAY_LIGHT_ITEM = RUNWAY_LIGHT_REG.item();
     public static final SirenBlock SIREN = SIREN_REG.block();
     public static final BlockEntityType<SirenBlockEntity> SIREN_BE = SIREN_REG.blockEntity();
     public static final BlockItem SIREN_ITEM = SIREN_REG.item();

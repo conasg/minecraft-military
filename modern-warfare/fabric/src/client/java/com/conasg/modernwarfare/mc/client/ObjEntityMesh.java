@@ -4,7 +4,7 @@ import com.conasg.modernengineering.mc.client.display.IrisRenderGuard;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -101,12 +101,12 @@ public final class ObjEntityMesh {
      * Queues this mesh at the current pose with no overlay or tint. In the world it leaves out whatever the camera there
      * cannot see.
      */
-    public void submit(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int packedLight) {
+    public void submit(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType renderType, int packedLight) {
         submitLarge(poseStack, collector, renderType, packedLight, 0);
     }
 
     /** Queues only the faces larger than a square with this side. */
-    public void submitLarge(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int packedLight, float side) {
+    public void submitLarge(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType renderType, int packedLight, float side) {
         if (!isEmpty()) {
             boolean oneSided = renderType.pipeline().isCull();
             if (inMenu) {
@@ -118,7 +118,7 @@ public final class ObjEntityMesh {
     }
 
     /** Queues only the faces that begin below {@code height}, for something being built from the ground up. */
-    public void submitBelow(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int packedLight,
+    public void submitBelow(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType renderType, int packedLight,
                             float height) {
         float[] built = new float[faces.length];
         int length = 0;

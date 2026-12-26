@@ -285,6 +285,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModernWarfareRegistries.DRONE_RAIL_BE, DroneRailRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.VEHICLE_BAY_BE, VehicleBayRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.SILO_HATCH_BE, SiloHatchRenderer::new);
+        BlockEntityRenderers.register(ModernWarfareRegistries.RUNWAY_LIGHT_BE, AirfieldLights.RunwayLight::new);
     }
 
     private static void registerScreens() {
@@ -433,6 +434,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             BallisticReentryRenderer.submit(ctx);
             AirframeEffectsRenderer.submit(ctx);
             JetEffects.submit(ctx);
+            AirfieldLights.submit(ctx);
             LaunchEffects.submit(ctx);
             BomberSightRenderer.submit(ctx);
             VehicleBayMarker.submit(ctx);

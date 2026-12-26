@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "colour=white,lit=true": {
+      "model": "modern_warfare:block/runway_light_white"
+    },
+    "colour=white,lit=false": {
+      "model": "modern_warfare:block/runway_light_white_off"
+    },
+    "colour=green,lit=true": {
+      "model": "modern_warfare:block/runway_light_green"
+    },
+    "colour=green,lit=false": {
+      "model": "modern_warfare:block/runway_light_green_off"
+    },
+    "colour=red,lit=true": {
+      "model": "modern_warfare:block/runway_light_red"
+    },
+    "colour=red,lit=false": {
+      "model": "modern_warfare:block/runway_light_red_off"
+    },
+    "colour=blue,lit=true": {
+      "model": "modern_warfare:block/runway_light_blue"
+    },
+    "colour=blue,lit=false": {
+      "model": "modern_warfare:block/runway_light_blue_off"
+    }
+  }
+}

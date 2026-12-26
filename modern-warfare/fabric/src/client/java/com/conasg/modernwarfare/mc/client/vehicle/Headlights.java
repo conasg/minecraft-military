@@ -30,6 +30,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
@@ -54,7 +55,11 @@ public final class Headlights {
     private static final double WIDE = 0.85;
     private static final double TALL = 0.45;
     private static final double RANGE = 48;
-    private static final double SEEN_FROM = 160;
+    private static final double SEEN_FROM = 200;
+    /** An aircraft's landing light shines so many times farther, and is aimed at least this far down, as the nose is high then. */
+    private static final double LANDING = 2.6;
+    private static final double AIMS_DOWN = Math.toRadians(3);
+    private static final double TILTS = Math.toRadians(14);
     private static final int UNIFORM_BYTES = 64 + 16 + SHOWN * 7 * 16;
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
@@ -75,7 +80,24 @@ public final class Headlights {
             .build());
 
     /** One vehicle with its lamps on, and where it was when its beams were last followed. */
-    private record Beam(VehicleEntity vehicle, int strip, Vec3 from, VehicleState then, float strength) {
+    private record Beam(VehicleEntity vehicle, int strip, Vec3 from, Way then, float strength) {
+    }
+
+    /** Which way a vehicle's lamps point. */
+    private record Way(Vec3 forward, Vec3 up) {
+        static Way of(VehicleEntity vehicle, VehicleState state) {
+            Vec3 f = state.forward();
+            Vec3 u = state.rotation().rotate(new Vec3(0, 1, 0));
+            if (!vehicle.spec().flies()) {
+                return new Way(f, u);
+            }
+            double down = Math.clamp(Math.asin(Math.clamp(f.y(), -1.0, 1.0)) + AIMS_DOWN, 0.0, TILTS);
+            return new Way(f.scale(Math.cos(down)).sub(u.scale(Math.sin(down))), u.scale(Math.cos(down)).add(f.scale(Math.sin(down))));
+        }
+    }
+
+    private static double strong(VehicleEntity vehicle) {
+        return vehicle.spec().flies() ? LANDING : 1;
     }
 
     private static final ByteBuffer STAGING = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
@@ -130,8 +152,9 @@ public final class Headlights {
             List<LampSpec> lamps = vehicle.spec().fittings().lamps();
             VehicleState state = vehicle.state();
             Vec3 from = state.toWorld(lamps.get(0).at().add(lamps.get(1).at()).scale(0.5));
-            follow(level, state, from, image, now.size());
-            now.add(new Beam(vehicle, now.size(), from, state, strength(level, from)));
+            Way way = Way.of(vehicle, state);
+            follow(new Walk(level), way, from, strong(vehicle), image, now.size());
+            now.add(new Beam(vehicle, now.size(), from, way, strength(level, from)));
         }
         texture.upload();
         beams = List.copyOf(now);
@@ -144,44 +167,71 @@ public final class Headlights {
         return 1.0f - 0.85f * day * level.getBrightness(LightLayer.SKY, pos) / 15.0f;
     }
 
-    private static void follow(ClientLevel level, VehicleState state, Vec3 from, NativeImage image, int strip) {
+    private static void follow(Walk walk, Way aim, Vec3 from, double strong, NativeImage image, int strip) {
+        Vec3 left = aim.up.cross(aim.forward);
         for (int y = 0; y < DOWN; y++) {
             double pitch = ((y + 0.5) / DOWN * 2 - 1) * TALL;
             for (int x = 0; x < ACROSS; x++) {
                 double yaw = ((x + 0.5) / ACROSS * 2 - 1) * WIDE;
-                Vec3 way = state.rotation().rotate(new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch),
-                        Math.cos(yaw) * Math.cos(pitch)));
-                int far = (int) (distance(level, from, way) / 64 * 65535);
+                Vec3 way = left.scale(Math.sin(yaw) * Math.cos(pitch)).add(aim.up.scale(Math.sin(pitch))).add(aim.forward.scale(Math.cos(yaw) * Math.cos(pitch)));
+                int far = (int) (walk.distance(from, way, RANGE * strong, 63.9 * strong) / (64 * strong) * 65535);
                 image.setPixel(x, strip * DOWN + y, 0xFF000000 | far >> 8 << 16 | (far & 0xFF) << 8);
             }
         }
     }
 
-    /** From block to block along a line, to the first that light cannot pass. */
-    private static double distance(ClientLevel level, Vec3 from, Vec3 way) {
-        double[] at = {from.x(), from.y(), from.z()};
-        double[] dir = {way.x(), way.y(), way.z()};
-        int[] cell = new int[3];
-        double[] next = new double[3];
-        double[] each = new double[3];
-        for (int i = 0; i < 3; i++) {
-            cell[i] = (int) Math.floor(at[i]);
-            each[i] = Math.abs(dir[i]) < 1e-9 ? Double.POSITIVE_INFINITY : 1 / Math.abs(dir[i]);
-            next[i] = Math.abs(dir[i]) < 1e-9 ? Double.POSITIVE_INFINITY
-                    : (dir[i] > 0 ? cell[i] + 1 - at[i] : at[i] - cell[i]) * each[i];
+    /** Looks at the blocks along many lines close together, sixteen blocks at a time where there is only air. */
+    private static final class Walk {
+        private final ClientLevel level;
+        private int x = Integer.MIN_VALUE;
+        private int y;
+        private int z;
+        @Nullable
+        private LevelChunkSection here;
+
+        Walk(ClientLevel level) {
+            this.level = level;
         }
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        double gone = 0;
-        while (gone < RANGE) {
-            int i = next[0] < next[1] ? next[0] < next[2] ? 0 : 2 : next[1] < next[2] ? 1 : 2;
-            gone = next[i];
-            next[i] += each[i];
-            cell[i] += dir[i] > 0 ? 1 : -1;
-            if (level.getBlockState(pos.set(cell[0], cell[1], cell[2])).canOcclude()) {
-                return Math.min(gone, 63.9);
+
+        private boolean stops(int[] cell) {
+            if (cell[0] >> 4 != x || cell[1] >> 4 != y || cell[2] >> 4 != z) {
+                x = cell[0] >> 4;
+                y = cell[1] >> 4;
+                z = cell[2] >> 4;
+                here = null;
+                if (y >= level.getMinSectionY() && y <= level.getMaxSectionY()) {
+                    LevelChunkSection section = level.getChunk(x, z).getSection(level.getSectionIndexFromSectionY(y));
+                    here = section.hasOnlyAir() ? null : section;
+                }
             }
+            return here != null && here.getBlockState(cell[0] & 15, cell[1] & 15, cell[2] & 15).canOcclude();
         }
-        return 63.9;
+
+        /** From block to block along a line, to the first that light cannot pass. */
+        double distance(Vec3 from, Vec3 way, double range, double free) {
+            double[] at = {from.x(), from.y(), from.z()};
+            double[] dir = {way.x(), way.y(), way.z()};
+            int[] cell = new int[3];
+            double[] next = new double[3];
+            double[] each = new double[3];
+            for (int i = 0; i < 3; i++) {
+                cell[i] = (int) Math.floor(at[i]);
+                each[i] = Math.abs(dir[i]) < 1e-9 ? Double.POSITIVE_INFINITY : 1 / Math.abs(dir[i]);
+                next[i] = Math.abs(dir[i]) < 1e-9 ? Double.POSITIVE_INFINITY
+                        : (dir[i] > 0 ? cell[i] + 1 - at[i] : at[i] - cell[i]) * each[i];
+            }
+            double gone = 0;
+            while (gone < range) {
+                int i = next[0] < next[1] ? next[0] < next[2] ? 0 : 2 : next[1] < next[2] ? 1 : 2;
+                gone = next[i];
+                next[i] += each[i];
+                cell[i] += dir[i] > 0 ? 1 : -1;
+                if (stops(cell)) {
+                    return Math.min(gone, free);
+                }
+            }
+            return free;
+        }
     }
 
     /** Lights up the player's own view. */
@@ -262,7 +312,6 @@ public final class Headlights {
         STAGING.putFloat(target.width).putFloat(target.height)
                 .putFloat(RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0).putFloat(count);
         Vec3 camera = new Vec3(eye.x, eye.y, eye.z);
-        Vec3 up = new Vec3(0, 1, 0);
         for (int i = 0; i < SHOWN; i++) {
             if (i >= count) {
                 for (int k = 0; k < 28; k++) {
@@ -275,11 +324,12 @@ public final class Headlights {
             List<LampSpec> lamps = beam.vehicle.spec().fittings().lamps();
             put(now.toWorld(lamps.get(0).at()).sub(camera), beam.strip);
             put(now.toWorld(lamps.get(1).at()).sub(camera), beam.strength);
-            put(now.forward(), 0);
-            put(now.rotation().rotate(up), 0);
+            Way way = Way.of(beam.vehicle, now);
+            put(way.forward, (float) strong(beam.vehicle));
+            put(way.up, 0);
             put(beam.from.sub(camera), 0);
-            put(beam.then.forward(), 0);
-            put(beam.then.rotation().rotate(up), 0);
+            put(beam.then.forward, 0);
+            put(beam.then.up, 0);
         }
         STAGING.flip();
     }

@@ -23,6 +23,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
@@ -49,6 +50,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     public static final RenderStateDataKey<Quaternionf> SEAT_TILT =
             RenderStateDataKey.create(() -> "modern_warfare:seat_tilt");
 
+    /** Glass hides whatever is drawn later behind it: lights, smoke, flames. The game picks the order by chance, so it goes after them all. */
+    private static final int BEHIND_GLASS_FIRST = 1;
     /** Whole, cracked, broken. Every vehicle uses the same glass. */
     private static final RenderType[] GLASS = {
             RenderTypes.entityTranslucentCull(texture("utility_truck_glass")),
@@ -285,7 +288,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 if (meshes.turret != null && state.spec.isOnTurret(part)) {
                     meshes.turret.swing(poseStack, state.turret);
                 }
-                submitGlass(state, part, windows.get(part.id()), GLASS[state.glass[i]], poseStack, collector);
+                submitGlass(state, part, windows.get(part.id()), GLASS[state.glass[i]], poseStack, collector.order(BEHIND_GLASS_FIRST));
                 poseStack.popPose();
             }
         }
@@ -295,7 +298,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
 
     /** Glass goes down into the door as it is wound open. */
     private static void submitGlass(State state, PartSpec part, ObjEntityMesh pane, RenderType glass,
-                                    PoseStack poseStack, SubmitNodeCollector collector) {
+                                    PoseStack poseStack, OrderedSubmitNodeCollector collector) {
         float open = 0;
         for (int i = 0; i < state.open.length; i++) {
             if (state.spec.fittings().windows().get(i).id().equals(part.id())) {
@@ -309,7 +312,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
 
     /** Shrinks a pane toward one of its edges, which looks as if it slid in there. */
     private static void submitFlattened(ObjEntityMesh mesh, RenderType type, float share, float edge, int light,
-                                        PoseStack poseStack, SubmitNodeCollector collector) {
+                                        PoseStack poseStack, OrderedSubmitNodeCollector collector) {
         poseStack.pushPose();
         poseStack.translate(0, edge, 0);
         poseStack.scale(1, share, 1);

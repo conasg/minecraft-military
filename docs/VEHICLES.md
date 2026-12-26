@@ -214,6 +214,13 @@ How ours works.
 - **Smoke grenades** (if it has tubes): N, by any of the crew, fires all that are loaded. Load them by hand from outside.
   A vehicle from the Vehicle Bay comes without any.
 
+### Lights of an airfield
+
+- H switches on an aircraft's landing light, which reaches 125 blocks, and its small lamps: red on the left, green on the
+  right, white behind, and flashing ones. The plane's landing light only shines with its wheels down.
+- The Runway Light is a block. Right-click changes its colour, a redstone signal puts it out, wheels roll over it, and its
+  glow can be seen from 400 blocks away.
+
 ## Bradley (built)
 
 What the real one is. Sources disagree about its weight, fuel and how many soldiers it carries.

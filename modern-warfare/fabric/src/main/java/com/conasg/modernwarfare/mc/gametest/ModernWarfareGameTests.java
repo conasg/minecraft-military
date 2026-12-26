@@ -80,6 +80,7 @@ public final class ModernWarfareGameTests {
         reg("plane_bomb_lands_where_it_should", aircraftGameTests::planeBombLandsWhereItShould);
         reg("plane_is_loaded_and_sends_cruise_missiles", aircraftGameTests::planeIsLoadedAndSendsCruiseMissiles);
         VehicleGameTests vehicleGameTests = new VehicleGameTests();
+        reg("runway_light_works", vehicleGameTests::runwayLightWorks);
         reg("vehicle_seats_its_crew_and_lets_them_swap", vehicleGameTests::vehicleSeatsItsCrewAndLetsThemSwap);
         reg("vehicle_is_hurt_and_mended", vehicleGameTests::vehicleIsHurtAndMended);
         reg("vehicle_feels_a_blast", vehicleGameTests::vehicleFeelsABlast);

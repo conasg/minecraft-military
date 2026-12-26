@@ -33,6 +33,7 @@ import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleBayBlockEntity;
 import com.conasg.modernwarfare.mc.vehicle.SmokeGrenadeEntity;
+import com.conasg.modernwarfare.mc.airfield.RunwayLightBlock;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
@@ -383,6 +384,23 @@ public class VehicleGameTests {
         VehicleEntity copy = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, helper.getLevel(), Vehicles.UTILITY_TRUCK);
         copy.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), out.buildResult()));
         return copy;
+    }
+
+    /** Runway lights change colour by hand, go out with a signal and fall with the ground under them. */
+    public void runwayLightWorks(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        helper.setBlock(at.below(), Blocks.STONE);
+        helper.setBlock(at, ModernWarfareRegistries.RUNWAY_LIGHT_ITEM.getBlock());
+        check(helper.getBlockState(at).getValue(RunwayLightBlock.LIT), "lit from the start");
+        helper.useBlock(at);
+        check(helper.getBlockState(at).getValue(RunwayLightBlock.COLOUR) == RunwayLightBlock.Colour.GREEN, "then green");
+        helper.setBlock(at.east(), Blocks.REDSTONE_BLOCK);
+        check(!helper.getBlockState(at).getValue(RunwayLightBlock.LIT), "a signal puts it out");
+        helper.setBlock(at.east(), Blocks.AIR);
+        check(helper.getBlockState(at).getValue(RunwayLightBlock.LIT), "and it comes back");
+        helper.setBlock(at.below(), Blocks.AIR);
+        check(helper.getBlockState(at).isAir(), "it does not hang in the air");
+        helper.succeed();
     }
 
     private static void click(VehicleEntity truck, Player player, int place, ItemStack held, boolean sneaking) {
