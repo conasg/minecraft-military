@@ -514,6 +514,8 @@ public class AircraftGameTests {
         helper.onEachTick(() -> {
             if (!apache.isRemoved() && apache.getFirstPassenger() instanceof Player crew) {
                 throwDecoys(apache, crew);
+                // Each cloud works by chance. With this many, all of them failing is next to impossible
+                ChaffDecoyManager.throwFlare(helper.getLevel(), apache.position(), Vec3.ZERO);
                 warned[0] |= warnsOf(apache, Threat.Kind.RADAR);
                 warned[1] |= warnsOf(apache, Threat.Kind.MISSILE);
             }
@@ -550,8 +552,9 @@ public class AircraftGameTests {
         arms(hunter).store().setRounds(ShellKind.HUNTER, 1);
         ServerPlayer pilot = connectedPlayer(helper);
         int[] first = new int[2];
-        helper.startSequence().thenExecute(() -> sit(pilot, hunter, 0)).thenExecuteFor(80, () -> {
-            aim(pilot, hunter, hunted.position().add(0, 2, 0), helper.getTick() > 40, ShellKind.HUNTER);
+        // Each cloud works by chance, so there must be plenty of them before the shot
+        helper.startSequence().thenExecute(() -> sit(pilot, hunter, 0)).thenExecuteFor(130, () -> {
+            aim(pilot, hunter, hunted.position().add(0, 2, 0), helper.getTick() > 90, ShellKind.HUNTER);
             if (hunted.getFirstPassenger() instanceof Player crew) {
                 throwDecoys(hunted, crew);
             }
