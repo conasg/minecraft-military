@@ -20,9 +20,11 @@ public final class TabletConfigApp implements TabletApp {
     private static final String BTN_ZOOM_DOWN = "cfg:zm_dn";
     private static final String BTN_ZOOM_UP = "cfg:zm_up";
     private static final String BTN_CORNER = "cfg:corner";
+    private static final String BTN_TURNS = "cfg:turns";
     private static final String BTN_GRID = "cfg:grid";
     private static final String BTN_COORDS = "cfg:coords";
     private static final String BTN_RESET = "cfg:reset";
+    private static final int ROW = 23;
 
     @Override
     public String id() {
@@ -80,7 +82,7 @@ public final class TabletConfigApp implements TabletApp {
                 cfg.minimapVisible() ? "ENABLED" : "HIDDEN",
                 cfg.minimapVisible() ? GREEN : RED, cfg.minimapVisible(), ctx.isHovered(BTN_MM_VIS), 1,
                 "Toggle the always-on HUD minimap overlay");
-        ry += 25;
+        ry += ROW;
 
         // 2. Minimap Scale (GUI-scale independent)
         drawRowLabel(c, rx, ry, rw - 118, "MINIMAP SCALE", "Physical size independent of Minecraft GUI scale");
@@ -93,7 +95,7 @@ public final class TabletConfigApp implements TabletApp {
         c.drawCenteredText(ctrlX + 55, ry + 4, scLbl, WHITE, 1);
         c.button(BTN_SCALE_UP, ctrlX + 88, ry, 22, 15, "+", CYAN, false, ctx.isHovered(BTN_SCALE_UP), 1,
                 "Increase minimap scale (+10%)");
-        ry += 25;
+        ry += ROW;
 
         // 3. Minimap Zoom (blocks across)
         drawRowLabel(c, rx, ry, rw - 118, "MINIMAP ZOOM SPAN", "Terrain width visible across the minimap");
@@ -105,24 +107,31 @@ public final class TabletConfigApp implements TabletApp {
         c.drawCenteredText(ctrlX + 55, ry + 4, zmLbl, WHITE, 1);
         c.button(BTN_ZOOM_UP, ctrlX + 88, ry, 22, 15, "+", GREEN, false, ctx.isHovered(BTN_ZOOM_UP), 1,
                 "Zoom minimap out (more blocks across)");
-        ry += 25;
+        ry += ROW;
 
         // 4. Screen Corner
         drawRowLabel(c, rx, ry, rw - 100, "MINIMAP CORNER", "Screen anchor position for HUD minimap");
         c.button(BTN_CORNER, rx + rw - 92, ry, 92, 15,
                 cfg.minimapCorner().label(), CYAN, false, ctx.isHovered(BTN_CORNER), 1,
                 "Cycle screen corner (Top-Right / Top-Left / Bot-Right / Bot-Left)");
-        ry += 25;
+        ry += ROW;
 
-        // 5. Chunk Grid toggle
+        // 5. Which way is up
+        drawRowLabel(c, rx, ry, rw - 100, "MINIMAP DIRECTION", "What is at the top: the way ahead of you, or north");
+        c.button(BTN_TURNS, rx + rw - 92, ry, 92, 15,
+                cfg.minimapTurns() ? "AHEAD UP" : "NORTH UP", CYAN, false, ctx.isHovered(BTN_TURNS), 1,
+                "Turn the minimap with you, or keep north at the top");
+        ry += ROW;
+
+        // 6. Chunk Grid toggle
         drawRowLabel(c, rx, ry, rw - 86, "MINIMAP CHUNK GRID", "Draw 16x16 chunk boundaries on the HUD minimap");
         c.button(BTN_GRID, rx + rw - 78, ry, 78, 15,
                 cfg.minimapShowGrid() ? "ON" : "OFF",
                 cfg.minimapShowGrid() ? GREEN : MUTED, cfg.minimapShowGrid(), ctx.isHovered(BTN_GRID), 1,
                 "Toggle 16x16 chunk gridlines on the minimap");
-        ry += 25;
+        ry += ROW;
 
-        // 6. Coordinates readout toggle
+        // 7. Coordinates readout toggle
         drawRowLabel(c, rx, ry, rw - 86, "MINIMAP COORDINATES", "Show 2D X, Z coordinates bar inside the minimap");
         c.button(BTN_COORDS, rx + rw - 78, ry, 78, 15,
                 cfg.minimapShowCoords() ? "ON" : "OFF",
@@ -153,6 +162,7 @@ public final class TabletConfigApp implements TabletApp {
             case BTN_ZOOM_DOWN -> { cfg.stepMinimapZoom(-1); yield true; }
             case BTN_ZOOM_UP -> { cfg.stepMinimapZoom(1); yield true; }
             case BTN_CORNER -> { cfg.cycleMinimapCorner(); yield true; }
+            case BTN_TURNS -> { cfg.toggleMinimapTurns(); yield true; }
             case BTN_GRID -> { cfg.toggleMinimapShowGrid(); yield true; }
             case BTN_COORDS -> { cfg.toggleMinimapShowCoords(); yield true; }
             case BTN_RESET -> { cfg.resetDefaults(); yield true; }

@@ -70,6 +70,7 @@ public final class TacticalUiConfig {
     private MinimapCorner minimapCorner = MinimapCorner.TOP_RIGHT;
     private boolean minimapShowGrid = true;
     private boolean minimapShowCoords = true;
+    private boolean minimapTurns = true;
 
     public boolean minimapVisible() { return minimapVisible; }
     public double minimapScale() { return minimapScale; }
@@ -77,6 +78,8 @@ public final class TacticalUiConfig {
     public MinimapCorner minimapCorner() { return minimapCorner; }
     public boolean minimapShowGrid() { return minimapShowGrid; }
     public boolean minimapShowCoords() { return minimapShowCoords; }
+    /** Whether the way ahead is at the top. Otherwise north is. */
+    public boolean minimapTurns() { return minimapTurns; }
 
     public void setMinimapVisible(boolean v) { this.minimapVisible = v; }
     public void toggleMinimapVisible() { this.minimapVisible = !this.minimapVisible; }
@@ -129,6 +132,9 @@ public final class TacticalUiConfig {
     public void setMinimapShowCoords(boolean v) { this.minimapShowCoords = v; }
     public void toggleMinimapShowCoords() { this.minimapShowCoords = !this.minimapShowCoords; }
 
+    public void setMinimapTurns(boolean v) { this.minimapTurns = v; }
+    public void toggleMinimapTurns() { this.minimapTurns = !this.minimapTurns; }
+
     public void resetDefaults() {
         minimapVisible = true;
         minimapScale = 1.0;
@@ -136,6 +142,7 @@ public final class TacticalUiConfig {
         minimapCorner = MinimapCorner.TOP_RIGHT;
         minimapShowGrid = true;
         minimapShowCoords = true;
+        minimapTurns = true;
     }
 
     /**

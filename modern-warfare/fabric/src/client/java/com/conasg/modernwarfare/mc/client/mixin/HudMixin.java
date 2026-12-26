@@ -53,7 +53,7 @@ public abstract class HudMixin {
             CockpitHands.draw(graphics);
             VehicleKeys.draw(graphics);
             LoaderHands.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
-            com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.renderIfHeld(graphics);
+            com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.renderIfHeld(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
         }
     }
 }

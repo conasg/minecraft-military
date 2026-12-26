@@ -228,7 +228,8 @@ How ours works.
 ### Map in the cockpit
 
 - It shows 80 blocks to each side, turns so that the vehicle always points up, and has an N on the edge where north is. The
-  tablet and the minimap keep north up.
+  minimap turns too, with whichever way the vehicle points or, on foot, the player looks. The tablet's CFG page can set it
+  back to north up. The big map always has north up.
 
 ### Parachute
 

@@ -27,6 +27,7 @@ public final class WorkspaceLayoutPrefs {
     private static final String KEY_MM_CORNER = "minimap_corner";
     private static final String KEY_MM_GRID = "minimap_show_grid";
     private static final String KEY_MM_COORDS = "minimap_show_coords";
+    private static final String KEY_MM_TURNS = "minimap_turns";
 
     private static final WorkspaceLayoutState STATE = new WorkspaceLayoutState(WorkspaceLayoutMode.SPLIT);
     private static final TacticalUiConfig CONFIG = new TacticalUiConfig();
@@ -70,6 +71,7 @@ public final class WorkspaceLayoutPrefs {
         props.setProperty(KEY_MM_CORNER, CONFIG.minimapCorner().id());
         props.setProperty(KEY_MM_GRID, Boolean.toString(CONFIG.minimapShowGrid()));
         props.setProperty(KEY_MM_COORDS, Boolean.toString(CONFIG.minimapShowCoords()));
+        props.setProperty(KEY_MM_TURNS, Boolean.toString(CONFIG.minimapTurns()));
         try {
             Path parent = path.getParent();
             if (parent != null) {
@@ -125,6 +127,9 @@ public final class WorkspaceLayoutPrefs {
             }
             if (props.containsKey(KEY_MM_COORDS)) {
                 CONFIG.setMinimapShowCoords(Boolean.parseBoolean(props.getProperty(KEY_MM_COORDS)));
+            }
+            if (props.containsKey(KEY_MM_TURNS)) {
+                CONFIG.setMinimapTurns(Boolean.parseBoolean(props.getProperty(KEY_MM_TURNS)));
             }
         } catch (IOException ignored) {
             // Fall back to default workspace layout on IO error

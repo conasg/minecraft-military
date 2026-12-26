@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.map;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.core.map.ChunkTile;
 import com.conasg.modernwarfare.core.map.MapColorGrade;
+import com.conasg.modernwarfare.core.map.MapTurn;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
 import com.conasg.modernwarfare.mc.client.vehicle.SensorHud;
 import com.conasg.modernwarfare.mc.vehicle.AirSensors;
@@ -51,7 +52,7 @@ public final class TacticalMapRenderer {
             int mx, int my, int mw, int mh,
             double centerWorldX, double centerWorldZ,
             double pxPerBlock,
-            int rotQuarter,
+            MapTurn turn,
             String teamId,
             String dimId,
             long gameTick,
@@ -74,52 +75,35 @@ public final class TacticalMapRenderer {
                     teamId, dimId, gameTick, showChunkGrid, showRelays, showPlayers,
                     showPois, selectedPoiId, registerPoiHits, registerPoiHits);
         }
+
+        public ViewParams(int mx, int my, int mw, int mh,
+                          double centerWorldX, double centerWorldZ,
+                          double pxPerBlock, int rotQuarter,
+                          String teamId, String dimId, long gameTick,
+                          boolean showChunkGrid, boolean showRelays,
+                          boolean showPlayers, boolean showPois,
+                          @Nullable UUID selectedPoiId, boolean registerPoiHits, boolean allowPoiDrag) {
+            this(mx, my, mw, mh, centerWorldX, centerWorldZ, pxPerBlock, MapTurn.up((rotQuarter & 3) * 90.0),
+                    teamId, dimId, gameTick, showChunkGrid, showRelays, showPlayers,
+                    showPois, selectedPoiId, registerPoiHits, allowPoiDrag);
+        }
+
         public double worldToScreenX(double wx, double wz) {
-            double dx = wx - centerWorldX;
-            double dz = wz - centerWorldZ;
-            double sx = switch (rotQuarter & 3) {
-                case 1 -> dz;
-                case 2 -> -dx;
-                case 3 -> -dz;
-                default -> dx;
-            };
-            return mx + mw * 0.5 + sx * pxPerBlock;
+            return mx + mw * 0.5 + turn.right(wx - centerWorldX, wz - centerWorldZ) * pxPerBlock;
         }
 
         public double worldToScreenY(double wx, double wz) {
-            double dx = wx - centerWorldX;
-            double dz = wz - centerWorldZ;
-            double sy = switch (rotQuarter & 3) {
-                case 1 -> -dx;
-                case 2 -> -dz;
-                case 3 -> dx;
-                default -> dz;
-            };
-            return my + mh * 0.5 + sy * pxPerBlock;
+            return my + mh * 0.5 + turn.down(wx - centerWorldX, wz - centerWorldZ) * pxPerBlock;
         }
 
         public double screenToWorldX(double sx, double sy) {
-            double ox = (sx - (mx + mw * 0.5)) / Math.max(1e-6, pxPerBlock);
-            double oy = (sy - (my + mh * 0.5)) / Math.max(1e-6, pxPerBlock);
-            double dx = switch (rotQuarter & 3) {
-                case 1 -> -oy;
-                case 2 -> -ox;
-                case 3 -> oy;
-                default -> ox;
-            };
-            return centerWorldX + dx;
+            double scale = Math.max(1e-6, pxPerBlock);
+            return centerWorldX + turn.east((sx - (mx + mw * 0.5)) / scale, (sy - (my + mh * 0.5)) / scale);
         }
 
         public double screenToWorldZ(double sx, double sy) {
-            double ox = (sx - (mx + mw * 0.5)) / Math.max(1e-6, pxPerBlock);
-            double oy = (sy - (my + mh * 0.5)) / Math.max(1e-6, pxPerBlock);
-            double dz = switch (rotQuarter & 3) {
-                case 1 -> ox;
-                case 2 -> -oy;
-                case 3 -> -ox;
-                default -> oy;
-            };
-            return centerWorldZ + dz;
+            double scale = Math.max(1e-6, pxPerBlock);
+            return centerWorldZ + turn.south((sx - (mx + mw * 0.5)) / scale, (sy - (my + mh * 0.5)) / scale);
         }
     }
 
@@ -163,7 +147,6 @@ public final class TacticalMapRenderer {
 
         double chunkPx = 16.0 * v.pxPerBlock;
         double invPpb = 1.0 / Math.max(1e-6, v.pxPerBlock);
-        int rot = v.rotQuarter & 3;
         double halfW = v.mx + v.mw * 0.5;
         double halfH = v.my + v.mh * 0.5;
 
@@ -195,24 +178,15 @@ public final class TacticalMapRenderer {
         }
 
         // Compute per-pixel DDA world deltas for fast incremental scanning across every row
-        double dWxDx, dWzDx, dWxDy, dWzDy;
-        switch (rot) {
-            case 1 -> { dWxDx = 0.0; dWzDx = invPpb; dWxDy = -invPpb; dWzDy = 0.0; }
-            case 2 -> { dWxDx = -invPpb; dWzDx = 0.0; dWxDy = 0.0; dWzDy = -invPpb; }
-            case 3 -> { dWxDx = 0.0; dWzDx = -invPpb; dWxDy = invPpb; dWzDy = 0.0; }
-            default -> { dWxDx = invPpb; dWzDx = 0.0; dWxDy = 0.0; dWzDy = invPpb; }
-        }
+        double dWxDx = v.turn.east(invPpb, 0);
+        double dWzDx = v.turn.south(invPpb, 0);
+        double dWxDy = v.turn.east(0, invPpb);
+        double dWzDy = v.turn.south(0, invPpb);
 
         double startOx = (rx0 + 0.5 - halfW) * invPpb;
         double startOy = (ry0 + 0.5 - halfH) * invPpb;
-        double rowWx;
-        double rowWz;
-        switch (rot) {
-            case 1 -> { rowWx = v.centerWorldX - startOy; rowWz = v.centerWorldZ + startOx; }
-            case 2 -> { rowWx = v.centerWorldX - startOx; rowWz = v.centerWorldZ - startOy; }
-            case 3 -> { rowWx = v.centerWorldX + startOy; rowWz = v.centerWorldZ - startOx; }
-            default -> { rowWx = v.centerWorldX + startOx; rowWz = v.centerWorldZ + startOy; }
-        }
+        double rowWx = v.centerWorldX + v.turn.east(startOx, startOy);
+        double rowWz = v.centerWorldZ + v.turn.south(startOx, startOy);
 
         for (int py = ry0; py < ry1; py++) {
             double wx = rowWx;
@@ -243,9 +217,11 @@ public final class TacticalMapRenderer {
         }
 
         // Visible 16x16 chunk gridlines (coarsens to 4x4 sector lines when zoomed far out)
-        if (v.showChunkGrid && chunkPx >= 3.0) {
+        if (v.showChunkGrid && chunkPx >= 3.0 && !v.turn.isSquare()) {
+            slantedGrid(c, v, chunkPx >= 7.0 ? 1 : 4, minCx, maxCx, minCz, maxCz);
+        } else if (v.showChunkGrid && chunkPx >= 3.0) {
             int stepChunks = chunkPx >= 7.0 ? 1 : 4;
-            boolean swapped = (rot & 1) != 0;
+            boolean swapped = v.turn.cos() == 0;
             int firstCx = Math.floorDiv(minCx, stepChunks) * stepChunks;
             for (int cx = firstCx; cx <= maxCx + stepChunks; cx += stepChunks) {
                 boolean sector = (cx & 3) == 0;
@@ -296,8 +272,10 @@ public final class TacticalMapRenderer {
                     double sx1 = v.worldToScreenX((cx + 1) * 16.0, (cz + 1) * 16.0);
                     double sy0 = v.worldToScreenY(cx * 16.0, cz * 16.0);
                     double sy1 = v.worldToScreenY((cx + 1) * 16.0, (cz + 1) * 16.0);
-                    int tx = (int) Math.round(Math.min(sx0, sx1)) + 2;
-                    int ty = (int) Math.round(Math.min(sy0, sy1)) + 2;
+                    // Lying at a slant it has no such corner, so there the badge goes in its middle
+                    boolean square = v.turn.isSquare();
+                    int tx = (int) Math.round(square ? Math.min(sx0, sx1) + 2 : (sx0 + sx1) / 2 - 3);
+                    int ty = (int) Math.round(square ? Math.min(sy0, sy1) + 2 : (sy0 + sy1) / 2 - 2);
                     if (tx < x0 || ty < y0 || tx > x1 - 10 || ty > y1 - 7) {
                         continue;
                     }
@@ -310,6 +288,25 @@ public final class TacticalMapRenderer {
                 }
             }
         }
+    }
+
+    /** The chunk grid of a map that is turned by some odd angle. */
+    private static void slantedGrid(CrtCanvas c, ViewParams v, int step, int minCx, int maxCx, int minCz, int maxCz) {
+        int z0 = minCz * 16;
+        int z1 = (maxCz + 1) * 16;
+        for (int cx = Math.floorDiv(minCx, step) * step; cx <= maxCx + 1; cx += step) {
+            gridLine(c, v, cx * 16, z0, cx * 16, z1, (cx & 3) == 0);
+        }
+        int x0 = minCx * 16;
+        int x1 = (maxCx + 1) * 16;
+        for (int cz = Math.floorDiv(minCz, step) * step; cz <= maxCz + 1; cz += step) {
+            gridLine(c, v, x0, cz * 16, x1, cz * 16, (cz & 3) == 0);
+        }
+    }
+
+    private static void gridLine(CrtCanvas c, ViewParams v, int x0, int z0, int x1, int z1, boolean sector) {
+        c.drawLine((int) Math.round(v.worldToScreenX(x0, z0)), (int) Math.round(v.worldToScreenY(x0, z0)),
+                (int) Math.round(v.worldToScreenX(x1, z1)), (int) Math.round(v.worldToScreenY(x1, z1)), sector ? GRID_SECTOR : GRID_CHUNK);
     }
 
     /** Renders relay bubbles, transponder player dots, and NATO APP-6 POIs. */
@@ -347,7 +344,7 @@ public final class TacticalMapRenderer {
                     c.drawRect(px - 2, py - 2, 5, 5, CYAN);
                     c.setPixel(px, py, WHITE);
                     // Short facing tick
-                    double rad = Math.toRadians(p.yawDeg() - (v.rotQuarter & 3) * 90.0);
+                    double rad = Math.toRadians(p.yawDeg() - v.turn.degrees());
                     int fx = px + (int) Math.round(-Math.sin(rad) * 5.0);
                     int fy = py + (int) Math.round(Math.cos(rad) * 5.0);
                     c.drawLine(px, py, fx, fy, CYAN);

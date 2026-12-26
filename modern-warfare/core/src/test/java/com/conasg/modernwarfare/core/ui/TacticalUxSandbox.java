@@ -556,7 +556,7 @@ public final class TacticalUxSandbox {
         c.button("cfg:vis", rx + rw - 78, ry, 78, 15, uiConfig.minimapVisible() ? "ENABLED" : "HIDDEN",
                 uiConfig.minimapVisible() ? TacticalTheme.GREEN : TacticalTheme.RED,
                 uiConfig.minimapVisible(), "cfg:vis".equals(hoveredId), 1, "Toggle minimap overlay");
-        ry += 25;
+        ry += 23;
 
         int ctrlX = rx + rw - 110;
         drawCfgRow(c, rx, ry, rw - 118, "MINIMAP SCALE", "Physical size independent of Minecraft GUI scale");
@@ -565,7 +565,7 @@ public final class TacticalUxSandbox {
         c.drawRect(ctrlX + 25, ry, 60, 15, TacticalTheme.SCREEN_BORDER_DIM);
         c.drawCenteredText(ctrlX + 55, ry + 4, (int) Math.round(uiConfig.minimapScale() * 100) + "%", TacticalTheme.WHITE, 1);
         c.button("cfg:sc_up", ctrlX + 88, ry, 22, 15, "+", TacticalTheme.CYAN, false, "cfg:sc_up".equals(hoveredId), 1, "Scale +10%");
-        ry += 25;
+        ry += 23;
 
         drawCfgRow(c, rx, ry, rw - 118, "MINIMAP ZOOM SPAN", "Terrain width visible across the minimap");
         c.button("cfg:zm_dn", ctrlX, ry, 22, 15, "-", TacticalTheme.GREEN, false, "cfg:zm_dn".equals(hoveredId), 1, "Zoom in");
@@ -573,18 +573,23 @@ public final class TacticalUxSandbox {
         c.drawRect(ctrlX + 25, ry, 60, 15, TacticalTheme.SCREEN_BORDER_DIM);
         c.drawCenteredText(ctrlX + 55, ry + 4, uiConfig.minimapZoomBlocks() + "M", TacticalTheme.WHITE, 1);
         c.button("cfg:zm_up", ctrlX + 88, ry, 22, 15, "+", TacticalTheme.GREEN, false, "cfg:zm_up".equals(hoveredId), 1, "Zoom out");
-        ry += 25;
+        ry += 23;
 
         drawCfgRow(c, rx, ry, rw - 100, "MINIMAP CORNER", "Screen anchor position for HUD minimap");
         c.button("cfg:corner", rx + rw - 92, ry, 92, 15, uiConfig.minimapCorner().label(),
                 TacticalTheme.CYAN, false, "cfg:corner".equals(hoveredId), 1, "Cycle minimap corner");
-        ry += 25;
+        ry += 23;
+
+        drawCfgRow(c, rx, ry, rw - 100, "MINIMAP DIRECTION", "What is at the top: the way ahead of you, or north");
+        c.button("cfg:turns", rx + rw - 92, ry, 92, 15, uiConfig.minimapTurns() ? "AHEAD UP" : "NORTH UP",
+                TacticalTheme.CYAN, false, "cfg:turns".equals(hoveredId), 1, "Turn the minimap or keep north up");
+        ry += 23;
 
         drawCfgRow(c, rx, ry, rw - 86, "MINIMAP CHUNK GRID", "Draw 16x16 chunk boundaries on the HUD minimap");
         c.button("cfg:grid", rx + rw - 78, ry, 78, 15, uiConfig.minimapShowGrid() ? "ON" : "OFF",
                 uiConfig.minimapShowGrid() ? TacticalTheme.GREEN : TacticalTheme.MUTED,
                 uiConfig.minimapShowGrid(), "cfg:grid".equals(hoveredId), 1, "Toggle chunk grid");
-        ry += 25;
+        ry += 23;
 
         drawCfgRow(c, rx, ry, rw - 86, "MINIMAP COORDINATES", "Show 2D X, Z coordinates bar inside the minimap");
         c.button("cfg:coords", rx + rw - 78, ry, 78, 15, uiConfig.minimapShowCoords() ? "ON" : "OFF",
@@ -757,6 +762,7 @@ public final class TacticalUxSandbox {
             case "cfg:zm_dn" -> uiConfig.stepMinimapZoom(-1);
             case "cfg:zm_up" -> uiConfig.stepMinimapZoom(1);
             case "cfg:corner" -> uiConfig.cycleMinimapCorner();
+            case "cfg:turns" -> uiConfig.toggleMinimapTurns();
             case "cfg:grid" -> uiConfig.toggleMinimapShowGrid();
             case "cfg:coords" -> uiConfig.toggleMinimapShowCoords();
             case "cfg:reset" -> uiConfig.resetDefaults();

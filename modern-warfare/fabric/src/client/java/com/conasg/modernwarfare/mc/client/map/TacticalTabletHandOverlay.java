@@ -4,6 +4,7 @@ import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.core.ui.PixelFont;
 import com.conasg.modernengineering.core.ui.TacticalChrome;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
+import com.conasg.modernwarfare.core.map.MapTurn;
 import com.conasg.modernwarfare.core.ui.TacticalUiConfig;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
@@ -13,12 +14,14 @@ import com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge;
 import com.conasg.modernwarfare.mc.client.ui.WorkspaceLayoutPrefs;
 import com.conasg.modernwarfare.mc.map.MapOverlayPayload;
 import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
@@ -36,6 +39,9 @@ import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 public final class TacticalTabletHandOverlay {
 
     private static final long REDRAW_INTERVAL_MS = 60L; // ~16 Hz crisp follow
+    /** A turning map looks jerky at that rate. */
+    private static final long TURN_INTERVAL_MS = 16L;
+    private static final double TURNED = 0.2;
 
     private static DynamicTexture texture;
     private static Identifier textureId;
@@ -44,6 +50,7 @@ public final class TacticalTabletHandOverlay {
     private static int texH;
     private static long lastDrawMs;
     private static int lastMapRev = -1;
+    private static MapTurn lastTurn = MapTurn.NORTH_UP;
 
     private TacticalTabletHandOverlay() {
     }
@@ -63,7 +70,7 @@ public final class TacticalTabletHandOverlay {
         lastMapRev = -1;
     }
 
-    public static void renderIfHeld(GuiGraphicsExtractor g) {
+    public static void renderIfHeld(GuiGraphicsExtractor g, float partialTick) {
         TacticalUiConfig cfg = WorkspaceLayoutPrefs.config();
         if (!cfg.minimapVisible()) {
             return;
@@ -86,10 +93,13 @@ public final class TacticalTabletHandOverlay {
         boolean resized = ensureSurface(mc, m.canvasTotalW(), m.canvasTotalH());
         long now = System.currentTimeMillis();
         int curRev = ClientMapStore.revision();
-        if (resized || curRev != lastMapRev || (now - lastDrawMs) >= REDRAW_INTERVAL_MS) {
+        MapTurn turn = cfg.minimapTurns() ? MapTurn.ahead(heading(player, partialTick)) : MapTurn.NORTH_UP;
+        boolean turned = Math.abs(Mth.wrapDegrees(turn.degrees() - lastTurn.degrees())) > TURNED;
+        if (resized || curRev != lastMapRev || (now - lastDrawMs) >= (turned ? TURN_INTERVAL_MS : REDRAW_INTERVAL_MS)) {
             lastDrawMs = now;
             lastMapRev = curRev;
-            redrawMiniMap(mc, player, cfg, m);
+            lastTurn = turn;
+            redrawMiniMap(mc, player, cfg, m, turn, partialTick);
             canvas.flushToImage();
             texture.upload();
         }
@@ -110,6 +120,11 @@ public final class TacticalTabletHandOverlay {
                 x, y, 0f, 0f, drawW, drawH, texW, texH, texW, texH);
     }
 
+    /** What the map keeps at its top: where the vehicle's nose points, whichever way they look out of it, or else where they look. */
+    private static float heading(Player player, float partialTick) {
+        return player.getVehicle() instanceof VehicleEntity vehicle ? (float) vehicle.state(partialTick).yawDegrees() : player.getViewYRot(partialTick);
+    }
+
     private static boolean ensureSurface(Minecraft mc, int wantW, int wantH) {
         if (texture != null && texW == wantW && texH == wantH) {
             return false;
@@ -128,7 +143,7 @@ public final class TacticalTabletHandOverlay {
     }
 
     private static void redrawMiniMap(Minecraft mc, Player player, TacticalUiConfig cfg,
-                                      TacticalUiConfig.MinimapMetrics m) {
+                                      TacticalUiConfig.MinimapMetrics m, MapTurn turn, float partialTick) {
         CrtCanvas c = canvas;
         int w = m.canvasTotalW();
         int h = m.canvasTotalH();
@@ -179,31 +194,32 @@ public final class TacticalTabletHandOverlay {
         double rawChunkPx = (mapSz * 16.0) / Math.max(32.0, cfg.minimapZoomBlocks());
         int snappedChunkPx = Math.max(6, (int) Math.round(rawChunkPx));
         double pxPerBlock = snappedChunkPx / 16.0;
-        double snappedCenterX = Math.round(player.getX() * pxPerBlock) / pxPerBlock;
-        double snappedCenterZ = Math.round(player.getZ() * pxPerBlock) / pxPerBlock;
+        // A map at a slant has no rows of blocks to line up with, so there it follows smoothly instead
+        var at = player.getPosition(partialTick);
+        double snappedCenterX = turn.isSquare() ? Math.round(at.x * pxPerBlock) / pxPerBlock : at.x;
+        double snappedCenterZ = turn.isSquare() ? Math.round(at.z * pxPerBlock) / pxPerBlock : at.z;
 
         c.setClip(mx, my, mapSz, mapSz);
         var view = new TacticalMapRenderer.ViewParams(
                 mx, my, mapSz, mapSz,
                 snappedCenterX, snappedCenterZ,
-                pxPerBlock, 0,
+                pxPerBlock, turn,
                 teamId, dimId, gameTick,
                 cfg.minimapShowGrid(), false, true, true,
-                null, false);
+                null, false, false);
         TacticalMapRenderer.renderBaseAndOverlays(c, view, (double) gameTick);
 
         // Subtle cardinal N/S/E/W ticks
         int midX = mx + mapSz / 2;
         int midY = my + mapSz / 2;
-        c.fillRect(midX - 4, my + 1, 9, 8, 0xAA08110C);
-        c.drawText(midX - 2, my + 2, "N", RED, 1);
-        c.drawText(midX - 2, my + mapSz - 8, "S", MUTED, 1);
-        c.drawText(mx + 2, midY - 3, "W", MUTED, 1);
-        c.drawText(mx + mapSz - 7, midY - 3, "E", MUTED, 1);
+        cardinal(c, turn, midX, midY, mapSz, "S", 0, 1);
+        cardinal(c, turn, midX, midY, mapSz, "W", -1, 0);
+        cardinal(c, turn, midX, midY, mapSz, "E", 1, 0);
+        cardinal(c, turn, midX, midY, mapSz, "N", 0, -1);
 
         // Self heading marker at center
         c.drawCircle(midX, midY, 3, GREEN);
-        double rad = Math.toRadians(player.getYRot());
+        double rad = Math.toRadians(player.getViewYRot(partialTick) - turn.degrees());
         c.drawLine(midX, midY,
                 midX + (int) Math.round(-Math.sin(rad) * 6.0),
                 midY + (int) Math.round(Math.cos(rad) * 6.0), WHITE);
@@ -225,5 +241,19 @@ public final class TacticalTabletHandOverlay {
         }
 
         c.applyScanlines(sx, sy, sw, sh);
+    }
+
+    /** A letter on the edge of the map, in that direction from its middle. */
+    private static void cardinal(CrtCanvas c, MapTurn turn, int midX, int midY, int size, String letter, int dx, int dz) {
+        double right = turn.right(dx, dz);
+        double down = turn.down(dx, dz);
+        double reach = (size / 2.0 - 5) / Math.max(Math.abs(right), Math.abs(down));
+        int x = midX + (int) Math.round(right * reach);
+        int y = midY + (int) Math.round(down * reach);
+        boolean north = dz < 0;
+        if (north) {
+            c.fillRect(x - 4, y - 4, 9, 9, 0xAA08110C);
+        }
+        c.drawText(x - 2, y - 3, letter, north ? RED : MUTED, 1);
     }
 }
