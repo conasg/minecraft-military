@@ -21,6 +21,8 @@ import java.util.Optional;
  */
 public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Rails> rails, Vec3 sight, int gunner, Map<ShellKind, Integer> racks, int decoys) {
 
+    private static final double FIXED = 10;
+
     /**
      * @param pivot    what the gun turns and tips about, in the vehicle's space
      * @param muzzle   from there to the end of the barrel
@@ -30,6 +32,11 @@ public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Ra
      */
     public record Gun(Vec3 pivot, double muzzle, double sideways, double lowest, double parked, double highest, double turning,
                       int ticksPerShot) {
+
+        /** Whether it looks where the nose does, but for a little trimming that spares the pilot the last hair's breadth. */
+        public boolean isFixed() {
+            return sideways < FIXED;
+        }
 
         public Vec3 muzzleAt(double turn, double raise) {
             return pivot.add(LauncherSpec.direction(turn, raise).scale(muzzle));
@@ -73,6 +80,11 @@ public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Ra
     /** Everything it can carry, in the order that somebody goes through it. */
     public List<ShellKind> kinds() {
         return List.copyOf(racks.keySet());
+    }
+
+    /** What its gun fires. */
+    public ShellKind gunKind() {
+        return racks.containsKey(ShellKind.FIGHTER_GUN) ? ShellKind.FIGHTER_GUN : ShellKind.CHAIN_GUN;
     }
 
     /** What somebody can fire from their seat. Alone, either of the crew has everything they can aim. */

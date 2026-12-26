@@ -231,3 +231,25 @@ save("shell_clang", 0.8 * hiss(t, 1200, 11000, 0.007) + 0.9 * clink(t, 0, (410, 
 t = seconds(0.45)
 save("shell_thud", 0.7 * hiss(t, 500, 6000, 0.008) + 1.4 * thump(t, 220, 80, 0.012, 0.045) + 0.18 * hiss(t, 900, 5000, 0.07, 0.02, 0.01),
      drive=1.5)
+
+# A fighter's gun: 1200 a minute, which the ear hears as one ripping note more than as shots. Eighteen fill 0.9 seconds
+SHOTS, EVERY = 18, 0.05
+BIG = 0.0024
+t = seconds(0.8)
+
+
+def revolver() -> np.ndarray:
+    one = country(shot(t, BIG, 0.005, 1.0, 0.10), 0.7, ((0.031, 0.35), (0.072, 0.25)), 0.10)
+    return one / np.max(np.abs(one)) + 0.35 * thump(t, 150, 70, 0.018, 0.035)
+
+
+def revolver_inside() -> np.ndarray:
+    one = band(shot(t, BIG * 1.4, 0.004, 0.5, 0.10), 30, 1500, 1)
+    return one / np.max(np.abs(one)) + 0.55 * thump(t, 120, 64, 0.02, 0.04)
+
+
+loop("fighter_gun", ring(burst(revolver), 3.2), 0.92)
+loop("fighter_gun_inside", ring(burst(revolver_inside), 2.2), 0.75)
+t = seconds(1.8)
+save("fighter_gun_end", band(country(shot(t, BIG * 1.3, 0.006, 0.5), 1.7, ((0.05, 0.5), (0.13, 0.45), (0.25, 0.35), (0.42, 0.2)), 0.30, 700)
+                             * np.where(t < 0.012, t / 0.012 * 0.3, 1), 40, 3500, 1), 0.7, 2.0)

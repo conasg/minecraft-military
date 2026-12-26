@@ -583,6 +583,33 @@
       }
     ]
   },
+  "fighter_gun": {
+    "subtitle": "subtitles.modern_warfare.fighter_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:fighter_gun",
+        "attenuation_distance": 320
+      }
+    ]
+  },
+  "fighter_gun_inside": {
+    "subtitle": "subtitles.modern_warfare.fighter_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:fighter_gun_inside",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "fighter_gun_end": {
+    "subtitle": "subtitles.modern_warfare.fighter_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:fighter_gun_end",
+        "attenuation_distance": 320
+      }
+    ]
+  },
   "truck_horn": {
     "subtitle": "subtitles.modern_warfare.truck_horn",
     "sounds": [

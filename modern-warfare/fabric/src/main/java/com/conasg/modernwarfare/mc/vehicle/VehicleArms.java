@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.intercept.DecoySalvo;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.AirArms;
 import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
+import com.conasg.modernwarfare.core.vehicle.GunLead;
 import com.conasg.modernwarfare.core.vehicle.GunMount;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.NoseAim;
@@ -71,6 +72,11 @@ public final class VehicleArms {
     private static final double ROCKET_SPREAD = 0.006;
     /** The gun does not fire while it is still this far from where it should point, in degrees. */
     private static final double ON_AIM = 3.0;
+    /** A plane's gun helps out this much, in degrees: with the pilot's eyes this near to where they should be, it does the rest. */
+    private static final double TRIMS = Math.cos(Math.toRadians(3.5));
+    private static final double GUN_KEEPS = Math.cos(Math.toRadians(20));
+    /** Further off than this, a plane's gun does little. */
+    public static final double GUN_REACH = 300;
     /** How fast the pods tip, in degrees a tick. */
     private static final double POD_TIPS = 3.0;
     private static final double FINE = 1000.0;
@@ -271,7 +277,17 @@ public final class VehicleArms {
     /** Where the gun would hit now, at the range that somebody measured. */
     public Vec3 landing(int seat, float partialTick) {
         double range = Math.max(hands[seat].range, NEAREST);
+        if (spec.gun().orElseThrow().isFixed()) {
+            Vec3 muzzle = muzzle(partialTick);
+            double away = hands[seat].targetId >= 0 ? hands[seat].spot.sub(muzzle).length() : range;
+            return GunLead.lands(spec.gunKind(), muzzle, direction(partialTick), vehicle.state(partialTick).velocity(), away);
+        }
         return muzzle(partialTick).add(direction(partialTick).scale(range)).add(0, -ShellKind.CHAIN_GUN.drop(range), 0);
+    }
+
+    /** Which way a plane's gun has to point to meet something that flies. */
+    public GunLead.Aim lead(Vec3 target, Vec3 moving, float partialTick) {
+        return GunLead.at(spec.gunKind(), muzzle(partialTick), vehicle.state(partialTick).velocity(), target, moving);
     }
 
     /** How the nose has to move for rockets to go where somebody looks. */
@@ -350,7 +366,7 @@ public final class VehicleArms {
                     }
                 }
                 case SEEKER -> {
-                    seek(level, hand, player, eye, look);
+                    seek(level, hand, player, eye, look, PLANE_KEEPS);
                     if (fires && chase(level, state, hand, player)) {
                         hand.pulled = true;
                     }
@@ -373,9 +389,12 @@ public final class VehicleArms {
                     }
                 }
                 default -> {
+                    if (hand.kind == ShellKind.FIGHTER_GUN) {
+                        seek(level, hand, player, eye, look, GUN_KEEPS);
+                    }
                     if (!gunHeld && gun != null) {
                         gunHeld = true;
-                        aimGun(gun, level, state, player, look, spot, fires);
+                        aimGun(gun, level, state, hand, player, look, spot, fires);
                     }
                 }
             }
@@ -401,15 +420,33 @@ public final class VehicleArms {
         return way.add(new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread)).normalize();
     }
 
-    private void aimGun(GunMount gun, ServerLevel level, VehicleState state, ServerPlayer player, Vec3 look, Vec3 spot, boolean fires) {
+    private void aimGun(GunMount gun, ServerLevel level, VehicleState state, Hand hand, ServerPlayer player, Vec3 look, Vec3 spot, boolean fires) {
         ArmsSpec.Gun built = spec.gun().orElseThrow();
-        gunWanted = lobbed(ShellKind.CHAIN_GUN, state.toWorld(built.pivot()), spot, look);
+        ShellKind kind = spec.gunKind();
+        boolean fixed = built.isFixed();
+        gunWanted = fixed ? trimmed(state, state.toWorld(built.pivot()), hand, look, spot) : lobbed(kind, state.toWorld(built.pivot()), spot, look);
         gun.step(state.rotation(), gunWanted, !vehicle.isFlying());
-        if (fires && gun.off(state.rotation(), gunWanted) < ON_AIM && store.fire(ShellKind.CHAIN_GUN)) {
+        if (fires && (fixed || gun.off(state.rotation(), gunWanted) < ON_AIM) && store.fire(kind)) {
             Vec3 way = state.rotation().rotate(LauncherSpec.direction(gun.turn(), gun.raise()));
-            Shells.fire(level, vehicle, player, ShellKind.CHAIN_GUN, Conv.mc(state.toWorld(built.muzzleAt(gun.turn(), gun.raise()))),
-                    Conv.mc(strayed(way, GUN_SPREAD)));
+            Shells.fire(level, vehicle, player, kind, Conv.mc(state.toWorld(built.muzzleAt(gun.turn(), gun.raise()))),
+                    Conv.mc(strayed(way, GUN_SPREAD)), fixed ? Conv.mc(state.velocity()) : net.minecraft.world.phys.Vec3.ZERO);
         }
+    }
+
+    /** Where a plane's gun should point: ahead of something that flies if the pilot leads it well enough, else at what they look at. */
+    private Vec3 trimmed(VehicleState state, Vec3 from, Hand hand, Vec3 look, Vec3 spot) {
+        if (hand.target != null) {
+            Vec3 lead = GunLead.at(spec.gunKind(), from, state.velocity(), hand.spot, moving(hand.target)).way();
+            if (lead.dot(look) > TRIMS) {
+                return lead;
+            }
+        }
+        return GunLead.at(spec.gunKind(), from, state.velocity(), spot, Vec3.ZERO).way();
+    }
+
+    /** How fast something goes, in blocks per second. */
+    public static Vec3 moving(Entity one) {
+        return one instanceof VehicleEntity vehicle ? vehicle.state().velocity() : Conv.core(one.getDeltaMovement().scale(20));
     }
 
     private void aimRockets(ServerLevel level, VehicleState state, ServerPlayer player, Vec3 look, Vec3 spot, boolean fires) {
@@ -539,9 +576,9 @@ public final class VehicleArms {
     }
 
     /** The missile finds the flying thing nearest to where its owner looks, and follows it with its own eye. */
-    private void seek(ServerLevel level, Hand hand, ServerPlayer player, Vec3 eye, Vec3 look) {
+    private void seek(ServerLevel level, Hand hand, ServerPlayer player, Vec3 eye, Vec3 look, double keeps) {
         Entity had = hand.target;
-        if (had != null && (!isWorthChasing(level, player, had) || inView(level, had, eye, look, PLANE_KEEPS) < 0)) {
+        if (had != null && (!isWorthChasing(level, player, had) || inView(level, had, eye, look, keeps) < 0)) {
             if (!had.isAlive() || ++hand.astray >= KEEPS_TICKS) {
                 hand.forget();
                 had = null;
@@ -573,7 +610,10 @@ public final class VehicleArms {
         hand.astray = 0;
         hand.locked = Math.min(LOCK_TICKS, hand.locked + 1);
         hand.spot = Conv.core(HunterMissileEntity.middle(had));
-        Vec3 moving = had instanceof VehicleEntity one ? one.state().velocity() : Conv.core(had.getDeltaMovement().scale(20));
+        if (hand.kind == ShellKind.FIGHTER_GUN) {
+            return; // nobody is warned of a gun
+        }
+        Vec3 moving = moving(had);
         if (vehicle.tickCount % REACH_EVERY == 0 || hand.locked == 1) {
             VehicleState state = vehicle.state();
             hand.says = AirShot.reaches(letGo(state, state.position()), hand.spot, moving) ? 0 : OUT_OF_REACH;
@@ -804,6 +844,10 @@ public final class VehicleArms {
     }
 
     void unpack(List<Integer> in) {
+        if (in.size() == store.size() - 1 && spec.gunKind() == ShellKind.FIGHTER_GUN) { // saved before planes had a gun
+            in = new ArrayList<>(in);
+            in.add(in.size() - 1, 0);
+        }
         if (in.size() >= store.size()) {
             store.unpack(in);
         }

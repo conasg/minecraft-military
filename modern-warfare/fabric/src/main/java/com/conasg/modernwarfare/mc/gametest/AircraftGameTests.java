@@ -551,6 +551,24 @@ public class AircraftGameTests {
         }).thenSucceed();
     }
 
+    /** The gun fires along the nose, and with the pilot's eye where the ring is, the shells and the target meet. */
+    public void planeGunHitsAnAircraft(GameTestHelper helper) {
+        VehicleEntity prey = hovering(helper, 42);
+        Sortie sortie = new Sortie(helper, 1, HIGH, 40);
+        var arms = arms(sortie.plane);
+        java.util.function.Supplier<Vec3> ring = () -> Conv.mc(arms.sight(1).add(
+                arms.lead(prey.state().toWorld(prey.spec().balance()), prey.state().velocity(), 1).way().scale(40)));
+        helper.startSequence().thenExecuteFor(12, () -> sortie.fly(false, ring.get(), false, ShellKind.FIGHTER_GUN)).thenExecute(() -> {
+            check(arms.target(0) == prey.getId(), "it should know what it is shooting at");
+            check(sortie.left(ShellKind.FIGHTER_GUN) == 120 && prey.damage().isUnhurt(), "it waits for the trigger");
+        }).thenExecuteFor(10, () -> sortie.fly(false, ring.get(), true, ShellKind.FIGHTER_GUN)).thenExecute(() -> {
+            int left = sortie.left(ShellKind.FIGHTER_GUN);
+            check(left <= 111 && left >= 109, "twenty a second, leaving " + left);
+            check(sortie.plane.damage().isUnhurt(), "it hit itself");
+            sortie.end();
+        }).thenWaitUntil(() -> check(!prey.damage().isUnhurt(), "not one shell hit")).thenExecute(prey::discard).thenSucceed();
+    }
+
     /** It hears a radar that is switched on, and takes it out. */
     public void planeMissileFindsARadar(GameTestHelper helper) {
         BlockPos radar = new BlockPos(42, 4, 6);
@@ -639,13 +657,17 @@ public class AircraftGameTests {
             ItemStack napalm = new ItemStack(ModernWarfareRegistries.GRAVITY_BOMB_ITEM);
             MunitionConfig.write(napalm, new MunitionConfig(java.util.List.of(WarheadKind.NAPALM), false, false, false, false));
             for (ItemStack stack : new ItemStack[] {new ItemStack(ModernWarfareRegistries.INTERCEPTOR_ROCKET_ITEM), new ItemStack(ModernWarfareRegistries.RADAR_MISSILE),
-                    bunker, new ItemStack(ModernWarfareRegistries.GRAVITY_BOMB_ITEM), napalm}) {
+                    bunker, new ItemStack(ModernWarfareRegistries.GRAVITY_BOMB_ITEM), napalm, new ItemStack(ModernWarfareRegistries.FIGHTER_GUN_ROUNDS)}) {
                 player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(stack));
                 player.setItemInHand(InteractionHand.MAIN_HAND, stack);
                 parked.interact(player, InteractionHand.MAIN_HAND, parked.position());
             }
             loadEntity(copy, saveEntity(parked));
-            check(arms(copy).store().packed().equals(java.util.List.of(1, 1, 1, 2, 0)), "loaded: " + arms(copy).store().packed());
+            check(arms(copy).store().packed().equals(java.util.List.of(1, 1, 1, 2, 60, 0)), "loaded: " + arms(copy).store().packed());
+            CompoundTag old = saveEntity(parked);
+            old.putIntArray("Arms", new int[] {4, 2, 1, 2, 3}); // from before there was a gun
+            loadEntity(copy, old);
+            check(arms(copy).store().packed().equals(java.util.List.of(4, 2, 1, 2, 0, 3)), "from an old world: " + arms(copy).store().packed());
             parked.discard();
             player.discard();
             Sortie sortie = new Sortie(helper, 6, HIGH + 6, 30);

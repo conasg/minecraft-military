@@ -73,8 +73,8 @@ final class ArmsMeshes {
     ArmsMeshes(ResourceManager resources, String vehicle, ArmsSpec spec, RenderType paint) {
         this.spec = spec;
         this.paint = paint;
-        mount = spec.gun().map(g -> VehicleMeshes.load(resources, vehicle + "_gun_mount")).orElse(null);
-        gun = spec.gun().map(g -> VehicleMeshes.load(resources, vehicle + "_gun")).orElse(null);
+        mount = spec.gun().filter(g -> !g.isFixed()).map(g -> VehicleMeshes.load(resources, vehicle + "_gun_mount")).orElse(null);
+        gun = spec.gun().filter(g -> !g.isFixed()).map(g -> VehicleMeshes.load(resources, vehicle + "_gun")).orElse(null);
         pod = spec.pods().map(p -> VehicleMeshes.load(resources, vehicle + "_pod")).orElse(null);
         rocket = spec.pods().map(p -> VehicleMeshes.load(resources, vehicle + "_pod_rocket")).orElse(null);
         for (ShellKind kind : spec.rails().keySet()) {
@@ -94,7 +94,7 @@ final class ArmsMeshes {
     }
 
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose) {
-        spec.gun().ifPresent(built -> submitGun(poseStack, collector, light, pose, built));
+        spec.gun().filter(g -> !g.isFixed()).ifPresent(built -> submitGun(poseStack, collector, light, pose, built));
         spec.pods().ifPresent(built -> submitPods(poseStack, collector, light, pose, built));
         spec.rails().forEach((kind, rails) -> {
             Store store = Objects.requireNonNull(stores.get(kind));

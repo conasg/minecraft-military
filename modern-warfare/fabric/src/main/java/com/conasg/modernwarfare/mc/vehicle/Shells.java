@@ -132,7 +132,12 @@ public final class Shells {
 
     /** @param way one block long */
     static void fire(ServerLevel level, VehicleEntity gun, Entity gunner, ShellKind kind, Vec3 muzzle, Vec3 way) {
-        Flight shell = new Flight(level, gun, gunner, kind, muzzle, way.scale(kind.speed()));
+        fire(level, gun, gunner, kind, muzzle, way, Vec3.ZERO);
+    }
+
+    /** @param carried how fast the gun itself moves, in blocks per second, where that makes a difference */
+    static void fire(ServerLevel level, VehicleEntity gun, Entity gunner, ShellKind kind, Vec3 muzzle, Vec3 way, Vec3 carried) {
+        Flight shell = new Flight(level, gun, gunner, kind, muzzle, way.scale(kind.speed()).add(carried));
         FLYING.add(shell);
         ShellPayloads.tell(level, muzzle, new ShellPayloads.Shot(shell.id, gun.getId(), kind, muzzle, shell.velocity));
     }

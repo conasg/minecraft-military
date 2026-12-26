@@ -430,6 +430,8 @@ gun follows whichever helmet has it, and either seat can fire anything.
     tablet's FIRE page, in any direction, or else to the place the pilot looks at. 90 to 4000 blocks.
   - *Bombs, 4.* A new item that takes the warheads of a cruise missile at the Assembly Bench. The mark on the display shows
     where one would land. Below about one second of falling it is a dud, so that it cannot take the plane with it.
-- The gun of the real one is left out, as nobody asked for it.
+  - *Gun, 120 rounds.* A fixed 27 mm under the left of the belly, 20 shots a second, so six seconds in all. Its shells keep the
+    plane's speed. A cross shows where they go. For something that flies, a ring shows how far ahead of it to aim: with the
+    pilot's eye on the ring the nose follows, and the gun trims the last 3 degrees. Good to about 300 blocks.
 - A plane shot down or crashed with everything aboard explodes hard: all of it goes up.
 - Borrowed for now: the TOW's launch and the shells' whistle.

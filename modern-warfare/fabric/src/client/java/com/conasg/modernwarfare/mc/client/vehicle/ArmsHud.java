@@ -34,6 +34,8 @@ final class ArmsHud {
     private static final int HINT_TICKS = 200;
     /** How near the gun must be to where it should be to count as there, in degrees. */
     private static final double ON = 1.0;
+    /** The same for a plane's gun and the way to lead a target, as a cosine. */
+    private static final double ON_LEAD = Math.cos(Math.toRadians(1.2));
     /** A mark this close to the bottom of the screen is hidden behind what the player carries. */
     private static final int HOTBAR = 26;
 
@@ -111,6 +113,7 @@ final class ArmsHud {
                 case HUNTER, SEEKER -> drawMissile(g, mc, arms, chosen, seat, x, y, partialTick);
                 case HARM, CRUISE -> drawPlace(g, mc, arms, chosen, seat, x, y);
                 case BOMB -> drawBomb(g, mc, vehicle, x, y, partialTick);
+                case FIGHTER_GUN -> drawFixedGun(g, mc, arms, seat, x, y, partialTick);
                 default -> drawGun(g, mc, arms, seat, x, y, partialTick);
             }
         }
@@ -145,6 +148,54 @@ final class ArmsHud {
         if (!there && Math.abs(arms.turn(1) - arms.turn(0)) < 0.2 && off > 5) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.stop"), x, y - 30, AMBER);
         }
+    }
+
+    /**
+     * Where a plane's shells go now, as a cross, and round something that flies how far ahead of it to aim. The nose follows
+     * the pilot's eye, so with the eye on the ring the shells and the target meet.
+     */
+    private static void drawFixedGun(GuiGraphicsExtractor g, Minecraft mc, VehicleArms arms, int seat, int x, int y, float partialTick) {
+        Entity target = mc.level == null || arms.target(seat) < 0 ? null : mc.level.getEntity(arms.target(seat));
+        Spot lands = spot(g, arms.landing(seat, partialTick));
+        boolean there = false;
+        boolean far = false;
+        if (target != null) {
+            Vec3 middle = middle(target, partialTick);
+            Vec3 sight = arms.sight(partialTick);
+            Vec3 lead = arms.lead(middle, VehicleArms.moving(target), partialTick).way();
+            far = middle.sub(sight).length() > VehicleArms.GUN_REACH;
+            there = !far && lead.dot(arms.direction(partialTick)) > ON_LEAD;
+            int colour = there ? GREEN : AMBER;
+            Spot at = spot(g, middle);
+            if (at != null) {
+                corners(g, at, 8, colour);
+            }
+            Spot ring = far ? null : spot(g, sight.add(lead.scale(1000)));
+            if (ring != null) {
+                for (int i = 0; i < 24; i++) {
+                    int px = ring.x + (int) Math.round(8 * Math.sin(i * Math.PI / 12));
+                    int py = ring.y + (int) Math.round(8 * Math.cos(i * Math.PI / 12));
+                    g.fill(px, py, px + 1, py + 1, colour);
+                }
+                if (at != null) {
+                    dots(g, at, ring, colour);
+                }
+            }
+            String key = far ? "gun_far" : there ? "on_lead" : lead.dot(AirSight.aimed()) > ON_LEAD ? "nose_turns" : "lead";
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms." + key), x, y - 30, colour);
+        }
+        if (lands != null) {
+            int colour = there || target == null ? GREEN : DIM;
+            g.fill(lands.x - 5, lands.y, lands.x - 1, lands.y + 1, colour);
+            g.fill(lands.x + 2, lands.y, lands.x + 6, lands.y + 1, colour);
+            g.fill(lands.x, lands.y - 5, lands.x + 1, lands.y - 1, colour);
+            g.fill(lands.x, lands.y + 2, lands.x + 1, lands.y + 6, colour);
+        }
+    }
+
+    private static Vec3 middle(Entity target, float partialTick) {
+        return target instanceof VehicleEntity one ? one.state(partialTick).toWorld(one.spec().balance())
+                : Conv.core(target.getPosition(partialTick)).add(0, target.getBbHeight() / 2, 0);
     }
 
     /** A radar that a missile hears, or the place a cruise missile is sent to. */
@@ -232,9 +283,7 @@ final class ArmsHud {
         Entity target = mc.level == null || arms.target(seat) < 0 ? null : mc.level.getEntity(arms.target(seat));
         Spot at = new Spot(x, y);
         if (target != null) {
-            Vec3 middle = target instanceof VehicleEntity one ? one.state(partialTick).toWorld(one.spec().balance())
-                    : Conv.core(target.getPosition(partialTick)).add(0, target.getBbHeight() / 2, 0);
-            Spot seen = spot(g, middle);
+            Spot seen = spot(g, middle(target, partialTick));
             at = seen == null ? at : seen;
         }
         int half = 9 + 9 * (VehicleArms.LOCK_TICKS - locked) / VehicleArms.LOCK_TICKS;

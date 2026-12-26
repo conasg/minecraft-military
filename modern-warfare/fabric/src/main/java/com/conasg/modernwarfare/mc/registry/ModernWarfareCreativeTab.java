@@ -72,6 +72,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.SABOT_ROUND,
                 ModernWarfareRegistries.HOWITZER_SHELL,
                 ModernWarfareRegistries.CHAIN_GUN_ROUNDS,
+                ModernWarfareRegistries.FIGHTER_GUN_ROUNDS,
                 ModernWarfareRegistries.AIRCRAFT_ROCKETS,
                 ModernWarfareRegistries.HUNTER_MISSILE,
                 ModernWarfareRegistries.RADAR_MISSILE,

@@ -420,6 +420,8 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.HOWITZER));
     public static final Item CHAIN_GUN_ROUNDS = registerItem("chain_gun_rounds",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.CHAIN_GUN));
+    public static final Item FIGHTER_GUN_ROUNDS = registerItem("fighter_gun_rounds",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.FIGHTER_GUN));
     public static final Item AIRCRAFT_ROCKETS = registerItem("aircraft_rockets",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.ROCKET));
     public static final Item HUNTER_MISSILE = registerItem("hunter_missile",

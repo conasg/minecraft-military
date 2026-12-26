@@ -95,8 +95,8 @@ class AirLaunchTest {
 
     @Test
     void theCarriedStoresMatchTheirPlaces() {
-        assertEquals(List.of(ShellKind.SEEKER, ShellKind.HARM, ShellKind.CRUISE, ShellKind.BOMB), ARMS.choices(0, false));
-        for (ShellKind kind : ARMS.kinds()) {
+        assertEquals(List.of(ShellKind.SEEKER, ShellKind.HARM, ShellKind.CRUISE, ShellKind.BOMB, ShellKind.FIGHTER_GUN), ARMS.choices(0, false));
+        for (ShellKind kind : ARMS.rails().keySet()) {
             assertEquals(ARMS.room(kind), ARMS.rails().get(kind).places().size(), kind + " needs a place for each");
         }
     }

@@ -280,8 +280,9 @@ public final class Vehicles {
             220, gripenParts(), List.of(),
             Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
             new Fittings(lamps(0.10, 0.95, 4.63, 0.07), List.of(), Optional.empty(), 0.35),
-            Optional.empty(), Optional.of(new ArmsSpec(Optional.empty(), Optional.empty(), gripenStores(), new Vec3(0, 1.28, 5.75), -1,
-                    Map.of(ShellKind.SEEKER, 4, ShellKind.HARM, 2, ShellKind.CRUISE, 2, ShellKind.BOMB, 4), 8)),
+            Optional.empty(), Optional.of(new ArmsSpec(Optional.of(new ArmsSpec.Gun(new Vec3(0.40, 1.13, 1.70), 1.70, 3, -3, -3, 3, 60, 1)),
+                    Optional.empty(), gripenStores(), new Vec3(0, 1.28, 5.75), -1,
+                    Map.of(ShellKind.SEEKER, 4, ShellKind.HARM, 2, ShellKind.CRUISE, 2, ShellKind.BOMB, 4, ShellKind.FIGHTER_GUN, 120), 8)),
             Optional.of(new WingSpec(20, Math.toRadians(24), 4.0, 7.5, 13.0, 0.00212, 3.2, 5.0, 2.2)));
 
     private Vehicles() {

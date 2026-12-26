@@ -251,6 +251,14 @@ final class ShellEffects {
             return;
         }
         TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind(), LONGEST));
+        if (shot.kind() == ShellKind.FIGHTER_GUN) {
+            FLASHES.add(new Flash(Muzzle.of(arms), shot.muzzle(), 0.9f));
+            if (shot.id() % 3 == 0) { // the wind tears it away at once
+                SmokePuffs.add(shot.muzzle(), way.scale(12).add(SmokePuffs.jitter(0.6)), 3.0f, 0.16f, 0.8f, 0.5f, SmokePuffs.Look.grey(WHITE, 0.14f), 0f, 0);
+            }
+            MachineGunSound.heard(arms, away);
+            return;
+        }
         if (shot.kind() == ShellKind.ROCKET) {
             Vec3 back = shot.muzzle().subtract(way.scale(1.7));
             FLASHES.add(new Flash(null, back, 1.2f));

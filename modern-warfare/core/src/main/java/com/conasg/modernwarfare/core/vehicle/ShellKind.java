@@ -29,7 +29,9 @@ public enum ShellKind {
     /** A cruise missile dropped from a plane, with whatever warhead it was given. */
     CRUISE(80, 0, 0, 0, 0, 0, 0, 1, 0, 3, 0),
     /** A bomb that only falls. {@link com.conasg.modernwarfare.core.flight.BombFall} moves it. */
-    BOMB(0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0);
+    BOMB(0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0),
+    /** From the fixed gun of a fighter: like {@link #CHAIN_GUN}, but twice as many in the same time. */
+    FIGHTER_GUN(500, 28, 34, 100, 0, 1, 4, 60, 0, 0.01, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;

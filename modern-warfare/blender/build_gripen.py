@@ -36,6 +36,7 @@ STICK = (0, 1.52, 4.40)
 NOZZLE = (0, 1.81, -6.55)
 # Under each wing: how far out, how low, and from where to where along the plane. The places are in Vehicles.gripenStores
 PYLONS = [(1.72, 1.64, -3.0, -0.75), (2.40, 1.60, -3.1, -1.05), (3.05, 1.61, -3.3, -1.45)]
+GUN = (0.40, 1.13)
 SILL = 2.30
 
 # The hull from nose to tail: (z, half its width, bottom, top)
@@ -208,6 +209,9 @@ def body(s: Sheet, name: str = "gripen", burnt: bool = False) -> Part:
     quad(p, [(-0.13, 2.44, -2.60), (0.13, 2.44, -2.60), (0.13, 2.68, -2.60), (-0.13, 2.68, -2.60)], "dark", (0, 0, 1))
     # The camera below the nose, which looks out where Vehicles.GRIPEN has its sight
     p.lathe([("chassis", [(0.105, 1.43), (0.105, 1.34)][::-1]), ("dark", [(0.0, 1.235), (0.06, 1.25), (0.10, 1.30), (0.105, 1.34)])], frame((0, 0, 5.75), "y"), 10)
+    # The gun, in a blister under the left side of the belly. Its muzzle is in Vehicles.GRIPEN
+    p.lathe([("grey", [(0.0, 2.12), (0.07, 2.30), (0.11, 2.60), (0.105, 2.95), (0.06, 3.14)][::-1]), ("chassis", [(0.034, 3.10), (0.034, 3.40)][::-1]),
+             ("dark", [(0.034, 3.40), (0.0, 3.36)][::-1])], frame((GUN[0], GUN[1], 0), "z"), 10)
     # The racks for the bombs, two behind each other on either side
     for z in (-2.60, 0.90):
         for x in (0.30, -0.30):
@@ -318,6 +322,10 @@ def icons() -> None:
                           "....2344432.....", "...234444432....", "...234444432....", "...234444432....", "...yyyyyyyyy....", "...234444432....",
                           "....2344432.....", ".....23432......", "......ccc.......", "................"],
          {"2": "33382a", "3": "5b6249", "4": "717a5b", "y": "d9b23a", "c": "9da09c"})
+    icon("fighter_gun_rounds", ["................", "...a...a...a....", "..aab.aab.aab...", "..aab.aab.aab...", "..yyz.yyz.yyz...", "..aab.aab.aab...",
+                                "..ddd.ddd.ddd...", "..efg.efg.efg...", "..efg.efg.efg...", ".11111111111111.", ".12222222222223.", ".12yyyyy2222223.",
+                                ".12222222222223.", ".12222222222223.", ".13333333333333.", "................"],
+         {"a": "4a4d52", "b": "2f3236", "y": "d9b23a", "z": "a8842a", "d": "7a5a22", "e": "e0b45a", "f": "c2933c", "g": "8f6a28", "1": "7d858b", "2": "666e74", "3": "3f454a"})
     icon("radar_missile", ["............eed.", "...........eeed.", "..........peed..", ".........2ppd...", "........2pp3....", "...5...2pp3.....",
                            "...55.2pp3......", "....52pp3.......", "....2pp355......", "...2pp3.555.....", "..2yy3..........", ".52pp3..........",
                            ".552355.........", ".5555...........", ".f5.............", "................"],
