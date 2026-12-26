@@ -30,7 +30,6 @@ public final class SightHud {
     /** From its middle to its edge, as a share of the screen's height. */
     private static final double OPENING = 0.65;
     private static final int COLUMN = 56;
-    private static final int HINT_TICKS = 160;
     private static final int GIVEN_TICKS = 50;
     private static final int LOW = 15;
     private static final int LOW_BELT = 100;
@@ -60,6 +59,7 @@ public final class SightHud {
         double off = GunnerSight.kind() == ShellKind.MISSILE ? 0 : drawGun(g, mc, turret, player, w, h, partialTick);
         drawText(g, mc, turret, vehicle, w, h, off, partialTick);
         drawHeading(g, turret, w / 2, h - 34, partialTick);
+        VehicleKeys.draw(g);
         return true;
     }
 
@@ -183,17 +183,6 @@ public final class SightHud {
             }
         } else if (GunnerSight.sinceGiven() < GIVEN_TICKS) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.you_have_it"), w / 2, h / 2 - 56, GREEN);
-        }
-        if (GunnerSight.ticks() < HINT_TICKS || GunnerSight.sinceGiven() < HINT_TICKS) {
-            if (!GunnerSight.isWatching()) {
-                g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.fire_hint" + (turret.spec().artillery().isPresent() ? "_howitzer" : turret.tow() == null ? "_cannon" : ""),
-                        mc.options.keyAttack.getTranslatedKeyMessage(), VehicleKeys.name(VehicleKeys.SECOND_TRIGGER),
-                        VehicleKeys.name(VehicleKeys.CHANGE_WEAPON)),
-                        w / 2, h / 6, GREEN);
-            }
-            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.look_hint",
-                    VehicleKeys.name(VehicleKeys.THERMAL), mc.options.keyUse.getTranslatedKeyMessage()),
-                    w / 2, h / 6 + 11, GREEN);
         }
     }
 

@@ -218,7 +218,10 @@ How ours works.
 
 - Each seat has its own keys, in five groups in the game's Controls menu, and all of them can be changed. While somebody sits
   there the game's own keys on the same buttons do nothing: E slides the helicopter and does not open the inventory.
-- The keys are listed for ten seconds after sitting down, and whenever K is pressed.
+- The few keys that are of use at the moment come up at the bottom left, at most three: throttle, then "look up", then
+  wheels up, and so on. A line turns green when its key is pressed, leaves by itself after twelve seconds, and never comes
+  back once the key has been used three times or the line ignored six. Nothing is said while a missile is coming.
+- K lists every key of the seat. `/vehicle_hints off` silences the short hints, `reset` starts them again.
 - F gets out, only where the vehicle stands on the ground or in water. Sneaking never does. The Gripen's pilot can eject.
 - In creative mode hitting a vehicle removes it only when nobody is aboard, and not in the second after somebody got out.
 

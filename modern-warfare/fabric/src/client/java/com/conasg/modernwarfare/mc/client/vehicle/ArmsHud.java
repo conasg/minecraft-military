@@ -31,7 +31,6 @@ final class ArmsHud {
     private static final int DIM = 0xB0559C5F;
     private static final int AMBER = 0xFFFFB428;
     private static final int RED = 0xFFFF5A46;
-    private static final int HINT_TICKS = 200;
     /** How near the gun must be to where it should be to count as there, in degrees. */
     private static final double ON = 1.0;
     /** The same for a plane's gun and the way to lead a target, as a cosine. */
@@ -116,11 +115,6 @@ final class ArmsHud {
                 case FIGHTER_GUN -> drawFixedGun(g, mc, arms, seat, x, y, partialTick);
                 default -> drawGun(g, mc, arms, seat, x, y, partialTick);
             }
-        }
-        if (AirSight.ticks() < HINT_TICKS && !VehicleKeys.isListed()) {
-            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.hint", mc.options.keyAttack.getTranslatedKeyMessage(),
-                    VehicleKeys.name(VehicleKeys.CHANGE_WEAPON), mc.options.keyUse.getTranslatedKeyMessage(),
-                    VehicleKeys.name(VehicleKeys.DECOYS)), x, g.guiHeight() / 6 + 14, GREEN);
         }
     }
 

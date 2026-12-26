@@ -41,7 +41,6 @@ public final class GunnerSight {
     private static boolean thermal;
     private static ShellKind kind = ShellKind.EXPLOSIVE;
     private static int ticks;
-    private static boolean sitting;
     private static boolean watching;
     /** The use button is still down from last time. The game repeats a button that is held. */
     private static boolean pressed;
@@ -131,6 +130,7 @@ public final class GunnerSight {
         }
         if (isOn()) {
             pressed = true;
+            SeatHints.toggled();
             leave(player);
             return true;
         }
@@ -156,6 +156,7 @@ public final class GunnerSight {
         Vec3 aimed = mine.landing(1.0f).sub(mine.sight(1.0f)).normalize();
         face(player, yaw(aimed), pitch(aimed));
         player.playSound(SoundEvents.SPYGLASS_USE, 0.6f, 1.0f);
+        SeatHints.toggled();
         return true;
     }
 
@@ -168,16 +169,7 @@ public final class GunnerSight {
     /** The player has pressed the fire button. */
     public static void pull() {
         tapped = true;
-    }
-
-    /** Tells somebody who has just sat down at the sight how to begin. */
-    private static void explain(Minecraft mc, LocalPlayer player) {
-        boolean sits = worked(player) != null;
-        if (sits && !sitting) {
-            player.sendOverlayMessage(Component.translatable("message.modern_warfare.turret.sit",
-                    mc.options.keyUse.getTranslatedKeyMessage()));
-        }
-        sitting = sits;
+        SeatHints.used(Minecraft.getInstance().options.keyAttack);
     }
 
     private static void leave(LocalPlayer player) {
@@ -218,9 +210,6 @@ public final class GunnerSight {
         boolean hot = VehicleKeys.pressed(VehicleKeys.THERMAL);
         AirSight.tick(mc, change, hot);
         VehicleTurret mine = turret;
-        if (player != null) {
-            explain(mc, player);
-        }
         if (mine == null) {
             return;
         }
@@ -263,6 +252,7 @@ public final class GunnerSight {
             return AirSight.scroll(by);
         }
         zoom = Math.clamp(zoom + (by > 0 ? 1 : -1), 0, ZOOMS.length - 1);
+        SeatHints.zoomed();
         return true;
     }
 

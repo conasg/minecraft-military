@@ -97,6 +97,7 @@ public final class AirSight {
     /** The player has pressed the fire button. */
     public static void pull() {
         tapped = true;
+        SeatHints.used(Minecraft.getInstance().options.keyAttack);
     }
 
     /** The player has pressed the use button. @return whether that was meant for the sight */
@@ -114,6 +115,7 @@ public final class AirSight {
             return false;
         }
         pressed = true;
+        SeatHints.toggled();
         if (on) {
             leave(player);
         } else {
@@ -249,6 +251,7 @@ public final class AirSight {
             return false;
         }
         zoom = Math.clamp(zoom + (by > 0 ? 1 : -1), 0, ZOOMS.length - 1);
+        SeatHints.zoomed();
         return true;
     }
 

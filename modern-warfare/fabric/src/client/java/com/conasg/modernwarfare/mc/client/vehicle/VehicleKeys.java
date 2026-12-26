@@ -1,6 +1,8 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
+import com.conasg.modernwarfare.core.vehicle.Coach;
+import com.conasg.modernwarfare.core.vehicle.SeatTip;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.FpvController;
@@ -12,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -81,13 +84,20 @@ public final class VehicleKeys {
             List.of(GET_OUT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, RADAR, LOOK_AROUND, EJECT_HOLD, EJECT, CHANGE_WEAPON, THERMAL, DECOYS),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, JACKS, CHANGE_WEAPON, THERMAL, SMOKE, AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER));
 
-    /** How long the list of keys stays after somebody sits down, in ticks. */
-    private static final int SHOWN_FOR = 200;
     private static final int LINE = 10;
+    /** More lines than this go into two columns, so that the list stays below the middle of the screen. */
+    private static final int LONG = 8;
+    private static final int MARGIN = 6;
+    private static final int GAP = 14;
+    private static final int HOTBAR = 186;
+    private static final int HOTBAR_TALL = 24;
+    private static final float COMES_UP = 10;
+    private static final int KEY = 0xFFFFD24A;
+    private static final int PLAIN = 0xFFE6E6E6;
+    private static final int DONE = 0xFF7DFF8C;
 
     private static List<KeyMapping> active = List.of();
     private static boolean shown;
-    private static int left;
 
     private VehicleKeys() {
     }
@@ -100,6 +110,7 @@ public final class VehicleKeys {
 
     static void register() {
         ALL.forEach(KeyMappingHelper::registerKeyMapping);
+        SeatHints.register();
     }
 
     /** 1, -1 or 0 if neither or both are down. */
@@ -109,6 +120,14 @@ public final class VehicleKeys {
 
     /** Whether it has been pressed since the last time somebody asked. */
     static boolean pressed(KeyMapping key) {
+        boolean pressed = drain(key);
+        if (pressed && active.contains(key)) {
+            SeatHints.used(key);
+        }
+        return pressed;
+    }
+
+    private static boolean drain(KeyMapping key) {
         boolean pressed = false;
         while (key.consumeClick()) {
             pressed = true;
@@ -118,6 +137,12 @@ public final class VehicleKeys {
 
     static Component name(KeyMapping key) {
         return key.getTranslatedKeyMessage();
+    }
+
+    /** The same, but shorter for the mouse, whose buttons the game calls "Left Button" and "Right Button". */
+    private static Component button(KeyMapping key) {
+        return key.matches(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_LEFT)) ? Component.translatable("gui.modern_warfare.keys.left_click")
+                : key.matches(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_RIGHT)) ? Component.translatable("gui.modern_warfare.keys.right_click") : name(key);
     }
 
     static Component eject() {
@@ -161,21 +186,20 @@ public final class VehicleKeys {
             active = now;
             // A key held since before belonged to something else. Held on, it now belongs to whoever has it from here
             KeyMapping.releaseAll();
-            ALL.forEach(VehicleKeys::pressed);
+            ALL.forEach(VehicleKeys::drain);
             if (mc.gui.screen() == null) {
                 KeyMapping.setAll();
             }
-            left = now.isEmpty() ? 0 : satDown || left > 0 ? SHOWN_FOR : 0;
+            shown = shown && !now.isEmpty();
             if (satDown && player != null) {
                 // In place of the game's own, which says that sneaking does it
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.sat_down", name(GET_OUT), name(SHOW_KEYS)));
             }
         }
-        left = Math.max(0, left - 1);
         if (pressed(SHOW_KEYS) && !active.isEmpty()) {
-            shown = !(shown || left > 0);
-            left = 0;
+            shown = !shown;
         }
+        SeatHints.tick(mc, active);
     }
 
     private static List<KeyMapping> of(VehicleEntity vehicle, int seat) {
@@ -228,10 +252,13 @@ public final class VehicleKeys {
             List.of(TURN_LEFT, TURN_RIGHT), List.of(SLIDE_LEFT, SLIDE_RIGHT), List.of(CLIMB, SINK), List.of(THROTTLE_UP, THROTTLE_DOWN),
             List.of(ROLL_LEFT, ROLL_RIGHT), List.of(EJECT_HOLD, EJECT), List.of(AIM_UP, AIM_DOWN), List.of(AIM_LEFT, AIM_RIGHT));
 
-    private record Line(Component keys, Component what) {
+    private record Line(Component keys, Component what, float strength, boolean done) {
+        private Line(Component keys, Component what) {
+            this(keys, what, 1, false);
+        }
     }
 
-    private static List<Line> lines() {
+    private static List<Line> all(Minecraft mc) {
         List<Line> lines = new ArrayList<>();
         for (KeyMapping key : active) {
             List<KeyMapping> pair = TOGETHER.stream().filter(p -> p.contains(key)).findFirst().orElse(List.of(key));
@@ -240,29 +267,75 @@ public final class VehicleKeys {
                 lines.add(new Line(keys, Component.translatable(key.getName() + ".short")));
             }
         }
+        if (active.contains(CHANGE_WEAPON)) {
+            // With a weapon in hand, the mouse belongs to it
+            lines.addAll(0, List.of(new Line(button(mc.options.keyAttack), Component.translatable("gui.modern_warfare.keys.fire")),
+                    new Line(button(mc.options.keyUse), Component.translatable("gui.modern_warfare.keys.sight")),
+                    new Line(Component.translatable("gui.modern_warfare.keys.wheel"), SeatHints.what(SeatTip.ZOOM))));
+        }
+        return lines;
+    }
+
+    /** The few that are of use now. They come up slowly and turn green when their key has been pressed. */
+    private static List<Line> some() {
+        List<Line> lines = new ArrayList<>();
+        for (Coach.Line one : SeatHints.lines()) {
+            List<KeyMapping> keys = SeatHints.keys(one.tip());
+            Component label = one.tip() == SeatTip.EJECT ? eject()
+                    : keys.isEmpty() ? Component.translatable(one.tip() == SeatTip.ZOOM ? "gui.modern_warfare.keys.wheel" : "gui.modern_warfare.keys.mouse")
+                    : ComponentUtils.formatList(keys, Component.literal(" "), VehicleKeys::button);
+            lines.add(new Line(label, SeatHints.what(one.tip()), Math.min(1, one.shown() / COMES_UP), one.done()));
+        }
         return lines;
     }
 
     static boolean isListed() {
-        return !active.isEmpty() && (shown || left > 0);
+        return !active.isEmpty() && shown;
     }
 
-    /** The keys of this seat, for a while after sitting down and whenever they are asked for. */
+    /** Bottom left, beside the hotbar and below the chat: every key of this seat if asked for, else the few of use now. */
     public static void draw(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!isListed() || mc.gui.screen() != null) {
+        if (active.isEmpty() || mc.gui.screen() != null) {
             return;
         }
-        List<Line> lines = lines();
-        int wide = lines.stream().mapToInt(l -> mc.font.width(l.keys)).max().orElse(0);
-        int across = lines.stream().mapToInt(l -> mc.font.width(l.what)).max().orElse(0);
-        int x = 6;
-        int y = g.guiHeight() - LINE * lines.size() - 6;
-        g.fill(x - 4, y - 4, x + wide + across + 12, y + LINE * lines.size() + 2, 0x90000000);
+        List<Line> lines = shown ? all(mc) : some();
+        if (lines.isEmpty()) {
+            return;
+        }
+        int rows = lines.size() > LONG ? (lines.size() + 1) / 2 : lines.size();
+        List<Line> first = lines.subList(0, rows);
+        List<Line> second = lines.subList(rows, lines.size());
+        int middle = MARGIN + width(mc, first) + GAP;
+        int right = second.isEmpty() ? middle - GAP + 4 : middle + width(mc, second) + 4;
+        // Beside the hotbar if there is room for it there, else above
+        int bottom = g.guiHeight() - 4 - (!GunnerSight.isOn() && right > (g.guiWidth() - HOTBAR) / 2 ? HOTBAR_TALL : 0);
+        int top = bottom - LINE * rows;
+        float strongest = (float) lines.stream().mapToDouble(l -> l.strength).max().orElse(1);
+        g.fill(MARGIN - 4, top - 3, right, bottom, faded(shown ? 0xD8000000 : 0x90000000, strongest));
+        drawColumn(g, mc, first, MARGIN, top);
+        drawColumn(g, mc, second, middle, top);
+    }
+
+    private static int keysWidth(Minecraft mc, List<Line> lines) {
+        return lines.stream().mapToInt(l -> mc.font.width(l.keys)).max().orElse(0) + 8;
+    }
+
+    private static int width(Minecraft mc, List<Line> lines) {
+        return keysWidth(mc, lines) + lines.stream().mapToInt(l -> mc.font.width(l.what)).max().orElse(0);
+    }
+
+    private static void drawColumn(GuiGraphicsExtractor g, Minecraft mc, List<Line> lines, int x, int top) {
+        int across = x + keysWidth(mc, lines);
+        int y = top;
         for (Line line : lines) {
-            g.text(mc.font, line.keys, x, y, 0xFFFFD24A);
-            g.text(mc.font, line.what, x + wide + 8, y, 0xFFE6E6E6);
+            g.text(mc.font, line.keys, x, y, faded(line.done ? DONE : KEY, line.strength));
+            g.text(mc.font, line.what, across, y, faded(line.done ? DONE : PLAIN, line.strength));
             y += LINE;
         }
+    }
+
+    private static int faded(int colour, float strength) {
+        return (Math.max(8, Math.round((colour >>> 24) * strength)) << 24) | (colour & 0xFFFFFF);
     }
 }
