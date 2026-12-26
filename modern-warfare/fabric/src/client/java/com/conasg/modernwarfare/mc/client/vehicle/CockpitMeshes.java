@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Cockpit;
 import com.conasg.modernwarfare.core.vehicle.Instruments;
+import com.conasg.modernwarfare.core.vehicle.MapView;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec.Job;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec.Shape;
@@ -28,6 +29,7 @@ import com.conasg.modernengineering.mc.client.display.IrisRenderGuard;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -71,6 +73,7 @@ final class CockpitMeshes {
     private static final int AMBER = 0xFFFFB43C;
     private static final int RED = 0xFFFF4A34;
     private static final int BLUE = 0xFF6FB4FF;
+    private static final int SHADE = 0xFF101410;
     private static final int WHITE = 0xFFE8F4E8;
 
     /**
@@ -671,34 +674,37 @@ final class CockpitMeshes {
         }
     }
 
-    /** The land around with the vehicle in the middle, and beside it how everything is. */
+    /** The land around with the vehicle in the middle and its nose up, and beside it how everything is. */
     private static void drawMap(PanelCanvas c, PanelSpec.Screen s, Pose pose) {
         double size = s.height() - 0.010;
         double x0 = s.x() - s.width() / 2 + 0.005;
         double y1 = s.y() + s.height() / 2 - 0.005;
-        double cell = size / GroundPicture.CELLS;
-        int[] land = GroundPicture.around(pose.vehicle, pose.x, pose.z);
-        for (int i = 0; i < land.length; i++) {
-            if (land[i] != 0) {
-                c.rect(x0 + i % GroundPicture.CELLS * cell, y1 - (i / GroundPicture.CELLS + 1) * cell, cell, cell, land[i]);
+        double mx = x0 + size / 2;
+        double my = y1 - size / 2;
+        MapView view = MapView.of(pose.x, pose.z, pose.heading, size / 2, size / (GroundPicture.SHOWN * GroundPicture.BLOCKS));
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) {
+            GroundPicture land = GroundPicture.around(level, pose.vehicle, pose.x, pose.z);
+            for (int i = 0; i < land.colours().length; i++) {
+                if (land.colours()[i] != 0) {
+                    c.shape(mx, my, view.square((land.west() + i % GroundPicture.CELLS) * (double) GroundPicture.BLOCKS,
+                            (land.north() + i / GroundPicture.CELLS) * (double) GroundPicture.BLOCKS, GroundPicture.BLOCKS), land.colours()[i]);
+                }
             }
         }
         c.over();
-        // East is to the right and south is down
-        double mx = x0 + size / 2;
-        double my = y1 - size / 2;
-        if (pose.armed) {
-            double gun = pose.heading + Math.toRadians(pose.tells.turn());
-            c.line(mx, my, mx + Math.sin(gun) * 0.060, my - Math.cos(gun) * 0.060, 0.0025, AMBER);
-        } else if (pose.rack != null) {
-            double tubes = pose.heading + Math.toRadians(pose.rack.turn);
-            c.line(mx, my, mx + Math.sin(tubes) * 0.060, my - Math.cos(tubes) * 0.060, 0.0025, AMBER);
+        MapView.Spot north = view.north(0.009);
+        c.rect(mx + north.right() - 0.007, my + north.up() - 0.007, 0.014, 0.014, SHADE);
+        // The nose is always up, so a gun or launcher shows how far it is turned from it
+        Rack rack = pose.rack;
+        if (pose.armed || rack != null) {
+            double turn = Math.toRadians(rack == null || pose.armed ? pose.tells.turn() : rack.turn);
+            c.line(mx, my, mx - Math.sin(turn) * 0.060, my + Math.cos(turn) * 0.060, 0.0025, AMBER);
         }
         c.over();
-        double fx = Math.sin(pose.heading);
-        double fy = -Math.cos(pose.heading);
+        c.text("N", mx + north.right(), my + north.up(), 0.009, 0.02, 0, WHITE);
         for (int side = -1; side <= 1; side += 2) {
-            c.line(mx + fx * 0.013, my + fy * 0.013, mx - fx * 0.008 + side * fy * 0.008, my - fy * 0.008 - side * fx * 0.008, 0.004, WHITE);
+            c.line(mx, my + 0.013, mx + side * 0.008, my - 0.008, 0.004, WHITE);
         }
         double left = x0 + size + 0.012;
         double right = s.x() + s.width() / 2 - 0.006;

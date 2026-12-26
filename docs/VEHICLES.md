@@ -225,6 +225,11 @@ How ours works.
 - F gets out, only where the vehicle stands on the ground or in water. Sneaking never does. The Gripen's pilot can eject.
 - In creative mode hitting a vehicle removes it only when nobody is aboard, and not in the second after somebody got out.
 
+### Map in the cockpit
+
+- It shows 80 blocks to each side, turns so that the vehicle always points up, and has an N on the edge where north is. The
+  tablet and the minimap keep north up.
+
 ### Parachute
 
 - Worn like an elytra, made of wool, string, leather and an iron ingot. Space opens it while falling. It sinks 3.4 blocks a

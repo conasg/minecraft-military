@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import com.conasg.modernwarfare.core.vehicle.MapView;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
@@ -43,6 +44,21 @@ final class PanelCanvas {
     void rect(double x, double y, double width, double height, int colour) {
         shapes.add(new Shape(new float[] {(float) x, (float) (x + width), (float) (x + width), (float) x},
                 new float[] {(float) y, (float) y, (float) (y + height), (float) (y + height)}, above, colour));
+    }
+
+    /** Anything without dents, given by its corners around a point. */
+    void shape(double x, double y, List<MapView.Spot> corners, int colour) {
+        for (int i = 1; i + 1 < corners.size(); i += 2) {
+            // Four corners at a time from the first. A shape with an odd number ends in one that has two of them in one place
+            MapView.Spot[] four = {corners.getFirst(), corners.get(i), corners.get(i + 1), corners.get(Math.min(i + 2, corners.size() - 1))};
+            float[] xs = new float[4];
+            float[] ys = new float[4];
+            for (int k = 0; k < 4; k++) {
+                xs[k] = (float) (x + four[k].right());
+                ys[k] = (float) (y + four[k].up());
+            }
+            shapes.add(new Shape(xs, ys, above, colour));
+        }
     }
 
     /** The edge of one. */

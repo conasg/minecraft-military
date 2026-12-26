@@ -309,10 +309,11 @@ public final class VehicleKeys {
         int middle = MARGIN + width(mc, first) + GAP;
         int right = second.isEmpty() ? middle - GAP + 4 : middle + width(mc, second) + 4;
         // Beside the hotbar if there is room for it there, else above
-        int bottom = g.guiHeight() - 4 - (!GunnerSight.isOn() && right > (g.guiWidth() - HOTBAR) / 2 ? HOTBAR_TALL : 0);
+        boolean above = !GunnerSight.isOn() && right > (g.guiWidth() - HOTBAR) / 2;
+        int bottom = g.guiHeight() - 4 - (above ? HOTBAR_TALL : 0);
         int top = bottom - LINE * rows;
         float strongest = (float) lines.stream().mapToDouble(l -> l.strength).max().orElse(1);
-        g.fill(MARGIN - 4, top - 3, right, bottom, faded(shown ? 0xD8000000 : 0x90000000, strongest));
+        g.fill(MARGIN - 4, top - 3, right, bottom, faded(shown || above ? 0xE8000000 : 0x90000000, strongest)); // up there the chat may be behind it
         drawColumn(g, mc, first, MARGIN, top);
         drawColumn(g, mc, second, middle, top);
     }

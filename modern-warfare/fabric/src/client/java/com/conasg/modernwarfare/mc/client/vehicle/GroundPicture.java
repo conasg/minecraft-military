@@ -5,48 +5,62 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** A small map of the land around a vehicle, from what this computer has loaded. North is at the top, as on the tablet. */
-final class GroundPicture {
+import java.util.HashMap;
+import java.util.Map;
 
-    /** Squares along each side, and how many blocks each one stands for. */
-    static final int CELLS = 32;
+/**
+ * The land around a vehicle for the map in its cockpit, from what this computer has loaded. The squares lie still in the
+ * world, so that the map can slide and turn over them.
+ *
+ * @param west    the first square along each row, counted in squares from the middle of the world
+ * @param north   the first row
+ * @param colours a row at a time from the north west. 0 is land that is not loaded
+ */
+record GroundPicture(ClientLevel level, long taken, int west, int north, int[] colours) {
+
+    /** Squares that the map shows along each side, and how many blocks each one stands for. */
+    static final int SHOWN = 32;
     static final int BLOCKS = 5;
+    /** Enough for the map's corners whichever way it is turned, and to move on a little before it has to be taken anew. */
+    static final int CELLS = 54;
+    private static final int SPARE = (CELLS - (int) Math.ceil(SHOWN * Math.sqrt(2))) / 2 - 1;
     private static final long REFRESH = 20;
+    private static final long FORGET = 200;
     private static final double DIM = 0.55;
 
-    private static final int[] COLOURS = new int[CELLS * CELLS];
-    private static int vehicle = -1;
-    private static long taken;
+    private static final Map<Integer, GroundPicture> TAKEN = new HashMap<>();
 
-    private GroundPicture() {
+    static GroundPicture around(ClientLevel level, int id, double x, double z) {
+        int west = (int) Math.floor(x / BLOCKS) - CELLS / 2;
+        int north = (int) Math.floor(z / BLOCKS) - CELLS / 2;
+        long now = level.getGameTime();
+        GroundPicture last = TAKEN.get(id);
+        if (last == null || last.level != level || Math.abs(now - last.taken) >= REFRESH || Math.abs(west - last.west) > SPARE || Math.abs(north - last.north) > SPARE) {
+            TAKEN.values().removeIf(p -> p.level != level || Math.abs(now - p.taken) > FORGET);
+            last = new GroundPicture(level, now, west, north, look(level, west, north));
+            TAKEN.put(id, last);
+        }
+        return last;
     }
 
-    /** The colour of each square, a row at a time from the north west. 0 is land that is not loaded. */
-    static int[] around(int id, double x, double z) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || (id == vehicle && Math.abs(level.getGameTime() - taken) < REFRESH)) {
-            return COLOURS;
-        }
-        vehicle = id;
-        taken = level.getGameTime();
+    private static int[] look(ClientLevel level, int west, int north) {
+        int[] colours = new int[CELLS * CELLS];
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         int[] above = new int[CELLS];
         for (int row = 0; row < CELLS; row++) {
             for (int i = 0; i < CELLS; i++) {
-                int bx = (int) Math.floor(x + (i - CELLS / 2.0 + 0.5) * BLOCKS);
-                int bz = (int) Math.floor(z + (row - CELLS / 2.0 + 0.5) * BLOCKS);
-                int colour = 0;
+                int bx = (west + i) * BLOCKS + BLOCKS / 2;
+                int bz = (north + row) * BLOCKS + BLOCKS / 2;
                 if (level.hasChunk(bx >> 4, bz >> 4)) {
                     int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz) - 1;
                     at.set(bx, y, bz);
                     int step = row == 0 ? 0 : Integer.signum(y - above[i]);
-                    colour = shade(level.getBlockState(at).getMapColor(level, at).col, DIM * (1 + 0.22 * step));
+                    colours[row * CELLS + i] = shade(level.getBlockState(at).getMapColor(level, at).col, DIM * (1 + 0.22 * step));
                     above[i] = y;
                 }
-                COLOURS[row * CELLS + i] = colour;
             }
         }
-        return COLOURS;
+        return colours;
     }
 
     private static int shade(int rgb, double by) {
