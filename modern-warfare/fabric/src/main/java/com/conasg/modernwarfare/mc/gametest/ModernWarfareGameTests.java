@@ -64,6 +64,9 @@ public final class ModernWarfareGameTests {
         reg("aircraft_is_hit_by_a_real_missile", aircraftGameTests::aircraftIsHitByARealMissile);
         reg("aircraft_pilot_alone_fires_everything", aircraftGameTests::aircraftPilotAloneFiresEverything);
         reg("aircraft_is_loaded_on_the_ground", aircraftGameTests::aircraftIsLoadedOnTheGround);
+        reg("aircraft_decoys_draw_rockets_away", aircraftGameTests::aircraftDecoysDrawRocketsAway);
+        reg("aircraft_is_unhurt_by_a_fooled_rocket", aircraftGameTests::aircraftIsUnhurtByAFooledRocket);
+        reg("aircraft_decoys_draw_missiles_away", aircraftGameTests::aircraftDecoysDrawMissilesAway);
         VehicleGameTests vehicleGameTests = new VehicleGameTests();
         reg("vehicle_seats_its_crew_and_lets_them_swap", vehicleGameTests::vehicleSeatsItsCrewAndLetsThemSwap);
         reg("vehicle_is_hurt_and_mended", vehicleGameTests::vehicleIsHurtAndMended);

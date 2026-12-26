@@ -6,8 +6,10 @@ import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.flight.Flight;
 import com.conasg.modernwarfare.core.flight.FlightController;
 import com.conasg.modernwarfare.core.flight.RailLaunch;
+import com.conasg.modernwarfare.core.intercept.DecoyCloud;
 import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
+import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.warhead.ImpactContext;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.core.warhead.WarheadRegistry;
@@ -20,6 +22,7 @@ import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
 import com.conasg.modernwarfare.mc.radar.Iff;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -321,6 +324,8 @@ public class CruiseMissileEntity extends Entity {
                 tickChaffDispenser(server);
             } else if (checkInterceptorChaffSpoof(server)) {
                 return;
+            } else if (interceptionThreat() instanceof VehicleEntity aircraft) {
+                aircraft.warn(Threat.Kind.MISSILE, this, Conv.mc(v));
             }
         }
 
@@ -860,7 +865,7 @@ public class CruiseMissileEntity extends Entity {
         if (chaffDecoyed || interceptionTarget == null || interceptionTarget.entity() == null) {
             return false;
         }
-        var decoy = ChaffDecoyManager.rollInFlightDecoy(server, position(), rolledChaffClouds);
+        var decoy = ChaffDecoyManager.rollInFlightDecoy(server, position(), DecoyCloud.REACH, rolledChaffClouds);
         if (decoy.isEmpty()) {
             return false;
         }

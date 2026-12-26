@@ -18,6 +18,7 @@ import com.conasg.modernwarfare.core.vehicle.Shelter;
 import com.conasg.modernwarfare.core.vehicle.SmokeSpec;
 import com.conasg.modernwarfare.core.vehicle.TrackSpec;
 import com.conasg.modernwarfare.core.vehicle.TowLauncher;
+import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
@@ -527,6 +528,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return isFlying() && !damage.isBurning() && !damage.isWreck() && !damage.isLost(PartSpec.Kind.ROTOR);
     }
 
+    /** Tells the crew that something is after them, if this is an aircraft. Call it every tick for as long as it is. */
+    public void warn(Threat.Kind kind, Entity from, Vec3 velocity) {
+        if (arms != null) {
+            arms.threats().note(kind, from, velocity);
+        }
+    }
+
     /** Where a missile coming from there bursts. */
     public Vec3 besideHull(Vec3 from) {
         Vec3 middle = Conv.mc(body.state().toWorld(spec.balance()));
@@ -834,7 +842,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     private void fireSmoke(ServerLevel level, Player player, int seat) {
         if (arms != null) {
-            if (arms.throwDecoys(level)) {
+            if (arms.throwDecoys()) {
                 shareArms();
             } else if (arms.store().decoys() == 0) {
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.helicopter.no_decoys"));

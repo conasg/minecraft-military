@@ -75,6 +75,24 @@
       }
     ]
   },
+  "warning_radar": {
+    "subtitle": "subtitles.modern_warfare.warning_radar",
+    "sounds": [
+      "modern_warfare:warning_radar"
+    ]
+  },
+  "warning_lock": {
+    "subtitle": "subtitles.modern_warfare.warning_lock",
+    "sounds": [
+      "modern_warfare:warning_lock"
+    ]
+  },
+  "warning_missile": {
+    "subtitle": "subtitles.modern_warfare.warning_missile",
+    "sounds": [
+      "modern_warfare:warning_missile"
+    ]
+  },
   "siren": {
     "subtitle": "subtitles.modern_warfare.siren",
     "sounds": [

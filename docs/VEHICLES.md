@@ -382,11 +382,18 @@ gun follows whichever helmet has it, and either seat can fire anything.
   the pilot looks, then fires. From a hover that takes up to 3 seconds. The pods tip 20 degrees up and down.
 - **Missiles:** 8 Hellfires. Keep a target in view for 0.8 s and it is locked: vehicles, drones, monsters and players who are
   not in the same team, or else the spot looked at. After that it needs no help. It climbs and comes down from above.
-- **Decoys:** 8. They work on anti-air missiles as a Storm Shadow's chaff does. One Chaff Module fills four.
+- **Decoys:** 8. One press throws four flares with foil in under a second, left and right in turn. One Chaff Module fills four.
+  They fool anti-air rockets and other helicopters' Hellfires. Thrown one to one and a half seconds before the rocket
+  arrives they work about four times in five or better. In a hover there is more time; at speed, decoys thrown early are
+  left behind. A rocket fooled at the last moment bursts too far off to hurt, and a fooled Hellfire swerves past and breaks up.
+- **Warnings:** "RADAR SEES YOU" with one chirp, "LOCKED ON TO YOU" while somebody aims a missile, then "MISSILE IN 4" with
+  beeps that hurry, and "DECOYS NOW" at the right moment. An arrow points to each: up is where the player looks, down is
+  behind them. Both seats get them. Radars on the crew's own side do not count. Guns, lasers and wire-guided missiles
+  give no warning.
 - Loaded from outside or from the seats, but only on the ground. One from the bay comes empty.
 - In third person the view is over the top of the machine, so that the crosshair is clear of it.
 - Sounds are borrowed for now: the Bradley's cannon a little lower, and the TOW's launch, higher for rockets.
-- Not yet: other kinds of rocket, and a warning that something has locked on.
+- Not yet: other kinds of rocket.
 
 ### Planes, later
 

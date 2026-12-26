@@ -5,16 +5,19 @@ import com.conasg.modernengineering.core.CableType;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
+import com.conasg.modernwarfare.mc.CiwsBlockEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileItem;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.DroneType;
+import com.conasg.modernwarfare.mc.LaserTurretBlockEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -33,6 +36,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -140,6 +144,28 @@ final class GameTestFixtures {
         String got = CruiseMissileItem.warheadOf(new ItemStack(round)).id();
         if (!expectedId.equals(got)) {
             throw assertFail("round should carry " + expectedId + " warhead, got " + got);
+        }
+    }
+
+    /**
+     * Takes away the guns, lasers and batteries that finished tests have left standing nearby. They are still loaded and
+     * shoot at anything that flies. Only for batches in which no other test has any.
+     */
+    static void removeForeignGuns(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos middle = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
+        for (int cx = middle.x() - 16; cx <= middle.x() + 16; cx++) {
+            for (int cz = middle.z() - 16; cz <= middle.z() + 16; cz++) {
+                if (!level.hasChunk(cx, cz)) {
+                    continue;
+                }
+                for (BlockEntity be : List.copyOf(level.getChunk(cx, cz).getBlockEntities().values())) {
+                    if ((be instanceof CiwsBlockEntity || be instanceof LaserTurretBlockEntity || be instanceof BatteryBlockEntity)
+                            && !helper.getBounds().contains(Vec3.atCenterOf(be.getBlockPos()))) {
+                        level.removeBlock(be.getBlockPos(), false);
+                    }
+                }
+            }
         }
     }
 

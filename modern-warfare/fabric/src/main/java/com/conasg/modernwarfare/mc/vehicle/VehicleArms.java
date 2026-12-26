@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.intercept.DecoySalvo;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.AirArms;
 import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
@@ -7,6 +8,7 @@ import com.conasg.modernwarfare.core.vehicle.GunMount;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.NoseAim;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
@@ -57,12 +59,17 @@ public final class VehicleArms {
     private final VehicleEntity vehicle;
     private final ArmsSpec spec;
     private final AirArms store;
+    /** Where decoys leave its left side: low at the back, clear of the crew's view. */
+    private static final Vec3 THROWS_FROM = new Vec3(1.2, 1.4, -4.0);
+
     private final GunMount gun;
     private final Random random = new Random();
     private final Hand[] hands;
     private Vec3 gunWanted = new Vec3(0, 0, 1);
     private boolean gunHeld;
     private double podRaise;
+    private final DecoySalvo salvo = new DecoySalvo();
+    private final ThreatWatch threats;
 
     // Client
     private double turnBefore;
@@ -100,6 +107,7 @@ public final class VehicleArms {
         this.spec = spec;
         this.store = new AirArms(spec);
         this.gun = new GunMount(spec.gun());
+        this.threats = new ThreatWatch(vehicle);
         this.hands = new Hand[vehicle.spec().seats().size()];
         for (int i = 0; i < hands.length; i++) {
             hands[i] = new Hand();
@@ -219,6 +227,8 @@ public final class VehicleArms {
         turnBefore = gun.turn();
         raiseBefore = gun.raise();
         store.tick();
+        throwOne(level);
+        threats.tick(level);
         gunHeld = false;
         boolean podsHeld = false;
         VehicleState state = vehicle.state();
@@ -343,6 +353,9 @@ public final class VehicleArms {
         if (had != null && inView(level, had, eye, look) > 0) {
             hand.astray = 0;
             hand.locked = Math.min(LOCK_TICKS, hand.locked + 1);
+            if (had instanceof VehicleEntity one) {
+                one.warn(Threat.Kind.LOCK, vehicle, Conv.mc(vehicle.state().velocity()));
+            }
             return;
         }
         if (had != null && ++hand.astray < KEEPS_TICKS) {
@@ -384,13 +397,27 @@ public final class VehicleArms {
         return true;
     }
 
+    /** What is after the aircraft. */
+    public ThreatWatch threats() {
+        return threats;
+    }
+
     /** Throws out strips and flares that draw missiles away. @return whether there were any */
-    boolean throwDecoys(ServerLevel level) {
+    boolean throwDecoys() {
         if (!store.throwDecoys()) {
             return false;
         }
-        ChaffDecoyManager.deployBurst(level, vehicle.position().add(0, 1.5, 0), Conv.mc(vehicle.state().forward()));
+        salvo.start();
         return true;
+    }
+
+    private void throwOne(ServerLevel level) {
+        if (!salvo.tick()) {
+            return;
+        }
+        VehicleState state = vehicle.state();
+        Vec3 from = state.toWorld(new Vec3(salvo.side() * THROWS_FROM.x(), THROWS_FROM.y(), THROWS_FROM.z()));
+        ChaffDecoyManager.throwFlare(level, Conv.mc(from), Conv.mc(DecoySalvo.velocity(state.rotation(), state.velocity(), salvo.side())));
     }
 
     // --- Saving and sending --------------------------------------------------------------------

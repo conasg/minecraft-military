@@ -1,9 +1,13 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.intercept.DecoyCloud;
 import com.conasg.modernwarfare.core.vehicle.HunterFlight;
+import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
+import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -19,12 +23,18 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+
 /** A missile from a helicopter, on its way to something it has been shown. {@link HunterFlight} does the flying. */
 public final class HunterMissileEntity extends Entity {
 
     private static final double TICK = 0.05;
     private static final int LONGEST_FLIGHT = 260;
     private static final int LAND = 2;
+    /** A fooled one falls apart after this many ticks, well past what it was after. */
+    private static final int BREAKS_UP = 25;
     /** It need only come this near to something that flies. */
     private static final double NEAR_ENOUGH = 2.6;
 
@@ -40,6 +50,9 @@ public final class HunterMissileEntity extends Entity {
     @Nullable
     private Entity target;
     private Vec3 spot = Vec3.ZERO;
+    /** Ticks since a decoy fooled it, or 0. From then on it cannot go off, so that it does no harm where it comes down. */
+    private int strayed;
+    private final Set<Integer> metDecoys = new HashSet<>();
 
     public HunterMissileEntity(EntityType<? extends HunterMissileEntity> type, Level level) {
         super(type, level);
@@ -117,16 +130,32 @@ public final class HunterMissileEntity extends Entity {
             spot = middle(hunted);
             moving = hunted instanceof VehicleEntity vehicle ? Conv.mc(vehicle.state().velocity()) : hunted.getDeltaMovement().scale(1 / TICK);
             airborne = flies(hunted);
+            if (airborne && hunted instanceof VehicleEntity aircraft) {
+                aircraft.warn(Threat.Kind.MISSILE, this, Conv.mc(flying.velocity()));
+            }
+            var fooled = airborne ? ChaffDecoyManager.rollInFlightDecoy(level, position(), DecoyCloud.REACH_FAST, metDecoys) : Optional.<Vec3>empty();
+            if (fooled.isPresent()) {
+                target = null;
+                strayed = 1;
+                spot = Conv.mc(flying.swerve(Conv.core(spot), Conv.core(fooled.get())));
+                moving = Vec3.ZERO;
+            }
         }
-        flying.step(Conv.core(spot), Conv.core(moving), !airborne);
+        flying.step(Conv.core(spot), Conv.core(moving), !airborne && strayed == 0);
         entityData.set(DATA_BURNING, flying.isBurning());
         Vec3 before = position();
         Vec3 now = Conv.mc(flying.position());
         Entity who = gunner == null ? from : gunner;
-        if (MissileWarhead.meets(level, this, from, who, flying.isArmed(), before, now)) {
+        if (MissileWarhead.meets(level, this, from, who, flying.isArmed() && strayed == 0, before, now)) {
             return;
         }
-        if (airborne && flying.isArmed()) {
+        if (strayed > 0 && ++strayed > BREAKS_UP) {
+            level.sendParticles(ParticleTypes.EXPLOSION, now.x, now.y, now.z, 1, 0, 0, 0, 0);
+            level.sendParticles(ParticleTypes.CLOUD, now.x, now.y, now.z, 8, 0.6, 0.4, 0.6, 0.05);
+            discard();
+            return;
+        }
+        if (airborne && strayed == 0 && flying.isArmed()) {
             Vec3 step = now.subtract(before);
             double share = Math.clamp(spot.subtract(before).dot(step) / step.lengthSqr(), 0, 1);
             Vec3 closest = before.add(step.scale(share));

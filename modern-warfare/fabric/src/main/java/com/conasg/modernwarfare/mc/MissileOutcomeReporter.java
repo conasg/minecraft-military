@@ -20,9 +20,10 @@ import org.slf4j.Logger;
 import java.util.Locale;
 
 /** Applies terminal flight effects and reports missile outcomes to consoles, players, and the log. */
-final class MissileOutcomeReporter {
+public final class MissileOutcomeReporter {
 
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final double FOOLED_SHORT = 18.0;
 
     private MissileOutcomeReporter() {
     }
@@ -91,16 +92,18 @@ final class MissileOutcomeReporter {
         if (threat instanceof VehicleEntity vehicle) {
             burst = vehicle.besideHull(interceptor.position()); // its fuse sets it off a little way out
         }
-        airburst(server, burst);
         // Whatever dropped it, a chaff cloud beside the target can set the rocket off early
         if (threat != null && threat.isAlive()
                 && com.conasg.modernwarfare.mc.munition.ChaffDecoyManager.rollDecoySpoof(server, threat.position())) {
+            burst = shortOf(burst, interceptor.getDeltaMovement());
+            airburst(server, burst);
             server.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
                     burst.x, burst.y, burst.z, 16, 1.5, 1.0, 1.5, 0.12);
             Broadcasts.nearby(server, Component.literal("SAM decoyed by hostile chaff cloud!"),
                     burst, launchOrigin != null ? launchOrigin : burst);
             return;
         }
+        airburst(server, burst);
         if (threat != null) {
             InterceptDebrisPayload.send(server, burst, threat.getDeltaMovement().scale(20.0),
                     threat instanceof DroneEntity ? 0.3f : 1.0f);
@@ -166,6 +169,11 @@ final class MissileOutcomeReporter {
         if (report != null) {
             ImpactEffects.apply(server, report, airframe);
         }
+    }
+
+    /** Where a fooled rocket goes off: on its way in, too far from its target to hurt it. */
+    public static Vec3 shortOf(Vec3 target, Vec3 flying) {
+        return target.subtract(flying.normalize().scale(FOOLED_SHORT));
     }
 
     private static void airburst(ServerLevel server, Vec3 at) {

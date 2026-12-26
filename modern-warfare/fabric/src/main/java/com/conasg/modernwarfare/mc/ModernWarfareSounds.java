@@ -31,6 +31,9 @@ public final class ModernWarfareSounds {
     public static final SoundEvent ROTOR_BLADES = registerSound("rotor_blades");
     public static final SoundEvent ROTOR_FAR = registerSound("rotor_far");
     public static final SoundEvent ROTOR_TURBINE = registerSound("rotor_turbine");
+    public static final SoundEvent WARNING_RADAR = registerSound("warning_radar");
+    public static final SoundEvent WARNING_LOCK = registerSound("warning_lock");
+    public static final SoundEvent WARNING_MISSILE = registerSound("warning_missile");
     public static final SoundEvent LAUNCHER_MOTOR = registerSound("launcher_motor");
     /** By vehicle: idling, pulling and flat out, then the same three with the driver's foot off the pedal. */
     public static final Map<String, List<SoundEvent>> ENGINES = Map.of(

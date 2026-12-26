@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.munition;
 
+import com.conasg.modernwarfare.core.intercept.DecoyCloud;
 import com.conasg.modernwarfare.core.sensing.DetectableTarget;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -31,14 +32,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class ChaffDecoyManager {
 
-    private static final int CHAFF_LIFETIME_TICKS = 85;
+    /** A flare stops burning with this many ticks left. */
+    private static final int BURNT_OUT = 25;
     private static final double CHAFF_SIGNATURE = 1.35;
-    private static final double SPOOF_RADIUS = 28.0;
-    /**
-     * Rolled for each of a burst's three clouds as the rocket closes, and once more as it bursts, so about
-     * one rocket in four gets through. A Storm Shadow is meant to be hard to stop: it takes several.
-     */
-    private static final double SPOOF_CHANCE = 0.30;
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1_500_000);
     private static final Map<ResourceKey<Level>, List<ChaffCloud>> CLOUDS = new ConcurrentHashMap<>();
@@ -52,7 +48,6 @@ public final class ChaffDecoyManager {
 
     /** Deploy a dramatic shimmering metallic chaff & decoy burst trailing downward behind an evading missile. */
     public static void deployBurst(ServerLevel level, Vec3 origin, Vec3 missileVel) {
-        List<ChaffCloud> list = CLOUDS.computeIfAbsent(level.dimension(), k -> new ArrayList<>());
         Vec3 forward = missileVel.lengthSqr() > 1.0E-4 ? missileVel.normalize() : new Vec3(1, 0, 0);
         Vec3 side = new Vec3(-forward.z, 0.0, forward.x);
         if (side.lengthSqr() < 1.0E-4) {
@@ -65,14 +60,26 @@ public final class ChaffDecoyManager {
         for (double dir : sideOffsets) {
             Vec3 pos = origin.add(side.scale(dir * 1.45)).subtract(forward.scale(1.6)).add(0.0, -0.35, 0.0);
             Vec3 drift = side.scale(dir * 3.8).subtract(forward.scale(2.5)).add(0.0, -3.2, 0.0);
-            list.add(new ChaffCloud(NEXT_ID.incrementAndGet(), pos, drift, CHAFF_LIFETIME_TICKS));
-            level.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y, pos.z, 6, 0.55, 0.35, 0.55, 0.04);
-            level.sendParticles(ParticleTypes.FIREWORK, pos.x, pos.y, pos.z, 12, 0.75, 0.55, 0.75, 0.10);
-            level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 10, 0.85, 0.60, 0.85, 0.07);
-            level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y, pos.z, 3, 0.25, 0.20, 0.25, 0.04);
+            bloom(level, pos, drift, false);
         }
         level.playSound(null, origin.x, origin.y, origin.z,
                 SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.HOSTILE, 0.9f, 1.65f);
+    }
+
+    /** One cloud of foil. A burst or a salvo is made of several. */
+    private static void bloom(ServerLevel level, Vec3 pos, Vec3 velocity, boolean flare) {
+        CLOUDS.computeIfAbsent(level.dimension(), k -> new ArrayList<>())
+                .add(new ChaffCloud(NEXT_ID.incrementAndGet(), new DecoyCloud(Conv.core(pos), Conv.core(velocity)), flare));
+        level.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y, pos.z, 6, 0.55, 0.35, 0.55, 0.04);
+        level.sendParticles(ParticleTypes.FIREWORK, pos.x, pos.y, pos.z, 12, 0.75, 0.55, 0.75, 0.10);
+        level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 10, 0.85, 0.60, 0.85, 0.07);
+        level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y, pos.z, 3, 0.25, 0.20, 0.25, 0.04);
+    }
+
+    /** One cloud thrown from an aircraft, with a burning flare in it. */
+    public static void throwFlare(ServerLevel level, Vec3 at, Vec3 velocity) {
+        bloom(level, at, velocity, true);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.NEUTRAL, 0.9f, 1.5f);
     }
 
     /** Returns radar contacts for all live chaff blooms inside {@code area}. */
@@ -83,8 +90,8 @@ public final class ChaffDecoyManager {
         }
         List<DetectableTarget> out = new ArrayList<>();
         for (ChaffCloud cloud : list) {
-            if (area.contains(cloud.pos)) {
-                out.add(new DetectableTarget(cloud.id, Conv.core(cloud.pos), Conv.core(cloud.vel), CHAFF_SIGNATURE));
+            if (area.contains(cloud.at())) {
+                out.add(new DetectableTarget(cloud.id, cloud.cloud.position(), cloud.cloud.velocity(), CHAFF_SIGNATURE));
             }
         }
         return out;
@@ -94,17 +101,18 @@ public final class ChaffDecoyManager {
      * Checks whether any nearby active chaff cloud confuses an incoming SAM interceptor into
      * breaking lock and veering downward after the chaff. Each cloud is rolled at most once per
      * interceptor (tracked via {@code rolledCloudIds}).
+     *
+     * @param reach how near a cloud must be, in blocks
      */
-    public static Optional<Vec3> rollInFlightDecoy(ServerLevel level, Vec3 interceptorPos, Set<Integer> rolledCloudIds) {
+    public static Optional<Vec3> rollInFlightDecoy(ServerLevel level, Vec3 interceptorPos, double reach, Set<Integer> rolledCloudIds) {
         List<ChaffCloud> list = CLOUDS.get(level.dimension());
         if (list == null || list.isEmpty()) {
             return Optional.empty();
         }
-        double r2 = SPOOF_RADIUS * SPOOF_RADIUS;
         for (ChaffCloud cloud : list) {
-            if (cloud.pos.distanceToSqr(interceptorPos) <= r2 && rolledCloudIds.add(cloud.id)) {
-                if (level.getRandom().nextDouble() < SPOOF_CHANCE) {
-                    return Optional.of(cloud.pos);
+            if (cloud.cloud.reaches(Conv.core(interceptorPos), reach) && rolledCloudIds.add(cloud.id)) {
+                if (level.getRandom().nextDouble() < DecoyCloud.CHANCE) {
+                    return Optional.of(cloud.at());
                 }
             }
         }
@@ -118,8 +126,8 @@ public final class ChaffDecoyManager {
             return false;
         }
         for (ChaffCloud cloud : list) {
-            if (cloud.pos.distanceToSqr(pos) <= SPOOF_RADIUS * SPOOF_RADIUS) {
-                return level.getRandom().nextDouble() < SPOOF_CHANCE;
+            if (cloud.cloud.reaches(Conv.core(pos))) {
+                return level.getRandom().nextDouble() < DecoyCloud.CHANCE;
             }
         }
         return false;
@@ -132,7 +140,7 @@ public final class ChaffDecoyManager {
         }
         double r2 = radius * radius;
         for (ChaffCloud cloud : list) {
-            if (cloud.pos.distanceToSqr(pos) <= r2) {
+            if (cloud.at().distanceToSqr(pos) <= r2) {
                 return true;
             }
         }
@@ -148,35 +156,31 @@ public final class ChaffDecoyManager {
             Iterator<ChaffCloud> it = list.iterator();
             while (it.hasNext()) {
                 ChaffCloud c = it.next();
-                c.remainingTicks--;
-                c.pos = c.pos.add(c.vel.scale(0.05));
-                c.vel = c.vel.scale(0.93).add(0.0, -0.09, 0.0);
-                if (c.remainingTicks % 2 == 0) {
-                    level.sendParticles(ParticleTypes.END_ROD, c.pos.x, c.pos.y, c.pos.z,
+                c.cloud.tick();
+                Vec3 at = c.at();
+                int left = c.cloud.ticksLeft();
+                if (c.flare && left > BURNT_OUT) {
+                    level.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 5, 0.10, 0.10, 0.10, 0.012);
+                    level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 1, 0.08, 0.08, 0.08, 0.004);
+                }
+                if (left % 2 == 0) {
+                    level.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z,
                             2, 0.8, 0.55, 0.8, 0.015);
                 }
-                if (c.remainingTicks % 5 == 0) {
-                    level.sendParticles(ParticleTypes.FIREWORK, c.pos.x, c.pos.y, c.pos.z,
+                if (left % 5 == 0) {
+                    level.sendParticles(ParticleTypes.FIREWORK, at.x, at.y, at.z,
                             2, 0.7, 0.45, 0.7, 0.02);
                 }
-                if (c.remainingTicks <= 0) {
+                if (left <= 0) {
                     it.remove();
                 }
             }
         }
     }
 
-    private static final class ChaffCloud {
-        final int id;
-        Vec3 pos;
-        Vec3 vel;
-        int remainingTicks;
-
-        ChaffCloud(int id, Vec3 pos, Vec3 vel, int remainingTicks) {
-            this.id = id;
-            this.pos = pos;
-            this.vel = vel;
-            this.remainingTicks = remainingTicks;
+    private record ChaffCloud(int id, DecoyCloud cloud, boolean flare) {
+        Vec3 at() {
+            return Conv.mc(cloud.position());
         }
     }
 }

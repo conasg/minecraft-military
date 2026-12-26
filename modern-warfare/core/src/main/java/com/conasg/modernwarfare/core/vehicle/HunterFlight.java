@@ -26,6 +26,8 @@ public final class HunterFlight {
     private static final double CLIMBS = 0.36;
     private static final double HIGHEST = 34;
     private static final double DIVES = 20;
+    /** A fooled one passes its target by this much if it has the room. */
+    private static final double SWERVES = 60;
     /** Pointing further from the target than this, as a cosine, it has flown past. */
     private static final double PAST = -0.2;
 
@@ -67,6 +69,18 @@ public final class HunterFlight {
 
     public void lose() {
         lost = true;
+    }
+
+    /**
+     * Where it goes after a decoy has fooled it: past the aircraft, on the side where the decoy is. Turning back for the
+     * decoy itself would be more than it can do, and it would fly straight on.
+     */
+    public Vec3 swerve(Vec3 aircraft, Vec3 decoy) {
+        Vec3 way = velocity.normalize();
+        Vec3 aside = decoy.sub(aircraft);
+        aside = aside.sub(way.scale(aside.dot(way)));
+        aside = aside.length() > 0.5 ? aside.normalize() : way.anyPerpendicular();
+        return aircraft.add(aside.scale(SWERVES)).add(way.scale(SWERVES));
     }
 
     /**

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:aircraft_is_unhurt_by_a_fooled_rocket",
+  "environment": "modern_warfare:aircraft_fooled_rocket",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 300,
+  "sky_access": true
+}

@@ -3,9 +3,12 @@ package com.conasg.modernwarfare.mc.gametest;
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
+import com.conasg.modernwarfare.mc.MissileOutcomeReporter;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
@@ -40,6 +43,7 @@ public class AircraftGameTests {
 
     /** In the air with its blades at full speed, and somebody aboard who touches nothing. */
     private static VehicleEntity hovering(GameTestHelper helper, int x) {
+        removeForeignGuns(helper);
         VehicleEntity apache = VehicleEntity.create(helper.getLevel(), Vehicles.APACHE);
         if (apache == null) {
             throw assertFail("there should be such a vehicle");
@@ -169,6 +173,7 @@ public class AircraftGameTests {
 
     /** From the pilot's seat, with nobody else aboard: the gun, rockets and a missile, each at something else. */
     public void aircraftPilotAloneFiresEverything(GameTestHelper helper) {
+        removeForeignGuns(helper);
         VehicleEntity apache = VehicleEntity.create(helper.getLevel(), Vehicles.APACHE);
         VehicleEntity truck = VehicleEntity.create(helper.getLevel(), Vehicles.UTILITY_TRUCK);
         if (apache == null || truck == null) {
@@ -238,6 +243,7 @@ public class AircraftGameTests {
             check(arms.kind(0) == ShellKind.CHAIN_GUN, "and once they have gone, the pilot has it back");
             apache.work(pilot, VehiclePayloads.Control.SMOKE);
             check(arms.store().decoys() == 7, "decoys are the pilot's too");
+        }).thenIdle(3).thenExecute(() -> {
             check(ChaffDecoyManager.hasActiveCloudNear(helper.getLevel(), apache.position(), 10), "there they are");
             apache.discard();
             truck.discard();
@@ -278,5 +284,86 @@ public class AircraftGameTests {
             player.discard();
             helper.succeed();
         });
+    }
+
+    private static boolean warnsOf(VehicleEntity vehicle, Threat.Kind kind) {
+        return arms(vehicle).threats().all().stream().anyMatch(one -> one.kind() == kind);
+    }
+
+    private static void throwDecoys(VehicleEntity vehicle, Player crew) {
+        arms(vehicle).store().setDecoys(8);
+        vehicle.work(crew, VehiclePayloads.Control.SMOKE);
+    }
+
+    /** A real battery against somebody who will not stop throwing. The crew are warned of the radar, then of the rocket. */
+    public void aircraftDecoysDrawRocketsAway(GameTestHelper helper) {
+        double footY = helper.absolutePos(new BlockPos(0, 2, 0)).getY();
+        BlockPos radar = new BlockPos(4, 1, 6);
+        BlockPos tube = new BlockPos(4, 1, 8);
+        helper.setBlock(radar, ModernWarfareRegistries.RADAR);
+        helper.setBlock(tube, ModernWarfareRegistries.BATTERY);
+        connectData(helper, radar, tube);
+        if (!(blockEntity(helper, tube) instanceof BatteryBlockEntity battery)) {
+            throw assertFail("battery missing");
+        }
+        battery.setInterceptorTerrainForTesting(new FlatTerrain(footY));
+        loadRockets(battery, 1);
+        VehicleEntity apache = hovering(helper, 34);
+        boolean[] warned = new boolean[2];
+        helper.onEachTick(() -> {
+            if (!apache.isRemoved() && apache.getFirstPassenger() instanceof Player crew) {
+                throwDecoys(apache, crew);
+                warned[0] |= warnsOf(apache, Threat.Kind.RADAR);
+                warned[1] |= warnsOf(apache, Threat.Kind.MISSILE);
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(battery.launchCount() == 1 && battery.engagedTargetIds().isEmpty(), "waiting for the rocket to finish");
+            check(warned[0], "nobody spoke of the radar");
+            check(warned[1], "nobody spoke of the rocket");
+            check(!warnsOf(apache, Threat.Kind.MISSILE), "waiting for the warning to end");
+            check(apache.damage().isUnhurt(), "the decoys should have drawn it away");
+            apache.discard();
+        });
+    }
+
+    /** A rocket fooled at the last moment bursts short, and that must be far enough. */
+    public void aircraftIsUnhurtByAFooledRocket(GameTestHelper helper) {
+        VehicleEntity apache = hovering(helper, 24);
+        helper.runAfterDelay(5, () -> {
+            Vec3 burst = MissileOutcomeReporter.shortOf(apache.besideHull(apache.position().add(-9, 0, 0)), new Vec3(4, 0, 0));
+            OverpressureBridge.detonateIntercept(helper.getLevel(), burst.x, burst.y, burst.z);
+        });
+        helper.runAfterDelay(40, () -> {
+            check(apache.damage().isUnhurt(), "it was hurt from so far off");
+            apache.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Decoys against another helicopter's missile, which warns already while it is being aimed. */
+    public void aircraftDecoysDrawMissilesAway(GameTestHelper helper) {
+        VehicleEntity hunter = hovering(helper, 3);
+        VehicleEntity hunted = hovering(helper, 41);
+        hunter.ejectPassengers();
+        arms(hunter).store().setRounds(ShellKind.HUNTER, 1);
+        ServerPlayer pilot = connectedPlayer(helper);
+        int[] first = new int[2];
+        helper.startSequence().thenExecute(() -> sit(pilot, hunter, 0)).thenExecuteFor(80, () -> {
+            aim(pilot, hunter, hunted.position().add(0, 2, 0), helper.getTick() > 40, ShellKind.HUNTER);
+            if (hunted.getFirstPassenger() instanceof Player crew) {
+                throwDecoys(hunted, crew);
+            }
+            first[0] += warnsOf(hunted, Threat.Kind.LOCK) ? 1 : 0;
+            first[1] += warnsOf(hunted, Threat.Kind.MISSILE) ? 1 : 0;
+        }).thenExecute(() -> {
+            check(first[0] > 10, "warned of the lock for " + first[0] + " ticks");
+            check(first[1] > 1, "warned of the missile for " + first[1] + " ticks");
+            check(arms(hunter).store().rounds(ShellKind.HUNTER) == 0, "it was never fired");
+            check(hunted.damage().isUnhurt(), "the decoys should have drawn it away");
+            hunter.discard();
+            hunted.discard();
+            pilot.discard();
+        }).thenSucceed();
     }
 }

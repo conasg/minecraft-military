@@ -140,4 +140,34 @@ class ArmsTest {
         }
         assertTrue(missile.position().y() > 12, "only " + missile.position().y() + " high, thirty blocks short of the target");
     }
+
+    /** How near a missile that is fooled this far away still comes to its target. */
+    private static double fooledMiss(Vec3 from, double fooledAt, Vec3 decoy) {
+        Vec3 aircraft = new Vec3(0, 100, 0);
+        HunterFlight missile = new HunterFlight(aircraft.add(from), from.scale(-1).normalize(), Vec3.ZERO);
+        Vec3 spot = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < 200; i++) {
+            if (spot == null && missile.position().distance(aircraft) < fooledAt) {
+                spot = missile.swerve(aircraft, aircraft.add(decoy));
+            }
+            Vec3 before = missile.position();
+            missile.step(spot == null ? aircraft : spot, Vec3.ZERO, false);
+            Vec3 step = missile.position().sub(before);
+            double share = Vec3.clamp(aircraft.sub(before).dot(step) / step.lengthSq(), 0, 1);
+            nearest = Math.min(nearest, before.add(step.scale(share)).distance(aircraft));
+        }
+        return nearest;
+    }
+
+    @Test
+    void aFooledMissileSwervesPastFromAnySide() {
+        for (Vec3 from : new Vec3[] {new Vec3(0, 0, 200), new Vec3(150, 40, 0), new Vec3(0, -90, 60), new Vec3(0, -120, 0), new Vec3(-90, 90, 90)}) {
+            for (Vec3 decoy : new Vec3[] {new Vec3(0, 0, 0), new Vec3(6, -3, -5), new Vec3(-6, -12, -20)}) {
+                double miss = fooledMiss(from, 45, decoy);
+                assertTrue(miss > 12, "from " + from + " with a decoy at " + decoy + " it missed by " + miss);
+            }
+        }
+        assertTrue(fooledMiss(new Vec3(0, 0, 200), 0, Vec3.ZERO) < 1, "without one it hits");
+    }
 }
