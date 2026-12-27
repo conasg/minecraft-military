@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.strike;
 
 import com.conasg.modernwarfare.core.map.TacticalPoi;
 import com.conasg.modernwarfare.mc.cctv.FeedSessions;
+import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.map.ReconServerManager;
 import com.conasg.modernwarfare.mc.network.ControlSessions;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
@@ -130,7 +131,7 @@ public final class StrikeSessions {
     @Nullable
     private static String aim(ServerPlayer player, ServerLevel level, StrikeDrone drone, StrikePayloads.Order order) {
         switch (order.act()) {
-            case LOOK -> drone.look(level, order.a(), order.b(), order.c() > 0);
+            case LOOK -> drone.look(level, order.a(), order.b(), order.c() > 0, order.eye().map(Conv::core).orElse(null));
             case AHEAD -> drone.lookAhead();
             case ZOOM -> drone.camera().zoom(order.a());
             case THERMAL -> drone.camera().switchThermal();

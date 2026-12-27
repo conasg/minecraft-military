@@ -110,10 +110,22 @@ public final class DroneCamera {
 
     /** Points it there and keeps it on whatever it then shows. */
     public void look(ServerLevel level, double toYaw, double toPitch) {
+        look(level, eye(), toYaw, toPitch);
+    }
+
+    /**
+     * The same for a picture taken from a little way back.
+     *
+     * @return the way that was
+     */
+    public Vec3 look(ServerLevel level, Vec3 from, double toYaw, double toPitch) {
         yaw = Mth.wrapDegrees(toYaw);
         pitch = Math.clamp(toPitch, -5.0, 90.0);
-        HitResult hit = middle(level);
-        watched = hit.getType() == HitResult.Type.MISS ? eye().add(view().forward().scale(SEES_FROM_ABOVE * 4)) : Conv.core(hit.getLocation());
+        Vec3 way = view().forward();
+        HitResult hit = along(level, from, way);
+        watched = hit.getType() == HitResult.Type.MISS ? from.add(way.scale(SEES_FROM_ABOVE * 4)) : Conv.core(hit.getLocation());
+        aim(null); // from where it is now
+        return way;
     }
 
     public void lookAhead() {
@@ -128,10 +140,10 @@ public final class DroneCamera {
         thermal = !thermal;
     }
 
-    private BlockHitResult middle(ServerLevel level) {
+    private BlockHitResult along(ServerLevel level, Vec3 eye, Vec3 way) {
         double sees = reach();
-        net.minecraft.world.phys.Vec3 from = Conv.mc(eye());
-        net.minecraft.world.phys.Vec3 to = Conv.mc(eye().add(view().forward().scale(sees)));
+        net.minecraft.world.phys.Vec3 from = Conv.mc(eye);
+        net.minecraft.world.phys.Vec3 to = Conv.mc(eye.add(way.scale(sees)));
         // Never ask for land that is not there: that would make the whole server wait for it
         for (int i = 1; i * 8 < sees; i++) {
             double far = i * 8.0;
@@ -147,7 +159,7 @@ public final class DroneCamera {
     /** What lies in the middle of the picture, exactly, or null if that is sky. */
     @Nullable
     public BlockPos exactly(ServerLevel level) {
-        BlockHitResult hit = middle(level);
+        BlockHitResult hit = along(level, eye(), view().forward());
         return hit.getType() == HitResult.Type.MISS ? null : hit.getBlockPos();
     }
 }

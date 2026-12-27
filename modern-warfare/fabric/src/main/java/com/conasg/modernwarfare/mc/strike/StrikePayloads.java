@@ -141,18 +141,24 @@ public final class StrikePayloads {
         HOME, CLOSE
     }
 
-    /** To the server, for one drone. */
-    public record Order(BlockPos monitor, int drone, Act act, float a, float b, float c) implements CustomPacketPayload {
+    /**
+     * To the server, for one drone.
+     *
+     * @param eye where the camera was in the picture that somebody clicked, as it has flown on since
+     */
+    public record Order(BlockPos monitor, int drone, Act act, float a, float b, float c, Optional<Vec3> eye) implements CustomPacketPayload {
         public static final Type<Order> TYPE = new Type<>(ModernWarfare.id("combat_drone_order"));
         static final StreamCodec<RegistryFriendlyByteBuf, Order> CODEC = StreamCodec.ofMember((p, buf) -> {
             buf.writeBlockPos(p.monitor);
             buf.writeVarInt(p.drone);
             buf.writeEnum(p.act);
             buf.writeFloat(p.a).writeFloat(p.b).writeFloat(p.c);
-        }, buf -> new Order(buf.readBlockPos(), buf.readVarInt(), buf.readEnum(Act.class), buf.readFloat(), buf.readFloat(), buf.readFloat()));
+            buf.writeOptional(p.eye, Vec3.STREAM_CODEC);
+        }, buf -> new Order(buf.readBlockPos(), buf.readVarInt(), buf.readEnum(Act.class), buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                buf.readOptional(Vec3.STREAM_CODEC)));
 
         boolean isSound() {
-            return Float.isFinite(a) && Float.isFinite(b) && Float.isFinite(c);
+            return Float.isFinite(a) && Float.isFinite(b) && Float.isFinite(c) && eye.map(Vec3::isFinite).orElse(true);
         }
 
         @Override

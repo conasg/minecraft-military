@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.gametest;
 
 import com.conasg.modernengineering.api.display.WallDisplayMultiblock;
+import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.strike.StrikePilot;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
@@ -26,7 +27,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.*;
@@ -104,7 +107,12 @@ public class StrikeGameTests {
         }
 
         void order(ServerPlayer who, Act act, double a, double b, double c) {
-            StrikeSessions.handle(who, new StrikePayloads.Order(helper.absolutePos(DESK), drone.getId(), act, (float) a, (float) b, (float) c));
+            order(who, act, a, b, c, null);
+        }
+
+        void order(ServerPlayer who, Act act, double a, double b, double c, @Nullable CameraView seen) {
+            StrikeSessions.handle(who, new StrikePayloads.Order(helper.absolutePos(DESK), drone.getId(), act, (float) a, (float) b, (float) c,
+                    Optional.ofNullable(seen).map(view -> com.conasg.modernwarfare.mc.flight.Conv.mc(view.pos()))));
         }
 
         void lookAt(ServerPlayer who, Vec3 at) {
@@ -244,6 +252,37 @@ public class StrikeGameTests {
                     check(base.drone.damage().isUnhurt(), "it is far above");
                     base.end(lorry);
                 }).thenSucceed();
+    }
+
+    /** Somebody clicks a lorry in a picture that is a moment old: the drone has flown on since. */
+    public void droneCameraFollowsWhatIsClicked(GameTestHelper helper) {
+        Base base = new Base(helper);
+        keepTheAirClear(helper);
+        VehicleEntity lorry = vehicle(helper, Vehicles.UTILITY_TRUCK, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 1, 8))).add(0, ABOVE, 0));
+        CameraView[] seen = new CameraView[1];
+        helper.onEachTick(() -> {
+            if (!lorry.isRemoved()) { // it hangs in the air, above the walls of the arena
+                lorry.receive(new VehicleState(lorry.state().position(), VehicleState.facing(0), com.conasg.modernwarfare.core.math.Vec3.ZERO, com.conasg.modernwarfare.core.math.Vec3.ZERO, 0, 0), true);
+            }
+        });
+        helper.startSequence().thenExecuteAfter(30, () -> {
+            base.inFlight(75 + ABOVE, -40);
+            base.open(base.player);
+            base.order(base.player, Act.TAKE, 0, 0, 0);
+            base.order(base.player, Act.ZOOM, 8, 0, 0);
+        }).thenExecuteAfter(4, () -> {
+            base.lookAt(base.player, lorry.position().add(9, 0, 0));
+            check(base.remote.target() == null, "nothing is there");
+        }).thenExecuteAfter(4, () -> seen[0] = base.remote.camera().view()).thenExecuteAfter(6, () -> {
+            Vec3 way = lorry.position().add(0, 1, 0).subtract(com.conasg.modernwarfare.mc.flight.Conv.mc(seen[0].pos()));
+            double flown = seen[0].pos().distance(base.remote.camera().eye());
+            check(flown > 4, "it should have flown on, not only " + flown);
+            base.order(base.player, Act.LOOK, Math.toDegrees(Math.atan2(-way.x, way.z)), Math.toDegrees(Math.atan2(-way.y, way.horizontalDistance())), 1, seen[0]);
+            check(base.remote.target() == lorry, "the camera should follow what was clicked, " + flown + " blocks ago, not " + base.remote.target());
+        }).thenExecuteAfter(20, () -> {
+            check(base.remote.target() == lorry, "and stay on it");
+            base.end(lorry);
+        }).thenSucceed();
     }
 
     /** A flight goes on after the world has been closed. */

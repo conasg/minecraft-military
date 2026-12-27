@@ -575,6 +575,5 @@ A drone with long wings and a propeller at its back, called Combat Drone in the 
 - **With nobody at the controls** it circles. When the fuel runs low it goes back to where it took off and circles there.
   It never lands or drops anything by itself.
 - **Left to do:**
-  - In the filmed flight, clicking a target in the camera's picture did not make the camera follow it.
   - The land on the screen's map was blank in the film. It may only have been unexplored.
   - The screen's newest labels and a landing by hand have not been looked at in the game.

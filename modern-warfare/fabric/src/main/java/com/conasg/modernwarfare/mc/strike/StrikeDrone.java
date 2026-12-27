@@ -60,6 +60,8 @@ public final class StrikeDrone implements RemoteDrone {
     private static final int BETWEEN_BOMBS = 12;
     /** How near the middle of the picture something has to be for the camera to follow it, as a share of the picture. */
     private static final double PICKS = 0.045;
+    /** How far it may have flown since the picture that somebody clicks, in blocks. */
+    private static final double OLDEST_PICTURE = 40;
     /** Out of sight for so many ticks, it is lost. */
     private static final int LOSES_AFTER = 40;
 
@@ -335,10 +337,15 @@ public final class StrikeDrone implements RemoteDrone {
         return new CameraView(now.toWorld(NOSE), yaw, pitch + NOSE_DOWN, NOSE_VIEW, 16.0 / 9.0, camera.reach());
     }
 
-    /** @param settles whether it should follow whatever is there, and not only pass over it */
-    void look(ServerLevel level, double yaw, double pitch, boolean settles) {
-        camera.look(level, yaw, pitch);
-        target = settles ? pick(level) : null;
+    /**
+     * @param settles whether it should follow whatever is there, and not only pass over it
+     * @param seenFrom where the camera was in the picture they clicked, or null for where it is
+     */
+    void look(ServerLevel level, double yaw, double pitch, boolean settles, @Nullable Vec3 seenFrom) {
+        Vec3 now = camera.eye();
+        Vec3 from = seenFrom == null || seenFrom.distance(now) > OLDEST_PICTURE ? now : seenFrom;
+        Vec3 way = camera.look(level, from, yaw, pitch);
+        target = settles ? pick(level, from, way) : null;
         hidden = 0;
     }
 
@@ -347,12 +354,10 @@ public final class StrikeDrone implements RemoteDrone {
         target = null;
     }
 
-    /** What moves, or could, nearest to the middle of the picture. */
+    /** What moves, or could, nearest to where somebody looked from there. */
     @Nullable
-    private Entity pick(ServerLevel level) {
+    private Entity pick(ServerLevel level, Vec3 eye, Vec3 look) {
         CameraView view = camera.view();
-        Vec3 eye = view.pos();
-        Vec3 look = view.forward();
         double far = Math.min(view.range(), Objects.requireNonNull(camera.watched()).distance(eye) + 12);
         double wide = Math.toRadians(Math.max(0.35, view.fovDeg() * PICKS));
         Entity best = null;

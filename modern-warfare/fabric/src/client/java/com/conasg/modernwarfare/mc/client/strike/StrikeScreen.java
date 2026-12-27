@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.AMBER;
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.BG_DARK;
@@ -99,6 +100,9 @@ public final class StrikeScreen extends Screen {
     private boolean moved;
     private double fromX;
     private double fromY;
+    /** What the picture showed when the button went down: the drone flies on before it comes up. */
+    @Nullable
+    private CameraView clicked;
     private int beeps;
     private boolean warned;
 
@@ -178,7 +182,11 @@ public final class StrikeScreen extends Screen {
     }
 
     private void send(Act act, double a, double b, double c) {
-        ClientPlayNetworking.send(new StrikePayloads.Order(monitor, chosen, act, (float) a, (float) b, (float) c));
+        send(act, a, b, c, null);
+    }
+
+    private void send(Act act, double a, double b, double c, @Nullable CameraView seen) {
+        ClientPlayNetworking.send(new StrikePayloads.Order(monitor, chosen, act, (float) a, (float) b, (float) c, Optional.ofNullable(seen).map(view -> Conv.mc(view.pos()))));
     }
 
     private void send(Act act) {
@@ -689,6 +697,7 @@ public final class StrikeScreen extends Screen {
             moved = false;
             fromX = event.x();
             fromY = event.y();
+            clicked = CameraFeeds.viewNow(feed(drone));
         }
         return true;
     }
@@ -725,12 +734,13 @@ public final class StrikeScreen extends Screen {
         if (now != null) {
             Box b = picture();
             if (moved) {
-                send(Act.LOOK, now.yawDeg() + lookX, now.pitchDeg() + lookY, 1);
+                send(Act.LOOK, now.yawDeg() + lookX, now.pitchDeg() + lookY, 1, now);
                 lookX = 0;
                 lookY = 0;
-            } else if (b.has(event.x(), event.y())) {
-                double[] there = now.directionAt((event.x() - b.x) / b.w, (event.y() - b.y) / b.h);
-                send(Act.LOOK, there[0], there[1], 1);
+            } else if (b.has(fromX, fromY)) {
+                CameraView seen = clicked == null ? now : clicked;
+                double[] there = seen.directionAt((fromX - b.x) / b.w, (fromY - b.y) / b.h);
+                send(Act.LOOK, there[0], there[1], 1, seen);
             }
         }
         return true;
