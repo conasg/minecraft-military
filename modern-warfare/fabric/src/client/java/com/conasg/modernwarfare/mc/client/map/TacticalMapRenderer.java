@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.map.ChunkTile;
 import com.conasg.modernwarfare.core.map.MapColorGrade;
 import com.conasg.modernwarfare.core.map.MapTurn;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
+import com.conasg.modernwarfare.core.survey.Sighting;
 import com.conasg.modernwarfare.mc.client.vehicle.SensorHud;
 import com.conasg.modernwarfare.mc.vehicle.AirSensors;
 import com.conasg.modernwarfare.mc.map.MapOverlayPayload;
@@ -377,12 +378,30 @@ public final class TacticalMapRenderer {
                     continue;
                 }
                 boolean selected = poi.id().equals(v.selectedPoiId);
+                boolean stale = Sighting.isStale(poi, refTick);
                 drawNatoPoiSymbol(c, px, py, poi.priority(), poi.category(), selected);
+                if (stale) {
+                    dim(c, px, py);
+                }
                 if (v.registerPoiHits) {
                     String actionHint = v.allowPoiDrag ? "Click to inspect · Drag to move" : "Click to inspect";
-                    String tip = poi.title() + "\n" + poi.priority().label() + " · " + poi.category().shortCode()
+                    long minutes = Math.max(0, refTick - poi.createdAtTick()) / ChunkTile.TICKS_PER_MINUTE;
+                    String seen = !Sighting.isOpen(poi) ? "" : "Seen by a drone " + (minutes < 1 ? "just now" : ChunkTile.formatMinutesCompact(minutes) + " ago")
+                            + ", within " + Sighting.ROUGH + " blocks" + (stale ? ". Probably gone" : "") + "\n";
+                    String tip = poi.title() + "\n" + seen + poi.priority().label() + " · " + poi.category().shortCode()
                             + " · (" + poi.x() + ", " + poi.z() + ")\n" + actionHint;
                     c.registerHit(POI_HIT_PREFIX + poi.id(), px - 6, py - 6, 13, 13, tip);
+                }
+            }
+        }
+    }
+
+    /** Every other dot dark, so that a mark looks faded. */
+    private static void dim(CrtCanvas c, int cx, int cy) {
+        for (int y = -5; y <= 5; y++) {
+            for (int x = -5; x <= 5; x++) {
+                if ((x + y & 1) == 0) {
+                    c.setPixel(cx + x, cy + y, 0xFF060B08);
                 }
             }
         }

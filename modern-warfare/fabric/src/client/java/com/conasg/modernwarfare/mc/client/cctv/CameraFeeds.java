@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.client.cctv;
 
+import com.conasg.modernwarfare.core.cctv.CameraView;
+import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.cctv.CctvNetwork;
 import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -25,6 +27,8 @@ public final class CameraFeeds {
 
     /** Security cameras run slower than the game, which also keeps several affordable at once. */
     private static final long FRAME_NANOS = 1_000_000_000L / 12;
+
+    private static final long FLYING_FRAME_NANOS = 1_000_000_000L / 40;
 
     private static final Map<Integer, CameraFeed> FEEDS = new HashMap<>();
     /** A feed no screen has shown for this long is not redrawn until one does. */
@@ -160,6 +164,18 @@ public final class CameraFeeds {
         return feed != null && feed.hasPicture && !CameraFeedRenderer.isDrawing(feed) ? feed.textureId : null;
     }
 
+    /** Where a camera looks and how closely, as last heard, or null without a feed from it. */
+    @Nullable
+    public static CameraView viewOf(BlockPos camera) {
+        CameraFeed feed = BY_CAMERA.get(camera);
+        return feed == null ? null : feed.view;
+    }
+
+    public static boolean isThermal(BlockPos camera) {
+        CameraFeed feed = BY_CAMERA.get(camera);
+        return feed != null && feed.status.optics() == CameraRegistry.Optics.THERMAL_ON;
+    }
+
     @Nullable
     static CameraFeed feedOf(BlockPos camera) {
         return BY_CAMERA.get(camera);
@@ -171,7 +187,7 @@ public final class CameraFeeds {
         CameraFeed next = null;
         for (CameraFeed feed : FEEDS.values()) {
             feed.updateMeshes();
-            if (now - feed.lastShown < UNSEEN_NANOS && now - feed.lastDrawn >= FRAME_NANOS
+            if (now - feed.lastShown < UNSEEN_NANOS && now - feed.lastDrawn >= (feed.flies() ? FLYING_FRAME_NANOS : FRAME_NANOS)
                     && (next == null || feed.lastDrawn < next.lastDrawn)) {
                 next = feed;
             }

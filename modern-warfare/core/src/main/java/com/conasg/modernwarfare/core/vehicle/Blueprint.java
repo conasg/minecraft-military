@@ -76,6 +76,14 @@ public record Blueprint(VehicleSpec vehicle, Kind kind, List<Material> materials
             new Material("modern_engineering:servo_actuator", 2),
             new Material("modern_engineering:circuit_board", 3),
             new Material("minecraft:glass_pane", 2)), 60, 80),
+            new Blueprint(Vehicles.VBAT, Kind.AIR, List.of(
+            new Material("modern_engineering:steel_plate", 10),
+            new Material("modern_engineering:steel_ingot", 8),
+            new Material("minecraft:copper_ingot", 12),
+            new Material("modern_engineering:high_speed_rotor", 2),
+            new Material("modern_engineering:servo_actuator", 5),
+            new Material("modern_engineering:circuit_board", 10),
+            new Material("minecraft:glass_pane", 1)), 60, 80),
             new Blueprint(Vehicles.APACHE, Kind.AIR, List.of(
             new Material("modern_engineering:steel_plate", 96),
             new Material("modern_engineering:steel_ingot", 64),

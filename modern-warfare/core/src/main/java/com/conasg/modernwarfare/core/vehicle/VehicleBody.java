@@ -44,6 +44,7 @@ public final class VehicleBody {
     private final Rotor rotor;
     private final Wing wing;
     private final Boat boat;
+    private final Fan fan;
 
     private VehicleState state;
     private Vec3 centre;
@@ -70,6 +71,7 @@ public final class VehicleBody {
         this.loads = spec.wheels().stream().mapToDouble(WheelSpec::load).sum();
         this.rotor = spec.rotor().map(r -> new Rotor(r, spec.engine().topSpeed())).orElse(null);
         this.wing = spec.wing().map(Wing::new).orElse(null);
+        this.fan = spec.fan().map(Fan::new).orElse(null);
         this.boat = spec.boat().map(shape -> new Boat(shape, spec)).orElse(null);
         set(state);
     }
@@ -94,6 +96,9 @@ public final class VehicleBody {
         if (wing != null) {
             wing.setThrottle(next.throttle());
         }
+        if (fan != null) {
+            fan.resume(next);
+        }
     }
 
     /**
@@ -112,6 +117,18 @@ public final class VehicleBody {
         if (rotor != null) {
             rotor.lose(main, tail);
         }
+    }
+
+    /** Whether a tail-sitter has lost its fan or its wings. */
+    public void loseFan(boolean blades, boolean left, boolean right) {
+        if (fan != null) {
+            fan.lose(blades, left, right);
+        }
+    }
+
+    /** From 0, hanging on its fan, to 1, flying on its wings. */
+    public double onWings() {
+        return fan == null ? 0 : fan.onWings();
     }
 
     /** Whether a plane has lost its wings. */
@@ -144,11 +161,14 @@ public final class VehicleBody {
         if (wing != null) {
             wing.work(running);
         }
+        if (fan != null) {
+            fan.spin(running);
+        }
     }
 
     /** How fast the rotor or a plane's engine turns, from 0 to 1. */
     public double rotorSpeed() {
-        return rotor != null ? rotor.revs() : wing == null ? 0 : wing.revs();
+        return rotor != null ? rotor.revs() : fan != null ? fan.revs() : wing == null ? 0 : wing.revs();
     }
 
     public void setRotorSpeed(double value) {
@@ -157,6 +177,9 @@ public final class VehicleBody {
         }
         if (wing != null) {
             wing.setRevs(value);
+        }
+        if (fan != null) {
+            fan.setRevs(value);
         }
     }
 
@@ -254,7 +277,7 @@ public final class VehicleBody {
                 other.drift(dt);
             }
         }
-        state = capture(wing != null ? wing.throttle() : rotor == null ? input.throttle() : Math.min(1, rotor.load() * rotor.revs() / spec.rotor().orElseThrow().lift()));
+        state = capture(fan != null ? fan.throttle() : wing != null ? wing.throttle() : rotor == null ? input.throttle() : Math.min(1, rotor.load() * rotor.revs() / spec.rotor().orElseThrow().lift()));
     }
 
     private VehicleState capture(double throttle) {
@@ -293,10 +316,15 @@ public final class VehicleBody {
             velocity = velocity.add(moment.push());
             spin = spin.add(moment.twist());
         }
+        if (fan != null && righting <= 0) {
+            Rotor.Moment moment = fan.fly(input, capture(0), depth > 1 ? 0 : power, dt);
+            velocity = velocity.add(moment.push());
+            spin = spin.add(moment.twist());
+        }
         if (boat != null && righting <= 0) {
             boat.swim(this, input, ground.surface(), steer, power, spec.mass(), dt);
         }
-        if (boat != null || (wing != null && !wing.standsOnWheels())) {
+        if (boat != null || fan != null || (wing != null && !wing.standsOnWheels())) {
             wheelsDown = 0;
         } else {
             rollOnWheels(depth > 1 ? new DriverInput(0, input.steer(), input.handbrake()) : wing != null ? wing.onWheels(input) : input, ground, up, dt);

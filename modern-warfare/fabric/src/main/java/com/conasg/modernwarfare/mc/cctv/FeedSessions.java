@@ -157,7 +157,7 @@ public final class FeedSessions {
         }
     }
 
-    private static void watch(ServerPlayer player, BlockPos camera, CameraView view, FeedPayloads.Status status) {
+    public static void watch(ServerPlayer player, BlockPos camera, CameraView view, FeedPayloads.Status status) {
         Viewer viewer = VIEWERS.get(player.getUUID());
         if (viewer == null || viewer.level != player.level()) {
             closeAll(player);

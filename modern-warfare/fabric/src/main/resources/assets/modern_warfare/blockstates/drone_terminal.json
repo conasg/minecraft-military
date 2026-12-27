@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modern_warfare:block/panel"
+    },
+    "facing=south": {
+      "model": "modern_warfare:block/panel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modern_warfare:block/panel",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "modern_warfare:block/panel",
+      "y": 90
+    }
+  }
+}

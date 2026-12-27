@@ -10,8 +10,8 @@ import com.conasg.modernwarfare.mc.LaserTurretBlockEntity;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
-import com.conasg.modernwarfare.mc.cctv.CctvMonitorBlockEntity;
 import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
+import com.conasg.modernwarfare.mc.wiring.WallScreenBlockEntity;
 import com.conasg.modernwarfare.mc.radar.ActiveRadars;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
@@ -109,7 +109,7 @@ public final class OverpressureEmpIntegration {
             }
         }
 
-        for (CctvMonitorBlockEntity screen : CctvMonitorBlockEntity.activeScreens()) {
+        for (WallScreenBlockEntity screen : WallScreenBlockEntity.activeScreens()) {
             BlockPos pos = screen.getBlockPos();
             int disableTicks = pulse.disableTicksAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
             if (screen.getLevel() == level && disableTicks > 0) {

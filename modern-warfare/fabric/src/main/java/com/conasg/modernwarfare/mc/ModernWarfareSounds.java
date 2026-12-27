@@ -35,6 +35,8 @@ public final class ModernWarfareSounds {
     public static final SoundEvent ROTOR_BLADES = registerSound("rotor_blades");
     public static final SoundEvent ROTOR_FAR = registerSound("rotor_far");
     public static final SoundEvent ROTOR_TURBINE = registerSound("rotor_turbine");
+    public static final SoundEvent FAN_NEAR = registerSound("fan_near");
+    public static final SoundEvent FAN_FAR = registerSound("fan_far");
     public static final SoundEvent JET_ROAR = registerSound("jet_roar");
     public static final SoundEvent JET_FAR = registerSound("jet_far");
     public static final SoundEvent JET_WHINE = registerSound("jet_whine");

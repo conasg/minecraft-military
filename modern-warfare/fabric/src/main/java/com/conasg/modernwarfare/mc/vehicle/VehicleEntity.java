@@ -39,6 +39,7 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.survey.SurveyDrone;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
@@ -160,6 +161,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How fast the main rotor turns, for players who start watching later. */
     private static final EntityDataAccessor<Float> DATA_ROTOR =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
+    /** Whether a drone that flies itself is on its way, which is all that anybody near it needs to know. */
+    private static final EntityDataAccessor<Boolean> DATA_AWAY =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BOOLEAN);
     /** Whether a plane's wheels are down, or on their way. */
     private static final EntityDataAccessor<Boolean> DATA_GEAR =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BOOLEAN);
@@ -250,6 +254,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** How fast somebody pushes a boat off the beach, in blocks per second. */
     private static final double SHOVES_OFF = 2.2;
     private static final double STANDS_STILL = 0.3;
+    /** How far a drone's fan turns in a tick, in radians. Chosen so that what shows through its blur creeps round. */
+    private static final double FAN_TURNS = 2.0 * Math.PI / 5 - 0.21;
     /** A plane whose pilot has gone keeps the land ahead of it loaded for so many ticks. */
     private static final int ALONE_FOR = 1200;
     /** Nobody at the stick: the throttle closes and the nose drops, a little more each tick until it goes down steeply. */
@@ -261,6 +267,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final double SEAT_LANDS_ABOVE = 5.5;
     /** Even nearly dry it burns like this much. */
     private static final double CRASH_LITRES = 40;
+    private static final double SMALL_CRASH_LITRES = 6;
 
     private final VehicleSpec spec;
     private final VehicleBody body;
@@ -273,6 +280,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private final VehicleTurret turret;
     @Nullable
     private final VehicleArms arms;
+    /** Only for a drone that flies itself. */
+    @Nullable
+    private final SurveyDrone survey;
 
     private final VehicleNeighbours neighbours = new VehicleNeighbours(this);
 
@@ -336,6 +346,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         this.launcher = spec.launcher().map(l -> new VehicleLauncher(this, l)).orElse(null);
         this.turret = spec.turret().map(t -> new VehicleTurret(this, t)).orElse(null);
         this.arms = spec.arms().map(a -> new VehicleArms(this, a)).orElse(null);
+        this.survey = spec.fan().isPresent() ? new SurveyDrone(this) : null;
         this.jackDrops = new double[spec.launcher().map(l -> l.jacks().size()).orElse(0)];
         this.before = body.state();
         this.wheels = new double[spec.wheels().size()];
@@ -501,7 +512,18 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Whether the engine is turning over. */
     public boolean isRunning() {
-        return driverSeat() != null && enginePower() > 0;
+        return (driverSeat() != null || isAway()) && enginePower() > 0;
+    }
+
+    /** What flies it by itself, or null for everything with a seat. */
+    @Nullable
+    public SurveyDrone survey() {
+        return survey;
+    }
+
+    /** Whether it is flying by itself, or about to. */
+    public boolean isAway() {
+        return entityData.get(DATA_AWAY);
     }
 
     private double enginePower() {
@@ -600,6 +622,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     private boolean onGroundNow() {
+        if (survey != null && !isAway() && !falling) {
+            return true; // standing about, however it is pushed or lifted
+        }
         if (body.state().up().y() < TIPPED) {
             return !level().noCollision(getBoundingBox().inflate(0.2)); // on its side or its back
         }
@@ -681,6 +706,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         falling = true;
         com.conasg.modernwarfare.core.math.Vec3 side = body.state().rotation().rotate(new com.conasg.modernwarfare.core.math.Vec3(1, 0, 0));
         spec.rotor().ifPresent(r -> push(Conv.mc(side.scale(spec.mass() * (random.nextBoolean() ? TUMBLES : -TUMBLES))), Conv.mc(body.state().toWorld(r.tail()))));
+        if (survey != null) {
+            push(Conv.mc(side.scale(spec.mass() * TUMBLES)), Conv.mc(body.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, spec.bounds().maxY(), 0))));
+        }
         spec.wing().ifPresent(w -> push(new Vec3(0, spec.mass() * TUMBLES, 0), Conv.mc(body.state().toWorld(
                 new com.conasg.modernwarfare.core.math.Vec3(random.nextBoolean() ? spec.bounds().maxX() : spec.bounds().minX(), 0, 0)))));
     }
@@ -688,10 +716,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** It has reached the ground, and goes up. */
     private void hitTheGround(ServerLevel level) {
         falling = false;
-        double litres = Math.max(CRASH_LITRES, fuel.litres());
+        double litres = Math.max(crashLitres(), fuel.litres());
         Vec3 at = position();
         ruin(level);
         ImpactEffects.burnCrashSite(level, at, litres);
+    }
+
+    private double crashLitres() {
+        return spec.fan().isPresent() ? SMALL_CRASH_LITRES : CRASH_LITRES;
     }
 
     private void tickRotor(ServerLevel level) {
@@ -1077,7 +1109,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             gearBefore = body.gear();
             body.turnRotor(isRunning());
             bladesBefore = blades;
-            blades += spec.rotor().map(r -> r.turns() * Math.PI / 10).orElse(0.0) * body.rotorSpeed();
+            blades += spec.rotor().map(r -> r.turns() * Math.PI / 10).orElse(spec.fan().isPresent() ? FAN_TURNS : 0.0) * body.rotorSpeed();
             tickClient();
         }
     }
@@ -1114,6 +1146,19 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 shareRotation();
             }
             return; // moved by driveTo
+        }
+        if (survey != null && !damage.isWreck()) {
+            survey.tick(level);
+            entityData.set(DATA_AWAY, survey.isAway());
+            if (survey.isAway()) {
+                stillTicks = 0;
+            } else if (survey.wheel(level, body)) {
+                stillTicks = 0;
+                settle();
+                shareRotation();
+                tell(false);
+                return;
+            }
         }
         if (stillTicks >= TICKS_TO_REST && neighbours.isAnyMovingClose()) {
             stillTicks = 0;
@@ -1158,6 +1203,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** What it does with nobody at the controls. A plane whose pilot has just got out goes over slowly, and down. */
     private DriverInput unmanned() {
+        if (survey != null) {
+            return survey.fly((ServerLevel) level(), body.state());
+        }
         if (spec.wing().isEmpty() || !isFlying() || tickCount - flownAt > ALONE_FOR) {
             return DriverInput.PARKED;
         }
@@ -1476,6 +1524,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         shareDamage();
         if (!wasWreck && damage.isWreck()) {
+            if (survey != null) {
+                survey.lost(level);
+            }
             if (isFlying()) {
                 comeDown();
             } else {
@@ -1493,6 +1544,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         body.handle(enginePower(), damage.flatWheels());
         body.loseRotors(damage.isWreck() || damage.isLost(PartSpec.Kind.ROTOR), damage.isWreck() || damage.isLost(PartSpec.Kind.TAIL_ROTOR));
         body.hole(damage.isTubeLost(true), damage.isTubeLost(false), damage.isWreck());
+        body.loseFan(damage.isWreck() || damage.isLost(PartSpec.Kind.ROTOR), damage.isWreck() || damage.isWingLost(true), damage.isWreck() || damage.isWingLost(false));
         body.loseWings(damage.isWreck() || damage.isWingLost(true), damage.isWreck() || damage.isWingLost(false));
     }
 
@@ -1524,6 +1576,20 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         } else if (before > FuelTank.LOW && fuel.share() <= FuelTank.LOW) {
             tellDriver("message.modern_warfare.vehicle.low_fuel");
         }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (survey != null && reason.shouldDestroy() && level() instanceof ServerLevel server) {
+            survey.lost(server);
+        }
+        super.remove(reason);
+    }
+
+    /** Litres that somebody else has let run into its tank. */
+    public void takeFuel(double litres) {
+        fuel.set(fuel.litres() + litres);
+        shareFuel();
     }
 
     private void tellDriver(String message) {
@@ -1652,7 +1718,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             if (!damage.isWreck() && (hard[0] > SMASHES || damage.isBurning())) {
                 hurt(level, damage::finish);
                 if (!falling) {
-                    ImpactEffects.burnCrashSite(level, position(), CRASH_LITRES);
+                    ImpactEffects.burnCrashSite(level, position(), crashLitres());
                 }
             }
             if (falling) {
@@ -2120,6 +2186,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             refuel(level, player, player.getItemInHand(hand));
             return InteractionResult.SUCCESS;
         }
+        if (survey != null && !damage.isWreck() && !body.isOnItsSide()) {
+            survey.takeHold(player);
+            return InteractionResult.SUCCESS;
+        }
         if (player.isSecondaryUseActive()) {
             if (spec.boat().isEmpty() || damage.isWreck() || !player.getItemInHand(hand).isEmpty() || body.state().velocity().length() > SHOVES_OFF) {
                 return InteractionResult.PASS;
@@ -2434,6 +2504,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_ROTOR, 0.0f);
         builder.define(DATA_RAMP, false);
         builder.define(DATA_GEAR, true);
+        builder.define(DATA_AWAY, false);
         builder.define(DATA_FITTINGS, List.of());
         builder.define(DATA_LAUNCHER, List.of());
         builder.define(DATA_TURRET, List.of());
@@ -2451,6 +2522,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         out.putDouble("Fuel", fuel.litres());
         out.putBoolean("Ramp", isRampDown());
         out.putBoolean("Gear", wantsWheels());
+        if (survey != null) {
+            survey.save(out);
+        }
         out.putIntArray("Fittings", new int[] {fitting(LIGHTS), fitting(WINDOWS), fitting(SMOKE)});
         cargo.save(out);
         if (launcher != null) {
@@ -2492,6 +2566,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 .ifPresent(saved -> fit(saved[LIGHTS], saved[WINDOWS], saved[SMOKE]));
         cargo.load(in);
         shareCargo();
+        if (survey != null) {
+            survey.load(in);
+            entityData.set(DATA_AWAY, survey.isAway());
+        }
         if (launcher != null) {
             in.getIntArray("Launcher").ifPresent(saved ->
                     launcher.rack().unpack(Arrays.stream(saved).boxed().toList()));

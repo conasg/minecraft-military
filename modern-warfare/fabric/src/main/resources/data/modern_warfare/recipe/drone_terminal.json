@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "modern_warfare:panel",
+    "minecraft:compass"
+  ],
+  "result": {
+    "id": "modern_warfare:drone_terminal",
+    "count": 1
+  }
+}

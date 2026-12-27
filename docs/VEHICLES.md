@@ -150,7 +150,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
-Next, in this order: a long-range surveillance drone, the Bayraktar TB2 (a drone that also carries small
+Next, in this order: the Bayraktar TB2 (a drone that also carries small
 missiles), and working interiors for the Bradley and the Panzerhaubitze 2000.
 
 ## LARS-2 (built)
@@ -525,3 +525,34 @@ coastguards and lifeboat crews. Ours is no particular make.
   wake of three stripes that falls apart after 7 seconds.
 - Borrowed for now: the truck's horn, and the game's splash when it slams.
 - Not done: a machine gun on the bow, and lifting it out of the water onto a trailer.
+
+## Recon Drone (built)
+
+A tail-sitter with a fan in a ring, modelled on a real type but without any maker's name. It takes off and lands standing
+on its tail, and lies on its wings in between. Nobody sits in it: it flies itself, and somebody can take over.
+
+- **Landing Pad:** where it stands, in the open. The pad fills its tank from a store of 60 l (pour diesel in with a
+  jerrycan), and a drone standing on it belongs to it. It always comes back there; without a pad it lands where it started.
+- **By hand:** it is too big to carry and there is no opening roof. Click it to take hold of it, walk, and click again to
+  let go. That way it goes into any hangar with a door four blocks high. Near a pad it rolls into place by itself.
+- **Recon Drone Monitor:** a wall screen like the others, up to 6 by 4 blocks. Cable it to one or more pads. Everybody in
+  the room sees on the wall what the drone's camera sees, with its readings and a small map, or the route map while
+  somebody works on it. Right click to work at it. The map takes clicks, or a line drawn by hand, and shows the smooth
+  line the drone will really fly, the way there and home included, with length, time and fuel. Green is fine, amber eats
+  the reserve (12 %), red is too far and will not take off; SHORTEN TO FIT trims it.
+- **Routes:** PATH along the points, ROUND for laps, SEARCH for lanes until everything inside has been seen, WATCH to
+  circle a spot with the camera on it. HIGH is 90 blocks above the land, LOW 45: it sees less but is harder for
+  radar. TOP is 200, for watching strikes from out of their reach; it comes down in circles over its pad.
+  The route can be changed in the air.
+- **Range:** about 15 km on 12 l, at 22 blocks/s. It turns for home by itself while the fuel still lasts.
+- **What it finds:** the land goes onto the team's map. Radars, launchers, air defence, jammers, vehicles and people in the
+  open are marked as possible contacts, only within 15 blocks of the truth. Whoever looks at the map says IT IS HOSTILE or
+  deletes the mark. What can drive away fades after three minutes.
+- **Camera:** click or drag to aim, and it stays on that spot; the wheel zooms, T is thermal. MARK puts what is in the
+  middle on the map exactly, good enough to fire at.
+- **Flying it:** A and D turn, W and S climb and sink, Space hovers. It keeps clear of hills and cannot stall. Let go, and
+  it circles for 20 seconds and then goes on with its route.
+- **Radio:** 1200 blocks in the open. Field Relays carry it further, a satellite dish anywhere. Out of touch or jammed it
+  flies on and keeps what it finds until it is heard again. Shot down, that is lost.
+- **Limits:** at most four in the air, as each loads the land below it. They fly only while the server runs; after a
+  restart they go on where they were.

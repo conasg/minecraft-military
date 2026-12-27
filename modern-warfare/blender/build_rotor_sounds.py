@@ -60,4 +60,5 @@ def main() -> None:
     finish("rotor_turbine", roar * 0.7 + hiss * 0.5 + whine * 0.30 + second * 0.22, 0.6)
 
 
-main()
+if __name__ == "__main__":
+    main()

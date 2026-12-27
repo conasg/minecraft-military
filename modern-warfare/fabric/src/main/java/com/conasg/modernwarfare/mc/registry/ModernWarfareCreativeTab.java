@@ -47,6 +47,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.PANEL_ITEM,
                 ModernWarfareRegistries.STRIKE_MONITOR_ITEM,
                 ModernWarfareRegistries.UAV_MONITOR_ITEM,
+                ModernWarfareRegistries.DRONE_TERMINAL_ITEM,
                 ModernWarfareRegistries.CCTV_MONITOR_ITEM,
                 ModernWarfareRegistries.SECURITY_CAMERA_ITEM,
                 ModernWarfareRegistries.FIELD_CAMERA_ITEM,
@@ -85,6 +86,7 @@ public final class ModernWarfareCreativeTab {
                 // Infrastructure & Tools
                 ModernWarfareRegistries.SIREN_ITEM,
                 ModernWarfareRegistries.RUNWAY_LIGHT_ITEM,
+                ModernWarfareRegistries.LANDING_PAD_ITEM,
                 ModernWarfareRegistries.PARACHUTE,
                 ModernWarfareRegistries.FIELD_RELAY_ITEM,
                 ModernWarfareRegistries.TACTICAL_TABLET,

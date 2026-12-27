@@ -11,7 +11,7 @@ import net.minecraft.util.RandomSource;
  * The snow on a screen with no signal. One sheet of noise is made once; every few hundredths of a second
  * each cell shows a different part of it.
  */
-final class StaticNoise {
+public final class StaticNoise {
 
     private static final Identifier SHEET = ModernWarfare.id("dynamic/cctv_static");
     private static final int SIZE = 256;
@@ -21,13 +21,13 @@ final class StaticNoise {
     private static boolean made;
 
     /** A part of the sheet, as fractions of it. */
-    record Patch(float u0, float v0, float u1, float v1) {
+    public record Patch(float u0, float v0, float u1, float v1) {
     }
 
     private StaticNoise() {
     }
 
-    static Identifier sheet() {
+    public static Identifier sheet() {
         if (!made) {
             made = true;
             NativeImage image = new NativeImage(SIZE, SIZE, false);
@@ -46,7 +46,7 @@ final class StaticNoise {
         return SHEET;
     }
 
-    static Patch patch(int cell, double cellAspect) {
+    public static Patch patch(int cell, double cellAspect) {
         long step = System.currentTimeMillis() / CHANGE_MILLIS;
         RandomSource random = RandomSource.create(step * 31 + cell * 7919L);
         int down = Math.clamp(Math.round(ACROSS / cellAspect), 8, SIZE);

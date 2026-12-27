@@ -444,6 +444,53 @@ public final class ReconServerManager {
         }
     }
 
+    /**
+     * Land seen by something that flies about by itself.
+     *
+     * @param source tells its tiles apart from everybody else's while it has nobody to send them to
+     */
+    public static void survey(ServerLevel level, UUID source, String teamId, BlockPos at, int radius, boolean linked) {
+        if (teamId.isEmpty() || DimensionInterference.isScrambled(level)) {
+            return;
+        }
+        long gameTick = level.getServer().overworld().getGameTime();
+        String dimId = level.dimension().identifier().toString();
+        PlayerDimKey key = new PlayerDimKey(source, dimId);
+        ReconBuffer buffer = getOrLoadBuffer(level.getServer(), source, dimId);
+        List<ChunkTile> fresh = sampleRadiusWithCooldown(level, at.getX() >> 4, at.getZ() >> 4, radius, gameTick,
+                PLAYER_RECENT_CHUNKS.computeIfAbsent(source, k -> new HashMap<>()));
+        if (!linked) {
+            fresh.forEach(buffer::stage);
+            if (!fresh.isEmpty()) {
+                DIRTY_BUFFERS.add(key);
+            }
+            return;
+        }
+        List<ChunkTile> send = new ArrayList<>(fresh);
+        if (!buffer.isEmpty()) {
+            send.addAll(0, buffer.drainAll());
+            DIRTY_BUFFERS.add(key);
+        }
+        TeamMapIndex index = STORAGE.getOrLoad(level, teamId);
+        send.forEach(tile -> index.putTile(tile, true));
+        for (int i = 0; i < send.size(); i += MAX_VIEWPORT_BATCH) {
+            pushTilesToTeam(level.getServer(), level, teamId, send.subList(i, Math.min(send.size(), i + MAX_VIEWPORT_BATCH)), false, gameTick);
+        }
+    }
+
+    /** How many tiles it is carrying that nobody has seen. */
+    public static int unsent(ServerLevel level, UUID source) {
+        return getOrLoadBuffer(level.getServer(), source, level.dimension().identifier().toString()).size();
+    }
+
+    /** It is gone, with whatever it had not sent. */
+    public static void forget(ServerLevel level, UUID source) {
+        PLAYER_RECENT_CHUNKS.remove(source);
+        PLAYER_BUFFERS.keySet().removeIf(key -> key.playerId().equals(source));
+        DIRTY_BUFFERS.removeIf(key -> key.playerId().equals(source));
+        STORAGE.deleteAllPlayerBuffers(level.getServer(), source);
+    }
+
     private static void tickStationarySites(MinecraftServer server, long gameTick) {
         int r = ReconBuffer.stationarySiteRadius();
         for (ServerLevel level : server.getAllLevels()) {

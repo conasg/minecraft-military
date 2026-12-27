@@ -83,20 +83,24 @@ final class VehicleMeshes {
     final PlaneMeshes plane;
     @Nullable
     final BoatMeshes boat;
+    @Nullable
+    final FanMeshes fan;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + ".png"));
         body = load(resources, spec.id());
-        wheel = spec.boat().isPresent() ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_wheel");
+        boolean bare = spec.fan().isPresent();
+        wheel = spec.boat().isPresent() || bare ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_wheel");
         boat = spec.boat().isPresent() ? new BoatMeshes(resources, spec.id(), paint) : null;
-        steering = load(resources, spec.id() + "_steering");
+        steering = bare ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_steering");
+        fan = bare ? new FanMeshes(resources, spec.id(), paint) : null;
         controls = CONTROLS.getOrDefault(spec.id(), TRUCK);
         bench = spec.cargo().isEmpty() ? null : load(resources, spec.id() + "_bench");
         launcher = spec.launcher().map(l -> new LauncherMeshes(resources, spec.id(), l, paint)).orElse(null);
         tracks = spec.tracks().map(t -> new TrackMeshes(resources, spec, t, paint)).orElse(null);
         ramp = spec.ramp().isPresent() ? load(resources, spec.id() + "_ramp") : null;
         cockpit = Cockpit.of(spec).map(c -> new CockpitMeshes(resources, spec, c)).orElse(null);
-        needle = cockpit == null ? load(resources, spec.id() + "_needle") : null;
+        needle = cockpit == null && !bare ? load(resources, spec.id() + "_needle") : null;
         rotor = spec.rotor().map(r -> new RotorMeshes(resources, spec.id(), r, paint)).orElse(null);
         plane = spec.wing().isPresent() ? new PlaneMeshes(resources, spec, paint) : null;
         arms = spec.arms().map(a -> new ArmsMeshes(resources, spec.id(), a, paint)).orElse(null);
@@ -190,6 +194,9 @@ final class VehicleMeshes {
         }
         if (boat != null && height > BoatMeshes.MOTORS_TALL) {
             boat.submit(poseStack, collector, light, 0);
+        }
+        if (fan != null && height > FanMeshes.TALL) {
+            fan.submit(poseStack, collector, light, 0, 0, true);
         }
         if (plane != null) {
             plane.submitUnfinished(poseStack, collector, light, (float) height);

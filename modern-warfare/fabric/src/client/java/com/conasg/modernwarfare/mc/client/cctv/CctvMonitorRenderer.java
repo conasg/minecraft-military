@@ -33,7 +33,7 @@ public final class CctvMonitorRenderer implements BlockEntityRenderer<CctvMonito
     static final Component NO_SIGNAL = Component.translatable("cctv.modern_warfare.no_signal");
     private static final Component HINT = Component.translatable("cctv.modern_warfare.hint");
 
-    private static final float BEZEL = 0.04f;
+    public static final float BEZEL = 0.04f;
     private static final float GAP = 0.012f;
     /** Just in front of the glass, which is three sixteenths of a block from the wall. */
     private static final float GLASS_Z = -0.3085f;
@@ -109,11 +109,7 @@ public final class CctvMonitorRenderer implements BlockEntityRenderer<CctvMonito
             return;
         }
         pose.pushPose();
-        pose.translate(0.5, 0.5, 0.5);
-        pose.rotate(Axis.YP.rotationDegrees(-state.facing.toYRot()));
-        // From here x runs right and y down from the top left of the glass, in blocks.
-        pose.translate(-0.5f + BEZEL, state.height - 0.5f - BEZEL, GLASS_Z);
-        pose.scale(1f, -1f, 1f);
+        toGlass(pose, state.facing, state.height);
         float w = state.width - 2 * BEZEL;
         float h = state.height - 2 * BEZEL;
         Identifier noise = StaticNoise.sheet();
@@ -145,7 +141,7 @@ public final class CctvMonitorRenderer implements BlockEntityRenderer<CctvMonito
             // The graphics card keeps the picture bottom row first.
             quad(out, pose, cell.picture, x0, y0, x1, y1, 1, new StaticNoise.Patch(
                     (float) crop.x0(), 1f - (float) crop.y0(), (float) crop.x1(), 1f - (float) crop.y1()),
-                    IrisRenderGuard.isShaderPackInUse() ? SHADER_PACK_SHADE : 255);
+                    pictureShade());
         } else {
             quad(out, pose, noise, x0, y0, x1, y1, 1, StaticNoise.patch(index, cw / ch), cell.live ? 110 : 220);
             if (!cell.live) {
@@ -157,7 +153,20 @@ public final class CctvMonitorRenderer implements BlockEntityRenderer<CctvMonito
                 cw * 0.8f, line, false);
     }
 
-    private static void quad(SubmitNodeCollector out, PoseStack pose, Identifier texture, float x0, float y0,
+    /** From here x runs right and y down from the top left of the glass, in blocks. */
+    public static void toGlass(PoseStack pose, Direction facing, float height) {
+        pose.translate(0.5, 0.5, 0.5);
+        pose.rotate(Axis.YP.rotationDegrees(-facing.toYRot()));
+        pose.translate(-0.5f + BEZEL, height - 0.5f - BEZEL, GLASS_Z);
+        pose.scale(1f, -1f, 1f);
+    }
+
+    /** How brightly to draw a live picture. */
+    public static int pictureShade() {
+        return IrisRenderGuard.isShaderPackInUse() ? SHADER_PACK_SHADE : 255;
+    }
+
+    public static void quad(SubmitNodeCollector out, PoseStack pose, Identifier texture, float x0, float y0,
                              float x1, float y1, int layer, StaticNoise.Patch uv, int shade) {
         float z = layer * LAYER;
         out.submitCustomGeometry(pose, RenderTypes.text(texture), (entry, vc) -> {

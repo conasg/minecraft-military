@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:survey_drone_keeps_what_it_finds_until_heard",
+  "environment": "modern_warfare:survey_keeps",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 2400,
+  "sky_access": true
+}

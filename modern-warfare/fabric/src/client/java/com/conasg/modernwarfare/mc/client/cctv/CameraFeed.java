@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalView;
+import com.conasg.modernwarfare.mc.survey.SurveyPayloads;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -17,12 +18,14 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,7 +69,15 @@ final class CameraFeed implements AutoCloseable {
     }
 
     private static final int PICTURE_HEIGHT = 360;
+    /** For one that somebody flies by, which fills their screen. */
+    private static final int LARGE_HEIGHT = 630;
     private static final int BUILDS_AT_ONCE = 6;
+    /** A flying camera meets new land all the time. */
+    private static final int FLYING_BUILDS_AT_ONCE = 20;
+    /** How often to think again about what to build first. */
+    private static final long SORTS_AFTER = 200_000_000L;
+    /** From the air nobody sees further into the ground than so many blocks below its lowest open spot. */
+    private static final int SEES_INTO_GROUND = 16;
     /** Wait for a burst of neighbouring sections to arrive before building, so each is built once. */
     private static final long SETTLE_NANOS = 60_000_000L;
 
@@ -80,6 +91,9 @@ final class CameraFeed implements AutoCloseable {
     /** Kept while the feed is open, so switching back and forth does not start its exposure again. */
     final ThermalView thermal = ThermalView.forCamera();
     CameraView view;
+    /** Where it was before, for a camera that flies: what is drawn glides from there to {@link #view}. */
+    private CameraView viewBefore;
+    private long aimedAt;
     FeedPayloads.Status status;
     long lastDrawn;
     long lastShown = System.nanoTime();
@@ -89,6 +103,9 @@ final class CameraFeed implements AutoCloseable {
     private CameraView ready;
     private final Set<Long> chunks = new HashSet<>();
     private final Map<Long, Long> stale = new HashMap<>();
+    /** What to build next, the most important first. */
+    private List<Long> queue = List.of();
+    private long sortedAt;
     /** Which build of a section is wanted. Absent when it is out of date or was never built. */
     private final Map<Long, Long> versions = new HashMap<>();
     private long nextVersion = 1;
@@ -100,12 +117,14 @@ final class CameraFeed implements AutoCloseable {
         this.id = start.feedId();
         this.camera = start.camera();
         this.view = start.view();
+        this.viewBefore = view;
         this.ready = view.withMargin();
         this.status = start.status();
         this.level = level;
         this.origin = BlockPos.containing(view.pos().x(), view.pos().y(), view.pos().z());
-        int width = Math.clamp(Math.round(PICTURE_HEIGHT * view.aspect()), 64, 1280);
-        this.picture = new TextureTarget("ModernWarfare Camera Feed", width, PICTURE_HEIGHT,
+        int height = flies() ? LARGE_HEIGHT : PICTURE_HEIGHT;
+        int width = Math.clamp(Math.round(height * view.aspect()), 64, 1280);
+        this.picture = new TextureTarget("ModernWarfare Camera Feed", width, height,
                 GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
         this.textureId = ModernWarfare.id("dynamic/camera_feed_" + id);
         Minecraft.getInstance().getTextureManager().register(textureId, new FeedTexture(picture));
@@ -114,6 +133,8 @@ final class CameraFeed implements AutoCloseable {
 
     /** Re-aims the camera, keeping the land that is still in or near the picture. */
     void aim(FeedPayloads.View p) {
+        viewBefore = viewNow();
+        aimedAt = System.nanoTime();
         view = p.view();
         status = p.status();
         ready = view.withMargin();
@@ -143,6 +164,21 @@ final class CameraFeed implements AutoCloseable {
                 }
             }
         }
+    }
+
+    /** Whether it is carried by something that moves. */
+    boolean flies() {
+        return SurveyPayloads.isDrone(camera);
+    }
+
+    /** What to draw at this moment. News of a flying camera comes once a tick, which alone would look jerky. */
+    CameraView viewNow() {
+        double t = (System.nanoTime() - aimedAt) / 50_000_000.0;
+        if (!flies() || t >= 1) {
+            return view;
+        }
+        return new CameraView(viewBefore.pos().lerp(view.pos(), t), Mth.rotLerp((float) t, (float) viewBefore.yawDeg(), (float) view.yawDeg()),
+                viewBefore.pitchDeg() + (view.pitchDeg() - viewBefore.pitchDeg()) * t, viewBefore.fovDeg() + (view.fovDeg() - viewBefore.fovDeg()) * t, view.aspect(), view.range());
     }
 
     boolean wantsChunk(int x, int z) {
@@ -179,23 +215,31 @@ final class CameraFeed implements AutoCloseable {
         }
         long now = System.nanoTime();
         RenderRegionCache copies = new RenderRegionCache();
-        Iterator<Map.Entry<Long, Long>> it = stale.entrySet().iterator();
-        while (it.hasNext() && building < BUILDS_AT_ONCE) {
-            Map.Entry<Long, Long> entry = it.next();
-            if (now - entry.getValue() < SETTLE_NANOS) {
+        if (now - sortedAt > SORTS_AFTER) {
+            sortedAt = now;
+            sortQueue();
+        }
+        int most = flies() ? FLYING_BUILDS_AT_ONCE : BUILDS_AT_ONCE;
+        for (Iterator<Long> it = queue.iterator(); it.hasNext() && building < most; ) {
+            long section = it.next();
+            Long since = stale.get(section);
+            if (since == null) {
+                it.remove();
                 continue;
             }
-            long section = entry.getKey();
+            if (now - since < SETTLE_NANOS) {
+                continue;
+            }
             LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.x(section), SectionPos.z(section));
-            if (chunk == null) {
-                it.remove(); // Marked again when it arrives.
-                continue;
-            }
             it.remove();
+            stale.remove(section);
+            if (chunk == null) {
+                continue; // Marked again when it arrives.
+            }
             long version = nextVersion++;
             versions.put(section, version);
             if (chunk.getSection(chunk.getSectionIndexFromSectionY(SectionPos.y(section))).hasOnlyAir()
-                    || isBuried(SectionPos.of(section))) {
+                    || isBuried(SectionPos.of(section)) || isDeep(chunk, SectionPos.of(section))) {
                 upload(new Built(section, version, Map.of()));
                 continue;
             }
@@ -212,6 +256,35 @@ final class CameraFeed implements AutoCloseable {
                 }
             });
         }
+    }
+
+    /** What is in the picture comes before what may soon be, and what is near before what is far. */
+    private void sortQueue() {
+        Map<Long, Double> matters = new HashMap<>();
+        for (long key : stale.keySet()) {
+            SectionPos s = SectionPos.of(key);
+            double x = s.minBlockX();
+            double y = s.minBlockY();
+            double z = s.minBlockZ();
+            double away = Math.hypot(x + 8 - view.pos().x(), z + 8 - view.pos().z());
+            matters.put(key, view.seesBox(x, y, z, x + 16, y + 16, z + 16) ? away : away + 1000);
+        }
+        queue = new ArrayList<>(matters.keySet());
+        queue.sort(java.util.Comparator.comparingDouble(matters::get));
+    }
+
+    /** Far below the lowest spot of its land that is open to the sky, where a camera in the air sees nothing. */
+    private boolean isDeep(LevelChunk chunk, SectionPos s) {
+        if (!flies() || view.pos().y() < s.maxBlockY()) {
+            return false;
+        }
+        int lowest = Integer.MAX_VALUE;
+        for (int x = 0; x < 16; x += 3) {
+            for (int z = 0; z < 16; z += 3) {
+                lowest = Math.min(lowest, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
+            }
+        }
+        return s.maxBlockY() < lowest - SEES_INTO_GROUND;
     }
 
     private void upload(Built b) {
@@ -240,7 +313,7 @@ final class CameraFeed implements AutoCloseable {
     }
 
     private boolean cameraInDark() {
-        return isDark(SectionPos.of(origin));
+        return isDark(SectionPos.of(BlockPos.containing(view.pos().x(), view.pos().y(), view.pos().z())));
     }
 
     private boolean isDark(SectionPos s) {
@@ -291,7 +364,7 @@ final class CameraFeed implements AutoCloseable {
                 keys.add(key);
             }
         }
-        SectionPos home = SectionPos.of(origin);
+        SectionPos home = SectionPos.of(BlockPos.containing(from.pos().x(), from.pos().y(), from.pos().z()));
         keys.sort(java.util.Comparator.comparingDouble(k -> SectionPos.of(k).distSqr(home)));
         List<Map<ChunkSectionLayer, Mesh>> out = new ArrayList<>(keys.size());
         for (long key : keys) {

@@ -85,11 +85,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             shutters[i] = window.shutter() ? VehicleMeshes.load(resources, spec.id() + "_shutter_" + window.id()) : null;
         }
         // A road wheel has nothing to lose but its track
-        rim = spec.tracks().isPresent() || spec.boat().isPresent() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
+        rim = spec.tracks().isPresent() || spec.boat().isPresent() || spec.fan().isPresent() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
         wreck = VehicleMeshes.load(resources, spec.id() + "_wreck");
         burnt = RenderTypes.entityCutoutCull(texture(spec.id() + "_wreck"));
         blocks = context.getBlockModelResolver();
-        shadowRadius = 1.6f;
+        shadowRadius = spec.fan().isPresent() ? 0.6f : 1.6f;
     }
 
     private static net.minecraft.resources.Identifier texture(String name) {
@@ -252,6 +252,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer, state.pushed);
         if (meshes.rotor != null) {
             meshes.rotor.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.hasRotor, state.hasTailRotor);
+        }
+        if (meshes.fan != null) {
+            meshes.fan.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.hasRotor);
         }
         if (meshes.arms != null) {
             meshes.arms.submit(poseStack, collector, state.lightCoords, state.arms);

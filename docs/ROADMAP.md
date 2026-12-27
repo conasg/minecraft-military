@@ -3,9 +3,10 @@
 Design & status tracker for command-center, electronic warfare, point-defence, and live-optics systems on Minecraft 26.3 / Fabric.
 
 ## 1. Command-Post Monitor Separation (Implemented)
-Three dedicated wall-mounted, auto-merging (`1×1` up to `6×4`) console blocks that only merge with tiles of the same type so separate stations can sit flush side-by-side:
+Dedicated wall-mounted, auto-merging (`1×1` up to `6×4`) console blocks that only merge with tiles of the same type so separate stations can sit flush side-by-side:
 - **Air Defence Monitor (`modern_warfare:panel`)** — Radar picture, EMCON, target categories, SAM/ABM readiness, IFF, EM Jamming, and Laser/CIWS Point-Defence controls.
 - **Strike Control Monitor (`modern_warfare:strike_monitor`)** — Offensive missile & OWA launcher targeting, firing solutions, ripple launch, and Salvo Board. Receives target handoffs relayed over the network from Air Defence & UAV monitors.
+- **Recon Drone Monitor (`modern_warfare:drone_terminal`)** — Plans routes for recon drones, shows their live camera on the wall, and lets somebody fly them.
 - **UAV Operations Monitor (`modern_warfare:uav_monitor`)** — Fleet telemetry, sector map, FPV launch, and upcoming live optical downlinks.
 
 ## 2. Electronic Warfare: EM Jamming & Hardening (Implemented)
@@ -40,3 +41,11 @@ Three dedicated wall-mounted, auto-merging (`1×1` up to `6×4`) console blocks 
 - **Done:** live feeds anywhere in the world, wired security cameras named on placement, CCTV monitors with 1–9 pictures or a whole group, static and NO SIGNAL when a camera is destroyed, unpowered, hit by EMP or cut off, and cameras that shake when a blast reaches them.
 - **Next:** pan, tilt and zoom from the monitor, and a thermal module.
 - **Then:** field cameras with their own battery and radio, linked through relays that need no loaded land, and UAV downlinks on **UAV Operations Monitors**.
+
+## 7. TODO: Desks & Compact Control Rooms
+Wall screens stay exactly as they are. This adds a second way to use them, for small control rooms that look the part.
+- **Furniture in Modern Engineering:** a desk and a chair. Desks beside each other join up; players can sit on the chair.
+- **A screen placed on a desk becomes a desktop monitor:** place any monitor block on a desk and the desk gets a modern widescreen (16:9) monitor on a stand, instead of a wall panel.
+- **It shows the real thing:** the same live content as the wall panel, and right-clicking it opens the same controls.
+- **What stands in front of it:** a keyboard and a mouse for every monitor, and a joystick as well where something is flown (Recon Drone Monitor, UAV Operations Monitor).
+- **To settle first:** how many monitors fit on one desk, how cables reach it, and how the content is laid out for 16:9.

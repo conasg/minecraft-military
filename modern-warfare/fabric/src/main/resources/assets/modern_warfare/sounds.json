@@ -255,6 +255,24 @@
       }
     ]
   },
+  "fan_near": {
+    "subtitle": "subtitles.modern_warfare.fan",
+    "sounds": [
+      {
+        "name": "modern_warfare:fan_near",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "fan_far": {
+    "subtitle": "subtitles.modern_warfare.fan",
+    "sounds": [
+      {
+        "name": "modern_warfare:fan_far",
+        "attenuation_distance": 300
+      }
+    ]
+  },
   "rotor_far": {
     "subtitle": "subtitles.modern_warfare.rotor_far",
     "sounds": [

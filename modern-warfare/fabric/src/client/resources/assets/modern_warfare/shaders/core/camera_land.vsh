@@ -5,9 +5,10 @@ layout(std140) uniform FeedParams {
     mat4 ViewProj;
     vec4 Sky;      // rgb = sky colour, w = camera range in blocks
     vec4 Light;    // x = strength of sky light [0..1], y = darkest a surface can look, z = 1 for a thermal camera
+    vec4 Eye;      // where the camera is now, from the same place as Position
 };
 
-layout(location = 0) in vec3 Position; // relative to the camera
+layout(location = 0) in vec3 Position; // from where the feed began
 layout(location = 1) in vec4 Color;
 layout(location = 2) in vec2 UV0;
 layout(location = 3) in ivec2 UV2;
@@ -27,5 +28,5 @@ void main() {
     vec3 sky = curve(lamp.y) * Light.x * vec3(1.0);
     vertexColor = Color * vec4(clamp(max(block + sky, vec3(Light.y)), 0.0, 1.0), 1.0);
     texCoord = UV0;
-    dist = length(Position);
+    dist = length(Position - Eye.xyz);
 }

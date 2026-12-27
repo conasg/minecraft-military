@@ -5,6 +5,8 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.TransponderItem;
 import com.conasg.modernwarfare.mc.team.PlayerCommsAccess;
 import com.conasg.modernwarfare.mc.team.TeamManager;
+import com.conasg.modernwarfare.mc.survey.SurveyDrone;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -33,6 +35,11 @@ public final class Iff {
         // A player answers if they have an active IFF Transponder or Tactical Radio equipped.
         if (e instanceof Player player) {
             return answersPlayer(player, installationCode);
+        }
+        // A drone that flies itself answers for whoever sent it.
+        SurveyDrone drone = e instanceof VehicleEntity vehicle ? vehicle.survey() : null;
+        if (drone != null) {
+            return installationCode.equals(drone.team());
         }
         // Vehicles/aircraft: friendly if a transponder-equipped friendly player crews it.
         for (Entity passenger : e.getIndirectPassengers()) {

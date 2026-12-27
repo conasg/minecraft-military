@@ -27,13 +27,14 @@ import java.util.function.IntPredicate;
  * @param arms     what an aircraft fights with
  * @param wing     what lifts it, if it is a plane
  * @param boat     what floats it, if it goes on water. It then has no wheels
+ * @param fan      what lifts it, if it stands on its tail and flies itself. It has no wheels and no seats
  */
 public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels,
                           Suspension suspension, Engine engine, EngineVoice voice, Steering steering, double grip, double wading, Fuel fuel,
                           List<SeatSpec> seats, double health, List<PartSpec> parts,
                           List<CargoSpec> cargo, Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks,
                           Optional<RampSpec> ramp, Optional<TurretSpec> turret, Fittings fittings, Optional<RotorSpec> rotor, Optional<ArmsSpec> arms,
-                          Optional<WingSpec> wing, Optional<BoatSpec> boat) {
+                          Optional<WingSpec> wing, Optional<BoatSpec> boat, Optional<FanSpec> fan) {
 
     /** One that stays on the ground. */
     public VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, List<WheelSpec> wheels, Suspension suspension,
@@ -42,7 +43,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
                        Optional<LauncherSpec> launcher, Optional<TrackSpec> tracks, Optional<RampSpec> ramp,
                        Optional<TurretSpec> turret, Fittings fittings) {
         this(id, mass, balance, hull, wheels, suspension, engine, voice, steering, grip, wading, fuel, seats, health, parts,
-                cargo, launcher, tracks, ramp, turret, fittings, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                cargo, launcher, tracks, ramp, turret, fittings, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     /** One that flies. */
@@ -53,7 +54,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
                        Optional<TurretSpec> turret, Fittings fittings, Optional<RotorSpec> rotor, Optional<ArmsSpec> arms,
                        Optional<WingSpec> wing) {
         this(id, mass, balance, hull, wheels, suspension, engine, voice, steering, grip, wading, fuel, seats, health, parts,
-                cargo, launcher, tracks, ramp, turret, fittings, rotor, arms, wing, Optional.empty());
+                cargo, launcher, tracks, ramp, turret, fittings, rotor, arms, wing, Optional.empty(), Optional.empty());
     }
 
     /** One that floats. */
@@ -61,7 +62,15 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
                        Fuel fuel, List<SeatSpec> seats, double health, List<PartSpec> parts, Fittings fittings, BoatSpec boat) {
         this(id, mass, balance, hull, List.of(), new Suspension(1, 1, 0, 0, 1), engine, voice, steering, 1, 1, fuel, seats, health,
                 parts, List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), fittings, Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.of(boat));
+                Optional.empty(), Optional.empty(), Optional.of(boat), Optional.empty());
+    }
+
+    /** One that stands on its tail and has nobody aboard. */
+    public VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, Engine engine, EngineVoice voice, Fuel fuel,
+                       double health, List<PartSpec> parts, Fittings fittings, FanSpec fan) {
+        this(id, mass, balance, hull, List.of(), new Suspension(1, 1, 0, 0, 1), engine, voice, new Steering(1, 1, 1), 1, 1, fuel, List.of(), health,
+                parts, List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), fittings, Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(fan));
     }
 
     /**
@@ -114,7 +123,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
 
     /** Whether it can leave the ground. */
     public boolean flies() {
-        return rotor.isPresent() || wing.isPresent();
+        return rotor.isPresent() || wing.isPresent() || fan.isPresent();
     }
 
     /** Heavy enough to push a tree over. */

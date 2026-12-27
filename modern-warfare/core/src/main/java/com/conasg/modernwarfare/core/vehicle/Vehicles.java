@@ -610,6 +610,27 @@ public final class Vehicles {
                     List.of(Beacon.left(new Vec3(0.80, 2.20, -2.62)), Beacon.right(new Vec3(-0.80, 2.20, -2.62)), Beacon.tail(new Vec3(0, 2.62, -2.66)))),
             new BoatSpec(-2.9, 3.3, 0.62, 0.20, 1.0, 0.32, 0.62, 0.40, new Vec3(0, -0.12, -3.35), 1.1, Math.toRadians(4)));
 
+    /** One cylinder pair behind a fan: a high, steady drone. */
+    private static final EngineVoice SMALL_TWIN = new EngineVoice("vbat", 2, 60, 210, 0.2, 0.6, 1, 1, 0, 0, 0.35, 0.3, 0.3);
+
+    /** A tail-sitting surveillance drone. It stands on the ring round its fan, and nobody rides in it. */
+    public static final VehicleSpec VBAT = new VehicleSpec("vbat", 75,
+            new Vec3(0, 1.45, 0),
+            List.of(new Box(-0.50, 0, -0.50, 0.50, 0.42, 0.50), new Box(-0.22, 0.42, -0.22, 0.22, 2.30, 0.24), new Box(-0.17, 2.30, -0.17, 0.17, 3.45, 0.17),
+                    new Box(-1.90, 1.05, -0.06, 1.90, 1.50, 0.06)),
+            new VehicleSpec.Engine(0, 1, 26.0, 0, 0, 1),
+            SMALL_TWIN,
+            new VehicleSpec.Fuel(12, 0.004, 0.110, 0.2),
+            16, List.of(
+                    new PartSpec("fan", PartSpec.Kind.ROTOR, new Box(-0.50, 0, -0.50, 0.50, 0.42, 0.50), 12),
+                    new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-0.20, 0.45, -0.20, 0.20, 0.95, 0.24), 10),
+                    new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.20, 1.0, -0.20, 0.20, 1.6, 0.22), 10),
+                    new PartSpec("wing_left", PartSpec.Kind.WING, new Box(0.25, 1.05, -0.07, 1.90, 1.50, 0.07), 9),
+                    new PartSpec("wing_right", PartSpec.Kind.WING, new Box(-1.90, 1.05, -0.07, -0.25, 1.50, 0.07), 9)),
+            new Fittings(List.of(), List.of(), Optional.empty(), 1.0, Optional.empty(),
+                    List.of(Beacon.left(new Vec3(1.90, 1.20, 0)), Beacon.right(new Vec3(-1.90, 1.20, 0)), Beacon.strobe(new Vec3(0, 1.60, -0.24)))),
+            new FanSpec(1.7, 13, 22, Math.toRadians(28), 13, 0.006, 3.0));
+
     private static List<SeatSpec> ribSeats() {
         List<SeatSpec> seats = new ArrayList<>();
         for (double z : RIB_ROWS) {

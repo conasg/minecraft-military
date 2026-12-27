@@ -7,6 +7,7 @@ layout(std140) uniform FeedParams {
     mat4 ViewProj;
     vec4 Sky;
     vec4 Light;
+    vec4 Eye;
 };
 
 layout(location = 0) in vec4 vertexColor;

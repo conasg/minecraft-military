@@ -165,6 +165,16 @@ final class GameTestFixtures {
         }
     }
 
+    /** The same for the whole test. Whatever flies far loads land with old batteries on it all the way. */
+    static void keepTheAirClear(GameTestHelper helper) {
+        clearTheAir(helper);
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 5 == 0) {
+                removeForeignGuns(helper);
+            }
+        });
+    }
+
     private static void removeForeignGuns(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ChunkPos middle = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));

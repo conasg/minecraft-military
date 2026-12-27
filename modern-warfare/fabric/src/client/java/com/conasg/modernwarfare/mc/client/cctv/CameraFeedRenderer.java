@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
+import com.conasg.modernwarfare.mc.survey.SurveyPayloads;
 import com.conasg.modernwarfare.mc.client.mixin.CameraAccessor;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.conasg.overpressure.core.physics.MountShake;
@@ -108,7 +109,7 @@ final class CameraFeedRenderer {
     private static final double CLOUD_HEIGHT = 194.0;
     private static final double CLOUD_BLOCKS_PER_TICK = 0.03;
     private static final int SKY_BYTES = 64 + 4 * 16;
-    private static final int PARAMS_BYTES = 64 + 16 + 16;
+    private static final int PARAMS_BYTES = 64 + 16 + 16 + 16;
     private static final float NEAR = 0.05f;
     private static final VisionProfile WHITE_HOT =
             VisionProfile.of(VisionProfile.Sensor.THERMAL_WHITE_HOT, VisionProfile.Display.SCREEN);
@@ -178,7 +179,7 @@ final class CameraFeedRenderer {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = feed.level;
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        CameraView view = shaken(feed.view, partialTick);
+        CameraView view = feed.flies() ? feed.viewNow() : shaken(feed.view, partialTick);
 
         Projection projection = new Projection();
         projection.setupPerspective(NEAR, FAR, (float) view.fovDeg(), feed.picture.width, feed.picture.height);
@@ -207,6 +208,9 @@ final class CameraFeedRenderer {
         boolean thermal = feed.status.optics() == CameraRegistry.Optics.THERMAL_ON;
         STAGING.putFloat(thermal ? THERMAL_LAND_LIGHT : daylight).putFloat(thermal ? THERMAL_LAND_LIGHT : 0.05f)
                 .putFloat(thermal ? 1f : 0f).putFloat(0f);
+        // The land is measured from where the feed began, and a flying camera has moved on since
+        STAGING.putFloat((float) (eye.x - feed.origin.getX())).putFloat((float) (eye.y - feed.origin.getY()))
+                .putFloat((float) (eye.z - feed.origin.getZ())).putFloat(0f);
         STAGING.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -357,7 +361,7 @@ final class CameraFeedRenderer {
         EntityRenderDispatcher entities = mc.getEntityRenderDispatcher();
         for (Entity entity : feed.level.entitiesForRendering()) {
             AABB box = entity.getBoundingBox().inflate(2.0);
-            if (entity.isSpectator() || !view.seesBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
+            if (entity.isSpectator() || (feed.flies() && SurveyPayloads.cameraOf(entity.getId()).equals(feed.camera)) || !view.seesBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
                 continue;
             }
             guarded(entity, () -> {

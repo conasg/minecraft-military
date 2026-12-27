@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayScreen;
 import com.conasg.modernwarfare.mc.client.vehicle.Headlights;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.LauncherSound;
+import com.conasg.modernwarfare.mc.client.vehicle.FanSound;
 import com.conasg.modernwarfare.mc.client.vehicle.RotorSound;
 import com.conasg.modernwarfare.mc.client.vehicle.TrackSound;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
@@ -258,6 +259,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.PZH));
         EntityRenderers.register(ModernWarfareRegistries.APACHE,
                 ctx -> new VehicleRenderer(ctx, Vehicles.APACHE));
+        EntityRenderers.register(ModernWarfareRegistries.VBAT, ctx -> new VehicleRenderer(ctx, Vehicles.VBAT));
         EntityRenderers.register(ModernWarfareRegistries.RIB, ctx -> new VehicleRenderer(ctx, Vehicles.RIB));
         EntityRenderers.register(ModernWarfareRegistries.GRIPEN,
                 ctx -> new VehicleRenderer(ctx, Vehicles.GRIPEN));
@@ -282,6 +284,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModernWarfareRegistries.PANEL_BE,
                 ctx -> new WallDisplayRenderer<>(ctx, MonitorAppRenderer.CACHE));
         BlockEntityRenderers.register(ModernWarfareRegistries.CCTV_MONITOR_BE, CctvMonitorRenderer::new);
+        BlockEntityRenderers.register(ModernWarfareRegistries.DRONE_TERMINAL_BE, com.conasg.modernwarfare.mc.client.survey.DroneWallRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.SECURITY_CAMERA_BE, SecurityCameraRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.FIELD_CAMERA_BE, SecurityCameraRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.CONSOLE_BE, ConsoleBlockRenderer::new);
@@ -311,6 +314,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     }
                 }));
 
+        ClientPlayNetworking.registerGlobalReceiver(com.conasg.modernwarfare.mc.survey.SurveyPayloads.Shows.TYPE, (payload, context) ->
+                context.client().execute(() -> com.conasg.modernwarfare.mc.client.survey.DroneTerminalScreen.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(OpenConsolePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> context.client().gui.setScreen(new ConsoleScreen(payload.pos()))));
 
@@ -399,6 +404,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 }
                 if (vehicle.spec().boat().isPresent()) {
                     mc.getSoundManager().play(new BoatSound(vehicle));
+                }
+                if (vehicle.spec().fan().isPresent()) {
+                    FanSound.start(mc.getSoundManager(), vehicle);
                 }
                 if (vehicle.spec().rotor().isPresent()) {
                     RotorSound.start(mc.getSoundManager(), vehicle);

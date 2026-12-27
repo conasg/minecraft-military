@@ -29,6 +29,10 @@ import com.conasg.modernwarfare.mc.munition.MunitionModuleKind;
 import com.conasg.modernwarfare.mc.munition.WarheadItem;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlock;
+import com.conasg.modernwarfare.mc.survey.DroneTerminalBlock;
+import com.conasg.modernwarfare.mc.survey.DroneTerminalBlockEntity;
+import com.conasg.modernwarfare.mc.survey.LandingPadBlock;
+import com.conasg.modernwarfare.mc.survey.LandingPadBlockEntity;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlockEntity;
 import com.conasg.modernwarfare.mc.registry.ModernWarfareCreativeTab;
 import com.conasg.modernwarfare.mc.registry.RadarRegistrations;
@@ -161,6 +165,8 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.GRIPEN), 6.0f, 4.4f, 32, 20);
     public static final EntityType<VehicleEntity> RIB = registerEntity("rib",
             (type, level) -> new VehicleEntity(type, level, Vehicles.RIB), 2.6f, 2.0f, 20, 20);
+    public static final EntityType<VehicleEntity> VBAT = registerEntity("vbat",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.VBAT), 1.4f, 3.5f, 32, 20);
     public static final EntityType<FallingTreeEntity> FALLING_TREE =
             registerEntity("falling_tree", FallingTreeEntity::new, 2.0f, 2.0f, 10, 20);
     public static final EntityType<RocketPodEntity> ROCKET_POD_ENTITY =
@@ -298,6 +304,20 @@ public final class ModernWarfareRegistries {
     public static final ConsoleBlock CONSOLE = CONSOLE_REG.block();
     public static final BlockEntityType<ConsoleBlockEntity> CONSOLE_BE = CONSOLE_REG.blockEntity();
     public static final BlockItem CONSOLE_ITEM = CONSOLE_REG.item();
+
+    private static final BlockEntityRegistration<LandingPadBlock, LandingPadBlockEntity> LANDING_PAD_REG =
+            registerBlockEntity("landing_pad", LandingPadBlock::new, 2.5f, 3.0f, true, LandingPadBlockEntity::new);
+    public static final LandingPadBlock LANDING_PAD = LANDING_PAD_REG.block();
+    public static final BlockEntityType<LandingPadBlockEntity> LANDING_PAD_BE = LANDING_PAD_REG.blockEntity();
+    public static final BlockItem LANDING_PAD_ITEM = LANDING_PAD_REG.item();
+
+    public static final DroneTerminalBlock DRONE_TERMINAL = registerBlock("drone_terminal",
+            props -> new DroneTerminalBlock(props.strength(2.5f, 1.0f).noOcclusion()));
+    public static final BlockItem DRONE_TERMINAL_ITEM = registerBlockItem("drone_terminal", DRONE_TERMINAL);
+    public static final BlockEntityType<DroneTerminalBlockEntity> DRONE_TERMINAL_BE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            ModernWarfare.id("drone_terminal"),
+            FabricBlockEntityTypeBuilder.create(DroneTerminalBlockEntity::new, DRONE_TERMINAL).build());
 
     private static final BlockEntityRegistration<VehicleBayBlock, VehicleBayBlockEntity> VEHICLE_BAY_REG =
             registerBlockEntity("vehicle_bay", VehicleBayBlock::new, 3.0f, 3.0f, true, VehicleBayBlockEntity::new);
