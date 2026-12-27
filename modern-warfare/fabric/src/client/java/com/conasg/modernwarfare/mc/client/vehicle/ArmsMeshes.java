@@ -83,6 +83,7 @@ final class ArmsMeshes {
                 case HARM -> new Store(VehicleMeshes.load(resources, "radar_missile"), paint("gripen"), false, null);
                 case CRUISE -> new Store(VehicleMeshes.load(resources, "storm_shadow"), paint("storm_shadow"), true,
                         VehicleMeshes.load(resources, "storm_shadow_tail"));
+                case GUIDED_BOMB -> new Store(VehicleMeshes.load(resources, "guided_bomb"), paint("tb2"), false, null);
                 case BOMB -> new Store(VehicleMeshes.load(resources, "gravity_bomb"), paint("gripen"), false, null);
                 default -> new Store(VehicleMeshes.load(resources, "hunter_missile"), paint("apache"), false, null);
             });

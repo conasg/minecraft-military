@@ -68,11 +68,11 @@ public final class SurveyFlights extends SavedData {
     }
 
     /** Those that have not turned up yet do not count: they may be long gone. */
-    boolean mayFly() {
+    public boolean mayFly() {
         return flights.size() - missing.size() < MOST;
     }
 
-    void note(VehicleEntity drone) {
+    public void note(VehicleEntity drone) {
         BlockPos last = flights.get(drone.getUUID());
         BlockPos now = drone.blockPosition();
         if (last == null || last.distManhattan(now) > MOVED) {
@@ -81,7 +81,7 @@ public final class SurveyFlights extends SavedData {
         }
     }
 
-    void forget(UUID drone) {
+    public void forget(UUID drone) {
         missing.remove(drone);
         if (flights.remove(drone) != null) {
             setDirty();
@@ -93,7 +93,7 @@ public final class SurveyFlights extends SavedData {
             UUID id = one.getKey();
             if (level.getEntity(id) instanceof VehicleEntity drone) {
                 missing.remove(id);
-                SurveyDrone flown = drone.survey();
+                RemoteDrone flown = drone.remote();
                 if (flown == null || !flown.isAway()) {
                     forget(id);
                 }

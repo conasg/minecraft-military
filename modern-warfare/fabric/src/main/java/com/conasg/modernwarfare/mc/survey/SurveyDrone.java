@@ -44,25 +44,16 @@ import java.util.UUID;
  * What makes a vehicle a drone that flies itself: the pilot, the radio, the camera, and what it has seen. Everything
  * here is on the server.
  */
-public final class SurveyDrone {
+public final class SurveyDrone implements RemoteDrone {
 
     /** Its camera, in vehicle space, from {@code blender/build_vbat.py}. */
     private static final Vec3 EYE = new Vec3(0, 3.02, 0.34);
-    /** How far its own radio reaches in the open, in blocks. Field Relays carry it further and a dish anywhere. */
-    private static final double RADIO = 1200;
-    private static final double STEADY_RADIO = 0.35;
     /** In chunks. It has to see the land it is about to fly over. */
     private static final int KEEPS_LOADED = 6;
     private static final int LISTENS_EVERY = 10;
     private static final int LOOKS_EVERY = 20;
     /** Nobody has said anything for so many ticks, so they have gone. */
     private static final int GONE_QUIET = 40;
-    private static final double WIDE = 60;
-    private static final double CLOSE = 3;
-    private static final double SEES = 256;
-    private static final double SEES_FROM_ABOVE = 400;
-    private static final double RESTING_PITCH = 38;
-    private static final double SLEWS = 9;
     /** How far in front of somebody it is wheeled, in blocks, and how fast at most, in blocks per tick. */
     private static final double HELD_AT = 2.6;
     private static final double LETS_GO_AT = 7;
@@ -81,11 +72,8 @@ public final class SurveyDrone {
     private final VehicleEntity vehicle;
     private final SurveyPilot pilot;
     private final SightingLog log = new SightingLog();
-    private String team = "";
-    /** Where its people listen for it: the pad it left, or the terminal that sent it. */
-    @Nullable
-    private BlockPos base;
-    private int signal;
+    private final DroneRadio radio;
+    private final DroneCamera camera;
     /** What its people last heard from it. */
     @Nullable
     private SurveyPayloads.Drone heard;
@@ -98,14 +86,6 @@ public final class SurveyDrone {
     @Nullable
     private SurveyPilot.Hands hands;
 
-    private double yaw;
-    private double pitch = RESTING_PITCH;
-    private double fov = WIDE;
-    private boolean thermal;
-    /** The spot on the ground that the camera is kept on, or null while it looks ahead. */
-    @Nullable
-    private Vec3 watched;
-
     @Nullable
     private UUID holder;
     /** Whether whoever holds it has got it clear of every pad, so that the next one it comes to is where they want it. */
@@ -116,12 +96,16 @@ public final class SurveyDrone {
     public SurveyDrone(VehicleEntity vehicle) {
         this.vehicle = vehicle;
         this.pilot = new SurveyPilot(vehicle.spec());
+        this.radio = new DroneRadio(vehicle);
+        this.camera = new DroneCamera(vehicle, EYE);
     }
 
+    @Override
     public String team() {
-        return team;
+        return radio.team();
     }
 
+    @Override
     public boolean isAway() {
         return pilot.isAway();
     }
@@ -132,21 +116,18 @@ public final class SurveyDrone {
 
     /** Percent of its radio getting through to its people. */
     public int signal() {
-        return signal;
+        return radio.signal();
     }
 
     public boolean isLinked() {
-        return signal > 0;
+        return radio.signal() > 0;
     }
 
     // --- Orders --------------------------------------------------------------------------------
 
     /** A pad or a terminal claims it for its team. */
     public void belongTo(String to, BlockPos at) {
-        if (!to.isEmpty()) {
-            team = to;
-        }
-        base = at.immutable();
+        radio.belongTo(to, at);
     }
 
     /** Sends it off, or gives it another route in the air. Says what is wrong, or null. */
@@ -179,8 +160,7 @@ public final class SurveyDrone {
             }
             log.clear();
             holder = null;
-            watched = null;
-            fov = WIDE;
+            camera.reset();
             listen(level);
         }
         SurveyFlights.get(level).note(vehicle);
@@ -205,7 +185,8 @@ public final class SurveyDrone {
 
     // --- Flying --------------------------------------------------------------------------------
 
-    public DriverInput fly(ServerLevel level, VehicleState now) {
+    @Override
+    public DriverInput fly(ServerLevel level, VehicleState now, boolean grounded) {
         if (!pilot.isAway()) {
             return DriverInput.PARKED;
         }
@@ -223,10 +204,11 @@ public final class SurveyDrone {
         if (level.getChunkSource().getChunkNow(bx >> 4, bz >> 4) != null) {
             return level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
         }
-        int known = ReconServerManager.resolveTargetY(level, team, bx, bz, Integer.MIN_VALUE);
+        int known = ReconServerManager.resolveTargetY(level, radio.team(), bx, bz, Integer.MIN_VALUE);
         return known == Integer.MIN_VALUE ? Double.NaN : known;
     }
 
+    @Override
     public void tick(ServerLevel level) {
         if (operator != null && vehicle.tickCount - spokeAt > GONE_QUIET) {
             letGo();
@@ -242,36 +224,25 @@ public final class SurveyDrone {
             FlightChunkTickets.prepareLane(level, vehicle.state().position(), vehicle.state().velocity());
         }
         SurveyFlights.get(level).note(vehicle);
-        aim();
+        aim(level);
         if (vehicle.tickCount % LOOKS_EVERY == 0 && pilot.phase() != SurveyPilot.Phase.RISING) {
             BlockPos at = vehicle.blockPosition();
             double sees = pilot.route() == null ? 48 : pilot.route().height().sees();
-            ReconServerManager.survey(level, vehicle.getUUID(), team, at, Mth.ceil(sees / 16), isLinked());
-            SurveyEyes.look(level, vehicle, team, pilot.home(), sees, log);
+            ReconServerManager.survey(level, vehicle.getUUID(), radio.team(), at, Mth.ceil(sees / 16), isLinked());
+            SurveyEyes.look(level, vehicle, radio.team(), pilot.home(), sees, log);
         }
-        if (isLinked() && !team.isEmpty() && !log.waiting().isEmpty()) {
-            log.send(ReconServerManager.mapOf(level, team), team);
+        if (isLinked() && !radio.team().isEmpty() && !log.waiting().isEmpty()) {
+            log.send(ReconServerManager.mapOf(level, radio.team()), radio.team());
         }
     }
 
     /** Whether its people can hear it. */
     private void listen(ServerLevel level) {
-        if (base == null || team.isEmpty() || DimensionInterference.isScrambled(level)) {
-            signal = pilot.isAway() ? 0 : 100;
-            return;
+        if (pilot.isAway()) {
+            radio.listen(level);
+        } else {
+            radio.besideBase();
         }
-        if (!pilot.isAway()) {
-            signal = 100;
-            return;
-        }
-        net.minecraft.world.phys.Vec3 mast = net.minecraft.world.phys.Vec3.atCenterOf(base.above(2));
-        double best = CommsWorldRegistry.evaluatePointToPoint(level, team, mast, RADIO, STEADY_RADIO, vehicle.position(), RADIO, STEADY_RADIO).snr();
-        EngineeringNetworkApi.UavLinkStatus antenna = EngineeringNetworkApi.evaluateUavLink(level, base, vehicle.blockPosition(),
-                RadioPropagation.AntennaTier.SATELLITE, true);
-        if (antenna.linked()) {
-            best = Math.max(best, antenna.signalPercent() / 100.0);
-        }
-        signal = best < com.conasg.modernwarfare.core.comms.RfAttenuation.SQUELCH_CUTOFF ? 0 : Math.clamp(Math.round(best * 100), 1, 100);
     }
 
     /** What its people know of it: how things stand, or how they stood when it was last heard. */
@@ -279,19 +250,13 @@ public final class SurveyDrone {
         if (heard == null || isLinked()) {
             heardAt = level.getGameTime();
             VehicleState s = vehicle.state();
-            heard = new SurveyPayloads.Drone(vehicle.getId(), Conv.mc(s.position()), (float) heading(s), (float) s.velocity().length(), pilot.phase(),
-                    (float) vehicle.fuel().litres(), (float) pilot.along(), pilot.isFinished(), signal, 0, pilot.isAway() ? Conv.mc(pilot.home()) : vehicle.position(),
+            heard = new SurveyPayloads.Drone(vehicle.getId(), Conv.mc(s.position()), (float) DroneCamera.heading(s), (float) s.velocity().length(), pilot.phase(),
+                    (float) vehicle.fuel().litres(), (float) pilot.along(), pilot.isFinished(), radio.signal(), 0, pilot.isAway() ? Conv.mc(pilot.home()) : vehicle.position(),
                     operatorName, java.util.Optional.ofNullable(pilot.isAway() ? pilot.route() : null), log.found(), 0,
-                    java.util.Optional.ofNullable(watched).map(Conv::mc));
+                    java.util.Optional.ofNullable(camera.watched()).map(Conv::mc));
         }
         int ago = (int) ((level.getGameTime() - heardAt) / 20);
-        return heard.asOf(signal, ago, isLinked() ? ReconServerManager.unsent(level, vehicle.getUUID()) : heard.unsent());
-    }
-
-    /** Which way it goes, or faces while it stands or hovers, in the game's degrees. */
-    private static double heading(VehicleState s) {
-        Vec3 way = s.velocity().horizontalLength() > 3 ? s.velocity() : s.forward();
-        return Math.toDegrees(Math.atan2(-way.x(), way.z()));
+        return heard.asOf(radio.signal(), ago, isLinked() ? ReconServerManager.unsent(level, vehicle.getUUID()) : heard.unsent());
     }
 
     // --- Somebody at the controls --------------------------------------------------------------
@@ -337,97 +302,28 @@ public final class SurveyDrone {
 
     // --- The camera ----------------------------------------------------------------------------
 
-    private void aim() {
-        Vec3 spot = watched;
+    private void aim(ServerLevel level) {
+        Vec3 spot = null;
         Route route = pilot.route();
-        if (spot == null && route != null && route.shape() == Route.Shape.WATCH && pilot.phase() == SurveyPilot.Phase.ROUTE && !pilot.isFinished()) {
+        if (route != null && route.shape() == Route.Shape.WATCH && pilot.phase() == SurveyPilot.Phase.ROUTE && !pilot.isFinished()) {
             Vec3 middle = route.points().getLast();
-            double ground = vehicle.level() instanceof ServerLevel level ? land(level, middle.x(), middle.z()) : Double.NaN;
+            double ground = land(level, middle.x(), middle.z());
             spot = Double.isNaN(ground) ? null : new Vec3(middle.x(), ground, middle.z());
         }
-        double wantedYaw = heading(vehicle.state());
-        double wantedPitch = RESTING_PITCH;
-        if (spot != null) {
-            Vec3 way = spot.sub(eye());
-            wantedYaw = Math.toDegrees(Math.atan2(-way.x(), way.z()));
-            wantedPitch = Math.toDegrees(Math.atan2(-way.y(), way.horizontalLength()));
-        }
-        double by = watched != null ? 180 : SLEWS;
-        yaw = Mth.wrapDegrees(yaw + Math.clamp(Mth.wrapDegrees(wantedYaw - yaw), -by, by));
-        pitch += Math.clamp(wantedPitch - pitch, -by, by);
-    }
-
-    private Vec3 eye() {
-        return vehicle.state().toWorld(EYE);
+        camera.aim(spot);
     }
 
     /** Where its camera is in the world. */
     public net.minecraft.world.phys.Vec3 eyePosition() {
-        return Conv.mc(eye());
+        return Conv.mc(camera.eye());
     }
 
-    /** What its feed goes by. */
-    BlockPos camera() {
-        return SurveyPayloads.cameraOf(vehicle.getId());
-    }
-
-    CameraView view() {
-        return new CameraView(eye(), yaw, pitch, fov, 16.0 / 9.0, reach());
-    }
-
-    /** How far the picture goes: farther from high up, or the land would be out of sight. */
-    private double reach() {
-        Vec3 at = eye();
-        double ground = vehicle.level() instanceof ServerLevel level ? land(level, at.x(), at.z()) : Double.NaN;
-        return Double.isNaN(ground) ? SEES : Math.clamp(150 + (at.y() - ground) * 1.25, SEES, SEES_FROM_ABOVE);
+    DroneCamera camera() {
+        return camera;
     }
 
     FeedPayloads.Status cameraStatus() {
-        return new FeedPayloads.Status(thermal ? CameraRegistry.Optics.THERMAL_ON : CameraRegistry.Optics.THERMAL_OFF, operatorName, signal, FeedPayloads.Status.NONE);
-    }
-
-    /** Points the camera there and keeps it on whatever it then shows. */
-    void look(ServerLevel level, double toYaw, double toPitch) {
-        yaw = Mth.wrapDegrees(toYaw);
-        pitch = Math.clamp(toPitch, -5.0, 90.0);
-        HitResult hit = middle(level);
-        Vec3 way = view().forward();
-        watched = hit.getType() == HitResult.Type.MISS ? eye().add(way.scale(SEES_FROM_ABOVE * 4)) : Conv.core(hit.getLocation());
-    }
-
-    void lookAhead() {
-        watched = null;
-    }
-
-    void zoom(double to) {
-        fov = Math.clamp(to, CLOSE, WIDE);
-    }
-
-    void switchThermal() {
-        thermal = !thermal;
-    }
-
-    private BlockHitResult middle(ServerLevel level) {
-        double sees = reach();
-        net.minecraft.world.phys.Vec3 from = Conv.mc(eye());
-        net.minecraft.world.phys.Vec3 to = Conv.mc(eye().add(view().forward().scale(sees)));
-        // Never ask for land that is not there: that would make the whole server wait for it
-        for (int i = 1; i * 8 < sees; i++) {
-            double far = i * 8.0;
-            net.minecraft.world.phys.Vec3 at = from.lerp(to, far / sees);
-            if (level.getChunkSource().getChunkNow(Mth.floor(at.x) >> 4, Mth.floor(at.z) >> 4) == null) {
-                to = from.lerp(to, (far - 8) / sees);
-                break;
-            }
-        }
-        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, vehicle));
-    }
-
-    /** What lies in the middle of the picture, exactly, or null if that is sky. */
-    @Nullable
-    BlockPos exactly(ServerLevel level) {
-        BlockHitResult hit = middle(level);
-        return hit.getType() == HitResult.Type.MISS ? null : hit.getBlockPos();
+        return camera.status(operatorName, signal());
     }
 
     // --- Pushed about by hand ------------------------------------------------------------------
@@ -548,7 +444,9 @@ public final class SurveyDrone {
     // --- The rest ------------------------------------------------------------------------------
 
     /** Shot down or burnt out, with whatever it had not sent. */
+    @Override
     public void lost(ServerLevel level) {
+        BlockPos base = radio.base();
         letGo();
         ReconServerManager.forget(level, vehicle.getUUID());
         SurveyFlights.get(level).forget(vehicle.getUUID());
@@ -557,11 +455,9 @@ public final class SurveyDrone {
         }
     }
 
+    @Override
     public void save(ValueOutput out) {
-        out.putString("SurveyTeam", team);
-        if (base != null) {
-            out.putLong("SurveyBase", base.asLong());
-        }
+        radio.save(out);
         if (!pilot.isAway()) {
             return;
         }
@@ -575,9 +471,9 @@ public final class SurveyDrone {
         saveRoute(out, pilot.route());
     }
 
+    @Override
     public void load(ValueInput in) {
-        team = in.getStringOr("SurveyTeam", "");
-        base = in.getLong("SurveyBase").map(BlockPos::of).orElse(null);
+        radio.load(in);
         String phase = in.getStringOr("SurveyPhase", "");
         SurveyPilot.Phase was = Arrays.stream(SurveyPilot.Phase.values()).filter(p -> p.name().equals(phase)).findFirst().orElse(SurveyPilot.Phase.STANDING);
         if (was != SurveyPilot.Phase.STANDING) {

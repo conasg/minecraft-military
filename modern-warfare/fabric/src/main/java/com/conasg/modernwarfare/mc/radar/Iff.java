@@ -5,7 +5,7 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.TransponderItem;
 import com.conasg.modernwarfare.mc.team.PlayerCommsAccess;
 import com.conasg.modernwarfare.mc.team.TeamManager;
-import com.conasg.modernwarfare.mc.survey.SurveyDrone;
+import com.conasg.modernwarfare.mc.survey.RemoteDrone;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -36,8 +36,8 @@ public final class Iff {
         if (e instanceof Player player) {
             return answersPlayer(player, installationCode);
         }
-        // A drone that flies itself answers for whoever sent it.
-        SurveyDrone drone = e instanceof VehicleEntity vehicle ? vehicle.survey() : null;
+        // A drone with nobody aboard answers for its team.
+        RemoteDrone drone = e instanceof VehicleEntity vehicle ? vehicle.remote() : null;
         if (drone != null) {
             return installationCode.equals(drone.team());
         }

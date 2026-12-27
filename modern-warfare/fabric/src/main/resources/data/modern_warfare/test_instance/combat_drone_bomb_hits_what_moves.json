@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:combat_drone_bomb_hits_what_moves",
+  "environment": "modern_warfare:combat_drone_bombs",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 500,
+  "sky_access": true
+}

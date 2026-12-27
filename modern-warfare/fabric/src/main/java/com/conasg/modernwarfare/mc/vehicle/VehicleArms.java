@@ -746,6 +746,21 @@ public final class VehicleArms {
         tellGone(level, ShellKind.BOMB, bomb.getId(), from.position(), state);
     }
 
+    /** Lets go of a bomb that glides to whatever the drone's camera is on. */
+    public void dropGuided(ServerLevel level, ServerPlayer gunner) {
+        if (store.fire(ShellKind.GUIDED_BOMB)) {
+            VehicleState state = vehicle.state();
+            Vec3 rack = rail(state, ShellKind.GUIDED_BOMB);
+            GuidedBombEntity bomb = GuidedBombEntity.drop(level, vehicle, gunner, rack);
+            tellGone(level, ShellKind.GUIDED_BOMB, bomb.getId(), rack, state);
+        }
+    }
+
+    /** The middle of something that a missile or a bomb could go for. */
+    public static net.minecraft.world.phys.Vec3 middle(Entity of) {
+        return HunterMissileEntity.middle(of);
+    }
+
     private List<MunitionConfig> hanging(ShellKind kind) {
         return hung.computeIfAbsent(kind, k -> new ArrayList<>());
     }

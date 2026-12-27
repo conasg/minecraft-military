@@ -10,12 +10,13 @@ import com.conasg.modernwarfare.mc.survey.SurveyPayloads;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /** The map that routes are drawn on: which part of the world it shows, and what is drawn over the land. */
-final class RouteMap {
+public final class RouteMap {
 
     private static final double CLOSEST = 60;
     private static final double WIDEST = 4000;
@@ -23,10 +24,10 @@ final class RouteMap {
     private static final int NEAR_POINT = 6;
     private static final int MOST_LIGHTS = 14;
 
-    int x;
-    int y;
-    int w = 1;
-    int h = 1;
+    public int x;
+    public int y;
+    public int w = 1;
+    public int h = 1;
     double centreX;
     double centreZ;
     private double halfSpan = 450;
@@ -35,7 +36,7 @@ final class RouteMap {
         return Math.min(w, h) * 0.5 / halfSpan;
     }
 
-    boolean has(double cx, double cy) {
+    public boolean has(double cx, double cy) {
         return cx >= x && cx < x + w && cy >= y && cy < y + h;
     }
 
@@ -51,13 +52,13 @@ final class RouteMap {
         return (int) Math.round(y + h * 0.5 + (wz - centreZ) * scale());
     }
 
-    void centre(Vec3 at) {
+    public void centre(Vec3 at) {
         centreX = at.x();
         centreZ = at.z();
     }
 
     /** Shows all of a line. */
-    void fit(List<Vec3> line) {
+    public void fit(List<Vec3> line) {
         double x0 = line.stream().mapToDouble(Vec3::x).min().orElse(centreX);
         double x1 = line.stream().mapToDouble(Vec3::x).max().orElse(centreX);
         double z0 = line.stream().mapToDouble(Vec3::z).min().orElse(centreZ);
@@ -68,7 +69,7 @@ final class RouteMap {
         halfSpan = Math.clamp(Math.max((x1 - x0) * shape / w, (z1 - z0) * shape / h) * 0.6, 220, WIDEST);
     }
 
-    void zoom(double by, double cx, double cy) {
+    public void zoom(double by, double cx, double cy) {
         Vec3 under = world(cx, cy);
         halfSpan = Math.clamp(halfSpan * by, CLOSEST, WIDEST);
         Vec3 now = world(cx, cy);
@@ -76,7 +77,7 @@ final class RouteMap {
         centreZ += under.z() - now.z();
     }
 
-    void pan(double dx, double dy) {
+    public void pan(double dx, double dy) {
         centreX -= dx / scale();
         centreZ -= dy / scale();
     }
@@ -105,7 +106,7 @@ final class RouteMap {
     }
 
     /** The land and everything the team knows about it. */
-    void land(CrtCanvas c, String team, String dimension, long now, double clock, @Nullable UUID chosen, boolean marksCanBeClicked) {
+    public void land(CrtCanvas c, String team, String dimension, long now, double clock, @Nullable UUID chosen, boolean marksCanBeClicked) {
         c.fillRect(x, y, w, h, 0xFF040A07);
         TacticalMapRenderer.renderBaseAndOverlays(c, new TacticalMapRenderer.ViewParams(x, y, w, h, centreX, centreZ, scale(), MapTurn.up(0), team, dimension, now,
                 halfSpan < 500, false, true, true, chosen, marksCanBeClicked, false), clock);
@@ -165,7 +166,7 @@ final class RouteMap {
         }
     }
 
-    void home(CrtCanvas c, double wx, double wz) {
+    public void home(CrtCanvas c, double wx, double wz) {
         int px = sx(wx);
         int py = sy(wz);
         c.fillRect(px - 4, py - 4, 9, 9, 0xFF0A2430);
@@ -177,20 +178,24 @@ final class RouteMap {
 
     /** The drone, as an arrow the way it flies. Where nobody hears it now this is only where it was last. */
     void drone(CrtCanvas c, SurveyPayloads.Drone drone) {
-        int px = sx(drone.at().x);
-        int py = sy(drone.at().z);
-        double way = Math.toRadians(drone.heading());
+        drone(c, drone.at(), drone.heading(), drone.signal() > 0, drone.watched());
+    }
+
+    public void drone(CrtCanvas c, net.minecraft.world.phys.Vec3 where, double heading, boolean linked, Optional<net.minecraft.world.phys.Vec3> watched) {
+        int px = sx(where.x);
+        int py = sy(where.z);
+        double way = Math.toRadians(heading);
         double fx = -Math.sin(way);
         double fz = Math.cos(way);
-        int colour = drone.signal() > 0 ? WHITE : AMBER;
+        int colour = linked ? WHITE : AMBER;
         c.fillCircle(px, py, 5, 0xC0040A07);
         c.drawThickLine((int) Math.round(px - fx * 5), (int) Math.round(py - fz * 5), (int) Math.round(px + fx * 6), (int) Math.round(py + fz * 6), colour);
         c.drawThickLine((int) Math.round(px + fz * 6), (int) Math.round(py - fx * 6), (int) Math.round(px - fz * 6), (int) Math.round(py + fx * 6), colour);
-        drone.watched().ifPresent(at -> {
+        watched.ifPresent(at -> {
             c.drawDashedLine(px, py, sx(at.x), sy(at.z), 3, 0xFF5E7E8C);
             c.drawCross(sx(at.x), sy(at.z), 3, CYAN);
         });
-        if (drone.signal() == 0) {
+        if (!linked) {
             c.drawText(px + 8, py - 3, "LAST HEARD", AMBER, 1);
         }
     }

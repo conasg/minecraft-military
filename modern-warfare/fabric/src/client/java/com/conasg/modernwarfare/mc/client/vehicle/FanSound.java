@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 
 /**
@@ -23,12 +24,18 @@ public final class FanSound extends AbstractTickableSoundInstance {
     private double works;
 
     public static void start(SoundManager sounds, VehicleEntity vehicle) {
-        sounds.play(new FanSound(vehicle, true));
-        sounds.play(new FanSound(vehicle, false));
+        sounds.play(new FanSound(vehicle, ModernWarfareSounds.FAN_NEAR, true));
+        sounds.play(new FanSound(vehicle, ModernWarfareSounds.FAN_FAR, false));
     }
 
-    private FanSound(VehicleEntity vehicle, boolean near) {
-        super(near ? ModernWarfareSounds.FAN_NEAR : ModernWarfareSounds.FAN_FAR, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
+    /** For a drone with a propeller in the open. Its loops come from {@code blender/build_propeller_sounds.py}. */
+    public static void startPropeller(SoundManager sounds, VehicleEntity vehicle) {
+        sounds.play(new FanSound(vehicle, ModernWarfareSounds.PROPELLER_NEAR, true));
+        sounds.play(new FanSound(vehicle, ModernWarfareSounds.PROPELLER_FAR, false));
+    }
+
+    private FanSound(VehicleEntity vehicle, SoundEvent loop, boolean near) {
+        super(loop, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
         this.vehicle = vehicle;
         this.near = near;
         this.looping = true;

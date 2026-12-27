@@ -85,7 +85,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             shutters[i] = window.shutter() ? VehicleMeshes.load(resources, spec.id() + "_shutter_" + window.id()) : null;
         }
         // A road wheel has nothing to lose but its track
-        rim = spec.tracks().isPresent() || spec.boat().isPresent() || spec.fan().isPresent() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
+        rim = spec.tracks().isPresent() || spec.boat().isPresent() || spec.seats().isEmpty() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
         wreck = VehicleMeshes.load(resources, spec.id() + "_wreck");
         burnt = RenderTypes.entityCutoutCull(texture(spec.id() + "_wreck"));
         blocks = context.getBlockModelResolver();
@@ -131,6 +131,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         state.blades = vehicle.blades(partialTick);
         state.rotorSpeed = (float) vehicle.rotorSpeed();
         state.hasRotor = !vehicle.damage().isLost(PartSpec.Kind.ROTOR);
+        state.hasLeftWing = !vehicle.damage().isWingLost(true);
+        state.hasRightWing = !vehicle.damage().isWingLost(false);
         state.hasTailRotor = !vehicle.damage().isLost(PartSpec.Kind.TAIL_ROTOR);
         state.wreck = vehicle.damage().isWreck();
         state.flat = vehicle.damage().flatWheels();
@@ -252,6 +254,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         meshes.submitSteering(poseStack, collector, state.lightCoords, state.steer, state.pushed);
         if (meshes.rotor != null) {
             meshes.rotor.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.hasRotor, state.hasTailRotor);
+        }
+        if (meshes.prop != null) {
+            meshes.prop.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.hasLeftWing, state.hasRightWing);
         }
         if (meshes.fan != null) {
             meshes.fan.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.hasRotor);
@@ -384,6 +389,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private double blades;
         private float rotorSpeed;
         private boolean hasRotor;
+        private boolean hasLeftWing;
+        private boolean hasRightWing;
         private boolean hasTailRotor;
         private final PlaneMeshes.Pose plane = new PlaneMeshes.Pose();
         private float[] pressed = new float[0];

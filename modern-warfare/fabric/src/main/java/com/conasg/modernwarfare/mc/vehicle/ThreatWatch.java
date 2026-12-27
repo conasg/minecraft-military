@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 
 import com.conasg.modernwarfare.core.sensing.Track;
 import com.conasg.modernwarfare.core.vehicle.Threat;
+import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
@@ -18,7 +19,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +81,12 @@ public final class ThreatWatch {
 
     public List<Threat> all() {
         return seen.values().stream().map(Seen::threat).toList();
+    }
+
+    /** The one to worry about most, or null. */
+    @Nullable
+    public Threat worst(VehicleState state) {
+        return all().stream().max(Comparator.comparingInt((Threat one) -> one.kind().ordinal()).thenComparingDouble(one -> -one.seconds(state.position(), state.velocity()))).orElse(null);
     }
 
     void tick(ServerLevel level) {

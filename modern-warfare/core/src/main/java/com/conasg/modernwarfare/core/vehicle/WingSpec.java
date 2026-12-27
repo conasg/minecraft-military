@@ -16,6 +16,11 @@ package com.conasg.modernwarfare.core.vehicle;
 public record WingSpec(double slowest, double steepest, double pull, double dry, double wet, double drag, double roll,
                        double start, double gear) {
 
+    /** Whether a jet pushes it, and not a propeller. */
+    public boolean isJet() {
+        return wet > dry;
+    }
+
     /** The throttle stops here. Pushed on past it, the afterburner lights. */
     public static final double DRY = 0.8;
     /** What the engine burns flat out without the afterburner, as a share of what it burns with it. */

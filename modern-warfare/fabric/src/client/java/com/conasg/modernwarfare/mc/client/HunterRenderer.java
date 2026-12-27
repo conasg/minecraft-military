@@ -1,7 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.ModernWarfare;
-import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -12,9 +11,10 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 
-/** Draws a missile that an aircraft has fired at something on the ground. */
-final class HunterRenderer extends EntityRenderer<HunterMissileEntity, HunterRenderer.State> {
+/** Draws a missile or a guided bomb from an aircraft, with its nose where it flies. */
+final class HunterRenderer<T extends Entity> extends EntityRenderer<T, HunterRenderer.State> {
 
     private final ObjEntityMesh mesh;
     private final RenderType paint;
@@ -31,7 +31,7 @@ final class HunterRenderer extends EntityRenderer<HunterMissileEntity, HunterRen
     }
 
     @Override
-    public void extractRenderState(HunterMissileEntity missile, State state, float partialTick) {
+    public void extractRenderState(T missile, State state, float partialTick) {
         super.extractRenderState(missile, state, partialTick);
         state.yaw = Mth.rotLerp(partialTick, missile.yRotO, missile.getYRot());
         state.pitch = Mth.lerp(partialTick, missile.xRotO, missile.getXRot());

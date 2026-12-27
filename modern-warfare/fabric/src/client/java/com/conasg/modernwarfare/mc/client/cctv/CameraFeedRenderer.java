@@ -361,7 +361,7 @@ final class CameraFeedRenderer {
         EntityRenderDispatcher entities = mc.getEntityRenderDispatcher();
         for (Entity entity : feed.level.entitiesForRendering()) {
             AABB box = entity.getBoundingBox().inflate(2.0);
-            if (entity.isSpectator() || (feed.flies() && SurveyPayloads.cameraOf(entity.getId()).equals(feed.camera)) || !view.seesBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
+            if (entity.isSpectator() || (feed.flies() && SurveyPayloads.isOn(entity.getId(), feed.camera)) || !view.seesBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) {
                 continue;
             }
             guarded(entity, () -> {

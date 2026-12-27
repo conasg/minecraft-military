@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.client.vehicle.BoatSound;
 import com.conasg.modernwarfare.mc.client.vehicle.JetSound;
@@ -259,6 +260,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.PZH));
         EntityRenderers.register(ModernWarfareRegistries.APACHE,
                 ctx -> new VehicleRenderer(ctx, Vehicles.APACHE));
+        EntityRenderers.register(ModernWarfareRegistries.TB2, ctx -> new VehicleRenderer(ctx, Vehicles.TB2));
+        EntityRenderers.register(ModernWarfareRegistries.GUIDED_BOMB_ENTITY, context -> new HunterRenderer<>(context, "guided_bomb", "tb2"));
         EntityRenderers.register(ModernWarfareRegistries.VBAT, ctx -> new VehicleRenderer(ctx, Vehicles.VBAT));
         EntityRenderers.register(ModernWarfareRegistries.RIB, ctx -> new VehicleRenderer(ctx, Vehicles.RIB));
         EntityRenderers.register(ModernWarfareRegistries.GRIPEN,
@@ -268,8 +271,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
-        EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, context -> new HunterRenderer(context, "hunter_missile", "apache"));
-        EntityRenderers.register(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, context -> new HunterRenderer(context, "radar_missile", "gripen"));
+        EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "hunter_missile", "apache"));
+        EntityRenderers.register(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "radar_missile", "gripen"));
         EntityRenderers.register(ModernWarfareRegistries.GRAVITY_BOMB, CruiseMissileRenderer::new);
         Headlights.register();
     }
@@ -284,6 +287,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModernWarfareRegistries.PANEL_BE,
                 ctx -> new WallDisplayRenderer<>(ctx, MonitorAppRenderer.CACHE));
         BlockEntityRenderers.register(ModernWarfareRegistries.CCTV_MONITOR_BE, CctvMonitorRenderer::new);
+        BlockEntityRenderers.register(ModernWarfareRegistries.COMBAT_DRONE_MONITOR_BE, com.conasg.modernwarfare.mc.client.strike.StrikeWallRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.DRONE_TERMINAL_BE, com.conasg.modernwarfare.mc.client.survey.DroneWallRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.SECURITY_CAMERA_BE, SecurityCameraRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.FIELD_CAMERA_BE, SecurityCameraRenderer::new);
@@ -314,6 +318,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     }
                 }));
 
+        ClientPlayNetworking.registerGlobalReceiver(com.conasg.modernwarfare.mc.strike.StrikePayloads.Shows.TYPE, (payload, context) ->
+                context.client().execute(() -> com.conasg.modernwarfare.mc.client.strike.StrikeScreen.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(com.conasg.modernwarfare.mc.survey.SurveyPayloads.Shows.TYPE, (payload, context) ->
                 context.client().execute(() -> com.conasg.modernwarfare.mc.client.survey.DroneTerminalScreen.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(OpenConsolePayload.TYPE, (payload, context) ->
@@ -411,7 +417,10 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 if (vehicle.spec().rotor().isPresent()) {
                     RotorSound.start(mc.getSoundManager(), vehicle);
                 }
-                if (vehicle.spec().wing().isPresent()) {
+                if (vehicle.spec().wing().isPresent() && vehicle.spec().seats().isEmpty()) {
+                    FanSound.startPropeller(mc.getSoundManager(), vehicle);
+                }
+                if (vehicle.spec().wing().filter(WingSpec::isJet).isPresent()) {
                     JetSound.start(mc.getSoundManager(), vehicle);
                 }
                 if (vehicle.launcher() != null) {

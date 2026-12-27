@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.core.vehicle.Box;
+import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -53,7 +54,7 @@ final class JetEffects {
     static void tick(ClientLevel level, Entity viewer) {
         TRAILS.keySet().removeIf(plane -> plane.isRemoved() || plane.level() != level);
         for (Entity entity : level.entitiesForRendering()) {
-            if (!(entity instanceof VehicleEntity plane) || plane.spec().wing().isEmpty() || plane.distanceToSqr(viewer) > SEEN_FROM * SEEN_FROM) {
+            if (!(entity instanceof VehicleEntity plane) || plane.spec().wing().filter(WingSpec::isJet).isEmpty() || plane.distanceToSqr(viewer) > SEEN_FROM * SEEN_FROM) {
                 continue;
             }
             Deque<Tips> trail = TRAILS.computeIfAbsent(plane, p -> new ArrayDeque<>());
@@ -123,7 +124,7 @@ final class JetEffects {
         float sunlight = AirframeEffectsRenderer.sunlight(mc.level, partialTick);
         List<Glow> glows = new ArrayList<>();
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof VehicleEntity plane) || plane.spec().wing().isEmpty() || plane.damage().isWreck()) {
+            if (!(entity instanceof VehicleEntity plane) || plane.spec().wing().filter(WingSpec::isJet).isEmpty() || plane.damage().isWreck()) {
                 continue;
             }
             drawMist(ctx, plane, camera, partialTick);

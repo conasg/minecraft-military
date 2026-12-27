@@ -64,6 +64,10 @@ final class MissileWarhead {
             return;
         }
         Shells.jet(level, from, gunner, burst, way);
+        if (missile instanceof GuidedBombEntity) {
+            OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.GUIDED_BOMB.megajoules());
+            return;
+        }
         OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.MISSILE.megajoules());
     }
 }

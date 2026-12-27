@@ -29,6 +29,8 @@ import com.conasg.modernwarfare.mc.munition.MunitionModuleKind;
 import com.conasg.modernwarfare.mc.munition.WarheadItem;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlock;
+import com.conasg.modernwarfare.mc.strike.StrikeMonitorBlock;
+import com.conasg.modernwarfare.mc.strike.StrikeMonitorBlockEntity;
 import com.conasg.modernwarfare.mc.survey.DroneTerminalBlock;
 import com.conasg.modernwarfare.mc.survey.DroneTerminalBlockEntity;
 import com.conasg.modernwarfare.mc.survey.LandingPadBlock;
@@ -36,6 +38,7 @@ import com.conasg.modernwarfare.mc.survey.LandingPadBlockEntity;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlockEntity;
 import com.conasg.modernwarfare.mc.registry.ModernWarfareCreativeTab;
 import com.conasg.modernwarfare.mc.registry.RadarRegistrations;
+import com.conasg.modernwarfare.mc.vehicle.GuidedBombEntity;
 import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.ShellBoxItem;
 import com.mojang.serialization.Codec;
@@ -167,6 +170,10 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.RIB), 2.6f, 2.0f, 20, 20);
     public static final EntityType<VehicleEntity> VBAT = registerEntity("vbat",
             (type, level) -> new VehicleEntity(type, level, Vehicles.VBAT), 1.4f, 3.5f, 32, 20);
+    public static final EntityType<VehicleEntity> TB2 = registerEntity("tb2",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.TB2), 3.0f, 2.3f, 32, 20);
+    public static final EntityType<GuidedBombEntity> GUIDED_BOMB_ENTITY =
+            registerEntity("guided_bomb", GuidedBombEntity::new, 0.3f, 0.3f, 26, 1);
     public static final EntityType<FallingTreeEntity> FALLING_TREE =
             registerEntity("falling_tree", FallingTreeEntity::new, 2.0f, 2.0f, 10, 20);
     public static final EntityType<RocketPodEntity> ROCKET_POD_ENTITY =
@@ -319,6 +326,14 @@ public final class ModernWarfareRegistries {
             ModernWarfare.id("drone_terminal"),
             FabricBlockEntityTypeBuilder.create(DroneTerminalBlockEntity::new, DRONE_TERMINAL).build());
 
+    public static final StrikeMonitorBlock COMBAT_DRONE_MONITOR = registerBlock("combat_drone_monitor",
+            props -> new StrikeMonitorBlock(props.strength(2.5f, 1.0f).noOcclusion()));
+    public static final BlockItem COMBAT_DRONE_MONITOR_ITEM = registerBlockItem("combat_drone_monitor", COMBAT_DRONE_MONITOR);
+    public static final BlockEntityType<StrikeMonitorBlockEntity> COMBAT_DRONE_MONITOR_BE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            ModernWarfare.id("combat_drone_monitor"),
+            FabricBlockEntityTypeBuilder.create(StrikeMonitorBlockEntity::new, COMBAT_DRONE_MONITOR).build());
+
     private static final BlockEntityRegistration<VehicleBayBlock, VehicleBayBlockEntity> VEHICLE_BAY_REG =
             registerBlockEntity("vehicle_bay", VehicleBayBlock::new, 3.0f, 3.0f, true, VehicleBayBlockEntity::new);
     public static final VehicleBayBlock VEHICLE_BAY = VEHICLE_BAY_REG.block();
@@ -456,6 +471,8 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.ROCKET));
     public static final Item HUNTER_MISSILE = registerItem("hunter_missile",
             props -> new ShellBoxItem(props.stacksTo(4), ShellKind.HUNTER));
+    public static final Item GUIDED_BOMB = registerItem("guided_bomb",
+            props -> new ShellBoxItem(props.stacksTo(4), ShellKind.GUIDED_BOMB));
     public static final Item RADAR_MISSILE = registerItem("radar_missile",
             props -> new ShellBoxItem(props.stacksTo(4), ShellKind.HARM));
     public static final Item GRAVITY_BOMB_ITEM = registerItem("gravity_bomb",

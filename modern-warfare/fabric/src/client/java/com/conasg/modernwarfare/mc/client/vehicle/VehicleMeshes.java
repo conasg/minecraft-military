@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.vehicle.RampSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
+import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -85,15 +86,18 @@ final class VehicleMeshes {
     final BoatMeshes boat;
     @Nullable
     final FanMeshes fan;
+    @Nullable
+    final PropMeshes prop;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + ".png"));
         body = load(resources, spec.id());
-        boolean bare = spec.fan().isPresent();
-        wheel = spec.boat().isPresent() || bare ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_wheel");
+        boolean bare = spec.seats().isEmpty();
+        boolean fanned = spec.fan().isPresent();
+        wheel = spec.boat().isPresent() || fanned ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_wheel");
         boat = spec.boat().isPresent() ? new BoatMeshes(resources, spec.id(), paint) : null;
         steering = bare ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_steering");
-        fan = bare ? new FanMeshes(resources, spec.id(), paint) : null;
+        fan = fanned ? new FanMeshes(resources, spec.id(), paint) : null;
         controls = CONTROLS.getOrDefault(spec.id(), TRUCK);
         bench = spec.cargo().isEmpty() ? null : load(resources, spec.id() + "_bench");
         launcher = spec.launcher().map(l -> new LauncherMeshes(resources, spec.id(), l, paint)).orElse(null);
@@ -102,7 +106,8 @@ final class VehicleMeshes {
         cockpit = Cockpit.of(spec).map(c -> new CockpitMeshes(resources, spec, c)).orElse(null);
         needle = cockpit == null && !bare ? load(resources, spec.id() + "_needle") : null;
         rotor = spec.rotor().map(r -> new RotorMeshes(resources, spec.id(), r, paint)).orElse(null);
-        plane = spec.wing().isPresent() ? new PlaneMeshes(resources, spec, paint) : null;
+        prop = spec.wing().isPresent() && bare ? new PropMeshes(resources, spec.id(), paint) : null;
+        plane = spec.wing().filter(WingSpec::isJet).isPresent() ? new PlaneMeshes(resources, spec, paint) : null;
         arms = spec.arms().map(a -> new ArmsMeshes(resources, spec.id(), a, paint)).orElse(null);
         turret = spec.turret().map(t -> new TurretGunMeshes(resources, spec.id(), t, paint,
                 RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + "_wreck.png")))).orElse(null);
@@ -197,6 +202,9 @@ final class VehicleMeshes {
         }
         if (fan != null && height > FanMeshes.TALL) {
             fan.submit(poseStack, collector, light, 0, 0, true);
+        }
+        if (prop != null) {
+            prop.submitUnfinished(poseStack, collector, light, (float) height);
         }
         if (plane != null) {
             plane.submitUnfinished(poseStack, collector, light, (float) height);

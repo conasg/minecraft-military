@@ -150,8 +150,8 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
-Next, in this order: the Bayraktar TB2 (a drone that also carries small
-missiles), and working interiors for the Bradley and the Panzerhaubitze 2000.
+Next: finish the TB2 (what is left is at the end of its section), then working interiors for the Bradley and the
+Panzerhaubitze 2000.
 
 ## LARS-2 (built)
 
@@ -559,3 +559,22 @@ on its tail, and lies on its wings in between. Nobody sits in it: it flies itsel
   flies on and keeps what it finds until it is heard again. Shot down, that is lost.
 - **Limits:** at most four in the air, as each loads the land below it. They fly only while the server runs; after a
   restart they go on where they were.
+
+## Combat Drone (TB2, built, not finished)
+
+A drone with long wings and a propeller at its back, called Combat Drone in the game. Nobody sits in it.
+
+- **Runway:** it takes off and lands on wheels. There is no pad. It is built at the Vehicle Bay and refuelled with a
+  jerrycan (60 l).
+- **Combat Drone Monitor:** a wall screen like the others. Right-click a parked drone within radio reach to link it to the
+  team. The screen shows the map, the view from the nose or the camera's picture.
+- **Flying it:** A and D turn, W and S climb and descend, Space switches between cruising and landing speed, and on the
+  ground between take-off and brakes. The controls keep it level and out of a stall.
+- **Crew:** one player can do everything. A second one can work the camera and bombs meanwhile.
+- **Bombs:** four small guided ones under the wings.
+- **With nobody at the controls** it circles. When the fuel runs low it goes back to where it took off and circles there.
+  It never lands or drops anything by itself.
+- **Left to do:**
+  - In the filmed flight, clicking a target in the camera's picture did not make the camera follow it.
+  - The land on the screen's map was blank in the film. It may only have been unexplored.
+  - The screen's newest labels and a landing by hand have not been looked at in the game.

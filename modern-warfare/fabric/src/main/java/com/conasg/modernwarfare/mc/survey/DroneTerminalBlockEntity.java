@@ -163,7 +163,7 @@ public final class DroneTerminalBlockEntity extends WallScreenBlockEntity {
         if (drone != null && showsPicture(level, drone)) {
             for (ServerPlayer player : viewers) {
                 if (!player.isRemoved() && player.level() == level) {
-                    FeedSessions.watch(player, drone.camera(), drone.view(), drone.cameraStatus());
+                    FeedSessions.watch(player, drone.camera().id(), drone.camera().view(), drone.cameraStatus());
                 }
             }
         }

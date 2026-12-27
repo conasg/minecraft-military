@@ -244,7 +244,7 @@ final class ShellEffects {
             }
             return;
         }
-        if (shot.kind() == ShellKind.BOMB || shot.kind() == ShellKind.CRUISE) { // only the hooks that let go of it
+        if (shot.kind().isDropped()) { // only the hooks that let go of it
             if (inside) {
                 play(SoundEvents.PISTON_EXTEND, shot.muzzle(), 0.7f, 0.55f, 0);
             }

@@ -113,12 +113,12 @@ public final class TerminalSessions {
             case TAKE -> drone.take(player);
             case LET_GO -> drone.letGo(player);
             case STEER -> drone.steer(player, order.a(), order.b(), order.c() > 0);
-            case LOOK -> drone.look(level, order.a(), order.b());
-            case AHEAD -> drone.lookAhead();
-            case ZOOM -> drone.zoom(order.a());
-            case THERMAL -> drone.switchThermal();
+            case LOOK -> drone.camera().look(level, order.a(), order.b());
+            case AHEAD -> drone.camera().lookAhead();
+            case ZOOM -> drone.camera().zoom(order.a());
+            case THERMAL -> drone.camera().switchThermal();
             case MARK -> {
-                BlockPos spot = drone.exactly(level);
+                BlockPos spot = drone.camera().exactly(level);
                 boolean marked = spot != null && ReconServerManager.mapOf(level, team).upsertPoi(new TacticalPoi(UUID.randomUUID(), "TARGET", spot.getX(), spot.getZ(),
                         TacticalPoi.Priority.HIGH_HOSTILE, TacticalPoi.Category.TARGET, player.getScoreboardName(), level.getServer().overworld().getGameTime(), "MARKED FROM A DRONE"), true);
                 answer(player, terminal, marked ? "marked" : "nothing_there");
@@ -180,7 +180,7 @@ public final class TerminalSessions {
             }
             SurveyDrone drone = sitting.looksThrough == null ? null : terminal.drone(player.level(), sitting.looksThrough);
             if (drone != null && drone.isLinked()) {
-                FeedSessions.watch(player, drone.camera(), drone.view(), drone.cameraStatus());
+                FeedSessions.watch(player, drone.camera().id(), drone.camera().view(), drone.cameraStatus());
             }
         }
     }

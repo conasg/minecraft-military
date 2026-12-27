@@ -31,7 +31,9 @@ public enum ShellKind {
     /** A bomb that only falls. {@link com.conasg.modernwarfare.core.flight.BombFall} moves it. */
     BOMB(0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0),
     /** From the fixed gun of a fighter: like {@link #CHAIN_GUN}, but twice as many in the same time. */
-    FIGHTER_GUN(500, 28, 34, 100, 0, 1, 4, 60, 0, 0.01, 0);
+    FIGHTER_GUN(500, 28, 34, 100, 0, 1, 4, 60, 0, 0.01, 0),
+    /** A small bomb that glides to where a drone's camera points. {@link com.conasg.modernwarfare.core.strike.GuidedBomb} moves it. */
+    GUIDED_BOMB(0, 420, 260, 200, 3, 20, 0, 1, 26, 0.8, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -131,7 +133,7 @@ public enum ShellKind {
 
     /** Whether it only hangs under a plane. These fly as entities of their own and do their harm in their own way. */
     public boolean isDropped() {
-        return this == SEEKER || this == HARM || this == CRUISE || this == BOMB;
+        return this == SEEKER || this == HARM || this == CRUISE || this == BOMB || this == GUIDED_BOMB;
     }
 
     /** Whether it bursts into splinters. */

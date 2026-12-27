@@ -171,6 +171,13 @@ public final class CameraFeeds {
         return feed == null ? null : feed.view;
     }
 
+    /** The same between two pieces of news, for drawing something over the picture of a camera that flies. */
+    @Nullable
+    public static CameraView viewNow(BlockPos camera) {
+        CameraFeed feed = BY_CAMERA.get(camera);
+        return feed == null ? null : feed.viewNow();
+    }
+
     public static boolean isThermal(BlockPos camera) {
         CameraFeed feed = BY_CAMERA.get(camera);
         return feed != null && feed.status.optics() == CameraRegistry.Optics.THERMAL_ON;

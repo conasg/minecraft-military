@@ -101,7 +101,15 @@ public record Blueprint(VehicleSpec vehicle, Kind kind, List<Material> materials
             new Material("modern_engineering:servo_actuator", 24),
             new Material("modern_engineering:circuit_board", 40),
             new Material("minecraft:glass_pane", 12),
-            new Material("minecraft:leather", 4)), 420, 80));
+            new Material("minecraft:leather", 4)), 420, 80),
+            new Blueprint(Vehicles.TB2, Kind.AIR, List.of(
+            new Material("modern_engineering:steel_plate", 28),
+            new Material("modern_engineering:steel_ingot", 20),
+            new Material("minecraft:copper_ingot", 24),
+            new Material("modern_engineering:high_speed_rotor", 1),
+            new Material("modern_engineering:servo_actuator", 8),
+            new Material("modern_engineering:circuit_board", 20),
+            new Material("minecraft:glass_pane", 2)), 150, 80));
 
     /** What sort of vehicle it is. The controller has a tab for each. */
     public enum Kind {

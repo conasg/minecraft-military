@@ -529,7 +529,7 @@ public final class DroneTerminalScreen extends Screen {
         drawOrders(c, drone, px, pw, y + h);
     }
 
-    static int row(CrtCanvas c, int x, int w, int y, String name, String value, int colour) {
+    public static int row(CrtCanvas c, int x, int w, int y, String name, String value, int colour) {
         c.drawText(x, y, name, GREEN_MID, 1);
         c.drawRightText(x + w, y, value, colour, 1);
         return y + 11;

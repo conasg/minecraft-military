@@ -111,6 +111,16 @@ public final class SurveyPayloads {
         return new BlockPos(entity, BELOW, 0);
     }
 
+    /** The second camera of a drone that somebody flies from a screen: the one in its nose. */
+    public static BlockPos noseOf(int entity) {
+        return new BlockPos(entity, BELOW, 1);
+    }
+
+    /** Whether a feed is from either camera of this drone. */
+    public static boolean isOn(int entity, BlockPos camera) {
+        return isDrone(camera) && camera.getX() == entity;
+    }
+
     /** Whether the camera of a feed is on a drone. */
     public static boolean isDrone(BlockPos camera) {
         return camera.getY() == BELOW;

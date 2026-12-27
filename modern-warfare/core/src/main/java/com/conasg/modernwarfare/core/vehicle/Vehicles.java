@@ -631,6 +631,38 @@ public final class Vehicles {
                     List.of(Beacon.left(new Vec3(1.90, 1.20, 0)), Beacon.right(new Vec3(-1.90, 1.20, 0)), Beacon.strobe(new Vec3(0, 1.60, -0.24)))),
             new FanSpec(1.7, 13, 22, Math.toRadians(28), 13, 0.006, 3.0));
 
+    private static final EngineVoice PISTON = new EngineVoice("tb2", 4, 60, 340, 0.2, 0.6, 1, 1, 0, 0, 0.35, 0.3, 0.3);
+
+    /** A drone with long wings and a propeller at its back, flown from a screen. It carries four small bombs. */
+    public static final VehicleSpec TB2 = new VehicleSpec("tb2", 650,
+            new Vec3(0, 1.15, 0),
+            List.of(new Box(-0.35, 0.75, -1.6, 0.35, 1.5, 2.9), new Box(-4.8, 1.30, -0.65, 4.8, 1.46, 0.35),
+                    new Box(-1.22, 1.24, -3.6, -1.02, 1.44, -0.6), new Box(1.02, 1.24, -3.6, 1.22, 1.44, -0.6),
+                    new Box(-1.15, 1.40, -3.65, 1.15, 2.30, -3.15)),
+            List.of(new WheelSpec(new Vec3(0, 0.042, 1.75), 0.20, 1, 0, 0.255), new WheelSpec(new Vec3(0.80, 0.082, -0.6), 0.24, 0, 0, 0.3725),
+                    new WheelSpec(new Vec3(-0.80, 0.082, -0.6), 0.24, 0, 0, 0.3725)),
+            new VehicleSpec.Suspension(1.7, 0.7, 0.42, 0.6, 1.2),
+            new VehicleSpec.Engine(0, 1, 38.0, 1.0, 7.0, 1),
+            PISTON,
+            new VehicleSpec.Steering(0.7, 5, 3.0), 1.2, 1.0,
+            new VehicleSpec.Fuel(60, 0.004, 0.16, 0.6),
+            List.of(),
+            60, List.of(
+                    new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-0.30, 0.85, -1.6, 0.30, 1.45, -0.7), 18),
+                    new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.30, 0.85, -0.6, 0.30, 1.4, 0.8), 18),
+                    new PartSpec("wing_left", PartSpec.Kind.WING, new Box(0.40, 1.28, -0.65, 4.8, 1.48, 0.35), 16, 0),
+                    new PartSpec("wing_right", PartSpec.Kind.WING, new Box(-4.8, 1.28, -0.65, -0.40, 1.48, 0.35), 16, 1),
+                    new PartSpec("wheel_nose", PartSpec.Kind.WHEEL, new Box(-0.10, 0, 1.55, 0.10, 0.40, 1.95), 8, 0),
+                    new PartSpec("wheel_left", PartSpec.Kind.WHEEL, new Box(0.72, 0, -0.84, 0.88, 0.48, -0.36), 9, 1),
+                    new PartSpec("wheel_right", PartSpec.Kind.WHEEL, new Box(-0.88, 0, -0.84, -0.72, 0.48, -0.36), 9, 2)),
+            List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+            new Fittings(List.of(), List.of(), Optional.empty(), 1.0, Optional.empty(),
+                    List.of(Beacon.left(new Vec3(4.84, 1.38, 0)), Beacon.right(new Vec3(-4.84, 1.38, 0)), Beacon.tail(new Vec3(0, 2.34, -3.6)), Beacon.strobe(new Vec3(0, 1.56, 0.4)))),
+            Optional.empty(), Optional.of(new ArmsSpec(Optional.empty(), Optional.empty(),
+                    Map.of(ShellKind.GUIDED_BOMB, new ArmsSpec.Rails(pairs(new Vec3(1.62, 1.12, -0.05), new Vec3(2.40, 1.12, -0.05)), 30)),
+                    new Vec3(0, 0.60, 2.42), -1, Map.of(ShellKind.GUIDED_BOMB, 4), 0, Optional.empty())),
+            Optional.of(new WingSpec(14, Math.toRadians(16), 1.6, 7.5, 7.5, 0.0016, 1.3, 1.5, 2.0)));
+
     private static List<SeatSpec> ribSeats() {
         List<SeatSpec> seats = new ArrayList<>();
         for (double z : RIB_ROWS) {

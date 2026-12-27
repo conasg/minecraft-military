@@ -57,6 +57,11 @@ public final class ModernWarfareGameTests {
         DroneRailGameTests droneRailGameTests = new DroneRailGameTests();
         reg("drone_launches_from_where_it_sits", droneRailGameTests::droneLaunchesFromWhereItSits);
         reg("blocked_rail_holds_fire", droneRailGameTests::blockedRailHoldsFire);
+        StrikeGameTests strikeGameTests = new StrikeGameTests();
+        reg("combat_drone_joins_a_team", strikeGameTests::droneJoinsATeam);
+        reg("combat_drone_is_flown_by_two", strikeGameTests::droneIsFlownByTwo);
+        reg("combat_drone_bomb_hits_what_moves", strikeGameTests::droneBombHitsWhatMoves);
+        reg("combat_drone_circles_after_a_reload", strikeGameTests::droneCirclesAfterAReload);
         SurveyGameTests surveyGameTests = new SurveyGameTests();
         reg("survey_drone_flies_its_route_and_lands", surveyGameTests::droneFliesItsRouteAndLands);
         reg("survey_drone_goes_on_after_a_reload", surveyGameTests::droneGoesOnAfterAReload);

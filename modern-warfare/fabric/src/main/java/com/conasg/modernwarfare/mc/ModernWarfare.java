@@ -35,6 +35,7 @@ public final class ModernWarfare implements ModInitializer {
         com.conasg.modernwarfare.mc.cctv.FeedSessions.register();
         com.conasg.modernwarfare.mc.cctv.CctvNetwork.register();
         com.conasg.modernwarfare.mc.survey.TerminalSessions.register();
+        com.conasg.modernwarfare.mc.strike.StrikeSessions.register();
         ModernWarfareStorage.register();
         ModernWarfareNetwork.register();
         ModernWarfareCommand.register();
