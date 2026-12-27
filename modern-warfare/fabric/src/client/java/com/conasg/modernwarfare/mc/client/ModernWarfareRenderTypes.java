@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
@@ -18,7 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
 
-/** Custom RenderPearl pipeline and render type for the bomber CCIP sight. */
+/** Render types of our own: the bomber's CCIP sight, and glass that water shows through. */
 public final class ModernWarfareRenderTypes {
 
     private static final Identifier LEASH_SHADER = Identifier.withDefaultNamespace("core/rendertype_leash");
@@ -45,10 +46,33 @@ public final class ModernWarfareRenderTypes {
                     .useLightmap()
                     .createRenderSetup());
 
+    /**
+     * As the game's own see-through entities, but it leaves no mark in the depth picture. The game draws water after these,
+     * so with one there would be no water to see through a window.
+     */
+    private static final RenderPipeline GLASS_PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+                    .withLocation(ModernWarfare.id("pipeline/glass"))
+                    .withShaderDefine("ALPHA_CUTOUT", 0.1f)
+                    .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false))
+                    .build());
+
     private static final Logger LOGGER = LoggerFactory.getLogger("ModernWarfareRenderTypes");
     private static boolean irisRegistered;
 
     private ModernWarfareRenderTypes() {
+    }
+
+    public static RenderType glass(Identifier texture) {
+        return RenderType.create("modern_warfare_glass", RenderSetup.builder(GLASS_PIPELINE)
+                .setOitPipelines(RenderPipelines.OIT_ENTITY_CULL)
+                .withTexture("Sampler0", texture)
+                .useLightmap()
+                .useOverlay()
+                .sortOnUpload()
+                .createRenderSetup());
     }
 
     public static void register() {
@@ -69,6 +93,7 @@ public final class ModernWarfareRenderTypes {
             Object basicProgram = Enum.valueOf((Class<Enum>) programClass, "BASIC");
             Method assignPipeline = apiClass.getMethod("assignPipeline", RenderPipeline.class, programClass);
             assignPipeline.invoke(api, BOMB_SIGHT_PIPELINE, basicProgram);
+            assignPipeline.invoke(api, GLASS_PIPELINE, Enum.valueOf((Class<Enum>) programClass, "ENTITIES_TRANSLUCENT"));
         } catch (ReflectiveOperationException e) {
             LOGGER.warn("Failed to register Modern Warfare pipelines with Iris API", e);
         }

@@ -214,6 +214,8 @@ public final class VehicleKeys {
             keys.addAll(List.of(LOOK_AROUND, EJECT_HOLD, EJECT));
         } else if (drives && spec.rotor().isPresent()) {
             keys.addAll(List.of(FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK));
+        } else if (drives && spec.boat().isPresent()) {
+            keys.addAll(List.of(FORWARD, BACK, LEFT, RIGHT));
         } else if (drives) {
             keys.addAll(List.of(FORWARD, BACK, LEFT, RIGHT, HANDBRAKE));
         }

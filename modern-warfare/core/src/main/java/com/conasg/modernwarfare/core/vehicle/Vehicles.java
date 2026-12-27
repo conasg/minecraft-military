@@ -587,6 +587,49 @@ public final class Vehicles {
                 window("roof_pilot", -0.40, 0.40, 2.82, 2.86, 1.02, 1.94));
     }
 
+    /** Two big diesel outboards, heard through the water that their exhaust goes out into. */
+    private static final EngineVoice OUTBOARDS =
+            new EngineVoice("rib", 8, 48, 230.0, 0.14, 0.42, 1, 1.0, 0.0, 0.0, 0.35, 0.25, 0.35);
+
+    /** The rows of seats, front first. */
+    private static final double[] RIB_ROWS = {0.6, -0.35, -1.3, -2.2};
+    private static final double RIB_SEAT = 0.42;
+
+    /** A rigid inflatable boat: a hard bottom between two tubes full of air, with a console and eight seats. */
+    public static final VehicleSpec RIB = new VehicleSpec("rib", 2600,
+            new Vec3(0, 0.75, -0.62),
+            List.of(new Box(-0.5, 0, -2.9, 0.5, 0.5, 2.2), new Box(0.73, 0.42, -3.0, 1.27, 0.99, 2.3), new Box(-1.27, 0.42, -3.0, -0.73, 0.99, 2.3),
+                    new Box(-0.85, 0.55, 2.2, 0.85, 1.05, 3.3), new Box(-0.72, 0.3, -2.9, 0.72, 0.5, 2.2), new Box(-0.62, 0.5, 1.15, 0.62, 1.55, 1.75)),
+            new VehicleSpec.Engine(6.5, 8.5, 20.0, 4.0, 6.0, 1),
+            OUTBOARDS,
+            new VehicleSpec.Steering(0.55, 40.0, 2.4),
+            new VehicleSpec.Fuel(150, 0.012, 0.16, 1.5),
+            ribSeats(),
+            70, ribParts(),
+            new Fittings(lamps(0.40, 1.42, 1.80, 0.065), List.of(), Optional.empty(), 1.0, Optional.empty(),
+                    List.of(Beacon.left(new Vec3(0.80, 2.20, -2.62)), Beacon.right(new Vec3(-0.80, 2.20, -2.62)), Beacon.tail(new Vec3(0, 2.62, -2.66)))),
+            new BoatSpec(-2.9, 3.3, 0.62, 0.20, 1.0, 0.32, 0.62, 0.40, new Vec3(0, -0.12, -3.35), 1.1, Math.toRadians(4)));
+
+    private static List<SeatSpec> ribSeats() {
+        List<SeatSpec> seats = new ArrayList<>();
+        for (double z : RIB_ROWS) {
+            for (int side = 1; side >= -1; side -= 2) {
+                seats.add(new SeatSpec(new Vec3(side * RIB_SEAT, 1.12, z), new Vec3(side * RIB_SEAT, 2.02, z + 0.1), new Vec3(side * 1.75, 0.3, z), 0, seats.isEmpty()));
+            }
+        }
+        return seats;
+    }
+
+    private static List<PartSpec> ribParts() {
+        return List.of(
+                new PartSpec("engine_left", PartSpec.Kind.ENGINE, new Box(0.12, 0.45, -3.62, 0.56, 1.50, -2.98), 32),
+                new PartSpec("engine_right", PartSpec.Kind.ENGINE, new Box(-0.56, 0.45, -3.62, -0.12, 1.50, -2.98), 32),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(-0.40, 0.15, -1.6, 0.40, 0.48, 0.2), 28),
+                new PartSpec("tube_left", PartSpec.Kind.TUBE, new Box(0.73, 0.45, -3.0, 1.27, 0.99, 2.4), 22, 0),
+                new PartSpec("tube_right", PartSpec.Kind.TUBE, new Box(-1.27, 0.45, -3.0, -0.73, 0.99, 2.4), 22, 1),
+                window("windscreen", -0.60, 0.60, 1.55, 1.84, 1.46, 1.59));
+    }
+
     private static List<PartSpec> gripenParts() {
         return List.of(
                 new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-0.55, 1.3, -6.2, 0.55, 2.3, -2.6), 45),

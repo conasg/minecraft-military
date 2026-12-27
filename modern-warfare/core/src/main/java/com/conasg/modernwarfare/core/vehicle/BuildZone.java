@@ -3,6 +3,9 @@ package com.conasg.modernwarfare.core.vehicle;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * The ground a player has marked out for building vehicles on. All bounds are block edges, so a zone one block
  * across has {@code maxX == minX + 1}.
@@ -65,6 +68,18 @@ public record BuildZone(int minX, int minZ, int maxX, int maxZ, int floor) {
     public Box footing(VehicleSpec vehicle, int turns, int wheel) {
         Vec3 hub = middle().add(facing(turns).rotate(vehicle.wheels().get(wheel).hub()));
         return new Box(hub.x() - 0.1, floor - 1, hub.z() - 0.1, hub.x() + 0.1, floor + CLEARANCE, hub.z() + 0.1);
+    }
+
+    /** The columns of blocks under it, as x and z. A boat needs water in all of them. */
+    public List<int[]> wetted(VehicleSpec vehicle, int turns) {
+        Box b = space(vehicle, turns);
+        List<int[]> columns = new ArrayList<>();
+        for (int x = (int) Math.floor(b.minX()); x < b.maxX(); x++) {
+            for (int z = (int) Math.floor(b.minZ()); z < b.maxZ(); z++) {
+                columns.add(new int[] {x, z});
+            }
+        }
+        return columns;
     }
 
     public static Quat facing(int turns) {

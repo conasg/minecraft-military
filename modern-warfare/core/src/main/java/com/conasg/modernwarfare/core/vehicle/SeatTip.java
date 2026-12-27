@@ -16,7 +16,7 @@ public enum SeatTip {
     /** A plane faster than this, with its throttle open, is not about to land. */
     private static final double FAST = 38;
 
-    public enum Kind { GROUND, HELICOPTER, PLANE }
+    public enum Kind { GROUND, HELICOPTER, PLANE, BOAT }
 
     /**
      * How things stand for one person aboard.
@@ -77,6 +77,7 @@ public enum SeatTip {
                     add(tips, SINK, now.flying);
                     add(tips, SLIDE, settled);
                 }
+                case BOAT -> add(tips, DRIVE, stands && now.running && !now.arrived);
                 case GROUND -> {
                     add(tips, DRIVE, stands && now.running && !now.arrived);
                     add(tips, HANDBRAKE, now.speed > 8);
@@ -86,7 +87,7 @@ public enum SeatTip {
         weapons(tips, now, settled);
         add(tips, LIGHTS, now.dark);
         add(tips, SMOKE, now.hurt && now.extras.smoke);
-        if (now.kind == Kind.GROUND && stands && now.weapons.sight != Sight.OPEN && now.weapons.sight != Sight.WATCHING) {
+        if ((now.kind == Kind.GROUND || now.kind == Kind.BOAT) && stands && now.weapons.sight != Sight.OPEN && now.weapons.sight != Sight.WATCHING) {
             add(tips, RAMP, now.extras.ramp);
             add(tips, SEAT, now.extras.seats);
             add(tips, WINDOW, now.extras.window);

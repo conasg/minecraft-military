@@ -158,6 +158,15 @@ final class GameTestFixtures {
         ServerLevel level = helper.getLevel();
         Shells.clear(level);
         ChaffDecoyManager.clear(level);
+        removeForeignGuns(helper);
+        // Land with an old battery on it may be loaded only later
+        for (int ticks = 5; ticks <= 60; ticks += 5) {
+            helper.runAfterDelay(ticks, () -> removeForeignGuns(helper));
+        }
+    }
+
+    private static void removeForeignGuns(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
         ChunkPos middle = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
         for (int cx = middle.x() - 16; cx <= middle.x() + 16; cx++) {
             for (int cz = middle.z() - 16; cz <= middle.z() + 16; cz++) {

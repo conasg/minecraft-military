@@ -603,6 +603,86 @@ public class VehicleGameTests {
         });
     }
 
+    /** A walled pool, three deep, with its surface level with the top of the wall. */
+    private static void pool(GameTestHelper helper) {
+        for (int x = 1; x <= 18; x++) {
+            for (int z = 1; z <= 11; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+                for (int y = 1; y <= 3; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), x == 1 || x == 18 || z == 1 || z == 11 ? Blocks.STONE : Blocks.WATER);
+                }
+            }
+        }
+    }
+
+    /** Built on water only, floats level, comes to rest, burns although it is wet, and sinks as a wreck. */
+    public void boatIsBuiltOnWaterAndSinksAsAWreck(GameTestHelper helper) {
+        pool(helper);
+        BlockPos desk = new BlockPos(1, 4, 6);
+        helper.setBlock(desk, ModernWarfareRegistries.VEHICLE_BAY);
+        VehicleBayBlockEntity bay = (VehicleBayBlockEntity) GameTestFixtures.blockEntity(helper, desk);
+        bay.choose(Blueprint.ALL.stream().filter(b -> b.vehicle() == Vehicles.RIB).findFirst().orElseThrow());
+        check(bay.mark(zone(helper, new BlockPos(4, 3, 3), new BlockPos(13, 3, 9)), 1), "the zone is big enough");
+        BlockPos middle = new BlockPos(9, 3, 6);
+        BlockPos rock = new BlockPos(11, 3, 6);
+        helper.setBlock(rock, Blocks.STONE);
+        expect(bay, Snag.NO_GROUND);
+        helper.setBlock(rock, Blocks.WATER);
+        expect(bay, Snag.MATERIALS);
+        fill(bay);
+        check(bay.start(), "it should start, not say " + bay.snag());
+        run(helper, bay, 1200);
+        List<VehicleEntity> built = helper.getLevel().getEntitiesOfClass(VehicleEntity.class,
+                new AABB(helper.absolutePos(middle)).inflate(5));
+        check(built.size() == 1, "there should be one boat, not " + built.size());
+        VehicleEntity boat = built.getFirst();
+        double water = helper.absolutePos(middle).getY() + 8 / 9.0;
+        double[] rested = new double[1];
+        helper.runAfterDelay(100, () -> {
+            check(boat.damage().isUnhurt() && boat.state().up().y() > 0.99, "level and unhurt");
+            check(Math.abs(boat.getY() + 0.4 - water) < 0.12, "it should lie at its waterline, not " + (boat.getY() - water));
+            rested[0] = boat.getY();
+            Player guest = helper.makeMockPlayer(GameType.SURVIVAL);
+            guest.setPos(boat.position().add(0, 0, 1.6));
+            boat.interact(guest, InteractionHand.MAIN_HAND, boat.position());
+            check(guest.getVehicle() == boat, "somebody swimming beside it can climb in");
+            guest.stopRiding();
+            blast(helper, boat.position().add(0, 1.2, 1.6), 25);
+        });
+        helper.runAfterDelay(130, () -> check(boat.damage().isWreck() || boat.damage().isBurning(), "it burns above the water, not " + boat.damage().health()));
+        helper.succeedWhen(() -> {
+            check(rested[0] != 0 && boat.damage().isWreck(), "it should have burnt out, not " + boat.damage().health());
+            check(boat.getY() < rested[0] - 1.2, "the wreck should go down, not lie at " + (boat.getY() - rested[0]));
+        });
+    }
+
+    /** Aground, it takes somebody to push it off. */
+    public void boatIsPushedOffTheBeach(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity boat = VehicleEntity.create(helper.getLevel(), Vehicles.RIB);
+        if (boat == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        boat.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(10, 1, 6))), -90.0f);
+        helper.getLevel().addFreshEntity(boat);
+        double[] from = new double[1];
+        helper.runAfterDelay(40, () -> {
+            from[0] = boat.getX();
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setPos(boat.position().add(-4.5, 0, 0));
+            player.setYRot(-90);
+            player.setShiftKeyDown(true);
+            boat.interact(player, InteractionHand.MAIN_HAND, boat.position());
+            check(!player.isPassenger(), "crouching, one pushes and does not climb in");
+        });
+        helper.runAfterDelay(90, () -> {
+            check(boat.getX() > from[0] + 0.4 && boat.getX() < from[0] + 4, "it should have slid along, not " + (boat.getX() - from[0]));
+            check(boat.state().up().y() > 0.8 && boat.damage().health() > 0.95, "upright and whole");
+            boat.discard();
+            helper.succeed();
+        });
+    }
+
     private static VehicleEntity lars(GameTestHelper helper) {
         VehicleEntity lars = VehicleEntity.create(helper.getLevel(), Vehicles.LARS);
         if (lars == null) {

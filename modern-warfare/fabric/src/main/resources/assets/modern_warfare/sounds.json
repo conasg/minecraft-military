@@ -789,5 +789,68 @@
         "attenuation_distance": 140
       }
     ]
+  },
+  "rib_engine_idle": {
+    "subtitle": "subtitles.modern_warfare.boat_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:rib_engine_idle",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "rib_engine_idle_off": {
+    "subtitle": "subtitles.modern_warfare.boat_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:rib_engine_idle_off",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "rib_engine_mid": {
+    "subtitle": "subtitles.modern_warfare.boat_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:rib_engine_mid",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "rib_engine_mid_off": {
+    "subtitle": "subtitles.modern_warfare.boat_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:rib_engine_mid_off",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "rib_engine_high": {
+    "subtitle": "subtitles.modern_warfare.boat_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:rib_engine_high",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "rib_engine_high_off": {
+    "subtitle": "subtitles.modern_warfare.boat_engine",
+    "sounds": [
+      {
+        "name": "modern_warfare:rib_engine_high_off",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "boat_wash": {
+    "subtitle": "subtitles.modern_warfare.boat_wash",
+    "sounds": [
+      {
+        "name": "modern_warfare:boat_wash",
+        "attenuation_distance": 64
+      }
+    ]
   }
 }

@@ -150,7 +150,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
-Next, in this order: the RIB, a long-range surveillance drone, the Bayraktar TB2 (a drone that also carries small
+Next, in this order: a long-range surveillance drone, the Bayraktar TB2 (a drone that also carries small
 missiles), and working interiors for the Bradley and the Panzerhaubitze 2000.
 
 ## LARS-2 (built)
@@ -344,7 +344,7 @@ How ours works:
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
 
-## Working interiors (Leopard 2, utility truck, HIMARS and LARS-2, so far)
+## Working interiors (Leopard 2, utility truck, HIMARS, LARS-2, both aircraft and the RIB, so far)
 
 - Every panel shows what the vehicle is really doing. The driver has a speedometer, revs, fuel and engine dials, warning
   lamps and a screen with the gear and where the gun points. The gunner sees the turret, the shells and the range. The
@@ -499,3 +499,29 @@ gun follows whichever helmet has it, and either seat can fire anything.
 - The crew of an aircraft are warned of another plane's radar that sees them just as of one on the ground.
 - A plane shot down or crashed with everything aboard explodes hard: all of it goes up.
 - Borrowed for now: the TOW's launch and the shells' whistle.
+
+## RIB (built)
+
+What the real ones are: a hard V-shaped bottom between two tubes full of air, 6 to 9 m long, a console to stand or sit at,
+seats that people ride astride, and one or two outboard motors. With 30 to 45 knots they are the fast boats of navies,
+coastguards and lifeboat crews. Ours is no particular make.
+
+- 6.5 blocks long and eight seats in four rows of two. The helm is on the left in front, the navigator beside it with the
+  chart screen. Z goes from the helm to the navigator, then to the rows behind.
+- **On the water.** It floats because each piece of its bottom is pushed up by how deep it lies, so load, waves and a holed
+  tube tip it by themselves. Opening the throttle lifts the bow, and at about 8 blocks/s it climbs onto the water and skims.
+  Top speed is 20 blocks/s (72 km/h), after some 9 seconds. It leans into a turn and slides outwards a little. It has no
+  brakes: it runs on for a while, and S goes astern.
+- **Waves.** The game's water is flat, but the boat is not: it rides small waves, higher at sea than inland and higher still
+  in rain and thunder. With nobody at the helm they stop, so that it can come to rest.
+- **Ashore.** It slides up a beach and sticks when its screws are out of the water. Crouch and right-click with an empty
+  hand to push it off. The motors do nothing on land.
+- **Damage.** Shots let the air out of a tube, and it lists to that side but stays afloat. A lost motor halves the pull.
+  A burning boat is not put out by the water around it. A wreck sinks.
+- F gets out at any speed up to 8 blocks/s, over the side. Swimmers climb in with a right click.
+- **Building.** At the Vehicle Bay, under the tab for boats, with a marked zone that has water in every block under the hull.
+- W and S, A and D, H for the lights and navigation lights. The horn and the lights are also on the console.
+- Foam is thrown up at the sides, more on the side it leans to, and in bursts when it slams into a wave. Behind it lies a
+  wake of three stripes that falls apart after 7 seconds.
+- Borrowed for now: the truck's horn, and the game's splash when it slams.
+- Not done: a machine gun on the bow, and lifting it out of the water onto a trailer.

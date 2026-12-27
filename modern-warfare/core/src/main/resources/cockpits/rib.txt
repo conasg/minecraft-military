@@ -1,0 +1,21 @@
+# The console of the inflatable boat. The game and blender/build_rib.py both read this file; what each kind of line means
+# is at the top of leopard.txt.
+
+panel dash hull seats=0 at=0.31,1.468,1.223 yaw=0 tilt=42 size=0.58,0.25
+dial SPEED -0.130 0.005 0.088 KMH
+dial REVS 0.055 0.030 0.062 RPM
+dial FUEL 0.165 0.062 0.040 FUEL
+dial TEMP 0.247 0.062 0.036 TEMP
+light HEADLIGHTS -0.255 0.085 BEAM
+light FUEL -0.255 0.035 FUEL
+light ENGINE -0.255 -0.015 ENG
+light TRACKS -0.255 -0.065 TUBE
+switch HEADLIGHTS TOGGLE 0.190 -0.065 LIGHTS
+
+panel wheel hull seats=0 at=0.42,1.196,0.957 yaw=0 tilt=32 size=0.12,0.12
+switch HORN BUTTON 0.000 0.000 HORN
+
+panel map hull seats=1 at=-0.31,1.468,1.223 yaw=0 tilt=42 size=0.58,0.25
+screen MAP 0.000 0.000 0.520 0.210
+
+lever THRUST hull 0.06 1.22 1.09

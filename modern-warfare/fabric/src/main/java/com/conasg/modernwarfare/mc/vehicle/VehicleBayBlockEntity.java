@@ -254,6 +254,14 @@ public final class VehicleBayBlockEntity extends WireTerminalBlockEntity
                 return Snag.NO_GROUND;
             }
         }
+        if (spec().boat().isPresent()) {
+            for (int[] column : zone.wetted(spec(), turns)) {
+                BlockPos under = new BlockPos(column[0], zone.floor() - 1, column[1]);
+                if (!level.isLoaded(under) || !level.getFluidState(under).is(FluidTags.WATER)) {
+                    return Snag.NO_GROUND;
+                }
+            }
+        }
         AABB space = aabb(zone.space(spec(), turns));
         if (level.getBlockCollisions(null, space).iterator().hasNext()) {
             return Snag.BLOCKED;

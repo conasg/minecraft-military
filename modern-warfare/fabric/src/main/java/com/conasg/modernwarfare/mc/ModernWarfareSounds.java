@@ -54,7 +54,9 @@ public final class ModernWarfareSounds {
     /** By vehicle: idling, pulling and flat out, then the same three with the driver's foot off the pedal. */
     public static final Map<String, List<SoundEvent>> ENGINES = Map.of(
             Vehicles.UTILITY_TRUCK.voice().recordings(), engine(Vehicles.UTILITY_TRUCK),
-            Vehicles.LARS.voice().recordings(), engine(Vehicles.LARS));
+            Vehicles.LARS.voice().recordings(), engine(Vehicles.LARS),
+            Vehicles.RIB.voice().recordings(), engine(Vehicles.RIB));
+    public static final SoundEvent BOAT_WASH = registerSound("boat_wash");
     public static final SoundEvent OWA_FLIGHT = registerSound("owa_flight");
     public static final SoundEvent OWA_DIVE = registerSound("owa_dive");
     public static final SoundEvent OWA_LAUNCH = registerSound("owa_launch");

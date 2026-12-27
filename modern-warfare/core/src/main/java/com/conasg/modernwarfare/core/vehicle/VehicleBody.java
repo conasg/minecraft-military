@@ -43,6 +43,7 @@ public final class VehicleBody {
     private final double loads;
     private final Rotor rotor;
     private final Wing wing;
+    private final Boat boat;
 
     private VehicleState state;
     private Vec3 centre;
@@ -69,6 +70,7 @@ public final class VehicleBody {
         this.loads = spec.wheels().stream().mapToDouble(WheelSpec::load).sum();
         this.rotor = spec.rotor().map(r -> new Rotor(r, spec.engine().topSpeed())).orElse(null);
         this.wing = spec.wing().map(Wing::new).orElse(null);
+        this.boat = spec.boat().map(shape -> new Boat(shape, spec)).orElse(null);
         set(state);
     }
 
@@ -117,6 +119,18 @@ public final class VehicleBody {
         if (wing != null) {
             wing.lose(left, right);
         }
+    }
+
+    /** Whether the air is out of a boat's tubes, or it is a wreck that goes down. */
+    public void hole(boolean left, boolean right, boolean everywhere) {
+        if (boat != null) {
+            boat.hole(left, right, everywhere);
+        }
+    }
+
+    /** How much of a boat is in the water, from 0, in the air or on land, to 1. Only where its physics are run. */
+    public double wet() {
+        return boat == null ? 0 : boat.wet();
     }
 
     /**
@@ -251,7 +265,7 @@ public final class VehicleBody {
     private void step(DriverInput input, Ground ground, double dt) {
         Vec3 up = rotation.rotate(Vec3.UP);
         velocity = velocity.add(0, -GRAVITY * dt, 0);
-        double depth = Vec3.clamp((ground.water() - (centre.y() - spec.balance().y())) / spec.wading(), 0, 2);
+        double depth = boat != null ? 0 : Vec3.clamp((ground.water() - (centre.y() - spec.balance().y())) / spec.wading(), 0, 2);
         velocity = velocity.scale(1 - (0.02 + 1.2 * depth) * dt);
         Vec3 turning = up.scale(spin.dot(up));
         double calm = (wheelsDown > 0 ? 3.0 : 1.2) + depth;
@@ -279,7 +293,10 @@ public final class VehicleBody {
             velocity = velocity.add(moment.push());
             spin = spin.add(moment.twist());
         }
-        if (wing != null && !wing.standsOnWheels()) {
+        if (boat != null && righting <= 0) {
+            boat.swim(this, input, ground.surface(), steer, power, spec.mass(), dt);
+        }
+        if (boat != null || (wing != null && !wing.standsOnWheels())) {
             wheelsDown = 0;
         } else {
             rollOnWheels(depth > 1 ? new DriverInput(0, input.steer(), input.handbrake()) : wing != null ? wing.onWheels(input) : input, ground, up, dt);
@@ -580,11 +597,25 @@ public final class VehicleBody {
         return true;
     }
 
-    private Vec3 velocityAt(Vec3 at) {
+    /** Where it is at this moment, in the middle of a tick. */
+    VehicleState now() {
+        return capture(0);
+    }
+
+    /** Speeds up all of it alike, by so many blocks per second squared. */
+    void pushAll(Vec3 faster, double dt) {
+        velocity = velocity.add(faster.scale(dt));
+    }
+
+    void turnAll(Vec3 faster, double dt) {
+        spin = spin.add(faster.scale(dt));
+    }
+
+    Vec3 velocityAt(Vec3 at) {
         return velocity.add(spin.cross(at.sub(centre)));
     }
 
-    private void pushFor(Vec3 force, Vec3 at, double dt) {
+    void pushFor(Vec3 force, Vec3 at, double dt) {
         applyImpulse(force.scale(dt), at.sub(centre));
     }
 

@@ -45,10 +45,11 @@ final class VehicleMeshes {
     /** The stick between the pilot's knees. */
     private static final Controls APACHE = new Controls(new Vec3(0, 1.20, 1.88), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     private static final Controls GRIPEN = new Controls(new Vec3(0, 1.52, 4.40), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
+    private static final Controls RIB = new Controls(new Vec3(0.42, 1.18, 0.98), 32.0f, WHEEL_LOCK, Vec3.ZERO, Vec3.ZERO);
     // The Panzerhaubitze's driver has the Leopard's compartment
     private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
             Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD,
-            Vehicles.PZH.id(), LEOPARD, Vehicles.APACHE.id(), APACHE, Vehicles.GRIPEN.id(), GRIPEN);
+            Vehicles.PZH.id(), LEOPARD, Vehicles.APACHE.id(), APACHE, Vehicles.GRIPEN.id(), GRIPEN, Vehicles.RIB.id(), RIB);
     /** A launcher being built appears when the work has got this far above its turntable. */
     static final double LAUNCHER_TALL = 1.2;
     /** From one end of a dial to the other, with the needle straight up in the middle. */
@@ -80,11 +81,14 @@ final class VehicleMeshes {
     final RotorMeshes rotor;
     @Nullable
     final PlaneMeshes plane;
+    @Nullable
+    final BoatMeshes boat;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + ".png"));
         body = load(resources, spec.id());
-        wheel = load(resources, spec.id() + "_wheel");
+        wheel = spec.boat().isPresent() ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_wheel");
+        boat = spec.boat().isPresent() ? new BoatMeshes(resources, spec.id(), paint) : null;
         steering = load(resources, spec.id() + "_steering");
         controls = CONTROLS.getOrDefault(spec.id(), TRUCK);
         bench = spec.cargo().isEmpty() ? null : load(resources, spec.id() + "_bench");
@@ -183,6 +187,9 @@ final class VehicleMeshes {
         body.submitBelow(poseStack, collector, paint, light, (float) height);
         if (cockpit != null) {
             cockpit.submitUnfinished(poseStack, collector, light, (float) height);
+        }
+        if (boat != null && height > BoatMeshes.MOTORS_TALL) {
+            boat.submit(poseStack, collector, light, 0);
         }
         if (plane != null) {
             plane.submitUnfinished(poseStack, collector, light, (float) height);

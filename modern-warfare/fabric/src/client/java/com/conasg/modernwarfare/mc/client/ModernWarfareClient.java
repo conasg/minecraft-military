@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
+import com.conasg.modernwarfare.mc.client.vehicle.BoatSound;
 import com.conasg.modernwarfare.mc.client.vehicle.JetSound;
 import com.conasg.modernwarfare.mc.client.vehicle.RocketPodRenderer;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleBayMarker;
@@ -167,6 +168,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             if (mc.level != null && mc.player != null && !mc.isPaused()) {
                 VehicleSmoke.tick(mc.level, mc.player);
                 JetEffects.tick(mc.level, mc.player);
+                BoatEffects.tick(mc.level, mc.player);
             }
             while (THERMAL_TOGGLE_KEY.consumeClick()) {
                 if (mc.gui.screen() == null && mc.player != null) {
@@ -256,6 +258,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.PZH));
         EntityRenderers.register(ModernWarfareRegistries.APACHE,
                 ctx -> new VehicleRenderer(ctx, Vehicles.APACHE));
+        EntityRenderers.register(ModernWarfareRegistries.RIB, ctx -> new VehicleRenderer(ctx, Vehicles.RIB));
         EntityRenderers.register(ModernWarfareRegistries.GRIPEN,
                 ctx -> new VehicleRenderer(ctx, Vehicles.GRIPEN));
         EntityRenderers.register(ModernWarfareRegistries.FALLING_TREE, FallingTreeRenderer::new);
@@ -394,6 +397,9 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 if (vehicle.spec().tracks().isPresent()) {
                     mc.getSoundManager().play(new TrackSound(vehicle));
                 }
+                if (vehicle.spec().boat().isPresent()) {
+                    mc.getSoundManager().play(new BoatSound(vehicle));
+                }
                 if (vehicle.spec().rotor().isPresent()) {
                     RotorSound.start(mc.getSoundManager(), vehicle);
                 }
@@ -438,6 +444,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             BallisticReentryRenderer.submit(ctx);
             AirframeEffectsRenderer.submit(ctx);
             JetEffects.submit(ctx);
+            BoatEffects.submit(ctx);
             AirfieldLights.submit(ctx);
             ParachuteRenderer.submit(ctx);
             LaunchEffects.submit(ctx);

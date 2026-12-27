@@ -9,8 +9,18 @@ import java.util.List;
  * @param open  for each box, whether its top is clear, so that a wheel can stand on it
  * @param grip  how well tyres hold, 1 on firm ground
  * @param water height of the water surface here, or negative infinity
+ * @param surface the water in more detail, for something that floats on it
  */
-public record Ground(List<Box> boxes, boolean[] open, double grip, double water) {
+public record Ground(List<Box> boxes, boolean[] open, double grip, double water, Water surface) {
+
+    public Ground(List<Box> boxes, boolean[] open, double grip, double water) {
+        this(boxes, open, grip, water, (x, z) -> water);
+    }
+
+    /** The same ground with other water. */
+    public Ground with(Water other) {
+        return new Ground(boxes, open, grip, water, other);
+    }
 
     private static final double NO_WATER = Double.NEGATIVE_INFINITY;
 

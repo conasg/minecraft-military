@@ -14,6 +14,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.client.ModernWarfareRenderTypes;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -54,9 +55,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     private static final int BEHIND_GLASS_FIRST = 1;
     /** Whole, cracked, broken. Every vehicle uses the same glass. */
     private static final RenderType[] GLASS = {
-            RenderTypes.entityTranslucentCull(texture("utility_truck_glass")),
-            RenderTypes.entityTranslucentCull(texture("utility_truck_glass_cracked")),
-            RenderTypes.entityTranslucentCull(texture("utility_truck_glass_broken"))};
+            ModernWarfareRenderTypes.glass(texture("utility_truck_glass")),
+            ModernWarfareRenderTypes.glass(texture("utility_truck_glass_cracked")),
+            ModernWarfareRenderTypes.glass(texture("utility_truck_glass_broken"))};
     private static final int LAMP_SIDES = 12;
     private static final BlockDisplayContext CARGO = BlockDisplayContext.create();
 
@@ -84,7 +85,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             shutters[i] = window.shutter() ? VehicleMeshes.load(resources, spec.id() + "_shutter_" + window.id()) : null;
         }
         // A road wheel has nothing to lose but its track
-        rim = spec.tracks().isPresent() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
+        rim = spec.tracks().isPresent() || spec.boat().isPresent() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
         wreck = VehicleMeshes.load(resources, spec.id() + "_wreck");
         burnt = RenderTypes.entityCutoutCull(texture(spec.id() + "_wreck"));
         blocks = context.getBlockModelResolver();
@@ -239,6 +240,10 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             poseStack.popPose();
         }
 
+        if (meshes.boat != null) {
+            meshes.boat.submit(poseStack, collector, state.lightCoords, state.turned);
+            BoatMeshes.keepDry(poseStack, collector.order(BEHIND_GLASS_FIRST));
+        }
         if (meshes.tracks != null) {
             meshes.tracks.submit(poseStack, collector, state.lightCoords, 1, state.rolledLeft, state.pressed, (state.flat & 1) != 0);
             meshes.tracks.submit(poseStack, collector, state.lightCoords, -1, state.rolledRight, state.pressed, (state.flat & 2) != 0);

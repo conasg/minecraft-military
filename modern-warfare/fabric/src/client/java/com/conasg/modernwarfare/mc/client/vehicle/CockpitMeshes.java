@@ -137,6 +137,7 @@ final class CockpitMeshes {
         boolean[] windowOpen = new boolean[0];
         float[] cranked = new float[0];
         boolean armed;
+        boolean floats;
         double hull;
         double turret;
         int crew;
@@ -178,6 +179,7 @@ final class CockpitMeshes {
             windowOpen = new boolean[seats];
             cranked = new float[seats];
             armed = gun != null;
+            floats = vehicle.spec().boat().isPresent();
             for (int i = 0; i < spec.fittings().windows().size(); i++) {
                 WindowSpec window = spec.fittings().windows().get(i);
                 windowOpen[window.seats().getFirst()] |= vehicle.isWindowOpen(i);
@@ -202,7 +204,7 @@ final class CockpitMeshes {
                 }
             }
             tells = new Instruments(vehicle.spec().wing().isPresent() ? now.velocity().length() : vehicle.spec().rotor().isPresent() ? now.velocity().horizontalLength() : now.forwardSpeed(), FASTEST, engine.revs(), engine.gear(), vehicle.isRunning(), vehicle.fuel().share(),
-                    whole(vehicle, PartSpec.Kind.ENGINE), vehicle.damage().flatWheels() == 0, gun != null ? gun.turn(partialTick) : rack != null ? rack.turn : 0,
+                    whole(vehicle, PartSpec.Kind.ENGINE), vehicle.damage().flatWheels() == 0 && !vehicle.damage().isTubeLost(true) && !vehicle.damage().isTubeLost(false), gun != null ? gun.turn(partialTick) : rack != null ? rack.turn : 0,
                     gun != null ? loaded >= 1 : rack != null && rack.snag == Snag.NONE, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle), vehicle.gear(partialTick) >= 1);
         }
 
@@ -715,7 +717,7 @@ final class CockpitMeshes {
             y = share(c, left, right, y, "TURRET", pose.turret);
         }
         boolean rolls = pose.tells.tracks();
-        y = line(c, left, right, y, pose.armed ? "TRACKS" : "TYRES", rolls ? "OK" : pose.armed ? "OFF" : "FLAT", FAINT, health(rolls ? 1 : 0));
+        y = line(c, left, right, y, pose.armed ? "TRACKS" : pose.floats ? "TUBES" : "TYRES", rolls ? "OK" : pose.armed ? "OFF" : "FLAT", FAINT, health(rolls ? 1 : 0));
         y = share(c, left, right, y, "FUEL", pose.tells.fuel());
         y = line(c, left, right, y, "CREW", pose.crew + "/" + pose.seats, FAINT, GREEN);
         if (pose.armed) {

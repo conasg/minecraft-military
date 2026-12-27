@@ -174,9 +174,18 @@ public final class VehicleDamage {
 
     /** Whether a wing is gone. */
     public boolean isWingLost(boolean left) {
+        return isLost(PartSpec.Kind.WING, left);
+    }
+
+    /** Whether the air is out of a boat's tube. */
+    public boolean isTubeLost(boolean left) {
+        return isLost(PartSpec.Kind.TUBE, left);
+    }
+
+    private boolean isLost(PartSpec.Kind kind, boolean left) {
         for (int i = 0; i < parts.length; i++) {
             PartSpec part = spec.parts().get(i);
-            if (part.kind() == PartSpec.Kind.WING && part.wheel() == (left ? 0 : 1) && isBroken(i)) {
+            if (part.kind() == kind && part.wheel() == (left ? 0 : 1) && isBroken(i)) {
                 return true;
             }
         }
@@ -256,7 +265,7 @@ public final class VehicleDamage {
             }
             return struck;
         }
-        boolean soft = kind == PartSpec.Kind.WINDOW || kind == PartSpec.Kind.WHEEL;
+        boolean soft = isSoft(kind);
         double through = Math.max(0, amount - SKIN);
         if (struck >= 0) {
             hurtPart(struck, soft ? amount : through);
@@ -312,6 +321,11 @@ public final class VehicleDamage {
     private record Face(double at, Vec3 out, boolean turret) {
     }
 
+    /** Glass, and anything with air in it. */
+    private static boolean isSoft(PartSpec.Kind kind) {
+        return kind == PartSpec.Kind.WINDOW || kind == PartSpec.Kind.WHEEL || kind == PartSpec.Kind.TUBE;
+    }
+
     private boolean isGlass(int part) {
         return spec.parts().get(part).kind() == PartSpec.Kind.WINDOW;
     }
@@ -346,7 +360,7 @@ public final class VehicleDamage {
     public void splinters(Vec3 at) {
         for (int i = 0; i < parts.length; i++) {
             PartSpec part = spec.parts().get(i);
-            boolean soft = part.kind() == PartSpec.Kind.WINDOW || part.kind() == PartSpec.Kind.WHEEL;
+            boolean soft = isSoft(part.kind());
             if (soft && part.box().distance(spec.unswung(at, spec.isOnTurret(part) ? turretTurn : 0)) < SPLINTERS) {
                 hurtPart(i, spec.fittings().armoured() && part.kind() == PartSpec.Kind.WINDOW ? ON_ARMOURED_GLASS : part.toughness());
             }

@@ -67,6 +67,15 @@ public record Blueprint(VehicleSpec vehicle, Kind kind, List<Material> materials
             new Material("modern_engineering:circuit_board", 20),
             new Material("minecraft:glass_pane", 14),
             new Material("minecraft:leather", 15)), 360, 80),
+            new Blueprint(Vehicles.RIB, Kind.SEA, List.of(
+            new Material("modern_engineering:steel_plate", 12),
+            new Material("modern_engineering:steel_ingot", 12),
+            new Material("minecraft:dried_kelp_block", 8),
+            new Material("minecraft:leather", 16),
+            new Material("modern_engineering:high_speed_rotor", 2),
+            new Material("modern_engineering:servo_actuator", 2),
+            new Material("modern_engineering:circuit_board", 3),
+            new Material("minecraft:glass_pane", 2)), 60, 80),
             new Blueprint(Vehicles.APACHE, Kind.AIR, List.of(
             new Material("modern_engineering:steel_plate", 96),
             new Material("modern_engineering:steel_ingot", 64),

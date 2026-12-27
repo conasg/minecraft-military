@@ -374,7 +374,7 @@ public final class VehicleBayScreen extends AbstractContainerScreen<VehicleBayMe
             case NO_ZONE -> "MARK A ZONE FIRST";
             case WRONG_PLACE -> blueprint.kind() == Blueprint.Kind.SEA ? "NEEDS A ZONE ON WATER" : "NEEDS A ZONE ON LAND";
             case TOO_SMALL -> "ZONE TOO SMALL: NEEDS " + size(blueprint.vehicle());
-            case NO_GROUND -> "NOTHING TO STAND ON";
+            case NO_GROUND -> blueprint.kind() == Blueprint.Kind.SEA ? "NEEDS WATER UNDER ALL OF IT" : "NOTHING TO STAND ON";
             case BLOCKED -> "BLOCKS IN THE WAY";
             case OCCUPIED -> "SOMETHING IN THE WAY";
             case MATERIALS -> "MATERIALS MISSING";

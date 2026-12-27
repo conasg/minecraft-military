@@ -5,9 +5,11 @@ import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.core.vehicle.Water;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
@@ -39,6 +41,9 @@ public final class VehicleGround {
 
     private static final double SOFT_GRIP = 0.7;
     private static final double ICE_GRIP = 0.3;
+    /** The height of the waves in fair weather, in blocks. */
+    private static final double SEA = 0.05;
+    private static final double INLAND = 0.02;
 
     private VehicleGround() {
     }
@@ -97,7 +102,34 @@ public final class VehicleGround {
             tops[i] = open.get(i);
         }
         BlockPos middle = BlockPos.containing(state.position().x(), state.position().y() + 0.2, state.position().z());
-        return new Ground(boxes, tops, grip(level, middle), waterLevel(level, middle));
+        Ground ground = new Ground(boxes, tops, grip(level, middle), waterLevel(level, middle));
+        return spec.boat().isEmpty() ? ground : ground.with(surface(level, x0, y0, z0, nx, y1, nz));
+    }
+
+    /** The top of the water in each column of blocks. Where a boat is, the highest water is what it floats on. */
+    private static Water surface(Level level, int x0, int y0, int z0, int nx, int y1, int nz) {
+        double[] tops = new double[nx * nz];
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < tops.length; i++) {
+            tops[i] = Double.NEGATIVE_INFINITY;
+            for (int y = y1; y >= y0; y--) {
+                FluidState fluid = level.getFluidState(at.set(x0 + i % nx, y, z0 + i / nx));
+                if (fluid.is(FluidTags.WATER)) {
+                    tops[i] = y + fluid.getHeight(level, at);
+                    break;
+                }
+            }
+        }
+        return (x, z) -> {
+            int column = Math.clamp((int) Math.floor(x) - x0, 0, nx - 1) + nx * Math.clamp((int) Math.floor(z) - z0, 0, nz - 1);
+            return tops[column];
+        };
+    }
+
+    /** How rough the water is for a boat out there: the sea more than a pond, and more in bad weather. */
+    static double roughness(Level level, BlockPos at) {
+        double calm = level.getBiome(at).is(BiomeTags.IS_OCEAN) ? SEA : INLAND;
+        return calm * (1 + 0.8 * level.getRainLevel(1) + 1.2 * level.getThunderLevel(1));
     }
 
     private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking, boolean felling) {

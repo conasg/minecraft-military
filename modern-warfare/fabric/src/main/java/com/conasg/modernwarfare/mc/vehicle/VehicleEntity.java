@@ -66,6 +66,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
@@ -245,6 +246,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final float SEAT_HURTS = 4.0f;
     /** Slower than this, in blocks per second, somebody can step out, and with a rotor or engine slower than this. */
     private static final double STEPS_OUT = 1.5;
+    private static final double GOES_OVERBOARD = 8;
+    /** How fast somebody pushes a boat off the beach, in blocks per second. */
+    private static final double SHOVES_OFF = 2.2;
     private static final double STANDS_STILL = 0.3;
     /** A plane whose pilot has gone keeps the land ahead of it loaded for so many ticks. */
     private static final int ALONE_FOR = 1200;
@@ -607,7 +611,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (damage.isWreck()) {
             return !falling;
         }
-        if (body.state().velocity().length() > STEPS_OUT) {
+        // Over the side of a boat one goes at any speed that is not foolish
+        if (body.state().velocity().length() > (spec.boat().isPresent() ? GOES_OVERBOARD : STEPS_OUT)) {
             return false;
         }
         // With its rotor or its engine still it can only be lying on something, however oddly
@@ -1116,7 +1121,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (stillTicks >= TICKS_TO_REST) {
             if (tickCount % REST_CHECK == 0) {
                 Ground ground = VehicleGround.around(level, spec, body.state());
-                if (ground != null && ground.boxes().hashCode() != restingOn) {
+                if (ground != null && restsOn(ground) != restingOn) {
                     stillTicks = 0;
                 }
             }
@@ -1139,11 +1144,16 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         boolean still = s.velocity().length() < STILL && s.spin().length() < STILL;
         stillTicks = still ? stillTicks + 1 : 0;
         if (stillTicks >= TICKS_TO_REST) {
-            restingOn = ground.boxes().hashCode();
+            restingOn = restsOn(ground);
             body.set(VehicleState.parked(s.position(), s.rotation()));
             shareRotation();
         }
         tell(false);
+    }
+
+    /** Stands for the ground under it, and for a boat the water too, to tell when that has changed. */
+    private int restsOn(Ground ground) {
+        return spec.boat().isEmpty() ? ground.boxes().hashCode() : 31 * ground.boxes().hashCode() + Double.hashCode(ground.surface().at(getX(), getZ()));
     }
 
     /** What it does with nobody at the controls. A plane whose pilot has just got out goes over slowly, and down. */
@@ -1186,6 +1196,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         Ground ground = VehicleGround.around(level(), spec, body.state());
         if (input != null) {
             glide.clear();
+            if (ground != null && spec.boat().isPresent()) {
+                // With nobody at the wheel the water is still, or a boat could never come to rest
+                ground = ground.with(ground.surface().rough(level().getGameTime() * 0.05, VehicleGround.roughness(level(), blockPosition())));
+            }
             if (ground != null) {
                 neighbours.tick(body, input, ground);
             }
@@ -1436,7 +1450,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (!damage.isBurning()) {
             return;
         }
-        hurt(level, () -> damage.tick(isInWater()));
+        // A boat burns above the water. Only going down puts it out
+        boolean doused = spec.boat().isEmpty() ? isInWater() : level.getFluidState(BlockPos.containing(getX(), getY() + spec.balance().y() + 0.5, getZ())).is(FluidTags.WATER);
+        hurt(level, () -> damage.tick(doused));
         if (tickCount % 20 == 0) {
             for (Entity occupant : getPassengers()) {
                 occupant.hurtServer(level, level.damageSources().inFire(), 1.0f);
@@ -1476,6 +1492,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private void handle() {
         body.handle(enginePower(), damage.flatWheels());
         body.loseRotors(damage.isWreck() || damage.isLost(PartSpec.Kind.ROTOR), damage.isWreck() || damage.isLost(PartSpec.Kind.TAIL_ROTOR));
+        body.hole(damage.isTubeLost(true), damage.isTubeLost(false), damage.isWreck());
         body.loseWings(damage.isWreck() || damage.isWingLost(true), damage.isWreck() || damage.isWingLost(false));
     }
 
@@ -1572,7 +1589,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         Vec3 at = Conv.mc(body.state().toWorld(part.box().middle()));
         SoundEvent sound = switch (part.kind()) {
             case WINDOW -> SoundEvents.GLASS_BREAK;
-            case WHEEL -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
+            case WHEEL, TUBE -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
             case ENGINE, FUEL_TANK, LAUNCHER, TRACK, TURRET, ROTOR, TAIL_ROTOR, WING -> SoundEvents.ITEM_BREAK.value();
         };
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.NEUTRAL, 1.0f,
@@ -2104,7 +2121,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             return InteractionResult.SUCCESS;
         }
         if (player.isSecondaryUseActive()) {
-            return InteractionResult.PASS;
+            if (spec.boat().isEmpty() || damage.isWreck() || !player.getItemInHand(hand).isEmpty() || body.state().velocity().length() > SHOVES_OFF) {
+                return InteractionResult.PASS;
+            }
+            shoveOff(level, player);
+            return InteractionResult.SUCCESS;
         }
         if (damage.isWreck()) {
             return InteractionResult.PASS;
@@ -2115,6 +2136,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             return InteractionResult.SUCCESS;
         }
         return climb(player);
+    }
+
+    /** Aground with its stern dry, a boat cannot get off by itself. Somebody has to push. */
+    private void shoveOff(ServerLevel level, Player player) {
+        Vec3 way = player.getLookAngle().multiply(1, 0, 1).normalize().scale(SHOVES_OFF).add(0, 1.2, 0);
+        body.push(Conv.core(way).scale(spec.mass()), body.state().toWorld(spec.balance()));
+        stillTicks = 0;
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.GRAVEL_STEP, SoundSource.NEUTRAL, 1.0f, 0.6f);
     }
 
     /** Works the ramp, or takes the seat being looked at. */

@@ -187,8 +187,8 @@ final class SeatHints {
         boolean drives = spec.seats().get(seat).drives();
         var state = vehicle.state();
         boolean flying = vehicle.isFlying();
-        SeatTip.Kind kind = spec.wing().isPresent() ? SeatTip.Kind.PLANE : spec.rotor().isPresent() ? SeatTip.Kind.HELICOPTER : SeatTip.Kind.GROUND;
-        boolean ready = vehicle.isRunning() && (kind == SeatTip.Kind.GROUND || vehicle.rotorSpeed() > (kind == SeatTip.Kind.PLANE ? 0.22 : 0.8));
+        SeatTip.Kind kind = spec.wing().isPresent() ? SeatTip.Kind.PLANE : spec.rotor().isPresent() ? SeatTip.Kind.HELICOPTER : spec.boat().isPresent() ? SeatTip.Kind.BOAT : SeatTip.Kind.GROUND;
+        boolean ready = vehicle.isRunning() && (!spec.flies() || vehicle.rotorSpeed() > (kind == SeatTip.Kind.PLANE ? 0.22 : 0.8));
         boolean night = player.level().getSkyDarken() > 15 - DARK
                 || Math.max(player.level().getBrightness(LightLayer.SKY, player.blockPosition()) - player.level().getSkyDarken(),
                 player.level().getBrightness(LightLayer.BLOCK, player.blockPosition())) < DARK;
@@ -200,7 +200,7 @@ final class SeatHints {
                 : vehicle.isBraced() ? SeatTip.Launcher.JACKS_DOWN : SeatTip.Launcher.JACKS_UP;
         boolean silent = spec.arms().flatMap(ArmsSpec::radar).isPresent() && !SensorHud.isOn(vehicle.getId());
         return new SeatTip.Now(kind, drives, ready, flying, spec.wing().map(w -> state.velocity().length() > w.slowest() * 1.05).orElse(false), arrived,
-                state.velocity().length(), kind == SeatTip.Kind.GROUND ? 0 : FlightHud.height(vehicle), state.throttle(), kind == SeatTip.Kind.PLANE && vehicle.wantsWheels(),
+                state.velocity().length(), !spec.flies() ? 0 : FlightHud.height(vehicle), state.throttle(), kind == SeatTip.Kind.PLANE && vehicle.wantsWheels(),
                 dark, hurt > 0, new SeatTip.Weapons(vehicle.arms() != null, sight, launcher,
                 turret != null && turret.spec().room(ShellKind.BULLET) > 0, vehicle.arms() == null && vehicle.fireControl() != null && vehicle.isGunner(player)),
                 new SeatTip.Extras(spec.ramp().isPresent(), spec.seats().size() > 1, !spec.fittings().windows().isEmpty(), vehicle.smokeGrenades() > 0, silent, night));
