@@ -72,6 +72,11 @@ public final class SurveyDrone {
     /** This near a pad it is rolled into the middle. */
     private static final double PULLS = 1.35;
     private static final int SETTLES = 60;
+    /** Its wings as it stands: the height of their middle and half of what they measure from top to bottom. */
+    private static final double WING_HEIGHT = 1.27;
+    private static final double WING_DEEP = 0.23;
+    /** So many places are looked at along each. */
+    private static final int WING_PIECES = 8;
 
     private final VehicleEntity vehicle;
     private final SurveyPilot pilot;
@@ -168,6 +173,10 @@ public final class SurveyDrone {
             return "too_far";
         }
         if (pilot.phase() == SurveyPilot.Phase.RISING) {
+            net.minecraft.world.phys.Vec3 pad = padNear(level, vehicle.position());
+            if (pad != null) {
+                pilot.setHome(Conv.core(pad)); // the middle of it, however it was put there
+            }
             log.clear();
             holder = null;
             watched = null;
@@ -454,11 +463,11 @@ public final class SurveyDrone {
         net.minecraft.world.phys.Vec3 at = Conv.mc(s.position());
         net.minecraft.world.phys.Vec3 go = player.position().add(ahead.scale(HELD_AT)).subtract(at).multiply(1, 0, 1);
         go = go.length() < 0.08 ? net.minecraft.world.phys.Vec3.ZERO : go.length() > WALKS ? go.normalize().scale(WALKS) : go;
-        BlockPos pad = padNear(level, at);
+        net.minecraft.world.phys.Vec3 pad = padNear(level, at);
         clear |= pad == null;
         if (pad != null && clear) {
             // Nobody could place it so exactly by walking
-            net.minecraft.world.phys.Vec3 off = net.minecraft.world.phys.Vec3.atBottomCenterOf(pad).subtract(at).multiply(1, 0, 1);
+            net.minecraft.world.phys.Vec3 off = pad.subtract(at).multiply(1, 0, 1);
             go = off.length() > 0.1 ? off.normalize().scale(0.1) : off;
             if (off.length() < 0.01) {
                 holder = null;
@@ -466,7 +475,8 @@ public final class SurveyDrone {
             }
         }
         double turned = Mth.approachDegrees((float) s.yawDegrees(), player.getYRot() + 90, 6);
-        net.minecraft.world.phys.Vec3 next = roll(level, at, go);
+        turned = isClear(level, at, turned) || !isClear(level, at, s.yawDegrees()) ? turned : s.yawDegrees();
+        net.minecraft.world.phys.Vec3 next = roll(level, at, go, turned);
         body.set(new VehicleState(Conv.core(next), VehicleState.facing(turned), Vec3.ZERO, Vec3.ZERO, 0, 0));
         return true;
     }
@@ -481,37 +491,54 @@ public final class SurveyDrone {
         net.minecraft.world.phys.Vec3 at = Conv.mc(s.position());
         net.minecraft.world.phys.Vec3 off = Conv.mc(pilot.home()).subtract(at).multiply(1, 0, 1);
         off = off.length() > 1.5 ? net.minecraft.world.phys.Vec3.ZERO : off.length() > 0.03 ? off.normalize().scale(0.03) : off;
-        body.set(new VehicleState(Conv.core(roll(level, at, off)), s.rotation().lerp(VehicleState.facing(s.yawDegrees()), 0.15), Vec3.ZERO, Vec3.ZERO, 0, 0));
+        body.set(new VehicleState(Conv.core(roll(level, at, off, s.yawDegrees())), s.rotation().lerp(VehicleState.facing(s.yawDegrees()), 0.15), Vec3.ZERO, Vec3.ZERO, 0, 0));
         return true;
     }
 
-    private net.minecraft.world.phys.Vec3 roll(ServerLevel level, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 go) {
+    private net.minecraft.world.phys.Vec3 roll(ServerLevel level, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 go, double yaw) {
         net.minecraft.world.phys.Vec3 to = at;
+        boolean caught = !isClear(level, at, yaw); // with a wing in a wall already, it has to get out somehow
         for (net.minecraft.world.phys.Vec3 part : List.of(new net.minecraft.world.phys.Vec3(go.x, 0, 0), new net.minecraft.world.phys.Vec3(0, 0, go.z))) {
             for (int i = 0; i <= STEPS; i++) {
                 double up = i * 0.1;
-                if (level.noBlockCollision(vehicle, stand(to.add(part).add(0, up, 0)))) {
+                net.minecraft.world.phys.Vec3 there = to.add(part).add(0, up, 0);
+                if (level.noBlockCollision(vehicle, stand(there)) && (caught || isClear(level, there, yaw))) {
                     to = to.add(part).add(0, up, 0);
                     break;
                 }
             }
         }
-        for (int i = 0; i < 8 && level.noBlockCollision(vehicle, stand(to.add(0, -0.05, 0))); i++) {
+        for (int i = 0; i < 8 && level.noBlockCollision(vehicle, stand(to.add(0, -0.05, 0))) && (caught || isClear(level, to.add(0, -0.05, 0), yaw)); i++) {
             to = to.add(0, -0.05, 0);
         }
         return to;
     }
 
-    /** A landing pad that it stands on, or would with a last little push. */
+    /** The middle of a landing pad that it stands on, or would with a last little push. */
     @Nullable
-    private static BlockPos padNear(ServerLevel level, net.minecraft.world.phys.Vec3 at) {
-        BlockPos here = BlockPos.containing(at.x, at.y + 0.1, at.z);
-        for (BlockPos one : BlockPos.betweenClosed(here.offset(-1, 0, -1), here.offset(1, 0, 1))) {
-            if (Math.hypot(one.getX() + 0.5 - at.x, one.getZ() + 0.5 - at.z) < PULLS && level.getBlockEntity(one) instanceof LandingPadBlockEntity) {
-                return one.immutable();
+    private static net.minecraft.world.phys.Vec3 padNear(ServerLevel level, net.minecraft.world.phys.Vec3 at) {
+        BlockPos here = BlockPos.containing(at);
+        for (BlockPos one : BlockPos.betweenClosed(here.offset(-1, -1, -1), here.offset(1, 1, 1))) {
+            if (level.getBlockEntity(one) instanceof LandingPadBlockEntity part) {
+                net.minecraft.world.phys.Vec3 middle = part.master().middle();
+                if (middle.subtract(at).horizontalDistance() < PULLS && Math.abs(middle.y - at.y) < 0.6) {
+                    return middle;
+                }
             }
         }
         return null;
+    }
+
+    /** Whether no block is in the way of its wings when it stands there, facing that way. */
+    private boolean isClear(ServerLevel level, net.minecraft.world.phys.Vec3 at, double yaw) {
+        VehicleState there = VehicleState.parked(Conv.core(at), VehicleState.facing(yaw));
+        for (int i = -WING_PIECES; i <= WING_PIECES; i++) {
+            net.minecraft.world.phys.Vec3 middle = Conv.mc(there.toWorld(new Vec3(vehicle.spec().bounds().maxX() * i / WING_PIECES, WING_HEIGHT, 0)));
+            if (!level.noBlockCollision(vehicle, new AABB(middle, middle).inflate(0.07, WING_DEEP, 0.07))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static AABB stand(net.minecraft.world.phys.Vec3 at) {

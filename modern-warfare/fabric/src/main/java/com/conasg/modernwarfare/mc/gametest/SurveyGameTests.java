@@ -10,6 +10,7 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.map.ReconServerManager;
 import com.conasg.modernwarfare.mc.radar.Iff;
 import com.conasg.modernwarfare.mc.survey.DroneTerminalBlockEntity;
+import com.conasg.modernwarfare.mc.survey.LandingPadBlock;
 import com.conasg.modernwarfare.mc.survey.LandingPadBlockEntity;
 import com.conasg.modernwarfare.mc.survey.SurveyDrone;
 import com.conasg.modernwarfare.mc.survey.SurveyPayloads;
@@ -23,6 +24,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +38,7 @@ import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.*;
 /** In-engine tests for the surveillance drone, its pad and its terminal. */
 public class SurveyGameTests {
 
-    private static final BlockPos PAD = new BlockPos(6, 1, 6);
+    private static final BlockPos PAD = new BlockPos(5, 1, 6);
     private static final BlockPos DESK = new BlockPos(3, 1, 3);
     /** The monitor is two blocks wide. This is its other half, and the one with the cable. */
     private static final BlockPos DESK_SIDE = DESK.west();
@@ -76,13 +78,15 @@ public class SurveyGameTests {
                 }
             }
             helper.setBlock(PAD, ModernWarfareRegistries.LANDING_PAD);
+            BlockPos laid = helper.absolutePos(PAD);
+            ModernWarfareRegistries.LANDING_PAD.setPlacedBy(helper.getLevel(), laid, helper.getLevel().getBlockState(laid), null, ItemStack.EMPTY);
             for (BlockPos tile : List.of(DESK, DESK_SIDE)) {
                 helper.setBlock(tile, ModernWarfareRegistries.DRONE_TERMINAL);
                 WallDisplayMultiblock.reconfigureAround(helper.getLevel(), helper.absolutePos(tile), Direction.NORTH, null);
             }
-            connectData(helper, DESK_SIDE, PAD);
+            connectData(helper, DESK_SIDE, PAD.south()); // any part of it will do
             pad = (LandingPadBlockEntity) blockEntity(helper, PAD);
-            stand = Vec3.atBottomCenterOf(helper.absolutePos(PAD)).add(0, 3.0 / 16, 0);
+            stand = LandingPadBlock.middle(laid, helper.getLevel().getBlockState(laid));
             drone = vehicle(helper, Vehicles.VBAT, stand);
             SurveyDrone one = drone.survey();
             if (one == null) {
@@ -115,6 +119,43 @@ public class SurveyGameTests {
         List<TacticalPoi> marks() {
             return ReconServerManager.mapOf(helper.getLevel(), TeamManager.teamIdOf(player)).allPois().stream().filter(p -> p.ownerName().equals(Sighting.FROM)).toList();
         }
+    }
+
+    /** Four blocks that come and go together, level with the ground in a hole of their size and a plate on top of it otherwise. */
+    public void landingPadIsLaid(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int x = 1; x <= 10; x++) {
+            for (int z = 1; z <= 6; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, 1, z), x > 6 || z > 4 || x == 1 || z == 1 || x == 4 ? Blocks.STONE : Blocks.AIR);
+            }
+        }
+        ServerPlayer player = connectedPlayer(helper);
+        // A hole of two by two, clicked in its far corner, and a wider one
+        for (BlockPos floor : List.of(new BlockPos(3, 0, 3), new BlockPos(9, 1, 3))) {
+            BlockPos at = helper.absolutePos(floor);
+            ItemStack stack = new ItemStack(ModernWarfareRegistries.LANDING_PAD_ITEM);
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            helper.setBlock(new BlockPos(3, 1, 4), Blocks.STONE);
+            helper.setBlock(new BlockPos(2, 1, 4), Blocks.STONE);
+            stack.useOn(new net.minecraft.world.item.context.UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(at).add(0.3, 0.5, 0.3), Direction.UP, at, false)));
+        }
+        BlockPos hole = helper.absolutePos(new BlockPos(2, 1, 2));
+        BlockPos open = helper.absolutePos(new BlockPos(9, 2, 3));
+        check(LandingPadBlock.middle(hole, level.getBlockState(hole)).y == hole.getY() + 1, "in the hole it should be level with the ground");
+        check(LandingPadBlock.middle(open, level.getBlockState(open)).y < open.getY() + 0.2, "on the ground it should be thin");
+        for (BlockPos one : List.of(hole, open)) {
+            for (BlockPos part : BlockPos.betweenClosed(one, one.offset(1, 0, 1))) {
+                check(level.getBlockState(part).is(ModernWarfareRegistries.LANDING_PAD), "all four of it should be there");
+            }
+            level.destroyBlock(one.offset(1, 0, 1), true);
+            for (BlockPos part : BlockPos.betweenClosed(one, one.offset(1, 0, 1))) {
+                check(level.getBlockState(part).isAir(), "and go together");
+            }
+            int left = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(one).inflate(2)).stream().mapToInt(i -> i.getItem().getCount()).sum();
+            check(left == 1, "it should leave one pad, not " + left);
+        }
+        helper.succeed();
     }
 
     /** All of it: paired and filled up by the pad, sent off, finds a truck, is taken over, marks it, comes back and lands. */
@@ -257,7 +298,7 @@ public class SurveyGameTests {
         double[] rests = new double[1];
         helper.runAfterDelay(70, () -> {
             check(Math.abs(base.drone.getX() - base.stand.x - 4) < 0.5, "it should have come along, not " + (base.drone.getX() - base.stand.x));
-            check(base.drone.getY() < base.stand.y - 0.1, "down off the pad");
+            check(base.drone.getY() < base.stand.y - 0.05, "down off the pad");
             base.drone.interact(base.player, InteractionHand.MAIN_HAND, base.drone.position());
             base.player.setPos(base.stand.x - 3, base.stand.y - 0.1, base.stand.z);
             rests[0] = base.drone.getX();
@@ -277,6 +318,41 @@ public class SurveyGameTests {
         helper.runAfterDelay(160, () -> {
             check(base.drone.position().distanceTo(base.stand) < 0.1, "near its pad it should roll into place, not stand at " + base.drone.position().subtract(base.stand));
             base.drone.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Pushed along or turned round beside a wall, its wings stay out of it. */
+    public void droneKeepsItsWingsOutOfWalls(GameTestHelper helper) {
+        for (int x = 1; x <= 12; x++) {
+            for (int z = 1; z <= 11; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+                for (int y = 1; y <= 4 && z == 9; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                }
+            }
+        }
+        Vec3 start = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 1, 7))).add(0, 0, 0.3); // 1.2 from the wall
+        VehicleEntity drone = vehicle(helper, Vehicles.VBAT, start);
+        ServerPlayer player = connectedPlayer(helper);
+        player.setPos(start.x - 2.6, start.y, start.z);
+        player.setYRot(-90);
+        double wall = helper.absolutePos(new BlockPos(1, 1, 9)).getZ();
+        helper.runAfterDelay(10, () -> drone.interact(player, InteractionHand.MAIN_HAND, drone.position()));
+        helper.runAfterDelay(30, () -> player.setPos(start.x + 1.4, start.y, start.z)); // along the wall
+        helper.runAfterDelay(70, () -> {
+            check(drone.getX() > start.x + 3.5, "along the wall there is room, but it only got to " + (drone.getX() - start.x));
+            player.setPos(start.x + 4, start.y, start.z - 2.6); // now into it
+            player.setYRot(0);
+        });
+        helper.onEachTick(() -> {
+            for (int side = -1; side <= 1; side += 2) {
+                double tip = drone.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(side * 1.9, 1.3, 0)).z();
+                check(tip < wall + 0.08, "a wing is " + (tip - wall) + " deep in the wall");
+            }
+        });
+        helper.runAfterDelay(110, () -> {
+            drone.discard();
             helper.succeed();
         });
     }

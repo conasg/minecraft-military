@@ -168,7 +168,7 @@ public final class DroneWallPicture {
         c.drawText(px, top, DroneTerminalScreen.status(pad, drone), DroneTerminalScreen.statusColour(pad, drone), 1);
         int py = top + 13;
         if (drone == null) {
-            c.drawText(px, py, pad.bereaved() ? "IT DID NOT COME BACK" : "PUT A DRONE ON THE PAD", MUTED, 1);
+            c.drawText(px, py, pad.bereaved() ? "CONTACT LOST" : "PLACE DRONE ON PAD", MUTED, 1);
             return py + 11;
         }
         double full = Vehicles.VBAT.fuel().litres();

@@ -170,7 +170,7 @@ public final class DroneTerminalBlockEntity extends WallScreenBlockEntity {
     }
 
     private void findPads(ServerLevel level) {
-        pads = EngineeringNetworkApi.reachableDataBlockEntities(level, getBlockPos(), LandingPadBlockEntity.class, networkIdentity()).stream()
+        pads = EngineeringNetworkApi.reachableDataBlockEntities(level, getBlockPos(), LandingPadBlockEntity.class, networkIdentity()).stream().map(LandingPadBlockEntity::master).distinct()
                 .sorted(Comparator.comparingDouble(pad -> pad.getBlockPos().distSqr(getBlockPos()))).limit(MOST_PADS).toList();
     }
 

@@ -512,7 +512,7 @@ public final class DroneTerminalScreen extends Screen {
                 py = row(c, px, pw, py, "PAD TANK", Math.round(here.diesel()) + " L", here.diesel() < 1 ? AMBER : WHITE);
             }
         } else {
-            c.drawText(px, py, here.bereaved() ? "IT DID NOT COME BACK" : "PUT A DRONE ON THE PAD", MUTED, 1);
+            c.drawText(px, py, here.bereaved() ? "CONTACT LOST" : "PLACE DRONE ON PAD", MUTED, 1);
             py += 12;
         }
         py += 2;
@@ -524,7 +524,7 @@ public final class DroneTerminalScreen extends Screen {
         } else if (planning) {
             drawPlan(c, px, pw, py);
         } else if (drone != null) {
-            c.button("replan", px, py + 2, pw, 16, "CHANGE THE ROUTE", CYAN, false, "replan".equals(hovered), 1, "Work on another route. It keeps\nto the old one until you send it");
+            c.button("replan", px, py + 2, pw, 16, "CHANGE THE ROUTE", CYAN, false, "replan".equals(hovered), 1, "Plan a new route. The current one\nstays active until you send it");
         }
         drawOrders(c, drone, px, pw, y + h);
     }
@@ -539,13 +539,13 @@ public final class DroneTerminalScreen extends Screen {
         if (drone == null) {
             return here.bereaved() ? "DRONE LOST" : "NO DRONE";
         }
-        return drone.signal() == 0 ? "NOT HEARD" : switch (drone.phase()) {
+        return drone.signal() == 0 ? "NO SIGNAL" : switch (drone.phase()) {
             case STANDING -> "READY";
             case RISING -> "TAKING OFF";
-            case ROUTE -> "ON ITS ROUTE";
-            case CIRCLING -> "WAITING FOR YOU";
+            case ROUTE -> "ON ROUTE";
+            case CIRCLING -> "HOLDING";
             case STEERED -> cut(drone.operator(), 12) + " FLIES IT";
-            case HOMING -> "COMING HOME";
+            case HOMING -> "RETURNING";
             case LANDING -> "LANDING";
         };
     }
@@ -611,10 +611,10 @@ public final class DroneTerminalScreen extends Screen {
             c.drawText(px, py + 2, "ROUGHLY, WITHIN " + Sighting.ROUGH, MUTED, 1);
             c.drawText(px, py + 12, "LOOK CLOSER TO BE SURE", MUTED, 1);
             py += 24;
-            c.button("confirm", px, py, pw, 14, "IT IS HOSTILE", RED, false, "confirm".equals(hovered), 1, "Marks it for everybody. The drone\nwill leave the mark alone");
+            c.button("confirm", px, py, pw, 14, "CONFIRM HOSTILE", RED, false, "confirm".equals(hovered), 1, "Marks it for the whole team");
             py += 17;
         }
-        c.button("delete", px, py + 2, pw, 14, "DELETE THE MARK", MUTED, false, "delete".equals(hovered), 1, open ? "It will not mark it again\non this flight" : null);
+        c.button("delete", px, py + 2, pw, 14, "DELETE THE MARK", MUTED, false, "delete".equals(hovered), 1, open ? "Not marked again on this flight" : null);
         c.button("back", px, py + 19, pw, 14, "BACK", GREEN, false, "back".equals(hovered), 1);
     }
 
@@ -632,13 +632,13 @@ public final class DroneTerminalScreen extends Screen {
             c.button("undo", px, by - 19, half, 13, "UNDO", draft.canUndo() ? CYAN : MUTED, false, "undo".equals(hovered), 1);
             c.button("clear", px + half + 3, by - 19, half, 13, "CLEAR", draft.points().isEmpty() ? MUTED : CYAN, false, "clear".equals(hovered), 1);
             boolean can = drone != null && draft.route().isFinished() && fuel() != RoutePlan.Fuel.TOO_FAR && (!away || drone.signal() > 0);
-            c.button("fly", px, by, pw, 20, away ? "FLY THIS NOW" : "TAKE OFF", can ? colour(fuel()) : MUTED, false, "fly".equals(hovered), 1, can ? null : "It needs a drone on the pad and\na route that the fuel lasts for");
+            c.button("fly", px, by, pw, 20, away ? "UPDATE ROUTE" : "TAKE OFF", can ? colour(fuel()) : MUTED, false, "fly".equals(hovered), 1, can ? null : "Needs a drone on the pad and\na route that the fuel lasts for");
         }
         if (away) {
             boolean linked = drone.signal() > 0;
             int cy = planning ? by - 53 : by - 19;
-            c.button("camera", px, cy, half, 16, "CAMERA", linked ? CYAN : MUTED, false, "camera".equals(hovered), 1, "See what it sees, and fly it");
-            c.button("recall", px + half + 3, cy, half, 16, "RECALL", linked ? AMBER : MUTED, drone.phase() == SurveyPilot.Phase.HOMING, "recall".equals(hovered), 1, "Drop everything and come back");
+            c.button("camera", px, cy, half, 16, "CAMERA", linked ? CYAN : MUTED, false, "camera".equals(hovered), 1, "Live camera and manual control");
+            c.button("recall", px + half + 3, cy, half, 16, "RECALL", linked ? AMBER : MUTED, drone.phase() == SurveyPilot.Phase.HOMING, "recall".equals(hovered), 1, "Cancel the route and return");
             if (planning) {
                 c.button("keep", px, cy + 18, pw, 13, "KEEP THE OLD ROUTE", GREEN, false, "keep".equals(hovered), 1);
             }
@@ -648,17 +648,17 @@ public final class DroneTerminalScreen extends Screen {
     /** In two short lines, and whether it is good news. */
     private static String[] answerText(String what) {
         return switch (what) {
-            case "launched" -> new String[] {"ON ITS WAY", "IT WILL COME BACK HERE", "good"};
-            case "changed" -> new String[] {"NEW ROUTE SENT", "IT TURNS THERE NOW", "good"};
-            case "recalled" -> new String[] {"COMING HOME", "", "good"};
-            case "marked" -> new String[] {"MARKED", "ON EVERYBODY'S MAP", "good"};
-            case "nothing_there" -> new String[] {"NOTHING THERE", "POINT IT AT THE GROUND", "bad"};
-            case "covered" -> new String[] {"SOMETHING IS ABOVE IT", "CLEAR THE PAD'S SKY", "bad"};
+            case "launched" -> new String[] {"LAUNCHED", "RETURNS TO THIS PAD", "good"};
+            case "changed" -> new String[] {"NEW ROUTE SENT", "CHANGING COURSE", "good"};
+            case "recalled" -> new String[] {"RETURNING", "", "good"};
+            case "marked" -> new String[] {"MARKED", "SHARED WITH TEAM", "good"};
+            case "nothing_there" -> new String[] {"NOTHING THERE", "AIM AT THE GROUND", "bad"};
+            case "covered" -> new String[] {"PAD OBSTRUCTED", "CLEAR THE SKY ABOVE", "bad"};
             case "too_far" -> new String[] {"NOT ENOUGH FUEL", "SHORTEN THE ROUTE", "bad"};
-            case "too_many" -> new String[] {"TOO MANY IN THE AIR", "WAIT FOR ONE TO LAND", "bad"};
-            case "broken" -> new String[] {"IT IS BROKEN", "MEND IT WITH A WRENCH", "bad"};
-            case "in_use" -> new String[] {"SOMEBODY HAS IT", "ASK THEM TO LET GO", "bad"};
-            default -> new String[] {"NO LINK", "IT CANNOT HEAR YOU", "bad"};
+            case "too_many" -> new String[] {"FLIGHT LIMIT REACHED", "LAND ANOTHER DRONE", "bad"};
+            case "broken" -> new String[] {"DRONE DAMAGED", "REPAIR WITH A WRENCH", "bad"};
+            case "in_use" -> new String[] {"IN USE", "ANOTHER OPERATOR HAS IT", "bad"};
+            default -> new String[] {"NO LINK", "DRONE OUT OF CONTACT", "bad"};
         };
     }
 

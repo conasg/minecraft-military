@@ -140,6 +140,45 @@ class SurveyPilotTest {
         }
     }
 
+    /** From every height, and called back in the middle of anything, it stops high above its pad and comes straight down. */
+    @Test
+    void neverSlidesInAlongTheGround() {
+        for (Route.Height height : Route.Height.values()) {
+            for (int calledBack = 0; calledBack <= 3; calledBack++) {
+                Flight f = new Flight(FLAT);
+                assertTrue(f.pilot.send(new Route(List.of(new Vec3(0, 0, 300)), Route.Shape.PATH, 1, height), f.body.state(), f.fuel.litres()));
+                if (calledBack > 0) {
+                    f.until(x -> false, 12 * calledBack);
+                    for (int i = 0; i < 100 && calledBack == 3; i++) {
+                        f.tick(new SurveyPilot.Hands(0.4, -1, false)); // diving at the time
+                    }
+                    f.pilot.recall();
+                }
+                double[] beside = {0};
+                assertTrue(f.until(x -> {
+                    Vec3 at = x.body.state().position();
+                    if (x.pilot.phase() == SurveyPilot.Phase.LANDING && at.y() < 10) {
+                        beside[0] = Math.max(beside[0], at.horizontalLength());
+                    }
+                    return !x.pilot.isAway();
+                }, 400), "it should land from " + height);
+                assertTrue(beside[0] < 1, "straight down, not " + beside[0] + " beside its pad from " + height + ", called back " + calledBack);
+            }
+        }
+    }
+
+    /** Blown aside or put down short, it goes up and over and never along the ground. */
+    @Test
+    void goesUpFirstWhenItIsLowAndNotOverItsPad() {
+        Flight f = new Flight(FLAT);
+        f.body.set(VehicleState.parked(new Vec3(30, 2, 0), VehicleState.facing(0)));
+        f.body.setRotorSpeed(1);
+        f.pilot.restore(SurveyPilot.Phase.LANDING, null, Vec3.ZERO, 0, true);
+        assertTrue(f.until(x -> x.body.state().position().horizontalLength() < 27, 30));
+        assertTrue(f.body.state().position().y() > 8, "up first, not at " + f.body.state().position().y());
+        assertTrue(f.until(x -> !x.pilot.isAway(), 60) && f.body.state().position().horizontalLength() < 1, "and then down onto it");
+    }
+
     @Test
     void turnsAboutOnTheLevel() {
         Flight f = new Flight(FLAT);

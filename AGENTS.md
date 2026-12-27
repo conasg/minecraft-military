@@ -164,7 +164,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `FireControl` is shooting at places on the map, for the tablet and the gunner's key: `VehicleLauncher` for rockets, `VehicleHowitzer` for a gun whose `TurretSpec` has an `ArtillerySpec` (`:core`). Get it from `VehicleEntity.fireControl()`. The howitzer steers the turret only while nobody is at the sight.
 - A lobbed shell is a `BallisticMissileEntity` with no motor. `ShellArc` (`:core`) works out its speed, `GunMission` which way the gun points, `Together` when each of several must leave to land at once. A shot shakes the vehicle for a second (`VehicleHowitzer.settled`), so never read that movement as driving.
 - The Recon Drone (`Vehicles.VBAT`) stands on its tail, so +Y is its nose and it has no seats. `FanSpec` and `Fan` (`:core`) fly it: hanging on its fan it leans to move, fast enough it lies on its wings. Sent back the way it came it must turn on the level (`Fan.beside`), never over the top.
-- `core/survey` is what flies it: a `Route` is what somebody drew, `RoutePlan` the line it will really fly with its fuel (the map shows exactly that), `SurveyPilot` decides what to do each tick. It flies the same whether anybody is watching or not. `SurveyPilotTest` flies whole missions.
+- `core/survey` is what flies it: a `Route` is what somebody drew, `RoutePlan` the line it will really fly with its fuel (the map shows exactly that), `SurveyPilot` decides what to do each tick. It flies the same whether anybody is watching or not. `SurveyPilotTest` flies whole missions. It may only start to land flying level (`comeHome`): stopping out of a dive on its fan takes it 60 blocks to the side and into the ground.
+- A Landing Pad is four `LandingPadBlock`s; `LandingPadBlockEntity.master()` is the one that knows anything, and `LandingPadBlock.middle` where the drone stands.
 - `mc/survey/SurveyDrone` is its radio, camera and memory, `TerminalSessions` who works at which Recon Drone Monitor, `SurveyFlights` which drones are in the air (at most four, as each loads land) and fetches them back after the world was closed. A monitor (`DroneTerminalBlock`, id `drone_terminal`) finds its drones through the Landing Pads cabled to it. It is a wall screen like the others: `DroneWallPicture` draws what the room sees, the camera's picture when a drone is up and nobody has the map open.
 - What it finds is a `Sighting` (`:core`): only roughly where, the same rough place every time, and never on top of a mark that somebody changed or deleted (`SightingLog`). Only an operator's MARK is exact. `SurveyEyes` says what it can make out: nothing under a roof, nothing near its own pad, nothing of its own team.
 - No national markings on any vehicle.
@@ -234,6 +235,10 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `CameraFeedRenderer` draws our own land meshes, then hands the game's and every mod's renderers a stand-in camera. A new world effect shows up on feeds by itself if it draws in `LevelRenderEvents.COLLECT_SUBMITS` and takes its viewpoint from `gameRenderer.mainCamera()`.
 - A drone's camera is a feed whose position is `SurveyPayloads.cameraOf(entity)`, below any real camera. `CameraFeed.flies()` then draws it larger and more often, glides between ticks and builds the land in the picture first. Its status must be sent every tick (`TerminalSessions`).
 - Anything new that is sent to players by distance needs the same treatment as `PlayerListMixin` or `RemoteViews`.
+
+## Text for Players
+- Say the state or the next step, as an instrument or a game message would: "Drone ready", "Stopped pushing", "No signal". Name the thing. Never narrate ("You let go of it", "It stands on its pad"), and never give a machine feelings or senses ("It cannot hear you", "Waiting for you").
+- The comments in this code are written as little stories. That tone belongs in comments only, so do not copy a comment's words into a message.
 
 ## Repository Hygiene
 - Commit author identity is `Conasg <hello@conasg.com>` with SSH signing enabled.

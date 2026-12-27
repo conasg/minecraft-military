@@ -38,9 +38,15 @@ public final class SurveyPilot {
     private static final double CIRCLE = 60;
     /** From here it slows down to land. */
     private static final double SLOWS = 55;
-    /** Too high above the land to start landing. */
-    private static final double STILL_HIGH = 100;
-    private static final double ON_THE_SPOT = 1.2;
+    /** This high above the land round its pad it starts to land, give or take. */
+    private static final double PATTERN = 50;
+    private static final double NEARLY = 14;
+    /** Sinking faster than this, or going this much faster than it cruises, it cannot start to land. */
+    private static final double STILL_SINKING = 3;
+    private static final double STILL_FAST = 1.12;
+    /** Above its place to within this it lets itself down, and only blown off this far does it go back up. */
+    private static final double ON_THE_SPOT = 0.7;
+    private static final double OFF_THE_SPOT = 2.5;
 
     private final VehicleSpec drone;
     private final FanSpec fan;
@@ -53,6 +59,8 @@ public final class SurveyPilot {
     private boolean finished;
     private Vec3 circling = Vec3.ZERO;
     private double steersUp = Double.NaN;
+    /** Whether it has stopped above its place and is on its way straight down. */
+    private boolean lowering;
 
     public SurveyPilot(VehicleSpec drone) {
         this.drone = drone;
@@ -119,7 +127,7 @@ public final class SurveyPilot {
         }
     }
 
-    /** Where to come back to, if its pad has been found somewhere else than it took off. */
+    /** Where to land, if that is not quite where it stands. */
     public void setHome(Vec3 at) {
         home = at;
     }
@@ -238,14 +246,19 @@ public final class SurveyPilot {
 
     private DriverInput comeHome(VehicleState now, Land land) {
         Vec3 back = home.sub(now.position()).withY(0);
-        if (back.length() < CIRCLE * 1.5 && now.position().y() - floor(now, land, now.velocity()) > STILL_HIGH) {
-            // Letting itself down from here on its fan would take most of its fuel
-            return level(now, land, round(now, home, CIRCLE), Math.min(high(), 50));
+        if (back.length() >= CIRCLE * 1.5) {
+            return level(now, land, back, Math.min(high(), PATTERN));
         }
-        if (back.length() < SLOWS) {
+        // Near its pad the height to come in at must not depend on which way it happens to fly
+        double wanted = around(land) + Math.min(high(), PATTERN);
+        // Letting itself down on its fan from high up would take most of its fuel, and still diving it could not stop
+        boolean ready = now.position().y() < wanted + NEARLY && now.velocity().y() > -STILL_SINKING && now.velocity().length() < fan.cruise() * STILL_FAST;
+        if (ready && back.length() < SLOWS) {
             phase = Phase.LANDING;
+            lowering = false;
         }
-        return level(now, land, back, Math.min(high(), 50));
+        Vec3 toward = ready ? back : round(now, home, CIRCLE);
+        return at(now, toward, Math.max(wanted, floor(now, land, toward) + LOWEST));
     }
 
     /** Stops above its place, and lets itself down onto it. */
@@ -257,16 +270,31 @@ public final class SurveyPilot {
             phase = Phase.STANDING;
             return DriverInput.PARKED;
         }
-        Vec3 over = limit(off.withY(0).scale(0.45), 7);
+        lowering = beside < (lowering ? OFF_THE_SPOT : ON_THE_SPOT);
         double wanted;
-        if (beside > ON_THE_SPOT && above > 3) {
-            // Not over it yet: stay above whatever is on the way
+        if (lowering) {
+            wanted = -Vec3.clamp(above * 0.5, SETTLES, SINKS);
+        } else {
+            // Not over it yet: stay above whatever is on the way, however low it has got
             double clear = Math.max(home.y() + 16, floor(now, land, off) + 10);
             wanted = Vec3.clamp((clear - now.position().y()) * 0.6, -SINKS, RISES);
-        } else {
-            wanted = -Vec3.clamp(above * 0.5, SETTLES, SINKS);
+            if (now.position().y() < clear - 6) {
+                return go(new Vec3(0, wanted, 0));
+            }
         }
-        return go(over.withY(wanted));
+        return go(limit(off.withY(0).scale(0.45), 7).withY(wanted));
+    }
+
+    /** The highest land in the circle it flies above its pad. */
+    private double around(Land land) {
+        double top = home.y();
+        for (int i = 0; i < 24; i++) {
+            double angle = i * Math.PI / 6;
+            double far = i < 12 ? CIRCLE : CIRCLE / 2;
+            double h = land.height(home.x() + Math.cos(angle) * far, home.z() + Math.sin(angle) * far);
+            top = Double.isNaN(h) ? top : Math.max(top, h);
+        }
+        return top;
     }
 
     private static Vec3 round(VehicleState now, Vec3 middle, double radius) {
@@ -280,7 +308,11 @@ public final class SurveyPilot {
     /** At its cruising speed toward somewhere, so high above the land that is there and that is coming. */
     private DriverInput level(VehicleState now, Land land, Vec3 toward, double above) {
         Vec3 way = toward.horizontalLength() < 0.1 ? now.forward().horizontalUnit() : toward.horizontalUnit();
-        double wanted = floor(now, land, way) + above;
+        return at(now, way, floor(now, land, way) + above);
+    }
+
+    private DriverInput at(VehicleState now, Vec3 toward, double wanted) {
+        Vec3 way = toward.horizontalLength() < 0.1 ? now.forward().horizontalUnit() : toward.horizontalUnit();
         double lifts = Vec3.clamp((wanted - now.position().y()) * 0.5, -CLIMBS * 0.6, CLIMBS);
         return go(way.scale(fan.cruise()).withY(lifts));
     }

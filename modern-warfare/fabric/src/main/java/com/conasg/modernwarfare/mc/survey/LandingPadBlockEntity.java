@@ -16,12 +16,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
 
-/** Remembers its drone, wherever that is, and fills its tank whenever it stands here. */
+/** One of the four parts of a pad. The master remembers its drone, wherever that is, and fills its tank whenever it stands here. */
 public final class LandingPadBlockEntity extends WireTerminalBlockEntity {
 
     public static final int LITRES = 60;
@@ -52,6 +53,21 @@ public final class LandingPadBlockEntity extends WireTerminalBlockEntity {
 
     public double litres() {
         return litres;
+    }
+
+    /** The part that does the work for all four. */
+    LandingPadBlockEntity master() {
+        return level != null && level.getBlockEntity(LandingPadBlock.master(getBlockPos(), getBlockState())) instanceof LandingPadBlockEntity one ? one : this;
+    }
+
+    @Override
+    public BlockPos networkCanonicalPos(BlockPos self) {
+        return LandingPadBlock.master(self, getBlockState());
+    }
+
+    /** The middle of the whole pad, on top. */
+    Vec3 middle() {
+        return LandingPadBlock.middle(getBlockPos(), getBlockState());
     }
 
     boolean isBereaved() {
@@ -103,9 +119,9 @@ public final class LandingPadBlockEntity extends WireTerminalBlockEntity {
 
     @Nullable
     private VehicleEntity standing(ServerLevel level) {
-        List<VehicleEntity> all = level.getEntitiesOfClass(VehicleEntity.class, new AABB(getBlockPos()).inflate(0.3, 0.6, 0.3),
+        List<VehicleEntity> all = level.getEntitiesOfClass(VehicleEntity.class, new AABB(middle(), middle()).inflate(0.8, 0.6, 0.8),
                 v -> v.survey() != null && !v.survey().isAway() && !v.damage().isWreck() && v.state().up().y() > 0.9
-                        && Math.abs(v.getX() - getBlockPos().getX() - 0.5) < 0.8 && Math.abs(v.getZ() - getBlockPos().getZ() - 0.5) < 0.8);
+                        && Math.abs(v.getX() - middle().x) < 0.8 && Math.abs(v.getZ() - middle().z) < 0.8);
         return all.isEmpty() ? null : all.getFirst();
     }
 

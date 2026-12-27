@@ -1,19 +1,32 @@
 {
   "variants": {
-    "facing=north": {
-      "model": "modern_warfare:block/landing_pad"
+    "east=false,south=false,sunk=false": {
+      "model": "modern_warfare:block/landing_pad_a"
     },
-    "facing=east": {
-      "model": "modern_warfare:block/landing_pad",
-      "y": 90
+    "east=true,south=false,sunk=false": {
+      "model": "modern_warfare:block/landing_pad_b"
     },
-    "facing=south": {
-      "model": "modern_warfare:block/landing_pad",
+    "east=true,south=true,sunk=false": {
+      "model": "modern_warfare:block/landing_pad_a",
       "y": 180
     },
-    "facing=west": {
-      "model": "modern_warfare:block/landing_pad",
-      "y": 270
+    "east=false,south=true,sunk=false": {
+      "model": "modern_warfare:block/landing_pad_b",
+      "y": 180
+    },
+    "east=false,south=false,sunk=true": {
+      "model": "modern_warfare:block/landing_pad_sunk_a"
+    },
+    "east=true,south=false,sunk=true": {
+      "model": "modern_warfare:block/landing_pad_sunk_b"
+    },
+    "east=true,south=true,sunk=true": {
+      "model": "modern_warfare:block/landing_pad_sunk_a",
+      "y": 180
+    },
+    "east=false,south=true,sunk=true": {
+      "model": "modern_warfare:block/landing_pad_sunk_b",
+      "y": 180
     }
   }
 }

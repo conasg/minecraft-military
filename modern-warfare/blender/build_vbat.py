@@ -54,12 +54,17 @@ def paint() -> Sheet:
     for i in range(64):
         for j in range(64):
             r = math.hypot(i - 31.5, j - 31.5)
-            if 25 <= r < 28:
+            if 24 <= r < 26.5:
                 pad.rect(i, j, 1, 1, "d8d3bd" if (i * 7 + j * 3) % 11 else "a9a595")
-    pad.rect(20, 18, 5, 28, "d8d3bd").rect(39, 18, 5, 28, "d8d3bd").rect(25, 30, 14, 4, "d8d3bd").panel(0, 0, 64, 64, 1.0, 0.6)
+            if min(i, j, 63 - i, 63 - j) < 2:
+                pad.rect(i, j, 1, 1, "c79a2c" if (i + j) // 4 % 2 else "35383a")
+    pad.rect(22, 20, 4, 24, "d8d3bd").rect(38, 20, 4, 24, "d8d3bd").rect(26, 30, 12, 4, "d8d3bd")
+    for i, name in enumerate(("pad_a", "pad_b")):
+        s.regions[name] = (32 * i, 184, 32, 32)  # its north-west and north-east quarters
     edge = s.region("pad_edge", 64, 184, 64, 12, "35383a", 0.03, 1)
     for i in range(0, 64, 8):
         edge.rect(i, 2, 4, 5, "c79a2c")
+    s.region("pad_side", 64, 200, 32, 32, "35383a", 0.03, 1)
     s.region("green", 128, 104, 8, 8, "57d06a", 0.0)
     return s
 
@@ -199,13 +204,13 @@ def wreck(s: Sheet) -> Part:
     return p
 
 
-def pad(s: Sheet) -> Part:
-    """One block across, with its corner at the origin, as block models have it."""
-    p = Part("landing_pad", s)
-    p.box((0.0, 0.0, 0.0), (1.0, 0.1875, 1.0), "pad_edge", "pad")
-    for x in (0.08, 0.92):
-        for z in (0.08, 0.92):
-            p.box((x - 0.03, 0.1875, z - 0.03), (x + 0.03, 0.205, z + 0.03), "green", "green")
+def pad(s: Sheet, name: str, sunk: bool) -> Part:
+    """A quarter of the pad, with its corner at the origin, as block models have it. The other half is the same turned round."""
+    p = Part(f"landing_pad_{'sunk_' if sunk else ''}{name}", s)
+    top = 1.0 if sunk else 0.125
+    p.box((0.0, 0.0, 0.0), (1.0, top, 1.0), "pad_side" if sunk else "pad_edge", f"pad_{name}")
+    x = 0.09 if name == "a" else 0.91
+    p.box((x - 0.03, top, 0.06), (x + 0.03, top + 0.016, 0.12), "green", "green")
     return p
 
 
@@ -215,8 +220,9 @@ def main() -> None:
     parts = [body(sheet), blades(sheet), wreck(burnt)]
     for part in parts:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
-    stand = pad(sheet)
-    stand.export(ASSETS / "models" / "block" / "landing_pad.obj")
+    stand = [pad(sheet, name, sunk) for sunk in (False, True) for name in ("a", "b")]
+    for part in stand:
+        part.export(ASSETS / "models" / "block" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()
     icon("landing_pad", ["................", "................", "................", "......dddd......", "....ddwwwwdd....", "..ddwwdwdwwwdd..", "dddwwddwwddwwddd", "gddwdwwdwwddwddg",
@@ -231,10 +237,12 @@ def main() -> None:
     scorched = burnt.save(ASSETS / "textures" / "entity" / "vbat_wreck.png")
     if "preview" in sys.argv:
         mat = material(image)
-        lift = Matrix.Translation((0, 0.1875, 0))
+        lift = Matrix.Translation((0, 0.125, 0))
         place(parts[0], mat, lift)
         place(parts[1], mat, lift @ Matrix.Translation((0, FAN_Y, 0)))
-        place(stand, mat, Matrix.Translation((-0.5, 0, -0.5)))
+        for turn in (0, 180):
+            for i in range(2):
+                place(stand[i], mat, Matrix.Rotation(math.radians(turn), 4, "Y") @ Matrix.Translation((i - 1, 0, -1)))
         flying = Matrix.Translation((4.5, 1.6, -1.5)) @ Matrix.Rotation(math.radians(90), 4, "X")
         place(parts[0], mat, flying)
         place(parts[1], mat, flying @ Matrix.Translation((0, FAN_Y, 0)))

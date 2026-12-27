@@ -531,7 +531,8 @@ coastguards and lifeboat crews. Ours is no particular make.
 A tail-sitter with a fan in a ring, modelled on a real type but without any maker's name. It takes off and lands standing
 on its tail, and lies on its wings in between. Nobody sits in it: it flies itself, and somebody can take over.
 
-- **Landing Pad:** where it stands, in the open. The pad fills its tank from a store of 60 l (pour diesel in with a
+- **Landing Pad:** where it stands, in the open. Two by two blocks from one item, and the drone stands in the middle. Laid
+  in a hole two by two and one deep it is level with the ground; anywhere else it is a thin plate on top. The pad fills its tank from a store of 60 l (pour diesel in with a
   jerrycan), and a drone standing on it belongs to it. It always comes back there; without a pad it lands where it started.
 - **By hand:** it is too big to carry and there is no opening roof. Click it to take hold of it, walk, and click again to
   let go. That way it goes into any hangar with a door four blocks high. Near a pad it rolls into place by itself.
@@ -546,12 +547,14 @@ on its tail, and lies on its wings in between. Nobody sits in it: it flies itsel
   The route can be changed in the air.
 - **Range:** about 15 km on 12 l, at 22 blocks/s. It turns for home by itself while the fuel still lasts.
 - **What it finds:** the land goes onto the team's map. Radars, launchers, air defence, jammers, vehicles and people in the
-  open are marked as possible contacts, only within 15 blocks of the truth. Whoever looks at the map says IT IS HOSTILE or
+  open are marked as possible contacts, only within 15 blocks of the truth. Whoever looks at the map says CONFIRM HOSTILE or
   deletes the mark. What can drive away fades after three minutes.
 - **Camera:** click or drag to aim, and it stays on that spot; the wheel zooms, T is thermal. MARK puts what is in the
   middle on the map exactly, good enough to fire at.
 - **Flying it:** A and D turn, W and S climb and sink, Space hovers. It keeps clear of hills and cannot stall. Let go, and
   it circles for 20 seconds and then goes on with its route.
+- **Landing:** it comes down in circles until it flies level some 50 blocks up, then stops above its pad, never lower than
+  16 blocks, and comes straight down. If it is ever low and not over its pad, it goes up first.
 - **Radio:** 1200 blocks in the open. Field Relays carry it further, a satellite dish anywhere. Out of touch or jammed it
   flies on and keeps what it finds until it is heard again. Shot down, that is lost.
 - **Limits:** at most four in the air, as each loads the land below it. They fly only while the server runs; after a

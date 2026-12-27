@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_warfare:block/landing_pad",
+    "all": "modern_warfare:block/landing_pad"
+  },
+  "elements": []
+}
