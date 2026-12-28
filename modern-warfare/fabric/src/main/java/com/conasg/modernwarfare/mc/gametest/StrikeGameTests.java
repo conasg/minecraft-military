@@ -260,6 +260,7 @@ public class StrikeGameTests {
         keepTheAirClear(helper);
         VehicleEntity lorry = vehicle(helper, Vehicles.UTILITY_TRUCK, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 1, 8))).add(0, ABOVE, 0));
         CameraView[] seen = new CameraView[1];
+        Vec3[] start = new Vec3[1];
         helper.onEachTick(() -> {
             if (!lorry.isRemoved()) { // it hangs in the air, above the walls of the arena
                 lorry.receive(new VehicleState(lorry.state().position(), VehicleState.facing(0), com.conasg.modernwarfare.core.math.Vec3.ZERO, com.conasg.modernwarfare.core.math.Vec3.ZERO, 0, 0), true);
@@ -270,7 +271,8 @@ public class StrikeGameTests {
             base.open(base.player);
             base.order(base.player, Act.TAKE, 0, 0, 0);
             base.order(base.player, Act.ZOOM, 8, 0, 0);
-        }).thenExecuteAfter(4, () -> {
+            start[0] = base.drone.position();
+        }).thenWaitUntil(() -> check(base.drone.position().distanceTo(start[0]) > 1, "waiting for the land under it to load")).thenExecuteAfter(4, () -> {
             base.lookAt(base.player, lorry.position().add(9, 0, 0));
             check(base.remote.target() == null, "nothing is there");
         }).thenExecuteAfter(4, () -> seen[0] = base.remote.camera().view()).thenExecuteAfter(6, () -> {
