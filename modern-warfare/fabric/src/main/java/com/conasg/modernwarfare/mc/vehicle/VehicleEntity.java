@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 
 import com.conasg.modernwarfare.core.charge.Tread;
 import com.conasg.modernwarfare.core.obstacle.BarbedWire;
+import com.conasg.modernwarfare.core.obstacle.Barrier;
 import com.conasg.modernwarfare.mc.charge.ChargeItem;
 import com.conasg.modernwarfare.mc.obstacle.BarbedWireBlock;
 import com.conasg.modernwarfare.core.math.Quat;
@@ -300,6 +301,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private int leftSeat;
     private int leftAt = -JUST_OUT;
     private int joltPause;
+    private static final int RAMMING_PAUSE = 4;
+    private final Ramming ramming;
     private boolean wet;
     private int jetTick = -100;
     /** Whether it was destroyed in the air and has not come down yet. */
@@ -345,6 +348,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     public VehicleEntity(EntityType<? extends VehicleEntity> type, Level level, VehicleSpec spec) {
         super(type, level);
         this.spec = spec;
+        this.ramming = new Ramming(spec);
         this.body = new VehicleBody(spec, VehicleState.parked(Conv.core(position()), Quat.IDENTITY));
         this.damage = new VehicleDamage(spec);
         this.cargo = new VehicleCargo(this, spec.cargo().size());
@@ -1119,6 +1123,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     public void tick() {
         super.tick();
         before = body.state();
+        ramming.tick(before);
         if (!position().equals(Conv.mc(before.position()))) {
             // Something else moved it, such as a teleport.
             VehicleState s = before;
@@ -1193,18 +1198,20 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (stillTicks >= TICKS_TO_REST) {
             if (tickCount % REST_CHECK == 0) {
-                Ground ground = VehicleGround.around(level, spec, body.state());
+                Ground ground = VehicleGround.around(level, spec, body.state(), ramming);
                 if (ground != null && restsOn(ground) != restingOn) {
                     stillTicks = 0;
                 }
             }
             return;
         }
-        Ground ground = VehicleGround.around(level, spec, body.state());
+        Ground ground = VehicleGround.around(level, spec, body.state(), ramming);
         if (ground == null) {
             return;
         }
         neighbours.tick(body, damage.isWreck() ? ABANDONED : unmanned(), ground);
+        minds(level);
+        ramming.feel(level, body);
         settle();
         crash(level, before, body.state());
         if (abandoned && !damage.isWreck() && (!isFlying() || isInWater())) {
@@ -1269,7 +1276,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             launcher.rack().unpack(entityData.get(DATA_LAUNCHER));
         }
         DriverInput input = driver == null ? null : driver.input(this);
-        Ground ground = VehicleGround.around(level(), spec, body.state());
+        Ground ground = VehicleGround.around(level(), spec, body.state(), ramming);
         if (input != null) {
             glide.clear();
             if (ground != null && spec.boat().isPresent()) {
@@ -1278,6 +1285,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             }
             if (ground != null) {
                 neighbours.tick(body, input, ground);
+                ramming.feel(level(), body);
             }
         } else if (!glide.isIdle()) {
             body.set(glide.tick(body.state()));
@@ -1345,6 +1353,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         VehicleState last = body.state();
         body.set(next);
         settle();
+        minds(level);
         crash(level, last, next);
         sweep(level, player);
         tell(false);
@@ -1431,6 +1440,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         boolean felling = VehicleGround.isFelling(spec, s);
         if (speed > TEARING_SPEED || felling) {
             AABB box = getBoundingBox();
+            BlockPos broken = null;
+            boolean wall = false;
             for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()),
                     BlockPos.containing(box.getMaxPosition()))) {
                 BlockState block = level.getBlockState(pos);
@@ -1439,24 +1450,53 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                     continue;
                 }
                 boolean flattened = block.is(VehicleGround.FLATTENS);
-                boolean log = felling && block.is(BlockTags.LOGS);
-                boolean gives = flattened || log
+                boolean log = felling && block.is(BlockTags.LOGS) && Trees.isTree(level, pos);
+                Barrier barrier = log ? null : ramming.gives(level, pos, block, s);
+                boolean gives = flattened || log || barrier != null
                         || (speed > VehicleGround.BREAKING_SPEED && block.is(VehicleGround.BREAKS));
                 if (gives
-                        && HullShape.touches(spec, s, Conv.core(Vec3.atBottomCenterOf(pos)), 0.45, 1.0)
+                        && ramming.touches(s, pos)
                         && (driving == null || (driving.mayBuild() && level.mayInteract(driving, pos)))) {
                     if (log) {
                         FallingTreeEntity.fell(level, pos.immutable(), heading(s), speed);
                     } else {
-                        level.destroyBlock(pos.immutable(), !flattened, driving);
+                        broken = barrier != null ? pos.immutable() : broken;
+                        wall |= barrier == Barrier.WALL;
+                        // What a tank goes through is rubble, but whatever was kept in there is not lost
+                        boolean whole = barrier != null ? block.hasBlockEntity() : !flattened;
+                        if (barrier != null) {
+                            dust(level, pos, block, barrier);
+                        }
+                        level.destroyBlock(pos.immutable(), whole, driving);
                     }
                 }
+            }
+            if (broken != null) {
+                rubble(level, broken, wall);
             }
         }
         for (Entity other : level.getEntities(this, getBoundingBox().inflate(0.5),
                 e -> !e.isSpectator() && !e.isPassengerOfSameVehicle(this) && !(e instanceof VehicleEntity))) {
             shove(level, other, driving);
         }
+    }
+
+    /** Going through a wall slows it as suddenly as a crash, but does it no harm. */
+    private void minds(ServerLevel level) {
+        if (ramming.isBusy(level, body.state())) {
+            joltPause = Math.max(joltPause, RAMMING_PAUSE);
+        }
+    }
+
+    private static void dust(ServerLevel level, BlockPos at, BlockState block, Barrier barrier) {
+        level.sendParticles(new BlockParticleOption(ParticleTypes.DUST_PILLAR, block), at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5,
+                barrier == Barrier.WALL ? 14 : 5, 0.4, 0.4, 0.4, 0.06);
+    }
+
+    /** The noise of breaking through. */
+    private void rubble(ServerLevel level, BlockPos at, boolean wall) {
+        level.playSound(null, at, wall ? SoundEvents.MACE_SMASH_GROUND_HEAVY : SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS,
+                wall ? 1.6f : 0.9f, wall ? 0.7f : 0.65f);
     }
 
     /** It rolls barbed wire flat, and may lose a tyre to it. */

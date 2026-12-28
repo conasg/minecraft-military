@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:obstacle_tank_goes_through_walls",
+  "environment": "modern_warfare:obstacle_tank_goes_through_walls",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 800,
+  "sky_access": true
+}

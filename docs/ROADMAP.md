@@ -84,4 +84,4 @@ Not in the mod yet. Napalm is the nearest thing.
 
 ## 11. TODO: Obstacles
 - **Done:** barbed wire and tank traps, see [INFANTRY.md](INFANTRY.md).
-- **What a tank crashes through:** fences, wood, glass, iron bars and cobblestone walls. Cobblestone walls slow it down a lot. Today every vehicle breaks the same few things (the tag `vehicle_breaks`: wooden fences, gates and plants).
+- **Done:** what a tank crashes through, see "Walls" in [VEHICLES.md](VEHICLES.md).

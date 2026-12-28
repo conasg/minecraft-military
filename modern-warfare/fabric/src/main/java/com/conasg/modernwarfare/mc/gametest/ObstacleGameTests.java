@@ -15,11 +15,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -187,6 +190,85 @@ public final class ObstacleGameTests {
             helper.assertBlockPresent(Blocks.AIR, tooth);
             helper.assertBlockPresent(Blocks.AIR, wire);
             helper.assertBlockPresent(ModernWarfareRegistries.BARBED_WIRE, far);
+            helper.succeed();
+        });
+    }
+
+    private static void wall(GameTestHelper helper, int x, Block block) {
+        for (int z = 2; z <= 10; z++) {
+            for (int y = 1; y <= 3; y++) {
+                helper.setBlock(new BlockPos(x, y, z), block);
+            }
+        }
+    }
+
+    /** Wood and glass hardly slow a tank, and cobblestone gives way once. The rest of each wall stays up. */
+    public void tankGoesThroughWalls(GameTestHelper helper) {
+        floor(helper);
+        wall(helper, 13, Blocks.OAK_PLANKS);
+        helper.setBlock(new BlockPos(13, 2, 6), Blocks.GLASS);
+        wall(helper, 17, Blocks.COBBLESTONE);
+        BlockPos chest = new BlockPos(15, 1, 6);
+        helper.setBlock(chest, Blocks.CHEST);
+        helper.getBlockEntity(chest, ChestBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND));
+        VehicleEntity tank = drive(helper, Vehicles.LEOPARD);
+        helper.runAfterDelay(110, () -> {
+            for (int x : new int[] {13, 17}) {
+                helper.assertBlockPresent(Blocks.AIR, new BlockPos(x, 1, 6));
+                helper.assertBlockPresent(Blocks.AIR, new BlockPos(x, 2, 6));
+            }
+            helper.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(13, 1, 2));
+            helper.assertBlockPresent(Blocks.COBBLESTONE, new BlockPos(17, 1, 10));
+            var dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(4));
+            check(dropped.stream().anyMatch(each -> each.getItem().is(Items.DIAMOND)), "what was in the chest should lie there");
+            check(dropped.stream().noneMatch(each -> each.getItem().is(Items.COBBLESTONE)), "the wall should be rubble");
+            check(tank.damage().health() > 0.95, "it should not be harmed: " + tank.damage().health());
+            check(Math.abs(tank.getY() - helper.absolutePos(START).getY()) < 0.3, "it should stay on the ground");
+            tank.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Neither stone bricks nor cobblestone two blocks thick give way, and a truck goes through none of it. */
+    public void thickWallsStopATank(GameTestHelper helper) {
+        floor(helper);
+        wall(helper, 14, Blocks.COBBLESTONE);
+        wall(helper, 15, Blocks.COBBLESTONE);
+        VehicleEntity tank = drive(helper, Vehicles.LEOPARD);
+        helper.startSequence().thenIdle(90).thenExecute(() -> {
+            helper.assertBlockPresent(Blocks.COBBLESTONE, new BlockPos(14, 1, 6));
+            check(past(helper, tank) < -2, "it should stop, not get to " + past(helper, tank));
+            tank.discard();
+            wall(helper, 14, Blocks.STONE_BRICKS);
+            wall(helper, 15, Blocks.AIR);
+        }).thenExecuteAfter(2, () -> drive(helper, Vehicles.LEOPARD)).thenIdle(90).thenExecute(() -> {
+            helper.assertBlockPresent(Blocks.STONE_BRICKS, new BlockPos(14, 1, 6));
+            vehicles(helper);
+            wall(helper, 14, Blocks.OAK_PLANKS);
+        }).thenExecuteAfter(2, () -> drive(helper, Vehicles.UTILITY_TRUCK)).thenIdle(90).thenExecute(() -> {
+            helper.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(14, 1, 6));
+            vehicles(helper);
+        }).thenSucceed();
+    }
+
+    private static void vehicles(GameTestHelper helper) {
+        helper.getLevel().getEntitiesOfClass(VehicleEntity.class, helper.getBounds().inflate(4)).forEach(VehicleEntity::discard);
+    }
+
+    /** Planks one block high are a step or a bridge, which must bear the tank and not break under it. */
+    public void tankDrivesOverPlanks(GameTestHelper helper) {
+        floor(helper);
+        for (int x = 14; x <= 24; x++) {
+            for (int z = 2; z <= 10; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.OAK_PLANKS);
+            }
+        }
+        VehicleEntity tank = drive(helper, Vehicles.LEOPARD);
+        helper.runAfterDelay(90, () -> {
+            helper.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(14, 1, 6));
+            helper.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(16, 1, 5));
+            check(tank.getY() - helper.absolutePos(START).getY() > 0.3, "it should have driven up on them: " + tank.getY());
+            tank.discard();
             helper.succeed();
         });
     }

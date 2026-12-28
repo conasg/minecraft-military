@@ -313,7 +313,12 @@ How ours works:
 - **Armour.** 600 mm in front, 80 at the sides, 45 behind and 40 on top. Its own rounds hardly hurt it from the front, and up to
   three from the side or behind finish it. An autocannon has to get behind it.
 - **Trees.** A tree falls the way the tank is going, and its logs lie where it lands. It hurts anybody under it. Leaves
-  that grew there are what make it a tree, so log cabins still stop a tank.
+  that grew there are what make it a tree. Anything else built of logs is a wall, see below.
+- **Walls.** Whatever fells trees also goes through buildings. Wood, glass, bars, doors, furniture and lamps hardly slow it
+  (block tag `tank_crushes`). Cobblestone, sandstone, terracotta, mud bricks, furnaces and every thin wall block take most of
+  its speed and need a run-up of 3.5 blocks a second (`tank_smashes`); two blocks thick, they stop it. Stone, bricks, stone
+  bricks, concrete and metal blocks always do. Full blocks and stairs low enough to climb are a step or a bridge, and bear
+  it. What it breaks is rubble, but containers spill what is in them.
 - Rounds left inside go off when it is wrecked. Sixteen smoke grenades. It has the Bradley's engine sound.
 - Not done: digging in, a machine gun on the roof, and deep water.
 

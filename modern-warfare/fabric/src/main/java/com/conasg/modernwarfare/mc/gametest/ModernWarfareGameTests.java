@@ -61,6 +61,9 @@ public final class ModernWarfareGameTests {
         reg("obstacle_wire_bursts_tyres", obstacleGameTests::wireBurstsTyres);
         reg("obstacle_tank_rolls_over_wire", obstacleGameTests::tankRollsOverWire);
         reg("obstacle_traps_stop_a_tank", obstacleGameTests::trapsStopATank);
+        reg("obstacle_tank_goes_through_walls", obstacleGameTests::tankGoesThroughWalls);
+        reg("obstacle_thick_walls_stop_a_tank", obstacleGameTests::thickWallsStopATank);
+        reg("obstacle_tank_drives_over_planks", obstacleGameTests::tankDrivesOverPlanks);
         reg("obstacle_charges_clear_obstacles", obstacleGameTests::chargesClearObstacles);
         GrenadeGameTests grenadeGameTests = new GrenadeGameTests();
         reg("grenade_is_thrown", grenadeGameTests::grenadeIsThrown);

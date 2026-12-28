@@ -84,6 +84,13 @@ public final class VehicleBody {
         return state;
     }
 
+    /** Something it broke through took the rest of its speed. */
+    public void slow(double keeps) {
+        velocity = velocity.scale(keeps);
+        spin = spin.scale(keeps);
+        state = capture(state.throttle());
+    }
+
     /** Puts it somewhere, whatever it was doing. Its wheels forget the ground they stood on before. */
     public void set(VehicleState next) {
         java.util.Arrays.fill(support, Double.NaN);

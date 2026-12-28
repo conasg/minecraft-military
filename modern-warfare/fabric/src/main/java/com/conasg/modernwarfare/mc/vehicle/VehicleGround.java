@@ -62,6 +62,12 @@ public final class VehicleGround {
     /** Null if part of it is not loaded, in which case the vehicle should wait. */
     @Nullable
     public static Ground around(Level level, VehicleSpec spec, VehicleState state) {
+        return around(level, spec, state, null);
+    }
+
+    /** @param ramming what it breaks through, for one heavy enough */
+    @Nullable
+    static Ground around(Level level, VehicleSpec spec, VehicleState state, @Nullable Ramming ramming) {
         Box hull = VehicleBody.worldBounds(state.rotation(), state.position(), spec.bounds());
         // As far ahead as it can get in this tick, or something fast would be inside a wall before it knew of it
         double ax = state.velocity().x() * 0.05;
@@ -82,11 +88,11 @@ public final class VehicleGround {
         int nz = z1 - z0 + 1;
         // Shapes of three layers at a time, so that each block can ask about the ones beside and above it.
         VoxelShape[] below = null;
-        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking, felling, !spec.flies());
+        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking, felling, !spec.flies(), state, ramming);
         List<Box> boxes = new ArrayList<>();
         List<Boolean> open = new ArrayList<>();
         for (int y = y0; y <= y1; y++) {
-            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking, felling, !spec.flies());
+            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking, felling, !spec.flies(), state, ramming);
             for (int i = 0; i < here.length; i++) {
                 VoxelShape shape = here[i];
                 if (shape.isEmpty() || isBuried(below, here, above, i, nx, nz)) {
@@ -139,13 +145,14 @@ public final class VehicleGround {
     }
 
     private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking, boolean felling,
-                                      boolean drives) {
+                                      boolean drives, VehicleState state, @Nullable Ramming ramming) {
         VoxelShape[] shapes = new VoxelShape[nx * nz];
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int i = 0; i < shapes.length; i++) {
             BlockState block = level.getBlockState(at.set(x0 + i % nx, y, z0 + i / nx));
             shapes[i] = block.is(FLATTENS) || (breaking && block.is(BREAKS))
                     || (felling && block.is(BlockTags.LOGS) && Trees.isTree(level, at))
+                    || (ramming != null && ramming.gives(level, at, block, state) != null)
                     ? Shapes.empty() : drives && block.is(STOPS) ? TRAP : block.getCollisionShape(level, at);
         }
         return shapes;

@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ObstacleTest {
@@ -49,6 +50,21 @@ class ObstacleTest {
                 }
             }
         }
+    }
+
+    /** Six blocks are a tank's front, two high and three wide. */
+    @Test
+    void aWallTakesMostOfATanksSpeedAndPlanksHardlyAny() {
+        double fast = 12;
+        double through = fast * Barrier.keeps(fast, 6 * Barrier.LIGHT.energy());
+        assertTrue(through > fast * 0.95, "planks leave " + through);
+        double wall = fast * Barrier.keeps(fast, 6 * Barrier.WALL.energy());
+        assertTrue(wall > 6 && wall < 9, "a wall leaves " + wall);
+        double second = wall * Barrier.keeps(wall, 6 * Barrier.WALL.energy());
+        assertTrue(second < 2, "a second wall leaves " + second);
+        assertFalse(Barrier.WALL.gives(second), "a third needs another run-up");
+        assertTrue(Barrier.LIGHT.gives(0));
+        assertEquals(1, Barrier.keeps(0.5, 100), "nor does it ever stop dead");
     }
 
     @Test
