@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -42,6 +43,37 @@ public final class BlockMaterialMapper {
     /** Wire: a blast goes through it, and close by tears it up. */
     private static final VoxelMaterial THIN_METAL = new VoxelMaterial(
             "thin_metal", 0.3f, 0.98f, 45.0f, false, 0.0f, false, false);
+    /** Bars and chains: a blast goes between them, but it bends them out of the wall. */
+    private static final VoxelMaterial METAL_LATTICE = new VoxelMaterial(
+            "metal_lattice", 2.5f, 0.92f, 0.0f, false, 0.0f, false, true).collapsingAt(50.0f, false);
+    /** Strong, but only as strong as its hinges. */
+    private static final VoxelMaterial METAL_DOOR = METAL_FORTIFIED.collapsingAt(110.0f, false);
+    /** Doors that stand open let everything through and are torn off all the same. */
+    private static final VoxelMaterial OPEN_DOOR = new VoxelMaterial(
+            "open_door", 1.0f, 0.95f, 34.0f, true, 20.0f, false, false);
+    private static final VoxelMaterial OPEN_METAL_DOOR = new VoxelMaterial(
+            "open_metal_door", 4.0f, 0.95f, 110.0f, false, 0.0f, false, false);
+    /** Small things fixed to a wall or a floor, such as ladders, rails, levers, heads and cameras. */
+    private static final VoxelMaterial FIXTURE = new VoxelMaterial(
+            "fixture", 0.1f, 0.97f, 30.0f, false, 0.0f, false, false);
+    private static final VoxelMaterial COBWEB = new VoxelMaterial(
+            "cobweb", 0.05f, 0.98f, 8.0f, true, 6.0f, false, false);
+    private static final VoxelMaterial SOFT_PLANT = new VoxelMaterial(
+            "soft_plant", 0.05f, 0.98f, 12.0f, false, 0.0f, false, false);
+    /** Thick glass that nobody wants to lose to a hand grenade. */
+    private static final VoxelMaterial CASED_GLASS = new VoxelMaterial(
+            "cased_glass", 2.0f, 0.12f, 45.0f, false, 0.0f, false, true);
+    /** Goes off instead of only breaking: see BlastTerrainMutator. */
+    private static final VoxelMaterial TNT = new VoxelMaterial(
+            "tnt", 0.4f, 0.12f, 60.0f, true, 20.0f, true, true);
+    private static final TagKey<Block> METAL_LATTICES = TagKey.create(Registries.BLOCK, Overpressure.id("metal_lattice"));
+    private static final Set<Block> SOFT_PLANTS = Set.of(Blocks.SUGAR_CANE, Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM,
+            Blocks.CRIMSON_FUNGUS, Blocks.WARPED_FUNGUS, Blocks.NETHER_WART, Blocks.SWEET_BERRY_BUSH, Blocks.CAVE_VINES,
+            Blocks.CAVE_VINES_PLANT, Blocks.WEEPING_VINES, Blocks.WEEPING_VINES_PLANT, Blocks.TWISTING_VINES,
+            Blocks.TWISTING_VINES_PLANT, Blocks.PALE_HANGING_MOSS, Blocks.LILY_PAD, Blocks.COCOA, Blocks.CHORUS_PLANT);
+    private static final Set<Block> WOODWORK = Set.of(Blocks.JUKEBOX, Blocks.NOTE_BLOCK, Blocks.SMITHING_TABLE,
+            Blocks.CHISELED_BOOKSHELF, Blocks.DAYLIGHT_DETECTOR, Blocks.BEE_NEST, Blocks.BAMBOO_MOSAIC,
+            Blocks.BAMBOO_MOSAIC_STAIRS, Blocks.BAMBOO_MOSAIC_SLAB);
     private static final TagKey<Block> THIN_METALS = TagKey.create(Registries.BLOCK, Overpressure.id("thin_metal"));
 
     private static final float CONCRETE_KPA = 95.0f;
@@ -87,7 +119,7 @@ public final class BlockMaterialMapper {
                     if (state.is(BlockTags.LEAVES) || state.canBeReplaced()) {
                         continue;
                     }
-                    MapColor mapColor = state.is(BlockTags.DIRT) ? MapColor.DIRT : state.getMapColor(level, p);
+                    MapColor mapColor = isSoil(state) ? MapColor.DIRT : state.getMapColor(level, p);
                     if (mapColor == MapColor.PLANT || mapColor == MapColor.GRASS) {
                         continue;
                     }
@@ -135,6 +167,18 @@ public final class BlockMaterialMapper {
         if (state.is(THIN_METALS)) {
             return THIN_METAL;
         }
+        if (state.is(METAL_LATTICES)) {
+            return METAL_LATTICE;
+        }
+        if (block == Blocks.COBWEB) {
+            return COBWEB;
+        }
+        if (block == Blocks.BEACON || block == Blocks.CONDUIT) {
+            return CASED_GLASS;
+        }
+        if (block == Blocks.TNT) {
+            return TNT;
+        }
 
         // Glass & pottery (high priority fragile classes)
         if (state.is(ConventionalBlockTags.GLASS_PANES)) {
@@ -146,13 +190,13 @@ public final class BlockMaterialMapper {
         if (block == Blocks.DECORATED_POT || state.is(BlockTags.FLOWER_POTS)) {
             return VoxelMaterial.POTTERY;
         }
-        if (block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN || block == Blocks.SEA_LANTERN
+        if (state.is(BlockTags.LANTERNS) || block == Blocks.SEA_LANTERN
                 || block == Blocks.GLOWSTONE || block == Blocks.REDSTONE_LAMP) {
             return VoxelMaterial.LANTERN;
         }
         if (state.is(BlockTags.CANDLES) || block == Blocks.TORCH || block == Blocks.WALL_TORCH
                 || block == Blocks.SOUL_TORCH || block == Blocks.SOUL_WALL_TORCH
-                || block == Blocks.REDSTONE_TORCH || block == Blocks.REDSTONE_WALL_TORCH) {
+                || block == Blocks.COPPER_TORCH || block == Blocks.COPPER_WALL_TORCH || block == Blocks.REDSTONE_TORCH || block == Blocks.REDSTONE_WALL_TORCH) {
             return CANDLE_TORCH;
         }
         if (block == Blocks.ICE || block == Blocks.FROSTED_ICE) {
@@ -178,13 +222,16 @@ public final class BlockMaterialMapper {
         }
 
         // Soft flammable textiles/hay
-        if (state.is(BlockTags.WOOL) || state.is(BlockTags.WOOL_CARPETS) || block == Blocks.HAY_BLOCK) {
+        if (state.is(BlockTags.WOOL) || state.is(BlockTags.WOOL_CARPETS)
+                || state.is(BlockTags.WOOL_STAIRS) || state.is(BlockTags.WOOL_SLABS) || block == Blocks.HAY_BLOCK) {
             return WOOL_HAY;
         }
 
         // Open doors, trapdoors, and fence gates act as open air passages for gas, smoke, and shockwaves!
-        if (state.hasProperty(BlockStateProperties.OPEN) && state.getValue(BlockStateProperties.OPEN)) {
-            return VoxelMaterial.AIR;
+        // Bunker doors and hatches (explosion-proof ones) are out of its way for good.
+        if (block != Blocks.BARREL && state.hasProperty(BlockStateProperties.OPEN) && state.getValue(BlockStateProperties.OPEN)) {
+            boolean wooden = state.is(BlockTags.WOODEN_DOORS) || state.is(BlockTags.WOODEN_TRAPDOORS) || state.is(BlockTags.FENCE_GATES);
+            return wooden ? OPEN_DOOR : explosionRes >= 25.0f ? VoxelMaterial.AIR : OPEN_METAL_DOOR;
         }
 
         // Wood structures (closed doors/fences/planks/logs/village furniture)
@@ -193,7 +240,7 @@ public final class BlockMaterialMapper {
             return WOOD_DOOR_CLOSED;
         }
         if (state.is(BlockTags.ALL_SIGNS)) {
-            return VoxelMaterial.AIR;
+            return FIXTURE;
         }
         if (state.is(BlockTags.WOODEN_FENCES)) {
             return VoxelMaterial.FENCE;
@@ -204,7 +251,8 @@ public final class BlockMaterialMapper {
         if (state.is(BlockTags.LOGS)) {
             return VoxelMaterial.WOOD_LOG;
         }
-        if (state.is(BlockTags.PLANKS) || state.is(BlockTags.WOODEN_STAIRS)
+        if (WOODWORK.contains(block) || state.is(BlockTags.WOODEN_SHELVES) || state.is(BlockTags.BAMBOO_BLOCKS)
+                || state.is(BlockTags.PLANKS) || state.is(BlockTags.WOODEN_STAIRS)
                 || state.is(BlockTags.WOODEN_SLABS) || state.is(BlockTags.BEDS)
                 || block == Blocks.BOOKSHELF || block == Blocks.CRAFTING_TABLE
                 || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST
@@ -213,6 +261,10 @@ public final class BlockMaterialMapper {
                 || block == Blocks.CARTOGRAPHY_TABLE || block == Blocks.FLETCHING_TABLE
                 || block == Blocks.LECTERN || block == Blocks.LOOM) {
             return VoxelMaterial.WOOD_PLANKS;
+        }
+
+        if (block == Blocks.ENCHANTING_TABLE) {
+            return VoxelMaterial.MASONRY;
         }
 
         // Fortified bunker materials
@@ -224,7 +276,10 @@ public final class BlockMaterialMapper {
         if (explosionRes >= 25.0f) {
             return VoxelMaterial.REINFORCED_CONCRETE;
         }
-        if (block == Blocks.IRON_BLOCK || block == Blocks.IRON_DOOR || block == Blocks.IRON_TRAPDOOR
+        if (block == Blocks.IRON_DOOR || block == Blocks.IRON_TRAPDOOR) {
+            return METAL_DOOR;
+        }
+        if (block == Blocks.IRON_BLOCK
                 || block == Blocks.ANVIL || block == Blocks.CHIPPED_ANVIL || block == Blocks.DAMAGED_ANVIL) {
             return METAL_FORTIFIED;
         }
@@ -239,16 +294,16 @@ public final class BlockMaterialMapper {
         if (state.is(BlockTags.SNOW)) {
             return SNOW;
         }
-        if (state.is(BlockTags.SAND) || block == Blocks.GRAVEL) {
+        if (state.is(BlockTags.SAND) || state.is(BlockTags.CONCRETE_POWDERS) || block == Blocks.GRAVEL || block == Blocks.SUSPICIOUS_GRAVEL) {
             return VoxelMaterial.SAND;
         }
-        if (state.is(BlockTags.DIRT) || block == Blocks.CLAY || block == Blocks.MUD || block == Blocks.FARMLAND) {
+        if (isSoil(state)) {
             return VoxelMaterial.DIRT;
         }
 
         // Non-solid decorative blocks (rails, buttons, levers, vines, carpets)
         if (!state.isSolid()) {
-            return VoxelMaterial.AIR;
+            return isNothing(state) ? VoxelMaterial.AIR : SOFT_PLANTS.contains(block) ? SOFT_PLANT : FIXTURE;
         }
 
         // Concrete & masonry / stone
@@ -269,6 +324,16 @@ public final class BlockMaterialMapper {
         float porosity = res < 1.5f ? 0.12f : 0.03f;
         return new VoxelMaterial("generic_" + (int) (res * 10), res, porosity, 0.0f, false, 0.0f, true, true)
                 .collapsingAt(res < 1.5f ? SOFT_WALL_KPA : VoxelMaterial.BRICK.collapseKPa(), natural);
+    }
+
+    /** Earth in any form, whatever grows on it. */
+    private static boolean isSoil(BlockState state) {
+        return state.is(BlockTags.SUBSTRATE_OVERWORLD) || state.is(Blocks.CLAY) || state.is(Blocks.FARMLAND) || state.is(Blocks.DIRT_PATH);
+    }
+
+    /** What is not there for a blast at all. */
+    private static boolean isNothing(BlockState state) {
+        return state.is(BlockTags.FIRE) || state.is(Blocks.STRUCTURE_VOID) || state.is(Blocks.NETHER_PORTAL);
     }
 
     /** Whether the ground is made of this too, and not only buildings. */

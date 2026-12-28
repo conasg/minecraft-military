@@ -21,6 +21,8 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,6 +45,12 @@ final class BlastTerrainMutator {
 
     /** Rubble thrown up round the crater. What lands on a wall comes down with it. */
     private final Set<BlockPos> heaped = new HashSet<>();
+    /** A whole warehouse of it at once would stop the server. The rest is only blown apart. */
+    private static final int MOST_COOKED_OFF = 128;
+    private static final int SHORTEST_FUSE = 2;
+    private static final int FUSE_SPREAD = 12;
+
+    private int cookedOff;
     private final ServerLevel level;
     private final BlastSpec spec;
 
@@ -103,12 +111,23 @@ final class BlastTerrainMutator {
             boolean wasFallout = state.is(OverpressureItems.FALLOUT_ASH);
             boolean touchesFluid = hasAdjacentFluid(pos);
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid ? Block.UPDATE_ALL : setFlags);
+            cookOff(pos, state);
             if (wasFallout) {
                 RadiationSavedData.get(level).clearBlock(pos);
             }
             if (touchesFluid) {
                 wakeAdjacentFluids(pos);
             }
+        }
+    }
+
+    /** TNT that the blast reaches goes off a moment later, as with the game's own explosions. */
+    private void cookOff(BlockPos pos, BlockState was) {
+        if (was.is(Blocks.TNT) && cookedOff < MOST_COOKED_OFF && level.getGameRules().get(GameRules.TNT_EXPLODES)) {
+            cookedOff++;
+            PrimedTnt tnt = new PrimedTnt(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, null);
+            tnt.setFuse(SHORTEST_FUSE + level.getRandom().nextInt(FUSE_SPREAD));
+            level.addFreshEntity(tnt);
         }
     }
 
@@ -142,6 +161,7 @@ final class BlastTerrainMutator {
             } else {
                 level.destroyBlock(pos, false);
             }
+            cookOff(pos, state);
             for (BlockPos up = pos.above(); heaped.remove(up); up = up.above()) {
                 level.setBlock(up, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             }

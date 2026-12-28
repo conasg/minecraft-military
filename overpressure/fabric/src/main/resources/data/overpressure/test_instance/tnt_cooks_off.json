@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "overpressure:tnt_cooks_off",
+  "environment": "overpressure:tnt_cooks_off",
+  "structure": "overpressure:test_arena",
+  "max_ticks": 200,
+  "sky_access": true
+}

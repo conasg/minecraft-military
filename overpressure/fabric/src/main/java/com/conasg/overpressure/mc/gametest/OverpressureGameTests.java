@@ -22,6 +22,9 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -68,6 +71,8 @@ public final class OverpressureGameTests {
         reg("smoke_plume_occludes_los_without_crater", OverpressureGameTests::smokePlumeOccludesLosWithoutCrater);
         reg("protected_region_vetoes_blast_block_changes", OverpressureGameTests::protectedRegionVetoesBlastBlockChanges);
         reg("cruise_missile_levels_a_village_house", OverpressureGameTests::cruiseMissileLevelsAVillageHouse);
+        reg("blast_treats_blocks_by_what_they_are", OverpressureGameTests::blastTreatsBlocksByWhatTheyAre);
+        reg("tnt_cooks_off", OverpressureGameTests::tntCooksOff);
         reg("distant_blast_async_loads_chunks_and_completes", OverpressureGameTests::distantBlastAsyncLoadsChunksAndCompletes);
     }
 
@@ -156,6 +161,87 @@ public final class OverpressureGameTests {
                 throw fail(left + " of " + house.size() + " blocks still stand");
             }
         });
+    }
+
+    /** 8 kg on the ground: small things and open doors go, while earth and a hinged iron door stay. */
+    private static void blastTreatsBlocksByWhatTheyAre(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockState> go = List.of(Blocks.LADDER.defaultBlockState(), Blocks.RAIL.defaultBlockState(), Blocks.SKELETON_SKULL.defaultBlockState(),
+                Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true), Blocks.JUKEBOX.defaultBlockState(),
+                Blocks.COBWEB.defaultBlockState());
+        List<BlockState> stay = List.of(Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.PODZOL.defaultBlockState(),
+                Blocks.DIRT_PATH.defaultBlockState(), Blocks.IRON_TRAPDOOR.defaultBlockState(), Blocks.STONE.defaultBlockState());
+        BlockPos middle = blastFloor(helper);
+        List<BlockPos> gone = ring(level, middle, go, 3.0);
+        List<BlockPos> kept = ring(level, middle, stay, 4.6);
+        blast(level, middle);
+        helper.runAfterDelay(40, () -> {
+            for (int i = 0; i < go.size(); i++) {
+                if (level.getBlockState(gone.get(i)).is(go.get(i).getBlock())) {
+                    throw fail(go.get(i) + " should be gone");
+                }
+            }
+            for (int i = 0; i < stay.size(); i++) {
+                if (!level.getBlockState(kept.get(i)).is(stay.get(i).getBlock())) {
+                    throw fail(stay.get(i) + " should still be there");
+                }
+            }
+            helper.succeed();
+        });
+    }
+
+    /** The first block is set off by the blast, and the second, out of its reach, by the first. */
+    private static void tntCooksOff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = blastFloor(helper);
+        BlockPos near = middle.offset(3, 0, 0);
+        BlockPos next = middle.offset(6, 0, 0);
+        level.setBlock(near, Blocks.TNT.defaultBlockState(), 3);
+        level.setBlock(next, Blocks.TNT.defaultBlockState(), 3);
+        blast(level, middle);
+        boolean[] lit = new boolean[1];
+        helper.onEachTick(() -> {
+            if (!lit[0] && !level.getEntitiesOfClass(PrimedTnt.class, new AABB(middle).inflate(12)).isEmpty()) {
+                lit[0] = true;
+                if (level.getBlockState(next).isAir()) {
+                    throw fail("the second one is out of reach of the first blast");
+                }
+            }
+        });
+        helper.runAfterDelay(60, () -> {
+            if (!lit[0] || !level.getBlockState(near).isAir() || !level.getBlockState(next).isAir()) {
+                throw fail("both should have gone off");
+            }
+            helper.succeed();
+        });
+    }
+
+    /** @return the block above the middle of a stone floor */
+    private static BlockPos blastFloor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(new BlockPos(7, 2, 7));
+        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-8, -2, -8), middle.offset(8, 4, 8))) {
+            level.setBlock(pos, (pos.getY() < middle.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+        }
+        return middle;
+    }
+
+    private static List<BlockPos> ring(ServerLevel level, BlockPos middle, List<BlockState> blocks, double radius) {
+        List<BlockPos> places = new ArrayList<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            double angle = Math.TAU * i / blocks.size() + radius;
+            BlockPos at = BlockPos.containing(middle.getX() + 0.5 + Math.cos(angle) * radius, middle.getY() + 0.5, middle.getZ() + 0.5 + Math.sin(angle) * radius);
+            // Without telling its neighbours, or a ladder would fall off for lack of a wall
+            level.setBlock(at, blocks.get(i), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            places.add(at);
+        }
+        return places;
+    }
+
+    private static void blast(ServerLevel level, BlockPos middle) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(middle.getX() + 0.5, middle.getY() + 0.1, middle.getZ() + 0.5)
+                .tntEquivalentKg(8).profile(BlastProfile.BARE_CHARGE).worldScale(BlastSpec.DEFAULT_WORLD_SCALE).seed(9L).build());
+        OverpressureEngine.awaitPendingSolvers(5_000L);
     }
 
     /**

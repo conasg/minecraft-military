@@ -83,6 +83,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 
 ## Explosion Damage
 - A blast breaks blocks three ways: the crater (`BlastProfile` coupling), fragile blocks met by the shock wave, and `StructuralCollapse` (`:core`), which brings down walls and roofs. Each `VoxelMaterial` has a `collapseKPa`; `BlockMaterialMapper` says which blocks get which material.
+- What has no solid shape (ladders, rails, heads, cameras, open doors) is a `FIXTURE` or the like, never air, or no explosion could remove it. Block tags `metal_lattice` (bars) and `thin_metal` (wire) are for what a blast goes through. Tell earth by `isSoil`: the game's own tag `dirt` leaves out grass.
+- TNT blocks that a blast reaches go off (`BlastTerrainMutator.cookOff`) if the game rule allows it.
 - `natural` materials (stone, soil) only collapse where they are thin with air on both sides, so hills stay and caves keep their roofs. Built stone uses `MASONRY`.
 - Large craters in soil must not mean open bunkers: `CraterRaytracer` makes blocks of `BUNKER_RESISTANCE` and up cost more for warheads that dig well.
 - `StructuralCollapseTest` holds the balance on a village house: a cruise missile levels it, and TNT opens a hole.
@@ -146,7 +148,6 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `core/obstacle` holds the numbers: `BarbedWire` which tyre bursts and how much it slows, `TankTrap` how big a trap is. `mc/obstacle` has the blocks, `VehicleEntity.wire` what a vehicle does to wire. Models and icons come from `blender/build_obstacles.py`.
 - A trap is a whole block wide and 4 high to anything that drives (`VehicleGround`, block tag `vehicle_stops`), because a hull only feels blocks at points up to 0.8 apart and creeps up over an edge just above its nose. `ObstacleTest` drives every land vehicle at a row of them.
 - `Ramming` (`mc/vehicle`) is what a heavy vehicle breaks through, and `Barrier` (`:core`) what that costs it. The driver's game passes through a block before the server hears of it, so each side remembers: which blocks it is through, and how fast it came. Block tags `tank_crushes` and `tank_smashes` decide; sort new blocks into them. Test changes from the driver's seat, not only in GameTests.
-- Blocks with no collision count as air to an explosion. Overpressure's block tag `thin_metal` makes wire tear instead.
 
 ## Vehicles
 - Read `docs/VEHICLES.md` before any vehicle work: it holds the agreed requirements, the design and the order of work. Update it when something is decided.
