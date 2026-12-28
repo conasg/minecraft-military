@@ -97,7 +97,8 @@ def tow_launch() -> None:
     save("tow_launch_inside", hull + band(s, 90, 700, -4) * motor * .30, 0.95)
 
 
-cold_launch()
-rocket_ignition()
-rocket_flight()
-tow_launch()
+if __name__ == "__main__":
+    cold_launch()
+    rocket_ignition()
+    rocket_flight()
+    tow_launch()

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:flashbang_stuns_mobs",
+  "environment": "modern_warfare:grenade_flashbang",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 800,
+  "sky_access": true
+}

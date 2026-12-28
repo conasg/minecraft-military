@@ -169,6 +169,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
             VehicleBayMarker.tick(mc);
             if (mc.level != null && mc.player != null && !mc.isPaused()) {
                 VehicleSmoke.tick(mc.level, mc.player);
+                GrenadeSights.tick(mc, mc.level, mc.player);
+                Hearing.tick(mc);
                 JetEffects.tick(mc.level, mc.player);
                 BoatEffects.tick(mc.level, mc.player);
             }
@@ -233,6 +235,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
 
         VehicleDriver.register();
         ShellEffects.register();
+        Hearing.register();
         com.conasg.modernwarfare.mc.client.vehicle.ThreatHud.register();
         registerEntityRenderers();
         registerBlockEntityRenderers();
@@ -270,6 +273,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.ROCKET_POD_ENTITY, RocketPodRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.GRENADE, GrenadeRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "hunter_missile", "apache"));
         EntityRenderers.register(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "radar_missile", "gripen"));
@@ -387,6 +391,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.clear();
                     CiwsTracerRenderer.clear();
                     SirenSound.clear();
+                    GrenadeSights.clear();
+                    Hearing.clear();
                     BallisticReentryRenderer.clear();
                     LaunchEffects.clear();
                     ShellEffects.clear();

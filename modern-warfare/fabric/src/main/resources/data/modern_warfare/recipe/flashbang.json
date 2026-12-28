@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " N ",
+    "PLP",
+    " G "
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "P": "#c:plates/steel",
+    "L": "minecraft:glowstone_dust",
+    "G": "minecraft:gunpowder"
+  },
+  "result": {
+    "id": "modern_warfare:flashbang",
+    "count": 4
+  }
+}

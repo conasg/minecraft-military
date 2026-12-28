@@ -176,6 +176,37 @@ public final class OverpressureBridge {
                 .build());
     }
 
+    /** One hand grenade's smoke: enough to cross a street in. */
+    public static void releaseGrenadeSmoke(ServerLevel level, double x, double y, double z) {
+        OverpressureEngine.releaseOrJoin(level, PlumeSpec.builder(x, y, z, PlumeSpec.Kind.SMOKE)
+                .radiusBlocks(10)
+                .durationTicks(700)
+                .emitterTicks(200)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
+    /** Stings the eyes of anybody without a mask, but does not wound. */
+    public static void releaseTearGas(ServerLevel level, double x, double y, double z) {
+        OverpressureEngine.releaseOrJoin(level, PlumeSpec.builder(x, y, z, PlumeSpec.Kind.TEAR_GAS)
+                .radiusBlocks(9)
+                .durationTicks(560)
+                .emitterTicks(160)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
+    /** A hand grenade: a small charge that throws splinters far. It leaves walls standing. */
+    public static void detonateGrenade(ServerLevel level, double x, double y, double z) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .tntEquivalentKg(0.20)
+                .burstGeometry(BurstGeometry.SURFACE)
+                .profile(BlastProfile.HAND_GRENADE)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
     public static BlastHandle detonateBomblet(ServerLevel level, double x, double y, double z) {
         // M77-class anti-personnel submunition (~0.30 kg TNT): small divot & tight local glass pop
         BlastSpec spec = BlastSpec.builder(new Vec3(x, y, z))

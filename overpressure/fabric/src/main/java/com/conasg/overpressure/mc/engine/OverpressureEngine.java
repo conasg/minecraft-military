@@ -145,6 +145,22 @@ public final class OverpressureEngine {
         return handle;
     }
 
+    /**
+     * The same for a small canister such as a hand grenade. Only the two nearest clouds can be drawn, so one that goes
+     * off in or beside a cloud of its kind feeds that instead.
+     *
+     * @return whether it made a cloud of its own
+     */
+    public static boolean releaseOrJoin(ServerLevel level, PlumeSpec spec) {
+        for (ActivePlumeJob plume : ACTIVE_PLUMES) {
+            if (plume.join(level, spec)) {
+                return false;
+            }
+        }
+        releasePlume(level, spec);
+        return true;
+    }
+
     /** Returns {@code true} if any active smoke/gas plume in {@code level} optically occludes {@code from -> to}. */
     public static boolean isSmokeOccluded(ServerLevel level, Vec3 from, Vec3 to) {
         for (ActivePlumeJob plume : ACTIVE_PLUMES) {

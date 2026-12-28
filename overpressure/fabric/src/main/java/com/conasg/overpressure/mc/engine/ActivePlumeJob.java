@@ -1,5 +1,8 @@
 package com.conasg.overpressure.mc.engine;
 
+import java.util.List;
+import java.util.ArrayList;
+import net.minecraft.world.entity.Mob;
 import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.sim.GasPlumeSolver;
 import com.conasg.overpressure.core.spec.PlumeSpec;
@@ -34,6 +37,9 @@ final class ActivePlumeJob {
     private static final float FIRST_PUFF = 1.4f;
     private static final float PUFF = 0.95f;
     private static final int SYNC_INTERVAL_TICKS = 10;
+    /** Share of its time in which a cloud fades out, and of its radius within which another canister joins it. */
+    private static final float FADES = 0.22f;
+    private static final double JOINS_WITHIN = 0.65;
 
     private final ServerLevel level;
     private final int plumeId;
@@ -42,12 +48,20 @@ final class ActivePlumeJob {
     private final GasPlumeSolver solver;
 
     private int elapsedTicks = 0;
+    /** The tick it is gone, which moves when another canister joins in. */
+    private int endsAt;
+    private final List<Joined> joined = new ArrayList<>();
+
+    /** A canister that was thrown into the cloud later on, and the tick it runs dry. */
+    private record Joined(Vec3 at, int until) {
+    }
 
     ActivePlumeJob(ServerLevel level, int plumeId, PlumeSpec spec, BlastHandle handle) {
         this.level = level;
         this.plumeId = plumeId;
         this.spec = spec;
         this.handle = handle;
+        this.endsAt = spec.durationTicks();
 
         BlockPos originPos = BlockPos.containing(spec.origin().x(), spec.origin().y(), spec.origin().z());
         int snapR = Math.min(40, spec.radiusBlocks() + 6);
@@ -74,6 +88,21 @@ final class ActivePlumeJob {
         return level;
     }
 
+    /** Another canister of the same kind near enough makes this cloud thicker and lasting, instead of one of its own. */
+    boolean join(ServerLevel where, PlumeSpec other) {
+        double reach = spec.radiusBlocks() * JOINS_WITHIN;
+        if (where != level || other.kind() != spec.kind() || other.colorRgb() != spec.colorRgb() || elapsedTicks > spec.durationTicks()
+                || other.origin().distanceTo(spec.origin()) > reach) {
+            return false;
+        }
+        joined.add(new Joined(other.origin(), elapsedTicks + other.emitterTicks()));
+        endsAt = Math.max(endsAt, elapsedTicks + other.durationTicks());
+        solver.injectAt(other.origin(), FIRST_PUFF);
+        level.playSound(null, BlockPos.containing(other.origin().x(), other.origin().y(), other.origin().z()),
+                SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.8f, 0.72f);
+        return true;
+    }
+
     boolean isLineOccluded(Vec3 from, Vec3 to) {
         float fade = currentFade();
         if (fade <= 0.08f) {
@@ -84,7 +113,7 @@ final class ActivePlumeJob {
 
     boolean tick() {
         elapsedTicks++;
-        if (elapsedTicks > spec.durationTicks()) {
+        if (elapsedTicks > endsAt) {
             OverpressureNetwork.broadcastGasVolume(level, spec.origin(), GasVolumePayload.removal(plumeId));
             handle.markComplete();
             return true;
@@ -103,6 +132,11 @@ final class ActivePlumeJob {
                 }
                 spec.mouths().forEach(at -> solver.injectAt(at, PUFF));
             }
+            for (Joined one : joined) {
+                if (elapsedTicks <= one.until()) {
+                    solver.injectAt(one.at(), PUFF);
+                }
+            }
             stepSolver();
             applyEntityEffects();
         }
@@ -115,15 +149,12 @@ final class ActivePlumeJob {
     }
 
     private float currentFade() {
-        float t = (float) elapsedTicks / spec.durationTicks();
-        if (t <= 0.78f) {
-            return 1.0f;
-        }
-        return Math.max(0.0f, 1.0f - (t - 0.78f) / 0.22f);
+        float left = (endsAt - elapsedTicks) / (FADES * spec.durationTicks());
+        return Math.clamp(left, 0.0f, 1.0f);
     }
 
     private void stepSolver() {
-        boolean stillEmitting = elapsedTicks <= spec.emitterTicks();
+        boolean stillEmitting = elapsedTicks <= spec.emitterTicks() || joined.stream().anyMatch(one -> elapsedTicks <= one.until());
         // Gentle decay while active so gas/smoke fills rooms & lingers for the full configured durationTicks
         float decay = stillEmitting ? 0.994f : 0.985f;
         float spread = spec.kind() == PlumeSpec.Kind.SMOKE ? 0.42f : 0.38f;
@@ -157,6 +188,9 @@ final class ActivePlumeJob {
 
             if (spec.kind() == PlumeSpec.Kind.TEAR_GAS) {
                 if (!hasRespirator) {
+                    if (entity instanceof Mob mob) {
+                        mob.setTarget(null);
+                    }
                     entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 65, 0, false, false, true));
                     entity.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 85, 0, false, false, false));
                     entity.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 1, false, false, true));

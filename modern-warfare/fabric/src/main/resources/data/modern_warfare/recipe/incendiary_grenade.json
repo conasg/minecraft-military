@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " N ",
+    "PBP",
+    " M "
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "P": "#c:plates/steel",
+    "B": "minecraft:blaze_powder",
+    "M": "minecraft:magma_cream"
+  },
+  "result": {
+    "id": "modern_warfare:incendiary_grenade",
+    "count": 4
+  }
+}

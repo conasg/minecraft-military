@@ -47,6 +47,13 @@ public final class ModernWarfareGameTests {
         reg("ballistic_midcourse_hands_back_to_an_entity", ballisticGameTests::ballisticMidcourseHandsBackToAnEntity);
         reg("mlrs_ripples_the_whole_rack", ballisticGameTests::mlrsRipplesTheWholeRack);
         reg("ballistic_tube_rejects_an_out_of_envelope_shot", ballisticGameTests::ballisticTubeRejectsAnOutOfEnvelopeShot);
+        GrenadeGameTests grenadeGameTests = new GrenadeGameTests();
+        reg("grenade_is_thrown", grenadeGameTests::grenadeIsThrown);
+        reg("frag_grenade_kills_in_the_open", grenadeGameTests::fragGrenadeKillsInTheOpen);
+        reg("flashbang_stuns_mobs", grenadeGameTests::flashbangStunsMobs);
+        reg("incendiary_grenade_keeps_burning", grenadeGameTests::incendiaryGrenadeKeepsBurning);
+        reg("incendiary_grenade_burns_a_vehicle", grenadeGameTests::incendiaryBurnsAVehicle);
+        reg("grenade_clouds_join", grenadeGameTests::grenadeCloudsJoin);
         LaunchTubeGameTests launchTubeGameTests = new LaunchTubeGameTests();
         reg("loaded_tube_shows_its_round", launchTubeGameTests::loadedTubeShowsItsRound);
         reg("tube_works_its_own_doors", launchTubeGameTests::tubeWorksItsOwnDoors);

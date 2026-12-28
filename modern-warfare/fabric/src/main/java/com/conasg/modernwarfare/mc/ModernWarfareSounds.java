@@ -94,6 +94,11 @@ public final class ModernWarfareSounds {
     public static final SoundEvent SHELL_BURST = registerSound("shell_burst");
     public static final SoundEvent SHELL_CLANG = registerSound("shell_clang");
     public static final SoundEvent SHELL_THUD = registerSound("shell_thud");
+    public static final SoundEvent GRENADE_PIN = registerSound("grenade_pin");
+    public static final SoundEvent FLASHBANG = registerSound("flashbang");
+    public static final SoundEvent GRENADE_HISS = registerSound("grenade_hiss");
+    public static final SoundEvent INCENDIARY_BURN = registerSound("incendiary_burn");
+    public static final SoundEvent EARS_RINGING = registerSound("ears_ringing");
 
     // --- timing / level constants ---
 

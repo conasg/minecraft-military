@@ -129,6 +129,13 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - GameTest arenas are smaller than that range, so call `setInterceptorTerrainForTesting`, which also removes the minimum. Use `spawnHoverTarget` when counting rockets: a fast missile that close can be missed, and the replacement shot is correct.
 - `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow, and draws dark puffs on an ordinary layer there, because a glow cannot darken.
 
+## Hand Grenades
+- `docs/INFANTRY.md` says what each grenade does. `core/grenade` holds the rules: `GrenadeKind` the fuses, `Throw` how they fly and bounce, `Dazzle` what a flashbang does. `mc/grenade` has the item, the entity and `GrenadeEffects`. `SmokeGrenadeEntity` is still what a vehicle's tubes fire.
+- A frag grenade's splinters are Overpressure's `BlastProfile.HAND_GRENADE`; `HandGrenadeTest` holds how far they kill.
+- Only the two nearest clouds can be drawn, so small canisters go through `OverpressureEngine.releaseOrJoin`, which feeds a cloud of the same kind close by.
+- `FlashbangStun` keeps creatures still through `isImmobile`. `Hearing` dulls every sound but its own ringing. Ordinary explosions never do that, on purpose.
+- Models, icons and sounds come from `blender/build_grenades.py`.
+
 ## Vehicles
 - Read `docs/VEHICLES.md` before any vehicle work: it holds the agreed requirements, the design and the order of work. Update it when something is decided.
 - A vehicle is a `VehicleSpec` in `Vehicles` (`:core`). Vehicle space is +Z forward, +X left, origin on the ground. Its numbers must match the model script (`build_utility_truck.py`).

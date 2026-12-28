@@ -1942,6 +1942,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return first;
     }
 
+    /** Whether somebody sits behind a vehicle's walls, so that nothing from there gets to them. */
+    public static boolean isShutIn(LivingEntity someone, Vec3 from) {
+        VehicleEntity around = around(someone);
+        return around != null && !around.damage.isWreck()
+                && !Shelter.reaches(around.spec, around.openings(), around.body.state().toLocal(Conv.core(from)), around.head(someone));
+    }
+
     /** Which way someone is looking, in the vehicle's space. */
     private com.conasg.modernwarfare.core.math.Vec3 localWay(Vec3 way) {
         return body.state().rotation().inverse().rotate(Conv.core(way));

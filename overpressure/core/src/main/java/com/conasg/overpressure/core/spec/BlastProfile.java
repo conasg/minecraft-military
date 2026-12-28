@@ -73,6 +73,11 @@ public record BlastProfile(
             "frag_bomblet", 0.45, 0.90, 0.85, 2.6, 0.04, 0.7, false,
             FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
 
+    /** A hand grenade: next to no blast, but a casing made to throw splinters. Its charge is far smaller than a bomblet's. */
+    public static final BlastProfile HAND_GRENADE = new BlastProfile(
+            "hand_grenade", 0.45, 0.90, 0.85, 26.0, 0.04, 0.7, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
     /** Penetrating hardened-target charge (strong crater/internal blast, lower surface frag). */
     public static final BlastProfile BUNKER_BUSTER = new BlastProfile(
             "bunker_buster", 4.0, 1.15, 1.25, 0.4, 0.06, 0.6, false,

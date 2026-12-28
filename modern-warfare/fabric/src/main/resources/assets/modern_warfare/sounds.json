@@ -888,5 +888,50 @@
         "attenuation_distance": 64
       }
     ]
+  },
+  "grenade_pin": {
+    "subtitle": "subtitles.modern_warfare.grenade_pin",
+    "sounds": [
+      {
+        "name": "modern_warfare:grenade_pin",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "flashbang": {
+    "subtitle": "subtitles.modern_warfare.flashbang",
+    "sounds": [
+      {
+        "name": "modern_warfare:flashbang",
+        "attenuation_distance": 140
+      }
+    ]
+  },
+  "grenade_hiss": {
+    "subtitle": "subtitles.modern_warfare.grenade_hiss",
+    "sounds": [
+      {
+        "name": "modern_warfare:grenade_hiss",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "incendiary_burn": {
+    "subtitle": "subtitles.modern_warfare.incendiary_burn",
+    "sounds": [
+      {
+        "name": "modern_warfare:incendiary_burn",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "ears_ringing": {
+    "subtitle": "subtitles.modern_warfare.ears_ringing",
+    "sounds": [
+      {
+        "name": "modern_warfare:ears_ringing",
+        "attenuation_distance": 16
+      }
+    ]
   }
 }

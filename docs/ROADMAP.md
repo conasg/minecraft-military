@@ -69,7 +69,7 @@ Not in the mod yet. Napalm is the nearest thing.
 ## 10. TODO: Infantry Weapons
 | Group | Weapons | What there is to build on |
 | :--- | :--- | :--- |
-| Grenades | Smoke, frag, incendiary, flashbang, tear gas | The smoke grenade exists, but only vehicles fire it. Tear gas exists as a cloud (`/blast tear_gas`) |
+| Grenades (done, see `INFANTRY.md`) | Smoke, frag, incendiary, flashbang, tear gas | |
 | Mines and charges | Anti-tank mine, anti-personnel mine, Claymore, C4 | Explosions and damage to tracks |
 | Guns | Rifle, light machine gun, marksman rifle | Bullets from the vehicles' machine guns (`Shells`) |
 | Rockets and missiles | AT4, Javelin, Stinger | The TOW and Hellfire, the anti-air rocket, decoys and warnings |

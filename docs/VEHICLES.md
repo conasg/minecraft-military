@@ -150,7 +150,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
-Next: finish the TB2 (what is left is at the end of its section), then the infantry weapons. More vehicles, and what tanks should crash through, are on the list in `ROADMAP.md`.
+Next: finish the TB2 (what is left is at the end of its section), then the infantry weapons (`INFANTRY.md`). More vehicles, and what tanks should crash through, are on the list in `ROADMAP.md`.
 
 ## LARS-2 (built)
 
