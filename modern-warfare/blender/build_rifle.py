@@ -1,6 +1,6 @@
 """
 Builds the assault rifle, a short 5.56 mm gun of the kind many European armies carry: its model, its magazine and the
-pictures of it and its rounds in the inventory. Its sounds come from build_cannon_sounds.py.
+pictures of it and its rounds in the inventory. Its sounds come from build_gun_sounds.py.
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
         --python modern-warfare/blender/build_rifle.py [-- preview]
@@ -119,14 +119,14 @@ def rifle(s: Sheet) -> Part:
     return p
 
 
-def red_dot(p: Part) -> None:
+def red_dot(p: Part, height: float = SIGHT, z: float = SIGHT_Z, rail: float = 0.0805) -> None:
     """A short tube on a raised mount, open to look through."""
-    front, back = SIGHT_Z - 0.026, SIGHT_Z + 0.026
-    along(p, -0.0125, 0.0805, 0.0125, 0.0900, back - 0.004, front + 0.004, "optic")
-    along(p, -0.0070, 0.0900, 0.0070, SIGHT - GLASS - 0.002, back - 0.010, front + 0.010, "optic")
+    front, back = z - 0.026, z + 0.026
+    along(p, -0.0125, rail, 0.0125, rail + 0.0095, back - 0.004, front + 0.004, "optic")
+    along(p, -0.0070, rail + 0.0095, 0.0070, height - GLASS - 0.002, back - 0.010, front + 0.010, "optic")
     p.lathe([("optic", [(GLASS, front - 0.0), (GLASS + 0.0045, front), (GLASS + 0.0045, back), (GLASS, back)]),
-             ("dark", [(GLASS, back), (GLASS, front)])], Matrix.Translation((0, SIGHT, 0)) @ frame(axis="z"), 14)
-    turret = Matrix.Translation((GLASS + 0.003, SIGHT, SIGHT_Z)) @ frame(axis="x")
+             ("dark", [(GLASS, back), (GLASS, front)])], Matrix.Translation((0, height, 0)) @ frame(axis="z"), 14)
+    turret = Matrix.Translation((GLASS + 0.003, height, z)) @ frame(axis="x")
     p.lathe([("knob", [(0.0085, 0.0), (0.0085, 0.009)])], turret, 8)
     p.disc("knob", 0.0085, 0.009, turret, 8)
 
@@ -218,4 +218,5 @@ def main() -> None:
                          ((-1.5, 0.17, -0.14), (0, 0.17, -0.14), 60), ((0, 0.17 + SIGHT, 0.55), (0, 0.17 + SIGHT, -1), 35)])
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,19 +1,28 @@
 package com.conasg.modernwarfare.core.gun;
 
-/** The parts of a reload that can be heard, and when they come as a share of a reload with a round left in the gun. */
+/**
+ * The parts of a reload that can be heard, and when they come as a share of a reload with a round left in the gun. A gun fed
+ * from a belt has a cover over it, which has to be opened first.
+ */
 public enum ReloadStep {
-    OUT(0.20),
-    IN(0.70),
-    /** Only after the last round. The bolt was held back, and now goes home. */
-    BOLT(1.08);
+    OPEN(Double.NaN, 0.13),
+    /** The old magazine, or the box with the old belt, comes off. */
+    OUT(0.20, 0.28),
+    IN(0.70, 0.60),
+    CLOSE(Double.NaN, 0.83),
+    /** Only after the last round. The bolt goes home, or is pulled back by its handle. */
+    BOLT(1.08, 1.06);
 
-    private final double share;
+    private final double magazine;
+    private final double belt;
 
-    ReloadStep(double share) {
-        this.share = share;
+    ReloadStep(double magazine, double belt) {
+        this.magazine = magazine;
+        this.belt = belt;
     }
 
-    public double share() {
-        return share;
+    /** Not a number if this gun has no such step. */
+    public double share(GunKind gun) {
+        return gun.isBeltFed() ? belt : magazine;
     }
 }

@@ -71,7 +71,7 @@ Not in the mod yet. Napalm is the nearest thing.
 | :--- | :--- | :--- |
 | Grenades (done, see `INFANTRY.md`) | Smoke, frag, incendiary, flashbang, tear gas | |
 | Mines and charges (done, see `INFANTRY.md`) | Anti-tank mine, anti-personnel mine, Claymore, C4 | Explosions and damage to tracks |
-| Guns (rifle done, see `INFANTRY.md`) | Rifle (HK416), light machine gun (FN Minimi), marksman rifle (HK417) | Bullets from the vehicles' machine guns (`Shells`) |
+| Guns (rifle and light machine gun done, see `INFANTRY.md`) | Rifle (HK416), light machine gun (FN Minimi), marksman rifle (HK417) | Bullets from the vehicles' machine guns (`Shells`) |
 | Rockets and missiles | AT4, Javelin, Stinger | The TOW and Hellfire, the anti-air rocket, decoys and warnings |
 | Other | Directed drone jammer, 81 mm mortar | The EM jammer, and the howitzer's flight and aiming |
 

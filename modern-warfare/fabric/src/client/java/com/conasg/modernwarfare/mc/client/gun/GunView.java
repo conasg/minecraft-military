@@ -19,25 +19,23 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * The gun as its owner sees it, with both hands on it. The numbers of the sight must match {@code build_rifle.py}. The red
+ * The gun as its owner sees it, with both hands on it. The numbers of the sight must match {@code build_rifle.py}
+ * and {@code build_machine_gun.py}. The red
  * dot is where the line from the eye along the barrel crosses the glass, so it stays true however the gun moves.
  */
 public final class GunView {
 
     private static final RenderType GLOW = RenderTypes.eyes(ModernWarfare.id("textures/entity/white.png"));
 
-    private static final float SIGHT = 0.120f;
-    private static final float SIGHT_Z = -0.035f;
     private static final float GLASS = 0.0168f;
     /** How far the glass is from the eye. */
     private static final float RELIEF = 0.175f;
     private static final float DOT = 0.00062f;
 
-    private static final Vector3f AT_HIP = new Vector3f(0.165f, -0.205f, -0.42f);
-    private static final Vector3f GRIP = new Vector3f(0.004f, -0.052f, 0.052f);
     private static final Vector3f RIGHT_ELBOW = new Vector3f(0.34f, -0.62f, 0.86f);
     private static final Vector3f ELBOW_OUT = new Vector3f(0.95f, -0.50f, 0.62f);
     private static final Vector3f LEFT_ELBOW = new Vector3f(-0.40f, -0.62f, 0.74f);
+    private static final Vector3f LEFT_ELBOW_OUT = new Vector3f(-0.80f, -0.72f, 0.50f);
     private static final float ARM = 0.40f;
     private static final float ARM_LONG = 1.05f;
 
@@ -50,6 +48,19 @@ public final class GunView {
     private static double seen;
 
     private GunView() {
+    }
+
+    /** How high over the barrel's line the sight is, how far back, and where the gun is held at the hip. */
+    private record Hold(float sight, float sightZ, Vector3f atHip) {
+        static final Hold RIFLE = new Hold(0.120f, -0.035f, new Vector3f(0.165f, -0.205f, -0.42f));
+        static final Hold MACHINE_GUN = new Hold(0.155f, -0.085f, new Vector3f(0.175f, -0.225f, -0.42f));
+
+        static Hold of(GunKind kind) {
+            return switch (kind) {
+                case ASSAULT_RIFLE -> RIFLE;
+                case LIGHT_MACHINE_GUN -> MACHINE_GUN;
+            };
+        }
     }
 
     /** Draws one of the player's bare or sleeved arms, hand at the bottom. */
@@ -72,6 +83,8 @@ public final class GunView {
         if (kind == null) {
             return;
         }
+        GunMotion motion = GunMotion.of(kind);
+        Hold hold = Hold.of(kind);
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float aim = GunHands.aimed(partial);
         float run = GunHands.running(partial);
@@ -89,20 +102,21 @@ public final class GunView {
         // While running the swing of the gun itself is enough
         pose.last().pose().lerp(STILL, Math.max(aim, 0.6f * run));
         // Until it is drawn the game still puts away what was held before
-        boolean coming = drawn < GunMotion.DRAW.end();
-        pose.translate(Mth.lerp(aim, AT_HIP.x, 0), Mth.lerp(aim, AT_HIP.y, -SIGHT) - (coming ? 0 : 0.55f * lowered), Mth.lerp(aim, AT_HIP.z, -RELIEF - SIGHT_Z));
+        boolean coming = drawn < motion.draw().end();
+        pose.translate(Mth.lerp(aim, hold.atHip.x, 0), Mth.lerp(aim, hold.atHip.y, -hold.sight) - (coming ? 0 : 0.55f * lowered),
+                Mth.lerp(aim, hold.atHip.z, -RELIEF - hold.sightZ));
         sway(pose, GunHands.sway(), partial, run, hip);
         pose.rotate(Axis.YP.rotationDegrees(3.0f * hip));
         if (coming) {
-            move(pose, GunMotion.DRAW.at(drawn), hip);
+            move(pose, motion.draw().at(drawn), hip);
         }
         if (reload >= 0) {
-            move(pose, GunMotion.reload(share, empty), 1);
+            move(pose, motion.reload(share, empty), 1);
         }
         looks = Mth.lerp(0.25f, looks, GunHands.inspected(partial) > 0 ? 1 : 0);
         if (looks > 0.01f) {
             seen = GunHands.inspected(partial) > 0 ? GunHands.inspected(partial) : seen;
-            move(pose, GunMotion.INSPECT.at(seen), looks * hip);
+            move(pose, motion.inspect().at(seen), looks * hip);
         }
         pose.translate(0, 0.004f * shove * hip, shove * Mth.lerp(aim, 0.048f, 0.018f));
         pose.rotate(Axis.XP.rotationDegrees(shove * Mth.lerp(aim, 3.2f, 0.35f)));
@@ -110,23 +124,24 @@ public final class GunView {
         pose.rotate(Axis.YP.rotationDegrees((float) twist * 1.2f * hip));
 
         GunMeshes meshes = GunMeshes.of(kind);
-        meshes.submitGun(pose, out, light);
-        Vector3f left = vector(reload < 0 ? GunMotion.front() : GunMotion.hand(share, empty));
+        meshes.submitGun(pose, out, light, (float) motion.cover(share), GunHands.rested(partial));
+        Vector3f left = vector(reload < 0 ? motion.front() : motion.hand(share, empty));
         pose.pushPose();
-        if (reload >= 0 && GunMotion.isMagazineInHand(share)) {
-            Vector3f gone = new Vector3f(left).sub(vector(GunMotion.magazine()));
+        if (reload >= 0 && motion.isMagazineInHand(share)) {
+            Vector3f gone = new Vector3f(left).sub(vector(motion.magazine()));
             pose.translate(gone.x, gone.y, gone.z);
             pose.rotate(Axis.XP.rotationDegrees(55 * gone.y)); // tips over as it goes down
         }
         meshes.submitMagazine(pose, out, light);
         pose.popPose();
         if (aim > 0.5f) {
-            redDot(pose, out);
+            redDot(pose, out, hold);
         }
         // The elbow goes out to the side while there is something to see behind it
         float busy = reload < 0 ? looks * hip : Mth.smoothstep(Math.clamp(Math.min(reload / 0.14f, (1 - reload) / 0.14f), 0, 1));
-        arm(pose, arms, HumanoidArm.RIGHT, GRIP, new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy));
-        arm(pose, arms, HumanoidArm.LEFT, left, LEFT_ELBOW);
+        arm(pose, arms, HumanoidArm.RIGHT, vector(motion.grip(share, reload >= 0 && empty)), new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy));
+        // Reaching over the gun it comes from the side, or it would hide what it does
+        arm(pose, arms, HumanoidArm.LEFT, left, new Vector3f(LEFT_ELBOW).lerp(LEFT_ELBOW_OUT, Mth.smoothstep(Math.clamp(left.y / 0.09f, 0, 1))));
         pose.popPose();
     }
 
@@ -159,10 +174,10 @@ public final class GunView {
         pose.rotate(Axis.ZP.rotationDegrees((float) by[5] * share));
     }
 
-    private static void redDot(PoseStack pose, SubmitNodeCollector out) {
+    private static void redDot(PoseStack pose, SubmitNodeCollector out, Hold hold) {
         Vector3f eye = pose.last().pose().invertAffine(new Matrix4f()).mul(STILL).transformPosition(new Vector3f());
         float x = eye.x;
-        float y = eye.y - SIGHT;
+        float y = eye.y - hold.sight;
         if (x * x + y * y > GLASS * GLASS) {
             return; // the eye is not behind it
         }
@@ -175,7 +190,7 @@ public final class GunView {
                 for (float[] row : rows) {
                     float[][] corners = {{-row[2], row[0]}, {row[2], row[0]}, {row[2], row[1]}, {-row[2], row[1]}};
                     for (float[] c : corners) {
-                        vc.addVertex(p, eye.x + c[0], eye.y + c[1], SIGHT_Z + i * 0.0002f).setColor(colour).setUv(0.5f, 0.5f)
+                        vc.addVertex(p, eye.x + c[0], eye.y + c[1], hold.sightZ + i * 0.0002f).setColor(colour).setUv(0.5f, 0.5f)
                                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(p, 0, 0, 1);
                     }
                 }

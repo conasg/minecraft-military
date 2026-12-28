@@ -1,0 +1,23 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/light_machine_gun"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "modern_warfare:item/light_machine_gun_held",
+      "model": {
+        "type": "modern_warfare:gun",
+        "kind": "light_machine_gun"
+      }
+    }
+  }
+}

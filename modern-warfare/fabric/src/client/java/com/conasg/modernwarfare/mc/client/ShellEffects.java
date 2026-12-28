@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
+import com.conasg.modernwarfare.mc.gun.GunItem;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
@@ -282,6 +283,11 @@ public final class ShellEffects {
         SmokePuffs.add(muzzle.add(way.scale(0.1)), way.scale(2.2).add(SmokePuffs.jitter(0.25)).add(0, 0.35, 0),
                 3.0f, 0.05f, 0.32f, 0.5f, SmokePuffs.Look.grey(WHITE, 0.10f), 0f, 0);
         double away = ears(mc).distanceTo(muzzle);
+        if (shooter != null && shooter.getMainHandItem().getItem() instanceof GunItem gun && gun.kind().soundsAsOne()) {
+            Muzzle end = Muzzle.of(shooter);
+            MachineGunSound.heard(shooter, () -> end.at(1.0f), away);
+            return;
+        }
         float near = (float) Mth.clamp(1.4 - away / FAR, 0.0, 1.0);
         if (near > 0.02f) {
             play(ModernWarfareSounds.RIFLE_FIRE, muzzle, near, away);

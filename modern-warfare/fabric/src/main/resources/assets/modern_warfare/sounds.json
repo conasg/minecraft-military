@@ -1020,5 +1020,81 @@
         "attenuation_distance": 10
       }
     ]
+  },
+  "light_machine_gun_fire": {
+    "subtitle": "subtitles.modern_warfare.machine_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_fire1",
+        "attenuation_distance": 180
+      },
+      {
+        "name": "modern_warfare:light_machine_gun_fire2",
+        "attenuation_distance": 180
+      }
+    ]
+  },
+  "light_machine_gun": {
+    "subtitle": "subtitles.modern_warfare.machine_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun",
+        "attenuation_distance": 180
+      }
+    ]
+  },
+  "light_machine_gun_end": {
+    "subtitle": "subtitles.modern_warfare.machine_gun",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_end",
+        "attenuation_distance": 180
+      }
+    ]
+  },
+  "light_machine_gun_open": {
+    "subtitle": "subtitles.modern_warfare.gun_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_open",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "light_machine_gun_close": {
+    "subtitle": "subtitles.modern_warfare.gun_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_close",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "light_machine_gun_box_out": {
+    "subtitle": "subtitles.modern_warfare.gun_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_box_out",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "light_machine_gun_box_in": {
+    "subtitle": "subtitles.modern_warfare.gun_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_box_in",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "light_machine_gun_bolt": {
+    "subtitle": "subtitles.modern_warfare.gun_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_bolt",
+        "attenuation_distance": 14
+      }
+    ]
   }
 }

@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.gun.GunMotion;
 import com.conasg.modernwarfare.core.gun.GunSway;
 import com.conasg.modernwarfare.core.gun.Recoil;
 import com.conasg.modernwarfare.core.gun.ReloadStep;
+import com.conasg.modernwarfare.core.gun.Support;
 import com.conasg.modernwarfare.core.gun.Trigger;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
@@ -12,6 +13,7 @@ import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.ShellEffects;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
+import com.conasg.modernwarfare.mc.gun.GunRest;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -59,6 +61,9 @@ public final class GunHands {
     /** Ticks since the gun was taken in hand, and since somebody began to look it over, or -1. */
     private static int drawn;
     private static int inspected = -1;
+    private static Support support = Support.STANDING;
+    private static float rest;
+    private static float restBefore;
     private static long lastFrame;
 
     private GunHands() {
@@ -105,6 +110,16 @@ public final class GunHands {
     /** From 0 to 1, or -1 without a reload. */
     static float reloaded(float partialTick) {
         return reload < 0 || held == null ? -1 : Math.min(1, (reload + partialTick) / held.reloadTicks(empty));
+    }
+
+    /** Whether the gun lies on something. */
+    static boolean isRested() {
+        return support == Support.RESTED;
+    }
+
+    /** How far the bipod is folded out. */
+    static float rested(float partialTick) {
+        return Mth.smoothstep(Mth.lerp(partialTick, restBefore, rest));
     }
 
     static boolean wasEmpty() {
@@ -163,6 +178,7 @@ public final class GunHands {
         boolean wantsLook = drain(INSPECT);
         aimBefore = aim;
         runBefore = run;
+        restBefore = rest;
         sinceShot = Math.min(RAISED, sinceShot + 1);
         awaited = Math.max(0, awaited - 1);
         int now = player == null ? -1 : player.getInventory().getSelectedSlot();
@@ -180,6 +196,8 @@ public final class GunHands {
         }
         if (kind == null || player == null) {
             run = 0;
+            rest = 0;
+            support = Support.STANDING;
             return;
         }
         if (++drawn == PUT_AWAY) {
@@ -191,7 +209,7 @@ public final class GunHands {
         boolean tapped = drain(mc.options.keyAttack) && mc.gui.screen() == null;
         ItemStack stack = player.getMainHandItem();
         boolean automatic = GunItem.isAutomatic(stack);
-        if (wantsMode && kind.automatic()) {
+        if (wantsMode && kind.hasSingle()) {
             automatic = !automatic;
             stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, automatic);
             ClientPlayNetworking.send(new GunHandling.Handle(false));
@@ -200,7 +218,7 @@ public final class GunHands {
         if (reload >= 0) {
             ReloadStep step = kind.stepAt(++reload, empty);
             if (step != null) {
-                player.playSound(GunHandling.sound(step), 0.7f, 1.0f);
+                player.playSound(GunHandling.sound(kind, step), 0.7f, 1.0f);
             }
             if (reload >= kind.reloadTicks(empty)) {
                 reload = -1;
@@ -226,8 +244,10 @@ public final class GunHands {
         if (aiming && aim <= 0) {
             player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.3f, 1.25f);
         }
-        aim = Math.clamp(aim + (aiming ? 1f : -1f) / GunHandling.AIM_TICKS, 0, 1);
-        inspected = inspected < 0 || inspected >= GunMotion.INSPECT.end() * 20 || trigger || aiming || reload >= 0 || player.isSprinting() ? -1 : inspected + 1;
+        aim = Math.clamp(aim + (aiming ? 1f : -1f) / kind.aimTicks(), 0, 1);
+        support = GunRest.supportOf(player, aim >= 1, moves.horizontalDistance());
+        rest = Math.clamp(rest + (isRested() ? 0.2f : -0.25f), 0, 1);
+        inspected = inspected < 0 || inspected >= GunMotion.of(kind).inspect().end() * 20 || trigger || aiming || reload >= 0 || player.isSprinting() ? -1 : inspected + 1;
         if (wantsLook && inspected < 0 && reload < 0 && !aiming && !trigger && !player.isSprinting()) {
             inspected = 0;
         }
@@ -241,7 +261,7 @@ public final class GunHands {
         stack.set(ModernWarfareRegistries.GUN_ROUNDS, rounds - 1);
         ClientPlayNetworking.send(new GunHandling.Fire(player.getYRot(), player.getXRot()));
         ShellEffects.firedByMe(player);
-        RECOIL.shot(kind, player.getRandom().nextDouble() * 2 - 1, aim >= 1, player.isCrouching());
+        RECOIL.shot(kind, player.getRandom().nextDouble() * 2 - 1, aim >= 1, support);
         sinceShot = 0;
     }
 

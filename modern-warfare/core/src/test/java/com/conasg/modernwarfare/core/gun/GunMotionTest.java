@@ -11,8 +11,8 @@ class GunMotionTest {
 
     private static final double[] STILL = new double[6];
 
-    private static double end(boolean empty) {
-        return GunKind.ASSAULT_RIFLE.reloadTicks(empty) / (double) GunKind.ASSAULT_RIFLE.reloadTicks(false);
+    private static double end(GunKind gun, boolean empty) {
+        return gun.reloadTicks(empty) / (double) gun.reloadTicks(false);
     }
 
     @Test
@@ -29,30 +29,52 @@ class GunMotionTest {
 
     @Test
     void everyMovementEndsWithTheGunBackInPlace() {
-        for (boolean empty : new boolean[] {false, true}) {
-            assertArrayEquals(STILL, GunMotion.reload(0, empty), 1e-9);
-            assertArrayEquals(STILL, GunMotion.reload(end(empty), empty), 1e-9);
-            assertArrayEquals(GunMotion.front(), GunMotion.hand(0, empty), 1e-9);
-            assertArrayEquals(GunMotion.front(), GunMotion.hand(end(empty), empty), 1e-9);
+        for (GunKind gun : GunKind.values()) {
+            GunMotion motion = GunMotion.of(gun);
+            for (boolean empty : new boolean[] {false, true}) {
+                double end = end(gun, empty);
+                assertArrayEquals(STILL, motion.reload(0, empty), 1e-9);
+                assertArrayEquals(STILL, motion.reload(end, empty), 1e-9);
+                assertArrayEquals(motion.front(), motion.hand(0, empty), 1e-9);
+                assertArrayEquals(motion.front(), motion.hand(end, empty), 1e-9);
+                assertArrayEquals(motion.grip(0, false), motion.grip(end, empty), 1e-9);
+                assertEquals(0, motion.cover(end), 1e-9);
+            }
+            assertArrayEquals(STILL, motion.draw().at(motion.draw().end()), 1e-9);
+            assertArrayEquals(STILL, motion.inspect().at(motion.inspect().end()), 1e-9);
         }
-        assertArrayEquals(STILL, GunMotion.DRAW.at(GunMotion.DRAW.end()), 1e-9);
-        assertArrayEquals(STILL, GunMotion.INSPECT.at(GunMotion.INSPECT.end()), 1e-9);
     }
 
     @Test
     void theHandHoldsTheMagazineWhenItIsHeardToLeaveAndToGoHome() {
-        for (ReloadStep step : new ReloadStep[] {ReloadStep.OUT, ReloadStep.IN}) {
-            assertArrayEquals(GunMotion.magazine(), GunMotion.hand(step.share(), true), 1e-9);
-            assertFalse(GunMotion.isMagazineInHand(step.share()));
+        for (GunKind gun : GunKind.values()) {
+            GunMotion motion = GunMotion.of(gun);
+            for (ReloadStep step : new ReloadStep[] {ReloadStep.OUT, ReloadStep.IN}) {
+                assertArrayEquals(motion.magazine(), motion.hand(step.share(gun), true), 1e-9);
+                assertFalse(motion.isMagazineInHand(step.share(gun)));
+            }
+            assertTrue(motion.isMagazineInHand(0.45));
+            assertTrue(motion.hand(0.42, false)[1] < -0.5, "the old one is swapped for the new one out of sight");
         }
-        assertTrue(GunMotion.isMagazineInHand(0.45));
-        assertTrue(GunMotion.hand(0.42, false)[1] < -0.5, "the old one is swapped for the new one out of sight");
+    }
+
+    @Test
+    void theCoverIsOpenWhileTheBoxIsChangedAndTheHandIsThereWhenItMoves() {
+        GunMotion motion = GunMotion.of(GunKind.LIGHT_MACHINE_GUN);
+        for (ReloadStep step : new ReloadStep[] {ReloadStep.OUT, ReloadStep.IN}) {
+            assertEquals(102, motion.cover(step.share(GunKind.LIGHT_MACHINE_GUN)), 1e-9);
+        }
+        for (ReloadStep step : new ReloadStep[] {ReloadStep.OPEN, ReloadStep.CLOSE}) {
+            assertEquals(0, motion.cover(step.share(GunKind.LIGHT_MACHINE_GUN)), 1e-9);
+            assertTrue(motion.hand(step.share(GunKind.LIGHT_MACHINE_GUN), true)[1] > 0.1, "on top of the gun");
+        }
+        assertEquals(0, GunMotion.of(GunKind.ASSAULT_RIFLE).cover(0.5), 1e-9);
     }
 
     @Test
     void theGunTwistsWithAShotAndIsStillAgainSoon() {
         Recoil recoil = new Recoil();
-        recoil.shot(GunKind.ASSAULT_RIFLE, 1, false, false);
+        recoil.shot(GunKind.ASSAULT_RIFLE, 1, false, Support.STANDING);
         double most = 0;
         for (int i = 0; i < 60; i++) {
             recoil.after(1 / 60.0);

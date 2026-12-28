@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
+import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.ReloadStep;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -48,7 +50,7 @@ public final class GunStance {
     }
 
     /** @param reload from 0 to 1, or -1 */
-    private record Pose(float raised, float kick, float reload, float run) {
+    private record Pose(GunKind kind, float raised, float kick, float reload, float run) {
     }
 
     /** Somebody has fired. */
@@ -57,12 +59,13 @@ public final class GunStance {
     }
 
     public static void mark(Avatar avatar, AvatarRenderState state, float partialTick) {
-        boolean holds = avatar.getMainHandItem().getItem() instanceof GunItem && !avatar.isPassenger() && !avatar.isVisuallySwimming()
+        boolean holds = !avatar.isPassenger() && !avatar.isVisuallySwimming()
                 && !avatar.isFallFlying() && !avatar.isSleeping();
-        state.setData(POSE, holds ? ALL.computeIfAbsent(avatar, e -> new GunStance()).at(avatar, avatar.tickCount + partialTick) : null);
+        state.setData(POSE, holds && avatar.getMainHandItem().getItem() instanceof GunItem gun
+                ? ALL.computeIfAbsent(avatar, e -> new GunStance()).at(gun.kind(), avatar, avatar.tickCount + partialTick) : null);
     }
 
-    private Pose at(Avatar avatar, float now) {
+    private Pose at(GunKind kind, Avatar avatar, float now) {
         float passed = Math.clamp(now - seenAt, 0, 20);
         seenAt = now;
         int length = GunHandling.reloadOf(avatar);
@@ -74,7 +77,7 @@ public final class GunStance {
             raised = 1; // nobody fires at their own feet
         }
         float since = Math.max(0, now - shotAt);
-        return new Pose(Mth.smoothstep(raised), since < 8 ? (float) Math.exp(-since / 1.4) : 0, reload, avatar.isSprinting() ? 1 : 0);
+        return new Pose(kind, Mth.smoothstep(raised), since < 8 ? (float) Math.exp(-since / 1.4) : 0, reload, avatar.isSprinting() ? 1 : 0);
     }
 
     public static void pose(PlayerModel model, AvatarRenderState state) {
@@ -103,7 +106,9 @@ public final class GunStance {
         Vector3f reach = new Vector3f(way).mul(HANDGUARD).add(grip);
         if (busy > 0) {
             Vector3f magazine = new Vector3f(way).mul(MAGAZINE).add(grip).add(0, 3, 0);
-            float down = Mth.smoothstep(Math.clamp(Math.min((pose.reload - 0.16f) / 0.12f, (0.62f - pose.reload) / 0.14f), 0, 1));
+            float from = (float) ReloadStep.OUT.share(pose.kind);
+            float to = (float) ReloadStep.IN.share(pose.kind);
+            float down = Mth.smoothstep(Math.clamp(Math.min((pose.reload - from + 0.02f) / 0.10f, (to - pose.reload) / 0.12f), 0, 1));
             reach.lerp(magazine, busy).lerp(BELT, down);
         }
         aim(front, reach.normalize(), hand);

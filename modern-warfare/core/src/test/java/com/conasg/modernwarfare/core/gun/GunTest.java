@@ -12,10 +12,11 @@ import org.junit.jupiter.api.Test;
 class GunTest {
 
     private static final GunKind RIFLE = GunKind.ASSAULT_RIFLE;
+    private static final GunKind MACHINE_GUN = GunKind.LIGHT_MACHINE_GUN;
 
     /** @return how wide a bullet may go at this distance, in blocks */
     private static double strays(boolean aimed, double speed, double distance) {
-        return Math.tan(Math.toRadians(RIFLE.spread(aimed, speed, false, false))) * distance;
+        return Math.tan(Math.toRadians(RIFLE.spread(aimed, speed, Support.STANDING, false))) * distance;
     }
 
     @Test
@@ -24,8 +25,8 @@ class GunTest {
         assertTrue(strays(true, 4.3, 100) > 0.6, "walking spoils it");
         assertTrue(strays(false, 0, 8) < 0.45, "from the hip it is good across a room");
         assertTrue(strays(false, 0, 30) > 0.9, "but not across a street");
-        assertTrue(RIFLE.spread(true, 0, true, false) < RIFLE.spread(true, 0, false, false));
-        assertTrue(RIFLE.spread(true, 0, false, true) > 2);
+        assertTrue(RIFLE.spread(true, 0, Support.CROUCHED, false) < RIFLE.spread(true, 0, Support.STANDING, false));
+        assertTrue(RIFLE.spread(true, 0, Support.STANDING, true) > 2);
     }
 
     @Test
@@ -96,7 +97,7 @@ class GunTest {
     @Test
     void theEyeRisesAtOnceAndSinksPartOfTheWayBack() {
         Recoil recoil = new Recoil();
-        recoil.shot(RIFLE, 0.5, true, false);
+        recoil.shot(RIFLE, 0.5, true, Support.STANDING);
         double up = 0;
         double most = 0;
         double right = 0;
@@ -120,7 +121,7 @@ class GunTest {
             Recoil recoil = new Recoil();
             for (int frame = 0; frame < rates[k]; frame++) {
                 if (frame % (rates[k] / 10) == 0) {
-                    recoil.shot(RIFLE, 0, true, false);
+                    recoil.shot(RIFLE, 0, true, Support.STANDING);
                 }
                 ends[k] += recoil.after(1.0 / rates[k]).up();
             }
@@ -140,5 +141,60 @@ class GunTest {
         assertEquals(2, full);
         assertEquals(3, empty);
         assertNull(RIFLE.stepAt(0, true));
+    }
+
+    /** How far a burst of two seconds lifts the eye of somebody who does not hold it down. */
+    private static double climbs(GunKind gun, Support support) {
+        Recoil recoil = new Recoil();
+        Trigger trigger = new Trigger();
+        double up = 0;
+        for (int tick = 0; tick < 40; tick++) {
+            if (trigger.tick(gun, true, true, tick == 0, true)) {
+                recoil.shot(gun, 0, true, support);
+            }
+            up += recoil.after(0.05).up();
+        }
+        return up;
+    }
+
+    @Test
+    void aMachineGunIsWildStandingAndSteadyOnARest() {
+        assertTrue(climbs(MACHINE_GUN, Support.STANDING) > 1.8 * climbs(RIFLE, Support.STANDING));
+        assertTrue(climbs(MACHINE_GUN, Support.CROUCHED) < climbs(RIFLE, Support.STANDING));
+        assertTrue(climbs(MACHINE_GUN, Support.RESTED) < 2.5, "on a rest it climbs by " + climbs(MACHINE_GUN, Support.RESTED));
+        double rested = Math.tan(Math.toRadians(MACHINE_GUN.spread(true, 0, Support.RESTED, false))) * 200;
+        assertTrue(rested < 0.3, "hits somebody at 200 blocks: strays by " + rested);
+        assertTrue(MACHINE_GUN.spread(true, 0, Support.STANDING, false) > 2 * RIFLE.spread(true, 0, Support.STANDING, false));
+    }
+
+    @Test
+    void aMachineGunFiresEightHundredAMinuteInEvenTurns() {
+        Trigger trigger = new Trigger();
+        RateLimit limit = new RateLimit();
+        int fired = 0;
+        int last = -1;
+        for (int tick = 0; tick < 600; tick++) {
+            if (trigger.tick(MACHINE_GUN, true, true, tick == 0, true)) {
+                assertTrue(last < 0 || tick - last <= 2);
+                assertTrue(limit.allows(tick, MACHINE_GUN), "the server agrees");
+                last = tick;
+                fired++;
+            }
+        }
+        assertEquals(400, fired, 1);
+        assertTrue(MACHINE_GUN.soundsAsOne() && !RIFLE.soundsAsOne());
+        assertFalse(MACHINE_GUN.hasSingle());
+    }
+
+    @Test
+    void aBeltTakesFourStepsAndAFifthWhenEmpty() {
+        int full = 0;
+        int empty = 0;
+        for (int tick = 0; tick <= MACHINE_GUN.reloadTicks(true); tick++) {
+            full += tick <= MACHINE_GUN.reloadTicks(false) && MACHINE_GUN.stepAt(tick, false) != null ? 1 : 0;
+            empty += MACHINE_GUN.stepAt(tick, true) != null ? 1 : 0;
+        }
+        assertEquals(4, full);
+        assertEquals(5, empty);
     }
 }

@@ -66,6 +66,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.JAMMER_ITEM,
                 ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM,
                 ModernWarfareRegistries.ASSAULT_RIFLE,
+                ModernWarfareRegistries.LIGHT_MACHINE_GUN,
                 ModernWarfareRegistries.RIFLE_ROUNDS,
                 ModernWarfareRegistries.FRAG_GRENADE,
                 ModernWarfareRegistries.SMOKE_GRENADE_ITEM,

@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderers;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -22,16 +24,30 @@ import java.util.function.Consumer;
 /** The models of guns and their magazines, and how the game draws them in other people's hands and on the ground. */
 public final class GunMeshes {
 
+    /** These must match {@code build_machine_gun.py}. */
+    private static final float COVER_HINGE_Y = 0.084f;
+    private static final float COVER_HINGE_Z = -0.175f;
+    private static final float BIPOD_HINGE_Y = 0.022f;
+    private static final float BIPOD_HINGE_Z = -0.425f;
+    private static final float LEGS_OUT = 98;
+
     private static final Map<GunKind, GunMeshes> ALL = new ConcurrentHashMap<>();
 
     private final ObjEntityMesh gun;
     private final ObjEntityMesh magazine;
+    /** Of a gun fed from a belt only. */
+    @Nullable
+    private final ObjEntityMesh cover;
+    @Nullable
+    private final ObjEntityMesh bipod;
     private final RenderType paint;
 
     private GunMeshes(GunKind kind) {
         var files = Minecraft.getInstance().getResourceManager();
         gun = ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + ".obj"));
         magazine = ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_magazine.obj"));
+        cover = kind.isBeltFed() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_cover.obj")) : null;
+        bipod = kind.isBeltFed() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_bipod.obj")) : null;
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + kind.id() + ".png"));
     }
 
@@ -43,8 +59,27 @@ public final class GunMeshes {
         SpecialModelRenderers.ID_MAPPER.put(ModernWarfare.id("gun"), Unbaked.CODEC);
     }
 
-    void submitGun(PoseStack pose, SubmitNodeCollector out, int light) {
+    /**
+     * @param opened how far the cover over the belt stands open, in degrees
+     * @param legs   how far the bipod is folded out, up to 1
+     */
+    void submitGun(PoseStack pose, SubmitNodeCollector out, int light, float opened, float legs) {
         gun.submitWhole(pose, out, paint, light);
+        if (cover != null) {
+            hinged(cover, COVER_HINGE_Y, COVER_HINGE_Z, -opened, pose, out, light);
+        }
+        if (bipod != null) {
+            hinged(bipod, BIPOD_HINGE_Y, BIPOD_HINGE_Z, LEGS_OUT * legs, pose, out, light);
+        }
+    }
+
+    private void hinged(ObjEntityMesh part, float y, float z, float degrees, PoseStack pose, SubmitNodeCollector out, int light) {
+        pose.pushPose();
+        pose.translate(0, y, z);
+        pose.rotate(Axis.XP.rotationDegrees(degrees));
+        pose.translate(0, -y, -z);
+        part.submitWhole(pose, out, paint, light);
+        pose.popPose();
     }
 
     void submitMagazine(PoseStack pose, SubmitNodeCollector out, int light) {
@@ -74,15 +109,15 @@ public final class GunMeshes {
         public void submit(PoseStack pose, SubmitNodeCollector out, int light, int overlay, boolean foil, int outline) {
             pose.pushPose();
             pose.translate(0.5f, 0.5f, 0.5f);
-            of(kind).submitGun(pose, out, light);
+            of(kind).submitGun(pose, out, light, 0, 0);
             of(kind).submitMagazine(pose, out, light);
             pose.popPose();
         }
 
         @Override
         public void getExtents(Consumer<Vector3fc> out) {
-            out.accept(new Vector3f(0.47f, 0.33f, -0.10f));
-            out.accept(new Vector3f(0.53f, 0.64f, 0.81f));
+            out.accept(new Vector3f(0.44f, 0.33f, -0.22f));
+            out.accept(new Vector3f(0.55f, 0.68f, 0.86f));
         }
     }
 }

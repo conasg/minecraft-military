@@ -1,9 +1,11 @@
 package com.conasg.modernwarfare.mc.gametest;
 
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.Support;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
+import com.conasg.modernwarfare.mc.gun.GunRest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -119,5 +121,44 @@ public final class GunGameTests {
                     player.getMainHandItem().set(ModernWarfareRegistries.GUN_ROUNDS, 3);
                     check(!GunHandling.reload(player), "nothing left to put in");
                 }).thenExecute(player::discard).thenSucceed();
+    }
+
+    private static void giveMachineGun(ServerPlayer player, int rounds) {
+        ItemStack gun = new ItemStack(ModernWarfareRegistries.LIGHT_MACHINE_GUN);
+        gun.set(ModernWarfareRegistries.GUN_ROUNDS, rounds);
+        player.setItemInHand(InteractionHand.MAIN_HAND, gun);
+    }
+
+    /** Eight hundred a minute, and no single shots. */
+    public void machineGunFires(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        giveMachineGun(player, 200);
+        int[] fired = new int[1];
+        helper.startSequence().thenIdle(5).thenExecuteFor(60, () -> fired[0] += GunHandling.fire(player, 0, -80) ? 1 : 0).thenExecute(() -> {
+            check(fired[0] >= 40 && fired[0] <= 48, "fired " + fired[0]);
+            check(GunItem.rounds(player.getMainHandItem()) == 200 - fired[0], "each shot takes a round");
+            check(GunItem.isAutomatic(player.getMainHandItem()), "always automatic");
+        }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** On a block or a wall it is steady, but not in the open, against something high, or on the move. */
+    public void machineGunRestsAndReloads(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 99);
+        player.getInventory().setItem(21, new ItemStack(ModernWarfareRegistries.RIFLE_ROUNDS, 99));
+        giveMachineGun(player, 0);
+        player.setYRot(-90); // toward +x
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            check(GunRest.supportOf(player, true, 0) == Support.STANDING, "nothing there");
+            helper.setBlock(new BlockPos(2, 1, 4), Blocks.STONE);
+            check(GunRest.supportOf(player, true, 0) == Support.RESTED, "a block holds it");
+            check(GunRest.supportOf(player, false, 0) == Support.STANDING, "only while aiming");
+            check(GunRest.supportOf(player, true, 0.2) == Support.STANDING, "not while walking");
+            helper.setBlock(new BlockPos(2, 2, 4), Blocks.STONE);
+            check(GunRest.supportOf(player, true, 0) == Support.STANDING, "a wall as high as the eye is in the way");
+            check(GunHandling.reload(player), "there are 198");
+        }).thenIdle(GunKind.LIGHT_MACHINE_GUN.reloadTicks(true) + 3).thenExecute(() -> {
+            check(GunItem.rounds(player.getMainHandItem()) == 198, "it holds " + GunItem.rounds(player.getMainHandItem()));
+            check(GunItem.carried(player, GunKind.LIGHT_MACHINE_GUN) == 0, "all are in the belt");
+        }).thenExecute(player::discard).thenSucceed();
     }
 }

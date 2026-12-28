@@ -101,6 +101,14 @@ public final class ModernWarfareSounds {
     public static final SoundEvent RIFLE_BOLT = registerSound("rifle_bolt");
     public static final SoundEvent RIFLE_EMPTY = registerSound("rifle_empty");
     public static final SoundEvent RIFLE_RUSTLE = registerSound("rifle_rustle");
+    public static final SoundEvent LIGHT_MACHINE_GUN_FIRE = registerSound("light_machine_gun_fire");
+    public static final SoundEvent LIGHT_MACHINE_GUN_LOOP = registerSound("light_machine_gun");
+    public static final SoundEvent LIGHT_MACHINE_GUN_END = registerSound("light_machine_gun_end");
+    public static final SoundEvent LIGHT_MACHINE_GUN_OPEN = registerSound("light_machine_gun_open");
+    public static final SoundEvent LIGHT_MACHINE_GUN_CLOSE = registerSound("light_machine_gun_close");
+    public static final SoundEvent LIGHT_MACHINE_GUN_BOX_OUT = registerSound("light_machine_gun_box_out");
+    public static final SoundEvent LIGHT_MACHINE_GUN_BOX_IN = registerSound("light_machine_gun_box_in");
+    public static final SoundEvent LIGHT_MACHINE_GUN_BOLT = registerSound("light_machine_gun_bolt");
     public static final SoundEvent GRENADE_PIN = registerSound("grenade_pin");
     public static final SoundEvent FLASHBANG = registerSound("flashbang");
     public static final SoundEvent GRENADE_HISS = registerSound("grenade_hiss");

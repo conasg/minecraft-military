@@ -38,9 +38,6 @@ import java.util.UUID;
  */
 public final class GunHandling {
 
-    /** Ticks until the sight is at the eye. The player's game draws it getting there. */
-    public static final int AIM_TICKS = 4;
-
     /** On somebody who reloads: how many ticks it takes them. Sent to everyone near, who see their hands do it. */
     private static final AttachmentType<Integer> RELOADING = AttachmentRegistry.create(ModernWarfare.id("gun_reload"),
             b -> b.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
@@ -111,7 +108,8 @@ public final class GunHandling {
         }
         stack.set(ModernWarfareRegistries.GUN_ROUNDS, GunItem.rounds(stack) - 1);
         Vec3 moves = player.getKnownMovement();
-        double strays = kind.spread(isAimed(player), moves.horizontalDistance() * 20, player.isCrouching(), !player.onGround());
+        boolean aimed = isAimed(player, kind);
+        double strays = kind.spread(aimed, moves.horizontalDistance() * 20, GunRest.supportOf(player, aimed, moves.horizontalDistance()), !player.onGround());
         RandomSource random = player.getRandom();
         // Evenly over a disc, or most bullets would go close to its middle
         double off = strays * Math.sqrt(random.nextDouble());
@@ -123,8 +121,8 @@ public final class GunHandling {
         return true;
     }
 
-    private static boolean isAimed(ServerPlayer player) {
-        return player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem && player.getTicksUsingItem() >= AIM_TICKS - 1;
+    private static boolean isAimed(ServerPlayer player, GunKind kind) {
+        return player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem && player.getTicksUsingItem() >= kind.aimTicks() - 1;
     }
 
     /** @return whether there is anything to put in */
@@ -150,7 +148,7 @@ public final class GunHandling {
 
     private static void changeMode(ServerPlayer player) {
         ItemStack stack = player.getMainHandItem();
-        if (stack.getItem() instanceof GunItem gun && gun.kind().automatic()) {
+        if (stack.getItem() instanceof GunItem gun && gun.kind().hasSingle()) {
             stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, !GunItem.isAutomatic(stack));
         }
     }
@@ -169,7 +167,7 @@ public final class GunHandling {
         }
         ReloadStep step = hands.kind.stepAt(++hands.reload, hands.empty);
         if (step != null) { // the player's own game has played it already
-            player.level().playSound(player, player.blockPosition(), sound(step), SoundSource.PLAYERS, 0.7f, 1.0f);
+            player.level().playSound(player, player.blockPosition(), sound(hands.kind, step), SoundSource.PLAYERS, 0.7f, 1.0f);
         }
         if (hands.reload >= hands.kind.reloadTicks(hands.empty)) {
             hands.reload = -1;
@@ -192,11 +190,14 @@ public final class GunHandling {
         gun.set(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine() - missing);
     }
 
-    public static SoundEvent sound(ReloadStep step) {
+    public static SoundEvent sound(GunKind kind, ReloadStep step) {
+        boolean belt = kind.isBeltFed();
         return switch (step) {
-            case OUT -> ModernWarfareSounds.RIFLE_MAGAZINE_OUT;
-            case IN -> ModernWarfareSounds.RIFLE_MAGAZINE_IN;
-            case BOLT -> ModernWarfareSounds.RIFLE_BOLT;
+            case OPEN -> ModernWarfareSounds.LIGHT_MACHINE_GUN_OPEN;
+            case OUT -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOX_OUT : ModernWarfareSounds.RIFLE_MAGAZINE_OUT;
+            case IN -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOX_IN : ModernWarfareSounds.RIFLE_MAGAZINE_IN;
+            case CLOSE -> ModernWarfareSounds.LIGHT_MACHINE_GUN_CLOSE;
+            case BOLT -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOLT : ModernWarfareSounds.RIFLE_BOLT;
         };
     }
 }

@@ -10,4 +10,6 @@ Only the sounds are free like that. The mod's code, models and animations are un
 into this project, which is MIT.
 
 `fire_long.ogg` is `assault_rifle/fire.ogg`, `machine_gun.ogg` is `light_machine_gun/fire.ogg`, the rustles are from
-`gun_rustle`, all others from `combat_rifle`. `build_gun_sounds.py` makes the game's sounds out of them.
+`gun_rustle`, `box_in.ogg` and `box_out.ogg` are the magazine of `service_rifle`, `cover_open.ogg` is `infantry_rifle/ejector.ogg`,
+`cover_close.ogg` is `assault_rifle/reload_ejector.ogg`, `handle_pull.ogg` and `handle_release.ogg` are the bolt of
+`bolt_action_rifle`, all others are from `combat_rifle`. `build_gun_sounds.py` makes the game's sounds out of them.

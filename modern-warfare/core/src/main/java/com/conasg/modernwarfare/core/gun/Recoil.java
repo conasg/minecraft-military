@@ -8,7 +8,6 @@ public final class Recoil {
 
     /** The share of each kick that comes back by itself. */
     private static final double RETURNS = 0.6;
-    private static final double CROUCHED = 0.75;
     private static final double FROM_THE_HIP = 1.25;
     /** Seconds until a third is left: of the way still to go up, of the way to sink back, and of the shove. */
     private static final double RISE = 0.028;
@@ -28,8 +27,8 @@ public final class Recoil {
     private double twisting;
 
     /** @param side between -1 and 1, by chance */
-    public void shot(GunKind gun, double side, boolean aimed, boolean crouching) {
-        double hard = (aimed ? 1 : FROM_THE_HIP) * (crouching ? CROUCHED : 1);
+    public void shot(GunKind gun, double side, boolean aimed, Support support) {
+        double hard = (aimed ? 1 : FROM_THE_HIP) * gun.unsteady(support);
         upToCome += gun.kick() * hard;
         toSink += gun.kick() * hard * RETURNS;
         sideToCome += gun.sway() * hard * side;

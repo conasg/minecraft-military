@@ -1,5 +1,5 @@
 """
-Makes the sounds of the rifle that people carry, and of the machine gun beside a vehicle's cannon, out of the recordings in ``samples/guns`` (free to use, see SOURCE.md
+Makes the sounds of the rifle that people carry, of the light machine gun, and of the machine gun beside a vehicle's cannon, out of the recordings in ``samples/guns`` (free to use, see SOURCE.md
 there). Needs only what Blender ships with:
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
@@ -74,11 +74,11 @@ rng = np.random.default_rng(750)
 gun = trim(load("machine_gun"))
 
 
-def burst(shot: np.ndarray) -> np.ndarray:
-    n = int(RATE * EVERY)
-    out = np.zeros(SHOTS * n)
+def burst(shot: np.ndarray, shots: int = SHOTS, every: float = EVERY) -> np.ndarray:
+    n = int(RATE * every)
+    out = np.zeros(shots * n)
     shot = shot * np.clip(np.arange(len(shot)) / RATE / 0.0015, 0, 1)  # no click where it is laid in
-    for k in range(SHOTS):
+    for k in range(shots):
         one = pitched(shot, rng.uniform(0.982, 1.018)) * rng.uniform(0.9, 1.0)
         np.add.at(out, (k * n + int(rng.uniform(0, 0.0015) * RATE) + np.arange(len(one))) % len(out), one)
     return out
@@ -116,3 +116,21 @@ loop("machine_gun_inside", burst(hull), 2.2, 0.7)
 echo = band(gun[int(0.05 * RATE):], 60, 5000)
 echo *= 1 - np.exp(-np.arange(len(echo)) / RATE / 0.010)
 save("machine_gun_end", echo, 0.55, 1.3, 0.7)
+
+# The light machine gun that people carry: the same rounds as the rifle, 800 a minute, so twelve shots fill 0.9 seconds. A
+# single shot has its own sound, as a loop can not be cut off fast enough for one
+for i, pitch in enumerate((1.07, 1.045), 1):
+    save(f"light_machine_gun_fire{i}", 1.5 * pitched(crisp(band(near, 35, 420, 2), 0.05, 0.25), pitch) + 0.8 * pitched(crisp(band(near, 420, 7000), 0.03, 0.16), pitch),
+         0.95, 0.9, 0.5)
+loop("light_machine_gun", burst(2.1 * pitched(boom, 1.07) + 0.85 * pitched(crisp(band(near, 420, 4600), 0.018, 0.05), 1.07), 12, 0.075), 2.2, 0.85)
+save("light_machine_gun_end", pitched(echo, 1.07), 0.55, 1.2, 0.7)
+save("light_machine_gun_open", pitched(trim(load("cover_open")), 0.92), 0.55, 0.45, 0.12)
+save("light_machine_gun_close", pitched(trim(load("cover_close")), 0.88), 0.75, 0.55, 0.2)
+save("light_machine_gun_box_out", pitched(trim(load("box_out")), 0.85), 0.55, 0.55, 0.12)
+save("light_machine_gun_box_in", pitched(trim(load("box_in")), 0.82), 0.65, 0.38, 0.1)
+pull, release = trim(load("handle_pull")), trim(load("handle_release"))
+both = np.zeros(int(0.75 * RATE))
+both[:min(len(pull), int(0.30 * RATE))] = 0.8 * pull[:int(0.30 * RATE)]
+start = int(0.22 * RATE)
+both[start:start + len(release)] += release[:len(both) - start]
+save("light_machine_gun_bolt", pitched(both, 0.92), 0.65, 0.75, 0.2)

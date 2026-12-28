@@ -15,8 +15,9 @@ public final class GunHud {
     private static final int WHITE = 0xFFFFFFFF;
     private static final int GREY = 0xFFB8BDC0;
     private static final int RED = 0xFFFF5A46;
+    private static final int GREEN = 0xFF8FE07A;
     private static final int AMBER = 0xFFFFD24A;
-    /** From here on the number turns red. */
+    /** From here on the number turns red, or from a tenth of a full gun. */
     private static final int LOW = 5;
 
     private GunHud() {
@@ -34,10 +35,11 @@ public final class GunHud {
         int x = g.guiWidth() / 2 + BESIDE_THE_HOTBAR;
         int y = g.guiHeight() - 20;
         String loaded = Integer.toString(rounds);
-        g.text(mc.font, loaded, x, y, rounds <= LOW ? RED : WHITE, true);
+        g.text(mc.font, loaded, x, y, rounds <= Math.max(LOW, kind.magazine() / 10) ? RED : WHITE, true);
         g.text(mc.font, " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind)), x + mc.font.width(loaded), y, GREY, true);
         boolean reloads = GunHands.isReloading();
-        g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (reloads ? "reloading" : GunItem.isAutomatic(stack) ? "automatic" : "single")),
-                x, y + 10, reloads ? AMBER : GREY, true);
+        boolean steady = GunHands.isRested();
+        g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (reloads ? "reloading" : steady ? "steady" : GunItem.isAutomatic(stack) ? "automatic" : "single")),
+                x, y + 10, reloads ? AMBER : steady ? GREEN : GREY, true);
     }
 }
