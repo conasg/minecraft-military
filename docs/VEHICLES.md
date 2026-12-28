@@ -284,6 +284,8 @@ Four stages, each playable:
    shells in the front wreck a Bradley, against 16 in the side. One that gets through also hurts whoever is behind it.
    Every small window is armoured glass that breaks after five bullets; shots then come in until its shutter is closed. A
    wrench mends it.
+   What is made to stop tanks (tank shells, TOW, Hellfire, the anti-tank launcher) knocks a Bradley or a howitzer out with the
+   first hit that gets in: engine and turret are dead and it burns, with 15 to 20 seconds to get out.
 4. **TOW missiles (built).** R goes on from the shells to the missiles, and the launcher swings out from the turret in two
    seconds. Each click fires one. It flies to wherever the cross is, so the gunner keeps the cross on the target until it
    strikes. Up to 110 blocks a second, 400 blocks of wire. The vehicle must stand still: if it rolls away, the gunner
@@ -311,7 +313,8 @@ How ours works:
   does it in 4. The round is seen going from its rack into the breech. Z goes from the wheel to the gunner's, loader's
   and commander's seats and back, so that one person can do it all.
 - **Armour.** 600 mm in front, 80 at the sides, 45 behind and 40 on top. Its own rounds hardly hurt it from the front, and up to
-  three from the side or behind finish it. An autocannon has to get behind it.
+  three from the side or behind finish it. Each that gets in breaks something that matters: a track, the engine, the turret
+  or the fuel tank. An autocannon has to get behind it.
 - **Trees.** A tree falls the way the tank is going, and its logs lie where it lands. It hurts anybody under it. Leaves
   that grew there are what make it a tree. Anything else built of logs is a wall, see below.
 - **Walls.** Whatever fells trees also goes through buildings. Wood, glass, bars, doors, furniture and lamps hardly slow it

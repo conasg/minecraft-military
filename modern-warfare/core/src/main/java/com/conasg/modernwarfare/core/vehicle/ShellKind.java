@@ -89,6 +89,11 @@ public enum ShellKind {
         return pierces;
     }
 
+    /** Whether it is made to stop tanks: a jet or a long dart. */
+    public boolean stopsTanks() {
+        return pierces >= 400;
+    }
+
     /** Any shell kills whoever it strikes, whatever they wear. */
     public double onBodies() {
         return onBodies;

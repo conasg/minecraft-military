@@ -12,6 +12,14 @@ public record Armour(double front, double side, double rear, double top) {
     /** A shot that comes in flatter than this skates along instead of digging in any deeper. */
     private static final double FLATTEST = 0.2;
 
+    /** Steel in front from which on something is a tank. */
+    private static final double TANK = 200;
+
+    /** Whether it is built to be hit: its crew, its engine and its rounds are walled off from each other. */
+    public boolean isTank() {
+        return front >= TANK;
+    }
+
     /** @param out which way the surface faces, along one axis */
     public double thickness(Vec3 out) {
         if (Math.abs(out.y()) > 0.5) {

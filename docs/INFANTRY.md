@@ -94,8 +94,9 @@ tube is dropped by itself; four iron nuggets can be got out of it.
 
 - **Aim:** put the target on top of the post in the ring. The rocket falls on its way, so set the sight to the distance with the mouse
   wheel while aiming: 50, 100, 150 or 200 blocks.
-- **Hits:** one rocket stops a truck, up to three an infantry fighting vehicle, a few a tank from the side or the rear. The front of a tank
-  holds. It goes through walls too, and blows a small hole.
+- **Hits:** one rocket destroys a truck. One also knocks out an infantry fighting vehicle or a howitzer: engine and turret are dead and it
+  burns, but the crew have 15 to 20 seconds to get out. Against a tank's side or rear each one breaks something that matters, such
+  as a track or the engine, and the fourth destroys it. The front of a tank holds. It goes through walls too, and blows a small hole.
 - **Too close:** within 8 blocks the rocket is not armed yet and only bounces off. The line beside the hotbar says TOO CLOSE.
 - **Back blast:** a cone behind the tube, 10 blocks long. It kills close by, hurts farther off, and breaks windows. With a wall less than 3
   blocks behind, or in a closed room, it hurts whoever fires, never enough to kill somebody in good health. The display says WALL BEHIND

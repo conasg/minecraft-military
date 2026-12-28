@@ -236,6 +236,58 @@ class TankTest {
         assertEquals(1, from(Vehicles.UTILITY_TRUCK, 90, ShellKind.HEAT));
     }
 
+    /** What still works after some shots, out of engine, tank, turret and tracks. */
+    private static int vitals(VehicleSpec of, VehicleDamage damage) {
+        int working = 0;
+        for (int i = 0; i < of.parts().size(); i++) {
+            working += switch (of.parts().get(i).kind()) {
+                case ENGINE, FUEL_TANK, TURRET, TRACK -> damage.isBroken(i) ? 0 : 1;
+                default -> 0;
+            };
+        }
+        return working;
+    }
+
+    @Test
+    void whateverIsMadeToStopTanksKnocksOutLighterArmourAtOnce() {
+        for (VehicleSpec light : List.of(Vehicles.BRADLEY, Vehicles.PZH)) {
+            for (ShellKind kind : List.of(ShellKind.ANTI_TANK_ROCKET, ShellKind.HEAT, ShellKind.SABOT, ShellKind.MISSILE, ShellKind.HUNTER)) {
+                for (int degrees = 0; degrees < 360; degrees += 45) {
+                    Vec3 way = LauncherSpec.direction(degrees, 0).scale(-1);
+                    VehicleDamage damage = new VehicleDamage(light);
+                    damage.shell(way.scale(-12).add(0, 1.3, 0), way, kind);
+                    String what = light.id() + " by " + kind + " from " + degrees;
+                    assertTrue(damage.isBurning() && !damage.isWreck(), what + " should burn, with time to get out");
+                    assertEquals(0, damage.power(), 1e-9, what);
+                    for (int i = 0; i < light.parts().size(); i++) {
+                        assertTrue(light.parts().get(i).kind() != PartSpec.Kind.TURRET || damage.isBroken(i), what);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void eachShotThatGetsIntoATankBreaksSomething() {
+        for (ShellKind kind : List.of(ShellKind.ANTI_TANK_ROCKET, ShellKind.HEAT, ShellKind.SABOT, ShellKind.MISSILE)) {
+            for (int degrees : new int[] {90, 180, 270}) {
+                Vec3 way = LauncherSpec.direction(degrees, 0).scale(-1);
+                VehicleDamage damage = new VehicleDamage(TANK);
+                int before = vitals(TANK, damage);
+                for (int shot = 1; shot <= 2; shot++) {
+                    damage.shell(way.scale(-12).add(0, 1.3, 0), way, kind);
+                    int now = vitals(TANK, damage);
+                    assertTrue(now < before, kind + " from " + degrees + ", shot " + shot);
+                    before = now;
+                }
+                assertFalse(damage.isWreck());
+            }
+            VehicleDamage front = new VehicleDamage(TANK);
+            front.shell(new Vec3(0, 1.3, 12), new Vec3(0, 0, -1), kind);
+            assertEquals(vitals(TANK, new VehicleDamage(TANK)), vitals(TANK, front), "nothing breaks behind the front: " + kind);
+        }
+    }
+
     @Test
     void theCrewAreAllInside() {
         List<Opening> openings = Shelter.openings(TANK, new VehicleDamage(TANK), WindowSpec.asNew(TANK), false);

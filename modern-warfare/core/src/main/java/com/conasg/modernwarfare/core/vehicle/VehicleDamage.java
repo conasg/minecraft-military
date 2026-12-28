@@ -71,6 +71,10 @@ public final class VehicleDamage {
     private static final double BREACH_REACH = 1.6;
     /** What a track and its wheels are worth as armour, in millimetres. */
     private static final double RUNNING_GEAR = 15;
+    /** A jet or a long dart that has this much left once it is inside breaks something there. */
+    private static final double GETS_IN = 0.4;
+    /** How far inside it does so, in blocks. */
+    private static final double WITHIN = 1.0;
 
     /**
      * What a shell did.
@@ -306,13 +310,15 @@ public final class VehicleDamage {
                 outside = i;
             }
         }
+        int broken = brokenVitals();
         double extra = 0;
         if (outside >= 0) {
             hurtPart(outside, shell.onVehicles());
-            if (isGlass(outside)) {
+            if (!isGlass(outside)) {
+                extra = RUNNING_GEAR;
+            } else if (!shell.stopsTanks()) {
                 return new Strike(outside, isBroken(outside) && shell.pierces() > armour.side() ? 1 : 0, face.out);
             }
-            extra = RUNNING_GEAR;
         }
         double turn = face.turret ? turretTurn : 0;
         double through = armour.through(TurretSpec.turned(face.out, -turn), TurretSpec.turned(toward, -turn), extra, shell.pierces());
@@ -320,7 +326,59 @@ public final class VehicleDamage {
             hurtPart(inside, shell.onVehicles() * through);
         }
         hurt(shell.isBullet() ? 0 : shell.onVehicles() * Math.max(KNOCK, INSIDE * through));
+        if (shell.stopsTanks() && through >= GETS_IN) {
+            if (!armour.isTank()) {
+                knockOut();
+            } else if (brokenVitals() == broken) {
+                breakNearest(from.add(toward.scale(face.at + WITHIN)));
+            }
+        }
         return new Strike(outside >= 0 ? outside : through > 0 ? inside : -1, through, face.out);
+    }
+
+    /** Whether a vehicle cannot drive or fight as before without it. */
+    private static boolean isVital(PartSpec.Kind kind) {
+        return isBehindArmour(kind) || kind == PartSpec.Kind.TRACK;
+    }
+
+    private int brokenVitals() {
+        int broken = 0;
+        for (int i = 0; i < parts.length; i++) {
+            broken += isVital(spec.parts().get(i).kind()) && isBroken(i) ? 1 : 0;
+        }
+        return broken;
+    }
+
+    /** Nothing in it works any more and it is on fire, but there is a moment left to get out. */
+    private void knockOut() {
+        for (int i = 0; i < parts.length; i++) {
+            PartSpec.Kind kind = spec.parts().get(i).kind();
+            if (kind == PartSpec.Kind.ENGINE || kind == PartSpec.Kind.TURRET) {
+                hurtPart(i, spec.parts().get(i).toughness());
+            }
+        }
+        if (!isBurning()) { // or this shot has done enough already
+            hurt(spec.health());
+        }
+    }
+
+    /** Breaks whatever matters most closely to a place inside. */
+    private void breakNearest(Vec3 at) {
+        int nearest = -1;
+        double away = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < parts.length; i++) {
+            PartSpec part = spec.parts().get(i);
+            if (isVital(part.kind()) && !isBroken(i) && !isOutOfReach(i)) {
+                double here = part.box().distance(spec.unswung(at, spec.isOnTurret(part) ? turretTurn : 0));
+                if (here < away) {
+                    away = here;
+                    nearest = i;
+                }
+            }
+        }
+        if (nearest >= 0) {
+            hurtPart(nearest, spec.parts().get(nearest).toughness());
+        }
     }
 
     /** A piece of the outside: how far along the line it is, which way it faces, and whether it turns. */

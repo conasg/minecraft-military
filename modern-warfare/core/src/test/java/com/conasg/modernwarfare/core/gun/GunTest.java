@@ -319,7 +319,7 @@ class GunTest {
     @Test
     void aRocketStopsAnythingButTheFrontOfATank() {
         assertEquals(1, rockets(Vehicles.UTILITY_TRUCK, 90));
-        assertTrue(rockets(Vehicles.BRADLEY, 90) <= 3, "Bradley, side " + rockets(Vehicles.BRADLEY, 90));
+        assertEquals(2, rockets(Vehicles.BRADLEY, 90), "the first knocks it out, and a second leaves only a wreck");
         assertTrue(rockets(Vehicles.LEOPARD, 0) > 30, "tank, front " + rockets(Vehicles.LEOPARD, 0));
         int side = rockets(Vehicles.LEOPARD, 90);
         assertTrue(side >= 2 && side <= 5, "tank, side " + side);
