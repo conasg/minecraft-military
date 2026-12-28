@@ -42,7 +42,7 @@ public final class GunHud {
             return;
         }
         String loaded = Integer.toString(rounds);
-        g.text(mc.font, loaded, x, y, rounds <= Math.max(LOW, kind.magazine() / 10) ? RED : WHITE, true);
+        g.text(mc.font, loaded, x, y, rounds <= (kind.locksOn() ? 0 : Math.max(LOW, kind.magazine() / 10)) ? RED : WHITE, true);
         g.text(mc.font, " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind)), x + mc.font.width(loaded), y, GREY, true);
         boolean reloads = GunHands.isReloading();
         boolean steady = GunHands.isRested();
@@ -51,7 +51,7 @@ public final class GunHud {
             g.text(mc.font, zoom, x, y + 10, GREY, true);
             x += mc.font.width(zoom);
         }
-        g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (reloads ? "reloading" : steady ? "steady" : GunItem.isAutomatic(stack) ? "automatic" : "single")),
-                x, y + 10, reloads ? AMBER : steady ? GREEN : GREY, true);
+        g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (reloads ? "reloading" : kind.locksOn() ? rounds > 0 ? "tube_on" : "no_tube" : steady ? "steady" : GunItem.isAutomatic(stack) ? "automatic" : "single")),
+                x, y + 10, reloads ? AMBER : steady || (kind.locksOn() && rounds > 0) ? GREEN : GREY, true);
     }
 }

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "POP",
+    "CTG",
+    "PBP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "O": "modern_engineering:optical_assembly",
+    "C": "modern_engineering:circuit_board",
+    "T": "modern_warfare:mod_thermal_optics",
+    "G": "modern_warfare:guidance_computer",
+    "B": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "modern_warfare:javelin",
+    "count": 1
+  }
+}

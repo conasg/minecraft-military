@@ -52,12 +52,26 @@ class GunMotionTest {
                 continue;
             }
             GunMotion motion = GunMotion.of(gun);
-            for (ReloadStep step : new ReloadStep[] {ReloadStep.OUT, ReloadStep.IN}) {
+            for (ReloadStep step : gun.locksOn() ? new ReloadStep[] {ReloadStep.IN} : new ReloadStep[] {ReloadStep.OUT, ReloadStep.IN}) {
                 assertArrayEquals(motion.magazine(), motion.hand(step.share(gun), true), 1e-9);
                 assertFalse(motion.isMagazineInHand(step.share(gun)));
             }
             assertTrue(motion.isMagazineInHand(0.45));
-            assertTrue(motion.hand(0.42, false)[1] < -0.5, "the old one is swapped for the new one out of sight");
+            assertTrue(gun.locksOn() ? motion.hand(0.38, false)[2] > 0.4 : motion.hand(0.42, false)[1] < -0.5, "the new one is fetched out of sight");
+        }
+    }
+
+    @Test
+    void aTubeComesOverTheShoulderAndNeverThroughTheLauncher() {
+        for (GunKind gun : new GunKind[] {GunKind.JAVELIN, GunKind.STINGER}) {
+            GunMotion motion = GunMotion.of(gun);
+            assertTrue(motion.carried(0.37, true)[3] > 60, "upright on the back");
+            for (int i = 370; i < 720; i++) {
+                double[] at = motion.carried(i / 1000.0, true);
+                assertTrue(at[0] >= -1e-9, "from the right");
+                assertTrue(at[2] > 0.5 || at[1] >= -1e-9, "and never from below: " + gun + " at " + i);
+            }
+            assertArrayEquals(new double[4], motion.carried(ReloadStep.IN.share(gun), true), 1e-9);
         }
     }
 

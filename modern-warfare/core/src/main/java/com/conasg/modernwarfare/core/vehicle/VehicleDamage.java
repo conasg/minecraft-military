@@ -327,7 +327,7 @@ public final class VehicleDamage {
         }
         hurt(shell.isBullet() ? 0 : shell.onVehicles() * Math.max(KNOCK, INSIDE * through));
         if (shell.stopsTanks() && through >= GETS_IN) {
-            if (!armour.isTank()) {
+            if (!armour.isTank() || face.out.y() > 0.5) { // under the roof of a tank there is nothing but its crew and its rounds
                 knockOut();
             } else if (brokenVitals() == broken) {
                 breakNearest(from.add(toward.scale(face.at + WITHIN)));

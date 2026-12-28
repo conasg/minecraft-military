@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WingSpec;
+import com.conasg.modernwarfare.mc.client.gun.GunTubeLayer;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.client.vehicle.BoatSound;
 import com.conasg.modernwarfare.mc.client.vehicle.JetSound;
@@ -121,6 +122,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect.register();
         ClientVision.register(FpvController::vision);
         ClientVision.register(GunnerSight::vision);
+        ClientVision.register(com.conasg.modernwarfare.mc.client.gun.GunHands::vision);
         ClientVision.register(EnvgState::vision);
         com.conasg.overpressure.mc.client.BlastPostEffect.setThermalActiveSupplier(ClientVision::isActive);
         ModernWarfareModelLayers.register();
@@ -130,6 +132,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         FpvController.register();
         FpvPilotLayer.register();
         ParachuteLayer.register();
+        GunTubeLayer.register();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(ParachuteRider::tick);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(ParachuteRenderer::tick);
         CameraFeeds.register();
@@ -279,6 +282,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "hunter_missile", "apache"));
         EntityRenderers.register(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "radar_missile", "gripen"));
+        EntityRenderers.register(ModernWarfareRegistries.JAVELIN_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "hunter_missile", "apache"));
         EntityRenderers.register(ModernWarfareRegistries.GRAVITY_BOMB, CruiseMissileRenderer::new);
         Headlights.register();
     }

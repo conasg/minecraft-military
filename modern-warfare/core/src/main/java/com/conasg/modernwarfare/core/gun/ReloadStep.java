@@ -21,8 +21,14 @@ public enum ReloadStep {
         this.belt = belt;
     }
 
+    /** A new tube is laid against the sight. The old one is gone by then. */
+    private static final double TUBE = 0.72;
+
     /** Not a number if this gun has no such step. */
     public double share(GunKind gun) {
+        if (gun.locksOn()) {
+            return this == IN ? TUBE : Double.NaN;
+        }
         return gun.isBeltFed() ? belt : magazine;
     }
 }

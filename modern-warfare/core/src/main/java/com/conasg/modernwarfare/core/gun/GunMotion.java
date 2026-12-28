@@ -13,11 +13,18 @@ import java.util.Map;
 public final class GunMotion {
 
     private static final double[] GRIP = {0.004, -0.052, 0.052};
+    /** From this share of its reload on a launcher's new tube is in the hand. */
+    private static final double FETCHED = 0.36;
     private static final Map<GunKind, GunMotion> ALL = new EnumMap<>(Map.of(
             GunKind.ASSAULT_RIFLE, rifle(GunKind.ASSAULT_RIFLE, new double[] {-0.012, -0.034, -0.300}, new double[] {-0.006, -0.130, -0.105}, 1),
             GunKind.MARKSMAN_RIFLE, rifle(GunKind.MARKSMAN_RIFLE, new double[] {-0.012, -0.012, -0.330}, new double[] {-0.006, -0.112, -0.100}, 1.25), GunKind.LIGHT_MACHINE_GUN, machineGun(),
-            GunKind.ANTI_TANK_LAUNCHER, launcher()));
+            GunKind.ANTI_TANK_LAUNCHER, launcher(), GunKind.JAVELIN, javelin(), GunKind.STINGER, stinger()));
 
+    /** A launcher's tube, from upright on the back to level. */
+    private static final Track TUBE_TIPS = new Track(new double[] {FETCHED, 72}, new double[] {0.42, 68}, new double[] {0.54, 28},
+            new double[] {0.62, 3}, new double[] {0.66, 0}, new double[] {0.72, 0});
+
+    private final boolean overShoulder;
     private final double out;
     private final double in;
     private final double[] front;
@@ -32,7 +39,8 @@ public final class GunMotion {
     private final Track inspect;
 
     private GunMotion(GunKind kind, double[] front, double[] magazine, Track[] gun, Track[] hand, Track grip, Track cover, Track draw, Track inspect) {
-        out = ReloadStep.OUT.share(kind);
+        overShoulder = kind.locksOn();
+        out = kind.locksOn() ? FETCHED : ReloadStep.OUT.share(kind);
         in = ReloadStep.IN.share(kind);
         this.front = front;
         this.magazine = magazine;
@@ -222,6 +230,109 @@ public final class GunMotion {
                 {4.85, 0, 0, 0, 0, 0, 0}});
         return new GunMotion(GunKind.ANTI_TANK_LAUNCHER, front, front, new Track[] {gun, gun}, new Track[] {hand, hand}, still(grip), still(new double[] {0}),
                 draw, inspect);
+    }
+
+    /**
+     * The sight stays in the right hand. The left one takes a new tube off the back, brings it over the shoulder and lays it
+     * against the sight from the right. From below it would have to pass through the right arm.
+     */
+    private static GunMotion javelin() {
+        double in = ReloadStep.IN.share(GunKind.JAVELIN);
+        double[] front = {-0.140, -0.040, 0.006};
+        double[] grip = {0, -0.040, 0.012};
+        double[] tube = {0.095, 0.046, -0.240};
+        Track gun = new Track(new double[][] {
+                {0, 0, 0, 0, 0, 0, 0},
+                {0.18, -0.060, 0.010, -0.030, 2, 3, 6},
+                {in - 0.12, -0.066, 0.014, -0.030, 3, 4, 7},
+                {in, -0.050, 0.010, -0.020, 2, 2, 4},
+                {in + 0.07, -0.062, 0.022, -0.026, 4, 4, 2},
+                {1, 0, 0, 0, 0, 0, 0}});
+        Track hand = new Track(new double[][] {
+                hand(0, front, 0, 0, 0),
+                hand(0.30, tube, 0.250, -0.150, 0.900),
+                hand(0.38, tube, 0.250, -0.150, 0.900),
+                hand(0.52, tube, 0.220, 0.140, 0.450),
+                hand(in - 0.10, tube, 0.090, 0.040, 0.060),
+                hand(in - 0.04, tube, 0.030, 0.006, 0),
+                hand(in, tube, 0, 0, 0),
+                hand(in + 0.08, tube, 0, 0, 0),
+                hand(1, front, 0, 0, 0)});
+        Track draw = new Track(new double[][] {
+                {0, 0.120, -0.560, 0.160, -34, 20, 28},
+                {0.46, 0.028, -0.080, 0.045, -8, 7, 12},
+                {0.74, -0.007, 0.020, -0.010, 3, -1.5, -3},
+                {1.05, 0, 0, 0, 0, 0, 0}});
+        Track inspect = new Track(new double[][] {
+                {0, 0, 0, 0, 0, 0, 0},
+                {0.70, -0.110, 0.060, -0.200, 9, 38, -10},
+                {2.10, -0.105, 0.066, -0.200, 12, 44, -15},
+                {2.85, -0.110, 0.070, -0.210, 20, -14, 12},
+                {4.10, -0.120, 0.066, -0.215, 24, -20, 18},
+                {4.70, -0.010, 0.020, -0.010, 4, -2, 5},
+                {5.05, 0, 0, 0, 0, 0, 0}});
+        return new GunMotion(GunKind.JAVELIN, front, tube, new Track[] {gun, gun}, new Track[] {hand, hand}, still(grip), still(new double[] {0}), draw, inspect);
+    }
+
+    /**
+     * The gripstock stays in the right hand. The left one takes a new tube off the back, brings it over the shoulder and
+     * lowers it onto the gripstock, over the antenna on its right.
+     */
+    private static GunMotion stinger() {
+        double in = ReloadStep.IN.share(GunKind.STINGER);
+        double[] front = {-0.004, -0.024, -0.165}; // under the gripstock, behind the coolant bottle
+        double[] grip = {0.0, -0.042, 0.015};
+        double[] tube = {0.0, 0.014, -0.440}; // from below, in front of the gripstock
+        Track gun = new Track(new double[][] {
+                {0, 0, 0, 0, 0, 0, 0},
+                {0.18, -0.055, 0.010, -0.030, 2, 4, 5},
+                {in - 0.12, -0.060, 0.012, -0.030, 2, 5, 6},
+                {in, -0.045, -0.004, -0.020, 0, 2, 3},
+                {in + 0.07, -0.050, 0.016, -0.024, 3, 2, 2},
+                {1, 0, 0, 0, 0, 0, 0}});
+        Track hand = new Track(new double[][] {
+                hand(0, front, 0, 0, 0),
+                hand(0.30, tube, 0.250, -0.100, 0.900),
+                hand(0.38, tube, 0.250, -0.100, 0.900),
+                hand(0.52, tube, 0.220, 0.200, 0.450),
+                hand(in - 0.12, tube, 0.080, 0.170, 0.060),
+                hand(in - 0.07, tube, 0, 0.120, 0),
+                hand(in, tube, 0, 0, 0),
+                hand(in + 0.08, tube, 0, 0, 0),
+                hand(1, front, 0, 0, 0)});
+        Track draw = new Track(new double[][] {
+                {0, 0.115, -0.540, 0.150, -35, 22, 30},
+                {0.44, 0.025, -0.080, 0.045, -8, 7, 12},
+                {0.70, -0.007, 0.020, -0.010, 3, -1.5, -3},
+                {0.98, 0, 0, 0, 0, 0, 0}});
+        Track inspect = new Track(new double[][] {
+                {0, 0, 0, 0, 0, 0, 0},
+                {0.65, -0.110, 0.055, -0.190, 9, 38, -10},
+                {2.00, -0.105, 0.062, -0.190, 12, 44, -15},
+                {2.75, -0.110, 0.066, -0.200, 22, -12, 12},
+                {3.95, -0.120, 0.062, -0.205, 26, -18, 18},
+                {4.55, -0.010, 0.020, -0.010, 4, -2, 5},
+                {4.90, 0, 0, 0, 0, 0, 0}});
+        return new GunMotion(GunKind.STINGER, front, tube, new Track[] {gun, gun}, new Track[] {hand, hand}, still(grip), still(new double[] {0}), draw, inspect);
+    }
+
+    /** Whether there is a tube against the sight, or in the hand on its way there. */
+    public boolean isMagazineThere(double share) {
+        return share > out;
+    }
+
+    /**
+     * How far the magazine or tube is from its place in the gun: to the right, up and back, and how many degrees its front
+     * end is tipped up.
+     */
+    public double[] carried(double share, boolean empty) {
+        if (!isMagazineInHand(share)) {
+            return new double[4];
+        }
+        double[] at = hand(share, empty);
+        double up = at[1] - magazine[1];
+        // A magazine tips over as it goes down. A tube hangs upright on the back
+        return new double[] {at[0] - magazine[0], up, at[2] - magazine[2], overShoulder ? TUBE_TIPS.at(share)[0] : 55 * up};
     }
 
     private static Track still(double[] at) {

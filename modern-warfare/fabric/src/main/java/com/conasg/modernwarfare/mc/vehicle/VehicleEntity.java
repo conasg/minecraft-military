@@ -689,10 +689,27 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 && !damage.isWingLost(true) && !damage.isWingLost(false);
     }
 
-    /** Tells the crew that something is after them, if this is an aircraft. Call it every tick for as long as it is. */
+    private int warnedAt = -20;
+
+    /** Tells the crew that something is after them. Call it every tick for as long as it is. */
     public void warn(Threat.Kind kind, Entity from, Vec3 velocity) {
         if (arms != null) {
             arms.threats().note(kind, from, velocity);
+            return;
+        }
+        if (tickCount - warnedAt < 12) {
+            return;
+        }
+        boolean any = false;
+        for (Entity passenger : getPassengers()) {
+            if (passenger instanceof ServerPlayer crew) {
+                crew.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.locked"));
+                any = true;
+            }
+        }
+        if (any) {
+            warnedAt = tickCount;
+            level().playSound(null, blockPosition(), ModernWarfareSounds.WARNING_LOCK, SoundSource.PLAYERS, 0.8f, 1.0f);
         }
     }
 

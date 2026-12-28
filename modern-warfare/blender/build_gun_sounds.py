@@ -164,3 +164,10 @@ bang *= 0.28 + 0.72 * np.exp(-np.maximum(np.arange(len(bang)) / RATE - 0.03, 0) 
 save("anti_tank_launcher_fire", bang, 0.98, 2.4, 1.3)
 away = laid((pitched(band(long_shot, 45, 700), 0.65), 1.0), (pitched(band(thump, 35, 500), 0.8), 0.8), (band(rumble, 40, 400), 0.6))
 save("anti_tank_launcher_far", np.tanh(away / np.max(np.abs(away)) * 2.2), 0.92, 2.6, 1.4)
+
+# The Javelin: a tube clicks onto the sight, and the shot is only a dull push, as the motor lights later
+save("javelin_tube_in", laid((pitched(trim(load("box_in")), 0.68), 1.0), (pitched(trim(load("cover_close")), 0.75), 0.5)), 0.65, 0.5, 0.15)
+push = laid((pitched(band(thump, 40, 1500), 1.05), 1.0), (band(rumble, 60, 1200), 0.35))
+push *= 0.18 + 0.82 * np.exp(-np.maximum(np.arange(len(push)) / RATE - 0.05, 0) / 0.12)
+save("javelin_fire", np.tanh(push / np.max(np.abs(push)) * 1.6), 0.85, 1.6, 0.9)
+save("javelin_far", band(push, 40, 420), 0.7, 1.7, 0.9)

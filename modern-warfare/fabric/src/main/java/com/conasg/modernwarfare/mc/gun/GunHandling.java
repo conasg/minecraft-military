@@ -3,9 +3,15 @@ package com.conasg.modernwarfare.mc.gun;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.RateLimit;
 import com.conasg.modernwarfare.core.gun.ReloadStep;
+import com.conasg.modernwarfare.core.intercept.InterceptorProfiles;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.team.TeamManager;
+import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
+import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
 import com.conasg.modernwarfare.mc.vehicle.Shells;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -91,6 +97,7 @@ public final class GunHandling {
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Fire.TYPE, Fire.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Handle.TYPE, Handle.CODEC);
+        GunSeeker.register();
         ServerPlayNetworking.registerGlobalReceiver(Fire.TYPE, (p, ctx) -> fire(ctx.player(), p.yaw(), p.pitch(), p.setting()));
         ServerPlayNetworking.registerGlobalReceiver(Handle.TYPE, (p, ctx) -> {
             if (p.reload()) {
@@ -112,6 +119,39 @@ public final class GunHandling {
         }
         Hands hands = HANDS.computeIfAbsent(player.getUUID(), id -> new Hands());
         GunKind kind = gun.kind();
+        if (kind.locksOn()) {
+            if (hands.reload >= 0 || !isAimed(player, kind)) {
+                return false;
+            }
+            Entity target = GunSeeker.lockedTarget(player);
+            if (target == null) {
+                return false;
+            }
+            Vec3 aimWay = way(Math.clamp(-pitch, -90f, 90f), yaw);
+            Vec3 muzzle = player.getEyePosition().add(aimWay.scale(0.8));
+            if (kind.huntsAir()) {
+                Vec3 launchWay = way(Math.clamp(-pitch + 8, -85f, 85f), yaw);
+                CruiseMissileEntity missile = new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, player.level());
+                missile.setPos(muzzle);
+                missile.interceptFromShoulder(launchWay.scale(InterceptorProfiles.MANPADS.ejectSpeed()), target);
+                missile.setIffCode(TeamManager.teamIdOf(player));
+                player.level().addFreshEntity(missile);
+                ShellPayloads.tell(player.level(), muzzle, new ShellPayloads.Shot(missile.getId(), player.getId(), ShellKind.STINGER, muzzle, launchWay));
+            } else {
+                boolean topAttack = stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true);
+                Vec3 launchWay = way(Math.clamp(-pitch + (topAttack ? 14 : 3), -85f, 85f), yaw);
+                HunterMissileEntity fired = HunterMissileEntity.launchByHand(player.level(), player, muzzle, launchWay, target, topAttack);
+                ShellPayloads.tell(player.level(), muzzle, new ShellPayloads.Shot(fired.getId(), player.getId(), ShellKind.JAVELIN, muzzle, launchWay));
+            }
+            BlastRoom.blow(player, aimWay, true);
+            stack.set(ModernWarfareRegistries.GUN_ROUNDS, 0);
+            if (!player.hasInfiniteMaterials()) {
+                dropTube(player);
+            }
+            GunSeeker.clear(player);
+            player.level().gameEvent(player, GameEvent.PROJECTILE_SHOOT, player.position());
+            return true;
+        }
         if (hands.reload >= 0 || !hands.limit.allows(player.level().getServer().getTickCount(), kind)) {
             return false;
         }
@@ -170,7 +210,7 @@ public final class GunHandling {
     private static void changeMode(ServerPlayer player) {
         ItemStack stack = player.getMainHandItem();
         if (stack.getItem() instanceof GunItem gun && gun.kind().hasChoice()) {
-            stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, !GunItem.isAutomatic(stack));
+            stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, !stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true));
         }
     }
 
@@ -181,6 +221,11 @@ public final class GunHandling {
             return;
         }
         launcher.shrink(1);
+        dropTube(player);
+    }
+
+    /** An empty tube falls beside its owner. */
+    private static void dropTube(ServerPlayer player) {
         Vec3 side = Vec3.directionFromRotation(0, player.getYRot() + 70);
         Vec3 from = player.getEyePosition().add(side.scale(0.4)).add(0, -0.4, 0);
         ItemEntity tube = new ItemEntity(player.level(), from.x, from.y, from.z, new ItemStack(ModernWarfareRegistries.EMPTY_LAUNCHER_TUBE),
@@ -192,6 +237,11 @@ public final class GunHandling {
 
     private static void tick(ServerPlayer player) {
         ItemStack inHand = player.getMainHandItem();
+        Hands current = HANDS.get(player.getUUID());
+        boolean seeking = GunItem.isReadyIn(player) && inHand.getItem() instanceof GunItem gun && gun.kind().locksOn()
+                && GunItem.rounds(inHand) > 0 && (current == null || current.reload < 0) && isAimed(player, gun.kind());
+        boolean airOnly = inHand.getItem() instanceof GunItem gun && gun.kind().huntsAir();
+        GunSeeker.tick(player, seeking, airOnly);
         if (inHand.getItem() instanceof GunItem gun && gun.kind().isThrownAway() && GunItem.rounds(inHand) == 0) {
             Hands its = HANDS.computeIfAbsent(player.getUUID(), id -> new Hands());
             if (++its.spent >= THROWN_AFTER) {
@@ -241,7 +291,7 @@ public final class GunHandling {
         return switch (step) {
             case OPEN -> ModernWarfareSounds.LIGHT_MACHINE_GUN_OPEN;
             case OUT -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOX_OUT : ModernWarfareSounds.RIFLE_MAGAZINE_OUT;
-            case IN -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOX_IN : ModernWarfareSounds.RIFLE_MAGAZINE_IN;
+            case IN -> kind.locksOn() ? ModernWarfareSounds.JAVELIN_TUBE_IN : belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOX_IN : ModernWarfareSounds.RIFLE_MAGAZINE_IN;
             case CLOSE -> ModernWarfareSounds.LIGHT_MACHINE_GUN_CLOSE;
             case BOLT -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOLT : ModernWarfareSounds.RIFLE_BOLT;
         };

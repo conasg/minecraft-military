@@ -165,6 +165,8 @@ public final class ModernWarfareRegistries {
             registerEntity("hunter_missile", HunterMissileEntity::new, 0.3f, 0.3f, 26, 1);
     public static final EntityType<HunterMissileEntity> RADAR_MISSILE_ENTITY =
             registerEntity("radar_missile", HunterMissileEntity::new, 0.3f, 0.3f, 26, 1);
+    public static final EntityType<HunterMissileEntity> JAVELIN_MISSILE_ENTITY =
+            registerEntity("javelin_missile", HunterMissileEntity::new, 0.3f, 0.3f, 26, 1);
     public static final EntityType<GravityBombEntity> GRAVITY_BOMB =
             registerEntity("gravity_bomb", GravityBombEntity::new, 0.4f, 0.4f, 24, 1);
     public static final EntityType<DroneEntity> DRONE =
@@ -496,6 +498,12 @@ public final class ModernWarfareRegistries {
     public static final Item ANTI_TANK_LAUNCHER = registerItem("anti_tank_launcher", props -> new GunItem(props, GunKind.ANTI_TANK_LAUNCHER));
     /** What is left of a launcher. */
     public static final Item EMPTY_LAUNCHER_TUBE = registerItem("empty_launcher_tube", props -> new Item(props.stacksTo(16)));
+    /** Only the sight. It is kept, and a new {@link #JAVELIN_TUBE} goes on for each shot. */
+    public static final Item JAVELIN = registerItem("javelin", props -> new GunItem(props, GunKind.JAVELIN));
+    public static final Item JAVELIN_TUBE = registerItem("javelin_tube", props -> new Item(props.stacksTo(4)));
+    /** Gripstock with open ring sight and IFF antenna. A fresh {@link #STINGER_TUBE} clips on for each shot. */
+    public static final Item STINGER = registerItem("stinger", props -> new GunItem(props, GunKind.STINGER));
+    public static final Item STINGER_TUBE = registerItem("stinger_tube", props -> new Item(props.stacksTo(4)));
     /** Up to 99 in one place, as a belt takes 200. */
     public static final Item RIFLE_ROUNDS = registerItem("rifle_rounds", props -> new Item(props.stacksTo(99)));
     public static final Item FRAG_GRENADE = registerGrenade(GrenadeKind.FRAG);

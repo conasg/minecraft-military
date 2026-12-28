@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:gun_javelin_empties_and_drops_tube",
+  "environment": "modern_warfare:gun_javelin_empties_and_drops_tube",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 800,
+  "sky_access": true
+}

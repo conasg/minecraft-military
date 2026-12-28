@@ -7,20 +7,19 @@ import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
 import com.conasg.modernwarfare.core.vehicle.NoseAim;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.mc.client.SightMarks;
+import com.conasg.modernwarfare.mc.client.SightMarks.Spot;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.Sightline;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import org.jetbrains.annotations.Nullable;
-
 import java.util.Locale;
 import java.util.Objects;
 
@@ -39,29 +38,6 @@ final class ArmsHud {
     private static final int HOTBAR = 26;
 
     private ArmsHud() {
-    }
-
-    /** A place on the screen. */
-    record Spot(int x, int y) {
-    }
-
-    /** Where something in the world is on the screen, or null if it is behind the player or off to the side. */
-    @Nullable
-    static Spot spot(GuiGraphicsExtractor g, Vec3 at) {
-        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
-        Vec3 to = at.sub(Conv.core(camera.position()));
-        double ahead = dot(to, camera.forwardVector());
-        if (ahead <= 0.1) {
-            return null;
-        }
-        double scale = g.guiHeight() / 2.0 / Math.tan(Math.toRadians(camera.getFov()) / 2) / ahead;
-        int x = g.guiWidth() / 2 - (int) Math.round(dot(to, camera.leftVector()) * scale);
-        int y = g.guiHeight() / 2 - (int) Math.round(dot(to, camera.upVector()) * scale);
-        return x < 8 || y < 8 || x > g.guiWidth() - 8 || y > g.guiHeight() - 8 ? null : new Spot(x, y);
-    }
-
-    private static double dot(Vec3 a, org.joml.Vector3fc b) {
-        return a.x() * b.x() + a.y() * b.y() + a.z() * b.z();
     }
 
     static void draw(GuiGraphicsExtractor g, LocalPlayer player, VehicleEntity vehicle, int left, int right, int top, float partialTick) {
@@ -131,12 +107,12 @@ final class ArmsHud {
         Vec3 landing = arms.landing(seat, partialTick);
         double off = Math.toDegrees(Math.acos(Math.clamp(landing.sub(sight).normalize().dot(AirSight.aimed()), -1, 1)));
         boolean there = off < ON + 60 / Math.max(10, arms.range(seat));
-        Spot at = spot(g, landing);
+        Spot at = SightMarks.spot(g, landing);
         if (at != null) {
             int colour = there ? GREEN : AMBER;
             for (int side = -1; side <= 1; side += 2) {
-                g.fill(at.x + side * 6, at.y - 2, at.x + side * 6 + 1, at.y + 3, colour);
-                g.fill(at.x - 2, at.y + side * 6, at.x + 3, at.y + side * 6 + 1, colour);
+                g.fill(at.x() + side * 6, at.y() - 2, at.x() + side * 6 + 1, at.y() + 3, colour);
+                g.fill(at.x() - 2, at.y() + side * 6, at.x() + 3, at.y() + side * 6 + 1, colour);
             }
         }
         if (!there && Math.abs(arms.turn(1) - arms.turn(0)) < 0.2 && off > 5) {
@@ -150,25 +126,25 @@ final class ArmsHud {
      */
     private static void drawFixedGun(GuiGraphicsExtractor g, Minecraft mc, VehicleArms arms, int seat, int x, int y, float partialTick) {
         Entity target = mc.level == null || arms.target(seat) < 0 ? null : mc.level.getEntity(arms.target(seat));
-        Spot lands = spot(g, arms.landing(seat, partialTick));
+        Spot lands = SightMarks.spot(g, arms.landing(seat, partialTick));
         boolean there = false;
         boolean far = false;
         if (target != null) {
-            Vec3 middle = middle(target, partialTick);
+            Vec3 middle = SightMarks.middle(target, partialTick);
             Vec3 sight = arms.sight(partialTick);
             Vec3 lead = arms.lead(middle, VehicleArms.moving(target), partialTick).way();
             far = middle.sub(sight).length() > VehicleArms.GUN_REACH;
             there = !far && lead.dot(arms.direction(partialTick)) > ON_LEAD;
             int colour = there ? GREEN : AMBER;
-            Spot at = spot(g, middle);
+            Spot at = SightMarks.spot(g, middle);
             if (at != null) {
-                corners(g, at, 8, colour);
+                SightMarks.corners(g, at, 8, colour);
             }
-            Spot ring = far ? null : spot(g, sight.add(lead.scale(1000)));
+            Spot ring = far ? null : SightMarks.spot(g, sight.add(lead.scale(1000)));
             if (ring != null) {
                 for (int i = 0; i < 24; i++) {
-                    int px = ring.x + (int) Math.round(8 * Math.sin(i * Math.PI / 12));
-                    int py = ring.y + (int) Math.round(8 * Math.cos(i * Math.PI / 12));
+                    int px = ring.x() + (int) Math.round(8 * Math.sin(i * Math.PI / 12));
+                    int py = ring.y() + (int) Math.round(8 * Math.cos(i * Math.PI / 12));
                     g.fill(px, py, px + 1, py + 1, colour);
                 }
                 if (at != null) {
@@ -180,16 +156,11 @@ final class ArmsHud {
         }
         if (lands != null) {
             int colour = there || target == null ? GREEN : DIM;
-            g.fill(lands.x - 5, lands.y, lands.x - 1, lands.y + 1, colour);
-            g.fill(lands.x + 2, lands.y, lands.x + 6, lands.y + 1, colour);
-            g.fill(lands.x, lands.y - 5, lands.x + 1, lands.y - 1, colour);
-            g.fill(lands.x, lands.y + 2, lands.x + 1, lands.y + 6, colour);
+            g.fill(lands.x() - 5, lands.y(), lands.x() - 1, lands.y() + 1, colour);
+            g.fill(lands.x() + 2, lands.y(), lands.x() + 6, lands.y() + 1, colour);
+            g.fill(lands.x(), lands.y() - 5, lands.x() + 1, lands.y() - 1, colour);
+            g.fill(lands.x(), lands.y() + 2, lands.x() + 1, lands.y() + 6, colour);
         }
-    }
-
-    private static Vec3 middle(Entity target, float partialTick) {
-        return target instanceof VehicleEntity one ? one.state(partialTick).toWorld(one.spec().balance())
-                : Conv.core(target.getPosition(partialTick)).add(0, target.getBbHeight() / 2, 0);
     }
 
     /** A radar that a missile hears, or the place a cruise missile is sent to. */
@@ -198,9 +169,9 @@ final class ArmsHud {
         boolean cruise = kind == ShellKind.CRUISE;
         boolean ready = locked >= VehicleArms.LOCK_TICKS && !arms.isOutOfReach(seat);
         int colour = ready ? GREEN : AMBER;
-        Spot at = locked == 0 ? null : spot(g, arms.spot(seat));
+        Spot at = locked == 0 ? null : SightMarks.spot(g, arms.spot(seat));
         if (at != null) {
-            corners(g, at, 9 + 9 * (VehicleArms.LOCK_TICKS - locked) / VehicleArms.LOCK_TICKS, colour);
+            SightMarks.corners(g, at, 9 + 9 * (VehicleArms.LOCK_TICKS - locked) / VehicleArms.LOCK_TICKS, colour);
         }
         long away = Math.round(arms.spot(seat).sub(arms.sight(1)).horizontalLength());
         String key = locked == 0 ? cruise ? "no_place" : "no_radar" : arms.isOutOfReach(seat) ? away < 200 ? "too_near" : "too_far"
@@ -222,33 +193,33 @@ final class ArmsHud {
         Vec3 rack = now.toWorld(Objects.requireNonNull(arms.spec().rails().get(ShellKind.BOMB)).places().get(arms.store().rounds(ShellKind.BOMB) - 1));
         BombFall.Landing landing = BombFall.landing(new MissileState(rack, BombFall.letGo(now.rotation(), now.velocity())),
                 new LevelTerrainSampler(mc.level)).orElse(null);
-        Spot at = landing == null ? null : spot(g, landing.at());
+        Spot at = landing == null ? null : SightMarks.spot(g, landing.at());
         int colour = landing != null && landing.isArmed() ? GREEN : RED;
         if (at != null) {
-            g.fill(at.x, at.y, at.x + 1, at.y + 1, colour);
+            g.fill(at.x(), at.y(), at.x() + 1, at.y() + 1, colour);
             for (int side = -1; side <= 1; side += 2) {
-                g.fill(at.x + side * 7, at.y - 3, at.x + side * 7 + 1, at.y + 4, colour);
-                g.fill(at.x - 3, at.y + side * 7, at.x + 4, at.y + side * 7 + 1, colour);
-                g.fill(at.x + side * 5, at.y - 5, at.x + side * 5 + 1, at.y - 4, colour);
-                g.fill(at.x + side * 5, at.y + 5, at.x + side * 5 + 1, at.y + 6, colour);
+                g.fill(at.x() + side * 7, at.y() - 3, at.x() + side * 7 + 1, at.y() + 4, colour);
+                g.fill(at.x() - 3, at.y() + side * 7, at.x() + 4, at.y() + side * 7 + 1, colour);
+                g.fill(at.x() + side * 5, at.y() - 5, at.x() + side * 5 + 1, at.y() - 4, colour);
+                g.fill(at.x() + side * 5, at.y() + 5, at.x() + side * 5 + 1, at.y() + 6, colour);
             }
-            Spot goes = spot(g, now.position().add(now.velocity().normalize().scale(1000)));
+            Spot goes = SightMarks.spot(g, now.position().add(now.velocity().normalize().scale(1000)));
             if (goes != null) {
                 dots(g, goes, at, colour);
             }
         }
         if (landing != null && !landing.isArmed()) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.too_low_to_drop"), x, y - 30, RED);
-        } else if (at == null || at.y > g.guiHeight() - HOTBAR) {
+        } else if (at == null || at.y() > g.guiHeight() - HOTBAR) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.lands_unseen"), x, y - 30, AMBER);
         }
     }
 
     private static void dots(GuiGraphicsExtractor g, Spot from, Spot to, int colour) {
-        double length = Math.hypot(to.x - from.x, to.y - from.y);
+        double length = Math.hypot(to.x() - from.x(), to.y() - from.y());
         for (double d = 10; d < length - 8; d += 4) {
-            int px = (int) Math.round(from.x + (to.x - from.x) * d / length);
-            int py = (int) Math.round(from.y + (to.y - from.y) * d / length);
+            int px = (int) Math.round(from.x() + (to.x() - from.x()) * d / length);
+            int py = (int) Math.round(from.y() + (to.y() - from.y()) * d / length);
             g.fill(px, py, px + 1, py + 1, colour);
         }
     }
@@ -277,13 +248,13 @@ final class ArmsHud {
         Entity target = mc.level == null || arms.target(seat) < 0 ? null : mc.level.getEntity(arms.target(seat));
         Spot at = new Spot(x, y);
         if (target != null) {
-            Spot seen = spot(g, middle(target, partialTick));
+            Spot seen = SightMarks.spot(g, SightMarks.middle(target, partialTick));
             at = seen == null ? at : seen;
         }
         int half = 9 + 9 * (VehicleArms.LOCK_TICKS - locked) / VehicleArms.LOCK_TICKS;
         int colour = ready ? GREEN : AMBER;
         if (locked > 0 || target != null) {
-            corners(g, at, half, colour);
+            SightMarks.corners(g, at, half, colour);
         }
         boolean chases = kind == ShellKind.SEEKER;
         Component text = locked == 0 && target == null ? Component.translatable(chases ? "gui.modern_warfare.arms.nothing_flies" : "gui.modern_warfare.arms.no_target")
@@ -293,16 +264,5 @@ final class ArmsHud {
                 : target == null ? Component.translatable("gui.modern_warfare.arms.locked_ground")
                 : Component.translatable("gui.modern_warfare.arms.locked", target.getDisplayName());
         g.centeredText(mc.font, text, x, y - 30, colour);
-    }
-
-    private static void corners(GuiGraphicsExtractor g, Spot at, int half, int colour) {
-        for (int sx = -1; sx <= 1; sx += 2) {
-            for (int sy = -1; sy <= 1; sy += 2) {
-                int cx = at.x + sx * half;
-                int cy = at.y + sy * half;
-                g.fill(Math.min(cx, cx - sx * 5), cy, Math.max(cx, cx - sx * 5) + 1, cy + 1, colour);
-                g.fill(cx, Math.min(cy, cy - sy * 5), cx + 1, Math.max(cy, cy - sy * 5) + 1, colour);
-            }
-        }
     }
 }

@@ -8,6 +8,7 @@ public final class GunClient {
 
     public static void register() {
         GunHands.register();
+        GunCamera.register();
         GunMeshes.register();
     }
 }

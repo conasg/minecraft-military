@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.core.gun.Recoil;
 import com.conasg.modernwarfare.core.gun.ReloadStep;
 import com.conasg.modernwarfare.core.gun.Support;
 import com.conasg.modernwarfare.core.gun.Trigger;
+import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.client.FpvController;
@@ -27,8 +28,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -145,6 +144,18 @@ public final class GunHands {
         return player != null && GunItem.rounds(player.getMainHandItem()) > 0;
     }
 
+    /** Whether a tube is to be seen against the sight, or in the hand on its way there. */
+    static boolean hasTube(double share) {
+        return isLoaded() || awaited > 0 || (reload >= 0 && held != null && GunMotion.of(held).isMagazineThere(share));
+    }
+
+    /** The thermal camera of a sight, as a {@link com.conasg.modernwarfare.mc.client.vision.ClientVision.Source}. */
+    @Nullable
+    public static VisionProfile vision(Minecraft mc) {
+        return held != null && held.hasThermalCamera() && atScope(1.0f) > 0.5f
+                ? VisionProfile.of(VisionProfile.Sensor.THERMAL_WHITE_HOT, VisionProfile.Display.SCREEN) : null;
+    }
+
     static boolean wasEmpty() {
         return empty;
     }
@@ -203,19 +214,19 @@ public final class GunHands {
 
     @Nullable
     private static String lookForTrouble(LocalPlayer player, GunKind kind) {
-        if (!kind.isThrownAway() || aim < 1) {
+        if (!kind.isLauncher() || aim < 1) {
             return null;
         }
         Vec3 look = player.getLookAngle();
-        Vec3 eye = player.getEyePosition();
+        if (kind.locksOn()) {
+            return BackBlast.comesBackSoftly(BlastRoom.gap(player, look)) > 0 ? "wall_behind" : null;
+        }
         if (BlastRoom.gap(player, look) < NEEDS_ROOM) {
             return "wall_behind";
         } else if (BackBlast.comesBack(BackBlast.REACH, BlastRoom.open(player)) > 0) {
             return "indoors";
         }
-        boolean near = player.level().clip(new ClipContext(eye, eye.add(look.scale(kind.round().armed())), ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS;
-        return near ? "too_close" : null;
+        return null;
     }
 
     /**
@@ -224,7 +235,7 @@ public final class GunHands {
      */
     public static float atScope(float partialTick) {
         GunKind kind = held;
-        return kind == null || !kind.hasScope() || !Minecraft.getInstance().options.getCameraType().isFirstPerson() ? 0
+        return kind == null || !kind.fillsTheEye() || !Minecraft.getInstance().options.getCameraType().isFirstPerson() ? 0
                 : Math.max(0, (aimed(partialTick) - AT_THE_SCOPE) / (1 - AT_THE_SCOPE));
     }
 
@@ -274,6 +285,7 @@ public final class GunHands {
             SWAY.settle();
             TRIGGER.release();
             RECOIL.settle();
+            GunCamera.reset();
         }
         if (kind == null || player == null) {
             run = 0;
@@ -290,10 +302,12 @@ public final class GunHands {
         SWAY.tick(-moves.x * Math.cos(yaw) - moves.z * Math.sin(yaw), moves.horizontalDistance(), moves.y, player.onGround());
         boolean tapped = drain(mc.options.keyAttack) && mc.gui.screen() == null;
         ItemStack stack = player.getMainHandItem();
+        boolean choice = stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true);
         boolean automatic = GunItem.isAutomatic(stack);
         if (wantsMode && kind.hasChoice()) {
-            automatic = !automatic;
-            stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, automatic);
+            choice = !choice;
+            stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, choice);
+            automatic = kind.goesOn(choice);
             ClientPlayNetworking.send(new GunHandling.Handle(false));
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.35f, 1.25f);
         }
@@ -314,7 +328,7 @@ public final class GunHands {
         if (wantsReload && !kind.isThrownAway() && rounds < kind.magazine()) {
             reload(player, kind, rounds);
         }
-        boolean lowered = kind.isThrownAway() && aim < 1;
+        boolean lowered = kind.isLauncher() && aim < 1;
         if (tapped && lowered && rounds > 0) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.gun.aim_first", Component.keybind("key.use")));
         }
@@ -342,9 +356,26 @@ public final class GunHands {
             player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.5f, 1.0f);
         }
         run = Math.clamp(run + (player.isSprinting() && !aiming && sinceShot >= RAISED && reload < 0 ? 0.2f : -0.34f), 0, 1);
+        GunCamera.tickAudio();
+    }
+
+    /** Applies launch recoil when the server confirms a Javelin shot. */
+    public static void kickedByLaunch(LocalPlayer player) {
+        if (held != null && held.locksOn()) {
+            RECOIL.shot(held, player.getRandom().nextDouble() * 2 - 1, aim >= 1, support);
+            sinceShot = 0;
+        }
     }
 
     private static void fire(LocalPlayer player, GunKind kind, ItemStack stack, int rounds) {
+        if (kind.locksOn()) {
+            if (!GunCamera.isLocked()) {
+                player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.5f, 1.0f);
+                return;
+            }
+            ClientPlayNetworking.send(new GunHandling.Fire(player.getYRot(), player.getXRot(), SETTINGS[kind.ordinal()]));
+            return;
+        }
         stack.set(ModernWarfareRegistries.GUN_ROUNDS, rounds - 1);
         ClientPlayNetworking.send(new GunHandling.Fire(player.getYRot(), player.getXRot(), SETTINGS[kind.ordinal()]));
         ShellEffects.firedByMe(player);

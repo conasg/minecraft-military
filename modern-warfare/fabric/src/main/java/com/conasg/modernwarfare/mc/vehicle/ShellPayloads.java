@@ -94,7 +94,7 @@ public final class ShellPayloads {
         }
     }
 
-    static void tell(ServerLevel level, Vec3 at, CustomPacketPayload what) {
+    public static void tell(ServerLevel level, Vec3 at, CustomPacketPayload what) {
         for (ServerPlayer player : level.players()) {
             if (RemoteViews.distanceSq(player, at.x, at.y, at.z) <= HEARD * HEARD
                     && ServerPlayNetworking.canSend(player, what.type())) {

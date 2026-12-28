@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PGP",
+    "CTC",
+    "PMP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:tnt",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:javelin_tube",
+    "count": 1
+  }
+}

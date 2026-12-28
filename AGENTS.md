@@ -152,6 +152,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - A new gun needs a `GunKind`, a `GunMotion`, a `Hold` in `GunView`, a `ShellKind` that `isHandheld()` if its round is new, its rounds in `GunItem.ammunition`, and its model, magazine and texture named after its id.
 
 - The Anti-Tank Launcher is a gun too: a `GunKind` that `isThrownAway()`. Its rocket is a `ShellKind` that `blasts()` and is `armed()` only after some way. `BackBlast` (`:core`) says what comes out behind and `BlastRoom` finds what is there, for both sides of the game. Its `_magazine` mesh is the covers over the ends of a loaded tube. Build the next shoulder weapons on this.
+- The Javelin is a `GunKind` that `locksOn()`. Its sight is the gun and stays; its tube is both the `_magazine` mesh and the item `javelin_tube`. `GunCamera` is the view through it. The server decides everything: `GunSeeker` keeps each player's `SeekerLock` (`:core`) and tells their game how it stands, and the player's game only asks to fire. What `B` chooses is kept in `GUN_AUTOMATIC`; read it with a default of true, as `isAutomatic` is always false here. `JavelinTest` holds the balance. `SightMarks` draws the marks round a target, for this and for aircraft.
+- A launcher's tube comes over the shoulder, never from below, where it would pass through the launcher or the right arm. `GunMotion.carried` says where a magazine or tube is on its way, for `GunView` and for `GunTubeLayer`, which shows it to others; `GunMotionTest` checks the path. The sight of a launcher must be far enough from its tube, or the tube is cut open right before the eye.
+- `build_gun_sounds.py` writes every gun sound anew, and the files differ slightly each time. Commit only those you meant to change.
 - A mock player in a GameTest cannot be hurt until `player.connection.handleAcceptPlayerLoad` is called.
 
 ## Mines & Charges

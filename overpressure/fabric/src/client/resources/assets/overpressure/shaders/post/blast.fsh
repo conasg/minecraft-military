@@ -1553,8 +1553,8 @@ void main() {
 
     col = mix(col, vec3(0.92, 0.96, 1.0) * max(dayLight, 0.1), clamp(shockGlint, 0.0, 0.30));
 
-    // 5. Lay the clouds over the scene
-    if (blastCount > 0 || GasVolumes[1].w > 0.5 || GasVolumes[4].w > 0.5) {
+    // 5. Lay the clouds over the scene (never over a first-person hand/weapon drawn by Iris before this pass)
+    if ((blastCount > 0 || GasVolumes[1].w > 0.5 || GasVolumes[4].w > 0.5) && (!hasSceneHit || sceneDist >= 0.35)) {
         vec2 corner;
         vec4 w = smokeWeights(uv, distanceAt(uv), vec2(textureSize(SmokeSampler, 0)), corner);
         vec4 smoke = blendTexels(SmokeSampler, corner, w);

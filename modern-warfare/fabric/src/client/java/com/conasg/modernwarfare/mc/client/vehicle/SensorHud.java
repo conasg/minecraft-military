@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.client.SightMarks;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.AirSensors;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
@@ -125,7 +126,7 @@ public final class SensorHud {
             }
             Vec3 at = one.at().add(one.velocity().scale(seconds));
             int colour = one.friendly() ? CYAN : GREEN;
-            ArmsHud.Spot spot = ArmsHud.spot(g, Conv.core(at));
+            SightMarks.Spot spot = SightMarks.spot(g, Conv.core(at));
             if (spot == null) {
                 offside(g, plane, x, y, at, colour);
                 continue;
@@ -136,7 +137,7 @@ public final class SensorHud {
         for (AirSensors.Heard one : now.heard()) {
             int colour = one.friendly() ? CYAN : one.quiet() ? FADED : AMBER;
             Vec3 at = one.place().orElse(eye.add(one.way().scale(1000)));
-            ArmsHud.Spot spot = ArmsHud.spot(g, Conv.core(at));
+            SightMarks.Spot spot = SightMarks.spot(g, Conv.core(at));
             if (spot == null) {
                 offside(g, plane, x, y, at, colour);
                 continue;
@@ -157,14 +158,14 @@ public final class SensorHud {
         g.fill(px - 1, py - 1, px + 2, py + 2, colour);
     }
 
-    private static void box(GuiGraphicsExtractor g, ArmsHud.Spot at, int colour) {
+    private static void box(GuiGraphicsExtractor g, SightMarks.Spot at, int colour) {
         g.fill(at.x() - 5, at.y() - 5, at.x() + 6, at.y() - 4, colour);
         g.fill(at.x() - 5, at.y() + 5, at.x() + 6, at.y() + 6, colour);
         g.fill(at.x() - 5, at.y() - 4, at.x() - 4, at.y() + 5, colour);
         g.fill(at.x() + 5, at.y() - 4, at.x() + 6, at.y() + 5, colour);
     }
 
-    private static void diamond(GuiGraphicsExtractor g, ArmsHud.Spot at, int colour, boolean full) {
+    private static void diamond(GuiGraphicsExtractor g, SightMarks.Spot at, int colour, boolean full) {
         for (int i = -5; i <= 5; i++) {
             int wide = 5 - Math.abs(i);
             g.fill(at.x() - wide, at.y() + i, at.x() - wide + 1, at.y() + i + 1, colour);

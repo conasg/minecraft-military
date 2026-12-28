@@ -1,0 +1,42 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/javelin"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:select",
+      "property": "minecraft:component",
+      "component": "modern_warfare:gun_rounds",
+      "cases": [
+        {
+          "when": 1,
+          "model": {
+            "type": "minecraft:special",
+            "base": "modern_warfare:item/javelin_held",
+            "model": {
+              "type": "modern_warfare:gun",
+              "kind": "javelin"
+            }
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:special",
+        "base": "modern_warfare:item/javelin_held",
+        "model": {
+          "type": "modern_warfare:gun",
+          "kind": "javelin",
+          "empty": true
+        }
+      }
+    }
+  }
+}

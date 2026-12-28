@@ -11,6 +11,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /** What a guided missile does when it meets something: an anti-tank one sends a jet through armour, inside an explosion. */
 final class MissileWarhead {
@@ -27,12 +28,12 @@ final class MissileWarhead {
      * @param armed whether it goes off, or only breaks up
      * @return whether that was the end of it
      */
-    static boolean meets(ServerLevel level, Entity missile, VehicleEntity from, Entity gunner, boolean armed, Vec3 start, Vec3 end) {
+    static boolean meets(ServerLevel level, Entity missile, @Nullable VehicleEntity from, Entity gunner, boolean armed, Vec3 start, Vec3 end) {
         BlockHitResult block = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, missile));
         double nearest = block.getType() == HitResult.Type.MISS ? Double.POSITIVE_INFINITY
                 : block.getLocation().distanceTo(start) / end.distanceTo(start);
         Entity struck = null;
-        for (Entity other : level.getEntities(missile, new AABB(start, end).inflate(1), e -> Shells.canHit(from, e))) {
+        for (Entity other : level.getEntities(missile, new AABB(start, end).inflate(1), e -> Shells.canHit(from, gunner, e))) {
             double along = Shells.strikes(other, start, end);
             if (along <= 1 && along < nearest) {
                 nearest = along;
@@ -56,18 +57,19 @@ final class MissileWarhead {
         return true;
     }
 
-    static void explode(ServerLevel level, Entity missile, VehicleEntity from, Entity gunner, Vec3 where, Vec3 way) {
+    static void explode(ServerLevel level, Entity missile, @Nullable VehicleEntity from, Entity gunner, Vec3 where, Vec3 way) {
         missile.discard();
         Vec3 burst = where.subtract(way.scale(SHORT));
         if (missile instanceof HunterMissileEntity hunter && hunter.huntsRadars()) {
             OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.HARM.megajoules());
             return;
         }
-        Shells.jet(level, from, gunner, burst, way);
+        ShellKind kind = missile instanceof HunterMissileEntity hunter && hunter.isJavelin() ? ShellKind.JAVELIN : ShellKind.MISSILE;
+        Shells.jet(level, from, gunner, kind, burst, way);
         if (missile instanceof GuidedBombEntity) {
             OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.GUIDED_BOMB.megajoules());
             return;
         }
-        OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, ShellKind.MISSILE.megajoules());
+        OverpressureBridge.detonateShaped(level, burst.x, burst.y, burst.z, kind.megajoules());
     }
 }

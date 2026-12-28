@@ -1,11 +1,19 @@
 package com.conasg.modernwarfare.mc.gametest;
 
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.SeekerLock;
 import com.conasg.modernwarfare.core.gun.Support;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.gun.GunRest;
+import com.conasg.modernwarfare.mc.gun.GunSeeker;
+import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.overpressure.core.spec.PlumeSpec;
+import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -20,6 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.spawnHoverTarget;
 
 /** Guns that players carry. */
 public final class GunGameTests {
@@ -203,7 +212,7 @@ public final class GunGameTests {
         return player;
     }
 
-    /** Not from the hip, not armed so close by, and thrown away afterwards. */
+    /** Not from the hip, explodes on impact, and thrown away afterwards. */
     public void launcherStrikes(GameTestHelper helper) {
         ServerPlayer player = launcher(helper);
         LivingEntity target = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(6, 1, 4));
@@ -214,11 +223,11 @@ public final class GunGameTests {
         shootAt(player, wall);
         check(GunItem.rounds(player.getMainHandItem()) == 1, "fired from the hip");
         helper.startSequence().thenExecuteFor(12, player::doTick).thenExecute(() -> shootAt(player, target.getBoundingBox().getCenter()))
-                .thenIdle(4).thenExecute(() -> {
+                .thenIdle(10).thenExecute(() -> {
                     check(!target.isAlive(), "a direct hit kills, it lost " + lost(target));
-                    helper.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(5, 1, 6)); // nothing went off
+                    check(helper.getBlockState(new BlockPos(5, 1, 6)).isAir(), "explosion should break nearby planks");
                     check(GunItem.rounds(player.getMainHandItem()) == 0, "one rocket");
-                }).thenIdle(20).thenExecute(() -> {
+                }).thenIdle(14).thenExecute(() -> {
                     check(player.getMainHandItem().isEmpty(), "thrown away, not " + player.getMainHandItem());
                     helper.assertItemEntityPresent(ModernWarfareRegistries.EMPTY_LAUNCHER_TUBE);
                 }).thenExecute(player::discard).thenSucceed();
@@ -246,5 +255,202 @@ public final class GunGameTests {
         }).thenExecuteFor(25, player::doTick).thenExecute(() -> shootAt(player, up)).thenIdle(2).thenExecute(() -> {
             check(lost(player) > 8 && player.isAlive(), "with a wall behind it lost " + lost(player));
         }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** One tube goes on, takes its time, and no more while that is on. */
+    public void javelinReloads(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        GunKind kind = GunKind.JAVELIN;
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.JAVELIN));
+        check(GunItem.rounds(player.getMainHandItem()) == 0, "a new one is only the sight");
+        check(!GunHandling.reload(player), "there is no tube");
+        player.getInventory().setItem(20, new ItemStack(ModernWarfareRegistries.JAVELIN_TUBE, 2));
+        helper.startSequence().thenIdle(3).thenExecute(() -> check(GunHandling.reload(player), "there are two"))
+                .thenIdle(kind.reloadTicks(true) - 5).thenExecute(() -> check(GunItem.rounds(player.getMainHandItem()) == 0, "not yet"))
+                .thenIdle(10).thenExecute(() -> {
+                    check(GunItem.rounds(player.getMainHandItem()) == 1 && GunItem.carried(player, kind) == 1, "one of the two goes on");
+                    check(!GunHandling.reload(player), "there is one on it");
+                }).thenExecute(player::discard).thenSucceed();
+    }
+
+    private static ServerPlayer javelinShooter(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        ItemStack javelin = new ItemStack(ModernWarfareRegistries.JAVELIN);
+        javelin.set(ModernWarfareRegistries.GUN_ROUNDS, 1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, javelin);
+        player.startUsingItem(InteractionHand.MAIN_HAND);
+        return player;
+    }
+
+    private static VehicleEntity parkLeopard(GameTestHelper helper, int distance) {
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                helper.setBlock(new BlockPos(1 + distance + dx, 0, 4 + dz), Blocks.STONE);
+            }
+        }
+        VehicleEntity tank = new VehicleEntity(ModernWarfareRegistries.LEOPARD, helper.getLevel(), Vehicles.LEOPARD);
+        tank.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1 + distance, 1, 4))), 0f);
+        helper.getLevel().addFreshEntity(tank);
+        return tank;
+    }
+
+    private static void lookAt(ServerPlayer player, Vec3 target) {
+        Vec3 way = target.subtract(player.getEyePosition());
+        float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()));
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        player.setXRot(pitch);
+    }
+
+    /** Refuses to fire without a lock. */
+    public void javelinNeedsLock(GameTestHelper helper) {
+        ServerPlayer player = javelinShooter(helper);
+        helper.startSequence()
+                .thenExecuteFor(GunKind.JAVELIN.aimTicks() + 2, player::doTick)
+                .thenExecute(() -> {
+                    check(!GunHandling.fire(player, player.getYRot(), player.getXRot(), 0), "must not fire without a lock");
+                    check(GunItem.rounds(player.getMainHandItem()) == 1, "tube must stay loaded");
+                })
+                .thenExecute(player::discard)
+                .thenSucceed();
+    }
+
+    /** Smoke between shooter and target breaks the lock and stops firing. */
+    public void javelinSmokeStopsLock(GameTestHelper helper) {
+        ServerPlayer player = javelinShooter(helper);
+        VehicleEntity tank = parkLeopard(helper, 36);
+        helper.startSequence()
+                .thenExecuteFor(GunKind.JAVELIN.aimTicks() + SeekerLock.TAKES + 4, () -> {
+                    lookAt(player, HunterMissileEntity.middle(tank));
+                    player.doTick();
+                })
+                .thenExecute(() -> {
+                    check(GunSeeker.lockedTarget(player) == tank, "should be locked before smoke, status=" + GunSeeker.statusOf(player));
+                    Vec3 mid = player.getEyePosition().lerp(HunterMissileEntity.middle(tank), 0.5);
+                    PlumeSpec smoke = PlumeSpec.builder(mid.x, mid.y, mid.z, PlumeSpec.Kind.SMOKE)
+                            .radiusBlocks(10)
+                            .durationTicks(200)
+                            .emitterTicks(80)
+                            .seed(11L)
+                            .build();
+                    OverpressureEngine.releasePlume(helper.getLevel(), smoke);
+                })
+                .thenExecuteFor(25, () -> {
+                    lookAt(player, HunterMissileEntity.middle(tank));
+                    player.doTick();
+                })
+                .thenExecute(() -> {
+                    check(GunSeeker.lockedTarget(player) == null, "smoke must break lock");
+                    check(GunSeeker.statusOf(player) == GunSeeker.Status.SMOKE, "expected SMOKE status, got " + GunSeeker.statusOf(player));
+                    check(!GunHandling.fire(player, player.getYRot(), player.getXRot(), 0), "must not fire through smoke");
+                })
+                .thenExecute(() -> {
+                    tank.discard();
+                    player.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** One shot empties the sight, keeps the sight in hand, and drops an empty tube. */
+    public void javelinEmptiesAndDropsTube(GameTestHelper helper) {
+        ServerPlayer player = javelinShooter(helper);
+        VehicleEntity tank = parkLeopard(helper, 40);
+        helper.startSequence()
+                .thenExecuteFor(GunKind.JAVELIN.aimTicks() + SeekerLock.TAKES + 4, () -> {
+                    lookAt(player, HunterMissileEntity.middle(tank));
+                    player.doTick();
+                })
+                .thenExecute(() -> {
+                    check(GunSeeker.lockedTarget(player) == tank, "should be locked before firing");
+                    check(GunHandling.fire(player, player.getYRot(), player.getXRot(), 0), "locked javelin should fire");
+                    check(player.getMainHandItem().is(ModernWarfareRegistries.JAVELIN), "sight should stay in hand");
+                    check(GunItem.rounds(player.getMainHandItem()) == 0, "sight should be empty after shot");
+                    check(GunSeeker.lockedTarget(player) == null, "lock should clear after firing");
+                    helper.assertItemEntityPresent(ModernWarfareRegistries.EMPTY_LAUNCHER_TUBE);
+                })
+                .thenExecute(() -> {
+                    tank.discard();
+                    player.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A locked top-attack shot climbs and destroys a parked Leopard tank. */
+    public void javelinHitsVehicle(GameTestHelper helper) {
+        ServerPlayer player = javelinShooter(helper);
+        VehicleEntity tank = parkLeopard(helper, 45);
+        helper.startSequence()
+                .thenExecuteFor(GunKind.JAVELIN.aimTicks() + SeekerLock.TAKES + 4, () -> {
+                    lookAt(player, HunterMissileEntity.middle(tank));
+                    player.doTick();
+                })
+                .thenExecute(() -> {
+                    check(GunSeeker.lockedTarget(player) == tank, "should be locked before firing");
+                    check(GunHandling.fire(player, player.getYRot(), player.getXRot(), 0), "locked javelin should fire");
+                })
+                .thenWaitUntil(() -> check(tank.damage().isBurning() || tank.damage().isWreck(),
+                        "tank still has " + tank.damage().health() + " health"))
+                .thenExecute(() -> {
+                    tank.discard();
+                    player.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** One Stinger tube clips onto the gripstock, takes its time, and no more while loaded. */
+    public void stingerReloads(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        GunKind kind = GunKind.STINGER;
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.STINGER));
+        check(GunItem.rounds(player.getMainHandItem()) == 0, "a new gripstock is empty");
+        check(!GunHandling.reload(player), "there is no tube");
+        player.getInventory().setItem(20, new ItemStack(ModernWarfareRegistries.STINGER_TUBE, 2));
+        helper.startSequence().thenIdle(3).thenExecute(() -> check(GunHandling.reload(player), "there are two"))
+                .thenIdle(kind.reloadTicks(true) - 5).thenExecute(() -> check(GunItem.rounds(player.getMainHandItem()) == 0, "not yet"))
+                .thenIdle(10).thenExecute(() -> {
+                    check(GunItem.rounds(player.getMainHandItem()) == 1 && GunItem.carried(player, kind) == 1, "one of the two goes on");
+                    check(!GunHandling.reload(player), "there is one on it");
+                }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** Ignores ground vehicles, locks onto an airborne target, empties the gripstock, and intercepts it. */
+    public void stingerLocksAirOnly(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        ItemStack stinger = new ItemStack(ModernWarfareRegistries.STINGER);
+        stinger.set(ModernWarfareRegistries.GUN_ROUNDS, 1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stinger);
+        player.startUsingItem(InteractionHand.MAIN_HAND);
+        VehicleEntity tank = parkLeopard(helper, 36);
+        CruiseMissileEntity airTarget = spawnHoverTarget(helper, new BlockPos(40, 18, 4));
+
+        helper.startSequence()
+                .thenExecuteFor(GunKind.STINGER.aimTicks() + SeekerLock.TAKES + 2, () -> {
+                    lookAt(player, HunterMissileEntity.middle(tank));
+                    player.doTick();
+                })
+                .thenExecute(() -> {
+                    check(GunSeeker.lockedTarget(player) == null, "Stinger must ignore parked ground tank");
+                    check(!GunHandling.fire(player, player.getYRot(), player.getXRot(), 0), "must not fire at ground tank");
+                })
+                .thenExecuteFor(SeekerLock.TAKES + 4, () -> {
+                    lookAt(player, HunterMissileEntity.middle(airTarget));
+                    player.doTick();
+                })
+                .thenExecute(() -> {
+                    check(GunSeeker.lockedTarget(player) == airTarget, "Stinger should lock onto airborne target, status=" + GunSeeker.statusOf(player));
+                    check(GunHandling.fire(player, player.getYRot(), player.getXRot(), 0), "locked Stinger should fire");
+                    check(player.getMainHandItem().is(ModernWarfareRegistries.STINGER), "gripstock stays in hand");
+                    check(GunItem.rounds(player.getMainHandItem()) == 0, "gripstock is empty after shot");
+                    helper.assertItemEntityPresent(ModernWarfareRegistries.EMPTY_LAUNCHER_TUBE);
+                })
+                .thenWaitUntil(() -> check(airTarget.isRemoved() || !airTarget.isAlive() || airTarget.isCrippled(),
+                        "airborne target should be intercepted"))
+                .thenExecute(() -> {
+                    tank.discard();
+                    airTarget.discard();
+                    player.discard();
+                })
+                .thenSucceed();
     }
 }

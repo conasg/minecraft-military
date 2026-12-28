@@ -1,0 +1,63 @@
+package com.conasg.modernwarfare.mc.client.gun;
+
+import com.conasg.modernwarfare.core.gun.GunMotion;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.world.entity.HumanoidArm;
+
+/**
+ * The new tube on its way from somebody's back to their launcher, as others see it. It moves as in the player's own view.
+ * Once it is on, the launcher's own item shows it.
+ */
+public final class GunTubeLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
+
+    /** As in the {@code _held} models of the launchers. */
+    private static final float SIZE = 1.05f;
+    private static final float UP = 1 / 16f;
+    /** The player themself needs it further to the side, out of their eyes. */
+    private static final double CLOSER = 0.35;
+
+    private GunTubeLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
+        super(parent);
+    }
+
+    public static void register() {
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, layers, context) -> {
+            if (renderer instanceof AvatarRenderer<?> player) {
+                layers.register(new GunTubeLayer(player));
+            }
+        });
+    }
+
+    @Override
+    public void submit(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState state, float yaw, float pitch) {
+        GunStance.Pose stance = GunStance.of(state);
+        if (stance == null || state.isInvisible || stance.tube() < 0) {
+            return;
+        }
+        GunMotion motion = GunMotion.of(stance.kind());
+        if (!motion.isMagazineThere(stance.tube())) {
+            return;
+        }
+        pose.pushPose();
+        getParentModel().translateToHand(state, state.mainArm, pose);
+        // From here on as the game does with whatever is in a hand
+        pose.rotate(Axis.XP.rotationDegrees(-90));
+        pose.rotate(Axis.YP.rotationDegrees(180));
+        pose.translate((state.mainArm == HumanoidArm.RIGHT ? 1 : -1) / 16f, 2 / 16f, -10 / 16f);
+        pose.translate(0, UP, 0);
+        pose.scale(SIZE, SIZE, SIZE);
+        double[] by = motion.carried(stance.tube(), true);
+        by[0] *= CLOSER;
+        GunView.carry(pose, by);
+        GunMeshes.of(stance.kind()).submitMagazine(pose, out, light);
+        pose.popPose();
+    }
+}

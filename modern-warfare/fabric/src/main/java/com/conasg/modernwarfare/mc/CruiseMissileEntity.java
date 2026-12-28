@@ -195,6 +195,14 @@ public class CruiseMissileEntity extends Entity {
                 new LevelTerrainSampler(level()), config, none, new InterceptorFuze(AirShot.ARMS_AFTER)), InterceptionTarget.entity(threat), config, none);
     }
 
+    /** Launched from a shoulder-fired MANPADS (Stinger) against an airborne heat source. */
+    public void interceptFromShoulder(Vec3 velocity, Entity threat) {
+        Warhead none = new MarkerWarhead();
+        MissileConfig config = InterceptorProfiles.MANPADS;
+        beginInterceptorFlight(LaunchScenario.airToAir(new MissileState(Conv.core(position()), Conv.core(velocity)), new EntityTargetSource(threat),
+                new LevelTerrainSampler(level()), config, none, new InterceptorFuze(InterceptorProfiles.MANPADS_ARMS_AFTER)), InterceptionTarget.entity(threat), config, none);
+    }
+
     /** Let go by a plane to fall wherever it falls. */
     public void fall(MissileState from, Warhead warhead) {
         beginConfiguredFlight(new BombFall(from, new LevelTerrainSampler(level()), warhead), MissileConfig.defaults(), warhead);

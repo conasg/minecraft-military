@@ -104,6 +104,10 @@ public final class ModernWarfareSounds {
     public static final SoundEvent MARKSMAN_RIFLE_FAR = registerSound("marksman_rifle_far");
     public static final SoundEvent ANTI_TANK_LAUNCHER_FIRE = registerSound("anti_tank_launcher_fire");
     public static final SoundEvent ANTI_TANK_LAUNCHER_FAR = registerSound("anti_tank_launcher_far");
+    public static final SoundEvent JAVELIN_TUBE_IN = registerSound("javelin_tube_in");
+    // Javelin shot, from near and from far
+    public static final SoundEvent JAVELIN_FIRE = registerSound("javelin_fire");
+    public static final SoundEvent JAVELIN_FAR = registerSound("javelin_far");
     public static final SoundEvent RIFLE_RUSTLE = registerSound("rifle_rustle");
     public static final SoundEvent LIGHT_MACHINE_GUN_FIRE = registerSound("light_machine_gun_fire");
     public static final SoundEvent LIGHT_MACHINE_GUN_LOOP = registerSound("light_machine_gun");

@@ -41,8 +41,21 @@ public final class GunScope {
     public static void draw(GuiGraphicsExtractor g, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         GunKind kind = GunHands.held();
+        if (kind == null) {
+            return;
+        }
+        if (kind.huntsAir()) {
+            if (GunHands.aimed(partialTick) > 0.7f && mc.options.getCameraType().isFirstPerson()) {
+                GunCamera.drawOpenSight(g, mc, partialTick);
+            }
+            return;
+        }
         float there = GunHands.atScope(partialTick);
-        if (kind == null || there <= 0) {
+        if (there <= 0) {
+            return;
+        }
+        if (kind.hasThermalCamera()) {
+            GunCamera.draw(g, mc, there, partialTick);
             return;
         }
         int w = g.guiWidth();
@@ -114,7 +127,8 @@ public final class GunScope {
         g.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), LINE);
     }
 
-    private static void mask(GuiGraphicsExtractor g, int w, int h, double wider) {
+    /** @param wider how much larger than for a scope */
+    static void mask(GuiGraphicsExtractor g, int w, int h, double wider) {
         int size = (int) Math.round(h * SHARE * wider);
         int x = (w - size) / 2;
         int y = (h - size) / 2;

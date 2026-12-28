@@ -31,7 +31,7 @@ public final class GunItem extends Item {
     private final GunKind kind;
 
     public GunItem(Properties properties, GunKind kind) {
-        super((kind.isThrownAway() ? properties.component(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine()) : properties).stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isBeltFed() || kind.hasScope() || kind.isThrownAway() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
+        super((kind.isThrownAway() ? properties.component(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine()) : properties).stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isBeltFed() || kind.hasScope() || kind.isLauncher() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
         this.kind = kind;
     }
 
@@ -54,6 +54,8 @@ public final class GunItem extends Item {
             case ASSAULT_RIFLE, LIGHT_MACHINE_GUN -> ModernWarfareRegistries.RIFLE_ROUNDS;
             case MARKSMAN_RIFLE -> ModernWarfareRegistries.MARKSMAN_ROUNDS;
             case ANTI_TANK_LAUNCHER -> ModernWarfareRegistries.ANTI_TANK_LAUNCHER;
+            case JAVELIN -> ModernWarfareRegistries.JAVELIN_TUBE;
+            case STINGER -> ModernWarfareRegistries.STINGER_TUBE;
         };
     }
 
@@ -114,10 +116,15 @@ public final class GunItem extends Item {
                 Component.translatable(ammunition(kind).getDescriptionId())).withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.aim", Component.keybind("key.use"), Component.keybind("key.attack"))
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.accept((kind.hasChoice() ? Component.translatable("tooltip.modern_warfare.gun.keys", Component.keybind("key.modern_warfare.gun_reload"),
+        tooltip.accept((kind.hasThermalCamera() ? Component.translatable("tooltip.modern_warfare.gun.javelin_keys", Component.keybind("key.modern_warfare.gun_reload"),
+                Component.keybind("key.modern_warfare.gun_mode"))
+                : kind.hasChoice() ? Component.translatable("tooltip.modern_warfare.gun.keys", Component.keybind("key.modern_warfare.gun_reload"),
                 Component.keybind("key.modern_warfare.gun_mode"))
                 : Component.translatable("tooltip.modern_warfare.gun.reload", Component.keybind("key.modern_warfare.gun_reload"))).withStyle(ChatFormatting.GRAY));
-        if (kind.hasScope()) {
+        if (kind.huntsAir()) {
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.stinger_air").withStyle(ChatFormatting.GRAY));
+        }
+        if (kind.fillsTheEye()) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.scope").withStyle(ChatFormatting.GRAY));
         }
         if (kind.isBeltFed() || kind.hasScope()) {

@@ -281,7 +281,7 @@ class GunTest {
             double raise = Math.toRadians(LAUNCHER.raise(setting));
             assertEquals(0, Math.tan(raise) * at - LAUNCHER.round().drop(at / Math.cos(raise)), 0.02, "at " + at);
         }
-        assertEquals(100, LAUNCHER.range(LAUNCHER.firstSetting()), 1e-9);
+        assertEquals(50, LAUNCHER.range(LAUNCHER.firstSetting()), 1e-9);
         double wrong = Math.toRadians(LAUNCHER.raise(1) - LAUNCHER.raise(3)) * 200;
         assertTrue(wrong < -2, "set wrongly it falls short: " + wrong);
     }

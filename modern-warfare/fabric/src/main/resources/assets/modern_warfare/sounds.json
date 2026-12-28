@@ -1136,5 +1136,32 @@
         "attenuation_distance": 400
       }
     ]
+  },
+  "javelin_tube_in": {
+    "subtitle": "subtitles.modern_warfare.gun_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:javelin_tube_in",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "javelin_fire": {
+    "subtitle": "subtitles.modern_warfare.launcher",
+    "sounds": [
+      {
+        "name": "modern_warfare:javelin_fire",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "javelin_far": {
+    "subtitle": "subtitles.modern_warfare.launcher",
+    "sounds": [
+      {
+        "name": "modern_warfare:javelin_far",
+        "attenuation_distance": 300
+      }
+    ]
   }
 }

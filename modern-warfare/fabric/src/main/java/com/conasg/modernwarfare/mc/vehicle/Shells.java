@@ -165,8 +165,8 @@ public final class Shells {
     }
 
     /** The jet from a missile's warhead: a few blocks long, and over at once. */
-    static void jet(ServerLevel level, VehicleEntity gun, Entity gunner, Vec3 from, Vec3 way) {
-        fly(new Flight(level, gun, gunner, ShellKind.MISSILE, from, way.scale(ShellKind.MISSILE.speed())));
+    static void jet(ServerLevel level, @Nullable VehicleEntity gun, Entity gunner, ShellKind kind, Vec3 from, Vec3 way) {
+        fly(new Flight(level, gun, gunner, kind, from, way.scale(kind.speed())));
     }
 
     static boolean isShot(DamageSource source) {
@@ -179,12 +179,17 @@ public final class Shells {
                 && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity) && !gun.holds(other);
     }
 
-    private static boolean isInTheWay(Flight shell, Entity other) {
-        if (shell.gun != null) {
-            return canHit(shell.gun, other);
+    /** Whether a missile from a vehicle or from somebody's hands stops for something. */
+    static boolean canHit(@Nullable VehicleEntity gun, @Nullable Entity gunner, Entity other) {
+        if (gun != null) {
+            return canHit(gun, other);
         }
-        return other != shell.gunner && other != shell.gunner.getVehicle() && !other.isSpectator() && other.isPickable()
+        return (gunner == null || (other != gunner && other != gunner.getVehicle())) && !other.isSpectator() && other.isPickable()
                 && !(other instanceof ItemEntity) && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity);
+    }
+
+    private static boolean isInTheWay(Flight shell, Entity other) {
+        return canHit(shell.gun, shell.gunner, other);
     }
 
     /** What share of the way from one point to the other it meets an entity. More than 1 if it does not. */

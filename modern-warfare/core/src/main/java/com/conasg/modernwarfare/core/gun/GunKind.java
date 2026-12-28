@@ -20,7 +20,17 @@ public enum GunKind {
      * A tube with one rocket in it, thrown away once that is gone. It is fired from the shoulder only, and what comes out behind is
      * as dangerous as what comes out in front: {@link BackBlast}. Its model is built by {@code build_anti_tank_launcher.py}.
      */
-    ANTI_TANK_LAUNCHER(ShellKind.ANTI_TANK_ROCKET, 1, 20, Fire.SINGLE, 1, 1, 0.15, 5.0, 0.7, 0.4, 1.2, 10, 0.6, 0.35);
+    ANTI_TANK_LAUNCHER(ShellKind.ANTI_TANK_ROCKET, 1, 20, Fire.SINGLE, 1, 1, 0.08, 5.0, 0.7, 0.4, 1.2, 10, 0.6, 0.35),
+    /**
+     * A sight with a thermal camera, on a tube with a missile that finds its own way. The sight is kept and the tube thrown away.
+     * It fires only at what it has locked on to: {@link SeekerLock}. Its model is built by {@code build_javelin.py}.
+     */
+    JAVELIN(ShellKind.JAVELIN, 1, 20, Fire.SINGLE, 90, 90, 0, 5.0, 0.35, 0.2, 4, 14, 0.6, 0.35),
+    /**
+     * A gripstock with an open ring sight and IFF antenna, on a tube with a heat-seeking missile against aircraft and drones.
+     * The gripstock is kept and the tube thrown away. Its model is built by {@code build_stinger.py}.
+     */
+    STINGER(ShellKind.STINGER, 1, 20, Fire.SINGLE, 80, 80, 0, 5.0, 0.35, 0.2, 1.5, 12, 0.6, 0.35);
 
     /** How it can fire. */
     private enum Fire {
@@ -35,6 +45,7 @@ public enum GunKind {
     private static final double SCOPE_ZERO = 100;
     /** What a scope can be set to. */
     private static final double[] ZOOMS = {4, 6, 8, 10};
+    private static final double[] CAMERA_ZOOMS = {4, 8};
     /** What the sights of a launcher can be set to, in blocks. */
     private static final double[] RANGES = {50, 100, 150, 200};
     /** How far a scope wanders for somebody standing, in degrees. */
@@ -105,9 +116,9 @@ public enum GunKind {
         return between != Math.rint(between);
     }
 
-    /** Whether its owner can choose between single shots and automatic fire. */
+    /** Whether its owner can choose between single shots and automatic fire, or how a missile comes at its target. */
     public boolean hasChoice() {
-        return fire == Fire.EITHER;
+        return fire == Fire.EITHER || this == JAVELIN;
     }
 
     /**
@@ -167,6 +178,31 @@ public enum GunKind {
         return this == MARKSMAN_RIFLE;
     }
 
+    /** Whether it has a thermal eyepiece camera (Javelin CLU). */
+    public boolean hasThermalCamera() {
+        return this == JAVELIN;
+    }
+
+    /** Whether the eye is right behind it while aiming and sees nothing else. */
+    public boolean fillsTheEye() {
+        return hasScope() || hasThermalCamera();
+    }
+
+    /** Whether it fires a missile that has to know its target first. */
+    public boolean locksOn() {
+        return this == JAVELIN || this == STINGER;
+    }
+
+    /** Whether its seeker only locks onto airborne heat sources (aircraft, drones, missiles). */
+    public boolean huntsAir() {
+        return this == STINGER;
+    }
+
+    /** Whether it is a tube on the shoulder. It is fired only from there, and something comes out behind too. */
+    public boolean isLauncher() {
+        return isThrownAway() || locksOn();
+    }
+
     /** Whether nothing can be put in again, so that it is thrown away after its shot. */
     public boolean isThrownAway() {
         return this == ANTI_TANK_LAUNCHER;
@@ -174,12 +210,12 @@ public enum GunKind {
 
     /** How many settings its sight has: how much a scope magnifies, or how far away the target is. */
     public int settings() {
-        return hasScope() ? ZOOMS.length : isThrownAway() ? RANGES.length : 1;
+        return hasScope() ? ZOOMS.length : hasThermalCamera() ? CAMERA_ZOOMS.length : isThrownAway() ? RANGES.length : 1;
     }
 
     /** What its sight is set to at first. */
     public int firstSetting() {
-        return isThrownAway() ? 1 : 0;
+        return 0;
     }
 
     /** For which distance the sight is set, in blocks. */
@@ -189,7 +225,8 @@ public enum GunKind {
 
     /** How much larger things look at one of these settings. */
     public double zoom(int setting) {
-        return hasScope() ? ZOOMS[Math.clamp(setting, 0, ZOOMS.length - 1)] : magnification;
+        double[] zooms = hasThermalCamera() ? CAMERA_ZOOMS : ZOOMS;
+        return fillsTheEye() ? zooms[Math.clamp(setting, 0, zooms.length - 1)] : magnification;
     }
 
     /** How far what it points at wanders to either side, in degrees. Too little to notice with a red dot. */
@@ -224,6 +261,6 @@ public enum GunKind {
 
     /** How much higher than the line of sight it points, so that the bullet comes down on that line. */
     public double raise(int setting) {
-        return Math.toDegrees(round.raiseFor(range(setting), 0));
+        return locksOn() ? 0 : Math.toDegrees(round.raiseFor(range(setting), 0));
     }
 }

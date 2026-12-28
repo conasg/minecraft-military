@@ -102,4 +102,29 @@ tube is dropped by itself; four iron nuggets can be got out of it.
   blocks behind, or in a closed room, it hurts whoever fires, never enough to kill somebody in good health. The display says WALL BEHIND
   or NO ROOM TO FIRE.
 
-Still to come: the Javelin and the Stinger.
+## Javelin
+
+A missile that finds its own way, so whoever fires it can take cover at once. The sight and the tubes are separate items. The sight is kept,
+and each tube holds one missile.
+
+- **Sight:** hold right click to look through its thermal camera. The mouse wheel zooms: 4 or 8 times.
+- **Lock:** with a tube on, keep the target near the cross for 2.2 s. The frame closes round it and the display says LOCKED. Without a lock it
+  does not fire. It takes vehicles, drones, monsters and players of other teams, up to 400 blocks away, and vehicles come first.
+- **What stops a lock:** smoke in between ends it at once (BLOCKED BY SMOKE). So does losing sight of the target for half a second. Nearer than
+  20 blocks it does not lock (TOO CLOSE).
+- **Warning:** the crew of a vehicle being locked on to hear a tone and read MISSILE LOCK, so they have about two seconds to throw smoke or
+  drive behind something.
+- **Fire:** left click. The empty tube is dropped.
+- **`B`:** TOP comes down on the roof, where armour is thin: one is enough for any vehicle on the ground. DIRECT flies straight at the target,
+  and the front of a tank holds against it.
+- **Back blast:** less than the Anti-Tank Launcher's. It can be fired indoors, but a wall within a block behind hurts whoever fires (WALL BEHIND).
+- **Reload:** `R` puts a new tube on, in 4.5 s. Putting the sight away stops it, and the tube is not lost.
+- **Cost:** the sight takes thermal optics, an optical assembly and a guidance computer, and every tube another guidance computer.
+
+## Stinger
+
+The same idea against aircraft, drones and missiles. The gripstock is kept, and each tube holds one missile.
+
+- **Sight:** an open ring, which is part of the tube. Without a tube there is none.
+- **Reload:** `R`, in 4 s. As with the Javelin, the left hand takes the new tube off the back and brings it over the shoulder. The Javelin's is
+  laid against its sight from the side, the Stinger's is lowered onto the gripstock. Everybody nearby sees it.

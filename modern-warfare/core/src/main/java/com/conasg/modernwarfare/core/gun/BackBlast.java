@@ -10,6 +10,9 @@ public final class BackBlast {
     public static final double REACH = 10;
     /** A wall nearer than this throws it back. */
     public static final double ROOM = 3;
+    /** A missile that is only thrown out, and lights its motor later, needs this much less room and does this much less harm. */
+    private static final double SOFT_ROOM = 3;
+    private static final double SOFTLY = 0.4;
     /** Half as wide as the cone where it begins, and how much wider it gets with each block. */
     private static final double MOUTH = 0.5;
     private static final double OPENS = 0.45;
@@ -37,6 +40,16 @@ public final class BackBlast {
         }
         double left = 1 - behind / REACH;
         return WORST * left * left * (1 - 0.5 * aside / wide);
+    }
+
+    /** The same behind a tube that only throws its missile out. */
+    public static double hurtsSoftly(double behind, double aside) {
+        return SOFTLY * hurts(behind * 2, aside * 2);
+    }
+
+    /** What such a tube does to whoever fires it. It can be used indoors, but not with the back to a wall. */
+    public static double comesBackSoftly(double gap) {
+        return SOFTLY * comesBack(gap * SOFT_ROOM, 1);
     }
 
     /**

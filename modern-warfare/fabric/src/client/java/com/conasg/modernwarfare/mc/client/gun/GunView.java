@@ -20,7 +20,8 @@ import org.joml.Vector3f;
 
 /**
  * The gun as its owner sees it, with both hands on it. The numbers of the sight must match {@code build_rifle.py}
- * {@code build_machine_gun.py}, {@code build_marksman_rifle.py} and {@code build_anti_tank_launcher.py}. The red
+ * {@code build_machine_gun.py}, {@code build_marksman_rifle.py}, {@code build_anti_tank_launcher.py}, {@code build_javelin.py}
+ * and {@code build_stinger.py}. The red
  * dot is where the line from the eye along the barrel crosses the glass, so it stays true however the gun moves.
  */
 public final class GunView {
@@ -59,12 +60,20 @@ public final class GunView {
         /** Beside the head. The eye is to the left of the tube. */
         static final Hold LAUNCHER = new Hold(-0.095f, 0.190f, -0.060f, new Vector3f(0.215f, -0.330f, -0.34f));
 
+        /** The eyepiece is to the left of the tube too. */
+        static final Hold JAVELIN = new Hold(-0.070f, 0.075f, 0.110f, new Vector3f(0.200f, -0.255f, -0.42f));
+
+        /** Open folding ring sight on the left of the tube: matches {@code build_stinger.py}. */
+        static final Hold STINGER = new Hold(-0.068f, 0.148f, -0.065f, new Vector3f(0.195f, -0.265f, -0.38f));
+
         static Hold of(GunKind kind) {
             return switch (kind) {
                 case ASSAULT_RIFLE -> RIFLE;
                 case LIGHT_MACHINE_GUN -> MACHINE_GUN;
                 case MARKSMAN_RIFLE -> MARKSMAN;
                 case ANTI_TANK_LAUNCHER -> LAUNCHER;
+                case JAVELIN -> JAVELIN;
+                case STINGER -> STINGER;
             };
         }
     }
@@ -136,16 +145,14 @@ public final class GunView {
         meshes.submitGun(pose, out, light, (float) motion.cover(share), GunHands.rested(partial));
         Vector3f left = vector(reload < 0 ? motion.front() : motion.hand(share, empty));
         pose.pushPose();
-        if (reload >= 0 && motion.isMagazineInHand(share)) {
-            Vector3f gone = new Vector3f(left).sub(vector(motion.magazine()));
-            pose.translate(gone.x, gone.y, gone.z);
-            pose.rotate(Axis.XP.rotationDegrees(55 * gone.y)); // tips over as it goes down
+        if (reload >= 0) {
+            carry(pose, motion.carried(share, empty));
         }
-        if (!kind.isThrownAway() || GunHands.isLoaded()) {
+        if (kind.locksOn() ? GunHands.hasTube(share) : !kind.isThrownAway() || GunHands.isLoaded()) {
             meshes.submitMagazine(pose, out, light);
         }
         pose.popPose();
-        if (aim > 0.5f && !kind.hasScope() && !kind.isThrownAway()) {
+        if (aim > 0.5f && !kind.fillsTheEye() && !kind.isThrownAway() && !kind.huntsAir()) {
             redDot(pose, out, hold);
         }
         // The elbow goes out to the side while there is something to see behind it
@@ -154,6 +161,12 @@ public final class GunView {
         // Reaching over the gun it comes from the side, or it would hide what it does
         arm(pose, arms, HumanoidArm.LEFT, left, new Vector3f(LEFT_ELBOW).lerp(LEFT_ELBOW_OUT, Mth.smoothstep(Math.clamp(left.y / 0.09f, 0, 1))));
         pose.popPose();
+    }
+
+    /** Moves a magazine or tube to where {@link GunMotion#carried} says it is. */
+    static void carry(PoseStack pose, double[] by) {
+        pose.translate(by[0], by[1], by[2]);
+        pose.rotate(Axis.XP.rotationDegrees((float) by[3]));
     }
 
     private static Vector3f vector(double[] at) {

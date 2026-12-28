@@ -21,7 +21,7 @@ import java.util.WeakHashMap;
 /**
  * How somebody with a gun looks from outside. At rest they carry it low. To aim, and for a while after each shot, they hold
  * it up to where they look. The front hand always reaches for the handguard, wherever the gun points, and while they
- * reload it goes down to the belt for a magazine.
+ * reload it goes down to the belt for a magazine, or over the shoulder for a tube ({@link GunTubeLayer}).
  */
 public final class GunStance {
 
@@ -40,17 +40,26 @@ public final class GunStance {
     private static final float SHOULDER = 5;
     /** Where new magazines hang: in front of the left hip, from the left shoulder. */
     private static final Vector3f BELT = new Vector3f(-1.5f, 9f, -3f);
+    /** Where the left hand gets hold of a tube carried on the back: at the right shoulder. */
+    private static final Vector3f BACK = new Vector3f(-9f, 0.5f, -5.5f);
+    /** Ticks for which a new tube is still drawn after a reload, until news of the loaded launcher arrives. */
+    private static final float NEWS = 5;
 
     private float raised;
     private float shotAt = -1000;
     private float seenAt = -1000;
     private float reloadAt = -1;
+    private float reloaded = -1;
+    private float busyAt = -1000;
 
     private GunStance() {
     }
 
-    /** @param reload from 0 to 1, or -1 */
-    private record Pose(GunKind kind, float raised, float kick, float reload, float run) {
+    /**
+     * @param reload from 0 to 1, or -1
+     * @param tube   the same for as long as a new tube is on its way to a launcher, or -1
+     */
+    record Pose(GunKind kind, float raised, float kick, float reload, float run, float tube) {
     }
 
     /** Somebody has fired. */
@@ -62,22 +71,32 @@ public final class GunStance {
         boolean holds = !avatar.isPassenger() && !avatar.isVisuallySwimming()
                 && !avatar.isFallFlying() && !avatar.isSleeping();
         state.setData(POSE, holds && avatar.getMainHandItem().getItem() instanceof GunItem gun
-                ? ALL.computeIfAbsent(avatar, e -> new GunStance()).at(gun.kind(), avatar, avatar.tickCount + partialTick) : null);
+                ? ALL.computeIfAbsent(avatar, e -> new GunStance()).at(gun.kind(), avatar, GunItem.rounds(avatar.getMainHandItem()) == 0, avatar.tickCount + partialTick) : null);
     }
 
-    private Pose at(GunKind kind, Avatar avatar, float now) {
+    @Nullable
+    static Pose of(AvatarRenderState state) {
+        return state.getData(POSE);
+    }
+
+    private Pose at(GunKind kind, Avatar avatar, boolean empty, float now) {
         float passed = Math.clamp(now - seenAt, 0, 20);
         seenAt = now;
         int length = GunHandling.reloadOf(avatar);
         reloadAt = length == 0 ? -1 : reloadAt < 0 ? now : reloadAt;
         float reload = length == 0 ? -1 : Math.clamp((now - reloadAt) / length, 0, 1);
+        if (reload >= 0) {
+            reloaded = reload;
+            busyAt = now;
+        }
+        float tube = !kind.locksOn() || !empty ? -1 : reload >= 0 ? reload : reloaded > 0.9f && now - busyAt < NEWS ? 1 : -1;
         boolean up = avatar.isUsingItem() || now - shotAt < ALERT || reload >= 0;
         raised = Math.clamp(raised + (up ? passed / RISES : -passed / SINKS), 0, 1);
         if (now - shotAt < 1) {
             raised = 1; // nobody fires at their own feet
         }
         float since = Math.max(0, now - shotAt);
-        return new Pose(kind, Mth.smoothstep(raised), since < 8 ? (float) Math.exp(-since / 1.4) : 0, reload, avatar.isSprinting() ? 1 : 0);
+        return new Pose(kind, Mth.smoothstep(raised), since < 8 ? (float) Math.exp(-since / 1.4) : 0, reload, avatar.isSprinting() ? 1 : 0, tube);
     }
 
     public static void pose(PlayerModel model, AvatarRenderState state) {
@@ -104,7 +123,10 @@ public final class GunStance {
         // From one shoulder along the arm and the gun to where the other hand should be
         Vector3f grip = new Vector3f(way).mul(ARM).add(-2 * SHOULDER, 0, 0);
         Vector3f reach = new Vector3f(way).mul(HANDGUARD).add(grip);
-        if (busy > 0) {
+        if (busy > 0 && pose.kind.locksOn()) {
+            // Over the shoulder for a new tube, and forward with it
+            reach.lerp(BACK, Mth.smoothstep(Math.clamp(Math.min(pose.reload / 0.26f, (0.60f - pose.reload) / 0.18f), 0, 1)));
+        } else if (busy > 0) {
             Vector3f magazine = new Vector3f(way).mul(MAGAZINE).add(grip).add(0, 3, 0);
             float from = (float) ReloadStep.OUT.share(pose.kind);
             float to = (float) ReloadStep.IN.share(pose.kind);

@@ -60,6 +60,7 @@ public final class HunterMissileEntity extends Entity {
     /** The radar it listens to, or null. */
     @Nullable
     private BlockPos radar;
+    private boolean topAttack = true;
     /** Ticks since a decoy fooled it, or 0. From then on it cannot go off, so that it does no harm where it comes down. */
     private int strayed;
     private final Set<Integer> metDecoys = new HashSet<>();
@@ -84,6 +85,24 @@ public final class HunterMissileEntity extends Entity {
         return launch(missile, level, launcher, gunner, rail, way, null, Vec3.atCenterOf(radar));
     }
 
+    /** Fired from somebody's shoulder. */
+    public static HunterMissileEntity launchByHand(ServerLevel level, Entity gunner, Vec3 from, Vec3 way, Entity target, boolean topAttack) {
+        HunterMissileEntity missile = new HunterMissileEntity(ModernWarfareRegistries.JAVELIN_MISSILE_ENTITY, level);
+        HunterFlight flying = new HunterFlight(HunterFlight.Profile.SHOULDER, Conv.core(from), Conv.core(way), com.conasg.modernwarfare.core.math.Vec3.ZERO);
+        missile.flight = flying;
+        missile.launcher = null;
+        missile.gunner = gunner;
+        missile.target = target;
+        missile.spot = middle(target);
+        missile.topAttack = topAttack;
+        missile.entityData.set(DATA_BURNING, flying.isBurning());
+        missile.setPos(from);
+        missile.setDeltaMovement(Conv.mc(flying.velocity().scale(TICK)));
+        missile.point(way);
+        level.addFreshEntity(missile);
+        return missile;
+    }
+
     private static HunterMissileEntity launch(HunterMissileEntity missile, ServerLevel level, VehicleEntity launcher, Entity gunner, Vec3 rail,
                                               Vec3 way, @Nullable Entity target, Vec3 spot) {
         HunterFlight flying = new HunterFlight(Conv.core(rail), Conv.core(way), launcher.state().velocity());
@@ -104,6 +123,11 @@ public final class HunterMissileEntity extends Entity {
         return getType() == ModernWarfareRegistries.RADAR_MISSILE_ENTITY;
     }
 
+    /** Whether this was fired from a shoulder launcher. */
+    public boolean isJavelin() {
+        return getType() == ModernWarfareRegistries.JAVELIN_MISSILE_ENTITY;
+    }
+
     /** With the beam gone it goes on to where it thinks the radar is, which gives whoever switched it off a chance. */
     private void listen(ServerLevel level, BlockPos to) {
         if (!RadarMemory.isOn(level, to)) {
@@ -121,7 +145,7 @@ public final class HunterMissileEntity extends Entity {
     }
 
     /** The middle of something worth a missile. */
-    static Vec3 middle(Entity of) {
+    public static Vec3 middle(Entity of) {
         return of instanceof VehicleEntity vehicle ? Conv.mc(vehicle.state().toWorld(vehicle.spec().balance())) : of.getBoundingBox().getCenter();
     }
 
@@ -152,7 +176,7 @@ public final class HunterMissileEntity extends Entity {
         }
         HunterFlight flying = flight;
         VehicleEntity from = launcher;
-        if (flying == null || from == null || tickCount > LONGEST_FLIGHT) {
+        if (flying == null || (from == null && gunner == null) || tickCount > LONGEST_FLIGHT) {
             discard();
             return;
         }
@@ -182,7 +206,7 @@ public final class HunterMissileEntity extends Entity {
                 moving = Vec3.ZERO;
             }
         }
-        flying.step(Conv.core(spot), Conv.core(moving), !airborne && strayed == 0);
+        flying.step(Conv.core(spot), Conv.core(moving), topAttack && !airborne && strayed == 0);
         entityData.set(DATA_BURNING, flying.isBurning());
         Vec3 before = position();
         Vec3 now = Conv.mc(flying.position());
