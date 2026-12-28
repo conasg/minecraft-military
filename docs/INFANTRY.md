@@ -128,3 +128,5 @@ The same idea against aircraft, drones and missiles. The gripstock is kept, and 
 - **Sight:** an open ring, which is part of the tube. Without a tube there is none.
 - **Reload:** `R`, in 4 s. As with the Javelin, the left hand takes the new tube off the back and brings it over the shoulder. The Javelin's is
   laid against its sight from the side, the Stinger's is lowered onto the gripstock. Everybody nearby sees it.
+- **Cost:** less than the Javelin. The gripstock takes an IFF transponder, two circuit boards and a guidance computer, but no thermal optics. Every
+  tube takes another guidance computer, and gunpowder instead of TNT.

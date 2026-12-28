@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PIP",
+    "CGC",
+    "PBP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "I": "modern_warfare:iff_transponder",
+    "C": "modern_engineering:circuit_board",
+    "G": "modern_warfare:guidance_computer",
+    "B": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "modern_warfare:stinger",
+    "count": 1
+  }
+}

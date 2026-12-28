@@ -15,17 +15,24 @@ import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.core.spec.PlumeSpec;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.stream.Stream;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.spawnHoverTarget;
@@ -412,6 +419,27 @@ public final class GunGameTests {
                     check(GunItem.rounds(player.getMainHandItem()) == 1 && GunItem.carried(player, kind) == 1, "one of the two goes on");
                     check(!GunHandling.reload(player), "there is one on it");
                 }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** What lies on the crafting table makes the right thing. */
+    public void launchersCanBeMade(GameTestHelper helper) {
+        String plate = "modern_engineering:steel_plate";
+        String board = "modern_engineering:circuit_board";
+        String computer = "modern_warfare:guidance_computer";
+        String motor = "modern_warfare:rocket_motor";
+        String copper = "copper_ingot";
+        makes(helper, ModernWarfareRegistries.STINGER, plate, "modern_warfare:iff_transponder", plate, board, computer, board, plate, "redstone_block", plate);
+        makes(helper, ModernWarfareRegistries.STINGER_TUBE, "glass_pane", computer, plate, copper, "gunpowder", copper, plate, motor, plate);
+        makes(helper, ModernWarfareRegistries.JAVELIN, plate, "modern_engineering:optical_assembly", plate, board, "modern_warfare:mod_thermal_optics", computer, plate, "redstone_block", plate);
+        makes(helper, ModernWarfareRegistries.JAVELIN_TUBE, plate, computer, plate, copper, "tnt", copper, plate, motor, plate);
+        helper.succeed();
+    }
+
+    private static void makes(GameTestHelper helper, Item wanted, String... table) {
+        CraftingInput input = CraftingInput.of(3, 3, Stream.of(table).map(id -> new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)))).toList());
+        ItemStack made = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+        check(made.is(wanted) && made.getCount() == 1, "should make " + wanted + ", not " + made);
     }
 
     /** Ignores ground vehicles, locks onto an airborne target, empties the gripstock, and intercepts it. */

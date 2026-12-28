@@ -69,6 +69,7 @@ public final class ModernWarfareGameTests {
         reg("gun_javelin_empties_and_drops_tube", gunGameTests::javelinEmptiesAndDropsTube);
         reg("gun_javelin_hits_vehicle", gunGameTests::javelinHitsVehicle);
         reg("gun_stinger_reloads", gunGameTests::stingerReloads);
+        reg("gun_launchers_can_be_made", gunGameTests::launchersCanBeMade);
         reg("gun_stinger_locks_air_only", gunGameTests::stingerLocksAirOnly);
         reg("gun_machine_gun_rests_and_reloads", gunGameTests::machineGunRestsAndReloads);
         ObstacleGameTests obstacleGameTests = new ObstacleGameTests();

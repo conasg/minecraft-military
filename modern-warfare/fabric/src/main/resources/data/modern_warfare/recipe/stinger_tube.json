@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LGP",
+    "CNC",
+    "PMP"
+  ],
+  "key": {
+    "L": "minecraft:glass_pane",
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer",
+    "C": "minecraft:copper_ingot",
+    "N": "minecraft:gunpowder",
+    "M": "modern_warfare:rocket_motor"
+  },
+  "result": {
+    "id": "modern_warfare:stinger_tube",
+    "count": 1
+  }
+}
