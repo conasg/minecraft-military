@@ -17,6 +17,7 @@ import com.conasg.modernwarfare.mc.flight.BallisticLaunches;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
@@ -121,11 +122,37 @@ public final class VehicleHowitzer extends FireControl {
         }
         pulled = trigger;
         if (trigger) {
-            pull(gunner);
-            if (snag() == Snag.NONE) {
-                fire(1);
+            fireOne(gunner);
+        }
+    }
+
+    private void fireOne(ServerPlayer gunner) {
+        pull(gunner);
+        if (snag() == Snag.NONE) {
+            fire(1);
+        }
+    }
+
+    /** The gunner has pressed one of the buttons on their panel. */
+    void press(ServerPlayer gunner, VehiclePayloads.Control button) {
+        if (button == VehiclePayloads.Control.FIRE && !isFiring()) {
+            fireOne(gunner);
+        } else if (button == VehiclePayloads.Control.LAY) {
+            Snag snag = snag();
+            if (target == null || snag == Snag.BROKEN || snag == Snag.AT_SIGHT || snag == Snag.DRIVING) {
+                gunner.sendOverlayMessage(Component.translatable(message(target == null ? Snag.NO_TARGET : snag)));
+                return;
+            }
+            lay();
+            if (plan == null) {
+                gunner.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.no_way"));
             }
         }
+    }
+
+    /** For the gunner's panel: what is wrong, where the plan wants the gun, and how far off the target is. */
+    List<Integer> packedAim() {
+        return packedAim(snag(), plan == null ? null : new Aim(plan.turn(), plan.raise(), plan.range()));
     }
 
     // --- Orders --------------------------------------------------------------------------------

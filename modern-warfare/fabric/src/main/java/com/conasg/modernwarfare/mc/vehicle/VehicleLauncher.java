@@ -581,14 +581,7 @@ public final class VehicleLauncher extends FireControl {
 
     /** What a gunner needs to see: what is wrong, where the plan wants the launcher, and how far off the target is. */
     List<Integer> packedAim() {
-        List<Integer> out = new ArrayList<>();
-        out.add(snag().ordinal());
-        if (plan != null) {
-            out.add((int) Math.round((plan.turn() + 180) * 100));
-            out.add((int) Math.round(plan.raise() * 100) + 9000);
-            out.add((int) Math.round(plan.range()));
-        }
-        return out;
+        return packedAim(snag(), plan == null ? null : new Aim(plan.turn(), plan.raise(), plan.range()));
     }
 
     @Override

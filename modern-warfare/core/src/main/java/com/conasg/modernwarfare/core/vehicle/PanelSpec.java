@@ -18,7 +18,7 @@ public record PanelSpec(String id, List<Integer> seats, boolean onTurret, Vec3 a
                         List<Switch> switches) {
 
     /** What a screen shows. */
-    public enum View { DRIVER, GUNNER, COMMANDER, LOADER, MAP, LAUNCHER, GEARS, FLIGHT, JET }
+    public enum View { DRIVER, GUNNER, COMMANDER, LOADER, MAP, LAUNCHER, GEARS, FLIGHT, JET, HOWITZER }
 
     /** What a needle shows. */
     public enum Reading { SPEED, REVS, FUEL, ENGINE, OIL, TEMP, VOLTS, AIR }

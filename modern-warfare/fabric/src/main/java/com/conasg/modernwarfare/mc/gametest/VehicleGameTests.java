@@ -27,6 +27,7 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.FallingTreeEntity;
+import com.conasg.modernwarfare.mc.vehicle.FireControl;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
 import com.conasg.modernwarfare.mc.vehicle.RocketPodEntity;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
@@ -1510,6 +1511,51 @@ public class VehicleGameTests {
             check(!launcher.rack().jacksWanted(), "and up again");
             crew.discard();
             lars.discard();
+        }).thenSucceed();
+    }
+
+    /** The buttons under the howitzer's screen: only for the gunner, and nothing goes without a target. */
+    public void vehicleHowitzerButtonsWork(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        VehicleEntity gun = VehicleEntity.create(level, Vehicles.PZH);
+        if (gun == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        gun.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        level.addFreshEntity(gun);
+        VehicleTurret turret = turret(gun);
+        FireControl control = gun.fireControl();
+        if (control == null) {
+            throw assertFail("it should shoot at places on the map");
+        }
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(gun.position().add(-4, 0, 0));
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            turret.gun().setRounds(ShellKind.HOWITZER, 5);
+            sit(crew, gun, 1);
+            gun.work(crew, VehiclePayloads.Control.LAY);
+            gun.work(crew, VehiclePayloads.Control.FIRE);
+            check(gun.aim().size() < 4, "nowhere to aim yet");
+            control.aimAt(crew, (int) gun.getX() - 500, (int) gun.getZ() + 500);
+            sit(crew, gun, 0);
+            gun.work(crew, VehiclePayloads.Control.LAY);
+        }).thenIdle(20).thenExecute(() -> {
+            check(Math.abs(turret.turn()) < 1, "not from the driver's seat");
+            // From the muzzle, which is some way ahead of the vehicle's middle
+            check(gun.aim().size() > 3 && Math.abs(gun.aim().get(3) - 699) < 5, "the panel should show the range, not " + gun.aim());
+            sit(crew, gun, 1);
+            gun.work(crew, VehiclePayloads.Control.LAY);
+        }).thenWaitUntil(() -> check(control.snag() == RocketLauncher.Snag.NONE, "it should be on target and loaded by now, not " + control.snag())).thenExecute(() -> {
+            check(Math.abs(turret.turn()) > 30 && turret.raise(1) > 20, "turned aside and raised");
+            gun.work(crew, VehiclePayloads.Control.FIRE);
+        }).thenWaitUntil(() -> check(turret.gun().rounds(ShellKind.HOWITZER) == 4, "a shell should go")).thenExecute(() -> {
+            level.getEntitiesOfClass(BallisticMissileEntity.class, gun.getBoundingBox().inflate(40)).forEach(Entity::discard);
+            gun.work(crew, VehiclePayloads.Control.STOW);
+        }).thenWaitUntil(() -> check(Math.abs(turret.turn()) < 0.2 && turret.raise(1) < 0.2, "it should be back at the front")).thenExecute(() -> {
+            check(turret.gun().rounds(ShellKind.HOWITZER) == 4, "only one went");
+            crew.discard();
+            gun.discard();
         }).thenSucceed();
     }
 

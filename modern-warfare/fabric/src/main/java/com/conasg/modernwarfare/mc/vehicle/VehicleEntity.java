@@ -449,6 +449,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private void shareTurret() {
         if (turret != null) {
             entityData.set(DATA_TURRET, turret.packed());
+            VehicleHowitzer howitzer = turret.howitzer();
+            if (howitzer != null) {
+                entityData.set(DATA_AIM, howitzer.packedAim());
+            }
         }
     }
 
@@ -983,9 +987,15 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     private void workLauncher(ServerLevel level, Player player, VehiclePayloads.Control control) {
-        if (launcher != null && player instanceof ServerPlayer gunner && isGunner(gunner)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 1.1f);
+        VehicleHowitzer howitzer = turret == null ? null : turret.howitzer();
+        if ((launcher == null && howitzer == null) || !(player instanceof ServerPlayer gunner) || !isGunner(gunner)) {
+            return;
+        }
+        level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 1.1f);
+        if (launcher != null) {
             launcher.press(gunner, control);
+        } else if (howitzer != null) {
+            howitzer.press(gunner, control);
         }
     }
 

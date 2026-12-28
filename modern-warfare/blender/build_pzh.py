@@ -6,7 +6,8 @@ Builds the Panzerhaubitze 2000: hull, turret, what is inside them, the 155 mm ho
 
 Faces +Z, +X is its left, origin on the ground below the middle. Everything here must match PZH in
 core/vehicle/Vehicles.java. The driver sits exactly where the Leopard's does, so that compartment comes from
-build_leopard.py. The gun tips further than a tank's, so it needs a slot in the turret's front and roof, which a drum
+build_leopard.py. What is inside is a mesh of its own with its own, finer texture (pzh_inside and pzh_turret_inside), and its
+panels come from core/src/main/resources/cockpits/pzh.txt; the wreck keeps a plainer inside. The gun tips further than a tank's, so it needs a slot in the turret's front and roof, which a drum
 turning with the gun fills. Below the roof of the hull, whatever turns with the turret must stay inside BASKET.
 """
 
@@ -18,9 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402, F401
 from mathutils import Matrix, Vector  # noqa: E402
 
-from build_leopard import STEERING, STEERING_TILT, drivers_place, slope  # noqa: E402
+from build_leopard import DRIVER_SEES, DRIVERS, STEERING, STEERING_TILT, drivers_fittings, drivers_place, slope  # noqa: E402
+from cockpit_kit import (NOTES, cable, export_moving, extinguisher, handle, handwheel, headset, inside_sheet, lamp, note, panel_mesh,  # noqa: E402
+                         periscope, place_moving, plate, read_layout)
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import (FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, needle, quad, seat, span,  # noqa: E402
+from vehicle_kit import (FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, quad, seat, span,  # noqa: E402
                          sprocket, track_loop, turned, wall, window_panes, yoke)
 
 TRACK, WHEELS, WHEEL = 1.39, (2.40, 1.58, 0.76, -0.06, -0.88, -1.70, -2.52), 0.35
@@ -32,11 +35,12 @@ GUN_Y, GUN_Z = 0.60, 1.60  # what the gun tips about, from the ring
 BREECH, MUZZLE = -0.70, 7.70  # along Z, with the turret facing forwards
 GUNNER, COMMANDER = (-0.60, 1.36, -0.95), (-0.70, 2.04, -2.05)
 LOADERS = {"loader": (0.66, 1.36, -1.05), "loader_b": (0.62, 1.36, -1.98)}
-CUPOLA, SEES, PERISCOPE = (-0.70, -1.95), (3.04, 3.20), 0.17  # x and z, y and y, half its width
+CUPOLA, SEES, PERISCOPE = (-0.70, -1.95), (3.05, 3.16), 0.15  # x and z, y and y, half its width
 BASKET = 0.97  # from the middle of the ring to each of its eight sides
 DECK, ROOF, BACK, FRONT, WIDE, CEILING, FLOOR = 1.80, 3.02, -2.75, -0.05, 1.35, 2.92, 0.72
-LOOK = (2.31, 2.53)
-LOADERS_SEE = {"loader": -0.90, "loader_b": -1.90}
+# What the others look out through: narrow periscopes, each at the height of the eyes behind it (SeatSpec)
+LOOK, GUNNERS = (2.36, 2.47), (-0.80, -0.42)  # y and y, x and x
+LOADERS_SEE, LOADER_WIDE = {"loader": -0.90, "loader_b": -1.90}, 0.20  # z of the middle, half its width
 SLOT, WELL = 0.32, (2.00, -0.045)  # half its width; how low and how far back it goes
 DRUM = 0.43
 
@@ -95,7 +99,8 @@ def hull(s: Sheet, name: str = "pzh", burnt: bool = False) -> Part:
     sides(p, hide)
     front(p, hide)
     back(p, hide)
-    drivers_place(p, burnt, rounds=False)
+    if burnt:
+        drivers_place(p, burnt, rounds=False)
     return p
 
 
@@ -240,7 +245,8 @@ def turret(p: Part, hide: Hide, burnt: bool) -> None:
     for a, b in ((-1.12, -0.08), (0.08, 1.12)):
         p.box((a, 2.02, -4.02), (b, 2.56, -3.78), "can", "can", 0.02)
         p.box(((a + b) / 2 - 0.05, 2.44, -4.04), ((a + b) / 2 + 0.05, 2.50, -4.02), "chassis")
-    inside_turret(p, burnt)
+    if burnt:
+        inside_turret(p)
 
 
 def on_the_roof(p: Part, hide: Hide, burnt: bool) -> None:
@@ -319,10 +325,11 @@ def octagon(half: float) -> list[tuple[float, float]]:
     return [(r * math.sin((i + 0.5) / 8 * math.tau), TURRET[2] + r * math.cos((i + 0.5) / 8 * math.tau)) for i in range(8)]
 
 
-def inside_turret(p: Part, burnt: bool) -> None:
+def inside_turret(p: Part) -> None:
+    """What is left of it in a wreck."""
     top = CEILING
-    wall(p, "z", FRONT, (-WIDE, WIDE), (DECK, top), [((-0.84, -0.40), LOOK)], -1, "pale")
-    wall(p, "x", WIDE, (BACK, FRONT), (DECK, top), [((z - 0.26, z + 0.26), LOOK) for z in sorted(LOADERS_SEE.values())], -1, "white")
+    wall(p, "z", FRONT, (-WIDE, WIDE), (DECK, top), [(GUNNERS, LOOK)], -1, "pale")
+    wall(p, "x", WIDE, (BACK, FRONT), (DECK, top), [((z - LOADER_WIDE, z + LOADER_WIDE), LOOK) for z in sorted(LOADERS_SEE.values())], -1, "white")
     quad(p, [(-WIDE, DECK, BACK), (-WIDE, DECK, FRONT), (-WIDE, top, FRONT), (-WIDE, top, BACK)], "white", (1, 0, 0))
     quad(p, [(-WIDE, DECK, BACK), (WIDE, DECK, BACK), (WIDE, top, BACK), (-WIDE, top, BACK)], "white", (0, 0, 1))
     ring = octagon(BASKET)
@@ -369,10 +376,7 @@ def inside_turret(p: Part, burnt: bool) -> None:
             q = -1.20 + i * 0.218
             at = frame((q, 1.95 + row * 0.205, BACK), "z")
             p.lathe([("edge", [(0.094, 0.0), (0.094, 0.05), (0.082, 0.05)])], at, 10)
-            if not burnt and (row * 5 + i * 7) % 11:
-                p.disc("ends", 0.082, 0.035, at, 10)
-            else:
-                p.disc("dark", 0.082, 0.004, at, 10)
+            p.disc("dark", 0.082, 0.004, at, 10)
     # The lift that brings shells up from the hull, beside the breech
     p.box((0.24, FLOOR, -1.62), (0.44, 1.62, -1.36), "chassis", "chassis")
     p.box((0.22, 1.62, -2.20), (0.46, 1.68, -1.10), "edge", "edge")
@@ -380,10 +384,189 @@ def inside_turret(p: Part, burnt: bool) -> None:
         p.box((q, 1.68, -2.20), (q + 0.03, 1.76, -1.10), "chassis")
     p.box((WIDE - 0.14, 1.90, -0.50), (WIDE, 2.24, -0.16), "can", "can")
     for name, (x, y, z) in (("gunner", GUNNER), ("commander", COMMANDER), *LOADERS.items()):
-        seat(p, (x, y, z), burnt)
+        seat(p, (x, y, z), True)
         p.box((x - 0.04, FLOOR, z - 0.04), (x + 0.04, y - 0.12, z + 0.04), "chassis")
     for q, z in ((0.10, -0.75), (0.10, -2.20), (-0.95, -1.00)):
         p.box((q, top - 0.04, z), (q + 0.20, top, z + 0.20), "glow")
+
+
+def bays(low: float, high: float, count: int):
+    """Even pieces of a wall, so that the paint on each is as fine as the next."""
+    for i in range(count):
+        yield low + (high - low) * i / count, low + (high - low) * (i + 1) / count
+
+
+def drivers_wall(p: Part) -> None:
+    """On the driver's left there is the engine instead of a tank's ammunition."""
+    x = -0.04
+    note(p, 4, (x - 0.004, 1.42, 1.80), (0, 0, 1), (0, 1, 0), 0.20)
+    p.box((x - 0.09, 0.80, 1.62), (x, 1.20, 2.02), "can", "edge")
+    handle(p, (x - 0.09, 0.90, 1.70), (x - 0.09, 1.10, 1.70), (-0.03, 0, 0), "bright")
+    for i, region in enumerate(("hose", "cable", "wire")):
+        cable(p, [(x - 0.03, 1.20, 1.74 + i * 0.09), (x - 0.025, 1.28, 1.76 + i * 0.09), (x - 0.02, 1.30 + i * 0.03, 1.95 + i * 0.05), (x - 0.02, 1.28 + i * 0.03, 2.43)], 0.011, region)
+    p.box((x - 0.12, 0.62, 2.10), (x, 0.90, 2.40), "canvas", "canvas", 0.02)
+
+
+def crew_compartment(p: Part, panels: list[dict]) -> None:
+    """The big room in the turret: gunner and commander on the right, two loaders on the left, charges across the back."""
+    top, middle, shelf = CEILING, TURRET[2], DECK + 0.012
+    # The front, with the gun between the gunner's side and the loaders'
+    wall(p, "z", FRONT, (-WIDE, -SLOT), (DECK, top), [(GUNNERS, LOOK)], -1, "pale")
+    for a, b in ((-SLOT, SLOT), (SLOT, WIDE)):
+        quad(p, [(a, DECK, FRONT), (b, DECK, FRONT), (b, top, FRONT), (a, top, FRONT)], "pale", (0, 0, -1))
+    for (a, b), z in zip(bays(BACK, FRONT, 2), sorted(LOADERS_SEE.values())):
+        hole = (z - LOADER_WIDE, z + LOADER_WIDE)
+        wall(p, "x", WIDE, (a, b), (DECK, top), [(hole, LOOK)], -1, "white")
+        periscope(p, "x", WIDE, hole, LOOK, -1)
+        quad(p, [(-WIDE, DECK, a), (-WIDE, DECK, b), (-WIDE, top, b), (-WIDE, top, a)], "white", (1, 0, 0))
+    periscope(p, "z", FRONT, GUNNERS, LOOK, -1)
+    for a, b in bays(-WIDE, WIDE, 2):
+        quad(p, [(a, DECK, BACK), (b, DECK, BACK), (b, top, BACK), (a, top, BACK)], "edge", (0, 0, 1))
+    # The basket down in the hull, and the shelf round it
+    ring = octagon(BASKET)
+    for i in range(8):
+        a, b = ring[i], ring[(i + 1) % 8]
+        quad(p, [(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], shelf, b[1]), (a[0], shelf, a[1])], "lining", (-(a[0] + b[0]), 0, 2 * middle - a[1] - b[1]))
+    for i in range(1, 7, 2):
+        quad(p, [(q[0], FLOOR, q[1]) for q in (ring[0], ring[i], ring[i + 1], ring[(i + 2) % 8])], "floor", (0, 1, 0))
+    x0, x1, z0, z1 = -BASKET, BASKET, middle - BASKET, middle + BASKET
+    for a, b, c, d in ((-WIDE, WIDE, BACK, z0), (-WIDE, WIDE, z1, FRONT), (-WIDE, x0, z0, z1), (x1, WIDE, z0, z1)):
+        quad(p, [(a, shelf, c), (b, shelf, c), (b, shelf, d), (a, shelf, d)], "edge", (0, 1, 0))
+    cut = BASKET * math.tan(math.pi / 8)
+    for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        cx, cz = sx * BASKET, middle + sz * BASKET
+        quad(p, [(cx, shelf, cz), (sx * cut, shelf, cz), (cx, shelf, middle + sz * cut)], "edge", (0, 1, 0))
+    # The dark opening that the breech sinks into when the gun points high
+    quad(p, [(-0.32, shelf + 0.003, z1), (0.32, shelf + 0.003, z1), (0.32, shelf + 0.003, FRONT), (-0.32, shelf + 0.003, FRONT)], "dark", (0, 1, 0))
+    quad(p, [(-0.32, 1.00, z1 - 0.003), (0.32, 1.00, z1 - 0.003), (0.32, shelf + 0.003, z1 - 0.003), (-0.32, shelf + 0.003, z1 - 0.003)], "dark", (0, 0, -1))
+    for side in (1, -1):
+        a, b = span(side, 0.32, 0.35)
+        p.box((a, shelf, z1), (b, shelf + 0.03, FRONT), "chassis", "chassis")
+        p.box((a, 1.00, z1 - 0.02), (b, shelf + 0.03, z1), "chassis", "chassis")
+    # The ceiling, with a hole under the cupola
+    x, z = CUPOLA
+    r, crown = 0.31, 3.30
+    for a, b, c, d in ((-WIDE, x - r, BACK, middle), (-WIDE, x - r, middle, FRONT), (x + r, 0.48, BACK, middle), (x + r, 0.48, middle, FRONT),
+                       (0.48, WIDE, BACK, middle), (0.48, WIDE, middle, FRONT), (x - r, x + r, BACK, z - r), (x - r, x + r, z + r, FRONT)):
+        quad(p, [(a, top, c), (b, top, c), (b, top, d), (a, top, d)], "white", (0, -1, 0))
+    for axis, at, inward in (("z", z + r, -1), ("z", z - r, 1), ("x", x + r, -1), ("x", x - r, 1)):
+        about = x if axis == "z" else z
+        hole = (about - PERISCOPE, about + PERISCOPE)
+        wall(p, axis, at, (about - r, about + r), (top, crown), [(hole, SEES)], inward, "pale")
+        periscope(p, axis, at, hole, SEES, inward)
+    quad(p, [(x - r, crown, z - r), (x + r, crown, z - r), (x + r, crown, z + r), (x - r, crown, z + r)], "pale", (0, -1, 0))
+    for panel in panels:
+        if panel["place"] == "turret":
+            panel_mesh(p, panel)
+    for x, y, z in (GUNNER, COMMANDER, *LOADERS.values()):
+        seat(p, (x, y, z), False)
+        p.lathe([("chassis", [(0.045, 0.0), (0.040, y - FLOOR - 0.15)])], frame((x, FLOOR, z), "y"), 8)
+    # Bolts round the ring that the turret turns on
+    for i in range(24):
+        a = (i + 0.5) / 24 * math.tau
+        x, z = 1.07 * math.sin(a), middle + 1.07 * math.cos(a)
+        if abs(x) > 0.36 and max(abs(math.sin(a)), abs(math.cos(a))) < 0.93:
+            p.lathe([("bright", [(0.013, 0.0), (0.013, 0.010), (0.0, 0.012)])], frame((x, shelf, z), "y"), 6)
+    gunners_things(p, shelf)
+    commanders_things(p)
+    loaders_things(p, shelf)
+    charges(p)
+    for q, z in ((0.10, -1.05), (0.10, -2.30), (-1.05, -0.90)):
+        lamp(p, (q, top - 0.002, z), "-y")
+
+
+def gunners_things(p: Part, shelf: float) -> None:
+    """The console that carries the screen and the grips, the eyepieces, the fuses, and a handwheel for when the power fails."""
+    gx = -0.66
+    p.box((gx - 0.24, shelf, -0.42), (gx + 0.22, 2.06, FRONT), "edge", "edge")
+    p.lathe([("chassis", [(0.022, 0.0), (0.018, 0.06)])], frame((gx, shelf, -0.61), "y"), 8)
+    p.box((gx - 0.13, 2.60, -0.42), (gx + 0.13, CEILING, FRONT), "can", "edge", 0.02)
+    for side in (1, -1):
+        p.lathe([("chassis", [(0.030, 0.0), (0.030, 0.05)]), ("cushion", [(0.030, 0.05), (0.040, 0.075), (0.028, 0.08)]), ("dark", [(0.028, 0.08), (0.0, 0.05)])],
+                frame((gx + side * 0.045, 2.665, -0.42), "-z"), 12)
+    p.box((gx - 0.09, 2.705, -0.49), (gx + 0.09, 2.735, -0.42), "cushion", "cushion", 0.01)
+    p.box((-1.24, shelf, -0.40), (-1.06, 2.04, FRONT), "edge", "edge")
+    handwheel(p, frame((-1.15, 1.95, -0.40), "-z"))
+    plate(p, "fuses", (2.12, -0.95), (2.44, -0.45), "x", (-WIDE, -WIDE + 0.07))
+    note(p, 0, (-WIDE + 0.004, 2.56, -0.70), (0, 0, -1), (0, 1, 0), 0.24)
+    for i, region in enumerate(("cable", "wire", "hose")):
+        cable(p, [(-WIDE + 0.035, 2.12, -0.55 - i * 0.08), (-WIDE + 0.03, 2.02 - i * 0.02, -0.48 - i * 0.06), (-WIDE + 0.03, 1.96 - i * 0.03, -0.30), (-1.20, 1.93 - i * 0.03, -0.10)], 0.010, region)
+
+
+def commanders_things(p: Part) -> None:
+    """Two radios on the wall, an arm that holds the screen, and wires along the roof."""
+    plate(p, "radio", (2.30, -2.24), (2.74, -1.70), "x", (-WIDE, -WIDE + 0.17))
+    for y in (2.42, 2.62):
+        handle(p, (-WIDE + 0.172, y, -2.28), (-WIDE + 0.172, y + 0.08, -2.28), (0.03, 0, 0), "bright")
+    p.box((-WIDE, 2.55, -1.54), (-0.93, 2.59, -1.50), "chassis", "chassis")
+    p.box((-0.85, 2.50, -1.56), (-0.65, 2.62, -1.48), "chassis", "chassis")
+    for i, region in enumerate(("cable", "wire", "hose")):
+        cable(p, [(-WIDE + 0.08, 2.74, -2.12 + i * 0.12), (-WIDE + 0.05, 2.80, -2.10 + i * 0.12), (-WIDE + 0.025, 2.83 + i * 0.026, -1.90 + i * 0.1),
+                  (-WIDE + 0.022, 2.83 + i * 0.026, -1.0), (-WIDE + 0.022, 2.83 + i * 0.026, FRONT - 0.02)], 0.010, region)
+    cable(p, [(-0.93, 2.60, -1.50), (-1.10, 2.52, -1.46), (-1.25, 2.62, -1.44), (-WIDE + 0.02, 2.80, -1.44)], 0.007)
+    plate(p, "aid", (2.20, -1.52), (2.42, -1.30), "x", (-WIDE, -WIDE + 0.06))
+    p.box((-WIDE, 1.812, -2.70), (-WIDE + 0.30, 2.10, -2.36), "canvas", "canvas", 0.02)
+
+
+def loaders_things(p: Part, shelf: float) -> None:
+    """The lift that brings shells up from the hull to a tray beside the breech, and what the loaders keep by them."""
+    p.box((0.25, FLOOR, -1.80), (0.43, 1.66, -1.50), "can", "edge")
+    p.box((0.22, FLOOR, -1.84), (0.46, FLOOR + 0.05, -1.46), "chassis", "chassis")
+    p.lathe([("bright", [(0.032, 0.0), (0.032, 0.16)])], frame((0.34, 1.62, -1.65), "y"), 10)
+    note(p, 3, (0.432, 1.40, -1.65), (0, 0, 1), (0, 1, 0), 0.16)
+    for q in (0.225, 0.435):
+        p.box((q, 1.745, -2.24), (q + 0.02, 1.835, -1.06), "edge", "edge")
+    for i in range(7):
+        p.lathe([("bright", [(0.0, 0.0), (0.022, 0.0), (0.022, 0.19), (0.0, 0.19)])], frame((0.245, 1.79, -2.18 + i * 0.18), "x"), 8)
+    p.box((0.24, 1.72, -2.24), (0.44, 1.75, -1.06), "chassis", "chassis")
+    cable(p, [(0.34, 1.10, -1.50), (0.34, 1.02, -1.40), (0.36, 0.90, -1.20), (0.40, 0.76, -1.10)], 0.018, "hose", 6)
+    # Hand things: a headset, bags, bottles and something to hold on to
+    headset(p, (0.52, 2.74, FRONT))
+    p.box((0.62, shelf, -0.36), (0.92, 2.04, FRONT), "can", "edge")
+    handle(p, (0.70, 2.04, -0.20), (0.84, 2.04, -0.20), (0, 0.035, 0), "bright")
+    p.box((1.02, shelf, -0.40), (WIDE, 2.08, -0.10), "canvas", "canvas", 0.02)
+    for z in (-1.12, -2.26):
+        extinguisher(p, (WIDE - 0.08, shelf, z), 0.28)
+    p.box((WIDE - 0.14, shelf, -2.00), (WIDE, 2.10, -1.66), "canvas", "canvas", 0.02)
+    p.box((WIDE - 0.146, 1.95, -1.87), (WIDE - 0.138, 2.02, -1.80), "bright")
+    p.lathe([("can", [(0.36, 0.0), (0.36, 0.016), (0.0, 0.016)])], frame((0.72, CEILING, -1.45), "-y"), 18)
+    handle(p, (0.62, CEILING - 0.016, -1.62), (0.82, CEILING - 0.016, -1.62), (0, -0.045, 0), "bright")
+    handle(p, (0.62, CEILING, -0.60), (0.94, CEILING, -0.60), (0, -0.05, 0))
+    handle(p, (0.62, CEILING, -2.25), (0.94, CEILING, -2.25), (0, -0.05, 0))
+    for i, region in enumerate(("hose", "cable")):
+        cable(p, [(WIDE - 0.02, 2.84 + i * 0.03, BACK + 0.20), (WIDE - 0.02, 2.84 + i * 0.03, -1.4), (WIDE - 0.02, 2.84 + i * 0.03, -0.12), (1.20, 2.84 + i * 0.03, FRONT - 0.02), (0.95, 2.70, FRONT - 0.02), (0.92, 2.46, FRONT - 0.02)], 0.010, region)
+    note(p, 1, (0.77, 2.66, FRONT - 0.004), (-1, 0, 0), (0, 1, 0), 0.22)
+
+
+def charges(p: Part) -> None:
+    """They stand in their racks across the back, ends outwards, with a few gone."""
+    for row in range(5):
+        for i in range(12):
+            at = frame((-1.20 + i * 0.218, 1.95 + row * 0.205, BACK), "z")
+            p.lathe([("chassis", [(0.096, 0.0), (0.096, 0.07), (0.084, 0.07)])], at, 10)
+            if (row * 5 + i * 7) % 11:
+                p.disc("base", 0.083, 0.055, at, 10)
+            else:
+                p.disc("dark", 0.083, 0.004, at, 10)
+    for i in range(5):
+        q = -1.20 + (i * 3 - 0.5) * 0.218
+        p.box((q - 0.014, 1.84, BACK), (q + 0.014, 2.87, BACK + 0.085), "edge", "edge")
+    for y in (1.815, 2.862):
+        p.box((-1.32, y, BACK), (1.32, y + 0.028, BACK + 0.09), "edge", "edge")
+    for a, b in bays(-0.60, 0.60, 4):
+        quad(p, [(a, 1.818, BACK + 0.092), (b, 1.818, BACK + 0.092), (b, 1.841, BACK + 0.092), (a, 1.841, BACK + 0.092)], "hazard", (0, 0, 1))
+
+
+def insides() -> tuple[Sheet, list[Part]]:
+    """The driver's compartment, which is the Leopard's, and the inside of the turret about its ring."""
+    panels, _ = read_layout("pzh")
+    s = inside_sheet(91, panels, notes=(*NOTES[:3], ("SHELL", "LIFT"), ("ENGINE", "BEHIND")))
+    below, above = Part("pzh_inside", s), Part("pzh_turret_inside", s)
+    drivers_place(below, False, rounds=False, plain=False)
+    drivers_fittings(below, panels, rounds=False)
+    drivers_wall(below)
+    crew_compartment(above, panels)
+    return s, [below, around(above, *TURRET)]
 
 
 # --- Shells -------------------------------------------------------------------------------------
@@ -419,12 +602,12 @@ def shutters(s: Sheet) -> list[Part]:
     """Steel plates that slide down over the holes, one part for each window of PZH."""
     x, z = CUPOLA
     r, h, (low, high) = 0.31, PERISCOPE, SEES
-    plates = {"driver": [((-0.98, 1.42, 2.42), (-0.78, 1.62, 2.44)), ((-0.72, 1.42, 2.42), (-0.38, 1.62, 2.44)), ((-0.32, 1.42, 2.42), (-0.12, 1.62, 2.44))],
-              "gunner": [((-0.84, LOOK[0], -0.08), (-0.40, LOOK[1], -0.06))],
+    plates = {"driver": [((a, DRIVER_SEES[0], 2.42), (b, DRIVER_SEES[1], 2.44)) for a, b in DRIVERS],
+              "gunner": [((GUNNERS[0], LOOK[0], -0.08), (GUNNERS[1], LOOK[1], -0.06))],
               "commander": [((x - h, low, z + r - 0.03), (x + h, high, z + r - 0.01)), ((x - r + 0.01, low, z - h), (x - r + 0.03, high, z + h)),
                             ((x + r - 0.03, low, z - h), (x + r - 0.01, high, z + h)), ((x - h, low, z - r + 0.01), (x + h, high, z - r + 0.03))]}
     for name, at in LOADERS_SEE.items():
-        plates[name] = [((1.32, LOOK[0], at - 0.26), (1.34, LOOK[1], at + 0.26))]
+        plates[name] = [((1.32, LOOK[0], at - LOADER_WIDE), (1.34, LOOK[1], at + LOADER_WIDE))]
     parts = []
     for name, boxes in plates.items():
         p = Part(f"pzh_shutter_{name}", s)
@@ -469,11 +652,11 @@ def glass() -> list[Part]:
 
     x, z = CUPOLA
     r, h = 0.305, PERISCOPE
-    panes = {"driver": facing(-0.98, -0.12, 1.42, 1.62, 2.445), "gunner": facing(-0.84, -0.40, *LOOK, -0.055),
+    panes = {"driver": facing(DRIVERS[0][0], DRIVERS[-1][1], *DRIVER_SEES, 2.445), "gunner": facing(*GUNNERS, *LOOK, -0.055),
              "commander": facing(x - h, x + h, *SEES, z + r), "commander_2": beside(x - r, *SEES, z - h, z + h),
              "commander_3": beside(x + r, *SEES, z - h, z + h), "commander_4": facing(x - h, x + h, *SEES, z - r)}
     for name, at in LOADERS_SEE.items():
-        panes[name] = beside(1.345, *LOOK, at - 0.26, at + 0.26)
+        panes[name] = beside(1.345, *LOOK, at - LOADER_WIDE, at + LOADER_WIDE)
     parts = window_panes("pzh", {f"glass_{name}": [Vector(c) for c in corners] for name, corners in panes.items()})
     outside_too = blocks()
     for p in parts:
@@ -534,21 +717,32 @@ def main() -> None:
     burnt = burn(sheet)
     whole, steer, gear, wrecked = hull(sheet), yoke(sheet, "pzh_steering"), running_gear(sheet), wreck(burnt)
     top, scorched_top, rounds = turret_parts(sheet), turret_parts(burnt, True), loading_parts(sheet)
-    for part in [whole, steer, *gear.values(), wrecked, *top, *scorched_top, *rounds, needle(sheet, "pzh_needle"), *shutters(sheet), *glass()]:
+    for part in [whole, steer, *gear.values(), wrecked, *top, *scorched_top, *rounds, *shutters(sheet), *glass()]:
+        part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
+    lined, (below, above) = insides()
+    for part in (below, above):
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()
     save_pictures()
     image = sheet.save(ASSETS / "textures" / "entity" / "pzh.png")
     scorched = burnt.save(ASSETS / "textures" / "entity" / "pzh_wreck.png")
+    lining = lined.save(ASSETS / "textures" / "entity" / "pzh_inside.png")
+    fitted, moving = export_moving()
     if "preview" not in sys.argv:
         return
-    mat = material(image)
+    mat, soft, small = material(image), material(lining), material(fitted)
+    panels, levers = read_layout("pzh")
 
     def pzh(at: Matrix, turn: float = 0.0, up: float = 0.0) -> None:
         place(whole, mat, at)
         for part, there in turret_at([*top, around(Part("shut", sheet), 0, 0, 0)], turn, up):
             place(part, mat, at @ there)
+        ring, tipped = [m for _, m in turret_at(top, turn, up)][:2]
+        place(below, soft, at)
+        place(above, soft, at @ ring)
+        for part, there in place_moving(moving, panels, levers, tipped, ring @ Matrix.Translation(-Vector(TURRET))):
+            place(part, small, at @ there)
         breech = [m for _, m in turret_at(top, turn, up)][2] @ Matrix.Translation((0, 0, BREECH - TURRET[2] - GUN_Z))
         place(rounds[0], mat, at @ breech @ Matrix.Translation((0, -0.2, 0)))
         place(rounds[1], mat, at @ breech @ Matrix.Translation((0, 0, -0.55)))
@@ -571,8 +765,11 @@ def main() -> None:
     render("pzh", [
         ((7.4, 3.6, 9.6), (0, 1.3, 1.4), 36), ((-6.8, 4.6, -8.0), (0, 1.4, -0.4), 38), ((13.0, 1.8, 1.8), (0, 1.5, 1.8), 34), ((0.5, 11.0, -3.0), (0, 1.6, 1.0), 32),
         ((19.6, 4.4, 9.6), (14, 2.4, 0.0), 34), ((-7.0, 3.6, 8.6), (-14, 1.3, 0.8), 36),
-        ((-0.55, 1.50, 2.05), (-0.55, 1.36, 3.05), 18), ((-0.60, 2.42, -0.85), (-0.55, 2.22, 0.15), 18), ((-0.60, 2.42, -0.85), (0.4, 2.12, -1.3), 18),
-        ((-0.70, 3.06, -1.95), (-0.70, 3.02, -0.95), 18), ((0.66, 2.42, -1.00), (-0.10, 2.10, -0.6), 18), ((0.62, 2.42, -1.93), (0.30, 2.22, -2.9), 18),
+        ((-0.55, 1.50, 2.05), (-0.55, 1.36, 3.05), 18), ((-0.55, 1.50, 2.05), (-0.04, 1.10, 1.95), 18), ((-0.60, 2.42, -0.85), (-0.60, 2.34, 0.15), 18), ((-0.60, 2.42, -0.85), (-0.64, 2.05, -0.50), 18),
+        ((-0.60, 2.42, -0.85), (-1.35, 2.25, -0.60), 18), ((-0.60, 2.42, -0.85), (0.4, 2.12, -1.3), 18), ((-0.70, 3.06, -1.95), (-0.70, 3.08, -0.95), 18),
+        ((-0.70, 3.08, -1.95), (-0.75, 2.67, -1.58), 18), ((-0.70, 2.70, -1.70), (-1.35, 2.5, -1.95), 18), ((0.66, 2.42, -1.00), (-0.10, 2.10, -0.6), 18),
+        ((0.66, 2.42, -1.00), (0.86, 2.30, -0.10), 18), ((0.62, 2.42, -1.93), (0.30, 2.22, -2.9), 18), ((0.62, 2.42, -1.93), (1.30, 2.35, -1.40), 18),
+        ((0.62, 2.42, -1.93), (0.10, 1.75, -1.2), 18), ((13.4, 2.42, -0.85), (14.2, 2.0, -1.0), 18),
         ((3.9, 1.9, 7.6), (3.2, 1.4, 6.0), 40)])
 
 

@@ -1,0 +1,53 @@
+# The Panzerhaubitze 2000's control panels. The game and blender/build_pzh.py both read this file.
+# What each kind of line means is written at the top of leopard.txt. The driver has the Leopard's place and its panel.
+
+panel dash hull seats=0 at=-0.53,1.062,2.598 yaw=0 tilt=0 size=0.98,0.284
+screen DRIVER -0.400 0.000 0.150 0.190
+dial FUEL -0.262 0.038 0.046 FUEL
+dial ENGINE -0.262 -0.082 0.046 ENG
+dial SPEED -0.110 -0.012 0.080 KMH
+dial REVS 0.130 -0.012 0.080 RPM
+light HEADLIGHTS -0.150 0.124 LAMP
+light FUEL -0.070 0.124 FUEL
+light ENGINE 0.010 0.124 ENG
+light TRACKS 0.090 0.124 TRACK
+light TURRET 0.170 0.124 GUN
+switch HEADLIGHTS TOGGLE 0.290 0.010 LAMPS
+switch WINDOW TOGGLE 0.365 0.010 PORTS
+switch SMOKE BUTTON 0.440 0.010 SMOKE
+
+panel gunner turret seats=1 at=-0.66,2.05,-0.50 yaw=0 tilt=20 size=0.56,0.36
+screen HOWITZER -0.040 0.045 0.420 0.220
+light LOADED 0.225 0.130 READY
+light TURRET 0.225 0.070 TURNED
+light SMOKE 0.225 0.010 SMOKE
+switch LAY BUTTON -0.225 -0.135 TARGET
+switch FIRE BUTTON -0.110 -0.135 FIRE
+switch STOW BUTTON 0.000 -0.135 CENTRE
+switch WINDOW TOGGLE 0.110 -0.135 PORT
+switch SMOKE BUTTON 0.225 -0.135 SMOKE
+
+panel commander turret seats=2 at=-0.75,2.67,-1.58 yaw=0 tilt=40 size=0.42,0.32
+screen COMMANDER 0.000 0.045 0.390 0.200
+switch STOW BUTTON -0.130 -0.118 CENTRE
+switch WINDOW TOGGLE 0.000 -0.118 PORTS
+switch SMOKE BUTTON 0.130 -0.118 SMOKE
+
+# One loader reads the panel on the front wall, the other the one between the windows
+panel loader turret seats=3 at=0.86,2.30,-0.105 yaw=0 tilt=0 size=0.46,0.32
+screen LOADER -0.060 0.030 0.300 0.230
+light LOADED 0.165 0.110 READY
+light SMOKE 0.165 0.040 SMOKE
+switch WINDOW TOGGLE 0.165 -0.100 PORT
+
+panel loader_b turret seats=4 at=1.295,2.37,-1.40 yaw=90 tilt=0 size=0.42,0.32
+screen LOADER -0.055 0.030 0.270 0.230
+light LOADED 0.150 0.110 READY
+light SMOKE 0.150 0.040 SMOKE
+switch WINDOW TOGGLE 0.150 -0.100 PORT
+
+lever GEAR hull -0.92 0.84 2.18
+lever THROTTLE hull -0.72 0.80 2.84
+lever BRAKE hull -0.40 0.80 2.84
+lever GRIPS turret -0.66 1.87 -0.61
+lever BREECH gun 0.21 0.02 -0.72

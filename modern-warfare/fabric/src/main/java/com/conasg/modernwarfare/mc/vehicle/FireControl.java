@@ -70,6 +70,16 @@ public abstract class FireControl {
         return "none";
     }
 
+    /** Where a plan wants the launcher or gun, in degrees, and how far off the target is. */
+    record Aim(double turn, double raise, double range) {
+    }
+
+    /** What a gunner's panel needs, in whole numbers that can be sent. */
+    static List<Integer> packedAim(Snag snag, @Nullable Aim aim) {
+        return aim == null ? List.of(snag.ordinal()) : List.of(snag.ordinal(), (int) Math.round((aim.turn() + 180) * 100),
+                (int) Math.round(aim.raise() * 100) + 9000, (int) Math.round(aim.range()));
+    }
+
     abstract FirePayloads.Status status();
 
     /** Picks a point on the map and works out how to hit it. */

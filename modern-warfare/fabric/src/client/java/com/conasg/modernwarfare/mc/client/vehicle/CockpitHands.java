@@ -125,7 +125,8 @@ public final class CockpitHands {
             case GEAR -> Component.translatable(key + (mine.wantsWheels() ? ".on" : ".off"));
             case RADAR -> Component.translatable(key + (SensorHud.isOn(mine.getId()) ? ".on" : ".off"));
             case RAMP -> Component.translatable(key + (mine.isRampDown() ? ".on" : ".off"));
-            case HORN, LAY, CRANE, FIRE -> Component.translatable(key);
+            case LAY -> Component.translatable(key + (launcher == null ? ".gun" : ""));
+            case HORN, CRANE, FIRE -> Component.translatable(key);
         };
         int x = g.guiWidth() / 2;
         int y = g.guiHeight() / 2 + 12;

@@ -154,9 +154,8 @@ public final class Vehicles {
     private static final double LEOPARD_WHEEL = 0.41;
     /** The turret, facing forwards, with the ammunition behind it. */
     private static final Box LEOPARD_TURRET = new Box(-1.38, 1.80, -1.95, 1.38, 2.94, 1.95);
-    /** From the middle of the commander's cupola to its periscopes, and how wide each is to each side. */
+    /** From the middle of the commander's cupola to its periscopes. */
     private static final double CUPOLA = 0.31;
-    private static final double PERISCOPE = 0.17;
     private static final Vec3 LEOPARD_COMMANDER = new Vec3(-0.55, 2.76, -0.15);
 
     /**
@@ -492,12 +491,12 @@ public final class Vehicles {
 
     private static List<WindowSpec> pzhShutters() {
         List<WindowSpec> windows = new ArrayList<>(List.of(
-                new WindowSpec("driver", List.of(new Box(-0.98, 1.42, 2.45, -0.12, 1.62, 2.48)), List.of(0), true),
-                new WindowSpec("gunner", List.of(new Box(-0.84, 2.31, -0.08, -0.40, 2.53, -0.05)), List.of(1, 2), true),
-                cupola(PZH_COMMANDER, PERISCOPE, 3.04, 3.20)));
+                new WindowSpec("driver", List.of(new Box(-0.98, 1.43, 2.45, -0.12, 1.55, 2.48)), List.of(0), true),
+                new WindowSpec("gunner", List.of(new Box(-0.80, 2.36, -0.08, -0.42, 2.47, -0.05)), List.of(1, 2), true),
+                cupola(PZH_COMMANDER, 0.15, 3.05, 3.16)));
         for (int i = 0; i < 2; i++) {
             double z = i == 0 ? -0.90 : -1.90;
-            windows.add(new WindowSpec(i == 0 ? "loader" : "loader_b", List.of(new Box(1.32, 2.31, z - 0.26, 1.35, 2.53, z + 0.26)),
+            windows.add(new WindowSpec(i == 0 ? "loader" : "loader_b", List.of(new Box(1.32, 2.36, z - 0.20, 1.35, 2.47, z + 0.20)),
                     List.of(3 + i, 4 - i), true));
         }
         return windows;

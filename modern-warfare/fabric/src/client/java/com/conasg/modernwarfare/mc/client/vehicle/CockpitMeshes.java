@@ -13,6 +13,7 @@ import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher.Snag;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
+import com.conasg.modernwarfare.core.vehicle.Turret;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WindowSpec;
@@ -108,6 +109,26 @@ final class CockpitMeshes {
         }
     }
 
+    /**
+     * A howitzer's plan.
+     *
+     * @param left  how far the gun still has to turn to the left to be on target
+     * @param up    and how far up
+     * @param range how far off the target is, or -1 if there is none
+     */
+    private record Mission(Snag snag, double left, double up, int range) {
+
+        static Mission of(List<Integer> aim, double turn, double raise) {
+            boolean aimed = aim.size() > 3;
+            return new Mission(Snag.values()[aim.isEmpty() ? 0 : aim.getFirst()], aimed ? Turret.wrap(aim.get(1) / 100.0 - 180 - turn) : 0,
+                    aimed ? (aim.get(2) - 9000) / 100.0 - raise : 0, aimed ? aim.get(3) : -1);
+        }
+
+        boolean hasTarget() {
+            return range >= 0;
+        }
+    }
+
     /** What one frame needs to know. */
     static final class Pose {
         /** Whether the walls are drawn, and whether what is on them is too. */
@@ -154,6 +175,8 @@ final class CockpitMeshes {
         List<ShellKind> choices = List.of();
         @Nullable
         private Rack rack;
+        @Nullable
+        private Mission mission;
         final Map<ShellKind, Integer> rounds = new EnumMap<>(ShellKind.class);
 
         void take(VehicleEntity vehicle, VehicleState now, float partialTick) {
@@ -194,6 +217,7 @@ final class CockpitMeshes {
             rounds.clear();
             if (gun != null) {
                 raise = gun.raise(partialTick);
+                mission = gun.spec().artillery().isPresent() ? Mission.of(vehicle.aim(), gun.turn(partialTick), raise) : null;
                 turning = (gun.turn(1) - gun.turn(0)) * 20 / gun.spec().turning();
                 raising = (gun.raise(1) - gun.raise(0)) * 20 / gun.spec().raising();
                 loaded = gun.loaded(partialTick);
@@ -441,6 +465,7 @@ final class CockpitMeshes {
                     }
                 }
                 case LAUNCHER -> drawLauncher(canvas, screen, pose);
+                case HOWITZER -> drawHowitzer(canvas, screen, pose);
                 case GEARS -> canvas.text(pose.tells.gearName(), screen.x(), screen.y(), screen.height() * 0.6, screen.width() * 0.8, 0, GREEN);
             }
         }
@@ -867,6 +892,64 @@ final class CockpitMeshes {
             c.rect(cx - size / 2, cy - size / 2, size, size, full ? GREEN : FAINT);
         }
         c.text("ROCKETS " + rack.rockets + "/" + rack.tubes, x, y - 0.022, 0.012, 0.176, -1, rack.rockets > 0 ? GREEN : RED);
+    }
+
+    /** The gun from above and from the side, where it has to go, the shells, and what keeps it from firing. */
+    private static void drawHowitzer(PanelCanvas c, PanelSpec.Screen s, Pose pose) {
+        Mission mission = pose.mission;
+        if (mission == null || !pose.hasPower()) {
+            c.text("TURRET BROKEN", s.x(), s.y(), 0.018, s.width() * 0.9, 0, RED);
+            return;
+        }
+        double left = s.x() - s.width() / 2 + 0.010;
+        double right = s.x() + s.width() / 2 - 0.010;
+        double top = s.y() + s.height() / 2;
+        double low = s.y() - s.height() / 2;
+        int colour = switch (mission.snag) {
+            case NONE -> GREEN;
+            case BROKEN, EMPTY, UNMANNED -> RED;
+            default -> AMBER;
+        };
+        c.text(Component.translatable("panel.modern_warfare.howitzer." + mission.snag.name().toLowerCase(Locale.ROOT)).getString(),
+                left, top - 0.018, 0.018, 0.25, -1, colour);
+        int shells = pose.rounds.getOrDefault(pose.kind, 0);
+        c.text("SHELLS " + shells, right, top - 0.018, 0.013, 0.13, 1, shells == 0 ? RED : WHITE);
+        c.rect(left, top - 0.034, right - left, 0.0015, FAINT);
+
+        double x = left + 0.052;
+        double y = s.y() - 0.010;
+        if (mission.hasTarget()) {
+            double way = Math.toRadians(pose.tells.turn() + mission.left);
+            c.line(x, y, x - Math.sin(way) * 0.058, y + Math.cos(way) * 0.058, 0.002, AMBER);
+        }
+        c.over();
+        drawTurret(c, x, y, 0.050, pose.tells.turn());
+        c.text(side(pose.tells.turn(), "LEFT ", "RIGHT "), x, low + 0.012, 0.010, 0.10, 0, GREEN);
+
+        x = left + 0.118;
+        y = low + 0.040;
+        c.rect(x, y - 0.002, 0.100, 0.0015, FAINT);
+        if (mission.hasTarget()) {
+            double steep = Math.toRadians(pose.raise + mission.up);
+            c.line(x + 0.006, y + 0.006, x + 0.006 + Math.cos(steep) * 0.098, y + 0.006 + Math.sin(steep) * 0.098, 0.002, AMBER);
+        }
+        c.over();
+        double steep = Math.toRadians(pose.raise);
+        c.line(x + 0.006, y + 0.006, x + 0.006 + Math.cos(steep) * 0.080, y + 0.006 + Math.sin(steep) * 0.080, 0.006, GREEN);
+        c.text((pose.raise < -0.5 ? "DOWN " : "UP ") + Math.round(Math.abs(pose.raise)), x + 0.050, low + 0.012, 0.010, 0.1, 0, GREEN);
+
+        double column = left + 0.240;
+        double width = right - column;
+        if (pose.aiming) {
+            c.text(String.format(Locale.ROOT, "RANGE %03d", Math.round(pose.range)), column, low + 0.126, 0.014, width, -1, WHITE);
+        } else if (mission.hasTarget()) {
+            boolean turned = Math.abs(mission.left) < CLOSE;
+            boolean raised = Math.abs(mission.up) < CLOSE;
+            c.text(mission.range + " M", column, low + 0.126, 0.014, width, -1, WHITE);
+            c.text(turned ? "TURN OK" : "TURN " + side(mission.left, "LEFT ", "RIGHT "), column, low + 0.098, 0.011, width, -1, turned ? GREEN : AMBER);
+            c.text(raised ? "RAISE OK" : (mission.up > 0 ? "RAISE " : "LOWER ") + Math.round(Math.abs(mission.up)), column, low + 0.074, 0.011, width, -1, raised ? GREEN : AMBER);
+        }
+        drawLoading(c, column, low + 0.014, width, pose);
     }
 
     private static void drawLoader(PanelCanvas c, PanelSpec.Screen s, Pose pose) {

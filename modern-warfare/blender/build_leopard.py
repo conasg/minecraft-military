@@ -253,7 +253,7 @@ def drivers_place(p: Part, burnt: bool, rounds: bool = True, plain: bool = True)
     p.box((-0.65, 1.70, 1.52), (-0.45, 1.74, 1.58), "glow")
 
 
-def drivers_fittings(p: Part, panels: list[dict]) -> None:
+def drivers_fittings(p: Part, panels: list[dict], rounds: bool = True) -> None:
     """What fills the driver's compartment."""
     x0, x1 = DASH[0], DASH[1]
     for panel in panels:
@@ -278,9 +278,9 @@ def drivers_fittings(p: Part, panels: list[dict]) -> None:
     p.lathe([("edge", [(0.20, 0.0), (0.20, 0.012), (0.18, 0.016), (0.0, 0.016)])], frame((-0.40, 0.54, 2.42), "y"), 16)
     handle(p, (-0.48, 0.556, 2.42), (-0.32, 0.556, 2.42), (0, 0.035, 0), "bright")
     # Straps over the ammunition, and the hatch above with its lever
-    for y in (0.88, 1.12):
+    for y in (0.88, 1.12) if rounds else ():
         p.box((x1 - 0.03, y - 0.008, 1.50), (x1 - 0.022, y + 0.008, 2.40), "canvas")
-    for z in (1.51, 2.38):
+    for z in (1.51, 2.38) if rounds else ():
         p.box((x1 - 0.03, 0.62, z - 0.012), (x1, 1.30, z + 0.012), "chassis", "chassis")
     p.box((-0.88, 1.725, 1.62), (-0.22, 1.74, 2.30), "can", "can")
     handle(p, (-0.66, 1.725, 1.80), (-0.44, 1.725, 1.80), (0, -0.05, 0), "bright")

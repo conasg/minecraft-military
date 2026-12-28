@@ -150,8 +150,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
-Next: finish the TB2 (what is left is at the end of its section), then a working interior for the Panzerhaubitze
-2000.
+Next: finish the TB2 (what is left is at the end of its section), then the infantry weapons. More vehicles, and what tanks should crash through, are on the list in `ROADMAP.md`.
 
 ## LARS-2 (built)
 
@@ -344,7 +343,7 @@ How ours works:
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
 
-## Working interiors (Leopard 2, utility truck, HIMARS, LARS-2, Bradley, both aircraft and the RIB, so far)
+## Working interiors
 
 - Every panel shows what the vehicle is really doing. The driver has a speedometer, revs, fuel and engine dials, warning
   lamps and a screen with the gear and where the gun points. The gunner sees the turret, the shells and the range. The
@@ -384,6 +383,12 @@ How ours works:
   their own shutter, and there is one for the ramp on both sides of the door. All of the crew and soldiers now look out
   through narrow periscopes at eye level. Folded, the missile launcher covers the gunner's left one. The layout is ours;
   the radios, fuses, eyepieces and handwheel are only for show.
+- The Panzerhaubitze's driver has the Leopard's place. The gunner's screen shows the gun from above and from the side, with
+  a thin line where it has to go, how far off the target is, the shells left and what keeps it from firing. One button
+  turns the gun to the target picked on the tablet, one fires a single shell and one turns the gun back to the front.
+  The commander has the map, and each loader a panel that says what to load and how far it has got. Shells come up on
+  a tray beside the breech, and the charges stand in racks across the back. When the gun points high, its breech sinks
+  into a dark opening in the floor. The layout is ours; the lift and the racks do not move or empty.
 - Left for later: cabin lights, a cabin that shakes, sparks and flickering when hit, and live camera pictures.
 
 ## AH-64 Apache (built)
