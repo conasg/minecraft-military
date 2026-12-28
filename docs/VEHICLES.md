@@ -150,8 +150,8 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
-Next: finish the TB2 (what is left is at the end of its section), then working interiors for the Bradley and the
-Panzerhaubitze 2000.
+Next: finish the TB2 (what is left is at the end of its section), then a working interior for the Panzerhaubitze
+2000.
 
 ## LARS-2 (built)
 
@@ -344,7 +344,7 @@ How ours works:
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
 
-## Working interiors (Leopard 2, utility truck, HIMARS, LARS-2, both aircraft and the RIB, so far)
+## Working interiors (Leopard 2, utility truck, HIMARS, LARS-2, Bradley, both aircraft and the RIB, so far)
 
 - Every panel shows what the vehicle is really doing. The driver has a speedometer, revs, fuel and engine dials, warning
   lamps and a screen with the gear and where the gun points. The gunner sees the turret, the shells and the range. The
@@ -378,6 +378,12 @@ How ours works:
   lists the real gauges, so these are what any lorry with a gear lever and air brakes needs. The commander has the map.
   The gunner's panel stands on the turntable and turns with them. It is the HIMARS's, with all 36 tubes on the screen and
   a button for the jacks in place of the crane's. The two grips, the radio and the clutch are only for show.
+- The Bradley's driver has speed, revs, fuel, oil, temperature and volts, and switches for the lamps, shutters, ramp and
+  smoke. Gunner and commander sit on either side of the breech, each with a panel and hand grips. The gunner's screen also
+  says what the missile launcher is doing. The soldiers share a map on the wall behind the turret. Each has a switch for
+  their own shutter, and there is one for the ramp on both sides of the door. All of the crew and soldiers now look out
+  through narrow periscopes at eye level. Folded, the missile launcher covers the gunner's left one. The layout is ours;
+  the radios, fuses, eyepieces and handwheel are only for show.
 - Left for later: cabin lights, a cabin that shakes, sparks and flickering when hit, and live camera pictures.
 
 ## AH-64 Apache (built)

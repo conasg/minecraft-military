@@ -162,7 +162,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             state.arms.take(arms, partialTick);
         }
         state.cockpit.lined = meshes.cockpit != null && !state.wreck && state.distanceToCameraSq < CockpitMeshes.LINING_SEEN_FROM;
-        state.cockpit.closed = state.cockpit.lined && CockpitMeshes.isClosed(state.spec, now);
+        state.cockpit.closed = state.cockpit.lined && CockpitMeshes.isClosed(state.spec, now, state.ramp);
         state.cockpit.swung = vehicle.swung(partialTick);
         state.cockpit.shown = state.cockpit.lined && !state.cockpit.closed && state.distanceToCameraSq < CockpitMeshes.SEEN_FROM;
         if (state.cockpit.shown) {

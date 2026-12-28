@@ -23,7 +23,7 @@ from vehicle_kit import FLAT, add, quad  # noqa: E402
 LAYOUTS = BLENDER_DIR.parent / "core" / "src" / "main" / "resources" / "cockpits"
 FINE = 320  # texture pixels to a block on a panel
 INK, DIM = "d9dccb", "8f9486"
-LENS = {"HEADLIGHTS": "1d3350", "LOADED": "1b3a20", "SMOKE": "1b3a20", "FUEL": "46310f", "TURRET": "46310f", "ENGINE": "431512", "TRACKS": "431512", "BRAKES": "431512", "WHEELS": "1b3a20"}
+LENS = {"HEADLIGHTS": "1d3350", "LOADED": "1b3a20", "SMOKE": "1b3a20", "FUEL": "46310f", "TURRET": "46310f", "ENGINE": "431512", "TRACKS": "431512", "BRAKES": "431512", "RAMP": "46310f", "WHEELS": "1b3a20"}
 NOTES = (("CAUTION", "GUN RECOIL"), ("KEEP HATCH", "SHUT"), ("GEARS", "R  N  D"), ("PULL TO", "OPEN"))
 LOW_IS_BAD = ("FUEL", "ENGINE", "OIL", "VOLTS", "AIR")
 

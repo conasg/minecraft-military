@@ -18,15 +18,16 @@ import com.conasg.modernwarfare.core.vehicle.PanelSpec.Telltale;
  * @param smoke  how many smoke grenades are ready
  * @param parked whether the parking brake is on
  * @param wheels whether a plane's wheels are down and locked
+ * @param ramp   whether the ramp at the back is down
  */
 public record Instruments(double speed, double top, double revs, int gear, boolean running, double fuel, double engine,
                           boolean tracks, double turn, boolean loaded, int smoke, boolean headlights,
-                          boolean parked, boolean wheels) {
+                          boolean parked, boolean wheels, boolean ramp) {
 
-    /** For something whose wheels stay down. */
+    /** For something whose wheels stay down, and that has no ramp. */
     public Instruments(double speed, double top, double revs, int gear, boolean running, double fuel, double engine,
                        boolean tracks, double turn, boolean loaded, int smoke, boolean headlights, boolean parked) {
-        this(speed, top, revs, gear, running, fuel, engine, tracks, turn, loaded, smoke, headlights, parked, true);
+        this(speed, top, revs, gear, running, fuel, engine, tracks, turn, loaded, smoke, headlights, parked, true, false);
     }
 
     private static final double LOW_FUEL = 0.15;
@@ -62,6 +63,7 @@ public record Instruments(double speed, double top, double revs, int gear, boole
             case SMOKE -> smoke > 0;
             case BRAKES -> parked;
             case WHEELS -> wheels;
+            case RAMP -> ramp;
         };
     }
 

@@ -963,6 +963,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                     }
                 }
             }
+            case RAMP -> workRamp(player);
             case LAY, CRANE, FIRE, JACKS -> workLauncher(level, player, control);
             case SHELLS, STOW -> {
                 if (launcher != null) {

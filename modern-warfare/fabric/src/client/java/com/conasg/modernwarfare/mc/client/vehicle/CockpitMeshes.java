@@ -68,6 +68,8 @@ final class CockpitMeshes {
     /** A launcher this near to where it should point, in degrees, is there. */
     private static final double CLOSE = 0.5;
 
+    private static final String READY = "READY";
+
     private static final int GREEN = 0xFF66F07A;
     private static final int FAINT = 0xFF2E7A3C;
     private static final int AMBER = 0xFFFFB43C;
@@ -144,6 +146,8 @@ final class CockpitMeshes {
         int seats;
         double raise;
         double loaded;
+        @Nullable
+        private String missile;
         double range;
         boolean aiming;
         ShellKind kind = ShellKind.HEAT;
@@ -196,6 +200,7 @@ final class CockpitMeshes {
                 kind = gun.gun().chosen();
                 choices = gun.spec().choices();
                 range = gun.range();
+                missile = kind == ShellKind.MISSILE ? missile(gun) : null;
                 aiming = gun.hands() != SightControl.Hands.NOBODY;
                 for (ShellKind each : ShellKind.values()) {
                     if (gun.spec().room(each) > 0) {
@@ -205,7 +210,22 @@ final class CockpitMeshes {
             }
             tells = new Instruments(vehicle.spec().wing().isPresent() ? now.velocity().length() : vehicle.spec().rotor().isPresent() ? now.velocity().horizontalLength() : now.forwardSpeed(), FASTEST, engine.revs(), engine.gear(), vehicle.isRunning(), vehicle.fuel().share(),
                     whole(vehicle, PartSpec.Kind.ENGINE), vehicle.damage().flatWheels() == 0 && !vehicle.damage().isTubeLost(true) && !vehicle.damage().isTubeLost(false), gun != null ? gun.turn(partialTick) : rack != null ? rack.turn : 0,
-                    gun != null ? loaded >= 1 : rack != null && rack.snag == Snag.NONE, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle), vehicle.gear(partialTick) >= 1);
+                    gun != null ? isReady() : rack != null && rack.snag == Snag.NONE, vehicle.smokeGrenades(), vehicle.isLit(), isParked(vehicle), vehicle.gear(partialTick) >= 1, vehicle.isRampDown());
+        }
+
+        /** What the missile launcher beside the gun is doing. */
+        private static String missile(VehicleTurret gun) {
+            return switch (gun.towSnag()) {
+                case NONE -> READY;
+                case EMPTY -> "EMPTY";
+                case FLYING -> "GUIDING";
+                case MOVING -> "STOP TO FIRE";
+                case SWINGING -> gun.towOpen(1) > 0 ? "MOVING" : "FOLDED";
+            };
+        }
+
+        private boolean isReady() {
+            return missile == null ? loaded >= 1 : missile.equals(READY);
         }
 
         private static double whole(VehicleEntity vehicle, PartSpec.Kind kind) {
@@ -261,10 +281,14 @@ final class CockpitMeshes {
         }
     }
 
-    /** Whether the camera is outside a vehicle that has nothing but armoured slits to look in through. */
-    static boolean isClosed(VehicleSpec spec, VehicleState now) {
+    /**
+     * Whether the camera is outside a vehicle that has nothing but armoured slits to look in through.
+     *
+     * @param ramp how far down its ramp is, from 0 to 1
+     */
+    static boolean isClosed(VehicleSpec spec, VehicleState now, float ramp) {
         List<WindowSpec> windows = spec.fittings().windows();
-        return !windows.isEmpty() && windows.stream().allMatch(WindowSpec::shutter)
+        return ramp <= 0 && !windows.isEmpty() && windows.stream().allMatch(WindowSpec::shutter)
                 && !spec.outline().contains(now.toLocal(Conv.core(Minecraft.getInstance().gameRenderer.mainCamera().position())));
     }
 
@@ -394,7 +418,7 @@ final class CockpitMeshes {
                 int colour = switch (lamp.tells()) {
                     case HEADLIGHTS -> BLUE;
                     case ENGINE, TRACKS, BRAKES -> RED;
-                    case FUEL, TURRET -> AMBER;
+                    case FUEL, TURRET, RAMP -> AMBER;
                     case LOADED, SMOKE, WHEELS -> GREEN;
                 };
                 canvas.rect(lamp.x() - 0.0065, lamp.y() - 0.0065, 0.013, 0.013, colour);
@@ -426,7 +450,7 @@ final class CockpitMeshes {
     private void submitSwitch(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose, PanelSpec panel, PanelSpec.Switch each) {
         String mesh = each.shape().name().toLowerCase(Locale.ROOT);
         if (each.shape() == Shape.TOGGLE) {
-            boolean on = each.job() == Job.HEADLIGHTS ? pose.tells.headlights() : each.job() == Job.GEAR ? pose.gear > 0.5 : each.job() == Job.RADAR ? SensorHud.isOn(pose.vehicle) : pose.windowOpen[panel.seats().getFirst()];
+            boolean on = each.job() == Job.HEADLIGHTS ? pose.tells.headlights() : each.job() == Job.GEAR ? pose.gear > 0.5 : each.job() == Job.RADAR ? SensorHud.isOn(pose.vehicle) : each.job() == Job.RAMP ? pose.tells.ramp() : pose.windowOpen[panel.seats().getFirst()];
             poseStack.rotate(Axis.XP.rotationDegrees(on ? -FLICKED : FLICKED));
         } else if (each.shape() == Shape.KNOB) {
             int all = pose.choices.size();
@@ -520,6 +544,8 @@ final class CockpitMeshes {
     private static void drawLoading(PanelCanvas c, double x, double y, double width, Pose pose) {
         if (pose.rounds.getOrDefault(pose.kind, 0) == 0) {
             c.text("EMPTY", x, y + 0.008, 0.014, width, -1, RED);
+        } else if (pose.missile != null) {
+            c.text(pose.missile, x, y + 0.008, 0.014, width, -1, pose.isReady() ? GREEN : AMBER);
         } else if (pose.loaded >= 1) {
             c.text("LOADED", x, y + 0.008, 0.014, width, -1, GREEN);
         } else {

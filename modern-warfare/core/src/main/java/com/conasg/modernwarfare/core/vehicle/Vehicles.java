@@ -341,14 +341,14 @@ public final class Vehicles {
         return windows;
     }
 
-    /** Steel plates over the holes that a Bradley's crew and soldiers look out of. */
+    /** The Bradley's crew and soldiers look out of narrow periscopes too, each at the height of the eyes behind it. */
     private static List<WindowSpec> shutters() {
         List<WindowSpec> windows = new ArrayList<>(List.of(
-                new WindowSpec("driver", List.of(new Box(0.24, 1.70, 1.67, 1.20, 1.92, 1.70)), List.of(0), true),
-                new WindowSpec("gunner", List.of(new Box(0.06, 2.35, 0.42, 0.46, 2.61, 0.45),
-                        new Box(0.47, 2.35, -0.24, 0.50, 2.61, 0.30)), List.of(1, 2), true),
-                new WindowSpec("commander", List.of(new Box(-0.96, 2.35, 0.42, -0.56, 2.61, 0.45),
-                        new Box(-1.02, 2.35, -0.24, -0.99, 2.61, 0.30)), List.of(2, 1), true)));
+                new WindowSpec("driver", List.of(new Box(0.26, 1.73, 1.67, 1.18, 1.86, 1.70)), List.of(0), true),
+                new WindowSpec("gunner", List.of(new Box(0.00, 2.42, 0.42, 0.30, 2.53, 0.45),
+                        new Box(0.47, 2.42, -0.16, 0.50, 2.53, 0.16)), List.of(1, 2), true),
+                new WindowSpec("commander", List.of(new Box(-0.80, 2.42, 0.42, -0.50, 2.53, 0.45),
+                        new Box(-1.00, 2.42, -0.16, -0.97, 2.53, 0.16)), List.of(2, 1), true)));
         for (int i = 0; i < 6; i++) {
             double x = i % 2 == 0 ? 1.265 : -1.265;
             double z = BRADLEY_BENCH[i / 2];
@@ -358,7 +358,7 @@ public final class Vehicles {
                     seats.add(other);
                 }
             }
-            windows.add(new WindowSpec("troop_" + (i + 1), List.of(new Box(x - 0.015, 1.60, z - 0.21, x + 0.015, 1.84, z + 0.21)),
+            windows.add(new WindowSpec("troop_" + (i + 1), List.of(new Box(x - 0.015, 1.72, z - 0.20, x + 0.015, 1.88, z + 0.20)),
                     seats, true));
         }
         return windows;

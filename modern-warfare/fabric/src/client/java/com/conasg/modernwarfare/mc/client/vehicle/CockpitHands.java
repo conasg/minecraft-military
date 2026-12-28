@@ -98,6 +98,7 @@ public final class CockpitHands {
             case JACKS -> VehiclePayloads.Control.JACKS;
             case GEAR -> VehiclePayloads.Control.GEAR;
             case RADAR -> VehiclePayloads.Control.RADAR;
+            case RAMP -> VehiclePayloads.Control.RAMP;
         }));
         return true;
     }
@@ -123,6 +124,7 @@ public final class CockpitHands {
             case JACKS -> Component.translatable(key + (launcher != null && launcher.rack().jacksWanted() ? ".on" : ".off"));
             case GEAR -> Component.translatable(key + (mine.wantsWheels() ? ".on" : ".off"));
             case RADAR -> Component.translatable(key + (SensorHud.isOn(mine.getId()) ? ".on" : ".off"));
+            case RAMP -> Component.translatable(key + (mine.isRampDown() ? ".on" : ".off"));
             case HORN, LAY, CRANE, FIRE -> Component.translatable(key);
         };
         int x = g.guiWidth() / 2;

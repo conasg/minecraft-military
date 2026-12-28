@@ -930,6 +930,15 @@ public class VehicleGameTests {
             check(soldier.getHealth() < soldier.getMaxHealth(), "with the ramp down, they can be hit from behind");
             soldier.discard();
             driver.discard();
+        }).thenExecuteAfter(2, () -> {
+            bradley.work(onFoot, VehiclePayloads.Control.RAMP);
+            check(bradley.isRampDown(), "the switch is for those aboard");
+            sit(onFoot, bradley, 0);
+            bradley.work(onFoot, VehiclePayloads.Control.RAMP);
+            check(!bradley.isRampDown(), "the driver's switch shuts it");
+            bradley.work(onFoot, VehiclePayloads.Control.RAMP);
+            check(bradley.isRampDown(), "and opens it");
+            onFoot.discard();
             bradley.discard();
         }).thenSucceed();
     }

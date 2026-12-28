@@ -1,0 +1,68 @@
+# The Bradley's control panels. The game and blender/build_bradley.py both read this file.
+# What each kind of line means is written at the top of leopard.txt.
+
+panel dash hull seats=0 at=0.735,1.390,1.975 yaw=0 tilt=0 size=0.98,0.284
+screen DRIVER -0.400 0.000 0.150 0.190
+dial FUEL -0.270 0.038 0.046 FUEL
+dial VOLTS -0.270 -0.082 0.046 VOLT
+dial SPEED -0.130 -0.012 0.080 KMH
+dial REVS 0.040 -0.012 0.080 RPM
+dial OIL 0.180 0.038 0.046 OIL
+dial TEMP 0.180 -0.082 0.046 TEMP
+light HEADLIGHTS -0.250 0.124 LAMP
+light FUEL -0.170 0.124 FUEL
+light ENGINE -0.090 0.124 ENG
+light TRACKS -0.010 0.124 TRACK
+light TURRET 0.070 0.124 GUN
+light RAMP 0.150 0.124 RAMP
+switch HEADLIGHTS TOGGLE 0.300 0.040 LAMPS
+switch WINDOW TOGGLE 0.410 0.040 PORTS
+switch RAMP TOGGLE 0.300 -0.080 RAMP
+switch SMOKE BUTTON 0.410 -0.080 SMOKE
+
+panel gunner turret seats=1 at=0.17,2.17,0.36 yaw=0 tilt=20 size=0.50,0.32
+screen GUNNER -0.055 0.045 0.310 0.190
+light LOADED 0.175 0.115 READY
+light TURRET 0.175 0.060 TURNED
+light SMOKE 0.175 0.005 SMOKE
+switch SHELLS KNOB -0.180 -0.118 ROUND
+switch STOW BUTTON -0.060 -0.118 CENTRE
+switch WINDOW TOGGLE 0.060 -0.118 PORTS
+switch SMOKE BUTTON 0.180 -0.118 SMOKE
+
+panel commander turret seats=2 at=-0.66,2.17,0.36 yaw=0 tilt=20 size=0.46,0.32
+screen COMMANDER 0.000 0.045 0.390 0.200
+switch SHELLS KNOB -0.165 -0.118 ROUND
+switch STOW BUTTON -0.055 -0.118 CENTRE
+switch WINDOW TOGGLE 0.055 -0.118 PORTS
+switch SMOKE BUTTON 0.165 -0.118 SMOKE
+
+# The soldiers share a map on the wall behind the turret. Each has a switch for their own window
+panel squad hull seats=3,4,5,6,7,8 at=0.00,1.72,-1.035 yaw=0 tilt=0 size=0.48,0.28
+screen MAP 0.000 0.000 0.420 0.216
+
+panel port_1 hull seats=3 at=1.255,1.595,-1.40 yaw=90 tilt=0 size=0.16,0.13
+switch WINDOW TOGGLE 0.000 -0.018 PORT
+panel port_2 hull seats=4 at=-1.255,1.595,-1.40 yaw=-90 tilt=0 size=0.16,0.13
+switch WINDOW TOGGLE 0.000 -0.018 PORT
+panel port_3 hull seats=5 at=1.255,1.595,-2.05 yaw=90 tilt=0 size=0.16,0.13
+switch WINDOW TOGGLE 0.000 -0.018 PORT
+panel port_4 hull seats=6 at=-1.255,1.595,-2.05 yaw=-90 tilt=0 size=0.16,0.13
+switch WINDOW TOGGLE 0.000 -0.018 PORT
+panel port_5 hull seats=7 at=1.255,1.595,-2.70 yaw=90 tilt=0 size=0.16,0.13
+switch WINDOW TOGGLE 0.000 -0.018 PORT
+panel port_6 hull seats=8 at=-1.255,1.595,-2.70 yaw=-90 tilt=0 size=0.16,0.13
+switch WINDOW TOGGLE 0.000 -0.018 PORT
+
+panel ramp_left hull seats=5,7 at=1.03,1.62,-3.055 yaw=180 tilt=0 size=0.18,0.18
+light RAMP 0.050 0.060 OPEN
+switch RAMP TOGGLE -0.020 -0.035 RAMP
+panel ramp_right hull seats=6,8 at=-1.03,1.62,-3.055 yaw=180 tilt=0 size=0.18,0.18
+light RAMP 0.050 0.060 OPEN
+switch RAMP TOGGLE -0.020 -0.035 RAMP
+
+lever GEAR hull 0.27 1.04 1.43
+lever THROTTLE hull 0.58 0.90 2.14
+lever BRAKE hull 0.86 0.90 2.14
+lever GRIPS turret 0.15 1.97 0.25
+lever GRIPS turret -0.65 1.97 0.25
