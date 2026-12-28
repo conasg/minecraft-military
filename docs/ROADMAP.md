@@ -49,3 +49,40 @@ Wall screens stay exactly as they are. This adds a second way to use them, for s
 - **It shows the real thing:** the same live content as the wall panel, and right-clicking it opens the same controls.
 - **What stands in front of it:** a keyboard and a mouse for every monitor, and a joystick as well where something is flown (Recon Drone Monitor, UAV Operations Monitor).
 - **To settle first:** how many monitors fit on one desk, how cables reach it, and how the content is laid out for 16:9.
+
+## 8. TODO: More Vehicles
+- **Gepard:** mobile air defence on tracks. Two guns and its own radars.
+- **Black Hawk:** a helicopter that carries troops. It can reuse the Apache's flight, and the seats and walking about from the Bradley.
+- **C-130:** drive a Humvee up the ramp and tie it down inside. Players can walk about in the back, also while it flies. The experiment below comes first.
+- **Experiment, people and vehicles inside something that flies:** a plain box in the air that moves, turns, climbs and banks.
+  - Nobody may slip through its walls or floor, and everybody must stay on the floor while they walk about.
+  - Test it with two players and a slow connection. Each must see the other in the right place.
+  - Then a vehicle on its floor, first tied down, then driven on and off.
+  - Start from what the Bradley does: `RampSpec.walk` and `VehicleEntity.carryInside` already take somebody on foot along with its floor. Look at how the mods Create Aeronautics and Sable do it.
+
+## 9. TODO: White Phosphorus
+Not in the mod yet. Napalm is the nearest thing.
+- Burning pieces fly out in arcs, trailing thick white smoke. At night they light up the land.
+- It sets fire to what it touches, and keeps doing so for a while: something put out catches fire again until the pieces have burnt away.
+- To settle: which weapons carry it (warheads, howitzer and mortar shells, grenades).
+
+## 10. TODO: Infantry Weapons
+| Group | Weapons | What there is to build on |
+| :--- | :--- | :--- |
+| Grenades | Smoke, frag, incendiary, flashbang, tear gas | The smoke grenade exists, but only vehicles fire it. Tear gas exists as a cloud (`/blast tear_gas`) |
+| Mines and charges | Anti-tank mine, anti-personnel mine, Claymore, C4 | Explosions and damage to tracks |
+| Guns | Rifle, light machine gun, marksman rifle | Bullets from the vehicles' machine guns (`Shells`) |
+| Rockets and missiles | AT4, Javelin, Stinger | The TOW and Hellfire, the anti-air rocket, decoys and warnings |
+| Other | Directed drone jammer, 81 mm mortar | The EM jammer, and the howitzer's flight and aiming |
+
+**Mines**
+- Using something on a mine buries it a little at a time, until only a small part sticks out. Proposed: a shovel, so that no new tool is needed.
+
+**Once grenades, the AT4 and mines exist**
+- Artillery shells that scatter mines over an area.
+- The bomber drone can drop every kind of grenade, an AT4 warhead and both mines that lie on the ground.
+
+## 11. TODO: Obstacles
+- **Barbed wire:** a spool that is laid over an area. It slows people as much as a cobweb and hurts them. It bursts the tyres of vehicles that drive over it. Tanks get through.
+- **Tank traps:** no tank gets over one.
+- **What a tank crashes through:** fences, wood, glass, iron bars and cobblestone walls. Cobblestone walls slow it down a lot. Today every vehicle breaks the same few things (the tag `vehicle_breaks`: wooden fences, gates and plants).
