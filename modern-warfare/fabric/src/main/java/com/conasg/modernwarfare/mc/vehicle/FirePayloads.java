@@ -1,11 +1,13 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.mortar.MortarArc;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
+import com.conasg.modernwarfare.mc.mortar.MortarEntity;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -15,6 +17,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -87,6 +90,20 @@ public final class FirePayloads {
     }
 
     /**
+     * How the player at a mortar has to turn its wheels, as nothing else does.
+     *
+     * @param turn     degrees still to turn, above 0 to the left
+     * @param dial     what to set on the sight for the target
+     * @param distance what it is set to
+     * @param reaches  whether it turns that far without being set down anew
+     */
+    public record Wheels(double turn, double dial, double distance, boolean reaches) {
+        public boolean isSet() {
+            return reaches && Math.abs(turn) < 0.5 && Math.abs(dial - distance) < 1.5;
+        }
+    }
+
+    /**
      * Server to tablet: everything on its FIRE page.
      *
      * @param heading  which way the tubes point: {@code atan2(x, z)}
@@ -98,16 +115,35 @@ public final class FirePayloads {
      * @param howitzer whether it is a gun that fires shells
      * @param atOnce   how many shells it could make land at the same moment
      * @param plane    whether it is a plane with cruise missiles
+     * @param wheels   for a mortar, how to turn its wheels, else null
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                          @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
                          double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
-                         boolean howitzer, int atOnce, boolean plane)
+                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels)
             implements CustomPacketPayload {
         public static final Type<Status> TYPE = new Type<>(ModernWarfare.id("launcher_status"));
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
+
+        /** For everything but a mortar. */
+        Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
+               @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
+               RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
+               double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
+               double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
+               boolean howitzer, int atOnce, boolean plane) {
+            this(link, name, x, z, heading, rockets, tubes, pod, hasJacks, usesPods, crane, snag, firing, laying, onAim, jacksWanted, jacks, problem,
+                    target, hill, nearest, furthest, range, seconds, scatter, hits, howitzer, atOnce, plane, null);
+        }
+
+        public static Status mortar(String name, double x, double z, double heading, Problem problem, BlockPos target, double range,
+                                    double seconds, double scatter, List<BlockPos> hits, Wheels wheels) {
+            return new Status(Link.OK, name, x, z, heading, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false,
+                    false, problem == Problem.NONE && wheels.isSet(), false, 0, problem, target, BlockPos.ZERO, MortarArc.NEAREST, MortarArc.FURTHEST,
+                    range, seconds, scatter, hits, false, 0, false, wheels);
+        }
 
         static Status without(Link link) {
             return new Status(link, "", 0, 0, 0, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false, false, false, false, 0,
@@ -142,6 +178,13 @@ public final class FirePayloads {
             buf.writeBoolean(s.howitzer);
             buf.writeVarInt(s.atOnce);
             buf.writeBoolean(s.plane);
+            buf.writeBoolean(s.wheels != null);
+            if (s.wheels != null) {
+                buf.writeFloat((float) s.wheels.turn);
+                buf.writeFloat((float) s.wheels.dial);
+                buf.writeFloat((float) s.wheels.distance);
+                buf.writeBoolean(s.wheels.reaches);
+            }
         }
 
         private static Status read(RegistryFriendlyByteBuf buf) {
@@ -150,7 +193,8 @@ public final class FirePayloads {
                     buf.readEnum(VehicleLauncher.CraneUse.class), buf.readEnum(RocketLauncher.Snag.class), buf.readBoolean(),
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readEnum(Problem.class),
                     buf.readBlockPos(), buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+                    buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
+                    buf.readBoolean() ? new Wheels(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean()) : null);
         }
 
         @Nullable
@@ -222,7 +266,11 @@ public final class FirePayloads {
         if (paired == null) {
             return Status.without(Link.NOT_PAIRED);
         }
-        if (!(player.level().getEntity(paired) instanceof VehicleEntity vehicle)) {
+        Entity found = player.level().getEntity(paired);
+        if (found instanceof MortarEntity mortar && mortar.distanceTo(player) <= TABLET_REACH) {
+            return mortar.answer(player, ask);
+        }
+        if (!(found instanceof VehicleEntity vehicle)) {
             return Status.without(Link.OUT_OF_REACH);
         }
         FireControl launcher = vehicle.fireControl();
@@ -245,8 +293,8 @@ public final class FirePayloads {
         return launcher.status();
     }
 
-    /** Ties the tablet in a player's tablet slot to this vehicle, if they have one. */
-    static void pairWorn(Player player, VehicleEntity vehicle) {
+    /** Ties the tablet in a player's tablet slot to this vehicle or mortar, if they have one. */
+    public static void pairWorn(Player player, Entity vehicle) {
         ItemStack tablet = TacticalTabletItem.findAccessibleTablet(player);
         if (!tablet.isEmpty() && pair(tablet, vehicle)) {
             CommsSlotContainer.setTabletItem(player, tablet);
@@ -255,7 +303,7 @@ public final class FirePayloads {
     }
 
     /** @return whether it was not already */
-    static boolean pair(ItemStack tablet, VehicleEntity vehicle) {
+    public static boolean pair(ItemStack tablet, Entity vehicle) {
         return !vehicle.getUUID().equals(tablet.set(ModernWarfareRegistries.PAIRED_LAUNCHER, vehicle.getUUID()));
     }
 }

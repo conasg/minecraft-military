@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Live camera feeds being watched right now. While a player watches one, the server treats the land in
@@ -204,6 +205,12 @@ public final class FeedSessions {
 
     public static boolean watches(ServerPlayer player, double x, double z) {
         return !VIEWERS.isEmpty() && watches(player, Mth.floor(x) >> 4, Mth.floor(z) >> 4);
+    }
+
+    /** Whether one of the pictures the player is looking at shows something. */
+    public static boolean shows(ServerPlayer player, Predicate<CameraView> what) {
+        Viewer viewer = viewer(player);
+        return viewer != null && viewer.feeds.values().stream().anyMatch(feed -> what.test(feed.view));
     }
 
     /** Whether the player already has this chunk because of a feed. */

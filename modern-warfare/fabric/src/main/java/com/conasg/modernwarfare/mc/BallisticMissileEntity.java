@@ -175,6 +175,8 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
             flags |= FLAG_TACTICAL_MISSILE;
         } else if (round == ModernWarfareRegistries.HOWITZER_SHELL) {
             flags |= FLAG_SHELL;
+        } else if (round == ModernWarfareRegistries.MORTAR_ROUND) {
+            flags |= FLAG_SHELL | FLAG_GUIDED_ROCKET; // all eight are taken, and no shell is a rocket
         }
         entityData.set(DATA_BALLISTIC_FLAGS, flags);
     }
@@ -186,14 +188,19 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
 
     /** Client-synced flags: which of a HIMARS pod's rounds it is, if it is one. */
     public boolean isClientGuidedRocket() {
-        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_GUIDED_ROCKET) != 0;
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_GUIDED_ROCKET) != 0 && !isClientShell();
     }
 
     public boolean isClientTacticalMissile() {
         return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0;
     }
 
-    /** Client-synced flag: a howitzer's shell, which has no motor. */
+    /** Client-synced flags: a round from a mortar, which {@link #isClientShell} is true for as well. */
+    public boolean isClientMortarRound() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_GUIDED_ROCKET) != 0 && isClientShell();
+    }
+
+    /** Client-synced flag: a howitzer's shell or a mortar's round, which has no motor. */
     public boolean isClientShell() {
         return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_SHELL) != 0;
     }

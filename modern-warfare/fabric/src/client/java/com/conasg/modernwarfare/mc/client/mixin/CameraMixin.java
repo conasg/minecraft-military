@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.PilotLook;
@@ -120,6 +121,12 @@ public abstract class CameraMixin {
     private void ordnance$applyFpvOrientation(float partialTick, CallbackInfo ci) {
         if (FpvController.active() && entity instanceof DroneEntity) {
             setRotation(FpvController.cameraYaw(), FpvController.cameraPitch());
+        } else if (entity instanceof LocalPlayer player && MortarSight.isOn()) {
+            MortarSight.hold(player, partialTick);
+            if (!detached) {
+                setRotation(player.getYRot(), player.getXRot());
+                setPosition(MortarSight.eye(partialTick));
+            }
         } else if (entity instanceof LocalPlayer player && player.getVehicle() instanceof VehicleEntity vehicle) {
             modernWarfare$rideAlong(player, vehicle, partialTick);
         } else if (detached && entity instanceof LocalPlayer player && Parachutes.of(player) != null) {

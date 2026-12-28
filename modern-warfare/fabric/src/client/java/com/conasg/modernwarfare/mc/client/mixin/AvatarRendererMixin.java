@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
+import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.world.InteractionHand;
@@ -47,6 +48,7 @@ public abstract class AvatarRendererMixin {
     private void modernWarfare$leanWithVehicle(Avatar avatar, AvatarRenderState state, float partialTick,
                                                CallbackInfo ci) {
         GunStance.mark(avatar, state, partialTick);
+        MortarStance.mark(avatar, state);
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);
         }

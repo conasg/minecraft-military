@@ -171,3 +171,18 @@ push = laid((pitched(band(thump, 40, 1500), 1.05), 1.0), (band(rumble, 60, 1200)
 push *= 0.18 + 0.82 * np.exp(-np.maximum(np.arange(len(push)) / RATE - 0.05, 0) / 0.12)
 save("javelin_fire", np.tanh(push / np.max(np.abs(push)) * 1.6), 0.85, 1.6, 0.9)
 save("javelin_far", band(push, 40, 420), 0.7, 1.7, 0.9)
+
+# The mortar: a round slides down the tube, and the shot is short and hollow, as only the open end of a pipe lets it out
+slide = band(np.concatenate([trim(load("rustle5"), 0.01), np.zeros(RATE)]), 500, 3600)[:int(0.42 * RATE)]
+slide *= np.linspace(0.35, 1.0, len(slide))
+save("mortar_drop", slide, 0.42, 0.40, 0.08)
+t = np.arange(int(1.4 * RATE)) / RATE
+pipe = sum(a * np.sin(np.pi * 2 * f * t * (1 - 0.05 * np.minimum(t, 0.3))) * np.exp(-t / d) for f, a, d in ((88, 1.0, 0.085), (176, 0.55, 0.060), (268, 0.30, 0.045), (355, 0.16, 0.035)))
+cough = band(thump, 45, 2600)
+cough = cough * (0.10 + 0.90 * np.exp(-np.arange(len(cough)) / RATE / 0.07))
+for i, pitch in enumerate((1.0, 0.97), 1):
+    shot = laid((pitched(pipe, pitch), 0.75), (pitched(cough, 1.12 * pitch), 1.0), (pitched(band(long_shot, 120, 3500), 0.8 * pitch)[:int(0.12 * RATE)] * np.linspace(1, 0, int(0.12 * RATE)) ** 2, 0.45),
+                (band(rumble, 40, 600), 0.16))
+    save(f"mortar_fire{i}", np.tanh(shot / np.max(np.abs(shot)) * 2.0), 0.95, 1.5, 0.9)
+far = laid((band(pipe, 40, 300), 1.0), (pitched(band(thump, 35, 420), 0.95), 0.8), (band(rumble, 40, 350), 0.30))
+save("mortar_far", np.tanh(far / np.max(np.abs(far)) * 1.8), 0.82, 1.8, 1.0)

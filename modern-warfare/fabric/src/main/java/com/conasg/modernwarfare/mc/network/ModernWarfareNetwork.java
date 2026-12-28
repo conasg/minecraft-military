@@ -56,6 +56,7 @@ public final class ModernWarfareNetwork {
         com.conasg.modernwarfare.mc.vehicle.VehiclePayloads.register();
         com.conasg.modernwarfare.mc.grenade.RingingPayload.register();
         com.conasg.modernwarfare.mc.gun.GunHandling.register();
+        com.conasg.modernwarfare.mc.mortar.MortarPayloads.register();
         // S2C payload types
         PayloadTypeRegistry.clientboundPlay().register(OpenRadarPayload.TYPE, OpenRadarPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenConsolePayload.TYPE, OpenConsolePayload.CODEC);

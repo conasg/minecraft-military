@@ -157,6 +157,13 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `build_gun_sounds.py` writes every gun sound anew, and the files differ slightly each time. Commit only those you meant to change.
 - A mock player in a GameTest cannot be hurt until `player.connection.handleAcceptPlayerLoad` is called.
 
+## Mortar
+- `core/mortar` holds the rules: `MortarArc` how a round flies for each distance on the sight, `MortarLay` the two wheels and how the first rounds shake them, `Landing` what the spotter calls, `Spotter` who can see it. `MortarTest` holds the balance. `mc/mortar` has the entity and `Spotters`, `client/mortar` the sight and what it shows.
+- It is an entity, not a vehicle, and has no `FireControl`. The tablet's page goes to `MortarEntity.answer`, which only picks a target. Nothing on it may turn by itself.
+- Its round is a `BallisticMissileEntity` with no motor, like the howitzer's shell; both are `isClientShell()`. `RocketTracks` tells the mortar where it came down.
+- The server runs the wheels and decides who is at the sight. The player's game sends its keys (`MortarPayloads.Crank`) and draws the view from the eyepiece.
+- Sizes in `build_mortar.py` must match `MortarArc` and `MortarRenderer`.
+
 ## Mines & Charges
 - `core/charge` holds the rules: `ChargeKind` their sizes (must match `build_charges.py`), `Tread` which wheel or track rolls over a mine, `Burial` how deep it sits, `BallFan` whom a Claymore hits. All of them are one `ChargeEntity` (`mc/charge`), and `ChargeEffects` is what they do.
 - What they do to a vehicle is `VehicleDamage.mine` and `breach`. As with a missile's jet, the blast then adds nothing on armour. `ChargeTest` holds the balance.

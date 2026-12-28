@@ -130,3 +130,24 @@ The same idea against aircraft, drones and missiles. The gripstock is kept, and 
   laid against its sight from the side, the Stinger's is lowered onto the gripstock. Everybody nearby sees it.
 - **Cost:** less than the Javelin. The gripstock takes an IFF transponder, two circuit boards and a guidance computer, but no thermal optics. Every
   tube takes another guidance computer, and gunpowder instead of TNT.
+
+## Mortar (81 mm)
+
+It folds up into one item. Put it on the ground and it faces the way you look. Sneak and use it with an empty hand to pick it up again. It
+throws rounds in a high arc over 40 to 600 blocks, so it can hit what stands behind a wall or a hill.
+
+- **Aim:** use it to look through its sight. `A` and `D` turn it, `W` and `S` set the distance, and the mouse wheel zooms. A tap moves it a
+  little, and holding a key turns faster and faster. Right click or sneaking leaves the sight. Only one player can be at it.
+- **Marks:** the small marks to each side are 10 blocks apart at the distance it is set to.
+- **Fire:** use a round on it. It slides down and goes off by itself, and the next can go in after about one and a half seconds. A second player
+  can load while the first one aims. It needs open sky above.
+- **Turning:** 45 degrees to each side. For anything beyond that, pick it up and set it down again.
+- **Correcting:** the sight says where the last round fell, but only if somebody of your team saw it: with their own eyes, from an FPV drone, or on
+  a screen that shows a camera or a drone's picture. They have to look that way, from up to 400 blocks, with nothing in between.
+- **Hills:** the distance is for level ground. A round for a hill falls short, and one for a valley goes too far.
+- **Base plate:** the first three rounds shake it off its aim while the plate digs in, so aim again after each. On stone it never digs in, and every
+  round shakes it a little.
+- **Tablet:** pick a target on the FIRE page. The mortar has no motors, so nothing turns by itself: the sight and the page say how far to turn and what
+  distance to set, hills included. The corrections then count from the target ("5 short, 2 left"). Without a target they say how far away
+  the round fell and how far to the side.
+- **Hits:** one round kills within about 4 blocks and hurts out to 10. It opens a roof, and several bring down a small house.

@@ -11,6 +11,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Shadow;
+import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
@@ -27,7 +28,7 @@ public abstract class FirstPersonHandsMixin {
     @Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$handsOnTheWheel(float partialTick, PoseStack pose, SubmitNodeCollector out, PlayerRenderState player,
                                               FirstPersonHandsAndItemsRenderState hands, CallbackInfo ci) {
-        if (VehicleDriver.isDriving() || GunnerSight.isOn() || AirSight.isArmed()) {
+        if (VehicleDriver.isDriving() || GunnerSight.isOn() || AirSight.isArmed() || MortarSight.isOn()) {
             ci.cancel();
         } else {
             GunView.remember(pose);

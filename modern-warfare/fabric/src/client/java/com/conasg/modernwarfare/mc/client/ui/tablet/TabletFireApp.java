@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Status;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Wheels;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher.CraneUse;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -119,7 +120,7 @@ public final class TabletFireApp implements TabletApp {
             int cx = x + w / 2;
             int cy = y + h / 2;
             c.drawCenteredText(cx, cy - 20, paired ? "NO LINK" : "NOTHING PAIRED", paired ? RED : AMBER, 2);
-            c.drawCenteredText(cx, cy + 4, paired ? "YOUR LAUNCHER IS OUT OF REACH" : "SIT IN A ROCKET LAUNCHER, HOWITZER OR PLANE,", MUTED, 1);
+            c.drawCenteredText(cx, cy + 4, paired ? "YOUR LAUNCHER IS OUT OF REACH" : "SIT IN A ROCKET LAUNCHER, HOWITZER OR PLANE, SET UP A MORTAR,", MUTED, 1);
             c.drawCenteredText(cx, cy + 15, paired ? "GO WITHIN 128 BLOCKS OF IT" : "OR CLICK ONE WITH THE TABLET IN HAND", MUTED, 1);
             centred = false;
             return;
@@ -203,6 +204,10 @@ public final class TabletFireApp implements TabletApp {
         int px = x + 6;
         int pw = SIDE - 12;
         int py = y + 6;
+        if (s.wheels() != null) {
+            drawMortar(c, s, s.wheels(), px, py, pw, y + mapH, ctx);
+            return;
+        }
         c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : s.howitzer() ? "SHELLS" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
         c.drawRightText(px + pw, py, s.rockets() + "/" + s.tubes(), s.rockets() > 0 ? WHITE : RED, 1);
         py += 11;
@@ -258,6 +263,40 @@ public final class TabletFireApp implements TabletApp {
         by += 24;
         c.button(STOW, px, by, pw, 15, "STOW FOR THE ROAD", GREEN, false, ctx.isHovered(STOW), 1,
                 s.howitzer() ? "Lay the gun flat, facing forwards" : "Lay the tubes flat, facing forwards");
+    }
+
+    /** It has no motors, so there is nothing to press: only what the player at its sight has to do. */
+    private static void drawMortar(CrtCanvas c, Status s, Wheels wheels, int px, int top, int pw, int bottom, Context ctx) {
+        boolean aimed = s.problem() != Problem.NO_TARGET;
+        boolean good = s.problem() == Problem.NONE;
+        c.drawText(px, top, "MORTAR", GREEN, 1);
+        int py = top + 16;
+        py = line(c, px, pw, py, "TARGET", aimed ? s.target().getX() + ", " + s.target().getZ() : "-");
+        py = line(c, px, pw, py, "RANGE", aimed ? Math.round(s.range()) + " m" : "-");
+        py = line(c, px, pw, py, "FLIGHT", good ? Math.round(s.seconds()) + " s" : "-");
+        py = line(c, px, pw, py, "SPREAD", good ? Math.round(s.scatter()) + " m" : "-");
+        py += 3;
+        c.drawHLine(px, py, pw, BORDER_DIM);
+        py += 6;
+        if (!good || !wheels.reaches()) {
+            String[] says = switch (s.problem()) {
+                case NO_TARGET -> new String[] {"NO TARGET", "CLICK THE MAP"};
+                case TOO_NEAR -> new String[] {"TOO NEAR", "BACK OFF TO " + Math.round(s.nearest()) + " m"};
+                case NONE -> new String[] {"FACES ELSEWHERE", "PICK UP, FACE TARGET"};
+                default -> new String[] {"TOO FAR", "GO WITHIN " + Math.round(s.furthest()) + " m"};
+            };
+            c.drawText(px, py, says[0], aimed ? RED : AMBER, 1);
+            c.drawText(px, py + 10, says[1], MUTED, 1);
+        } else {
+            double turn = Math.round(wheels.turn() * 10) / 10.0;
+            boolean turned = Math.abs(turn) < 0.5;
+            boolean set = Math.abs(wheels.dial() - wheels.distance()) < 1.5;
+            c.drawText(px, py, wheels.isSet() ? "ON TARGET" : "SET AT THE SIGHT", wheels.isSet() ? GREEN : AMBER, 1);
+            py = line(c, px, pw, py + 12, "TURN", turned ? "OK" : Math.abs(turn) + (turn > 0 ? " LEFT" : " RIGHT"));
+            line(c, px, pw, py, "DISTANCE", set ? "OK" : Math.round(wheels.dial()) + "");
+        }
+        c.button(STOW, px, bottom - 26, pw, 15, "FORGET TARGET", aimed ? GREEN : MUTED, false, ctx.isHovered(STOW), 1,
+                "Then the sight counts from the\nmortar, not from the target");
     }
 
     private static String craneLabel(CraneUse use) {

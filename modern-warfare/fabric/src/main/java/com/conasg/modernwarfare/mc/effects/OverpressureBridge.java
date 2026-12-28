@@ -38,10 +38,10 @@ public final class OverpressureBridge {
 
     private OverpressureBridge() {}
 
-    /** Maps ModernWarfare's abstract warhead power (typically 4..8) to calibrated TNT-equivalent MJ. */
+    /** Maps ModernWarfare's abstract warhead power (typically 4..8, a mortar's round 1.2) to calibrated TNT-equivalent MJ. */
     public static double powerToEnergyMJ(double power) {
         double p = Math.max(0.5, power);
-        return Math.max(80.0, 22.0 * Math.pow(p, 2.45));
+        return 22.0 * Math.pow(p, 2.45);
     }
 
     public static BlastHandle detonateHighExplosive(ServerLevel level, ImpactReport report) {

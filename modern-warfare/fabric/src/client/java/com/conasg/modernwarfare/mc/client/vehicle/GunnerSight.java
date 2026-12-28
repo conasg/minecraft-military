@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
+import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
@@ -100,7 +101,7 @@ public final class GunnerSight {
 
     /** How many times bigger things look, through this, an aircraft's camera or the sight of a gun in the hand. */
     public static double magnification() {
-        return isOn() ? ZOOMS[zoom] : Math.max(AirSight.magnification(), GunHands.magnification());
+        return isOn() ? ZOOMS[zoom] : Math.max(MortarSight.magnification(), Math.max(AirSight.magnification(), GunHands.magnification()));
     }
 
     /** The game's field of view, narrowed. */

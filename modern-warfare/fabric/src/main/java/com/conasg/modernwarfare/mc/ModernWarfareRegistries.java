@@ -46,6 +46,8 @@ import com.conasg.modernwarfare.mc.strike.StrikeMonitorBlock;
 import com.conasg.modernwarfare.mc.strike.StrikeMonitorBlockEntity;
 import com.conasg.modernwarfare.mc.survey.DroneTerminalBlock;
 import com.conasg.modernwarfare.mc.survey.DroneTerminalBlockEntity;
+import com.conasg.modernwarfare.mc.mortar.MortarEntity;
+import com.conasg.modernwarfare.mc.mortar.MortarItem;
 import com.conasg.modernwarfare.mc.survey.LandingPadBlock;
 import com.conasg.modernwarfare.mc.survey.LandingPadBlockEntity;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlockEntity;
@@ -156,6 +158,7 @@ public final class ModernWarfareRegistries {
     public static final EntityType<BombletEntity> BOMBLET =
             registerEntity("bomblet", BombletEntity::new, 0.25f, 0.25f, 8, 2);
     public static final EntityType<GrenadeEntity> GRENADE = registerEntity("grenade", GrenadeEntity::new, 0.2f, 0.2f, 8, 2);
+    public static final EntityType<MortarEntity> MORTAR_ENTITY = registerEntity("mortar", MortarEntity::new, 0.9f, 1.2f, 12, 1);
     public static final EntityType<ChargeEntity> CHARGE = registerEntity("charge", ChargeEntity::new, 0.5f, 0.2f, 8, 10);
     public static final EntityType<SmokeGrenadeEntity> SMOKE_GRENADE =
             registerEntity("smoke_grenade", SmokeGrenadeEntity::new, 0.2f, 0.2f, 8, 2);
@@ -531,6 +534,9 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(8), ShellKind.SABOT));
     public static final Item HOWITZER_SHELL = registerItem("howitzer_shell",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.HOWITZER));
+    /** Folded up; it is set down on the ground and picked up again. */
+    public static final Item MORTAR = registerItem("mortar", props -> new MortarItem(props.stacksTo(1)));
+    public static final Item MORTAR_ROUND = registerItem("mortar_round", props -> new Item(props.stacksTo(16)));
     public static final Item CHAIN_GUN_ROUNDS = registerItem("chain_gun_rounds",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.CHAIN_GUN));
     public static final Item FIGHTER_GUN_ROUNDS = registerItem("fighter_gun_rounds",

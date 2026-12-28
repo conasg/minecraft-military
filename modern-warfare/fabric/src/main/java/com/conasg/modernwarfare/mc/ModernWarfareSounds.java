@@ -108,6 +108,9 @@ public final class ModernWarfareSounds {
     // Javelin shot, from near and from far
     public static final SoundEvent JAVELIN_FIRE = registerSound("javelin_fire");
     public static final SoundEvent JAVELIN_FAR = registerSound("javelin_far");
+    public static final SoundEvent MORTAR_DROP = registerSound("mortar_drop");
+    public static final SoundEvent MORTAR_FIRE = registerSound("mortar_fire");
+    public static final SoundEvent MORTAR_FAR = registerSound("mortar_far");
     public static final SoundEvent RIFLE_RUSTLE = registerSound("rifle_rustle");
     public static final SoundEvent LIGHT_MACHINE_GUN_FIRE = registerSound("light_machine_gun_fire");
     public static final SoundEvent LIGHT_MACHINE_GUN_LOOP = registerSound("light_machine_gun");

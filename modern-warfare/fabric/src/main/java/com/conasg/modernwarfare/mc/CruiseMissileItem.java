@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernwarfare.core.vehicle.PodKind;
+import com.conasg.modernwarfare.mc.mortar.MortarEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleHowitzer;
 import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
@@ -78,6 +79,8 @@ public class CruiseMissileItem extends Item {
             return new HighExplosiveWarhead(PodKind.MISSILE.power(), PodKind.MISSILE.radius(), true);
         } else if (stack.is(ModernWarfareRegistries.HOWITZER_SHELL)) {
             return new HighExplosiveWarhead(VehicleHowitzer.SHELL_POWER, VehicleHowitzer.SHELL_RADIUS, true);
+        } else if (stack.is(ModernWarfareRegistries.MORTAR_ROUND)) {
+            return MortarEntity.warhead();
         }
         return stack.getItem() instanceof CruiseMissileItem missile ? missile.createWarhead() : new MarkerWarhead();
     }

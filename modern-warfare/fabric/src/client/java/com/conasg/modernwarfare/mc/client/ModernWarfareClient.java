@@ -239,6 +239,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         VehicleDriver.register();
         ShellEffects.register();
         com.conasg.modernwarfare.mc.client.gun.GunClient.register();
+        com.conasg.modernwarfare.mc.client.mortar.MortarSight.register();
         Hearing.register();
         com.conasg.modernwarfare.mc.client.vehicle.ThreatHud.register();
         registerEntityRenderers();
@@ -279,6 +280,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.GRENADE, GrenadeRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.CHARGE, ChargeRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.MORTAR_ENTITY, com.conasg.modernwarfare.mc.client.mortar.MortarRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "hunter_missile", "apache"));
         EntityRenderers.register(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "radar_missile", "gripen"));
@@ -402,6 +404,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     BallisticReentryRenderer.clear();
                     LaunchEffects.clear();
                     ShellEffects.clear();
+                    com.conasg.modernwarfare.mc.client.mortar.MortarStance.clear();
                     ParachuteRenderer.clear();
                     TowEffects.clear();
                     LaserTurretRenderer.clearSlewCache();

@@ -95,6 +95,8 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.HEAT_ROUND,
                 ModernWarfareRegistries.SABOT_ROUND,
                 ModernWarfareRegistries.HOWITZER_SHELL,
+                ModernWarfareRegistries.MORTAR,
+                ModernWarfareRegistries.MORTAR_ROUND,
                 ModernWarfareRegistries.CHAIN_GUN_ROUNDS,
                 ModernWarfareRegistries.FIGHTER_GUN_ROUNDS,
                 ModernWarfareRegistries.AIRCRAFT_ROCKETS,

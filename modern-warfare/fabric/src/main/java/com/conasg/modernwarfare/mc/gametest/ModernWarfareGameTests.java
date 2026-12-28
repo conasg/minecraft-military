@@ -47,6 +47,11 @@ public final class ModernWarfareGameTests {
         reg("ballistic_midcourse_hands_back_to_an_entity", ballisticGameTests::ballisticMidcourseHandsBackToAnEntity);
         reg("mlrs_ripples_the_whole_rack", ballisticGameTests::mlrsRipplesTheWholeRack);
         reg("ballistic_tube_rejects_an_out_of_envelope_shot", ballisticGameTests::ballisticTubeRejectsAnOutOfEnvelopeShot);
+        MortarGameTests mortarGameTests = new MortarGameTests();
+        reg("mortar_fires", mortarGameTests::mortarFires);
+        reg("mortar_is_aimed_and_picked_up", mortarGameTests::mortarIsAimedAndPickedUp);
+        reg("mortar_listens_to_the_tablet", mortarGameTests::mortarListensToTheTablet);
+        reg("mortar_rounds_are_spotted", mortarGameTests::mortarRoundsAreSpotted);
         ChargeGameTests chargeGameTests = new ChargeGameTests();
         reg("mines_feel_feet", chargeGameTests::minesFeelFeet);
         reg("mines_set_each_other_off", chargeGameTests::minesSetEachOtherOff);

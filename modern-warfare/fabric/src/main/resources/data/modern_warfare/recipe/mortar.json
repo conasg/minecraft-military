@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GP ",
+    " P ",
+    "PPP"
+  ],
+  "key": {
+    "G": "minecraft:spyglass",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:mortar",
+    "count": 1
+  }
+}

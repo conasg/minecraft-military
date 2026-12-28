@@ -391,6 +391,31 @@ public final class ShellEffects {
         }
     }
 
+    /** A round has left a mortar: a short tongue of fire, a ring of smoke that rises, and a hollow thump. */
+    public static void mortar(Vec3 muzzle, Vec3 way) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        FLASHES.add(new Flash(null, muzzle.add(way.scale(0.25)), 0.75f));
+        for (int i = 0; i < 9; i++) {
+            double far = SmokePuffs.RNG.nextDouble();
+            SmokePuffs.add(muzzle.add(way.scale(0.2 + 0.7 * far)), way.scale(1.5 + 5 * far).add(SmokePuffs.jitter(0.5)).add(0, 0.4, 0), 3.0f, 0.10f,
+                    0.5f + 0.4f * (float) far, 0.7f + SmokePuffs.RNG.nextFloat() * 0.8f, SmokePuffs.Look.grey(0.85f, 0.26f).hot(0.2f * (1 - (float) far)), 0f, 0);
+        }
+        double away = ears(mc).distanceTo(muzzle);
+        if (away < SHAKES / 2) {
+            ClientTraumaState.addGroundRumble((float) (0.22 * (1 - 2 * away / SHAKES)), 0.35f);
+        }
+        float near = (float) Mth.clamp(1.4 - away / (1.4 * FAR), 0.0, 1.0);
+        if (near > 0.02f) {
+            play(ModernWarfareSounds.MORTAR_FIRE, muzzle, near, away);
+        }
+        if (near < 0.98f) {
+            play(ModernWarfareSounds.MORTAR_FAR, muzzle, 1 - 0.8f * near, away);
+        }
+    }
+
     /** What the back blast lifts off the ground, in the colour of the ground. */
     private static void dustBehind(ClientLevel level, Vec3 tail, Vec3 way, double room) {
         for (double far = 1; far < Math.min(room, 6); far += 0.6) {

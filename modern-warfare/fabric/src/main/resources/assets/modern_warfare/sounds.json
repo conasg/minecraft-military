@@ -1163,5 +1163,35 @@
         "attenuation_distance": 300
       }
     ]
+  },
+  "mortar_drop": {
+    "subtitle": "subtitles.modern_warfare.mortar_drop",
+    "sounds": [
+      {
+        "name": "modern_warfare:mortar_drop"
+      }
+    ]
+  },
+  "mortar_fire": {
+    "subtitle": "subtitles.modern_warfare.mortar",
+    "sounds": [
+      {
+        "name": "modern_warfare:mortar_fire1",
+        "attenuation_distance": 100
+      },
+      {
+        "name": "modern_warfare:mortar_fire2",
+        "attenuation_distance": 100
+      }
+    ]
+  },
+  "mortar_far": {
+    "subtitle": "subtitles.modern_warfare.mortar",
+    "sounds": [
+      {
+        "name": "modern_warfare:mortar_far",
+        "attenuation_distance": 300
+      }
+    ]
   }
 }

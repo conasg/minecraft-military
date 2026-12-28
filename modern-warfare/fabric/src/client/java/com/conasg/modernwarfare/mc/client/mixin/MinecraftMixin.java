@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
+import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.CockpitHands;
@@ -45,21 +46,21 @@ public abstract class MinecraftMixin {
         } else if (AirSight.isArmed()) {
             AirSight.pull();
             cir.setReturnValue(false);
-        } else if (LoaderHands.isAtWork() || GunHands.hasTrigger()) {
+        } else if (LoaderHands.isAtWork() || GunHands.hasTrigger() || MortarSight.isOn()) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void ordnance$suppressContinueAttack(boolean leftClick, CallbackInfo ci) {
-        if (FpvController.active() || GunnerSight.isOn() || AirSight.isArmed() || LoaderHands.isAtWork() || GunHands.hasTrigger()) {
+        if (FpvController.active() || GunnerSight.isOn() || AirSight.isArmed() || LoaderHands.isAtWork() || GunHands.hasTrigger() || MortarSight.isOn()) {
             ci.cancel();
         }
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void ordnance$suppressUseItem(CallbackInfo ci) {
-        if (FpvController.active()) {
+        if (FpvController.active() || MortarSight.press()) {
             ci.cancel();
         } else if (VehicleBayMarker.active()) {
             // Held down, the game calls this several times a second.

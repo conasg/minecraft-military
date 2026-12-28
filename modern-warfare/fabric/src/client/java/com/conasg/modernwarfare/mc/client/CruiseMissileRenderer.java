@@ -41,6 +41,7 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         GUIDED_ROCKET("guided_rocket", "rocket_pod", 0f, 0f),
         TACTICAL_MISSILE("tactical_missile", "rocket_pod", 0f, 0f),
         SHELL("howitzer_shell", "pzh", 0f, 0f),
+        MORTAR_ROUND("mortar_round", "mortar", 0f, 0f),
         BOMB("gravity_bomb", "gripen", 0f, 0f);
 
         private final Identifier mesh;
@@ -62,7 +63,7 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
                 } else if (ballistic.isClientTacticalMissile()) {
                     return TACTICAL_MISSILE;
                 } else if (ballistic.isClientShell()) {
-                    return SHELL;
+                    return ballistic.isClientMortarRound() ? MORTAR_ROUND : SHELL;
                 } else if (!ballistic.isClientHeavyBallistic()) {
                     return ARTILLERY;
                 }

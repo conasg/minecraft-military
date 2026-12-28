@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
+import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -24,7 +25,7 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$zoomSight(long window, double across, double along, CallbackInfo ci) {
-        if (minecraft.gui.screen() == null && minecraft.gui.overlay() == null && (GunnerSight.scroll(along) || GunHands.scroll(along))) {
+        if (minecraft.gui.screen() == null && minecraft.gui.overlay() == null && (MortarSight.scroll(along) || GunnerSight.scroll(along) || GunHands.scroll(along))) {
             ci.cancel();
         }
     }
