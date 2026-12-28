@@ -20,3 +20,21 @@ it leaves the hand. They cannot be thrown from a vehicle's seat.
 - Smoke or gas thrown into a cloud of its kind makes that thicker and last longer.
 
 Left for later: dropping them from the bomber drone, dispensers, and white phosphorus.
+
+## Mines and charges
+Right click lays them. Three seconds later they are armed. Sneaking and using an empty hand takes one back.
+
+| Item | What sets it off | What it does |
+| :--- | :--- | :--- |
+| Anti-tank mine | A wheel or track, never feet. Between the wheels a vehicle passes over it | Breaks the track or wheel. A tank keeps about 70% of its health, a truck is left burning |
+| Anti-personnel mine | Whoever steps on it, creatures too, or a wheel | Kills somebody without armour. Bursts a tyre, does nothing to a track |
+| Claymore | The detonator, or a tripwire made by using string on it | Kills up to 10 blocks in front of it, 30 degrees to each side, and wounds up to 22. Walls stop it |
+| C4 | The detonator | Sticks to any side of a block and to vehicles. Two blow a doorway in stone bricks. Two nearly finish a tank, one sets a truck alight |
+
+- A shovel buries a mine in four strokes, in anything a shovel digs. A small disc still shows. Sneaking digs it up again.
+- The detonator sets off all C4 and Claymores of whoever holds it within 200 blocks. Using it on one links or unlinks that one,
+  so a friend's can be taken over.
+- Lumps of C4 within 3 blocks of each other make one bigger explosion.
+- An explosion close by sets off all of them, and a shot all but C4.
+
+Left for later: dropping mines from the bomber drone, shells that scatter them, and finding them with a detector.

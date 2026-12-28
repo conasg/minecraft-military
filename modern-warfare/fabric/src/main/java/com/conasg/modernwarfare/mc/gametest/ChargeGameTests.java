@@ -1,0 +1,230 @@
+package com.conasg.modernwarfare.mc.gametest;
+
+import com.conasg.modernwarfare.core.charge.Burial;
+import com.conasg.modernwarfare.core.charge.ChargeKind;
+import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.charge.ChargeEntity;
+import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.overpressure.mc.engine.OverpressureEngine;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
+
+/** Mines, Claymores and C4 in the world. */
+public final class ChargeGameTests {
+
+    private static final int SIZE = 8;
+
+    private static void check(boolean fine, String wrong) {
+        if (!fine) {
+            throw assertFail(wrong);
+        }
+    }
+
+    private static void floor(GameTestHelper helper, Block block) {
+        for (int x = 0; x < SIZE; x++) {
+            for (int z = 0; z < SIZE; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), block);
+            }
+        }
+    }
+
+    private static ServerPlayer player(GameTestHelper helper, double x, double z) {
+        ServerPlayer player = GameTestFixtures.connectedPlayer(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new Vec3(x, 1, z)));
+        return player;
+    }
+
+    /** Uses an item on the side of a block, as a click would. */
+    private static void place(GameTestHelper helper, ServerPlayer player, Item item, Vec3 at, Direction side, BlockPos block) {
+        ItemStack stack = new ItemStack(item);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        Vec3 where = helper.absoluteVec(at);
+        stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(where, side, helper.absolutePos(block), false)));
+        check(stack.isEmpty(), "it should have left the hand");
+    }
+
+    private static List<ChargeEntity> charges(GameTestHelper helper) {
+        return helper.getLevel().getEntitiesOfClass(ChargeEntity.class, helper.getBounds().inflate(2));
+    }
+
+    private static void use(ServerPlayer player, ItemStack held, ChargeEntity charge) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        charge.interact(player, InteractionHand.MAIN_HAND, charge.position());
+    }
+
+    private static VehicleEntity park(GameTestHelper helper, VehicleSpec spec) {
+        VehicleEntity vehicle = VehicleEntity.create(helper.getLevel(), spec);
+        if (vehicle == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        vehicle.park(helper.absoluteVec(new Vec3(4, 1, 4)), 0.0f);
+        helper.getLevel().addFreshEntity(vehicle);
+        return vehicle;
+    }
+
+    /** The small one goes off under somebody once it is armed. The big one does not mind them. */
+    public void minesFeelFeet(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        ServerPlayer player = player(helper, 4.5, 4.5);
+        place(helper, player, ModernWarfareRegistries.ANTI_PERSONNEL_MINE, new Vec3(1.5, 1, 1.5), Direction.UP, new BlockPos(1, 0, 1));
+        place(helper, player, ModernWarfareRegistries.ANTI_TANK_MINE, new Vec3(6.5, 1, 6.5), Direction.UP, new BlockPos(6, 0, 6));
+        player.discard();
+        Pig small = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(1, 1, 1));
+        Pig big = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(6, 1, 6));
+        helper.startSequence().thenIdle(50).thenExecute(() -> check(small.isAlive() && charges(helper).size() == 2, "not armed yet"))
+                .thenWaitUntil(() -> check(!small.isAlive(), "it should go off")).thenIdle(20).thenExecute(() -> {
+                    check(big.isAlive() && charges(helper).size() == 1, "nobody on foot sets off the big one");
+                    helper.assertBlockPresent(Blocks.STONE, new BlockPos(1, 0, 3));
+                    charges(helper).forEach(ChargeEntity::discard);
+                }).thenSucceed();
+    }
+
+    /** A wheel sets it off and is gone after. */
+    public void tankMineStopsAVehicle(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        VehicleEntity truck = park(helper, Vehicles.UTILITY_TRUCK);
+        helper.startSequence().thenIdle(20).thenExecute(() -> {
+            Vec3 middle = Conv.mc(truck.state().toWorld(com.conasg.modernwarfare.core.math.Vec3.ZERO));
+            ChargeEntity.lay(helper.getLevel(), ChargeKind.ANTI_TANK_MINE, new Vec3(middle.x, helper.absoluteVec(new Vec3(0, 1, 0)).y, middle.z), new Vec3(0, 1, 0), null);
+        }).thenIdle(70).thenExecute(() -> {
+            check(charges(helper).size() == 1, "between the wheels nothing touches it");
+            check(truck.damage().isUnhurt(), "and nothing happens");
+            charges(helper).forEach(ChargeEntity::discard);
+            Vec3 wheel = Conv.mc(truck.state().toWorld(Vehicles.UTILITY_TRUCK.wheels().getFirst().hub()));
+            ChargeEntity.lay(helper.getLevel(), ChargeKind.ANTI_TANK_MINE, new Vec3(wheel.x, helper.absoluteVec(new Vec3(0, 1, 0)).y, wheel.z), new Vec3(0, 1, 0), null);
+        }).thenWaitUntil(() -> check(!charges(helper).isEmpty(), "it should be there")).thenWaitUntil(() -> check(charges(helper).isEmpty(), "it should go off")).thenExecute(() -> {
+            check((truck.damage().flatWheels() & 1) == 1, "that wheel should be gone");
+            check(truck.damage().health() < 0.35, "and most of the truck: " + truck.damage().health());
+            truck.discard();
+        }).thenSucceed();
+    }
+
+    /** A shovel digs it in, but not into stone. Sneaking with an empty hand takes it back. */
+    public void minesAreBuriedAndPickedUp(GameTestHelper helper) {
+        floor(helper, Blocks.DIRT);
+        helper.setBlock(new BlockPos(6, 0, 4), Blocks.STONE);
+        ServerPlayer player = player(helper, 4.5, 2.5);
+        place(helper, player, ModernWarfareRegistries.ANTI_TANK_MINE, new Vec3(3.5, 1, 4.5), Direction.UP, new BlockPos(3, 0, 4));
+        place(helper, player, ModernWarfareRegistries.ANTI_PERSONNEL_MINE, new Vec3(6.5, 1, 4.5), Direction.UP, new BlockPos(6, 0, 4));
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            ChargeEntity soft = charges(helper).stream().filter(each -> each.kind() == ChargeKind.ANTI_TANK_MINE).findFirst().orElseThrow();
+            ChargeEntity hard = charges(helper).stream().filter(each -> each.kind() == ChargeKind.ANTI_PERSONNEL_MINE).findFirst().orElseThrow();
+            ItemStack shovel = new ItemStack(Items.IRON_SHOVEL);
+            for (int i = 0; i < 6; i++) {
+                use(player, shovel, soft);
+                use(player, shovel, hard);
+            }
+            check(soft.depth() == Burial.DEEPEST && hard.depth() == 0, "in the dirt but not in the stone: " + soft.depth() + ", " + hard.depth());
+            use(player, ItemStack.EMPTY, soft);
+            check(!soft.isRemoved(), "not without sneaking");
+            player.setShiftKeyDown(true);
+            use(player, ItemStack.EMPTY, soft);
+            check(soft.isRemoved() && player.getInventory().countItem(ModernWarfareRegistries.ANTI_TANK_MINE) == 1, "it should be in the bag");
+            use(player, ItemStack.EMPTY, hard);
+            player.discard();
+        }).thenSucceed();
+    }
+
+    /** Somebody in the wire sets it off; it kills in front and spares behind. */
+    public void claymoreTripsAndSprays(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        Vec3 from = helper.absoluteVec(new Vec3(4.5, 1, 3.5));
+        Vec3 ahead = helper.absoluteVec(new Vec3(4.5, 1, 7.5)).subtract(from);
+        ServerPlayer player = player(helper, 4.5, 1.5);
+        player.setYRot((float) Math.toDegrees(Math.atan2(-ahead.x, ahead.z)));
+        ChargeEntity mine = ChargeEntity.lay(helper.getLevel(), ChargeKind.CLAYMORE, from, new Vec3(0, 1, 0), player);
+        use(player, new ItemStack(Items.STRING), mine);
+        check(mine.wire() > 2, "there should be a wire, not " + mine.wire());
+        player.discard();
+        Pig behind = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(4, 1, 0));
+        Pig[] front = new Pig[1];
+        helper.startSequence().thenIdle(75).thenExecute(() -> {
+            check(!mine.isRemoved(), "nobody is in the wire yet");
+            front[0] = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(4, 1, 6));
+        }).thenWaitUntil(() -> check(mine.isRemoved() && !front[0].isAlive(), "it should go off and kill"))
+                .thenIdle(5).thenExecute(() -> check(behind.isAlive(), "whoever is behind it should live")).thenSucceed();
+    }
+
+    /** It sticks to walls, and only its owner's detonator sets it off, all of it at once. */
+    public void c4BlowsAHole(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        for (int x = 0; x < SIZE; x++) {
+            for (int y = 1; y <= 3; y++) {
+                helper.setBlock(new BlockPos(x, y, 5), Blocks.COBBLESTONE);
+            }
+        }
+        ServerPlayer owner = player(helper, 1.5, 1.5);
+        ServerPlayer other = player(helper, 6.5, 1.5);
+        Direction side = Direction.getApproximateNearest(helper.absoluteVec(new Vec3(4, 1, 3)).subtract(helper.absoluteVec(new Vec3(4, 1, 5))));
+        place(helper, owner, ModernWarfareRegistries.C4, new Vec3(4.1, 2.2, 5), side, new BlockPos(4, 2, 5));
+        place(helper, owner, ModernWarfareRegistries.C4, new Vec3(4.9, 2.2, 5), side, new BlockPos(4, 2, 5));
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            check(charges(helper).size() == 2, "both should stick there, not " + charges(helper).size());
+            ItemStack detonator = new ItemStack(ModernWarfareRegistries.DETONATOR);
+            other.setItemInHand(InteractionHand.MAIN_HAND, detonator);
+            detonator.use(helper.getLevel(), other, InteractionHand.MAIN_HAND);
+            check(charges(helper).size() == 2, "it is not theirs");
+            owner.setItemInHand(InteractionHand.MAIN_HAND, detonator);
+            owner.setPos(owner.position().add(0, 12, 0));
+            other.discard();
+            detonator.use(helper.getLevel(), owner, InteractionHand.MAIN_HAND);
+            check(charges(helper).isEmpty(), "all should go off");
+            owner.discard();
+            OverpressureEngine.awaitPendingSolvers(5_000L);
+        }).thenWaitUntil(() -> helper.assertBlockPresent(Blocks.AIR, new BlockPos(4, 2, 5))).thenSucceed();
+    }
+
+    /** Stuck to a vehicle it rides along and tears it open. */
+    public void c4SticksToAVehicle(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        VehicleEntity truck = park(helper, Vehicles.UTILITY_TRUCK);
+        ServerPlayer player = player(helper, 0.5, 4.5);
+        helper.startSequence().thenIdle(20).thenExecute(() -> {
+            Vec3 middle = Conv.mc(truck.state().toWorld(Vehicles.UTILITY_TRUCK.bounds().middle()));
+            Vec3 left = Conv.mc(truck.state().rotation().rotate(new com.conasg.modernwarfare.core.math.Vec3(1, 0, 0)));
+            player.setPos(middle.add(left.scale(3)).add(0, -1.6, 0));
+            player.lookAt(EntityAnchorArgument.Anchor.EYES, middle.add(0, -0.5, 0));
+            ItemStack stack = new ItemStack(ModernWarfareRegistries.C4);
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            truck.interact(player, InteractionHand.MAIN_HAND, truck.position());
+            check(stack.isEmpty() && !player.isPassenger(), "it should stick, and nobody climb in");
+        }).thenIdle(2).thenExecute(() -> {
+            check(charges(helper).size() == 1, "one should be on it");
+            Vec3 before = charges(helper).getFirst().position();
+            truck.push(new Vec3(0, 0, 9000), truck.position().add(0, 0.8, 0));
+            check(charges(helper).getFirst().vehicle() == truck && before.distanceTo(truck.position()) < 5, "it belongs to it");
+        }).thenIdle(20).thenExecute(() -> {
+            ChargeEntity charge = charges(helper).getFirst();
+            check(charge.position().distanceTo(Conv.mc(truck.state().toWorld(Conv.core(charge.spot())))) < 0.3, "it should ride along");
+            ItemStack detonator = new ItemStack(ModernWarfareRegistries.DETONATOR);
+            player.setItemInHand(InteractionHand.MAIN_HAND, detonator);
+            detonator.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+            check(truck.damage().isBurning(), "it should burn: " + truck.damage().health());
+            player.discard();
+            truck.discard();
+        }).thenSucceed();
+    }
+}

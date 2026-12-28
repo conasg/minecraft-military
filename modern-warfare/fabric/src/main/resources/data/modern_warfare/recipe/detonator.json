@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " R ",
+    "PBP",
+    " N "
+  ],
+  "key": {
+    "R": "minecraft:redstone_torch",
+    "P": "#c:plates/steel",
+    "B": "minecraft:stone_button",
+    "N": "minecraft:redstone"
+  },
+  "result": {
+    "id": "modern_warfare:detonator",
+    "count": 1
+  }
+}

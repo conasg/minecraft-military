@@ -78,6 +78,11 @@ public record BlastProfile(
             "hand_grenade", 0.45, 0.90, 0.85, 26.0, 0.04, 0.7, false,
             FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
 
+    /** Explosive without a casing, or one whose splinters are worked out by whoever sets it off. */
+    public static final BlastProfile BARE_CHARGE = new BlastProfile(
+            "bare_charge", 3.4, 1.0, 1.0, 0.0, 0.08, 1.0, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
     /** Penetrating hardened-target charge (strong crater/internal blast, lower surface frag). */
     public static final BlastProfile BUNKER_BUSTER = new BlastProfile(
             "bunker_buster", 4.0, 1.15, 1.25, 0.4, 0.06, 0.6, false,

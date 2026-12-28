@@ -274,6 +274,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.GRENADE, GrenadeRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.CHARGE, ChargeRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.HUNTER_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "hunter_missile", "apache"));
         EntityRenderers.register(ModernWarfareRegistries.RADAR_MISSILE_ENTITY, context -> new HunterRenderer<>(context, "radar_missile", "gripen"));

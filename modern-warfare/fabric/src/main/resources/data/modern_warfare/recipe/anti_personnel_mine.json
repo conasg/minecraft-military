@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " N ",
+    "PGP"
+  ],
+  "key": {
+    "N": "minecraft:stone_pressure_plate",
+    "P": "#c:plates/steel",
+    "G": "minecraft:gunpowder"
+  },
+  "result": {
+    "id": "modern_warfare:anti_personnel_mine",
+    "count": 4
+  }
+}

@@ -216,6 +216,11 @@ public final class OverpressureEngine {
         return ACTIVE_JOBS.size() + ACTIVE_PLUMES.size() + ACTIVE_FUEL_AIR.size();
     }
 
+    /** How many clouds were released within that distance. */
+    public static int cloudsNear(ServerLevel level, Vec3 at, double distance) {
+        return (int) ACTIVE_PLUMES.stream().filter(plume -> plume.level() == level && plume.origin().distanceTo(at) <= distance).count();
+    }
+
     /**
      * Waits for all active off-thread blast solvers to finish computing their plans.
      * Intended for deterministic headless GameTests (where server ticks run faster than wall clock).

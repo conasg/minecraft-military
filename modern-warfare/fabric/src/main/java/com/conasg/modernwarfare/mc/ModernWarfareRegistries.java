@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.charge.ChargeKind;
+import com.conasg.modernwarfare.mc.charge.DetonatorItem;
+import com.conasg.modernwarfare.mc.charge.ChargeItem;
+import com.conasg.modernwarfare.mc.charge.ChargeEntity;
 import com.conasg.modernwarfare.core.grenade.GrenadeKind;
 import com.conasg.modernwarfare.mc.grenade.GrenadeItem;
 import com.conasg.modernwarfare.mc.grenade.GrenadeEntity;
@@ -138,6 +142,7 @@ public final class ModernWarfareRegistries {
     public static final EntityType<BombletEntity> BOMBLET =
             registerEntity("bomblet", BombletEntity::new, 0.25f, 0.25f, 8, 2);
     public static final EntityType<GrenadeEntity> GRENADE = registerEntity("grenade", GrenadeEntity::new, 0.2f, 0.2f, 8, 2);
+    public static final EntityType<ChargeEntity> CHARGE = registerEntity("charge", ChargeEntity::new, 0.5f, 0.2f, 8, 10);
     public static final EntityType<SmokeGrenadeEntity> SMOKE_GRENADE =
             registerEntity("smoke_grenade", SmokeGrenadeEntity::new, 0.2f, 0.2f, 8, 2);
     public static final EntityType<TowMissileEntity> TOW_MISSILE_ENTITY =
@@ -458,6 +463,11 @@ public final class ModernWarfareRegistries {
     public static final Item INCENDIARY_GRENADE = registerGrenade(GrenadeKind.INCENDIARY);
     public static final Item FLASHBANG = registerGrenade(GrenadeKind.FLASHBANG);
     public static final Item TEAR_GAS_GRENADE = registerGrenade(GrenadeKind.TEAR_GAS);
+    public static final Item ANTI_TANK_MINE = registerCharge(ChargeKind.ANTI_TANK_MINE);
+    public static final Item ANTI_PERSONNEL_MINE = registerCharge(ChargeKind.ANTI_PERSONNEL_MINE);
+    public static final Item CLAYMORE = registerCharge(ChargeKind.CLAYMORE);
+    public static final Item C4 = registerCharge(ChargeKind.C4);
+    public static final Item DETONATOR = registerItem("detonator", props -> new DetonatorItem(props.stacksTo(1)));
     public static final Item ARMOUR_PIERCING_SHELLS = registerItem("armour_piercing_shells",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.ARMOUR_PIERCING));
     public static final Item EXPLOSIVE_SHELLS = registerItem("explosive_shells",
@@ -572,6 +582,10 @@ public final class ModernWarfareRegistries {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id);
         return Registry.register(BuiltInRegistries.ITEM, key,
                 new BlockItem(block, new Item.Properties().setId(key).useBlockDescriptionPrefix()));
+    }
+
+    private static Item registerCharge(ChargeKind kind) {
+        return registerItem(kind.id(), props -> new ChargeItem(props.stacksTo(16), kind));
     }
 
     private static Item registerGrenade(GrenadeKind kind) {

@@ -70,13 +70,13 @@ Not in the mod yet. Napalm is the nearest thing.
 | Group | Weapons | What there is to build on |
 | :--- | :--- | :--- |
 | Grenades (done, see `INFANTRY.md`) | Smoke, frag, incendiary, flashbang, tear gas | |
-| Mines and charges | Anti-tank mine, anti-personnel mine, Claymore, C4 | Explosions and damage to tracks |
+| Mines and charges (done, see `INFANTRY.md`) | Anti-tank mine, anti-personnel mine, Claymore, C4 | Explosions and damage to tracks |
 | Guns | Rifle, light machine gun, marksman rifle | Bullets from the vehicles' machine guns (`Shells`) |
 | Rockets and missiles | AT4, Javelin, Stinger | The TOW and Hellfire, the anti-air rocket, decoys and warnings |
 | Other | Directed drone jammer, 81 mm mortar | The EM jammer, and the howitzer's flight and aiming |
 
 **Mines**
-- Using something on a mine buries it a little at a time, until only a small part sticks out. Proposed: a shovel, so that no new tool is needed.
+- Using something on a mine buries it a little at a time, until only a small part sticks out (done, with a shovel).
 
 **Once grenades, the AT4 and mines exist**
 - Artillery shells that scatter mines over an area.

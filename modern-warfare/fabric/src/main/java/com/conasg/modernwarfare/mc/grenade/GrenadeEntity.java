@@ -27,6 +27,8 @@ import org.jetbrains.annotations.Nullable;
 /** A grenade that somebody threw. It bounces and rolls until its fuse is through; some then lie there and burn or smoke. */
 public final class GrenadeEntity extends Entity {
 
+    /** No deeper than this in a hull, it is put back outside. */
+    private static final double SHALLOW = 0.3;
     private static final EntityDataAccessor<Integer> DATA_KIND = SynchedEntityData.defineId(GrenadeEntity.class, EntityDataSerializers.INT);
     /** Whether it has gone off and is burning or smoking. */
     private static final EntityDataAccessor<Boolean> DATA_WORKING = SynchedEntityData.defineId(GrenadeEntity.class, EntityDataSerializers.BOOLEAN);
@@ -170,6 +172,11 @@ public final class GrenadeEntity extends Entity {
     private com.conasg.modernwarfare.core.math.Vec3 offVehicles(com.conasg.modernwarfare.core.math.Vec3 going) {
         against = null;
         for (VehicleEntity vehicle : level().getEntitiesOfClass(VehicleEntity.class, getBoundingBox().expandTowards(Conv.mc(going)).inflate(1.5))) {
+            // Its springs may have lifted it into the grenade, which would then fall through
+            com.conasg.modernwarfare.core.math.Vec3 clear = HullShape.clear(vehicle.spec(), vehicle.state(), Conv.core(position()), getBbWidth() / 2, getBbHeight());
+            if (clear.length() < SHALLOW) {
+                setPos(position().add(Conv.mc(clear)));
+            }
             com.conasg.modernwarfare.core.math.Vec3 moving = vehicle.state().velocity().scale(1 / 20.0);
             HullShape.Hit hit = HullShape.sweep(vehicle.spec(), vehicle.state(), Conv.core(position()), going.sub(moving), getBbWidth() / 2, getBbHeight());
             if (hit != null) {

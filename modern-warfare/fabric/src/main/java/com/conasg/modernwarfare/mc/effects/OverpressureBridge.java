@@ -196,6 +196,18 @@ public final class OverpressureBridge {
                 .build());
     }
 
+    /** Mines and charges laid by hand. What their casing throws about is the business of whoever sets them off. */
+    public static void detonateCharge(ServerLevel level, double x, double y, double z, double kilograms) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .tntEquivalentKg(kilograms)
+                .burstGeometry(BurstGeometry.SURFACE)
+                .profile(BlastProfile.BARE_CHARGE)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+        severCables(level, x, y, z, Math.min(5.0, 1.0 + kilograms * 0.6));
+    }
+
     /** A hand grenade: a small charge that throws splinters far. It leaves walls standing. */
     public static void detonateGrenade(ServerLevel level, double x, double y, double z) {
         OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))

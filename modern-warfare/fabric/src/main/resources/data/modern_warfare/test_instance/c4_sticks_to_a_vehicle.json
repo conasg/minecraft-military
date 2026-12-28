@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:c4_sticks_to_a_vehicle",
+  "environment": "modern_warfare:charge_c4_sticks_to_a_vehicle",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 800,
+  "sky_access": true
+}

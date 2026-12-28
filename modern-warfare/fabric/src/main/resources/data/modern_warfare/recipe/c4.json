@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GSG",
+    "GCG"
+  ],
+  "key": {
+    "G": "minecraft:gunpowder",
+    "S": "minecraft:slime_ball",
+    "C": "minecraft:clay_ball"
+  },
+  "result": {
+    "id": "modern_warfare:c4",
+    "count": 2
+  }
+}

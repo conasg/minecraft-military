@@ -88,6 +88,10 @@ final class ActivePlumeJob {
         return level;
     }
 
+    Vec3 origin() {
+        return spec.origin();
+    }
+
     /** Another canister of the same kind near enough makes this cloud thicker and lasting, instead of one of its own. */
     boolean join(ServerLevel where, PlumeSpec other) {
         double reach = spec.radiusBlocks() * JOINS_WITHIN;

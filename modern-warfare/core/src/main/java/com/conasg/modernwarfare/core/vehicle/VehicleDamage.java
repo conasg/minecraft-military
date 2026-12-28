@@ -63,6 +63,12 @@ public final class VehicleDamage {
     /** How far behind the face of the armour a window can sit, and a track. */
     private static final double SLOT = 1.0;
     private static final double GEAR = 0.4;
+    /** What a mine and a stuck charge take of the whole vehicle, and how far around them they break parts. */
+    private static final double MINE_ON_ARMOUR = 0.28;
+    private static final double MINE_ON_SKIN = 0.80;
+    private static final double MINE_REACH = 1.0;
+    private static final double BREACH_ON_ARMOUR = 0.45;
+    private static final double BREACH_REACH = 1.6;
     /** What a track and its wheels are worth as armour, in millimetres. */
     private static final double RUNNING_GEAR = 15;
 
@@ -465,6 +471,34 @@ public final class VehicleDamage {
 
     private static double within(double low, double high, RandomGenerator random) {
         return low + (high - low) * random.nextDouble();
+    }
+
+    /**
+     * A wheel has rolled over a mine.
+     *
+     * @param big one made for vehicles. A small one only bursts a tyre
+     */
+    public void mine(int wheel, boolean big) {
+        Vec3 under = spec.wheels().get(wheel).hub();
+        for (int i = 0; i < parts.length; i++) {
+            PartSpec part = spec.parts().get(i);
+            boolean tyre = part.kind() == PartSpec.Kind.WHEEL
+                    && (part.wheel() == wheel || (big && spec.wheels().get(part.wheel()).hub().distance(under) < MINE_REACH));
+            boolean track = big && part.kind() == PartSpec.Kind.TRACK && part.wheel() == wheel % 2;
+            if (tyre || track) {
+                hurtPart(i, part.toughness());
+            }
+        }
+        hurt(spec.health() * (big ? spec.fittings().armoured() ? MINE_ON_ARMOUR : MINE_ON_SKIN : 0.02));
+    }
+
+    /** A charge stuck to its outside goes off there. */
+    public void breach(Vec3 at) {
+        for (int i = 0; i < parts.length; i++) {
+            double away = spec.parts().get(i).box().distance(at);
+            hurtPart(i, spec.parts().get(i).toughness() * 1.5 * Math.max(0, 1 - away / BREACH_REACH));
+        }
+        hurt(spec.health() * (spec.fittings().armoured() ? BREACH_ON_ARMOUR : 1.2));
     }
 
     /** Nothing is left to save. */

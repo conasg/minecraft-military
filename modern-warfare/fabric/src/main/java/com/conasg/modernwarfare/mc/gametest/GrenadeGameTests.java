@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.gametest;
 import com.conasg.modernwarfare.core.grenade.GrenadeKind;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.grenade.FlashbangStun;
 import com.conasg.modernwarfare.mc.grenade.GrenadeEntity;
 import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
@@ -187,14 +188,15 @@ public final class GrenadeGameTests {
         Pig bare = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(2, 1, 4));
         Zombie masked = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new BlockPos(5, 1, 4));
         masked.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(IndustrialMachines.CAMO_CBRN_HELMET));
-        int before = OverpressureEngine.activeBlastCount();
+        var middle = Conv.core(helper.absoluteVec(new Vec3(4, 1, 4.5)));
+        var here = new com.conasg.overpressure.core.math.Vec3(middle.x(), middle.y(), middle.z());
         put(helper, GrenadeKind.SMOKE, 3.5, 3.5);
         put(helper, GrenadeKind.SMOKE, 4.5, 5.5);
         put(helper, GrenadeKind.TEAR_GAS, 3.5, 4.5);
         Vec3 side = helper.absoluteVec(new Vec3(0.5, 2, 4.5));
         Vec3 other = helper.absoluteVec(new Vec3(7.5, 2, 4.5));
-        helper.startSequence().thenExecuteAfter(34, () -> check(OverpressureEngine.activeBlastCount() == before + 2,
-                "one cloud of each kind, not " + (OverpressureEngine.activeBlastCount() - before))).thenExecuteAfter(100, () -> {
+        helper.startSequence().thenExecuteAfter(34, () -> check(OverpressureEngine.cloudsNear(level, here, 8) == 2,
+                "one cloud of each kind, not " + OverpressureEngine.cloudsNear(level, here, 8))).thenExecuteAfter(100, () -> {
             check(OverpressureQueries.isSmokeOccluded(level, side, other), "nobody should see through it");
             check(bare.hasEffect(MobEffects.BLINDNESS) && bare.hasEffect(MobEffects.SLOWNESS), "the gas should sting");
             check(!masked.hasEffect(MobEffects.BLINDNESS), "but not behind a mask");

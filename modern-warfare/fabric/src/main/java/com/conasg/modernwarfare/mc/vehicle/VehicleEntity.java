@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.mc.charge.ChargeItem;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
@@ -697,8 +698,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** The pieces of a missile that burst there. */
     public void pepper(ServerLevel level, Vec3 burst) {
+        pepper(level, burst, PIECES, PIECE);
+    }
+
+    /** So many pieces of that strength come from there. */
+    public void pepper(ServerLevel level, Vec3 burst, int pieces, double each) {
         com.conasg.modernwarfare.core.math.Vec3 from = body.state().toLocal(Conv.core(burst));
-        hurt(level, () -> damage.shrapnel(from, PIECES, PIECE, new java.util.Random(level.getRandom().nextLong())));
+        hurt(level, () -> damage.shrapnel(from, pieces, each, new java.util.Random(level.getRandom().nextLong())));
     }
 
     /** One tick of a gun's fire from there, somewhere on the hull. */
@@ -1942,6 +1948,40 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return first;
     }
 
+    /** One of its wheels has rolled over a mine. */
+    public void mined(ServerLevel level, int wheel, boolean big) {
+        jetTick = big ? tickCount : jetTick;
+        hurt(level, () -> damage.mine(wheel, big));
+    }
+
+    /** A charge stuck to it goes off, there in its space. */
+    public void breached(ServerLevel level, com.conasg.modernwarfare.core.math.Vec3 at) {
+        jetTick = tickCount;
+        hurt(level, () -> damage.breach(at));
+    }
+
+    /** Where somebody looking this way meets its outside, or null. */
+    @Nullable
+    public Touch touch(Vec3 eyes, Vec3 way) {
+        com.conasg.modernwarfare.core.math.Vec3 from = body.state().toLocal(Conv.core(eyes));
+        com.conasg.modernwarfare.core.math.Vec3 along = body.state().toLocal(Conv.core(eyes.add(way))).sub(from);
+        double nearest = 1;
+        Touch touch = null;
+        for (Box box : spec.hull()) {
+            double share = box.contains(from) ? Double.POSITIVE_INFINITY : box.enteredAt(from, along);
+            if (share <= nearest) {
+                nearest = share;
+                com.conasg.modernwarfare.core.math.Vec3 at = from.add(along.scale(share));
+                touch = new Touch(at, box.sideAt(at));
+            }
+        }
+        return touch;
+    }
+
+    /** A spot on the outside and which way it faces, both in the vehicle's space. */
+    public record Touch(com.conasg.modernwarfare.core.math.Vec3 at, com.conasg.modernwarfare.core.math.Vec3 out) {
+    }
+
     /** Whether somebody sits behind a vehicle's walls, so that nothing from there gets to them. */
     public static boolean isShutIn(LivingEntity someone, Vec3 from) {
         VehicleEntity around = around(someone);
@@ -2180,13 +2220,19 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         boolean jerrycan = player.getItemInHand(hand).is(ModernEngineeringRegistries.JERRYCAN) && !damage.isWreck();
         if (!(level() instanceof ServerLevel level)) {
-            return !jerrycan && player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()
-                    && !VehicleCargo.carries(player.getItemInHand(hand)) ? InteractionResult.PASS : InteractionResult.SUCCESS;
+            return player.getItemInHand(hand).is(ModernWarfareRegistries.DETONATOR) || (!jerrycan && player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()
+                    && !VehicleCargo.carries(player.getItemInHand(hand))) ? InteractionResult.PASS : InteractionResult.SUCCESS;
         }
         // With a wrench in hand you never climb in, so that finishing a repair does not put you at the wheel.
         if (player.getItemInHand(hand).is(ModernEngineeringRegistries.WRENCH) && !player.isSecondaryUseActive()) {
             work(level, player);
             return InteractionResult.SUCCESS;
+        }
+        if (player.getItemInHand(hand).is(ModernWarfareRegistries.DETONATOR)) {
+            return InteractionResult.PASS;
+        }
+        if (player.getItemInHand(hand).is(ModernWarfareRegistries.C4)) {
+            return ChargeItem.stick(level, player, player.getItemInHand(hand), this) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
         if (!damage.isWreck() && spec.fittings().smoke().isPresent()
                 && player.getItemInHand(hand).is(ModernWarfareRegistries.SMOKE_GRENADE_ITEM)) {

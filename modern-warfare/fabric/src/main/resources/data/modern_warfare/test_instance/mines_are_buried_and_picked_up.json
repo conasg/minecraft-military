@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:mines_are_buried_and_picked_up",
+  "environment": "modern_warfare:charge_mines_are_buried_and_picked_up",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 800,
+  "sky_access": true
+}

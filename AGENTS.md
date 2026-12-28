@@ -136,6 +136,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `FlashbangStun` keeps creatures still through `isImmobile`. `Hearing` dulls every sound but its own ringing. Ordinary explosions never do that, on purpose.
 - Models, icons and sounds come from `blender/build_grenades.py`.
 
+## Mines & Charges
+- `core/charge` holds the rules: `ChargeKind` their sizes (must match `build_charges.py`), `Tread` which wheel or track rolls over a mine, `Burial` how deep it sits, `BallFan` whom a Claymore hits. All of them are one `ChargeEntity` (`mc/charge`), and `ChargeEffects` is what they do.
+- What they do to a vehicle is `VehicleDamage.mine` and `breach`. As with a missile's jet, the blast then adds nothing on armour. `ChargeTest` holds the balance.
+- The explosion is Overpressure's `BlastProfile.BARE_CHARGE`, which has no splinters.
+- C4 on a vehicle remembers its place in the vehicle's space (`VehicleEntity.touch`) and follows it.
+
 ## Vehicles
 - Read `docs/VEHICLES.md` before any vehicle work: it holds the agreed requirements, the design and the order of work. Update it when something is decided.
 - A vehicle is a `VehicleSpec` in `Vehicles` (`:core`). Vehicle space is +Z forward, +X left, origin on the ground. Its numbers must match the model script (`build_utility_truck.py`).
