@@ -106,6 +106,9 @@ public final class DroneTerminalScreen extends Screen {
     private int dragged = -1;
     private double fromX;
     private double fromY;
+    /** What the picture showed when the button went down: the drone flies on before it comes up. */
+    @Nullable
+    private CameraView clicked;
     private boolean moved;
     private final List<Vec3> pen = new ArrayList<>();
 
@@ -228,8 +231,13 @@ public final class DroneTerminalScreen extends Screen {
     }
 
     private void send(Act act, double a, double b, double c) {
+        send(act, a, b, c, null);
+    }
+
+    private void send(Act act, double a, double b, double c, @Nullable CameraView seen) {
         SurveyPayloads.Pad here = pad();
-        ClientPlayNetworking.send(new SurveyPayloads.Order(terminal, here == null ? terminal : here.at(), act, (float) a, (float) b, (float) c, Optional.empty()));
+        ClientPlayNetworking.send(new SurveyPayloads.Order(terminal, here == null ? terminal : here.at(), act, (float) a, (float) b, (float) c, Optional.empty(),
+                Optional.ofNullable(seen).map(view -> Conv.mc(view.pos()))));
     }
 
     private void send(Act act) {
@@ -872,7 +880,7 @@ public final class DroneTerminalScreen extends Screen {
         switch (was) {
             case LOOK -> {
                 if (!moved) {
-                    pointAt(event.x(), event.y());
+                    pointAt(fromX, fromY);
                 }
             }
             case PEN -> {
@@ -930,11 +938,11 @@ public final class DroneTerminalScreen extends Screen {
     /** Turns the camera to a place in its picture. */
     private void pointAt(double mx, double my) {
         SurveyPayloads.Drone drone = drone();
-        CameraView view = drone == null ? null : CameraFeeds.viewOf(drone.camera());
+        CameraView view = clicked != null || drone == null ? clicked : CameraFeeds.viewOf(drone.camera());
         Box b = picture();
         if (view != null && b.has(mx, my)) {
             double[] there = view.directionAt((mx - b.x) / b.w, (my - b.y) / b.h);
-            send(Act.LOOK, there[0], there[1], 0);
+            send(Act.LOOK, there[0], there[1], 0, view);
         }
     }
 
@@ -954,6 +962,7 @@ public final class DroneTerminalScreen extends Screen {
             moved = false;
             fromX = mx;
             fromY = my;
+            clicked = drone == null ? null : CameraFeeds.viewNow(drone.camera());
         }
         return true;
     }
@@ -1035,7 +1044,7 @@ public final class DroneTerminalScreen extends Screen {
             case "recall" -> send(Act.RECALL);
             case "fly" -> {
                 if (here != null && here.drone().isPresent() && draft.route().isFinished() && fuel() != RoutePlan.Fuel.TOO_FAR) {
-                    ClientPlayNetworking.send(new SurveyPayloads.Order(terminal, here.at(), Act.FLY, 0, 0, 0, Optional.of(draft.route())));
+                    ClientPlayNetworking.send(new SurveyPayloads.Order(terminal, here.at(), Act.FLY, 0, 0, 0, Optional.of(draft.route()), Optional.empty()));
                 }
             }
             case "confirm" -> {

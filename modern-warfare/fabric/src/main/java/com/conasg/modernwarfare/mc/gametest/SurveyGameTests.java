@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.survey.Sighting;
 import com.conasg.modernwarfare.core.survey.SurveyPilot;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.map.ReconServerManager;
 import com.conasg.modernwarfare.mc.radar.Iff;
 import com.conasg.modernwarfare.mc.survey.DroneTerminalBlockEntity;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -104,8 +106,12 @@ public class SurveyGameTests {
             helper.getLevel().getBlockState(side).useWithoutItem(helper.getLevel(), player, new BlockHitResult(Vec3.atCenterOf(side), Direction.NORTH, side, false));
         }
 
-        void order(SurveyPayloads.Act act, double a, double b, Route route) {
-            TerminalSessions.handle(player, new SurveyPayloads.Order(helper.absolutePos(DESK), helper.absolutePos(PAD), act, (float) a, (float) b, 0, Optional.ofNullable(route)));
+        void order(SurveyPayloads.Act act, double a, double b, @Nullable Route route) {
+            order(act, a, b, route, null);
+        }
+
+        void order(SurveyPayloads.Act act, double a, double b, @Nullable Route route, @Nullable Vec3 eye) {
+            TerminalSessions.handle(player, new SurveyPayloads.Order(helper.absolutePos(DESK), helper.absolutePos(PAD), act, (float) a, (float) b, 0, Optional.ofNullable(route), Optional.ofNullable(eye)));
         }
 
         Route out(double... offsets) {
@@ -212,6 +218,40 @@ public class SurveyGameTests {
             truck.discard();
             base.drone.discard();
         });
+    }
+
+    /** Somebody clicks a spot in a picture that is a moment old: the drone has flown on since. */
+    public void droneCameraGoesWhereClicked(GameTestHelper helper) {
+        Base base = new Base(helper);
+        keepTheAirClear(helper);
+        base.drone.fillUp();
+        helper.runAfterDelay(30, () -> {
+            base.open();
+            base.order(SurveyPayloads.Act.FLY, 0, 0, base.out(-OUT, 0));
+        });
+        Vec3[] seen = new Vec3[1];
+        helper.runAfterDelay(200, () -> seen[0] = Conv.mc(base.survey.camera().eye()));
+        helper.runAfterDelay(215, () -> {
+            double flown = seen[0].distanceTo(Conv.mc(base.survey.camera().eye()));
+            check(flown > 4, "it should have flown on, not only " + flown);
+            BlockPos below = BlockPos.containing(seen[0].add(-25, 0, 10));
+            Vec3 spot = Vec3.atBottomCenterOf(helper.getLevel().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, below));
+            Vec3 way = spot.subtract(seen[0]);
+            double yaw = Math.toDegrees(Math.atan2(-way.x, way.z));
+            double pitch = Math.toDegrees(Math.atan2(-way.y, way.horizontalDistance()));
+            base.open();
+            base.order(SurveyPayloads.Act.LOOK, yaw, pitch, null);
+            check(offFrom(base, spot) > 3, "from where it is now, that way leads somewhere else");
+            base.order(SurveyPayloads.Act.LOOK, yaw, pitch, null, seen[0]);
+            check(offFrom(base, spot) < 1, "it should look at what was clicked, not " + offFrom(base, spot) + " blocks beside it");
+            base.drone.discard();
+            helper.succeed();
+        });
+    }
+
+    private static double offFrom(Base base, Vec3 spot) {
+        com.conasg.modernwarfare.core.math.Vec3 watched = base.survey.camera().watched();
+        return watched == null ? Double.POSITIVE_INFINITY : Conv.mc(watched).distanceTo(spot);
     }
 
     /** With the world closed and opened again it goes on where it was. */

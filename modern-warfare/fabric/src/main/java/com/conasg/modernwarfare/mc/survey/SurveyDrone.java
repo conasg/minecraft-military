@@ -318,7 +318,7 @@ public final class SurveyDrone implements RemoteDrone {
         return Conv.mc(camera.eye());
     }
 
-    DroneCamera camera() {
+    public DroneCamera camera() {
         return camera;
     }
 

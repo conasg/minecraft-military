@@ -60,8 +60,6 @@ public final class StrikeDrone implements RemoteDrone {
     private static final int BETWEEN_BOMBS = 12;
     /** How near the middle of the picture something has to be for the camera to follow it, as a share of the picture. */
     private static final double PICKS = 0.045;
-    /** How far it may have flown since the picture that somebody clicks, in blocks. */
-    private static final double OLDEST_PICTURE = 40;
     /** Out of sight for so many ticks, it is lost. */
     private static final int LOSES_AFTER = 40;
 
@@ -342,8 +340,7 @@ public final class StrikeDrone implements RemoteDrone {
      * @param seenFrom where the camera was in the picture they clicked, or null for where it is
      */
     void look(ServerLevel level, double yaw, double pitch, boolean settles, @Nullable Vec3 seenFrom) {
-        Vec3 now = camera.eye();
-        Vec3 from = seenFrom == null || seenFrom.distance(now) > OLDEST_PICTURE ? now : seenFrom;
+        Vec3 from = camera.seenFrom(seenFrom);
         Vec3 way = camera.look(level, from, yaw, pitch);
         target = settles ? pick(level, from, way) : null;
         hidden = 0;

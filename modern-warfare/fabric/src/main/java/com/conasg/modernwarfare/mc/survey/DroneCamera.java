@@ -25,6 +25,8 @@ public final class DroneCamera {
     private static final double SEES_FROM_ABOVE = 400;
     private static final double RESTING_PITCH = 38;
     private static final double SLEWS = 9;
+    /** How far it may have flown since the picture that somebody clicks, in blocks. */
+    private static final double OLDEST_PICTURE = 40;
 
     private final VehicleEntity vehicle;
     /** Where it is on the drone. */
@@ -108,14 +110,16 @@ public final class DroneCamera {
         return new FeedPayloads.Status(thermal ? CameraRegistry.Optics.THERMAL_ON : CameraRegistry.Optics.THERMAL_OFF, operator, signal, FeedPayloads.Status.NONE);
     }
 
-    /** Points it there and keeps it on whatever it then shows. */
-    public void look(ServerLevel level, double toYaw, double toPitch) {
-        look(level, eye(), toYaw, toPitch);
+    /** Where to look from for somebody who saw it there, or null for where it is. */
+    public Vec3 seenFrom(@Nullable Vec3 there) {
+        Vec3 now = eye();
+        return there == null || there.distance(now) > OLDEST_PICTURE ? now : there;
     }
 
     /**
-     * The same for a picture taken from a little way back.
+     * Points it there and keeps it on whatever that shows.
      *
+     * @param from where it was in the picture that somebody clicked, from {@link #seenFrom}
      * @return the way that was
      */
     public Vec3 look(ServerLevel level, Vec3 from, double toYaw, double toPitch) {

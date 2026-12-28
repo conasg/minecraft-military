@@ -182,8 +182,13 @@ public final class SurveyPayloads {
         MARK, CLOSE
     }
 
-    /** To the server. {@code pad} is the pad whose drone it is for. */
-    public record Order(BlockPos terminal, BlockPos pad, Act act, float a, float b, float c, Optional<Route> route) implements CustomPacketPayload {
+    /**
+     * To the server.
+     *
+     * @param pad the pad whose drone it is for
+     * @param eye where the camera was in the picture that somebody clicked, as it has flown on since
+     */
+    public record Order(BlockPos terminal, BlockPos pad, Act act, float a, float b, float c, Optional<Route> route, Optional<net.minecraft.world.phys.Vec3> eye) implements CustomPacketPayload {
         public static final Type<Order> TYPE = new Type<>(ModernWarfare.id("drone_order"));
         static final StreamCodec<RegistryFriendlyByteBuf, Order> CODEC = StreamCodec.ofMember((p, buf) -> {
             buf.writeBlockPos(p.terminal);
@@ -191,10 +196,12 @@ public final class SurveyPayloads {
             buf.writeEnum(p.act);
             buf.writeFloat(p.a).writeFloat(p.b).writeFloat(p.c);
             buf.writeOptional(p.route, SurveyPayloads::write);
-        }, buf -> new Order(buf.readBlockPos(), buf.readBlockPos(), buf.readEnum(Act.class), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readOptional(SurveyPayloads::readRoute)));
+            buf.writeOptional(p.eye, net.minecraft.world.phys.Vec3.STREAM_CODEC);
+        }, buf -> new Order(buf.readBlockPos(), buf.readBlockPos(), buf.readEnum(Act.class), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readOptional(SurveyPayloads::readRoute),
+                buf.readOptional(net.minecraft.world.phys.Vec3.STREAM_CODEC)));
 
         boolean isSound() {
-            return Float.isFinite(a) && Float.isFinite(b) && Float.isFinite(c);
+            return Float.isFinite(a) && Float.isFinite(b) && Float.isFinite(c) && eye.map(net.minecraft.world.phys.Vec3::isFinite).orElse(true);
         }
 
         @Override

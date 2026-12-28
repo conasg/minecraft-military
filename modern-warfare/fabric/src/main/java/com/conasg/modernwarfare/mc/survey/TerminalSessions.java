@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.map.TacticalPoi;
 import com.conasg.modernwarfare.core.survey.Route;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.cctv.FeedSessions;
+import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.map.ReconServerManager;
 import com.conasg.modernwarfare.mc.network.ControlSessions;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
@@ -113,7 +114,7 @@ public final class TerminalSessions {
             case TAKE -> drone.take(player);
             case LET_GO -> drone.letGo(player);
             case STEER -> drone.steer(player, order.a(), order.b(), order.c() > 0);
-            case LOOK -> drone.camera().look(level, order.a(), order.b());
+            case LOOK -> drone.camera().look(level, drone.camera().seenFrom(order.eye().map(Conv::core).orElse(null)), order.a(), order.b());
             case AHEAD -> drone.camera().lookAhead();
             case ZOOM -> drone.camera().zoom(order.a());
             case THERMAL -> drone.camera().switchThermal();

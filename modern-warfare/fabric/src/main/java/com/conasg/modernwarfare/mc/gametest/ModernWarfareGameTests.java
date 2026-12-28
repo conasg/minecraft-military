@@ -65,6 +65,7 @@ public final class ModernWarfareGameTests {
         reg("combat_drone_circles_after_a_reload", strikeGameTests::droneCirclesAfterAReload);
         SurveyGameTests surveyGameTests = new SurveyGameTests();
         reg("survey_drone_flies_its_route_and_lands", surveyGameTests::droneFliesItsRouteAndLands);
+        reg("survey_drone_camera_goes_where_clicked", surveyGameTests::droneCameraGoesWhereClicked);
         reg("survey_drone_goes_on_after_a_reload", surveyGameTests::droneGoesOnAfterAReload);
         reg("survey_drone_keeps_what_it_finds_until_heard", surveyGameTests::droneKeepsWhatItFindsUntilHeard);
         reg("survey_drone_is_pushed_by_hand", surveyGameTests::droneIsPushedByHand);
