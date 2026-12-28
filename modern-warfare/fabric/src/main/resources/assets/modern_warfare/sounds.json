@@ -933,5 +933,92 @@
         "attenuation_distance": 16
       }
     ]
+  },
+  "rifle_fire": {
+    "subtitle": "subtitles.modern_warfare.rifle",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_fire1",
+        "attenuation_distance": 180
+      },
+      {
+        "name": "modern_warfare:rifle_fire2",
+        "attenuation_distance": 180
+      },
+      {
+        "name": "modern_warfare:rifle_fire3",
+        "attenuation_distance": 180
+      },
+      {
+        "name": "modern_warfare:rifle_fire4",
+        "attenuation_distance": 180
+      }
+    ]
+  },
+  "rifle_far": {
+    "subtitle": "subtitles.modern_warfare.rifle",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_far",
+        "attenuation_distance": 400
+      }
+    ]
+  },
+  "rifle_magazine_out": {
+    "subtitle": "subtitles.modern_warfare.rifle_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_magazine_out",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "rifle_magazine_in": {
+    "subtitle": "subtitles.modern_warfare.rifle_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_magazine_in",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "rifle_bolt": {
+    "subtitle": "subtitles.modern_warfare.rifle_reload",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_bolt",
+        "attenuation_distance": 14
+      }
+    ]
+  },
+  "rifle_empty": {
+    "subtitle": "subtitles.modern_warfare.rifle_empty",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_empty",
+        "attenuation_distance": 10
+      }
+    ]
+  },
+  "rifle_rustle": {
+    "subtitle": "subtitles.modern_warfare.rifle_rustle",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_rustle1",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "modern_warfare:rifle_rustle2",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "modern_warfare:rifle_rustle3",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "modern_warfare:rifle_rustle4",
+        "attenuation_distance": 10
+      }
+    ]
   }
 }

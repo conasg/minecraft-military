@@ -1,0 +1,109 @@
+package com.conasg.modernwarfare.mc.gun;
+
+import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.component.UseEffects;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.function.Consumer;
+
+/** A gun. Using it is aiming it, so that doors and chests come first, as with everything else that is used. */
+public final class GunItem extends Item {
+
+    private static final int HOLDS = 72000;
+    private static final float WALKS_WHILE_AIMING = 0.55f;
+
+    private final GunKind kind;
+
+    public GunItem(Properties properties, GunKind kind) {
+        super(properties.stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, WALKS_WHILE_AIMING)));
+        this.kind = kind;
+    }
+
+    public GunKind kind() {
+        return kind;
+    }
+
+    /** How many rounds are in it. */
+    public static int rounds(ItemStack stack) {
+        return stack.getOrDefault(ModernWarfareRegistries.GUN_ROUNDS, 0);
+    }
+
+    public static boolean isAutomatic(ItemStack stack) {
+        return stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true);
+    }
+
+    /** What it is loaded with. */
+    public static Item ammunition(GunKind kind) {
+        return switch (kind) {
+            case ASSAULT_RIFLE -> ModernWarfareRegistries.RIFLE_ROUNDS;
+        };
+    }
+
+    /** How many loose rounds for it somebody carries. */
+    public static int carried(Player player, GunKind kind) {
+        int found = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            found += stack.is(ammunition(kind)) ? stack.getCount() : 0;
+        }
+        return found;
+    }
+
+    /** Whether somebody has it in hand and nothing else to do with their hands. */
+    public static boolean isReadyIn(Player player) {
+        return player.getMainHandItem().getItem() instanceof GunItem && player.isAlive() && !player.isSpectator()
+                && !(player.getVehicle() instanceof VehicleEntity);
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND || !isReadyIn(player)) {
+            return InteractionResult.PASS;
+        }
+        player.startUsingItem(hand);
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
+        return HOLDS;
+    }
+
+    @Override
+    public boolean canDestroyBlock(ItemStack stack, BlockState state, Level level, BlockPos pos, LivingEntity user) {
+        return false;
+    }
+
+    /** Or it would sink and come up again after every shot. */
+    @Override
+    public boolean allowComponentsUpdateAnimation(Player player, InteractionHand hand, ItemStack before, ItemStack after) {
+        return false;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.rounds", rounds(stack), kind.magazine(),
+                Component.translatable(ammunition(kind).getDescriptionId())).withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.aim", Component.keybind("key.use"), Component.keybind("key.attack"))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.keys", Component.keybind("key.modern_warfare.gun_reload"),
+                Component.keybind("key.modern_warfare.gun_mode")).withStyle(ChatFormatting.GRAY));
+    }
+}

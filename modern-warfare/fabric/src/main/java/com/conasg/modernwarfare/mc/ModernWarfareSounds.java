@@ -94,6 +94,13 @@ public final class ModernWarfareSounds {
     public static final SoundEvent SHELL_BURST = registerSound("shell_burst");
     public static final SoundEvent SHELL_CLANG = registerSound("shell_clang");
     public static final SoundEvent SHELL_THUD = registerSound("shell_thud");
+    public static final SoundEvent RIFLE_FIRE = registerSound("rifle_fire");
+    public static final SoundEvent RIFLE_FAR = registerSound("rifle_far");
+    public static final SoundEvent RIFLE_MAGAZINE_OUT = registerSound("rifle_magazine_out");
+    public static final SoundEvent RIFLE_MAGAZINE_IN = registerSound("rifle_magazine_in");
+    public static final SoundEvent RIFLE_BOLT = registerSound("rifle_bolt");
+    public static final SoundEvent RIFLE_EMPTY = registerSound("rifle_empty");
+    public static final SoundEvent RIFLE_RUSTLE = registerSound("rifle_rustle");
     public static final SoundEvent GRENADE_PIN = registerSound("grenade_pin");
     public static final SoundEvent FLASHBANG = registerSound("flashbang");
     public static final SoundEvent GRENADE_HISS = registerSound("grenade_hiss");

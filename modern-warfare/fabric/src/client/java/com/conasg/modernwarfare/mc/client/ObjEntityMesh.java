@@ -105,6 +105,13 @@ public final class ObjEntityMesh {
         submitLarge(poseStack, collector, renderType, packedLight, 0);
     }
 
+    /** Queues every face, for something in a hand, where the pose does not say where the camera is. */
+    public void submitWhole(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType renderType, int packedLight) {
+        if (!isEmpty()) {
+            collector.submitCustomGeometry(poseStack, renderType, (pose, vc) -> renderAll(pose, vc, packedLight));
+        }
+    }
+
     /** Queues only the faces larger than a square with this side. */
     public void submitLarge(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType renderType, int packedLight, float side) {
         if (!isEmpty()) {

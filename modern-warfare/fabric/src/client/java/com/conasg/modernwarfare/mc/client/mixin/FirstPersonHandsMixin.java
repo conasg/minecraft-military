@@ -1,5 +1,16 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.gun.GunHands;
+import com.conasg.modernwarfare.mc.client.gun.GunView;
+import com.conasg.modernwarfare.mc.gun.GunItem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Shadow;
 import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
@@ -14,8 +25,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class FirstPersonHandsMixin {
 
     @Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
-    private void modernWarfare$handsOnTheWheel(CallbackInfo ci) {
+    private void modernWarfare$handsOnTheWheel(float partialTick, PoseStack pose, SubmitNodeCollector out, PlayerRenderState player,
+                                              FirstPersonHandsAndItemsRenderState hands, CallbackInfo ci) {
         if (VehicleDriver.isDriving() || GunnerSight.isOn() || AirSight.isArmed()) {
+            ci.cancel();
+        } else {
+            GunView.remember(pose);
+        }
+    }
+
+    @Shadow
+    private void renderPlayerHand(PoseStack pose, SubmitNodeCollector out, int light, HumanoidArm arm, PlayerRenderState player) {
+        throw new AssertionError();
+    }
+
+    /** A gun takes both hands, so nothing is seen of what the other one holds. */
+    @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
+    private void modernWarfare$holdGun(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float partialTick, float pitch,
+                                       InteractionHand hand, float swing, ItemStack stack, float lowered, PoseStack pose,
+                                       SubmitNodeCollector out, int light, CallbackInfo ci) {
+        if (!GunHands.hasTrigger()) {
+            return;
+        }
+        if (hand == InteractionHand.MAIN_HAND && stack.getItem() instanceof GunItem) {
+            GunView.submit(pose, out, light, lowered, (at, arm) -> renderPlayerHand(at, out, light, arm, player));
+            ci.cancel();
+        } else if (hand == InteractionHand.OFF_HAND) {
             ci.cancel();
         }
     }

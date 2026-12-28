@@ -33,7 +33,9 @@ public enum ShellKind {
     /** From the fixed gun of a fighter: like {@link #CHAIN_GUN}, but twice as many in the same time. */
     FIGHTER_GUN(500, 28, 34, 100, 0, 1, 4, 60, 0, 0.01, 0),
     /** A small bomb that glides to where a drone's camera points. {@link com.conasg.modernwarfare.core.strike.GuidedBomb} moves it. */
-    GUIDED_BOMB(0, 420, 260, 200, 3, 20, 0, 1, 26, 0.8, 0);
+    GUIDED_BOMB(0, 420, 260, 200, 3, 20, 0, 1, 26, 0.8, 0),
+    /** 5.56 mm, from a gun that somebody carries: {@link com.conasg.modernwarfare.core.gun.GunKind}. */
+    RIFLE_ROUND(600, 4, 6, 7, 1.0, 0.03, 0, 30, 0, 0, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -134,6 +136,16 @@ public enum ShellKind {
     /** Whether it only hangs under a plane. These fly as entities of their own and do their harm in their own way. */
     public boolean isDropped() {
         return this == SEEKER || this == HARM || this == CRUISE || this == BOMB || this == GUIDED_BOMB;
+    }
+
+    /** Whether it is only a bullet, which does nothing to a vehicle as a whole. */
+    public boolean isBullet() {
+        return this == BULLET || isHandheld();
+    }
+
+    /** Whether it comes from a gun in somebody's hands. */
+    public boolean isHandheld() {
+        return this == RIFLE_ROUND;
     }
 
     /** Whether it bursts into splinters. */

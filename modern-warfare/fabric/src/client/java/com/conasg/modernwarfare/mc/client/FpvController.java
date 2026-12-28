@@ -25,6 +25,11 @@ public final class FpvController {
 
     public static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(ModernWarfare.id("modern_warfare"));
 
+    /** Whether it is only of use while flying. */
+    public static boolean isKey(KeyMapping key) {
+        return key == EXIT_KEY || key == CAMERA_KEY || key == LAND_KEY;
+    }
+
     public static final KeyMapping EXIT_KEY = new KeyMapping(
             "key.modern_warfare.fpv_exit", InputConstants.Type.KEYBOARD, InputConstants.KEY_X, KEY_CATEGORY);
     public static final KeyMapping CAMERA_KEY = new KeyMapping(

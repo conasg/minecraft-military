@@ -319,7 +319,7 @@ public final class VehicleDamage {
         if (inside >= 0) {
             hurtPart(inside, shell.onVehicles() * through);
         }
-        hurt(shell == ShellKind.BULLET ? 0 : shell.onVehicles() * Math.max(KNOCK, INSIDE * through));
+        hurt(shell.isBullet() ? 0 : shell.onVehicles() * Math.max(KNOCK, INSIDE * through));
         return new Strike(outside >= 0 ? outside : through > 0 ? inside : -1, through, face.out);
     }
 

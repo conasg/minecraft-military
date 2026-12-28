@@ -1,0 +1,277 @@
+package com.conasg.modernwarfare.mc.client.gun;
+
+import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.GunMotion;
+import com.conasg.modernwarfare.core.gun.GunSway;
+import com.conasg.modernwarfare.core.gun.Recoil;
+import com.conasg.modernwarfare.core.gun.ReloadStep;
+import com.conasg.modernwarfare.core.gun.Trigger;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.ShellEffects;
+import com.conasg.modernwarfare.mc.gun.GunHandling;
+import com.conasg.modernwarfare.mc.gun.GunItem;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The player's own hands on a gun. The shot is seen, heard and felt here at once; the server sends the bullet off. The
+ * recoil turns the player's eyes for real, so that it has to be held down with the mouse.
+ */
+public final class GunHands {
+
+    private static final KeyMapping RELOAD = key("gun_reload", InputConstants.KEY_R);
+    private static final KeyMapping MODE = key("gun_mode", InputConstants.KEY_B);
+    private static final KeyMapping INSPECT = key("gun_inspect", InputConstants.KEY_U);
+    /** Ticks in which the game itself puts away what was held before. */
+    private static final int PUT_AWAY = 3;
+    /** Ticks after a reload in which news of the full magazine may still be on its way. */
+    private static final int NEWS = 20;
+    /** Ticks after a shot in which somebody who runs keeps the gun pointed ahead. */
+    private static final int RAISED = 14;
+
+    private static final Trigger TRIGGER = new Trigger();
+    private static final Recoil RECOIL = new Recoil();
+    private static final GunSway SWAY = new GunSway();
+    @Nullable
+    private static GunKind held;
+    private static int slot;
+    private static float aim;
+    private static float aimBefore;
+    private static float run;
+    private static float runBefore;
+    /** Ticks since the reload began, or -1. */
+    private static int reload = -1;
+    private static boolean empty;
+    private static int awaited;
+    private static int sinceShot = RAISED;
+    /** Ticks since the gun was taken in hand, and since somebody began to look it over, or -1. */
+    private static int drawn;
+    private static int inspected = -1;
+    private static long lastFrame;
+
+    private GunHands() {
+    }
+
+    private static KeyMapping key(String name, int code) {
+        return new KeyMapping("key.modern_warfare." + name, InputConstants.Type.KEYBOARD, code, FpvController.KEY_CATEGORY);
+    }
+
+    public static void register() {
+        KeyMappingHelper.registerKeyMapping(RELOAD);
+        KeyMappingHelper.registerKeyMapping(MODE);
+        KeyMappingHelper.registerKeyMapping(INSPECT);
+        // Before the game looks at the buttons itself: with a gun in hand the left one is only its trigger
+        ClientTickEvents.START_CLIENT_TICK.register(GunHands::tick);
+    }
+
+    /** Whether two bindings may sit on one key, as nobody flies a drone with a rifle in hand. */
+    public static boolean areApart(KeyMapping one, KeyMapping other) {
+        return (isOurs(one) && FpvController.isKey(other)) || (isOurs(other) && FpvController.isKey(one));
+    }
+
+    private static boolean isOurs(KeyMapping key) {
+        return key == RELOAD || key == MODE || key == INSPECT;
+    }
+
+    /** The gun in the player's hands, or null if there is none or they are busy with something else. */
+    @Nullable
+    static GunKind held() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && !FpvController.active() && GunItem.isReadyIn(player)
+                && player.getMainHandItem().getItem() instanceof GunItem gun ? gun.kind() : null;
+    }
+
+    /** Whether the attack button is a trigger now. */
+    public static boolean hasTrigger() {
+        return held() != null;
+    }
+
+    static boolean isReloading() {
+        return reload >= 0;
+    }
+
+    /** From 0 to 1, or -1 without a reload. */
+    static float reloaded(float partialTick) {
+        return reload < 0 || held == null ? -1 : Math.min(1, (reload + partialTick) / held.reloadTicks(empty));
+    }
+
+    static boolean wasEmpty() {
+        return empty;
+    }
+
+    /** 0 with the gun at the hip, 1 with the sight at the eye. */
+    public static float aimed(float partialTick) {
+        return Mth.smoothstep(Mth.lerp(partialTick, aimBefore, aim));
+    }
+
+    static float running(float partialTick) {
+        return Mth.smoothstep(Mth.lerp(partialTick, runBefore, run));
+    }
+
+    static Recoil recoil() {
+        return RECOIL;
+    }
+
+    static GunSway sway() {
+        return SWAY;
+    }
+
+    /** Seconds since the gun came into view. */
+    static double drawn(float partialTick) {
+        return (drawn - PUT_AWAY + partialTick) / 20;
+    }
+
+    /** Seconds into looking the gun over, or 0. */
+    static double inspected(float partialTick) {
+        return inspected < 0 ? 0 : (inspected + partialTick) / 20;
+    }
+
+    /** How much larger things look. */
+    public static double magnification() {
+        GunKind kind = held;
+        if (kind == null || (aim <= 0 && aimBefore <= 0)) {
+            return 1;
+        }
+        return 1 + (kind.magnification() - 1) * aimed(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
+    }
+
+    private static boolean drain(KeyMapping key) {
+        boolean pressed = false;
+        while (key.consumeClick()) {
+            pressed = true;
+        }
+        return pressed;
+    }
+
+    private static void tick(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        GunKind kind = held();
+        boolean wantsReload = drain(RELOAD);
+        boolean wantsMode = drain(MODE);
+        boolean wantsLook = drain(INSPECT);
+        aimBefore = aim;
+        runBefore = run;
+        sinceShot = Math.min(RAISED, sinceShot + 1);
+        awaited = Math.max(0, awaited - 1);
+        int now = player == null ? -1 : player.getInventory().getSelectedSlot();
+        if (kind != held || now != slot) {
+            held = kind;
+            slot = now;
+            reload = -1;
+            awaited = 0;
+            aim = 0;
+            drawn = 0;
+            inspected = -1;
+            SWAY.settle();
+            TRIGGER.release();
+            RECOIL.settle();
+        }
+        if (kind == null || player == null) {
+            run = 0;
+            return;
+        }
+        if (++drawn == PUT_AWAY) {
+            player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.5f, 1.0f);
+        }
+        Vec3 moves = player.getDeltaMovement();
+        double yaw = Math.toRadians(player.getYRot());
+        SWAY.tick(-moves.x * Math.cos(yaw) - moves.z * Math.sin(yaw), moves.horizontalDistance(), moves.y, player.onGround());
+        boolean tapped = drain(mc.options.keyAttack) && mc.gui.screen() == null;
+        ItemStack stack = player.getMainHandItem();
+        boolean automatic = GunItem.isAutomatic(stack);
+        if (wantsMode && kind.automatic()) {
+            automatic = !automatic;
+            stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, automatic);
+            ClientPlayNetworking.send(new GunHandling.Handle(false));
+            player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.35f, 1.25f);
+        }
+        if (reload >= 0) {
+            ReloadStep step = kind.stepAt(++reload, empty);
+            if (step != null) {
+                player.playSound(GunHandling.sound(step), 0.7f, 1.0f);
+            }
+            if (reload >= kind.reloadTicks(empty)) {
+                reload = -1;
+                awaited = NEWS;
+            }
+        }
+        int rounds = GunItem.rounds(stack);
+        if (rounds > 0) {
+            awaited = 0;
+        }
+        if (wantsReload && rounds < kind.magazine()) {
+            reload(player, kind, rounds);
+        }
+        boolean ready = rounds > 0 && reload < 0;
+        boolean trigger = mc.gui.screen() == null && mc.options.keyAttack.isDown();
+        if (TRIGGER.tick(kind, automatic, trigger, tapped, ready)) {
+            fire(player, kind, stack, rounds);
+        } else if (tapped && rounds == 0 && reload < 0 && awaited == 0) {
+            player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.6f, 1.0f);
+            reload(player, kind, rounds);
+        }
+        boolean aiming = reload < 0 && player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem;
+        if (aiming && aim <= 0) {
+            player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.3f, 1.25f);
+        }
+        aim = Math.clamp(aim + (aiming ? 1f : -1f) / GunHandling.AIM_TICKS, 0, 1);
+        inspected = inspected < 0 || inspected >= GunMotion.INSPECT.end() * 20 || trigger || aiming || reload >= 0 || player.isSprinting() ? -1 : inspected + 1;
+        if (wantsLook && inspected < 0 && reload < 0 && !aiming && !trigger && !player.isSprinting()) {
+            inspected = 0;
+        }
+        if (inspected == 0 || inspected == 38) {
+            player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.5f, 1.0f);
+        }
+        run = Math.clamp(run + (player.isSprinting() && !aiming && sinceShot >= RAISED && reload < 0 ? 0.2f : -0.34f), 0, 1);
+    }
+
+    private static void fire(LocalPlayer player, GunKind kind, ItemStack stack, int rounds) {
+        stack.set(ModernWarfareRegistries.GUN_ROUNDS, rounds - 1);
+        ClientPlayNetworking.send(new GunHandling.Fire(player.getYRot(), player.getXRot()));
+        ShellEffects.firedByMe(player);
+        RECOIL.shot(kind, player.getRandom().nextDouble() * 2 - 1, aim >= 1, player.isCrouching());
+        sinceShot = 0;
+    }
+
+    private static void reload(LocalPlayer player, GunKind kind, int rounds) {
+        if (reload >= 0 || awaited > 0) {
+            return;
+        }
+        if (!player.hasInfiniteMaterials() && GunItem.carried(player, kind) == 0) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.gun.no_rounds",
+                    Component.translatable(GunItem.ammunition(kind).getDescriptionId())));
+            return;
+        }
+        reload = 0;
+        empty = rounds == 0;
+        ClientPlayNetworking.send(new GunHandling.Handle(true));
+    }
+
+    /** Turns the eye by the recoil. Called every frame, as steps of a tick would be seen. */
+    public static void frame(LocalPlayer player) {
+        long now = System.nanoTime();
+        double seconds = Math.clamp((now - lastFrame) * 1e-9, 0, 0.1);
+        lastFrame = now;
+        Recoil.Turn turn = RECOIL.after(seconds);
+        if (held == null || (Math.abs(turn.up()) < 1e-5 && Math.abs(turn.right()) < 1e-5)) {
+            return;
+        }
+        float pitch = Math.clamp(player.getXRot() - (float) turn.up(), -90f, 90f);
+        player.xRotO += pitch - player.getXRot();
+        player.setXRot(pitch);
+        player.yRotO += (float) turn.right();
+        player.setYRot(player.getYRot() + (float) turn.right());
+    }
+}

@@ -1,0 +1,202 @@
+package com.conasg.modernwarfare.mc.gun;
+
+import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.RateLimit;
+import com.conasg.modernwarfare.core.gun.ReloadStep;
+import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.vehicle.Shells;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The server's half of shooting. A player's own game decides when the trigger is pulled, so that a shot is seen and heard
+ * at once. This checks that the gun could have fired, sends the bullet off and counts the rounds.
+ */
+public final class GunHandling {
+
+    /** Ticks until the sight is at the eye. The player's game draws it getting there. */
+    public static final int AIM_TICKS = 4;
+
+    /** On somebody who reloads: how many ticks it takes them. Sent to everyone near, who see their hands do it. */
+    private static final AttachmentType<Integer> RELOADING = AttachmentRegistry.create(ModernWarfare.id("gun_reload"),
+            b -> b.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
+
+    private static final Map<UUID, Hands> HANDS = new HashMap<>();
+
+    private GunHandling() {
+    }
+
+    /** What the server remembers of somebody with a gun. */
+    private static final class Hands {
+        final RateLimit limit = new RateLimit();
+        int slot;
+        int reload = -1;
+        boolean empty;
+        GunKind kind = GunKind.ASSAULT_RIFLE;
+    }
+
+    /** Player to server: a shot. The angles are the game's own. */
+    public record Fire(float yaw, float pitch) implements CustomPacketPayload {
+        public static final Type<Fire> TYPE = new Type<>(ModernWarfare.id("gun_fire"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Fire> CODEC = StreamCodec.composite(
+                ByteBufCodecs.FLOAT, Fire::yaw, ByteBufCodecs.FLOAT, Fire::pitch, Fire::new);
+
+        @Override
+        public Type<Fire> type() {
+            return TYPE;
+        }
+    }
+
+    /** Player to server: start a reload, or change between single shots and automatic fire. */
+    public record Handle(boolean reload) implements CustomPacketPayload {
+        public static final Type<Handle> TYPE = new Type<>(ModernWarfare.id("gun_handle"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Handle> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, Handle::reload, Handle::new);
+
+        @Override
+        public Type<Handle> type() {
+            return TYPE;
+        }
+    }
+
+    public static void register() {
+        PayloadTypeRegistry.serverboundPlay().register(Fire.TYPE, Fire.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Handle.TYPE, Handle.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Fire.TYPE, (p, ctx) -> fire(ctx.player(), p.yaw(), p.pitch()));
+        ServerPlayNetworking.registerGlobalReceiver(Handle.TYPE, (p, ctx) -> {
+            if (p.reload()) {
+                reload(ctx.player());
+            } else {
+                changeMode(ctx.player());
+            }
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(GunHandling::tick));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> HANDS.remove(handler.player.getUUID()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> HANDS.clear());
+    }
+
+    /** @return whether a bullet left the gun */
+    public static boolean fire(ServerPlayer player, float yaw, float pitch) {
+        ItemStack stack = player.getMainHandItem();
+        if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || !Float.isFinite(yaw + pitch) || GunItem.rounds(stack) <= 0) {
+            return false;
+        }
+        Hands hands = HANDS.computeIfAbsent(player.getUUID(), id -> new Hands());
+        GunKind kind = gun.kind();
+        if (hands.reload >= 0 || !hands.limit.allows(player.level().getServer().getTickCount(), kind)) {
+            return false;
+        }
+        stack.set(ModernWarfareRegistries.GUN_ROUNDS, GunItem.rounds(stack) - 1);
+        Vec3 moves = player.getKnownMovement();
+        double strays = kind.spread(isAimed(player), moves.horizontalDistance() * 20, player.isCrouching(), !player.onGround());
+        RandomSource random = player.getRandom();
+        // Evenly over a disc, or most bullets would go close to its middle
+        double off = strays * Math.sqrt(random.nextDouble());
+        double turn = random.nextDouble() * Math.TAU;
+        double up = Math.clamp(-pitch, -90f, 90f) + kind.raise() + off * Math.sin(turn);
+        double across = yaw + off * Math.cos(turn) / Math.max(0.05, Math.cos(Math.toRadians(pitch)));
+        Shells.fireByHand(player.level(), player, kind.round(), player.getEyePosition(), Vec3.directionFromRotation((float) -up, (float) across));
+        player.level().gameEvent(player, GameEvent.PROJECTILE_SHOOT, player.position());
+        return true;
+    }
+
+    private static boolean isAimed(ServerPlayer player) {
+        return player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem && player.getTicksUsingItem() >= AIM_TICKS - 1;
+    }
+
+    /** @return whether there is anything to put in */
+    public static boolean reload(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        Hands hands = HANDS.computeIfAbsent(player.getUUID(), id -> new Hands());
+        if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || hands.reload >= 0 || GunItem.rounds(stack) >= gun.kind().magazine()
+                || (!player.hasInfiniteMaterials() && GunItem.carried(player, gun.kind()) == 0)) {
+            return false;
+        }
+        hands.kind = gun.kind();
+        hands.slot = player.getInventory().getSelectedSlot();
+        hands.empty = GunItem.rounds(stack) == 0;
+        hands.reload = 0;
+        player.setAttached(RELOADING, hands.kind.reloadTicks(hands.empty));
+        return true;
+    }
+
+    /** How many ticks this player's reload takes, or 0 if they are not at one. */
+    public static int reloadOf(Entity player) {
+        return player.getAttachedOrElse(RELOADING, 0);
+    }
+
+    private static void changeMode(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.getItem() instanceof GunItem gun && gun.kind().automatic()) {
+            stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, !GunItem.isAutomatic(stack));
+        }
+    }
+
+    private static void tick(ServerPlayer player) {
+        Hands hands = HANDS.get(player.getUUID());
+        if (hands == null || hands.reload < 0) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || gun.kind() != hands.kind
+                || player.getInventory().getSelectedSlot() != hands.slot) {
+            hands.reload = -1; // put away half way through
+            player.removeAttached(RELOADING);
+            return;
+        }
+        ReloadStep step = hands.kind.stepAt(++hands.reload, hands.empty);
+        if (step != null) { // the player's own game has played it already
+            player.level().playSound(player, player.blockPosition(), sound(step), SoundSource.PLAYERS, 0.7f, 1.0f);
+        }
+        if (hands.reload >= hands.kind.reloadTicks(hands.empty)) {
+            hands.reload = -1;
+            player.removeAttached(RELOADING);
+            fill(player, stack, hands.kind);
+        }
+    }
+
+    private static void fill(ServerPlayer player, ItemStack gun, GunKind kind) {
+        int wanted = kind.magazine() - GunItem.rounds(gun);
+        int missing = player.hasInfiniteMaterials() ? 0 : wanted;
+        for (int i = 0; i < player.getInventory().getContainerSize() && missing > 0; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(GunItem.ammunition(kind))) {
+                int taken = Math.min(missing, stack.getCount());
+                stack.shrink(taken);
+                missing -= taken;
+            }
+        }
+        gun.set(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine() - missing);
+    }
+
+    public static SoundEvent sound(ReloadStep step) {
+        return switch (step) {
+            case OUT -> ModernWarfareSounds.RIFLE_MAGAZINE_OUT;
+            case IN -> ModernWarfareSounds.RIFLE_MAGAZINE_IN;
+            case BOLT -> ModernWarfareSounds.RIFLE_BOLT;
+        };
+    }
+}

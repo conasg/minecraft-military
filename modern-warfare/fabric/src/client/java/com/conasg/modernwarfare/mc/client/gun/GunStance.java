@@ -1,0 +1,119 @@
+package com.conasg.modernwarfare.mc.client.gun;
+
+import com.conasg.modernwarfare.mc.gun.GunHandling;
+import com.conasg.modernwarfare.mc.gun.GunItem;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
+
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/**
+ * How somebody with a gun looks from outside. At rest they carry it low. To aim, and for a while after each shot, they hold
+ * it up to where they look. The front hand always reaches for the handguard, wherever the gun points, and while they
+ * reload it goes down to the belt for a magazine.
+ */
+public final class GunStance {
+
+    private static final RenderStateDataKey<Pose> POSE = RenderStateDataKey.create(() -> "modern_warfare gun stance");
+    private static final Map<LivingEntity, GunStance> ALL = new WeakHashMap<>();
+
+    /** Ticks after a shot in which the gun stays up. */
+    private static final float ALERT = 40;
+    /** Ticks until the gun is up, or down again. */
+    private static final float RISES = 3;
+    private static final float SINKS = 9;
+    /** Along the gun from the hand on its grip, in sixteenths of a block. */
+    private static final float HANDGUARD = 5.2f;
+    private static final float MAGAZINE = 1.8f;
+    private static final float ARM = 10;
+    private static final float SHOULDER = 5;
+    /** Where new magazines hang: in front of the left hip, from the left shoulder. */
+    private static final Vector3f BELT = new Vector3f(-1.5f, 9f, -3f);
+
+    private float raised;
+    private float shotAt = -1000;
+    private float seenAt = -1000;
+    private float reloadAt = -1;
+
+    private GunStance() {
+    }
+
+    /** @param reload from 0 to 1, or -1 */
+    private record Pose(float raised, float kick, float reload, float run) {
+    }
+
+    /** Somebody has fired. */
+    public static void fired(LivingEntity shooter) {
+        ALL.computeIfAbsent(shooter, e -> new GunStance()).shotAt = shooter.tickCount;
+    }
+
+    public static void mark(Avatar avatar, AvatarRenderState state, float partialTick) {
+        boolean holds = avatar.getMainHandItem().getItem() instanceof GunItem && !avatar.isPassenger() && !avatar.isVisuallySwimming()
+                && !avatar.isFallFlying() && !avatar.isSleeping();
+        state.setData(POSE, holds ? ALL.computeIfAbsent(avatar, e -> new GunStance()).at(avatar, avatar.tickCount + partialTick) : null);
+    }
+
+    private Pose at(Avatar avatar, float now) {
+        float passed = Math.clamp(now - seenAt, 0, 20);
+        seenAt = now;
+        int length = GunHandling.reloadOf(avatar);
+        reloadAt = length == 0 ? -1 : reloadAt < 0 ? now : reloadAt;
+        float reload = length == 0 ? -1 : Math.clamp((now - reloadAt) / length, 0, 1);
+        boolean up = avatar.isUsingItem() || now - shotAt < ALERT || reload >= 0;
+        raised = Math.clamp(raised + (up ? passed / RISES : -passed / SINKS), 0, 1);
+        if (now - shotAt < 1) {
+            raised = 1; // nobody fires at their own feet
+        }
+        float since = Math.max(0, now - shotAt);
+        return new Pose(Mth.smoothstep(raised), since < 8 ? (float) Math.exp(-since / 1.4) : 0, reload, avatar.isSprinting() ? 1 : 0);
+    }
+
+    public static void pose(PlayerModel model, AvatarRenderState state) {
+        @Nullable Pose pose = state.getData(POSE);
+        if (pose == null) {
+            return;
+        }
+        // Worked out for the right hand. For the left one everything is mirrored
+        int hand = state.mainArm == HumanoidArm.RIGHT ? 1 : -1;
+        ModelPart back = hand == 1 ? model.rightArm : model.leftArm;
+        ModelPart front = hand == 1 ? model.leftArm : model.rightArm;
+        float up = pose.raised;
+        float breath = Mth.sin(state.ageInTicks * 0.07f) * 0.015f;
+        float step = Mth.cos(state.walkAnimationPos * 0.6662f) * Math.min(1, state.walkAnimationSpeed) * (1 - up);
+        float pitch = Mth.lerp(up, 0.72f + 0.25f * model.head.xRot - 0.12f * pose.run, model.head.xRot);
+        float yaw = Mth.lerp(up, 0.35f * hand * model.head.yRot - 0.42f - 0.12f * pose.run, hand * model.head.yRot - 0.06f);
+        float busy = pose.reload < 0 ? 0 : Mth.smoothstep(Math.clamp(Math.min(pose.reload / 0.12f, (1 - pose.reload) / 0.12f), 0, 1));
+        pitch += breath + 0.07f * step - 0.10f * pose.kick - 0.16f * busy;
+        yaw += 0.10f * step;
+
+        // Model space: x to the left, y down, z back
+        Vector3f way = new Vector3f(Mth.sin(-yaw) * Mth.cos(pitch), Mth.sin(pitch), -Mth.cos(yaw) * Mth.cos(pitch));
+        aim(back, way, hand);
+        // From one shoulder along the arm and the gun to where the other hand should be
+        Vector3f grip = new Vector3f(way).mul(ARM).add(-2 * SHOULDER, 0, 0);
+        Vector3f reach = new Vector3f(way).mul(HANDGUARD).add(grip);
+        if (busy > 0) {
+            Vector3f magazine = new Vector3f(way).mul(MAGAZINE).add(grip).add(0, 3, 0);
+            float down = Mth.smoothstep(Math.clamp(Math.min((pose.reload - 0.16f) / 0.12f, (0.62f - pose.reload) / 0.14f), 0, 1));
+            reach.lerp(magazine, busy).lerp(BELT, down);
+        }
+        aim(front, reach.normalize(), hand);
+        model.head.zRot += 0.10f * up * hand * (1 - busy); // the cheek on the stock
+    }
+
+    /** Turns an arm, which hangs down by itself, to point along a direction. */
+    private static void aim(ModelPart arm, Vector3f way, int hand) {
+        arm.xRot = -(float) Math.acos(Math.clamp(way.y, -1f, 1f));
+        arm.yRot = (float) Math.atan2(-way.x * hand, -way.z);
+        arm.zRot = 0;
+    }
+}

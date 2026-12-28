@@ -1,0 +1,197 @@
+package com.conasg.modernwarfare.mc.client.gun;
+
+import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.GunMotion;
+import com.conasg.modernwarfare.core.gun.GunSway;
+import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * The gun as its owner sees it, with both hands on it. The numbers of the sight must match {@code build_rifle.py}. The red
+ * dot is where the line from the eye along the barrel crosses the glass, so it stays true however the gun moves.
+ */
+public final class GunView {
+
+    private static final RenderType GLOW = RenderTypes.eyes(ModernWarfare.id("textures/entity/white.png"));
+
+    private static final float SIGHT = 0.120f;
+    private static final float SIGHT_Z = -0.035f;
+    private static final float GLASS = 0.0168f;
+    /** How far the glass is from the eye. */
+    private static final float RELIEF = 0.175f;
+    private static final float DOT = 0.00062f;
+
+    private static final Vector3f AT_HIP = new Vector3f(0.165f, -0.205f, -0.42f);
+    private static final Vector3f GRIP = new Vector3f(0.004f, -0.052f, 0.052f);
+    private static final Vector3f RIGHT_ELBOW = new Vector3f(0.34f, -0.62f, 0.86f);
+    private static final Vector3f ELBOW_OUT = new Vector3f(0.95f, -0.50f, 0.62f);
+    private static final Vector3f LEFT_ELBOW = new Vector3f(-0.40f, -0.62f, 0.74f);
+    private static final float ARM = 0.40f;
+    private static final float ARM_LONG = 1.05f;
+
+    /** How much of the swing of each step is left down the sight. */
+    private static final float STEPS = 0.06f;
+
+    private static final Matrix4f STILL = new Matrix4f();
+    /** How much of looking the gun over is shown, and the last moment of it, so that breaking it off is no jump. */
+    private static float looks;
+    private static double seen;
+
+    private GunView() {
+    }
+
+    /** Draws one of the player's bare or sleeved arms, hand at the bottom. */
+    public interface Arms {
+        void draw(PoseStack pose, HumanoidArm arm);
+    }
+
+    /**
+     * Remembers where the hands would be if they did not lag behind the eyes, nor swing from side to side with each step:
+     * so close to the eye, that would throw the sight right off what it is aimed at.
+     */
+    public static void remember(PoseStack pose) {
+        STILL.set(pose.last().pose());
+        STILL.setTranslation(STILL.m30() * STEPS, STILL.m31() * STEPS, STILL.m32() * STEPS);
+    }
+
+    /** @param lowered from 0 in place to 1 out of sight, while it is being taken out */
+    public static void submit(PoseStack pose, SubmitNodeCollector out, int light, float lowered, Arms arms) {
+        GunKind kind = GunHands.held();
+        if (kind == null) {
+            return;
+        }
+        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        float aim = GunHands.aimed(partial);
+        float run = GunHands.running(partial);
+        float hip = 1 - aim;
+        double twist = GunHands.recoil().twist();
+        float shove = (float) GunHands.recoil().shove();
+        float reload = GunHands.reloaded(partial);
+        boolean empty = GunHands.wasEmpty();
+        // The steps are shares of the short reload
+        double share = reload < 0 ? 0 : reload * kind.reloadTicks(empty) / (double) kind.reloadTicks(false);
+        double drawn = GunHands.drawn(partial);
+
+        pose.pushPose();
+        // Down the sight the gun must point exactly where the eye does
+        // While running the swing of the gun itself is enough
+        pose.last().pose().lerp(STILL, Math.max(aim, 0.6f * run));
+        // Until it is drawn the game still puts away what was held before
+        boolean coming = drawn < GunMotion.DRAW.end();
+        pose.translate(Mth.lerp(aim, AT_HIP.x, 0), Mth.lerp(aim, AT_HIP.y, -SIGHT) - (coming ? 0 : 0.55f * lowered), Mth.lerp(aim, AT_HIP.z, -RELIEF - SIGHT_Z));
+        sway(pose, GunHands.sway(), partial, run, hip);
+        pose.rotate(Axis.YP.rotationDegrees(3.0f * hip));
+        if (coming) {
+            move(pose, GunMotion.DRAW.at(drawn), hip);
+        }
+        if (reload >= 0) {
+            move(pose, GunMotion.reload(share, empty), 1);
+        }
+        looks = Mth.lerp(0.25f, looks, GunHands.inspected(partial) > 0 ? 1 : 0);
+        if (looks > 0.01f) {
+            seen = GunHands.inspected(partial) > 0 ? GunHands.inspected(partial) : seen;
+            move(pose, GunMotion.INSPECT.at(seen), looks * hip);
+        }
+        pose.translate(0, 0.004f * shove * hip, shove * Mth.lerp(aim, 0.048f, 0.018f));
+        pose.rotate(Axis.XP.rotationDegrees(shove * Mth.lerp(aim, 3.2f, 0.35f)));
+        pose.rotate(Axis.ZP.rotationDegrees((float) twist * Mth.lerp(aim, 4.5f, 0.5f)));
+        pose.rotate(Axis.YP.rotationDegrees((float) twist * 1.2f * hip));
+
+        GunMeshes meshes = GunMeshes.of(kind);
+        meshes.submitGun(pose, out, light);
+        Vector3f left = vector(reload < 0 ? GunMotion.front() : GunMotion.hand(share, empty));
+        pose.pushPose();
+        if (reload >= 0 && GunMotion.isMagazineInHand(share)) {
+            Vector3f gone = new Vector3f(left).sub(vector(GunMotion.magazine()));
+            pose.translate(gone.x, gone.y, gone.z);
+            pose.rotate(Axis.XP.rotationDegrees(55 * gone.y)); // tips over as it goes down
+        }
+        meshes.submitMagazine(pose, out, light);
+        pose.popPose();
+        if (aim > 0.5f) {
+            redDot(pose, out);
+        }
+        // The elbow goes out to the side while there is something to see behind it
+        float busy = reload < 0 ? looks * hip : Mth.smoothstep(Math.clamp(Math.min(reload / 0.14f, (1 - reload) / 0.14f), 0, 1));
+        arm(pose, arms, HumanoidArm.RIGHT, GRIP, new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy));
+        arm(pose, arms, HumanoidArm.LEFT, left, LEFT_ELBOW);
+        pose.popPose();
+    }
+
+    private static Vector3f vector(double[] at) {
+        return new Vector3f((float) at[0], (float) at[1], (float) at[2]);
+    }
+
+    /** What the body does to the gun: steps, landings and sidesteps. */
+    private static void sway(PoseStack pose, GunSway sway, float partial, float run, float hip) {
+        float lean = (float) sway.lean(partial);
+        float sink = (float) sway.sink(partial);
+        double stride = sway.stride(partial);
+        float side = (float) Math.sin(stride);
+        float bounce = (float) Math.cos(2 * stride);
+        pose.translate(-0.012f * lean * hip, -0.055f * sink * hip, 0);
+        pose.rotate(Axis.ZP.rotationDegrees(-3.5f * lean * hip));
+        pose.rotate(Axis.XP.rotationDegrees(5f * sink * hip));
+        // Running: carried across the body, swinging with the shoulders
+        pose.translate((-0.05f + 0.026f * side) * run, (0.018f + 0.006f * bounce) * run, 0.02f * run);
+        pose.rotate(Axis.YP.rotationDegrees((34 + 5 * side) * run));
+        pose.rotate(Axis.XP.rotationDegrees((-14 + 2.5f * bounce) * run));
+        pose.rotate(Axis.ZP.rotationDegrees((8 - 4 * side) * run));
+    }
+
+    /** Moves the gun by a pose of {@link GunMotion}, or by a part of it. */
+    private static void move(PoseStack pose, double[] by, float share) {
+        pose.translate(by[0] * share, by[1] * share, by[2] * share);
+        pose.rotate(Axis.YP.rotationDegrees((float) by[4] * share));
+        pose.rotate(Axis.XP.rotationDegrees((float) by[3] * share));
+        pose.rotate(Axis.ZP.rotationDegrees((float) by[5] * share));
+    }
+
+    private static void redDot(PoseStack pose, SubmitNodeCollector out) {
+        Vector3f eye = pose.last().pose().invertAffine(new Matrix4f()).mul(STILL).transformPosition(new Vector3f());
+        float x = eye.x;
+        float y = eye.y - SIGHT;
+        if (x * x + y * y > GLASS * GLASS) {
+            return; // the eye is not behind it
+        }
+        out.submitCustomGeometry(pose, GLOW, (p, vc) -> {
+            for (int i = 0; i < 2; i++) { // a sharp middle in a faint glow
+                float r = i == 0 ? 1.7f * DOT : DOT;
+                int colour = i == 0 ? 0xFFC0140C : 0xFFFF5038;
+                float cut = r * 0.42f;
+                float[][] rows = {{-r, -cut, cut}, {-cut, cut, r}, {cut, r, cut}}; // from, to, and how wide to either side
+                for (float[] row : rows) {
+                    float[][] corners = {{-row[2], row[0]}, {row[2], row[0]}, {row[2], row[1]}, {-row[2], row[1]}};
+                    for (float[] c : corners) {
+                        vc.addVertex(p, eye.x + c[0], eye.y + c[1], SIGHT_Z + i * 0.0002f).setColor(colour).setUv(0.5f, 0.5f)
+                                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(p, 0, 0, 1);
+                    }
+                }
+            }
+        });
+    }
+
+    /** Puts an arm so that the hand is at one place on the gun and the elbow off toward another. */
+    private static void arm(PoseStack pose, Arms arms, HumanoidArm which, Vector3f hand, Vector3f elbow) {
+        pose.pushPose();
+        pose.translate(hand.x, hand.y, hand.z);
+        // The model hangs down its +Y, from the shoulder at 2 to the fingers at 12 sixteenths, 6 sixteenths off its middle
+        pose.rotate(new Quaternionf().rotationTo(new Vector3f(0, -1, 0), new Vector3f(elbow).normalize()));
+        pose.scale(ARM, ARM_LONG, ARM);
+        pose.translate((which == HumanoidArm.RIGHT ? 6 : -6) / 16f, -11f / 16, 0);
+        arms.draw(pose, which);
+        pose.popPose();
+    }
+}

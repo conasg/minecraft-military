@@ -1,5 +1,11 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.gun.GunStance;
+import com.conasg.modernwarfare.mc.gun.GunItem;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
@@ -40,6 +46,7 @@ public abstract class AvatarRendererMixin {
             at = @At("TAIL"))
     private void modernWarfare$leanWithVehicle(Avatar avatar, AvatarRenderState state, float partialTick,
                                                CallbackInfo ci) {
+        GunStance.mark(avatar, state, partialTick);
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);
         }
@@ -58,6 +65,15 @@ public abstract class AvatarRendererMixin {
         Quaternionf tilt = state.getData(VehicleRenderer.SEAT_TILT);
         if (tilt != null) {
             poseStack.rotate(tilt);
+        }
+    }
+
+    /** Keeps the game from swinging the arms of somebody with a gun. {@link GunStance} then puts them on it. */
+    @Inject(method = "getArmPose(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/client/model/HumanoidModel$ArmPose;",
+            at = @At("HEAD"), cancellable = true)
+    private static void modernWarfare$shoulderGun(Avatar avatar, ItemStack stack, InteractionHand hand, CallbackInfoReturnable<HumanoidModel.ArmPose> cir) {
+        if (hand == InteractionHand.MAIN_HAND && stack.getItem() instanceof GunItem) {
+            cir.setReturnValue(HumanoidModel.ArmPose.CROSSBOW_HOLD);
         }
     }
 }

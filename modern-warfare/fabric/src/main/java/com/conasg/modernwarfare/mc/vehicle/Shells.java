@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
@@ -58,11 +59,14 @@ public final class Shells {
     private static final double JET_REACH = 3.0;
     /** The charge goes off this far short, so that the thing it struck does not swallow the blast. */
     private static final double SHORT = 0.3;
+    /** How far below the eyes a head ends. */
+    private static final double NECK = 0.16;
     /** A damaged block is as good as new after this many ticks without another hit. */
     private static final int FORGET = 1200;
     /** Being struck by one. If somebody in a vehicle is, it has been through the wall already. */
     private static final ResourceKey<DamageType> HIT = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell"));
     private static final ResourceKey<DamageType> BULLET = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("bullet"));
+    private static final ResourceKey<DamageType> GUNSHOT = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("gunshot"));
     private static final ResourceKey<DamageType> JET = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("tow"));
     private static final ResourceKey<DamageType> SPLINTERS =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell_burst"));
@@ -77,6 +81,8 @@ public final class Shells {
     private static final class Flight {
         final int id = nextId++;
         final ServerLevel level;
+        /** Null for a gun that somebody carries. */
+        @Nullable
         final VehicleEntity gun;
         final Entity gunner;
         final ShellKind kind;
@@ -87,7 +93,7 @@ public final class Shells {
         @Nullable
         BlockPos inside;
 
-        Flight(ServerLevel level, VehicleEntity gun, Entity gunner, ShellKind kind, Vec3 at, Vec3 velocity) {
+        Flight(ServerLevel level, @Nullable VehicleEntity gun, Entity gunner, ShellKind kind, Vec3 at, Vec3 velocity) {
             this.level = level;
             this.gun = gun;
             this.gunner = gunner;
@@ -147,19 +153,34 @@ public final class Shells {
         ShellPayloads.tell(level, muzzle, new ShellPayloads.Shot(shell.id, gun.getId(), kind, muzzle, shell.velocity));
     }
 
+    /** A bullet from a gun in somebody's hands. It starts at the eye, or one held round a corner would hit the corner. */
+    public static void fireByHand(ServerLevel level, LivingEntity shooter, ShellKind kind, Vec3 eye, Vec3 way) {
+        Flight bullet = new Flight(level, null, shooter, kind, eye, way.scale(kind.speed()));
+        FLYING.add(bullet);
+        ShellPayloads.tell(level, eye, new ShellPayloads.Shot(bullet.id, shooter.getId(), kind, eye, bullet.velocity));
+    }
+
     /** The jet from a missile's warhead: a few blocks long, and over at once. */
     static void jet(ServerLevel level, VehicleEntity gun, Entity gunner, Vec3 from, Vec3 way) {
         fly(new Flight(level, gun, gunner, ShellKind.MISSILE, from, way.scale(ShellKind.MISSILE.speed())));
     }
 
     static boolean isShot(DamageSource source) {
-        return source.is(HIT) || source.is(BULLET) || source.is(JET);
+        return source.is(HIT) || source.is(BULLET) || source.is(GUNSHOT) || source.is(JET);
     }
 
     /** Whether a shell from this vehicle stops for something. */
     static boolean canHit(VehicleEntity gun, Entity other) {
         return other != gun && !other.isSpectator() && other.isPickable() && !(other instanceof ItemEntity)
                 && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity) && !gun.holds(other);
+    }
+
+    private static boolean isInTheWay(Flight shell, Entity other) {
+        if (shell.gun != null) {
+            return canHit(shell.gun, other);
+        }
+        return other != shell.gunner && other != shell.gunner.getVehicle() && !other.isSpectator() && other.isPickable()
+                && !(other instanceof ItemEntity) && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity);
     }
 
     /** What share of the way from one point to the other it meets an entity. More than 1 if it does not. */
@@ -247,7 +268,7 @@ public final class Shells {
             }
             return null;
         }, list -> null);
-        for (Entity other : shell.level.getEntities(shell.gun, new AABB(from, to).inflate(1), e -> canHit(shell.gun, e))) {
+        for (Entity other : shell.level.getEntities(shell.gun, new AABB(from, to).inflate(1), e -> isInTheWay(shell, e))) {
             double along = strikes(other, from, to);
             if (along <= 1) {
                 found.add(new Obstacle(along, other, null, Direction.UP));
@@ -311,11 +332,12 @@ public final class Shells {
     /** @return what it did to a vehicle, or null if it is not one */
     @Nullable
     private static VehicleDamage.Strike strike(Flight shell, Entity other, Vec3 where) {
-        DamageSource source = damage(shell, shell.kind == ShellKind.BULLET ? BULLET : shell.kind == ShellKind.MISSILE ? JET : HIT, where.subtract(shell.velocity.normalize()));
+        DamageSource source = damage(shell, shell.kind.isHandheld() ? GUNSHOT : shell.kind == ShellKind.BULLET ? BULLET : shell.kind == ShellKind.MISSILE ? JET : HIT, where.subtract(shell.velocity.normalize()));
         if (other instanceof VehicleEntity vehicle) {
             return vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
         }
-        other.hurtServer(shell.level, source, (float) shell.kind.onBodies());
+        boolean head = shell.kind.isHandheld() && other instanceof LivingEntity && where.y >= other.getEyeY() - NECK;
+        other.hurtServer(shell.level, source, (float) (shell.kind.onBodies() * (head ? GunKind.HEAD : 1)));
         return null;
     }
 

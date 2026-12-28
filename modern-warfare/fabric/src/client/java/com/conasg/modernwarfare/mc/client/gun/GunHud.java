@@ -1,0 +1,43 @@
+package com.conasg.modernwarfare.mc.client.gun;
+
+import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.mc.gun.GunItem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+
+/** How many rounds are in the gun and in the player's pockets, beside the hotbar. */
+public final class GunHud {
+
+    private static final int BESIDE_THE_HOTBAR = 98;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int GREY = 0xFFB8BDC0;
+    private static final int RED = 0xFFFF5A46;
+    private static final int AMBER = 0xFFFFD24A;
+    /** From here on the number turns red. */
+    private static final int LOW = 5;
+
+    private GunHud() {
+    }
+
+    public static void draw(GuiGraphicsExtractor g) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        GunKind kind = GunHands.held();
+        if (kind == null || player == null) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        int rounds = GunItem.rounds(stack);
+        int x = g.guiWidth() / 2 + BESIDE_THE_HOTBAR;
+        int y = g.guiHeight() - 20;
+        String loaded = Integer.toString(rounds);
+        g.text(mc.font, loaded, x, y, rounds <= LOW ? RED : WHITE, true);
+        g.text(mc.font, " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind)), x + mc.font.width(loaded), y, GREY, true);
+        boolean reloads = GunHands.isReloading();
+        g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (reloads ? "reloading" : GunItem.isAutomatic(stack) ? "automatic" : "single")),
+                x, y + 10, reloads ? AMBER : GREY, true);
+    }
+}

@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.core.charge.ChargeKind;
 import com.conasg.modernwarfare.mc.charge.DetonatorItem;
 import com.conasg.modernwarfare.mc.charge.ChargeItem;
@@ -116,6 +118,10 @@ public final class ModernWarfareRegistries {
     /** Which tubes of a part-used launch pod are full, one bit for each. */
     public static final DataComponentType<Integer> POD_TUBES = registerDataComponent("pod_tubes", Codec.INT,
             net.minecraft.network.codec.ByteBufCodecs.VAR_INT);
+    public static final DataComponentType<Integer> GUN_ROUNDS = registerDataComponent("gun_rounds", Codec.INT,
+            net.minecraft.network.codec.ByteBufCodecs.VAR_INT);
+    public static final DataComponentType<Boolean> GUN_AUTOMATIC = registerDataComponent("gun_automatic", Codec.BOOL,
+            net.minecraft.network.codec.ByteBufCodecs.BOOL);
     public static final DataComponentType<MunitionConfig> MUNITION_CONFIG =
             registerDataComponent("munition_config", MunitionConfig.CODEC, MunitionConfig.STREAM_CODEC);
     public static final DataComponentType<Double> FIELD_BATTERY_CHARGE =
@@ -483,6 +489,8 @@ public final class ModernWarfareRegistries {
             registerCruiseRound("cruise_missile_napalm", () -> new NapalmWarhead(12.0, 6.0));
 
     public static final Item INTERCEPTOR_ROCKET_ITEM = registerItem("interceptor_rocket", Item::new);
+    public static final Item ASSAULT_RIFLE = registerItem("assault_rifle", props -> new GunItem(props, GunKind.ASSAULT_RIFLE));
+    public static final Item RIFLE_ROUNDS = registerItem("rifle_rounds", Item::new);
     public static final Item FRAG_GRENADE = registerGrenade(GrenadeKind.FRAG);
     /** Also what a vehicle's smoke tubes take. */
     public static final Item SMOKE_GRENADE_ITEM = registerGrenade(GrenadeKind.SMOKE);

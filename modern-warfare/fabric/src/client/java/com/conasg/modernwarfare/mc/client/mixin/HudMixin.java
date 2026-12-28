@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.gun.GunHands;
+import com.conasg.modernwarfare.mc.client.gun.GunHud;
+import net.minecraft.client.Minecraft;
 import com.conasg.modernwarfare.mc.client.FpvHud;
 import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
 import com.conasg.modernwarfare.mc.client.vehicle.CockpitHands;
@@ -36,6 +39,14 @@ public abstract class HudMixin {
         }
     }
 
+    /** The dot in the gun's sight takes its place. */
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    private void modernWarfare$aimDownTheSight(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        if (GunHands.aimed(1.0f) > 0.3f && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
     private void mw$suppressTabListForWorkspace(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
                                                 CallbackInfo ci) {
@@ -52,6 +63,7 @@ public abstract class HudMixin {
             FlightHud.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
             CockpitHands.draw(graphics);
             VehicleKeys.draw(graphics);
+            GunHud.draw(graphics);
             LoaderHands.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
             com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.renderIfHeld(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
         }

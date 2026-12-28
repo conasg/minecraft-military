@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.mc.client.gun.GunHands;
+import com.conasg.modernwarfare.mc.client.gun.GunStance;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.flight.Conv;
@@ -37,7 +41,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Cannon and machine-gun fire as seen and heard: the flash, the glowing shells, and what they do where they land. */
-final class ShellEffects {
+public final class ShellEffects {
 
     private static final double SPEED_OF_SOUND = 343.0;
     /** From here on the crack is gone and only the thump is left. */
@@ -107,6 +111,25 @@ final class ShellEffects {
             };
         }
 
+        /** In front of somebody's shoulder, or straight ahead of an eye that looks down the sight. */
+        static Muzzle of(LivingEntity shooter) {
+            return new Muzzle() {
+                @Override
+                public com.conasg.modernwarfare.core.math.Vec3 at(float partialTick) {
+                    Vec3 look = shooter.getViewVector(partialTick);
+                    Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
+                    float aim = shooter == Minecraft.getInstance().player ? GunHands.aimed(partialTick) : 0;
+                    return Conv.core(shooter.getEyePosition(partialTick).add(look.scale(0.85 + 0.15 * (1 - aim)))
+                            .add(right.scale(0.145 * (1 - aim))).add(right.cross(look).scale(-0.085 - 0.06 * (1 - aim))));
+                }
+
+                @Override
+                public com.conasg.modernwarfare.core.math.Vec3 way(float partialTick) {
+                    return Conv.core(shooter.getViewVector(partialTick));
+                }
+            };
+        }
+
         static Muzzle of(VehicleArms arms) {
             return new Muzzle() {
                 @Override
@@ -130,6 +153,8 @@ final class ShellEffects {
         final float size;
         final long seed = SmokePuffs.RNG.nextLong();
         double age;
+        /** Not yet, for a new one. However slow the frames come, every flash is drawn once. */
+        boolean shown;
 
         Flash(@Nullable Muzzle gun, Vec3 at, float size) {
             this.gun = gun;
@@ -159,6 +184,10 @@ final class ShellEffects {
     private static void shot(ShellPayloads.Shot shot) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
+            return;
+        }
+        if (shot.kind().isHandheld()) {
+            byHand(mc, shot);
             return;
         }
         if (shot.kind() == ShellKind.MISSILE) {
@@ -224,6 +253,41 @@ final class ShellEffects {
         }
         if (near < 0.98f) {
             play(howitzer ? ModernWarfareSounds.HOWITZER_FAR : big ? ModernWarfareSounds.TANK_GUN_FAR : ModernWarfareSounds.CANNON_FAR, shot.muzzle(), 1 - 0.8f * near, away);
+        }
+    }
+
+    /** From a gun in somebody's hands. The player at this computer has seen and heard their own already. */
+    private static void byHand(Minecraft mc, ShellPayloads.Shot shot) {
+        Entity shooter = mc.level == null ? null : mc.level.getEntity(shot.vehicle());
+        boolean mine = shooter != null && shooter == mc.player;
+        Vec3 from = shooter instanceof LivingEntity body ? Conv.mc(Muzzle.of(body).at(1.0f)) : shot.muzzle();
+        if (shot.id() % GLOWING == 0) {
+            TRACERS.put(shot.id(), new Tracer(from, shot.velocity(), shot.kind(), LONGEST));
+        }
+        if (!mine) {
+            fired(mc, shooter instanceof LivingEntity body ? body : null, from, shot.velocity().normalize());
+        }
+    }
+
+    /** The player at this computer has pulled the trigger. */
+    public static void firedByMe(LocalPlayer player) {
+        fired(Minecraft.getInstance(), player, Conv.mc(Muzzle.of(player).at(1.0f)), player.getLookAngle());
+    }
+
+    private static void fired(Minecraft mc, @Nullable LivingEntity shooter, Vec3 muzzle, Vec3 way) {
+        if (shooter != null) {
+            GunStance.fired(shooter);
+        }
+        FLASHES.add(new Flash(shooter == null ? null : Muzzle.of(shooter), muzzle, 0.30f));
+        SmokePuffs.add(muzzle.add(way.scale(0.1)), way.scale(2.2).add(SmokePuffs.jitter(0.25)).add(0, 0.35, 0),
+                3.0f, 0.05f, 0.32f, 0.5f, SmokePuffs.Look.grey(WHITE, 0.10f), 0f, 0);
+        double away = ears(mc).distanceTo(muzzle);
+        float near = (float) Mth.clamp(1.4 - away / FAR, 0.0, 1.0);
+        if (near > 0.02f) {
+            play(ModernWarfareSounds.RIFLE_FIRE, muzzle, near, away);
+        }
+        if (near < 0.98f) {
+            play(ModernWarfareSounds.RIFLE_FAR, muzzle, 1 - 0.8f * near, away);
         }
     }
 
@@ -343,7 +407,7 @@ final class ShellEffects {
         if (burst.kind().bursts()) {
             FLASHES.add(new Flash(null, burst.at().add(out.scale(0.1)), 1.5f));
             play(ModernWarfareSounds.SHELL_BURST, burst.at(), 1.0f, away);
-        } else if (burst.kind() == ShellKind.BULLET) {
+        } else if (burst.kind().isBullet()) {
             if (steel) {
                 FLASHES.add(new Flash(null, burst.at().add(out.scale(0.05)), 0.3f));
             }
@@ -363,7 +427,7 @@ final class ShellEffects {
         if (!block.isAir()) {
             dust(level, block, burst);
         } else if (steel) {
-            for (int i = 0; i < (burst.kind() == ShellKind.BULLET ? 2 : 6); i++) {
+            for (int i = 0; i < (burst.kind().isBullet() ? 2 : 6); i++) {
                 Vec3 way = out.add(SmokePuffs.jitter(0.5)).scale(0.35);
                 level.addParticle(ParticleTypes.ELECTRIC_SPARK, true, true, burst.at().x, burst.at().y, burst.at().z, way.x, way.y, way.z);
             }
@@ -380,7 +444,7 @@ final class ShellEffects {
     /** One that gets through leaves a dark puff at the hole. One that comes in flat and does not is flung off again. */
     private static void onSteel(ShellPayloads.Burst burst, @Nullable Tracer tracer) {
         if (burst.through()) {
-            for (int i = 0; i < (burst.kind() == ShellKind.BULLET ? 1 : 4); i++) {
+            for (int i = 0; i < (burst.kind().isBullet() ? 1 : 4); i++) {
                 SmokePuffs.add(burst.at().add(burst.out().scale(0.1)), burst.out().scale(1.4).add(SmokePuffs.jitter(0.5)).add(0, 0.5, 0),
                         2.4f, 0.12f, 0.7f, 1.0f + SmokePuffs.RNG.nextFloat() * 0.6f, SmokePuffs.Look.grey(0.16f, 0.5f).hot(0.7f), 0f, 0);
             }
@@ -400,7 +464,7 @@ final class ShellEffects {
         float red = 0.35f + 0.65f * ((colour >> 16) & 0xFF) / 255f;
         float green = 0.35f + 0.65f * ((colour >> 8) & 0xFF) / 255f;
         float blue = 0.35f + 0.65f * (colour & 0xFF) / 255f;
-        int puffs = burst.kind().bursts() ? 5 : burst.kind() == ShellKind.BULLET ? 1 : 3;
+        int puffs = burst.kind().bursts() ? 5 : burst.kind().isBullet() ? 1 : 3;
         for (int i = 0; i < puffs; i++) {
             SmokePuffs.add(burst.at().add(burst.out().scale(0.15)),
                     burst.out().scale(2.6 + SmokePuffs.RNG.nextDouble() * 2).add(SmokePuffs.jitter(0.9)).add(0, 0.5, 0),
@@ -459,7 +523,7 @@ final class ShellEffects {
                 Vec3 tail = head.subtract(way.scale(back));
                 // Far off it would be thinner than a dot on the screen
                 float wide = (float) Math.max(0.05, head.length() * 0.0011 / com.conasg.modernwarfare.mc.client.vehicle.GunnerSight.magnification())
-                        * (t.kind == ShellKind.BULLET ? 0.5f : t.kind.recoil() > 0 ? 1.7f : 1);
+                        * (t.kind.isBullet() ? 0.5f : t.kind.recoil() > 0 ? 1.7f : 1);
                 float green = t.kind.bursts() || t.kind == ShellKind.ROCKET ? 0.40f : 0.18f;
                 CiwsTracerRenderer.drawStreak(vc, entry.pose(), (float) tail.x, (float) tail.y, (float) tail.z,
                         (float) head.x, (float) head.y, (float) head.z, wide * 1.9f, 1.0f, green, 0.06f, 0.5f);
@@ -519,6 +583,10 @@ final class ShellEffects {
             t.age += dt;
             t.velocity = t.velocity.add(0, -ShellKind.GRAVITY * dt, 0);
         }
-        FLASHES.removeIf(flash -> (flash.age += dt) >= flash.life());
+        FLASHES.removeIf(flash -> {
+            flash.age += flash.shown ? dt : 0;
+            flash.shown = true;
+            return flash.age >= flash.life();
+        });
     }
 }

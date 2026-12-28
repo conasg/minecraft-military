@@ -53,3 +53,21 @@ Left for later: dropping mines from the bomber drone, shells that scatter them, 
 - Traps on every second block let people through and stop any vehicle.
 - C4 or a big shell beside them destroys traps, and clears wire some 2 blocks around. A hand grenade does nothing to a trap.
 - All of them are lost when the ground under them goes.
+
+## Guns
+
+The models are ones that many European armies carry. In the game they have plain names.
+
+| | Assault Rifle (HK416) |
+|---|---|
+| Rounds | 30, 5.56 mm. Loose rounds go in by themselves with a reload |
+| Fires | Single shots or 10 a second (`B`) |
+| Hurts | 7, or 14 in the head. A player without armour falls to three hits |
+| Goes through | One plank or one body. Not stone |
+| Aimed and still | Hits a player at 100 blocks. Walking, jumping and firing from the hip spoil the aim, crouching helps |
+| Recoil | Each shot lifts the eye. A little over half comes back by itself, the rest has to be pulled down |
+| Reload | 2.2 s, or 2.9 s when empty. Putting the gun away stops it, and no rounds are lost |
+
+Right click aims, left click fires, `R` reloads, `U` looks the gun over. Pulling the trigger of an empty gun starts a reload too. Night vision and thermal goggles work while aiming.
+
+Still to come: the light machine gun, which takes the same rounds, and the marksman rifle.

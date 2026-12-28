@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleKeys;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -41,7 +42,7 @@ public abstract class KeyMappingMixin {
     /** The game's list of controls marks two bindings on one key in red. These may share. */
     @Inject(method = "same", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$mayShare(KeyMapping other, CallbackInfoReturnable<Boolean> cir) {
-        if (VehicleKeys.areApart((KeyMapping) (Object) this, other)) {
+        if (VehicleKeys.areApart((KeyMapping) (Object) this, other) || GunHands.areApart((KeyMapping) (Object) this, other)) {
             cir.setReturnValue(false);
         }
     }

@@ -235,6 +235,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
 
         VehicleDriver.register();
         ShellEffects.register();
+        com.conasg.modernwarfare.mc.client.gun.GunClient.register();
         Hearing.register();
         com.conasg.modernwarfare.mc.client.vehicle.ThreatHud.register();
         registerEntityRenderers();
