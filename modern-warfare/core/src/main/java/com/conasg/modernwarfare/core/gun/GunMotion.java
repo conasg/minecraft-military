@@ -14,7 +14,8 @@ public final class GunMotion {
 
     private static final double[] GRIP = {0.004, -0.052, 0.052};
     private static final Map<GunKind, GunMotion> ALL = new EnumMap<>(Map.of(
-            GunKind.ASSAULT_RIFLE, rifle(), GunKind.LIGHT_MACHINE_GUN, machineGun()));
+            GunKind.ASSAULT_RIFLE, rifle(GunKind.ASSAULT_RIFLE, new double[] {-0.012, -0.034, -0.300}, new double[] {-0.006, -0.130, -0.105}, 1),
+            GunKind.MARKSMAN_RIFLE, rifle(GunKind.MARKSMAN_RIFLE, new double[] {-0.012, -0.012, -0.330}, new double[] {-0.006, -0.112, -0.100}, 1.25), GunKind.LIGHT_MACHINE_GUN, machineGun()));
 
     private final double out;
     private final double in;
@@ -52,14 +53,12 @@ public final class GunMotion {
         return kind.reloadTicks(true) / (double) kind.reloadTicks(false);
     }
 
-    private static GunMotion rifle() {
-        GunKind kind = GunKind.ASSAULT_RIFLE;
+    /** @param slow how much longer it takes to bring up than a short rifle */
+    private static GunMotion rifle(GunKind kind, double[] front, double[] magazine, double slow) {
         double out = ReloadStep.OUT.share(kind);
         double in = ReloadStep.IN.share(kind);
         double bolt = ReloadStep.BOLT.share(kind);
         double end = emptyEnd(kind);
-        double[] front = {-0.012, -0.034, -0.300};
-        double[] magazine = {-0.006, -0.130, -0.105};
         double[] boltCatch = {-0.036, 0.006, -0.036}; // on the left. It lets the bolt go forward
         // The gun answers whatever the hand does to it: it dips as the magazine is torn out and jumps as the new one goes home
         double[][] change = {
@@ -100,9 +99,9 @@ public final class GunMotion {
         // Brought up from below, a touch too far, and settled
         Track draw = new Track(new double[][] {
                 {0, 0.070, -0.420, 0.120, -34, 16, 26},
-                {0.24, 0.010, -0.050, 0.030, -4, 5, 9},
-                {0.38, -0.006, 0.016, -0.008, 3.5, -1.5, -3},
-                {0.58, 0, 0, 0, 0, 0, 0}});
+                {0.24 * slow, 0.010, -0.050, 0.030, -4, 5, 9},
+                {0.38 * slow, -0.006, 0.016, -0.008, 3.5, -1.5, -3},
+                {0.58 * slow, 0, 0, 0, 0, 0, 0}});
         // Turned over to look at one side and then the other
         Track inspect = new Track(new double[][] {
                 {0, 0, 0, 0, 0, 0, 0},

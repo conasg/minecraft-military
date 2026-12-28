@@ -39,6 +39,11 @@ public final class GunHud {
         g.text(mc.font, " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind)), x + mc.font.width(loaded), y, GREY, true);
         boolean reloads = GunHands.isReloading();
         boolean steady = GunHands.isRested();
+        if (GunHands.atScope(1.0f) > 0 && !reloads) {
+            String zoom = (int) GunHands.zoom() + "×  ";
+            g.text(mc.font, zoom, x, y + 10, GREY, true);
+            x += mc.font.width(zoom);
+        }
         g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (reloads ? "reloading" : steady ? "steady" : GunItem.isAutomatic(stack) ? "automatic" : "single")),
                 x, y + 10, reloads ? AMBER : steady ? GREEN : GREY, true);
     }

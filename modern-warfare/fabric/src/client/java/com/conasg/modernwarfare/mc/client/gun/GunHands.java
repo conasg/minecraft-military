@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
+import com.conasg.modernwarfare.core.gun.Breath;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.GunMotion;
 import com.conasg.modernwarfare.core.gun.GunSway;
@@ -46,6 +47,9 @@ public final class GunHands {
     private static final Trigger TRIGGER = new Trigger();
     private static final Recoil RECOIL = new Recoil();
     private static final GunSway SWAY = new GunSway();
+    private static final Breath BREATH = new Breath();
+    /** From here on the eye is at the scope and sees nothing but what that shows. */
+    private static final float AT_THE_SCOPE = 0.82f;
     @Nullable
     private static GunKind held;
     private static int slot;
@@ -64,6 +68,7 @@ public final class GunHands {
     private static Support support = Support.STANDING;
     private static float rest;
     private static float restBefore;
+    private static int zoom;
     private static long lastFrame;
 
     private GunHands() {
@@ -159,7 +164,37 @@ public final class GunHands {
         if (kind == null || (aim <= 0 && aimBefore <= 0)) {
             return 1;
         }
-        return 1 + (kind.magnification() - 1) * aimed(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
+        return 1 + (kind.zoom(zoom) - 1) * aimed(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
+    }
+
+    /** What the scope is set to. */
+    static double zoom() {
+        return held == null ? 1 : held.zoom(zoom);
+    }
+
+    /**
+     * How far the player has got into looking through a scope: 0 while the gun is on its way up, 1 with the eye right behind
+     * it.
+     */
+    public static float atScope(float partialTick) {
+        GunKind kind = held;
+        return kind == null || !kind.hasScope() || !Minecraft.getInstance().options.getCameraType().isFirstPerson() ? 0
+                : Math.max(0, (aimed(partialTick) - AT_THE_SCOPE) / (1 - AT_THE_SCOPE));
+    }
+
+    /** The mouse wheel has turned. Returns whether that was meant for the scope. */
+    public static boolean scroll(double by) {
+        GunKind kind = held;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (by == 0 || kind == null || player == null || !kind.hasScope() || aim <= 0.5f) {
+            return false;
+        }
+        int next = Math.clamp(zoom + (by > 0 ? 1 : -1), 0, kind.zooms() - 1);
+        if (next != zoom) {
+            zoom = next;
+            player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.2f, 1.6f);
+        }
+        return true;
     }
 
     private static boolean drain(KeyMapping key) {
@@ -209,7 +244,7 @@ public final class GunHands {
         boolean tapped = drain(mc.options.keyAttack) && mc.gui.screen() == null;
         ItemStack stack = player.getMainHandItem();
         boolean automatic = GunItem.isAutomatic(stack);
-        if (wantsMode && kind.hasSingle()) {
+        if (wantsMode && kind.hasChoice()) {
             automatic = !automatic;
             stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, automatic);
             ClientPlayNetworking.send(new GunHandling.Handle(false));
@@ -285,7 +320,14 @@ public final class GunHands {
         double seconds = Math.clamp((now - lastFrame) * 1e-9, 0, 0.1);
         lastFrame = now;
         Recoil.Turn turn = RECOIL.after(seconds);
-        if (held == null || (Math.abs(turn.up()) < 1e-5 && Math.abs(turn.right()) < 1e-5)) {
+        GunKind kind = held;
+        if (kind == null) {
+            BREATH.settle();
+        } else if (kind.hasScope()) {
+            Recoil.Turn drift = BREATH.after(seconds, kind.wanders(support) * aimed(1.0f));
+            turn = new Recoil.Turn(turn.up() + drift.up(), turn.right() + drift.right());
+        }
+        if (kind == null || (Math.abs(turn.up()) < 1e-7 && Math.abs(turn.right()) < 1e-7)) {
             return;
         }
         float pitch = Math.clamp(player.getXRot() - (float) turn.up(), -90f, 90f);

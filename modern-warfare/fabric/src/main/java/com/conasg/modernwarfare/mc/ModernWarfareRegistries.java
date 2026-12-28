@@ -491,6 +491,8 @@ public final class ModernWarfareRegistries {
     public static final Item INTERCEPTOR_ROCKET_ITEM = registerItem("interceptor_rocket", Item::new);
     public static final Item ASSAULT_RIFLE = registerItem("assault_rifle", props -> new GunItem(props, GunKind.ASSAULT_RIFLE));
     public static final Item LIGHT_MACHINE_GUN = registerItem("light_machine_gun", props -> new GunItem(props, GunKind.LIGHT_MACHINE_GUN));
+    public static final Item MARKSMAN_RIFLE = registerItem("marksman_rifle", props -> new GunItem(props, GunKind.MARKSMAN_RIFLE));
+    public static final Item MARKSMAN_ROUNDS = registerItem("marksman_rounds", Item::new);
     /** Up to 99 in one place, as a belt takes 200. */
     public static final Item RIFLE_ROUNDS = registerItem("rifle_rounds", props -> new Item(props.stacksTo(99)));
     public static final Item FRAG_GRENADE = registerGrenade(GrenadeKind.FRAG);

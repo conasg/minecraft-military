@@ -53,6 +53,11 @@ public final class GunGameTests {
         return player;
     }
 
+    /** Nobody ticks a mock player, so without that it would shoot from the hip and miss by chance. */
+    private static void aims(ServerPlayer player) {
+        check(player.getTicksUsingItem() >= 7, "aims for " + player.getTicksUsingItem() + " ticks");
+    }
+
     private static void shootAt(ServerPlayer player, Vec3 target) {
         Vec3 way = target.subtract(player.getEyePosition());
         GunHandling.fire(player, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
@@ -71,7 +76,7 @@ public final class GunGameTests {
         LivingEntity body = helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(4, 1, 4));
         LivingEntity head = helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(4, 1, 2));
         Cow covered = helper.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(6, 1, 6));
-        helper.startSequence().thenIdle(8).thenExecute(() -> shootAt(player, body.position().add(0, 0.9, 0)))
+        helper.startSequence().thenExecuteFor(8, player::doTick).thenExecute(() -> aims(player)).thenExecute(() -> shootAt(player, body.position().add(0, 0.9, 0)))
                 .thenIdle(5).thenExecute(() -> shootAt(player, head.getEyePosition()))
                 .thenIdle(5).thenExecute(() -> shootAt(player, covered.getBoundingBox().getCenter()))
                 .thenIdle(5).thenExecute(() -> {
@@ -160,5 +165,33 @@ public final class GunGameTests {
             check(GunItem.rounds(player.getMainHandItem()) == 198, "it holds " + GunItem.rounds(player.getMainHandItem()));
             check(GunItem.carried(player, GunKind.LIGHT_MACHINE_GUN) == 0, "all are in the belt");
         }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** Through two planks into a cow, not through stone, and one to the head is enough. */
+    public void marksmanRifleHits(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        ItemStack gun = new ItemStack(ModernWarfareRegistries.MARKSMAN_RIFLE);
+        gun.set(ModernWarfareRegistries.GUN_ROUNDS, 20);
+        player.setItemInHand(InteractionHand.MAIN_HAND, gun);
+        player.startUsingItem(InteractionHand.MAIN_HAND);
+        // Only at the height of the eye, as the bullet comes down past a third one below
+        helper.setBlock(new BlockPos(3, 2, 4), Blocks.OAK_PLANKS);
+        helper.setBlock(new BlockPos(4, 2, 4), Blocks.OAK_PLANKS);
+        for (int y = 1; y <= 2; y++) {
+            helper.setBlock(new BlockPos(5, y, 5), Blocks.STONE);
+            helper.setBlock(new BlockPos(5, y, 6), Blocks.STONE);
+        }
+        Cow behindWood = helper.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(6, 1, 4));
+        Cow behindStone = helper.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(6, 1, 6));
+        LivingEntity head = helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(4, 1, 2));
+        helper.startSequence().thenExecuteFor(10, player::doTick).thenExecute(() -> aims(player)).thenExecute(() -> shootAt(player, behindWood.getBoundingBox().getCenter()))
+                .thenIdle(6).thenExecute(() -> shootAt(player, behindStone.getBoundingBox().getCenter()))
+                .thenIdle(6).thenExecute(() -> shootAt(player, head.getEyePosition()))
+                .thenIdle(6).thenExecute(() -> {
+                    check(!behindWood.isAlive(), "a cow has 10, it lost " + lost(behindWood));
+                    check(lost(behindStone) <= 0, "stone should stop it");
+                    check(!head.isAlive(), "the head lost " + lost(head));
+                    check(!GunItem.isAutomatic(player.getMainHandItem()), "single shots only");
+                }).thenExecute(player::discard).thenSucceed();
     }
 }

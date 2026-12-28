@@ -134,3 +134,15 @@ both[:min(len(pull), int(0.30 * RATE))] = 0.8 * pull[:int(0.30 * RATE)]
 start = int(0.22 * RATE)
 both[start:start + len(release)] += release[:len(both) - start]
 save("light_machine_gun_bolt", pitched(both, 0.92), 0.65, 0.75, 0.2)
+
+# The marksman's rifle: a bigger charge behind each shot, and nothing that follows soon after, so it may ring out over the land
+long_shot = trim(load("marksman_fire"))
+deep = pitched(boom, 0.86)
+for i, pitch in enumerate((0.95, 0.93), 1):
+    one = pitched(band(long_shot, 40, 9000), pitch)
+    n = min(len(one), len(deep))
+    one = one / np.max(np.abs(one))
+    one[:n] += 1.1 * deep[:n] / np.max(np.abs(deep))
+    save(f"marksman_rifle_fire{i}", np.tanh(one / np.max(np.abs(one)) * 1.8), 0.97, 1.5, 0.8)
+far = pitched(band(band(long_shot, 45, 900), 40, 1500), 0.85)
+save("marksman_rifle_far", np.tanh(far / np.max(np.abs(far)) * 2.4), 0.92, 1.7, 0.9)

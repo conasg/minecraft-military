@@ -1096,5 +1096,27 @@
         "attenuation_distance": 14
       }
     ]
+  },
+  "marksman_rifle_fire": {
+    "subtitle": "subtitles.modern_warfare.rifle",
+    "sounds": [
+      {
+        "name": "modern_warfare:marksman_rifle_fire1",
+        "attenuation_distance": 240
+      },
+      {
+        "name": "modern_warfare:marksman_rifle_fire2",
+        "attenuation_distance": 240
+      }
+    ]
+  },
+  "marksman_rifle_far": {
+    "subtitle": "subtitles.modern_warfare.rifle",
+    "sounds": [
+      {
+        "name": "modern_warfare:marksman_rifle_far",
+        "attenuation_distance": 400
+      }
+    ]
   }
 }

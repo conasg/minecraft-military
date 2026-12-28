@@ -12,7 +12,8 @@ public record Wall(double toughness, double thickness) {
     /** Earth is easily dug up but swallows a shell better than bricks do. */
     private static final Wall SOIL = new Wall(2, 3);
     private static final Wall WOOD = new Wall(1, 1);
-    private static final Wall STONE = new Wall(4, 2);
+    /** A hair more than two of wood, so that what goes through two planks still stops here. */
+    private static final Wall STONE = new Wall(4, 2.01);
     private static final double UNBREAKABLE = 1_000_000;
 
     /**

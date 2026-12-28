@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 class GunTest {
 
     private static final GunKind RIFLE = GunKind.ASSAULT_RIFLE;
+    private static final GunKind MARKSMAN = GunKind.MARKSMAN_RIFLE;
     private static final GunKind MACHINE_GUN = GunKind.LIGHT_MACHINE_GUN;
 
     /** @return how wide a bullet may go at this distance, in blocks */
@@ -183,7 +184,7 @@ class GunTest {
         }
         assertEquals(400, fired, 1);
         assertTrue(MACHINE_GUN.soundsAsOne() && !RIFLE.soundsAsOne());
-        assertFalse(MACHINE_GUN.hasSingle());
+        assertFalse(MACHINE_GUN.hasChoice());
     }
 
     @Test
@@ -196,5 +197,74 @@ class GunTest {
         }
         assertEquals(4, full);
         assertEquals(5, empty);
+    }
+
+    @Test
+    void aMarksmanKillsWithOneToTheHeadOrTwoToTheBody() {
+        double hurts = MARKSMAN.round().onBodies();
+        assertTrue(hurts < 20 && hurts * 2 >= 20 && hurts * GunKind.HEAD >= 20);
+        assertTrue(MARKSMAN.round().punch() >= 2 * Wall.of(2, true).thickness(), "through two planks");
+        assertTrue(MARKSMAN.round().punch() < Wall.of(6, false).thickness(), "not through stone");
+        assertTrue(MARKSMAN.round().isBullet() && MARKSMAN.round().isHandheld());
+    }
+
+    @Test
+    void theMarksOfTheScopeAreTrue() {
+        for (int at = 100; at <= 600; at += 100) {
+            // Held so that the mark is on the target, the gun points this much higher than the target
+            double raise = Math.toRadians(MARKSMAN.raise()) + MARKSMAN.holdOver(at);
+            assertEquals(0, Math.tan(raise) * at - MARKSMAN.round().drop(at / Math.cos(raise)), 0.02, "at " + at);
+        }
+        assertEquals(0, MARKSMAN.holdOver(100), 1e-9);
+        assertTrue(MARKSMAN.holdOver(400) * 400 > 1.5, "without the mark it would hit the ground before somebody at 400");
+    }
+
+    @Test
+    void aMarksmanNeedsARestAtLongRange() {
+        double hits = 0.3; // half as wide as a player
+        double standing = Math.tan(Math.toRadians(MARKSMAN.wanders(Support.STANDING)));
+        double crouched = Math.tan(Math.toRadians(MARKSMAN.wanders(Support.CROUCHED)));
+        double rested = Math.tan(Math.toRadians(MARKSMAN.wanders(Support.RESTED) + MARKSMAN.spread(true, 0, Support.RESTED, false)));
+        assertTrue(standing * 90 < hits && standing * 200 > hits);
+        assertTrue(crouched * 200 < hits && crouched * 300 > hits);
+        assertTrue(rested * 600 < hits);
+        assertEquals(0, RIFLE.wanders(Support.STANDING), 1e-9);
+    }
+
+    @Test
+    void theScopeWandersAroundThePointAimedAt() {
+        Breath breath = new Breath();
+        double up = 0;
+        double right = 0;
+        double most = 0;
+        double sum = 0;
+        int frames = 60 * 60;
+        for (int i = 0; i < frames; i++) {
+            Recoil.Turn turn = breath.after(1 / 60.0, 0.2);
+            up += turn.up();
+            right += turn.right();
+            most = Math.max(most, Math.max(Math.abs(up), Math.abs(right)));
+            sum += up;
+        }
+        assertTrue(most <= 0.2 && most > 0.14, "goes as far as " + most);
+        assertEquals(0, sum / frames, 0.01);
+        for (int i = 0; i < 180; i++) {
+            Recoil.Turn turn = breath.after(1 / 60.0, 0);
+            up += turn.up();
+        }
+        assertEquals(0, up, 1e-4, "and leaves the eye where it was");
+    }
+
+    @Test
+    void aMarksmanRifleFiresOnceForEachPull() {
+        Trigger trigger = new Trigger();
+        int fired = 0;
+        for (int tick = 0; tick < 40; tick++) {
+            fired += trigger.tick(MARKSMAN, true, true, tick == 0, true) ? 1 : 0;
+        }
+        assertEquals(1, fired);
+        assertEquals(4, MARKSMAN.zooms());
+        assertEquals(10, MARKSMAN.zoom(9), 1e-9);
+        assertEquals(RIFLE.magnification(), RIFLE.zoom(3), 1e-9);
     }
 }

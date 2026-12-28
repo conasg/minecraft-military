@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.gun.GunHud;
+import com.conasg.modernwarfare.mc.client.gun.GunScope;
 import net.minecraft.client.Minecraft;
 import com.conasg.modernwarfare.mc.client.FpvHud;
 import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
@@ -36,6 +37,8 @@ public abstract class HudMixin {
         if (FpvHud.extractIfActive(graphics)
                 || SightHud.extractIfActive(graphics, deltaTracker.getGameTimeDeltaPartialTick(true))) {
             ci.cancel();
+        } else if (!isHidden) {
+            GunScope.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
         }
     }
 

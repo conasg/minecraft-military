@@ -116,9 +116,15 @@ public final class GunHandling {
         double turn = random.nextDouble() * Math.TAU;
         double up = Math.clamp(-pitch, -90f, 90f) + kind.raise() + off * Math.sin(turn);
         double across = yaw + off * Math.cos(turn) / Math.max(0.05, Math.cos(Math.toRadians(pitch)));
-        Shells.fireByHand(player.level(), player, kind.round(), player.getEyePosition(), Vec3.directionFromRotation((float) -up, (float) across));
+        Shells.fireByHand(player.level(), player, kind.round(), player.getEyePosition(), way(up, across));
         player.level().gameEvent(player, GameEvent.PROJECTILE_SHOOT, player.position());
         return true;
+    }
+
+    /** The game's own way of doing this is too coarse for somebody 500 blocks away. */
+    private static Vec3 way(double up, double across) {
+        double level = Math.cos(Math.toRadians(up));
+        return new Vec3(-Math.sin(Math.toRadians(across)) * level, Math.sin(Math.toRadians(up)), Math.cos(Math.toRadians(across)) * level);
     }
 
     private static boolean isAimed(ServerPlayer player, GunKind kind) {
@@ -148,7 +154,7 @@ public final class GunHandling {
 
     private static void changeMode(ServerPlayer player) {
         ItemStack stack = player.getMainHandItem();
-        if (stack.getItem() instanceof GunItem gun && gun.kind().hasSingle()) {
+        if (stack.getItem() instanceof GunItem gun && gun.kind().hasChoice()) {
             stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, !GunItem.isAutomatic(stack));
         }
     }

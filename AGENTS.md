@@ -51,7 +51,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - Plane: it flies where you look. `W` `S` throttle (all the way back is the airbrakes), `A` `D` roll or steer on the ground, `Space` wheel brakes, `G` the wheels, `B` the radar, hold `Left Alt` to look around without steering. `Left Shift` + `X` ejects.
   - An aircraft's weapons, from either seat: look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
   - Falling with a parachute on: `Space` opens it, then `W` `A` `S` `D` steer.
-  - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, `U` looks the gun over.
+  - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, `U` looks the gun over. The wheel zooms a scope.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -145,6 +145,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Aiming is using the item, so doors and chests come first. `GunView` draws the gun and both hands in first person; its sight numbers (`Hold`) and the hinges in `GunMeshes` must match `build_rifle.py` and `build_machine_gun.py`. The hands' picture is not where the camera is, so meshes there go through `ObjEntityMesh.submitWhole`.
 - `GunRest` finds out whether a gun lies on a block, for both sides of the game. `Support` (`:core`) says how much of the kick and the straying that leaves.
 - `GunMotion` (`:core`) holds, for each gun, the movements of a reload, of drawing and of looking a gun over, as `Track`s of a few poses. Hand and gun must be in place when `ReloadStep` is heard; `GunMotionTest` checks. `GunSway` is what steps and landings do to it.
+- `GunScope` is the view through a scope. Its marks come from `GunKind.holdOver`, so they stay true if a round changes; `GunTest` checks. `Breath` (`:core`) is how it wanders. It turns the player's own eye, like recoil, so the bullet goes where the cross is. `LevelExtractorMixin` keeps far creatures drawn while anything zooms.
 - `GunStance` poses somebody with a gun as others see them. Fire and aim raise the gun, and the front arm is worked out from where the gun points, so never set its angles by hand. The attachment `gun_reload` tells other games of a reload.
 - The sounds of the guns, and of the machine gun beside a vehicle's cannon, are cut by `build_gun_sounds.py` from recordings in `blender/samples/guns`, which are CC0 (see `SOURCE.md` there). The mod they come from, Just Enough Guns, is GPL: take only ideas from its code, models and animations, never the files or their numbers. Write down the source and licence of any recording you add.
 - Other people's guns and those on the ground are drawn by the item model type `modern_warfare:gun` (`GunMeshes`). The picture in the inventory is drawn from the model by `picture` in `build_rifle.py`.

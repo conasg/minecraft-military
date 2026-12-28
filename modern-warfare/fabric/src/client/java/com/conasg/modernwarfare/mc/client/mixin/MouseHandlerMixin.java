@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** At a gunner's sight the wheel zooms, and the mouse moves the view as slowly as the zoom calls for. */
+/** At a gunner's sight and at a scope the wheel zooms, and the mouse moves the view as slowly as the zoom calls for. */
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
 
@@ -24,7 +24,7 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void modernWarfare$zoomSight(long window, double across, double along, CallbackInfo ci) {
-        if (minecraft.gui.screen() == null && minecraft.gui.overlay() == null && GunnerSight.scroll(along)) {
+        if (minecraft.gui.screen() == null && minecraft.gui.overlay() == null && (GunnerSight.scroll(along) || GunHands.scroll(along))) {
             ci.cancel();
         }
     }

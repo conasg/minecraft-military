@@ -11,7 +11,7 @@ public enum ShellKind {
     /** The jet from a missile's warhead, which goes through any armour there is. {@link TowFlight} moves the missile itself. */
     MISSILE(110, 700, 800, 200, 7, 40, 0, 1, 70, 1, 0),
     /** A tank's long dart. Goes through a house, and any side of a tank but the front. */
-    SABOT(800, 900, 480, 400, 12, 4, 0, 1, 0, 0.25, 24000),
+    SABOT(800, 900, 480, 400, 12.1, 4, 0, 1, 0, 0.25, 24000),
     /** A tank's other round: a jet that goes through armour, inside a charge that brings down walls. */
     HEAT(550, 750, 430, 400, 5, 40, 0, 1, 30, 0.25, 26000),
     /** A 155 mm howitzer shell: ten kilograms of explosive, and splinters that go through thin steel. */
@@ -35,7 +35,9 @@ public enum ShellKind {
     /** A small bomb that glides to where a drone's camera points. {@link com.conasg.modernwarfare.core.strike.GuidedBomb} moves it. */
     GUIDED_BOMB(0, 420, 260, 200, 3, 20, 0, 1, 26, 0.8, 0),
     /** 5.56 mm, from a gun that somebody carries: {@link com.conasg.modernwarfare.core.gun.GunKind}. */
-    RIFLE_ROUND(600, 4, 6, 7, 1.0, 0.03, 0, 30, 0, 0, 0);
+    RIFLE_ROUND(600, 4, 6, 7, 1.0, 0.03, 0, 30, 0, 0, 0),
+    /** 7.62 mm for a marksman: heavier and a little slower, so it hits harder and drops more. */
+    MARKSMAN_ROUND(520, 8, 10, 12, 2.0, 0.08, 0, 20, 0, 0, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -145,7 +147,7 @@ public enum ShellKind {
 
     /** Whether it comes from a gun in somebody's hands. */
     public boolean isHandheld() {
-        return this == RIFLE_ROUND;
+        return this == RIFLE_ROUND || this == MARKSMAN_ROUND;
     }
 
     /** Whether it bursts into splinters. */

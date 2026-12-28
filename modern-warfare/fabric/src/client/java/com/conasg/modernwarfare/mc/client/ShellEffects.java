@@ -279,21 +279,25 @@ public final class ShellEffects {
         if (shooter != null) {
             GunStance.fired(shooter);
         }
-        FLASHES.add(new Flash(shooter == null ? null : Muzzle.of(shooter), muzzle, 0.30f));
-        SmokePuffs.add(muzzle.add(way.scale(0.1)), way.scale(2.2).add(SmokePuffs.jitter(0.25)).add(0, 0.35, 0),
-                3.0f, 0.05f, 0.32f, 0.5f, SmokePuffs.Look.grey(WHITE, 0.10f), 0f, 0);
+        // Magnified by a scope, they would hide everything for a moment
+        if (shooter != mc.player || GunHands.atScope(1.0f) <= 0) {
+            FLASHES.add(new Flash(shooter == null ? null : Muzzle.of(shooter), muzzle, 0.30f));
+            SmokePuffs.add(muzzle.add(way.scale(0.1)), way.scale(2.2).add(SmokePuffs.jitter(0.25)).add(0, 0.35, 0),
+                    3.0f, 0.05f, 0.32f, 0.5f, SmokePuffs.Look.grey(WHITE, 0.10f), 0f, 0);
+        }
         double away = ears(mc).distanceTo(muzzle);
         if (shooter != null && shooter.getMainHandItem().getItem() instanceof GunItem gun && gun.kind().soundsAsOne()) {
             Muzzle end = Muzzle.of(shooter);
             MachineGunSound.heard(shooter, () -> end.at(1.0f), away);
             return;
         }
-        float near = (float) Mth.clamp(1.4 - away / FAR, 0.0, 1.0);
+        boolean big = shooter != null && shooter.getMainHandItem().getItem() instanceof GunItem gun && gun.kind().hasScope();
+        float near = (float) Mth.clamp(1.4 - away / (big ? 1.4 * FAR : FAR), 0.0, 1.0);
         if (near > 0.02f) {
-            play(ModernWarfareSounds.RIFLE_FIRE, muzzle, near, away);
+            play(big ? ModernWarfareSounds.MARKSMAN_RIFLE_FIRE : ModernWarfareSounds.RIFLE_FIRE, muzzle, near, away);
         }
         if (near < 0.98f) {
-            play(ModernWarfareSounds.RIFLE_FAR, muzzle, 1 - 0.8f * near, away);
+            play(big ? ModernWarfareSounds.MARKSMAN_RIFLE_FAR : ModernWarfareSounds.RIFLE_FAR, muzzle, 1 - 0.8f * near, away);
         }
     }
 

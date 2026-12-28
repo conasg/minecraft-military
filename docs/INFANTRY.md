@@ -58,19 +58,31 @@ Left for later: dropping mines from the bomber drone, shells that scatter them, 
 
 The models are ones that many European armies carry. In the game they have plain names.
 
-| | Assault Rifle (HK416) | Light Machine Gun (FN Minimi) |
-|---|---|---|
-| Rounds | 30, 5.56 mm. Loose rounds go in by themselves with a reload | 200 of the same, in a belt |
-| Fires | Single shots or 10 a second (`B`) | 13 a second, never single shots |
-| Hurts | 7, or 14 in the head. A player without armour falls to three hits | The same |
-| Goes through | One plank or one body. Not stone | The same |
-| Aimed and still | Hits a player at 100 blocks. Walking, jumping and firing from the hip spoil the aim, crouching helps | Standing, good for about 40 blocks. On a rest, for 200 |
-| Recoil | Each shot lifts the eye. A little over half comes back by itself, the rest has to be pulled down | Hard to hold standing, less than half of that crouched, hardly any on a rest |
-| Reload | 2.2 s, or 2.9 s when empty. Putting the gun away stops it, and no rounds are lost | 6 s, or 7 s when empty |
+| | Assault Rifle (HK416) | Light Machine Gun (FN Minimi) | Marksman Rifle (HK417) |
+|---|---|---|---|
+| Rounds | 30, 5.56 mm. Loose rounds go in by themselves with a reload | 200 of the same, in a belt | 20, 7.62 mm |
+| Fires | Single shots or 10 a second (`B`) | 13 a second, never single shots | One shot for each pull, at most 5 a second |
+| Hurts | 7, or 14 in the head. A player without armour falls to three hits | The same | 12, or 24 in the head. A player without armour falls to two hits, or to one in the head |
+| Goes through | One plank or one body. Not stone | The same | Two planks or two bodies. Not stone |
+| Aimed and still | Hits a player at 100 blocks. Walking, jumping and firing from the hip spoil the aim, crouching helps | Standing, good for about 40 blocks. On a rest, for 200 | Standing, good for about 90 blocks. Crouched, for 200. On a rest, for as far as one can see |
+| Recoil | Each shot lifts the eye. A little over half comes back by itself, the rest has to be pulled down | Hard to hold standing, less than half of that crouched, hardly any on a rest | A strong kick, hardly any on a rest |
+| Reload | 2.2 s, or 2.9 s when empty. Putting the gun away stops it, and no rounds are lost | 6 s, or 7 s when empty | 2.5 s, or 3.2 s when empty |
 
 A gun lies on a rest when its owner aims over a block, a wall, a fence or a windowsill right in front of them and stands still. The
-line beside the hotbar then says STEADY. It helps the rifle too, but the machine gun needs it.
+line beside the hotbar then says STEADY. It helps the assault rifle too, but the other two need it.
 
 Right click aims, left click fires, `R` reloads, `U` looks the gun over. Pulling the trigger of an empty gun starts a reload too. Night vision and thermal goggles work while aiming.
 
-Still to come: the marksman rifle.
+### The scope
+
+Aiming the marksman rifle, the player looks through its scope. The mouse wheel zooms: 4, 6, 8 or 10 times. What it points at
+wanders slowly with the breath, so shoot as it passes over the target, or rest the gun on something.
+
+Bullets take time and fall on the way: at 300 blocks more than half a second, and a player's height below the line of the
+barrel. The cross is right for 100 blocks. The marks below it, 2 to 6, are for 200 to 600: hold that mark on the target. The row of posts at the
+lower left tells how far away somebody is: whoever is as tall as the post with a 3 stands 300 blocks away.
+
+The game does not show most creatures farther than 128 blocks away, however far one zooms. Players can be seen to the edge of
+the land that is shown.
+
+Still to come: a thermal scope.

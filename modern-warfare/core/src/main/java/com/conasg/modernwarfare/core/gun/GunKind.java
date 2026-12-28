@@ -10,18 +10,29 @@ public enum GunKind {
      * A 5.56 mm gun fed from a belt in a box, 800 shots a minute. It is hard to hold standing up and steady once it lies on
      * something. Its model is built by {@code build_machine_gun.py}.
      */
-    LIGHT_MACHINE_GUN(ShellKind.RIFLE_ROUND, 200, 1.5, Fire.AUTOMATIC, 120, 140, 0.20, 3.2, 0.95, 0.62, 1.3, 8, 0.45, 0.16);
+    LIGHT_MACHINE_GUN(ShellKind.RIFLE_ROUND, 200, 1.5, Fire.AUTOMATIC, 120, 140, 0.20, 3.2, 0.95, 0.62, 1.3, 8, 0.45, 0.16),
+    /**
+     * A 7.62 mm rifle with a scope that zooms, one shot for each pull. What it points at wanders with the breath and the pulse.
+     * Its model is built by {@code build_marksman_rifle.py}.
+     */
+    MARKSMAN_RIFLE(ShellKind.MARKSMAN_ROUND, 20, 4, Fire.SINGLE, 50, 64, 0.03, 4.0, 1.7, 0.45, 4, 7, 0.42, 0.1);
+
 
     /** How it can fire. */
     private enum Fire {
-        AUTOMATIC, EITHER
+        AUTOMATIC, SINGLE, EITHER
     }
 
 
     /** A shot to the head does this many times as much. */
     public static final double HEAD = 2.0;
-    /** The sight is set for this distance. */
+    /** Sights are set for these distances: a red dot, and a scope, which has marks for farther ones. */
     private static final double ZERO = 60;
+    private static final double SCOPE_ZERO = 100;
+    /** What a scope can be set to. */
+    private static final double[] ZOOMS = {4, 6, 8, 10};
+    /** How far a scope wanders for somebody standing, in degrees. */
+    private static final double WANDERS = 0.17;
     /** How fast somebody walks, in blocks per second. */
     private static final double WALK = 4.3;
     /** What moving at a walk adds, from the shoulder and from the hip. */
@@ -88,9 +99,18 @@ public enum GunKind {
         return between != Math.rint(between);
     }
 
-    /** Whether it can also be set to a single shot for each pull. */
-    public boolean hasSingle() {
+    /** Whether its owner can choose between single shots and automatic fire. */
+    public boolean hasChoice() {
         return fire == Fire.EITHER;
+    }
+
+    /**
+     * Whether it goes on firing while the trigger is held.
+     *
+     * @param chosen what its owner has set it to, if they can
+     */
+    public boolean goesOn(boolean chosen) {
+        return fire == Fire.AUTOMATIC || (fire == Fire.EITHER && chosen);
     }
 
     public boolean isBeltFed() {
@@ -136,7 +156,36 @@ public enum GunKind {
         return sway;
     }
 
-    /** How much larger things look through its sight. */
+    /** Whether its owner looks through a scope, not at a red dot. */
+    public boolean hasScope() {
+        return this == MARKSMAN_RIFLE;
+    }
+
+    /** How many settings its scope has. */
+    public int zooms() {
+        return hasScope() ? ZOOMS.length : 1;
+    }
+
+    /** How much larger things look at one of these settings. */
+    public double zoom(int setting) {
+        return hasScope() ? ZOOMS[Math.clamp(setting, 0, ZOOMS.length - 1)] : magnification;
+    }
+
+    /** How far what it points at wanders to either side, in degrees. Too little to notice with a red dot. */
+    public double wanders(Support support) {
+        return hasScope() ? WANDERS * unsteady(support) : 0;
+    }
+
+    /**
+     * How far below the cross of the scope the mark for a distance is, in radians.
+     *
+     * @param distance in blocks
+     */
+    public double holdOver(double distance) {
+        return round.raiseFor(distance, 0) - round.raiseFor(SCOPE_ZERO, 0);
+    }
+
+    /** How much larger things look through its sight, at the least. */
     public double magnification() {
         return magnification;
     }
@@ -154,6 +203,6 @@ public enum GunKind {
 
     /** How much higher than the line of sight it points, so that the bullet comes down on that line. */
     public double raise() {
-        return Math.toDegrees(round.raiseFor(ZERO, 0));
+        return Math.toDegrees(round.raiseFor(hasScope() ? SCOPE_ZERO : ZERO, 0));
     }
 }

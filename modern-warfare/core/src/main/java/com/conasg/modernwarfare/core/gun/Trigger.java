@@ -20,7 +20,7 @@ public final class Trigger {
     public boolean tick(GunKind gun, boolean automatic, boolean held, boolean tapped, boolean ready) {
         wait = wait <= 0 ? 0 : wait - 1;
         pulled = tapped ? EARLY + 1 : Math.max(0, pulled - 1);
-        if (wait > 0 || !ready || !(pulled > 0 || ((automatic || !gun.hasSingle()) && held))) {
+        if (wait > 0 || !ready || !(pulled > 0 || (gun.goesOn(automatic) && held))) {
             wait = Math.max(0, wait);
             return false;
         }
