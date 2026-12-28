@@ -15,8 +15,12 @@ public enum GunKind {
      * A 7.62 mm rifle with a scope that zooms, one shot for each pull. What it points at wanders with the breath and the pulse.
      * Its model is built by {@code build_marksman_rifle.py}.
      */
-    MARKSMAN_RIFLE(ShellKind.MARKSMAN_ROUND, 20, 4, Fire.SINGLE, 50, 64, 0.03, 4.0, 1.7, 0.45, 4, 7, 0.42, 0.1);
-
+    MARKSMAN_RIFLE(ShellKind.MARKSMAN_ROUND, 20, 4, Fire.SINGLE, 50, 64, 0.03, 4.0, 1.7, 0.45, 4, 7, 0.42, 0.1),
+    /**
+     * A tube with one rocket in it, thrown away once that is gone. It is fired from the shoulder only, and what comes out behind is
+     * as dangerous as what comes out in front: {@link BackBlast}. Its model is built by {@code build_anti_tank_launcher.py}.
+     */
+    ANTI_TANK_LAUNCHER(ShellKind.ANTI_TANK_ROCKET, 1, 20, Fire.SINGLE, 1, 1, 0.15, 5.0, 0.7, 0.4, 1.2, 10, 0.6, 0.35);
 
     /** How it can fire. */
     private enum Fire {
@@ -31,6 +35,8 @@ public enum GunKind {
     private static final double SCOPE_ZERO = 100;
     /** What a scope can be set to. */
     private static final double[] ZOOMS = {4, 6, 8, 10};
+    /** What the sights of a launcher can be set to, in blocks. */
+    private static final double[] RANGES = {50, 100, 150, 200};
     /** How far a scope wanders for somebody standing, in degrees. */
     private static final double WANDERS = 0.17;
     /** How fast somebody walks, in blocks per second. */
@@ -161,9 +167,24 @@ public enum GunKind {
         return this == MARKSMAN_RIFLE;
     }
 
-    /** How many settings its scope has. */
-    public int zooms() {
-        return hasScope() ? ZOOMS.length : 1;
+    /** Whether nothing can be put in again, so that it is thrown away after its shot. */
+    public boolean isThrownAway() {
+        return this == ANTI_TANK_LAUNCHER;
+    }
+
+    /** How many settings its sight has: how much a scope magnifies, or how far away the target is. */
+    public int settings() {
+        return hasScope() ? ZOOMS.length : isThrownAway() ? RANGES.length : 1;
+    }
+
+    /** What its sight is set to at first. */
+    public int firstSetting() {
+        return isThrownAway() ? 1 : 0;
+    }
+
+    /** For which distance the sight is set, in blocks. */
+    public double range(int setting) {
+        return hasScope() ? SCOPE_ZERO : isThrownAway() ? RANGES[Math.clamp(setting, 0, RANGES.length - 1)] : ZERO;
     }
 
     /** How much larger things look at one of these settings. */
@@ -202,7 +223,7 @@ public enum GunKind {
     }
 
     /** How much higher than the line of sight it points, so that the bullet comes down on that line. */
-    public double raise() {
-        return Math.toDegrees(round.raiseFor(hasScope() ? SCOPE_ZERO : ZERO, 0));
+    public double raise(int setting) {
+        return Math.toDegrees(round.raiseFor(range(setting), 0));
     }
 }

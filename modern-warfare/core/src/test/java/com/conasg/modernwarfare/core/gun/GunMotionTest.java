@@ -48,6 +48,9 @@ class GunMotionTest {
     @Test
     void theHandHoldsTheMagazineWhenItIsHeardToLeaveAndToGoHome() {
         for (GunKind gun : GunKind.values()) {
+            if (gun.isThrownAway()) {
+                continue;
+            }
             GunMotion motion = GunMotion.of(gun);
             for (ReloadStep step : new ReloadStep[] {ReloadStep.OUT, ReloadStep.IN}) {
                 assertArrayEquals(motion.magazine(), motion.hand(step.share(gun), true), 1e-9);

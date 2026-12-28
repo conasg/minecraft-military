@@ -20,7 +20,7 @@ import org.joml.Vector3f;
 
 /**
  * The gun as its owner sees it, with both hands on it. The numbers of the sight must match {@code build_rifle.py}
- * {@code build_machine_gun.py} and {@code build_marksman_rifle.py}. The red
+ * {@code build_machine_gun.py}, {@code build_marksman_rifle.py} and {@code build_anti_tank_launcher.py}. The red
  * dot is where the line from the eye along the barrel crosses the glass, so it stays true however the gun moves.
  */
 public final class GunView {
@@ -50,17 +50,21 @@ public final class GunView {
     private GunView() {
     }
 
-    /** How high over the barrel's line the sight is, how far back, and where the gun is held at the hip. */
-    private record Hold(float sight, float sightZ, Vector3f atHip) {
-        static final Hold RIFLE = new Hold(0.120f, -0.035f, new Vector3f(0.165f, -0.205f, -0.42f));
-        static final Hold MACHINE_GUN = new Hold(0.155f, -0.085f, new Vector3f(0.175f, -0.225f, -0.42f));
-        static final Hold MARKSMAN = new Hold(0.128f, 0.050f, new Vector3f(0.170f, -0.215f, -0.42f));
+    /** Where the sight is: to the right, up and back, and where the gun is held at the hip. */
+    private record Hold(float sightX, float sight, float sightZ, Vector3f atHip) {
+        static final Hold RIFLE = new Hold(0, 0.120f, -0.035f, new Vector3f(0.165f, -0.205f, -0.42f));
+        static final Hold MACHINE_GUN = new Hold(0, 0.155f, -0.085f, new Vector3f(0.175f, -0.225f, -0.42f));
+        static final Hold MARKSMAN = new Hold(0, 0.128f, 0.050f, new Vector3f(0.170f, -0.215f, -0.42f));
+
+        /** Beside the head. The eye is to the left of the tube. */
+        static final Hold LAUNCHER = new Hold(-0.095f, 0.190f, -0.060f, new Vector3f(0.215f, -0.330f, -0.34f));
 
         static Hold of(GunKind kind) {
             return switch (kind) {
                 case ASSAULT_RIFLE -> RIFLE;
                 case LIGHT_MACHINE_GUN -> MACHINE_GUN;
                 case MARKSMAN_RIFLE -> MARKSMAN;
+                case ANTI_TANK_LAUNCHER -> LAUNCHER;
             };
         }
     }
@@ -108,7 +112,7 @@ public final class GunView {
         pose.last().pose().lerp(STILL, Math.max(aim, 0.6f * run));
         // Until it is drawn the game still puts away what was held before
         boolean coming = drawn < motion.draw().end();
-        pose.translate(Mth.lerp(aim, hold.atHip.x, 0), Mth.lerp(aim, hold.atHip.y, -hold.sight) - (coming ? 0 : 0.55f * lowered),
+        pose.translate(Mth.lerp(aim, hold.atHip.x, -hold.sightX), Mth.lerp(aim, hold.atHip.y, -hold.sight) - (coming ? 0 : 0.55f * lowered),
                 Mth.lerp(aim, hold.atHip.z, -RELIEF - hold.sightZ));
         sway(pose, GunHands.sway(), partial, run, hip);
         pose.rotate(Axis.YP.rotationDegrees(3.0f * hip));
@@ -137,9 +141,11 @@ public final class GunView {
             pose.translate(gone.x, gone.y, gone.z);
             pose.rotate(Axis.XP.rotationDegrees(55 * gone.y)); // tips over as it goes down
         }
-        meshes.submitMagazine(pose, out, light);
+        if (!kind.isThrownAway() || GunHands.isLoaded()) {
+            meshes.submitMagazine(pose, out, light);
+        }
         pose.popPose();
-        if (aim > 0.5f && !kind.hasScope()) {
+        if (aim > 0.5f && !kind.hasScope() && !kind.isThrownAway()) {
             redDot(pose, out, hold);
         }
         // The elbow goes out to the side while there is something to see behind it

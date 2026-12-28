@@ -5,6 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
+import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
+import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
+import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Wall;
 import org.junit.jupiter.api.Test;
@@ -13,6 +18,7 @@ class GunTest {
 
     private static final GunKind RIFLE = GunKind.ASSAULT_RIFLE;
     private static final GunKind MARKSMAN = GunKind.MARKSMAN_RIFLE;
+    private static final GunKind LAUNCHER = GunKind.ANTI_TANK_LAUNCHER;
     private static final GunKind MACHINE_GUN = GunKind.LIGHT_MACHINE_GUN;
 
     /** @return how wide a bullet may go at this distance, in blocks */
@@ -32,7 +38,7 @@ class GunTest {
 
     @Test
     void theSightIsTrueUpToAHundredBlocks() {
-        double slope = Math.tan(Math.toRadians(RIFLE.raise()));
+        double slope = Math.tan(Math.toRadians(RIFLE.raise(0)));
         for (int at = 5; at <= 100; at += 5) {
             assertEquals(0, slope * at - RIFLE.round().drop(at), 0.1, "at " + at);
         }
@@ -212,7 +218,7 @@ class GunTest {
     void theMarksOfTheScopeAreTrue() {
         for (int at = 100; at <= 600; at += 100) {
             // Held so that the mark is on the target, the gun points this much higher than the target
-            double raise = Math.toRadians(MARKSMAN.raise()) + MARKSMAN.holdOver(at);
+            double raise = Math.toRadians(MARKSMAN.raise(0)) + MARKSMAN.holdOver(at);
             assertEquals(0, Math.tan(raise) * at - MARKSMAN.round().drop(at / Math.cos(raise)), 0.02, "at " + at);
         }
         assertEquals(0, MARKSMAN.holdOver(100), 1e-9);
@@ -263,8 +269,61 @@ class GunTest {
             fired += trigger.tick(MARKSMAN, true, true, tick == 0, true) ? 1 : 0;
         }
         assertEquals(1, fired);
-        assertEquals(4, MARKSMAN.zooms());
+        assertEquals(4, MARKSMAN.settings());
         assertEquals(10, MARKSMAN.zoom(9), 1e-9);
         assertEquals(RIFLE.magnification(), RIFLE.zoom(3), 1e-9);
+    }
+
+    @Test
+    void theLaunchersSightIsTrueAtEverySetting() {
+        for (int setting = 0; setting < LAUNCHER.settings(); setting++) {
+            double at = LAUNCHER.range(setting);
+            double raise = Math.toRadians(LAUNCHER.raise(setting));
+            assertEquals(0, Math.tan(raise) * at - LAUNCHER.round().drop(at / Math.cos(raise)), 0.02, "at " + at);
+        }
+        assertEquals(100, LAUNCHER.range(LAUNCHER.firstSetting()), 1e-9);
+        double wrong = Math.toRadians(LAUNCHER.raise(1) - LAUNCHER.raise(3)) * 200;
+        assertTrue(wrong < -2, "set wrongly it falls short: " + wrong);
+    }
+
+    @Test
+    void theBackBlastKillsCloseBehindAndIsHarmlessBesideTheTube() {
+        assertTrue(BackBlast.hurts(2, 0) >= 20);
+        assertTrue(BackBlast.hurts(5, 0) > 5 && BackBlast.hurts(5, 0) < 20);
+        assertEquals(0, BackBlast.hurts(BackBlast.REACH, 0), 1e-9);
+        assertEquals(0, BackBlast.hurts(-1, 0), 1e-9);
+        assertEquals(0, BackBlast.hurts(1, 2), 1e-9);
+    }
+
+    @Test
+    void theBackBlastNeedsRoom() {
+        assertEquals(0, BackBlast.comesBack(4, 0.5), 1e-9);
+        assertTrue(BackBlast.comesBack(0.5, 0.5) > 8);
+        assertTrue(BackBlast.comesBack(4, 0) > 5, "in a closed room");
+        assertTrue(BackBlast.comesBack(0, 0) < 20, "never kills somebody in good health");
+    }
+
+    // --- The rocket on armour ------------------------------------------------------------------
+
+    private static int rockets(VehicleSpec target, double degrees) {
+        VehicleDamage damage = new VehicleDamage(target);
+        Vec3 way = LauncherSpec.direction(degrees, 0).scale(-1);
+        int shots = 0;
+        while (!damage.isWreck() && shots < 100) {
+            damage.shell(way.scale(-12).add(0, 1.3, 0), way, ShellKind.ANTI_TANK_ROCKET);
+            shots++;
+        }
+        return shots;
+    }
+
+    @Test
+    void aRocketStopsAnythingButTheFrontOfATank() {
+        assertEquals(1, rockets(Vehicles.UTILITY_TRUCK, 90));
+        assertTrue(rockets(Vehicles.BRADLEY, 90) <= 3, "Bradley, side " + rockets(Vehicles.BRADLEY, 90));
+        assertTrue(rockets(Vehicles.LEOPARD, 0) > 30, "tank, front " + rockets(Vehicles.LEOPARD, 0));
+        int side = rockets(Vehicles.LEOPARD, 90);
+        assertTrue(side >= 2 && side <= 5, "tank, side " + side);
+        int rear = rockets(Vehicles.LEOPARD, 180);
+        assertTrue(rear >= 2 && rear <= 5, "tank, rear " + rear);
     }
 }

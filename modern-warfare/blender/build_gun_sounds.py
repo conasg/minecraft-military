@@ -146,3 +146,21 @@ for i, pitch in enumerate((0.95, 0.93), 1):
     save(f"marksman_rifle_fire{i}", np.tanh(one / np.max(np.abs(one)) * 1.8), 0.97, 1.5, 0.8)
 far = pitched(band(band(long_shot, 45, 900), 40, 1500), 0.85)
 save("marksman_rifle_far", np.tanh(far / np.max(np.abs(far)) * 2.4), 0.92, 1.7, 0.9)
+
+# The launcher: everything in the tube burns at once, so it is one hard bang and not the whoosh of a rocket. The recordings follow
+# each other without a gap, or it would seem to fire twice
+def laid(*parts) -> np.ndarray:
+    out = np.zeros(max(len(w) for w, _ in parts))
+    for wave, strength in parts:
+        out[:len(wave)] += strength * wave / np.max(np.abs(wave))
+    return out
+
+
+thump, rumble = trim(load("launcher_thump")), trim(load("launcher_boom"))
+rumble = band(rumble, 35, 900) * np.minimum(1, np.arange(len(rumble)) / RATE / 0.05)
+bang = laid((pitched(band(long_shot, 60, 7000), 0.72), 1.0), (pitched(band(thump, 30, 3000), 0.85), 0.9), (rumble, 0.45))
+bang = np.tanh(bang / np.max(np.abs(bang)) * 2.4)
+bang *= 0.28 + 0.72 * np.exp(-np.maximum(np.arange(len(bang)) / RATE - 0.03, 0) / 0.09)  # hard and short, then only the land
+save("anti_tank_launcher_fire", bang, 0.98, 2.4, 1.3)
+away = laid((pitched(band(long_shot, 45, 700), 0.65), 1.0), (pitched(band(thump, 35, 500), 0.8), 0.8), (band(rumble, 40, 400), 0.6))
+save("anti_tank_launcher_far", np.tanh(away / np.max(np.abs(away)) * 2.2), 0.92, 2.6, 1.4)

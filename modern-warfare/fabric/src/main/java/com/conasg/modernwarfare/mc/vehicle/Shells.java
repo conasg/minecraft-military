@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Wall;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.overpressure.core.world.VoxelMaterial;
@@ -20,6 +21,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
@@ -90,6 +92,7 @@ public final class Shells {
         Vec3 velocity;
         double punch;
         int age;
+        double flown;
         @Nullable
         BlockPos inside;
 
@@ -224,6 +227,10 @@ public final class Shells {
         }
         for (Obstacle o : inTheWay(shell, from, to)) {
             Vec3 where = from.lerp(to, o.along);
+            if (shell.flown + where.distanceTo(from) < shell.kind.armed()) {
+                bounce(shell, o, where);
+                return false;
+            }
             if (shell.kind.blasts() && !shell.kind.isMissile()) {
                 explode(shell, where);
                 return false;
@@ -237,8 +244,19 @@ public final class Shells {
             }
         }
         shell.at = to;
+        shell.flown += from.distanceTo(to);
         shell.velocity = shell.velocity.add(0, -ShellKind.GRAVITY * TICK, 0);
         return true;
+    }
+
+    /** Too soon for it to go off. It is still a lump of metal, and fast. */
+    private static void bounce(Flight shell, Obstacle o, Vec3 where) {
+        VehicleDamage.Strike strike = o.entity instanceof LivingEntity ? strike(shell, o.entity, where) : null;
+        tellBurst(shell, o, where, true, strike);
+        shell.level.playSound(null, where.x, where.y, where.z, ModernWarfareSounds.SHELL_THUD, SoundSource.PLAYERS, 1.0f, 0.9f);
+        if (o.block != null && breaksAtATouch(shell.level.getBlockState(o.block))) {
+            wear(shell, o.block, 1);
+        }
     }
 
     /** The jet goes on into what it struck, and the charge goes off outside. */
@@ -359,6 +377,11 @@ public final class Shells {
     }
 
     // --- Walls ---------------------------------------------------------------------------------
+
+    /** Whether a block is no more than glass or leaves to a shell. */
+    public static boolean breaksAtATouch(BlockState state) {
+        return !state.isAir() && wall(state).toughness() <= 0;
+    }
 
     private static Wall wall(BlockState state) {
         VoxelMaterial material = BlockMaterialMapper.classify(state);

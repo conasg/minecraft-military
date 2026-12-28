@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
+import com.conasg.modernwarfare.core.gun.BackBlast;
 import com.conasg.modernwarfare.core.gun.Breath;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.GunMotion;
@@ -12,6 +13,7 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.ShellEffects;
+import com.conasg.modernwarfare.mc.gun.BlastRoom;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.gun.GunRest;
@@ -25,8 +27,12 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Arrays;
 
 /**
  * The player's own hands on a gun. The shot is seen, heard and felt here at once; the server sends the bullet off. The
@@ -68,7 +74,13 @@ public final class GunHands {
     private static Support support = Support.STANDING;
     private static float rest;
     private static float restBefore;
-    private static int zoom;
+    /** What the sight of each gun is set to. */
+    private static final int[] SETTINGS = Arrays.stream(GunKind.values()).mapToInt(GunKind::firstSetting).toArray();
+    /** With a wall nearer than this behind the tube, a launcher says so. */
+    private static final double NEEDS_ROOM = BackBlast.ROOM;
+    /** See {@link #trouble()}. */
+    @Nullable
+    private static String trouble;
     private static long lastFrame;
 
     private GunHands() {
@@ -127,6 +139,12 @@ public final class GunHands {
         return Mth.smoothstep(Mth.lerp(partialTick, restBefore, rest));
     }
 
+    /** Whether there is anything in the gun. */
+    static boolean isLoaded() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && GunItem.rounds(player.getMainHandItem()) > 0;
+    }
+
     static boolean wasEmpty() {
         return empty;
     }
@@ -164,12 +182,40 @@ public final class GunHands {
         if (kind == null || (aim <= 0 && aimBefore <= 0)) {
             return 1;
         }
-        return 1 + (kind.zoom(zoom) - 1) * aimed(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
+        return 1 + (kind.zoom(SETTINGS[kind.ordinal()]) - 1) * aimed(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
     }
 
     /** What the scope is set to. */
     static double zoom() {
-        return held == null ? 1 : held.zoom(zoom);
+        return held == null ? 1 : held.zoom(SETTINGS[held.ordinal()]);
+    }
+
+    /** For which distance the sight is set. */
+    static double range() {
+        return held == null ? 0 : held.range(SETTINGS[held.ordinal()]);
+    }
+
+    /** Why a launcher should not be fired just now, as the last part of the key of a text, or null. */
+    @Nullable
+    static String trouble() {
+        return trouble;
+    }
+
+    @Nullable
+    private static String lookForTrouble(LocalPlayer player, GunKind kind) {
+        if (!kind.isThrownAway() || aim < 1) {
+            return null;
+        }
+        Vec3 look = player.getLookAngle();
+        Vec3 eye = player.getEyePosition();
+        if (BlastRoom.gap(player, look) < NEEDS_ROOM) {
+            return "wall_behind";
+        } else if (BackBlast.comesBack(BackBlast.REACH, BlastRoom.open(player)) > 0) {
+            return "indoors";
+        }
+        boolean near = player.level().clip(new ClipContext(eye, eye.add(look.scale(kind.round().armed())), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS;
+        return near ? "too_close" : null;
     }
 
     /**
@@ -182,16 +228,16 @@ public final class GunHands {
                 : Math.max(0, (aimed(partialTick) - AT_THE_SCOPE) / (1 - AT_THE_SCOPE));
     }
 
-    /** The mouse wheel has turned. Returns whether that was meant for the scope. */
+    /** The mouse wheel has turned. Returns whether that was meant for the sight. */
     public static boolean scroll(double by) {
         GunKind kind = held;
         LocalPlayer player = Minecraft.getInstance().player;
-        if (by == 0 || kind == null || player == null || !kind.hasScope() || aim <= 0.5f) {
+        if (by == 0 || kind == null || player == null || kind.settings() == 1 || aim <= 0.5f) {
             return false;
         }
-        int next = Math.clamp(zoom + (by > 0 ? 1 : -1), 0, kind.zooms() - 1);
-        if (next != zoom) {
-            zoom = next;
+        int next = Math.clamp(SETTINGS[kind.ordinal()] + (by > 0 ? 1 : -1), 0, kind.settings() - 1);
+        if (next != SETTINGS[kind.ordinal()]) {
+            SETTINGS[kind.ordinal()] = next;
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.2f, 1.6f);
         }
         return true;
@@ -233,6 +279,7 @@ public final class GunHands {
             run = 0;
             rest = 0;
             support = Support.STANDING;
+            trouble = null;
             return;
         }
         if (++drawn == PUT_AWAY) {
@@ -264,14 +311,18 @@ public final class GunHands {
         if (rounds > 0) {
             awaited = 0;
         }
-        if (wantsReload && rounds < kind.magazine()) {
+        if (wantsReload && !kind.isThrownAway() && rounds < kind.magazine()) {
             reload(player, kind, rounds);
         }
-        boolean ready = rounds > 0 && reload < 0;
+        boolean lowered = kind.isThrownAway() && aim < 1;
+        if (tapped && lowered && rounds > 0) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.gun.aim_first", Component.keybind("key.use")));
+        }
+        boolean ready = rounds > 0 && reload < 0 && !lowered;
         boolean trigger = mc.gui.screen() == null && mc.options.keyAttack.isDown();
         if (TRIGGER.tick(kind, automatic, trigger, tapped, ready)) {
             fire(player, kind, stack, rounds);
-        } else if (tapped && rounds == 0 && reload < 0 && awaited == 0) {
+        } else if (tapped && rounds == 0 && !kind.isThrownAway() && reload < 0 && awaited == 0) {
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.6f, 1.0f);
             reload(player, kind, rounds);
         }
@@ -280,6 +331,7 @@ public final class GunHands {
             player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.3f, 1.25f);
         }
         aim = Math.clamp(aim + (aiming ? 1f : -1f) / kind.aimTicks(), 0, 1);
+        trouble = lookForTrouble(player, kind);
         support = GunRest.supportOf(player, aim >= 1, moves.horizontalDistance());
         rest = Math.clamp(rest + (isRested() ? 0.2f : -0.25f), 0, 1);
         inspected = inspected < 0 || inspected >= GunMotion.of(kind).inspect().end() * 20 || trigger || aiming || reload >= 0 || player.isSprinting() ? -1 : inspected + 1;
@@ -294,7 +346,7 @@ public final class GunHands {
 
     private static void fire(LocalPlayer player, GunKind kind, ItemStack stack, int rounds) {
         stack.set(ModernWarfareRegistries.GUN_ROUNDS, rounds - 1);
-        ClientPlayNetworking.send(new GunHandling.Fire(player.getYRot(), player.getXRot()));
+        ClientPlayNetworking.send(new GunHandling.Fire(player.getYRot(), player.getXRot(), SETTINGS[kind.ordinal()]));
         ShellEffects.firedByMe(player);
         RECOIL.shot(kind, player.getRandom().nextDouble() * 2 - 1, aim >= 1, support);
         sinceShot = 0;

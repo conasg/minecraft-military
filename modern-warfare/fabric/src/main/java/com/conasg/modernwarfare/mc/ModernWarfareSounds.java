@@ -102,6 +102,8 @@ public final class ModernWarfareSounds {
     public static final SoundEvent RIFLE_EMPTY = registerSound("rifle_empty");
     public static final SoundEvent MARKSMAN_RIFLE_FIRE = registerSound("marksman_rifle_fire");
     public static final SoundEvent MARKSMAN_RIFLE_FAR = registerSound("marksman_rifle_far");
+    public static final SoundEvent ANTI_TANK_LAUNCHER_FIRE = registerSound("anti_tank_launcher_fire");
+    public static final SoundEvent ANTI_TANK_LAUNCHER_FAR = registerSound("anti_tank_launcher_far");
     public static final SoundEvent RIFLE_RUSTLE = registerSound("rifle_rustle");
     public static final SoundEvent LIGHT_MACHINE_GUN_FIRE = registerSound("light_machine_gun_fire");
     public static final SoundEvent LIGHT_MACHINE_GUN_LOOP = registerSound("light_machine_gun");

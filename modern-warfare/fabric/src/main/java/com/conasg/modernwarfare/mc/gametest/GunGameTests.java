@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.gun.GunRest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
@@ -60,7 +61,7 @@ public final class GunGameTests {
 
     private static void shootAt(ServerPlayer player, Vec3 target) {
         Vec3 way = target.subtract(player.getEyePosition());
-        GunHandling.fire(player, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+        GunHandling.fire(player, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())), 0);
     }
 
     private static double lost(LivingEntity who) {
@@ -94,7 +95,7 @@ public final class GunGameTests {
         int[] fired = new int[1];
         helper.startSequence().thenIdle(5).thenExecuteFor(20, () -> {
             for (int i = 0; i < 5; i++) {
-                fired[0] += GunHandling.fire(player, 0, -80) ? 1 : 0;
+                fired[0] += GunHandling.fire(player, 0, -80, 0) ? 1 : 0;
             }
         }).thenExecute(() -> {
             check(fired[0] >= 10 && fired[0] <= 17, "it fired " + fired[0]);
@@ -107,7 +108,7 @@ public final class GunGameTests {
         ServerPlayer player = shooter(helper, 4, 40);
         helper.startSequence().thenIdle(3).thenExecute(() -> {
             check(GunHandling.reload(player), "there are rounds");
-            check(!GunHandling.fire(player, 0, -80), "not while reloading");
+            check(!GunHandling.fire(player, 0, -80, 0), "not while reloading");
             check(GunHandling.reloadOf(player) == RIFLE.reloadTicks(false), "others see the hands at work");
         }).thenIdle(RIFLE.reloadTicks(false) - 5).thenExecute(() -> check(GunItem.rounds(player.getMainHandItem()) == 4, "not yet"))
                 .thenIdle(10).thenExecute(() -> {
@@ -139,7 +140,7 @@ public final class GunGameTests {
         ServerPlayer player = shooter(helper, 0, 0);
         giveMachineGun(player, 200);
         int[] fired = new int[1];
-        helper.startSequence().thenIdle(5).thenExecuteFor(60, () -> fired[0] += GunHandling.fire(player, 0, -80) ? 1 : 0).thenExecute(() -> {
+        helper.startSequence().thenIdle(5).thenExecuteFor(60, () -> fired[0] += GunHandling.fire(player, 0, -80, 0) ? 1 : 0).thenExecute(() -> {
             check(fired[0] >= 40 && fired[0] <= 48, "fired " + fired[0]);
             check(GunItem.rounds(player.getMainHandItem()) == 200 - fired[0], "each shot takes a round");
             check(GunItem.isAutomatic(player.getMainHandItem()), "always automatic");
@@ -193,5 +194,57 @@ public final class GunGameTests {
                     check(!head.isAlive(), "the head lost " + lost(head));
                     check(!GunItem.isAutomatic(player.getMainHandItem()), "single shots only");
                 }).thenExecute(player::discard).thenSucceed();
+    }
+
+    private static ServerPlayer launcher(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.ANTI_TANK_LAUNCHER));
+        player.startUsingItem(InteractionHand.MAIN_HAND);
+        return player;
+    }
+
+    /** Not from the hip, not armed so close by, and thrown away afterwards. */
+    public void launcherStrikes(GameTestHelper helper) {
+        ServerPlayer player = launcher(helper);
+        LivingEntity target = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(6, 1, 4));
+        for (int y = 1; y <= 2; y++) {
+            helper.setBlock(new BlockPos(5, y, 6), Blocks.OAK_PLANKS);
+        }
+        Vec3 wall = helper.absoluteVec(new Vec3(5.5, 2.2, 6.5));
+        shootAt(player, wall);
+        check(GunItem.rounds(player.getMainHandItem()) == 1, "fired from the hip");
+        helper.startSequence().thenExecuteFor(12, player::doTick).thenExecute(() -> shootAt(player, target.getBoundingBox().getCenter()))
+                .thenIdle(4).thenExecute(() -> {
+                    check(!target.isAlive(), "a direct hit kills, it lost " + lost(target));
+                    helper.assertBlockPresent(Blocks.OAK_PLANKS, new BlockPos(5, 1, 6)); // nothing went off
+                    check(GunItem.rounds(player.getMainHandItem()) == 0, "one rocket");
+                }).thenIdle(20).thenExecute(() -> {
+                    check(player.getMainHandItem().isEmpty(), "thrown away, not " + player.getMainHandItem());
+                    helper.assertItemEntityPresent(ModernWarfareRegistries.EMPTY_LAUNCHER_TUBE);
+                }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** Whoever stands behind is hurt, whoever stands beside is not, and a wall behind throws it back. */
+    public void launcherBlowsBack(GameTestHelper helper) {
+        ServerPlayer player = launcher(helper);
+        player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket()); // nothing hurts them before
+        Vec3 at = helper.absoluteVec(new Vec3(5.5, 1, 4.5));
+        player.teleportTo(at.x, at.y, at.z);
+        LivingEntity behind = helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(3, 1, 4));
+        LivingEntity beside = helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(5, 1, 2));
+        Vec3 up = at.add(20, 6, 0);
+        helper.startSequence().thenExecuteFor(12, player::doTick).thenExecute(() -> shootAt(player, up)).thenIdle(2).thenExecute(() -> {
+            check(!behind.isAlive(), "two blocks behind lost only " + lost(behind));
+            check(lost(beside) <= 0, "beside it lost " + lost(beside));
+            check(lost(player) <= 0, "in the open it lost " + lost(player));
+            for (int y = 1; y <= 3; y++) {
+                helper.setBlock(new BlockPos(4, y, 4), Blocks.STONE);
+            }
+            player.stopUsingItem();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.ANTI_TANK_LAUNCHER));
+            player.startUsingItem(InteractionHand.MAIN_HAND);
+        }).thenExecuteFor(25, player::doTick).thenExecute(() -> shootAt(player, up)).thenIdle(2).thenExecute(() -> {
+            check(lost(player) > 8 && player.isAlive(), "with a wall behind it lost " + lost(player));
+        }).thenExecute(player::discard).thenSucceed();
     }
 }

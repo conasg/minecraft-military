@@ -1,0 +1,24 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/empty_launcher_tube"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "modern_warfare:item/empty_launcher_tube_held",
+      "model": {
+        "type": "modern_warfare:gun",
+        "kind": "anti_tank_launcher",
+        "empty": true
+      }
+    }
+  }
+}

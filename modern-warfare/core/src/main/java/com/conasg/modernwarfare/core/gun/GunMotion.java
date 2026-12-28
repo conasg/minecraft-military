@@ -15,7 +15,8 @@ public final class GunMotion {
     private static final double[] GRIP = {0.004, -0.052, 0.052};
     private static final Map<GunKind, GunMotion> ALL = new EnumMap<>(Map.of(
             GunKind.ASSAULT_RIFLE, rifle(GunKind.ASSAULT_RIFLE, new double[] {-0.012, -0.034, -0.300}, new double[] {-0.006, -0.130, -0.105}, 1),
-            GunKind.MARKSMAN_RIFLE, rifle(GunKind.MARKSMAN_RIFLE, new double[] {-0.012, -0.012, -0.330}, new double[] {-0.006, -0.112, -0.100}, 1.25), GunKind.LIGHT_MACHINE_GUN, machineGun()));
+            GunKind.MARKSMAN_RIFLE, rifle(GunKind.MARKSMAN_RIFLE, new double[] {-0.012, -0.012, -0.330}, new double[] {-0.006, -0.112, -0.100}, 1.25), GunKind.LIGHT_MACHINE_GUN, machineGun(),
+            GunKind.ANTI_TANK_LAUNCHER, launcher()));
 
     private final double out;
     private final double in;
@@ -198,6 +199,29 @@ public final class GunMotion {
                 {4.65, -0.010, 0.020, -0.010, 4, 2, 6},
                 {5.00, 0, 0, 0, 0, 0, 0}});
         return new GunMotion(kind, front, box, gun, hand, grip, cover, draw, inspect);
+    }
+
+    /** Swung up onto the shoulder. There is nothing to reload, so during one it would lie still. */
+    private static GunMotion launcher() {
+        double[] front = {-0.012, 0.058, -0.270};
+        double[] grip = {0.012, 0.056, 0.030};
+        Track gun = still(new double[6]);
+        Track hand = still(front);
+        Track draw = new Track(new double[][] {
+                {0, 0.120, -0.560, 0.160, -38, 24, 34},
+                {0.42, 0.030, -0.090, 0.050, -9, 8, 14},
+                {0.68, -0.008, 0.022, -0.010, 3, -1.5, -3},
+                {0.95, 0, 0, 0, 0, 0, 0}});
+        Track inspect = new Track(new double[][] {
+                {0, 0, 0, 0, 0, 0, 0},
+                {0.65, -0.120, 0.060, -0.200, 10, 40, -12},
+                {2.00, -0.115, 0.066, -0.200, 13, 46, -18},
+                {2.75, -0.120, 0.070, -0.210, 24, 8, 16},
+                {3.90, -0.130, 0.066, -0.215, 28, 2, 24},
+                {4.50, -0.010, 0.020, -0.010, 4, 2, 6},
+                {4.85, 0, 0, 0, 0, 0, 0}});
+        return new GunMotion(GunKind.ANTI_TANK_LAUNCHER, front, front, new Track[] {gun, gun}, new Track[] {hand, hand}, still(grip), still(new double[] {0}),
+                draw, inspect);
     }
 
     private static Track still(double[] at) {

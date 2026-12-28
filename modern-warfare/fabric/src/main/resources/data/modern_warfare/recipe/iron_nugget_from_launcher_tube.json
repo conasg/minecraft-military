@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "modern_warfare:empty_launcher_tube"
+  ],
+  "result": {
+    "id": "minecraft:iron_nugget",
+    "count": 4
+  }
+}

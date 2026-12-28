@@ -68,6 +68,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.ASSAULT_RIFLE,
                 ModernWarfareRegistries.LIGHT_MACHINE_GUN,
                 ModernWarfareRegistries.MARKSMAN_RIFLE,
+                ModernWarfareRegistries.ANTI_TANK_LAUNCHER,
                 ModernWarfareRegistries.RIFLE_ROUNDS,
                 ModernWarfareRegistries.MARKSMAN_ROUNDS,
                 ModernWarfareRegistries.FRAG_GRENADE,

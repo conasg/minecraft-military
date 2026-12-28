@@ -34,6 +34,13 @@ public final class GunHud {
         int rounds = GunItem.rounds(stack);
         int x = g.guiWidth() / 2 + BESIDE_THE_HOTBAR;
         int y = g.guiHeight() - 20;
+        if (kind.isThrownAway()) {
+            String trouble = GunHands.trouble();
+            g.text(mc.font, Component.translatable("gui.modern_warfare.gun.range", (int) GunHands.range()), x, y, WHITE, true);
+            g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (rounds == 0 ? "fired" : trouble == null ? "ready" : trouble)),
+                    x, y + 10, rounds == 0 ? GREY : trouble == null ? GREEN : AMBER, true);
+            return;
+        }
         String loaded = Integer.toString(rounds);
         g.text(mc.font, loaded, x, y, rounds <= Math.max(LOW, kind.magazine() / 10) ? RED : WHITE, true);
         g.text(mc.font, " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind)), x + mc.font.width(loaded), y, GREY, true);

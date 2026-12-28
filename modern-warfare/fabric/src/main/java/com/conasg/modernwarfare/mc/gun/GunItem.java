@@ -31,7 +31,7 @@ public final class GunItem extends Item {
     private final GunKind kind;
 
     public GunItem(Properties properties, GunKind kind) {
-        super(properties.stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isBeltFed() || kind.hasScope() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
+        super((kind.isThrownAway() ? properties.component(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine()) : properties).stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isBeltFed() || kind.hasScope() || kind.isThrownAway() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
         this.kind = kind;
     }
 
@@ -48,11 +48,12 @@ public final class GunItem extends Item {
         return stack.getItem() instanceof GunItem gun && gun.kind.goesOn(stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true));
     }
 
-    /** What it is loaded with. */
+    /** What it is loaded with. A launcher comes with its rocket in it, so that is the launcher itself. */
     public static Item ammunition(GunKind kind) {
         return switch (kind) {
             case ASSAULT_RIFLE, LIGHT_MACHINE_GUN -> ModernWarfareRegistries.RIFLE_ROUNDS;
             case MARKSMAN_RIFLE -> ModernWarfareRegistries.MARKSMAN_ROUNDS;
+            case ANTI_TANK_LAUNCHER -> ModernWarfareRegistries.ANTI_TANK_LAUNCHER;
         };
     }
 
@@ -101,6 +102,14 @@ public final class GunItem extends Item {
     @SuppressWarnings("deprecation")
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
+        if (kind.isThrownAway()) {
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.once").withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.aim", Component.keybind("key.use"), Component.keybind("key.attack"))
+                    .withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.range").withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.back_blast").withStyle(ChatFormatting.GOLD));
+            return;
+        }
         tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.rounds", rounds(stack), kind.magazine(),
                 Component.translatable(ammunition(kind).getDescriptionId())).withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.aim", Component.keybind("key.use"), Component.keybind("key.attack"))

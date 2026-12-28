@@ -1118,5 +1118,23 @@
         "attenuation_distance": 400
       }
     ]
+  },
+  "anti_tank_launcher_fire": {
+    "subtitle": "subtitles.modern_warfare.launcher",
+    "sounds": [
+      {
+        "name": "modern_warfare:anti_tank_launcher_fire",
+        "attenuation_distance": 240
+      }
+    ]
+  },
+  "anti_tank_launcher_far": {
+    "subtitle": "subtitles.modern_warfare.launcher",
+    "sounds": [
+      {
+        "name": "modern_warfare:anti_tank_launcher_far",
+        "attenuation_distance": 400
+      }
+    ]
   }
 }

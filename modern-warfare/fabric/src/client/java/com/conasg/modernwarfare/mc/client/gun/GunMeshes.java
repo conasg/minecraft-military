@@ -5,7 +5,9 @@ import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -21,7 +23,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
-/** The models of guns and their magazines, and how the game draws them in other people's hands and on the ground. */
+/** The models of guns and their magazines, or the covers over the ends of a launcher, and how the game draws them in other people's hands and on the ground. */
 public final class GunMeshes {
 
     /** These must match {@code build_machine_gun.py}. */
@@ -87,9 +89,10 @@ public final class GunMeshes {
     }
 
     /** What an item's file asks for with the type {@code modern_warfare:gun}. */
-    record Unbaked(GunKind kind) implements NoDataSpecialModelRenderer.Unbaked {
-        static final MapCodec<Unbaked> CODEC = com.mojang.serialization.Codec.STRING
-                .xmap(id -> GunKind.valueOf(id.toUpperCase(java.util.Locale.ROOT)), GunKind::id).fieldOf("kind").xmap(Unbaked::new, Unbaked::kind);
+    record Unbaked(GunKind kind, boolean empty) implements NoDataSpecialModelRenderer.Unbaked {
+        static final MapCodec<Unbaked> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.STRING.xmap(id -> GunKind.valueOf(id.toUpperCase(java.util.Locale.ROOT)), GunKind::id).fieldOf("kind").forGetter(Unbaked::kind),
+                Codec.BOOL.optionalFieldOf("empty", false).forGetter(Unbaked::empty)).apply(i, Unbaked::new));
 
         @Override
         public MapCodec<Unbaked> type() {
@@ -99,18 +102,20 @@ public final class GunMeshes {
         @Override
         public SpecialModelRenderer<Void> bake(SpecialModelRenderer.BakingContext context) {
             ALL.clear(); // the files may have changed
-            return new Held(kind);
+            return new Held(kind, empty);
         }
     }
 
     /** The whole gun, its grip in the middle of the item's box. */
-    private record Held(GunKind kind) implements NoDataSpecialModelRenderer {
+    private record Held(GunKind kind, boolean empty) implements NoDataSpecialModelRenderer {
         @Override
         public void submit(PoseStack pose, SubmitNodeCollector out, int light, int overlay, boolean foil, int outline) {
             pose.pushPose();
             pose.translate(0.5f, 0.5f, 0.5f);
             of(kind).submitGun(pose, out, light, 0, 0);
-            of(kind).submitMagazine(pose, out, light);
+            if (!empty) {
+                of(kind).submitMagazine(pose, out, light);
+            }
             pose.popPose();
         }
 

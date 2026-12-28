@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.core.gun.BackBlast;
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
 import com.conasg.modernwarfare.mc.gun.GunItem;
@@ -32,6 +33,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -187,7 +192,7 @@ public final class ShellEffects {
         if (mc.level == null || mc.player == null) {
             return;
         }
-        if (shot.kind().isHandheld()) {
+        if (shot.kind().isHandheld() || shot.kind() == ShellKind.ANTI_TANK_ROCKET) {
             byHand(mc, shot);
             return;
         }
@@ -262,22 +267,26 @@ public final class ShellEffects {
         Entity shooter = mc.level == null ? null : mc.level.getEntity(shot.vehicle());
         boolean mine = shooter != null && shooter == mc.player;
         Vec3 from = shooter instanceof LivingEntity body ? Conv.mc(Muzzle.of(body).at(1.0f)) : shot.muzzle();
-        if (shot.id() % GLOWING == 0) {
+        if (shot.id() % GLOWING == 0 || shot.kind() == ShellKind.ANTI_TANK_ROCKET) {
             TRACERS.put(shot.id(), new Tracer(from, shot.velocity(), shot.kind(), LONGEST));
         }
         if (!mine) {
-            fired(mc, shooter instanceof LivingEntity body ? body : null, from, shot.velocity().normalize());
+            fired(mc, shooter instanceof LivingEntity body ? body : null, shot.kind(), from, shot.velocity().normalize());
         }
     }
 
     /** The player at this computer has pulled the trigger. */
     public static void firedByMe(LocalPlayer player) {
-        fired(Minecraft.getInstance(), player, Conv.mc(Muzzle.of(player).at(1.0f)), player.getLookAngle());
+        fired(Minecraft.getInstance(), player, player.getMainHandItem().getItem() instanceof GunItem gun ? gun.kind().round() : ShellKind.RIFLE_ROUND, Conv.mc(Muzzle.of(player).at(1.0f)), player.getLookAngle());
     }
 
-    private static void fired(Minecraft mc, @Nullable LivingEntity shooter, Vec3 muzzle, Vec3 way) {
+    private static void fired(Minecraft mc, @Nullable LivingEntity shooter, ShellKind kind, Vec3 muzzle, Vec3 way) {
         if (shooter != null) {
             GunStance.fired(shooter);
+        }
+        if (kind == ShellKind.ANTI_TANK_ROCKET) {
+            launched(mc, muzzle, way);
+            return;
         }
         // Magnified by a scope, they would hide everything for a moment
         if (shooter != mc.player || GunHands.atScope(1.0f) <= 0) {
@@ -298,6 +307,63 @@ public final class ShellEffects {
         }
         if (near < 0.98f) {
             play(big ? ModernWarfareSounds.MARKSMAN_RIFLE_FAR : ModernWarfareSounds.RIFLE_FAR, muzzle, 1 - 0.8f * near, away);
+        }
+    }
+
+    /** A launcher: a little in front, and a long cone of flame, smoke and dust behind. */
+    private static void launched(Minecraft mc, Vec3 muzzle, Vec3 way) {
+        ClientLevel level = mc.level;
+        if (level == null) {
+            return;
+        }
+        Vec3 tail = muzzle.subtract(way.scale(1.5));
+        BlockHitResult wall = level.clip(new ClipContext(tail, tail.subtract(way.scale(BackBlast.REACH)), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, CollisionContext.empty()));
+        double room = wall.getType() == HitResult.Type.MISS ? BackBlast.REACH : wall.getLocation().distanceTo(tail);
+        FLASHES.add(new Flash(null, tail.subtract(way.scale(Math.min(0.8, room / 2))), 2.2f));
+        for (int i = 0; i < 4; i++) {
+            SmokePuffs.add(muzzle.add(way.scale(0.4)), way.scale(3 + 3 * SmokePuffs.RNG.nextDouble()).add(SmokePuffs.jitter(0.8)), 3.0f, 0.12f, 0.7f,
+                    0.6f + SmokePuffs.RNG.nextFloat() * 0.4f, SmokePuffs.Look.grey(0.85f, 0.22f), 0f, 0);
+        }
+        // Slowed by the air, a puff gets about a third of its speed far
+        for (int i = 0; i < 34; i++) {
+            double far = SmokePuffs.RNG.nextDouble();
+            Vec3 back = way.scale(-(3 + 25 * far)).add(SmokePuffs.jitter(1.2 + 3.2 * far)).add(0, 0.4, 0);
+            SmokePuffs.add(tail.subtract(way.scale(Math.min(room * 0.8, 0.2 + 2.5 * far))), back.scale(Math.min(1, 0.15 + room / BackBlast.REACH)), 3.0f, 0.30f,
+                    1.3f + 1.2f * (float) far, 1.2f + SmokePuffs.RNG.nextFloat() * 1.6f, SmokePuffs.Look.grey(0.80f, 0.34f).hot(0.5f * (1 - (float) far)), 0f, 0);
+        }
+        dustBehind(level, tail, way, room);
+        double away = ears(mc).distanceTo(muzzle);
+        if (away < SHAKES) {
+            ClientTraumaState.addGroundRumble((float) (0.35 * (1 - away / SHAKES)), 0.5f);
+        }
+        float near = (float) Mth.clamp(1.4 - away / (1.4 * FAR), 0.0, 1.0);
+        if (near > 0.02f) {
+            play(ModernWarfareSounds.ANTI_TANK_LAUNCHER_FIRE, muzzle, near, away);
+        }
+        if (near < 0.98f) {
+            play(ModernWarfareSounds.ANTI_TANK_LAUNCHER_FAR, muzzle, 1 - 0.8f * near, away);
+        }
+    }
+
+    /** What the back blast lifts off the ground, in the colour of the ground. */
+    private static void dustBehind(ClientLevel level, Vec3 tail, Vec3 way, double room) {
+        for (double far = 1; far < Math.min(room, 6); far += 0.6) {
+            Vec3 at = tail.subtract(way.scale(far));
+            BlockPos under = BlockPos.containing(at);
+            for (int down = 0; down < 3; down++) {
+                BlockState ground = level.getBlockState(under.below(down));
+                if (ground.isAir() || !ground.isSolid()) {
+                    continue;
+                }
+                int colour = ground.getMapColor(level, under.below(down)).col;
+                SmokePuffs.Look dust = new SmokePuffs.Look(0.62f + 0.12f * (colour >> 16 & 0xFF) / 255f, 0.56f + 0.12f * (colour >> 8 & 0xFF) / 255f,
+                        0.47f + 0.12f * (colour & 0xFF) / 255f, 0.36f / (1 + 0.4f * down), 0f);
+                Vec3 out = way.scale(-6).add(SmokePuffs.jitter(2.5));
+                SmokePuffs.add(new Vec3(at.x, under.getY() - down + 1.15, at.z), new Vec3(out.x, 0.6 + SmokePuffs.RNG.nextDouble(), out.z), 2.6f, 0.35f, 1.6f,
+                        1.6f + SmokePuffs.RNG.nextFloat() * 1.4f, dust, 0f, 0);
+                break;
+            }
         }
     }
 
@@ -582,10 +648,11 @@ public final class ShellEffects {
             }
             double speed = t.velocity.length();
             double step = Math.min(speed * dt, t.end - t.flown);
-            if (t.kind == ShellKind.ROCKET) {
-                for (double along = TRAIL * SmokePuffs.RNG.nextDouble(); along < step; along += TRAIL) {
-                    SmokePuffs.add(t.at.add(t.velocity.scale(along / speed)), SmokePuffs.jitter(0.5), 2.4f, 0.14f, 0.7f,
-                            1.2f + SmokePuffs.RNG.nextFloat(), SmokePuffs.Look.grey(0.88f, 0.26f), 0f, 0);
+            boolean light = t.kind == ShellKind.ANTI_TANK_ROCKET;
+            if (t.kind == ShellKind.ROCKET || light) {
+                for (double along = TRAIL * SmokePuffs.RNG.nextDouble(); along < step; along += light ? 2.5 * TRAIL : TRAIL) {
+                    SmokePuffs.add(t.at.add(t.velocity.scale(along / speed)), SmokePuffs.jitter(0.5), 2.4f, light ? 0.07f : 0.14f, light ? 0.35f : 0.7f,
+                            (light ? 0.6f : 1.2f) + SmokePuffs.RNG.nextFloat(), SmokePuffs.Look.grey(0.88f, light ? 0.14f : 0.26f), 0f, 0);
                 }
             }
             t.at = t.at.add(t.velocity.scale(step / speed));

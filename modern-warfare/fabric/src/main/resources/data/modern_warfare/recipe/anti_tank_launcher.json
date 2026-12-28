@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GPP",
+    "CTS",
+    "PPP"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "P": "#c:plates/steel",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:tnt",
+    "S": "modern_warfare:solid_propellant"
+  },
+  "result": {
+    "id": "modern_warfare:anti_tank_launcher",
+    "count": 2
+  }
+}

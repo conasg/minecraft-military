@@ -37,10 +37,14 @@ public enum ShellKind {
     /** 5.56 mm, from a gun that somebody carries: {@link com.conasg.modernwarfare.core.gun.GunKind}. */
     RIFLE_ROUND(600, 4, 6, 7, 1.0, 0.03, 0, 30, 0, 0, 0),
     /** 7.62 mm for a marksman: heavier and a little slower, so it hits harder and drops more. */
-    MARKSMAN_ROUND(520, 8, 10, 12, 2.0, 0.08, 0, 20, 0, 0, 0);
+    MARKSMAN_ROUND(520, 8, 10, 12, 2.0, 0.08, 0, 20, 0, 0, 0),
+    /** From a launcher on somebody's shoulder: a jet like that of {@link #HEAT}, with a much smaller charge around it. */
+    ANTI_TANK_ROCKET(200, 480, 400, 400, 4, 12, 0, 1, 7, 0.3, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
+    /** A rocket fired by hand does not go off nearer than this, or it would take whoever fired it along. */
+    private static final double ARMED = 8;
     /** What the splash does to someone right beside it. */
     private static final double SPLASH = 26;
 
@@ -148,6 +152,11 @@ public enum ShellKind {
     /** Whether it comes from a gun in somebody's hands. */
     public boolean isHandheld() {
         return this == RIFLE_ROUND || this == MARKSMAN_ROUND;
+    }
+
+    /** How far it has to fly before its charge can go off. */
+    public double armed() {
+        return this == ANTI_TANK_ROCKET ? ARMED : 0;
     }
 
     /** Whether it bursts into splinters. */

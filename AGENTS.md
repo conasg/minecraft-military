@@ -51,7 +51,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - Plane: it flies where you look. `W` `S` throttle (all the way back is the airbrakes), `A` `D` roll or steer on the ground, `Space` wheel brakes, `G` the wheels, `B` the radar, hold `Left Alt` to look around without steering. `Left Shift` + `X` ejects.
   - An aircraft's weapons, from either seat: look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
   - Falling with a parachute on: `Space` opens it, then `W` `A` `S` `D` steer.
-  - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, `U` looks the gun over. The wheel zooms a scope.
+  - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, `U` looks the gun over. The wheel zooms a scope, or sets the distance on a launcher.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -150,6 +150,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The sounds of the guns, and of the machine gun beside a vehicle's cannon, are cut by `build_gun_sounds.py` from recordings in `blender/samples/guns`, which are CC0 (see `SOURCE.md` there). The mod they come from, Just Enough Guns, is GPL: take only ideas from its code, models and animations, never the files or their numbers. Write down the source and licence of any recording you add.
 - Other people's guns and those on the ground are drawn by the item model type `modern_warfare:gun` (`GunMeshes`). The picture in the inventory is drawn from the model by `picture` in `build_rifle.py`.
 - A new gun needs a `GunKind`, a `GunMotion`, a `Hold` in `GunView`, a `ShellKind` that `isHandheld()` if its round is new, its rounds in `GunItem.ammunition`, and its model, magazine and texture named after its id.
+
+- The Anti-Tank Launcher is a gun too: a `GunKind` that `isThrownAway()`. Its rocket is a `ShellKind` that `blasts()` and is `armed()` only after some way. `BackBlast` (`:core`) says what comes out behind and `BlastRoom` finds what is there, for both sides of the game. Its `_magazine` mesh is the covers over the ends of a loaded tube. Build the next shoulder weapons on this.
+- A mock player in a GameTest cannot be hurt until `player.connection.handleAcceptPlayerLoad` is called.
 
 ## Mines & Charges
 - `core/charge` holds the rules: `ChargeKind` their sizes (must match `build_charges.py`), `Tread` which wheel or track rolls over a mine, `Burial` how deep it sits, `BallFan` whom a Claymore hits. All of them are one `ChargeEntity` (`mc/charge`), and `ChargeEffects` is what they do.

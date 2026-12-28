@@ -493,6 +493,9 @@ public final class ModernWarfareRegistries {
     public static final Item LIGHT_MACHINE_GUN = registerItem("light_machine_gun", props -> new GunItem(props, GunKind.LIGHT_MACHINE_GUN));
     public static final Item MARKSMAN_RIFLE = registerItem("marksman_rifle", props -> new GunItem(props, GunKind.MARKSMAN_RIFLE));
     public static final Item MARKSMAN_ROUNDS = registerItem("marksman_rounds", Item::new);
+    public static final Item ANTI_TANK_LAUNCHER = registerItem("anti_tank_launcher", props -> new GunItem(props, GunKind.ANTI_TANK_LAUNCHER));
+    /** What is left of a launcher. */
+    public static final Item EMPTY_LAUNCHER_TUBE = registerItem("empty_launcher_tube", props -> new Item(props.stacksTo(16)));
     /** Up to 99 in one place, as a belt takes 200. */
     public static final Item RIFLE_ROUNDS = registerItem("rifle_rounds", props -> new Item(props.stacksTo(99)));
     public static final Item FRAG_GRENADE = registerGrenade(GrenadeKind.FRAG);

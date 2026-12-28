@@ -86,3 +86,19 @@ The game does not show most creatures farther than 128 blocks away, however far 
 the land that is shown.
 
 Still to come: a thermal scope.
+
+## Anti-Tank Launcher (AT4)
+
+A tube with one rocket in it. Hold right click to put it on the shoulder, then left click fires it. It does not fire from the hip. The empty
+tube is dropped by itself; four iron nuggets can be got out of it.
+
+- **Aim:** put the target on top of the post in the ring. The rocket falls on its way, so set the sight to the distance with the mouse
+  wheel while aiming: 50, 100, 150 or 200 blocks.
+- **Hits:** one rocket stops a truck, up to three an infantry fighting vehicle, a few a tank from the side or the rear. The front of a tank
+  holds. It goes through walls too, and blows a small hole.
+- **Too close:** within 8 blocks the rocket is not armed yet and only bounces off. The line beside the hotbar says TOO CLOSE.
+- **Back blast:** a cone behind the tube, 10 blocks long. It kills close by, hurts farther off, and breaks windows. With a wall less than 3
+  blocks behind, or in a closed room, it hurts whoever fires, never enough to kill somebody in good health. The display says WALL BEHIND
+  or NO ROOM TO FIRE.
+
+Still to come: the Javelin and the Stinger.
