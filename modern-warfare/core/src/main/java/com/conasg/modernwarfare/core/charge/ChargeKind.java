@@ -12,6 +12,9 @@ public enum ChargeKind {
     /** Ticks after it is laid before anything can set it off by touching it. */
     public static final int ARMS = 60;
 
+    /** How far off, in blocks, a small mine still sets off the next one: the block beside it, but not the one after. */
+    private static final double NEXT_BLOCK = 1.3;
+
     private final double radius;
     private final double height;
     private final boolean buried;
@@ -38,6 +41,14 @@ public enum ChargeKind {
     /** Whether a detonator sets it off. */
     public boolean isFired() {
         return !buried;
+    }
+
+    /**
+     * Whether it sets off another charge this far away whatever the pressure there. The small mine's blast is
+     * too weak for that by itself; the others reach further with theirs.
+     */
+    public boolean setsOff(double away) {
+        return this == ANTI_PERSONNEL_MINE && away <= NEXT_BLOCK;
     }
 
     /** The name of its item and its model. */

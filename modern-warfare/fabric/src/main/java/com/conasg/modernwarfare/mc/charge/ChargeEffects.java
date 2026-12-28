@@ -30,6 +30,7 @@ final class ChargeEffects {
     private static final double FOOT_MINE = 0.2;
     private static final double CLAYMORE = 0.4;
     private static final double LUMP = 2.5;
+    private static final double ABOVE_GROUND = 0.1;
     private static final float UNDERFOOT = 26;
     private static final int BALLS_AT_A_VEHICLE = 14;
     private static final double BALL = 9;
@@ -61,12 +62,26 @@ final class ChargeEffects {
         Vec3 at = charge.position().add(charge.vehicle() == null ? charge.out().scale(0.12) : Vec3.ZERO);
         switch (charge.kind()) {
             case ANTI_TANK_MINE -> OverpressureBridge.detonateCharge(level, at.x, at.y, at.z, TANK_MINE);
-            case ANTI_PERSONNEL_MINE -> OverpressureBridge.detonateCharge(level, at.x, at.y, at.z, FOOT_MINE);
+            case ANTI_PERSONNEL_MINE -> {
+                setOffNeighbours(level, charge);
+                OverpressureBridge.detonateCharge(level, at.x, at.y, at.z, FOOT_MINE);
+            }
             case CLAYMORE -> {
                 spray(level, charge);
                 OverpressureBridge.detonateCharge(level, at.x, at.y + 0.2, at.z, CLAYMORE);
             }
             case C4 -> OverpressureBridge.detonateCharge(level, at.x, at.y, at.z, LUMP * gather(level, charge));
+        }
+    }
+
+    /** Those right beside it follow a moment later, unless there is something solid in between. */
+    private static void setOffNeighbours(ServerLevel level, ChargeEntity first) {
+        Vec3 from = first.position().add(0, ABOVE_GROUND, 0);
+        for (ChargeEntity other : level.getEntitiesOfClass(ChargeEntity.class, first.getBoundingBox().inflate(2),
+                other -> !other.isRemoved() && first.kind().setsOff(other.distanceTo(first)))) {
+            if (isOpen(level, first, from, other.position().add(0, ABOVE_GROUND, 0))) {
+                other.goOffSoon();
+            }
         }
     }
 
@@ -123,7 +138,7 @@ final class ChargeEffects {
         }
     }
 
-    private static boolean isOpen(ServerLevel level, ChargeEntity claymore, Vec3 from, Vec3 to) {
-        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, claymore)).getType() == HitResult.Type.MISS;
+    private static boolean isOpen(ServerLevel level, ChargeEntity charge, Vec3 from, Vec3 to) {
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, charge)).getType() == HitResult.Type.MISS;
     }
 }

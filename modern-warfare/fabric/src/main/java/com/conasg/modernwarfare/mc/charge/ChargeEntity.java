@@ -359,6 +359,11 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
         }
     }
 
+    /** Because of another explosion: a moment later, so that a row of them goes off one by one. */
+    void goOffSoon() {
+        goOffIn(1 + level().getRandom().nextInt(4));
+    }
+
     /** Shots set off all but C4, which only burns. */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
@@ -382,7 +387,7 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
     public void receiveBlast(ServerLevel level, BlastSpec blast, double openness) {
         double away = Math.max(0.3, position().distanceTo(new Vec3(blast.origin().x(), blast.origin().y(), blast.origin().z())));
         if (BlastPhysics.peakOverpressureKPa(blast, away) * openness > SYMPATHETIC) {
-            goOffIn(1 + level.getRandom().nextInt(4));
+            goOffSoon();
         }
     }
 

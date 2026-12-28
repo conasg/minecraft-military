@@ -120,4 +120,11 @@ class ChargeTest {
         assertEquals(0, BallFan.damage(from, ahead, new Vec3(0, 1, 30)));
         assertFalse(ChargeKind.CLAYMORE.isMine());
     }
+
+    @Test
+    void smallMinesSetOffTheNextBlockAndNoFurther() {
+        assertTrue(ChargeKind.ANTI_PERSONNEL_MINE.setsOff(1));
+        assertFalse(ChargeKind.ANTI_PERSONNEL_MINE.setsOff(2));
+        assertFalse(ChargeKind.ANTI_TANK_MINE.setsOff(1), "its blast does that by itself");
+    }
 }

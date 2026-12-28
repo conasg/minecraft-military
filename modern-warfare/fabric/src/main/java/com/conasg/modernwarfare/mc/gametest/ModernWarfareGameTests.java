@@ -49,6 +49,7 @@ public final class ModernWarfareGameTests {
         reg("ballistic_tube_rejects_an_out_of_envelope_shot", ballisticGameTests::ballisticTubeRejectsAnOutOfEnvelopeShot);
         ChargeGameTests chargeGameTests = new ChargeGameTests();
         reg("mines_feel_feet", chargeGameTests::minesFeelFeet);
+        reg("mines_set_each_other_off", chargeGameTests::minesSetEachOtherOff);
         reg("tank_mine_stops_a_vehicle", chargeGameTests::tankMineStopsAVehicle);
         reg("mines_are_buried_and_picked_up", chargeGameTests::minesAreBuriedAndPickedUp);
         reg("claymore_trips_and_sprays", chargeGameTests::claymoreTripsAndSprays);

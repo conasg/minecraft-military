@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -100,6 +101,41 @@ public final class ChargeGameTests {
                     helper.assertBlockPresent(Blocks.STONE, new BlockPos(1, 0, 3));
                     charges(helper).forEach(ChargeEntity::discard);
                 }).thenSucceed();
+    }
+
+    /** Side by side they go off one after another. Whatever lies further off stays. */
+    public void minesSetEachOtherOff(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        ChargeEntity[] small = new ChargeEntity[4];
+        for (int i = 0; i < small.length; i++) {
+            small[i] = lay(helper, ChargeKind.ANTI_PERSONNEL_MINE, 0.5 + i, 0.5);
+        }
+        ChargeEntity spaced = lay(helper, ChargeKind.ANTI_PERSONNEL_MINE, 5.5, 0.5);
+        ChargeEntity[] big = {lay(helper, ChargeKind.ANTI_TANK_MINE, 0.5, 7.5), lay(helper, ChargeKind.ANTI_TANK_MINE, 2.0, 7.5)};
+        ChargeEntity far = lay(helper, ChargeKind.ANTI_TANK_MINE, 5.5, 7.5);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            shoot(helper, small[0]);
+        }).thenIdle(2).thenExecute(() -> check(small[0].isRemoved() && !small[3].isRemoved(), "not all at once")).thenIdle(28).thenExecute(() -> {
+            for (ChargeEntity each : small) {
+                check(each.isRemoved(), "the row of small ones should go off");
+            }
+            check(!spaced.isRemoved(), "two blocks off it should stay");
+            check(!big[0].isRemoved(), "the big ones are too far off");
+            shoot(helper, big[0]);
+        }).thenIdle(30).thenExecute(() -> {
+            check(big[0].isRemoved() && big[1].isRemoved(), "both big ones should go off");
+            check(!far.isRemoved(), "more than three blocks off it should stay");
+            charges(helper).forEach(ChargeEntity::discard);
+        }).thenSucceed();
+    }
+
+    private static ChargeEntity lay(GameTestHelper helper, ChargeKind kind, double x, double z) {
+        return ChargeEntity.lay(helper.getLevel(), kind, helper.absoluteVec(new Vec3(x, 1, z)), new Vec3(0, 1, 0), null);
+    }
+
+    private static void shoot(GameTestHelper helper, ChargeEntity charge) {
+        Arrow arrow = new Arrow(EntityTypes.ARROW, helper.getLevel());
+        charge.hurtServer(helper.getLevel(), helper.getLevel().damageSources().arrow(arrow, null), 5);
     }
 
     /** A wheel sets it off and is gone after. */

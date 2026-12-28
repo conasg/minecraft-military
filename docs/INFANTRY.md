@@ -36,5 +36,7 @@ Right click lays them. Three seconds later they are armed. Sneaking and using an
   so a friend's can be taken over.
 - Lumps of C4 within 3 blocks of each other make one bigger explosion.
 - An explosion close by sets off all of them, and a shot all but C4.
+- Mines close together set each other off one after another: anti-tank mines up to 2 blocks apart, anti-personnel mines on the
+  next block. Laid 3 blocks apart, or 2 for the small ones, the rest of a minefield stays.
 
 Left for later: dropping mines from the bomber drone, shells that scatter them, and finding them with a detector.
