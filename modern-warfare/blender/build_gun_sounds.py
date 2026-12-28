@@ -1,9 +1,9 @@
 """
-Makes the sounds of the rifle that people carry out of the recordings in ``samples/rifle`` (free to use, see SOURCE.md
+Makes the sounds of the rifle that people carry, and of the machine gun beside a vehicle's cannon, out of the recordings in ``samples/guns`` (free to use, see SOURCE.md
 there). Needs only what Blender ships with:
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
-        --python modern-warfare/blender/build_rifle_sounds.py
+        --python modern-warfare/blender/build_gun_sounds.py
 """
 
 from pathlib import Path
@@ -13,7 +13,7 @@ import numpy as np
 
 RATE = 44100
 HERE = Path(__file__).resolve().parent
-SAMPLES = HERE / "samples/rifle"
+SAMPLES = HERE / "samples/guns"
 OUT = HERE.parent / "fabric/src/main/resources/assets/modern_warfare/sounds"
 
 
@@ -67,3 +67,52 @@ save("rifle_bolt", trim(load("ejector_release")), 0.70, 0.45, 0.12)
 save("rifle_empty", trim(load("ejector_pull")), 0.40, 0.10, 0.04)
 for i, name in enumerate(("rustle1", "rustle5", "rustle6", "rustle8"), 1):
     save(f"rifle_rustle{i}", trim(load(name), 0.01), 0.45, 0.75, 0.25)
+
+# The machine gun: 750 a minute, so ten shots fill 0.8 seconds, and what still rings at the end runs on into the start
+SHOTS, EVERY = 10, 0.08
+rng = np.random.default_rng(750)
+gun = trim(load("machine_gun"))
+
+
+def burst(shot: np.ndarray) -> np.ndarray:
+    n = int(RATE * EVERY)
+    out = np.zeros(SHOTS * n)
+    shot = shot * np.clip(np.arange(len(shot)) / RATE / 0.0015, 0, 1)  # no click where it is laid in
+    for k in range(SHOTS):
+        one = pitched(shot, rng.uniform(0.982, 1.018)) * rng.uniform(0.9, 1.0)
+        np.add.at(out, (k * n + int(rng.uniform(0, 0.0015) * RATE) + np.arange(len(one))) % len(out), one)
+    return out
+
+
+def loop(name: str, wave: np.ndarray, drive: float, level: float) -> None:
+    wave = np.tanh(wave / np.max(np.abs(wave)) * drive)  # the same all the way round, so that there is no seam
+    wave = (wave / np.max(np.abs(wave)) * level).astype(np.float32).reshape(-1, 1)
+    aud.Sound.buffer(wave, RATE).write(str(OUT / f"{name}.ogg"), RATE, aud.CHANNELS_MONO, aud.FORMAT_FLOAT32,
+                                       aud.CONTAINER_OGG, aud.CODEC_VORBIS, 128000)
+    print(f"{name}: {len(wave) / RATE:.3f} s, going round")
+
+
+def crisp(wave: np.ndarray, fade: float, rest: float) -> np.ndarray:
+    """Lets the land's answer die away sooner. At its full length one shot would drown the next."""
+    since = np.maximum(np.arange(len(wave)) / RATE - 0.006, 0)
+    return wave * (rest + (1 - rest) * np.exp(-since / fade))
+
+
+# The boom may ring on into the next shot, but not the hiss: bursts of that alone sound like tearing cloth
+# It must be fading by the middle, or the gun seems to fire twice as fast
+near = gun * (1 - 0.55 * np.exp(-((np.arange(len(gun)) / RATE - 0.046) / 0.008) ** 2))  # an echo comes just there
+boom = crisp(band(near, 35, 420, 2), 0.017, 0.04)
+crack = crisp(band(near, 420, 5200), 0.020, 0.05)
+loop("machine_gun", burst(2.3 * boom + 0.75 * crack), 2.3, 0.85)
+
+# Inside, the hull keeps out the crack and answers at once
+hull = 1.9 * boom + 0.8 * band(crack, 40, 2000)
+for late, strength in ((0.006, 0.5), (0.013, 0.35)):
+    k = int(late * RATE)
+    hull[k:] += strength * band(hull, 40, 1300)[:-k].copy()
+loop("machine_gun_inside", burst(hull), 2.2, 0.7)
+
+# After the last shot only the answer of the land is left, and that swells before it dies
+echo = band(gun[int(0.05 * RATE):], 60, 5000)
+echo *= 1 - np.exp(-np.arange(len(echo)) / RATE / 0.010)
+save("machine_gun_end", echo, 0.55, 1.3, 0.7)

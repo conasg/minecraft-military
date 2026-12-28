@@ -1,5 +1,5 @@
 """
-Synthesises the Bradley's 25 mm cannon and machine gun and the Leopard's 120 mm gun and the Panzerhaubitze's 155 mm howitzer, heard close by, from far off and from inside, and its shells
+Synthesises the Bradley's 25 mm cannon and the Leopard's 120 mm gun and the Panzerhaubitze's 155 mm howitzer, heard close by, from far off and from inside, and its shells
 landing. Needs only what Blender ships with:
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
@@ -175,7 +175,8 @@ for i in range(1, 3):
     save(f"howitzer_inside{i}", loud(band(bright(hull, 0.5), 22, 16000), 5.0, 0.24), 0.98)
 rng = others
 
-# The machine gun: 750 a minute, so ten shots fill 0.8 seconds, and what still rings at the end runs on into the start
+# The machine gun beside the cannon is made from a recording now (build_gun_sounds.py). What it used to draw by chance is
+# still drawn here, so that the sounds below come out as they were
 SHOTS, EVERY = 10, 0.08
 RIFLE = 0.0010
 
@@ -214,11 +215,10 @@ def rifle_inside() -> np.ndarray:
     return one / np.max(np.abs(one)) + 0.35 * thump(t, 150, 90, 0.012, 0.025)
 
 
-loop("machine_gun", ring(burst(rifle), 3.0), 0.85)
-loop("machine_gun_inside", ring(burst(rifle_inside), 2.4), 0.7)
+burst(rifle)
+burst(rifle_inside)
 t = seconds(0.9)
-save("machine_gun_end", band(country(shot(t, RIFLE, 0.0045, 0.6), 0.85, ((0.04, 0.5), (0.09, 0.4), (0.16, 0.3)), 0.35)
-                             * np.where(t < 0.012, t / 0.012 * 0.3, 1), 60, 5000, 1), 0.5, 2.0)
+country(shot(t, RIFLE, 0.0045, 0.6), 0.85, ((0.04, 0.5), (0.09, 0.4), (0.16, 0.3)), 0.35)
 
 t = seconds(0.8)
 save("shell_burst", 1.0 * hiss(t, 900, 10000, 0.010) + 0.8 * hiss(t, 200, 2600, 0.040) + 1.5 * thump(t, 260, 85, 0.014, 0.055)
