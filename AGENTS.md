@@ -142,6 +142,11 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The explosion is Overpressure's `BlastProfile.BARE_CHARGE`, which has no splinters.
 - C4 on a vehicle remembers its place in the vehicle's space (`VehicleEntity.touch`) and follows it.
 
+## Obstacles
+- `core/obstacle` holds the numbers: `BarbedWire` which tyre bursts and how much it slows, `TankTrap` how big a trap is. `mc/obstacle` has the blocks, `VehicleEntity.wire` what a vehicle does to wire. Models and icons come from `blender/build_obstacles.py`.
+- A trap is a whole block wide and 4 high to anything that drives (`VehicleGround`, block tag `vehicle_stops`), because a hull only feels blocks at points up to 0.8 apart and creeps up over an edge just above its nose. `ObstacleTest` drives every land vehicle at a row of them.
+- Blocks with no collision count as air to an explosion. Overpressure's block tag `thin_metal` makes wire tear instead.
+
 ## Vehicles
 - Read `docs/VEHICLES.md` before any vehicle work: it holds the agreed requirements, the design and the order of work. Update it when something is decided.
 - A vehicle is a `VehicleSpec` in `Vehicles` (`:core`). Vehicle space is +Z forward, +X left, origin on the ground. Its numbers must match the model script (`build_utility_truck.py`).

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:obstacle_traps_stop_a_tank",
+  "environment": "modern_warfare:obstacle_traps_stop_a_tank",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 800,
+  "sky_access": true
+}

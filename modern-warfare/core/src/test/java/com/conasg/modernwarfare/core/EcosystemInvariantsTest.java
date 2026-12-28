@@ -55,7 +55,7 @@ class EcosystemInvariantsTest {
 
     /** Too thin to stop a missile or the rain. */
     private static final Set<String> THIN_BLOCKS = Set.of(
-            "runway_light",
+            "runway_light", "barbed_wire",
             "ash", "fallout_ash", "cable_insulator", "cable_rack", "conduit_gland", "emergency_light", "hv_bushing",
             "industrial_bulb", "light_switch", "panel_light", "short_antenna", "long_antenna", "security_camera",
             "field_camera");

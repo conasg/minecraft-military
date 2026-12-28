@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " C ",
+    "CCC"
+  ],
+  "key": {
+    "C": "modern_engineering:reinforced_concrete"
+  },
+  "result": {
+    "id": "modern_warfare:dragons_tooth",
+    "count": 4
+  }
+}

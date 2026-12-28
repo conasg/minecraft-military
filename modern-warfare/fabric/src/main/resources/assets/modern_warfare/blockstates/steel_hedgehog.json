@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modern_warfare:block/steel_hedgehog"
+    },
+    "facing=east": {
+      "model": "modern_warfare:block/steel_hedgehog",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modern_warfare:block/steel_hedgehog",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modern_warfare:block/steel_hedgehog",
+      "y": 270
+    }
+  }
+}

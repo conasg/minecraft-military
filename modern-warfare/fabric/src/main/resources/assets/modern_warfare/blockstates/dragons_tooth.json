@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modern_warfare:block/dragons_tooth"
+    },
+    "facing=east": {
+      "model": "modern_warfare:block/dragons_tooth",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modern_warfare:block/dragons_tooth",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modern_warfare:block/dragons_tooth",
+      "y": 270
+    }
+  }
+}

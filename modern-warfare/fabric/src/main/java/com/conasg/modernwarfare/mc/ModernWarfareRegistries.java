@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.mc.charge.ChargeEntity;
 import com.conasg.modernwarfare.core.grenade.GrenadeKind;
 import com.conasg.modernwarfare.mc.grenade.GrenadeItem;
 import com.conasg.modernwarfare.mc.grenade.GrenadeEntity;
+import com.conasg.modernwarfare.core.obstacle.TankTrap;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.launch.SiloHatchBlockEntity;
 import com.conasg.modernwarfare.mc.launch.SiloHatchBlock;
@@ -35,6 +36,9 @@ import com.conasg.modernwarfare.mc.munition.MunitionModuleItem;
 import com.conasg.modernwarfare.mc.munition.MunitionModuleKind;
 import com.conasg.modernwarfare.mc.munition.WarheadItem;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
+import com.conasg.modernwarfare.mc.obstacle.BarbedWireBlock;
+import com.conasg.modernwarfare.mc.obstacle.BarbedWireItem;
+import com.conasg.modernwarfare.mc.obstacle.TankTrapBlock;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlock;
 import com.conasg.modernwarfare.mc.strike.StrikeMonitorBlock;
 import com.conasg.modernwarfare.mc.strike.StrikeMonitorBlockEntity;
@@ -82,9 +86,13 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.UUID;
 import java.util.function.Function;
@@ -364,6 +372,24 @@ public final class ModernWarfareRegistries {
             FIELD_RELAY_REG.blockEntity();
     public static final BlockItem FIELD_RELAY_ITEM = FIELD_RELAY_REG.item();
 
+    // --- Obstacles ---
+
+    /** As hard as stone: a charge or a big shell breaks one, a hand grenade does not. */
+    private static final float TRAP_RESISTANCE = 8.0f;
+
+    public static final BarbedWireBlock BARBED_WIRE = registerBlock("barbed_wire",
+            props -> new BarbedWireBlock(props.strength(2.0f, 1.0f).noCollision().noOcclusion().sound(SoundType.CHAIN).mapColor(MapColor.METAL)));
+    public static final BlockItem BARBED_WIRE_ITEM = registerItem("barbed_wire",
+            props -> new BarbedWireItem(BARBED_WIRE, props.useBlockDescriptionPrefix()));
+    public static final TankTrapBlock STEEL_HEDGEHOG = registerBlock("steel_hedgehog",
+            props -> new TankTrapBlock(props.strength(6.0f, TRAP_RESISTANCE).requiresCorrectToolForDrops().noOcclusion().sound(SoundType.METAL)
+                    .mapColor(MapColor.TERRACOTTA_BROWN), Block.box(1, 0, 1, 15, 18, 15), trap(TankTrap.HALF)));
+    public static final BlockItem STEEL_HEDGEHOG_ITEM = registerBlockItem("steel_hedgehog", STEEL_HEDGEHOG);
+    public static final TankTrapBlock DRAGONS_TOOTH = registerBlock("dragons_tooth",
+            props -> new TankTrapBlock(props.strength(6.0f, TRAP_RESISTANCE).requiresCorrectToolForDrops().noOcclusion().sound(SoundType.STONE)
+                    .mapColor(MapColor.STONE), Block.box(1, 0, 1, 15, 19, 15), Shapes.or(Block.box(1, 0, 1, 15, 8, 15), trap(TankTrap.HALF))));
+    public static final BlockItem DRAGONS_TOOTH_ITEM = registerBlockItem("dragons_tooth", DRAGONS_TOOTH);
+
     // --- Items ---
 
     public static final DroneItem DRONE_ITEM = registerDrone("drone_surveillance", DroneType.SURVEILLANCE);
@@ -575,6 +601,11 @@ public final class ModernWarfareRegistries {
         Identifier id = ModernWarfare.id(name);
         ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id);
         return Registry.register(BuiltInRegistries.BLOCK, key, factory.apply(BlockBehaviour.Properties.of().setId(key)));
+    }
+
+    /** As thick as this and too high to jump over. */
+    private static VoxelShape trap(double half) {
+        return Shapes.box(0.5 - half, 0, 0.5 - half, 0.5 + half, TankTrap.HEIGHT, 0.5 + half);
     }
 
     private static BlockItem registerBlockItem(String name, Block block) {

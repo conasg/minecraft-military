@@ -1,11 +1,14 @@
 package com.conasg.overpressure.mc.world;
 
 import com.conasg.overpressure.core.world.VoxelMaterial;
+import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.radiation.OverpressureItems;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,6 +38,11 @@ public final class BlockMaterialMapper {
             "snow", 0.25f, 0.40f, 12.0f, false, 0.0f, true, true);
     private static final VoxelMaterial METAL_FORTIFIED = new VoxelMaterial(
             "metal_fortified", 42.0f, 0.0f, 0.0f, false, 0.0f, true, true);
+
+    /** Wire: a blast goes through it, and close by tears it up. */
+    private static final VoxelMaterial THIN_METAL = new VoxelMaterial(
+            "thin_metal", 0.3f, 0.98f, 45.0f, false, 0.0f, false, false);
+    private static final TagKey<Block> THIN_METALS = TagKey.create(Registries.BLOCK, Overpressure.id("thin_metal"));
 
     private static final float CONCRETE_KPA = 95.0f;
     /** Terracotta, sandstone and other soft walls. */
@@ -122,6 +130,10 @@ public final class BlockMaterialMapper {
         // Indestructible blocks (bedrock, barriers, end portal frames, command blocks)
         if (explosionRes >= 1_000_000.0f) {
             return VoxelMaterial.BEDROCK;
+        }
+
+        if (state.is(THIN_METALS)) {
+            return THIN_METAL;
         }
 
         // Glass & pottery (high priority fragile classes)

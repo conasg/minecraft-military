@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.obstacle.TankTrap;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
@@ -18,6 +19,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,6 +35,10 @@ public final class VehicleGround {
     public static final TagKey<Block> FLATTENS = TagKey.create(Registries.BLOCK, ModernWarfare.id("vehicle_flattens"));
     /** Mud, snow and sand. */
     public static final TagKey<Block> SOFT = TagKey.create(Registries.BLOCK, ModernWarfare.id("vehicle_soft_ground"));
+    /** Tank traps, which nothing drives over or through. */
+    public static final TagKey<Block> STOPS = TagKey.create(Registries.BLOCK, ModernWarfare.id("vehicle_stops"));
+    private static final VoxelShape TRAP = Shapes.box(0.5 - TankTrap.HALF_TO_VEHICLES, 0, 0.5 - TankTrap.HALF_TO_VEHICLES,
+            0.5 + TankTrap.HALF_TO_VEHICLES, TankTrap.HEIGHT_TO_VEHICLES, 0.5 + TankTrap.HALF_TO_VEHICLES);
     /** Fast enough to break a fence, blocks per second. */
     public static final double BREAKING_SPEED = 2.0;
 
@@ -76,11 +82,11 @@ public final class VehicleGround {
         int nz = z1 - z0 + 1;
         // Shapes of three layers at a time, so that each block can ask about the ones beside and above it.
         VoxelShape[] below = null;
-        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking, felling);
+        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking, felling, !spec.flies());
         List<Box> boxes = new ArrayList<>();
         List<Boolean> open = new ArrayList<>();
         for (int y = y0; y <= y1; y++) {
-            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking, felling);
+            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking, felling, !spec.flies());
             for (int i = 0; i < here.length; i++) {
                 VoxelShape shape = here[i];
                 if (shape.isEmpty() || isBuried(below, here, above, i, nx, nz)) {
@@ -132,14 +138,15 @@ public final class VehicleGround {
         return calm * (1 + 0.8 * level.getRainLevel(1) + 1.2 * level.getThunderLevel(1));
     }
 
-    private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking, boolean felling) {
+    private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking, boolean felling,
+                                      boolean drives) {
         VoxelShape[] shapes = new VoxelShape[nx * nz];
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int i = 0; i < shapes.length; i++) {
             BlockState block = level.getBlockState(at.set(x0 + i % nx, y, z0 + i / nx));
             shapes[i] = block.is(FLATTENS) || (breaking && block.is(BREAKS))
                     || (felling && block.is(BlockTags.LOGS) && Trees.isTree(level, at))
-                    ? net.minecraft.world.phys.shapes.Shapes.empty() : block.getCollisionShape(level, at);
+                    ? Shapes.empty() : drives && block.is(STOPS) ? TRAP : block.getCollisionShape(level, at);
         }
         return shapes;
     }

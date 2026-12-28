@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "axis=x,flat=false": {
+      "model": "modern_warfare:block/barbed_wire",
+      "y": 90
+    },
+    "axis=x,flat=true": {
+      "model": "modern_warfare:block/barbed_wire_flat",
+      "y": 90
+    },
+    "axis=z,flat=false": {
+      "model": "modern_warfare:block/barbed_wire"
+    },
+    "axis=z,flat=true": {
+      "model": "modern_warfare:block/barbed_wire_flat"
+    }
+  }
+}

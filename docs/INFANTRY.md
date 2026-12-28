@@ -40,3 +40,16 @@ Right click lays them. Three seconds later they are armed. Sneaking and using an
   next block. Laid 3 blocks apart, or 2 for the small ones, the rest of a minefield stays.
 
 Left for later: dropping mines from the bomber drone, shells that scatter them, and finding them with a detector.
+
+## Barbed wire and tank traps
+| Block | On foot | Vehicles |
+| :--- | :--- | :--- |
+| Barbed wire | Slows people and creatures like a cobweb and cuts them as long as they move | Rolled flat by any of them. Bursts tyres, flat or not. Tracks do not mind it |
+| Steel hedgehog | Too high to jump | Stops all of them, tanks too |
+| Dragon's tooth | The same, in reinforced concrete | The same |
+
+- One use of the wire lays up to 5 blocks ahead, up and down steps of one block. Sneaking lays one.
+- Shears cut wire and give it back. Without them it takes longer and the wire is lost. People can walk over wire that is rolled flat.
+- Traps on every second block let people through and stop any vehicle.
+- C4 or a big shell beside them destroys traps, and clears wire some 2 blocks around. A hand grenade does nothing to a trap.
+- All of them are lost when the ground under them goes.

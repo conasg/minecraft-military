@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "S S",
+    " S ",
+    "S S"
+  ],
+  "key": {
+    "S": "#c:ingots/steel"
+  },
+  "result": {
+    "id": "modern_warfare:steel_hedgehog",
+    "count": 2
+  }
+}

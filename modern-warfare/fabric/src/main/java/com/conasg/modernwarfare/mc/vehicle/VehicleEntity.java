@@ -1,6 +1,9 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.charge.Tread;
+import com.conasg.modernwarfare.core.obstacle.BarbedWire;
 import com.conasg.modernwarfare.mc.charge.ChargeItem;
+import com.conasg.modernwarfare.mc.obstacle.BarbedWireBlock;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
@@ -1431,6 +1434,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()),
                     BlockPos.containing(box.getMaxPosition()))) {
                 BlockState block = level.getBlockState(pos);
+                if (block.is(ModernWarfareRegistries.BARBED_WIRE)) {
+                    wire(level, pos, block);
+                    continue;
+                }
                 boolean flattened = block.is(VehicleGround.FLATTENS);
                 boolean log = felling && block.is(BlockTags.LOGS);
                 boolean gives = flattened || log
@@ -1449,6 +1456,20 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         for (Entity other : level.getEntities(this, getBoundingBox().inflate(0.5),
                 e -> !e.isSpectator() && !e.isPassengerOfSameVehicle(this) && !(e instanceof VehicleEntity))) {
             shove(level, other, driving);
+        }
+    }
+
+    /** It rolls barbed wire flat, and may lose a tyre to it. */
+    private void wire(ServerLevel level, BlockPos pos, BlockState block) {
+        Vec3 middle = Vec3.atBottomCenterOf(pos);
+        int wheel = BarbedWire.bursts(spec, body.state(), Conv.core(middle), damage.flatWheels());
+        if (wheel >= 0) {
+            mined(level, wheel, false);
+            level.playSound(null, pos, SoundEvents.PLAYER_ATTACK_NODAMAGE, getSoundSource(), 1.2f, 0.6f);
+        }
+        if (wheel >= 0 || Tread.over(spec, body.state(), Conv.core(middle), 0.5, 0.05) >= 0
+                || HullShape.touches(spec, body.state(), Conv.core(middle), 0.45, 0.8)) {
+            BarbedWireBlock.rollFlat(level, pos.immutable(), block);
         }
     }
 

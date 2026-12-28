@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "modern_warfare:block/steel_hedgehog",
+    "all": "modern_warfare:block/steel_hedgehog"
+  },
+  "elements": []
+}
