@@ -7,7 +7,7 @@ import java.util.List;
 public enum SeatTip {
     SMOKE, LIGHTS, GET_OUT, THROTTLE, LOOK, BRAKES, WHEELS_UP, CLIMB, FLY, TURN, SINK, DRIVE,
     SIGHT, FIRE, CHANGE_WEAPON, SECOND_TRIGGER, JACKS, RAMP, AIM_LAUNCHER, FIRE_LAUNCHER, TABLET,
-    THERMAL, ZOOM, SLIDE, HANDBRAKE, LOOK_AROUND, RADAR, DECOYS, SEAT, WINDOW, EJECT;
+    THERMAL, ZOOM, SLIDE, HANDBRAKE, LOOK_AROUND, RADAR, DECOYS, SEAT, WINDOW, EJECT, TAKE_CONTROLS;
 
     /** Slower than this, in blocks per second, it stands. */
     private static final double STANDS = 0.5;
@@ -49,8 +49,8 @@ public enum SeatTip {
 
     public enum Launcher { NONE, JACKS_UP, JACKS_DOWN }
 
-    /** Which other things there are: a ramp, more seats, a window to shut, smoke grenades, a radar that is off. */
-    public record Extras(boolean ramp, boolean seats, boolean window, boolean smoke, boolean silentRadar, boolean night) {
+    /** Which other things there are: a ramp, more seats, a window to shut, smoke grenades, a radar that is off, and controls that somebody else has. */
+    public record Extras(boolean ramp, boolean seats, boolean window, boolean smoke, boolean silentRadar, boolean night, boolean copilot) {
     }
 
     /** Everything worth knowing at this moment, the most pressing first. */
@@ -85,6 +85,7 @@ public enum SeatTip {
             }
         }
         weapons(tips, now, settled);
+        add(tips, TAKE_CONTROLS, now.extras.copilot);
         add(tips, LIGHTS, now.dark);
         add(tips, SMOKE, now.hurt && now.extras.smoke);
         if ((now.kind == Kind.GROUND || now.kind == Kind.BOAT) && stands && now.weapons.sight != Sight.OPEN && now.weapons.sight != Sight.WATCHING) {

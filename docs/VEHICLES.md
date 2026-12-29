@@ -486,11 +486,14 @@ gun follows whichever helmet has it, and either seat can fire anything.
 It carries troops and stores. Britain and Germany fly it. No national markings.
 - **Two rotors** that turn against each other, so there is no tail rotor to lose. Losing either one is fatal.
 - **Seats:** pilot (right), co-pilot, three gunners and twenty soldiers along the walls. A chest can be tied down in place of each soldier.
-- **One long room:** the ramp leads to the cabin and the cabin to the cockpit, high enough to stand in. `F` gets you up from any seat in the air. On the ground the pilots and gunners get out at the side.
+- **One long room:** the ramp leads to the cabin and the cabin to the cockpit, high enough to stand in. `F` gets you up from any seat, always inside, also on the ground. In and out goes by the ramp.
+  A right click on the hull from outside opens it.
   Look at any free seat and right-click to sit down. The ramp also opens in the air, so people can jump out with parachutes.
 - **On your feet in the air:** your view tilts with the floor and sways a little, so it never leaves the cabin. *Distortion Effects* in the game's accessibility settings turns the swaying down.
   Steady flight only makes you lean. Hard braking sends you sliding until a wall stops you, and a floor that drops away leaves you floating for a moment. It does not hurt.
   Nobody goes through a wall, whatever happens. Off the open ramp you can fall, and then you keep the helicopter's speed. Everybody sees you where you really stand inside.
+- **Two pilots:** both front seats have controls. Whoever sits there alone flies. With two, the one who flies keeps the controls until
+  the other presses `C` to take them, or is left alone up front. The A400M does the same.
 - **It holds its hover** while a player is aboard and nobody is at the controls. The display says HOLDING HOVER. So one person can fly there, go to a gun and go back. The Apache does the same.
   With nobody aboard the engines stop and it sinks.
 - **Three machine guns** (the 7.62 mm one the armoured vehicles have): left window, right door, and over the ramp, which must be open. Whoever sits behind one fires it, and all three can fire at once.
@@ -508,8 +511,10 @@ fits the world. The hold inside is 3.6 wide and 3.3 high, for vehicles at their 
   sinks on one. A vehicle in the hold makes it slower to speed up.
 - **Autopilot:** when the pilot gets up in the air it keeps its heading and height, as long as somebody is aboard, also in
   a vehicle in the hold. So one player alone can fly there, walk to the back and jump. Once empty, it goes down.
-- **Getting in:** clicking the nose from outside leads to the pilot's seat. The hold is reached by the ramp. There are 24
-  seats along its walls.
+- **Getting in and out:** by the ramp, or by the crew door on either side up front: a right click on it takes you through, while
+  the plane is parked. The largest load leaves the space behind those doors free, so there is always a way out. `F` gets you up from any seat, always inside.
+  There are 24 seats along the walls of the hold.
+- **Cockpit:** six steps lead up to it from the front of the hold, through an open doorway. Right-click a front seat to sit down.
 - **Nobody has an ejection seat.** People jump from the ramp and open a parachute.
 - **Vehicles:** the truck, LARS-2, HIMARS and Bradley fit. The tanks, the howitzer and the Gepard are too heavy (32 t at
   most) or too wide. Two shorter ones go in one behind the other.

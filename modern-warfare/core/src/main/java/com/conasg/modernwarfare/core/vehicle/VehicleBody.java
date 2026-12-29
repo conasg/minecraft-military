@@ -55,6 +55,9 @@ public final class VehicleBody {
     private double righting;
     private double knock;
     private int wheelsDown;
+    /** The blocks around it, sorted by where they are. The ground stays the same through all steps of a tick. */
+    private Ground indexed;
+    private BoxIndex index;
     private double power = 1;
     private int bare;
 
@@ -562,28 +565,24 @@ public final class VehicleBody {
         if (righting > 0) {
             return;
         }
-        List<Box> boxes = new ArrayList<>();
-        Box hull = worldBounds(rotation, centre.sub(rotation.rotate(spec.balance())), spec.bounds());
-        for (Box box : ground.boxes()) {
-            if (box.overlaps(hull)) {
-                boxes.add(box);
-            }
+        if (indexed == null || indexed.boxes() != ground.boxes()) {
+            indexed = ground;
+            index = new BoxIndex(ground.boxes());
         }
-        if (boxes.isEmpty()) {
+        Box hull = worldBounds(rotation, centre.sub(rotation.rotate(spec.balance())), spec.bounds());
+        if (index.isEmpty() || ground.boxes().stream().noneMatch(hull::overlaps)) {
             return;
         }
         for (Vec3 local : hullPoints) {
             Vec3 at = centre.add(rotation.rotate(local.sub(spec.balance())));
-            for (Box box : boxes) {
-                if (box.contains(at)) {
-                    pushOut(at, box, boxes);
-                    break;
-                }
+            Box box = index.at(at, hull);
+            if (box != null) {
+                pushOut(at, box, hull);
             }
         }
     }
 
-    private void pushOut(Vec3 at, Box box, List<Box> boxes) {
+    private void pushOut(Vec3 at, Box box, Box hull) {
         double up = box.maxY() - at.y();
         double[] depth = {up, at.x() - box.minX(), box.maxX() - at.x(), at.z() - box.minZ(), box.maxZ() - at.z(),
                 at.y() - box.minY()};
@@ -591,7 +590,7 @@ public final class VehicleBody {
                 new Vec3(0, -1, 0)};
         int best = -1;
         for (int i = 0; i < ways.length; i++) {
-            if ((best < 0 || depth[i] < depth[best]) && isClear(at.add(ways[i].scale(depth[i] + 0.02)), boxes)) {
+            if ((best < 0 || depth[i] < depth[best]) && index.at(at.add(ways[i].scale(depth[i] + 0.02)), hull) == null) {
                 best = i;
                 if (i == 0 && up < 0.5) {
                     break; // it can slide over a low edge instead of stopping dead

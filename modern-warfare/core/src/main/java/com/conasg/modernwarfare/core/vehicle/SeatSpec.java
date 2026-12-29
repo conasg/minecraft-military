@@ -9,7 +9,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
  * @param eyes  where they see from
  * @param exit  where they stand after getting out, at ground level
  * @param facing which way the seat looks, in degrees to the right of straight ahead
- * @param drives whether this seat has the controls
+ * @param drives whether this seat has controls. Where two have, only one of them flies at a time
  */
 public record SeatSpec(Vec3 hips, Vec3 eyes, Vec3 exit, double facing, boolean drives) {
 }

@@ -176,6 +176,39 @@ public class AircraftGameTests {
         });
     }
 
+    /** Whoever sits up front alone flies it, and keeps the controls until the other pilot takes them or is left alone. */
+    public void chinookFliesFromEitherFrontSeat(GameTestHelper helper) {
+        VehicleEntity chinook = flownChinook(helper);
+        ServerPlayer left = connectedPlayer(helper);
+        ServerPlayer right = connectedPlayer(helper);
+        left.setGameMode(GameType.SURVIVAL);
+        right.setGameMode(GameType.SURVIVAL);
+        chinook.ejectPassengers();
+        sit(left, chinook, 1);
+        helper.runAfterDelay(4, () -> {
+            check(chinook.hasControls(1) && chinook.driverSeat() == left && !chinook.isHoldingHover(), "alone in the other front seat they fly it");
+            sit(right, chinook, 0);
+        });
+        helper.runAfterDelay(8, () -> {
+            check(chinook.driverSeat() == left && !chinook.hasControls(0), "nobody loses the controls because somebody sits down");
+            chinook.work(right, VehiclePayloads.Control.TAKE_CONTROLS);
+            check(chinook.driverSeat() == right && !chinook.hasControls(1), "until they are taken");
+        });
+        helper.runAfterDelay(12, () -> {
+            check(chinook.driverSeat() == right, "and stay taken");
+            chinook.work(right, VehiclePayloads.Control.GET_OUT);
+            check(right.getVehicle() == null && chinook.holds(right), "up on their feet inside");
+        });
+        helper.runAfterDelay(16, () -> {
+            check(chinook.driverSeat() == left && !chinook.isHoldingHover(), "the other one has them again");
+            left.stopRiding();
+            left.discard();
+            right.discard();
+            chinook.discard();
+            helper.succeed();
+        });
+    }
+
     /** The server hears a little late where people inside are. It must not run them over with the walls around them. */
     public void chinookDoesNotRunOverItsOwnPeople(GameTestHelper helper) {
         VehicleEntity chinook = flownChinook(helper);

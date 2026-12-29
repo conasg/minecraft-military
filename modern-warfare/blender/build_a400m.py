@@ -38,6 +38,7 @@ TAIL = HINGE[2] - RAMP_LONG * math.sin(math.radians(LEANS))  # as far back as th
 TAIL_Y = 3.20
 FLOOR, CEILING, WALL, BULKHEAD = 1.15, 4.45, 1.80, 9.30
 DECK = 2.45  # the floor of the cockpit
+STAIRS, STEPS, STEP_COUNT = 0.75, (9.40, 10.90), 6  # half the width of the way up to it, and where the steps are
 PILOT, COPILOT = (0.70, 3.05, 13.30), (-0.70, 3.05, 13.30)
 STICK = (1.30, 3.17, 13.62)
 ROWS, ROW, BENCH_X, BENCH_Y = [7.8 - i * 0.68 for i in range(12)], 0.68, 1.50, 1.58
@@ -101,8 +102,9 @@ def details(s: Sheet) -> None:
         spot("side", -17.0, y, 30.0, px, 0.78)
     # The doors that soldiers jump from, the crew's door, small windows, the seam of the rudder
     outline("side", -6.6, 1.35, 1.1, 2.1, 0.45)
-    outline("side", 10.3, 1.35, 0.9, 1.9, 0.45)
-    for z in (-6.2, 10.6, 7.4, 4.9):
+    outline("side", 8.25, 1.20, 0.9, 1.95, 0.45)
+    spot("side", 8.95, 2.05, 0.12, 0.05, colour="161c1f")
+    for z in (-6.2, 8.55, 6.4, 4.4):
         spot("side", z, 2.75, 0.30, 0.34, colour="161c1f")
     for i in range(7):
         spot("side", -18.6 + i * 0.03, 5.4 + i * 0.85, px, 0.85, 0.5)
@@ -152,7 +154,8 @@ def body(s: Sheet, name: str = "a400m") -> Part:
     hide = Hide(p, LIVERY)
     # The nose up to the windows
     for (z0, *a), (z1, *b) in zip(NOSE, NOSE[1:]):
-        ra, rb = section(*a), section(*b)
+        # The last one is the fuselage itself, or there would be a slit between the two
+        ra, rb = section(*a), ROUND[:4] if z1 == FRONT else section(*b)
         for k in (1, -1):
             for i in range(3):
                 (xa, ya), (xb, yb), (xc, yc), (xd, yd) = ra[i], ra[i + 1], rb[i + 1], rb[i]
@@ -179,8 +182,14 @@ def body(s: Sheet, name: str = "a400m") -> Part:
         for i in range(3):
             a, b, c, d = middle_row[i + 1], middle_row[i + 2], front_row[i + 1], front_row[i]
             hide.quad([m(a), m(b), m(c), m(d)], (k * 0.1, 1, 0.3))
-        quad(p, [m(front_row[0]), m(front_row[1]), m((0.05, 4.66, 14.45)), m((1.15, 4.62, 14.15))], "dark_drab", (0, 0.4, 1))
-        quad(p, [m(front_row[1]), m(front_row[2]), m(front_row[3]), m((0.05, 4.66, 14.45))], "dark_drab", (0, 0.4, 1))
+        # From the edge of the roof to the glass, seen from outside and from inside
+        def glass(x):
+            t = (x - 0.05) / 1.10
+            return x, 4.66 - 0.04 * t, 14.45 - 0.30 * t
+        for upper, after in zip(front_row, front_row[1:]):
+            strip = [m(upper), m(after), m(glass(after[0])), m(glass(upper[0]))]
+            quad(p, strip, "dark_drab", (0, 0.4, 1))
+            quad(p, [(x, y - 0.004, z - 0.012) for x, y, z in strip], "dark_drab", (0, -0.4, -1))
         quad(p, [m((1.62, SILL, 15.0)), m((1.55, SILL, 15.08)), m((1.15, 4.62, 14.15)), m((1.22, 4.62, 14.10))], "dark_drab", (k, 0.3, 0.6))
     quad(p, [(0.05, 4.66, 14.45), (-0.05, 4.66, 14.45), (-0.05, SILL, 15.5), (0.05, SILL, 15.5)], "dark_drab", (0, 0.4, 1))
     # The fuselage. Beside the ramp it is open below
@@ -198,7 +207,13 @@ def body(s: Sheet, name: str = "a400m") -> Part:
     for (xa, ya, za), (xb, yb, zb) in zip(end, end[1:-1]):
         hide.quad([(xa, ya, za), (-xa, ya, za), (-xb, yb, zb), (xb, yb, zb)], (0, 0, -1))
     # The hump that the wing goes through
-    hide.loft([[(x, y, z) for x, y in ((-2.0, 4.9), (-1.75, 5.55 * f + 5.1 * (1 - f)), (1.75, 5.55 * f + 5.1 * (1 - f)), (2.0, 4.9))] for z, f in ((5.0, 0.0), (3.7, 1.0), (-1.6, 1.0), (-3.6, 0.0))])
+    hump, sunk = [(2.03, 4.40), (2.00, 4.95), (1.70, 5.86)], [(1.90, 4.40), (1.42, 5.00), (0.80, 5.28)]
+    hide.loft([[(-x, y, z) for x, y in row] + [(x, y, z) for x, y in reversed(row)] for z, row in ((5.2, sunk), (3.7, hump), (-1.6, hump), (-3.8, sunk))])
+    # Beside the shut ramp
+    for k in (1, -1):
+        cheek = [(k * 1.80, BELLY + 0.02, HINGE[2]), (k * 1.62, BELLY + 0.02, HINGE[2]), (k * 1.62, TAIL_Y + 0.02, TAIL), (k * 1.76, TAIL_Y + 0.02, TAIL)]
+        quad(p, cheek, "dark_drab", (0, -0.9, -0.5))
+        quad(p, [(x, y + 0.01, z) for x, y, z in cheek], "dark_drab", (0, 0.9, 0.5))
     pods(p, hide)
     fin(p, hide)
     shell(p, 0.04, "lining")
@@ -296,7 +311,13 @@ def ramp(s: Sheet) -> Part:
     p = Part("a400m_ramp", s)
     at = Matrix.Rotation(math.radians(-LEANS), 4, "X")
     long, half = RAMP_LONG, RAMP_HALF
-    p.box((-half, 0.0, -0.20), (half, long, -0.02), "grey", "dark_drab", at=at)
+    # Thinner toward its end, so that shut it lies flush with the hull and the tail
+    ends = [[at @ Vector((x, y, z)) for x, z in ((-half, -0.02), (half, -0.02), (half, low), (-half, low))] for y, low in ((0.0, -0.18), (long, -0.03))]
+    for i in range(1, 4):
+        j = (i + 1) % 4
+        quad(p, [ends[0][i], ends[0][j], ends[1][j], ends[1][i]], "grey" if i == 2 else "dark_drab", at.to_3x3() @ Vector(((1, 0, 0), (0, 0, -1), (-1, 0, 0))[i - 1]))
+    quad(p, ends[0], "dark_drab", at.to_3x3() @ Vector((0, -1, 0)))
+    quad(p, ends[1], "dark_drab", at.to_3x3() @ Vector((0, 1, 0)))
     for i in range(4):
         a, b = long * i / 4, long * (i + 1) / 4
         p.face([(-half, a, 0.0), (half, a, 0.0), (half, b, 0.0), (-half, b, 0.0)], [(0, 1), (1, 1), (1, 0), (0, 0)], "floor", at)
@@ -304,7 +325,7 @@ def ramp(s: Sheet) -> Part:
         x0, x1 = span(k, half - 0.05, half)
         p.box((x0, 0.02, -0.02), (x1, long, 0.04), "dark_drab", "dark_drab", at=at)
     for x in (1.1, 0.0, -1.1):
-        p.box((x - 0.30, long - 0.02, -0.14), (x + 0.30, long + 0.18, -0.06), "chassis", "chassis", at=at)
+        p.box((x - 0.30, long - 0.14, -0.055), (x + 0.30, long - 0.04, -0.03), "chassis", "chassis", at=at)
     return p
 
 
@@ -321,9 +342,18 @@ def shell(p: Part, grow: float, lining: str) -> None:
             quad(p, [(k * x, floor, a), (0, floor, a), (0, floor, b), (k * x, floor, b)], "floor", (0, 1, 0))
         quad(p, [(x - cut, top, a), (cut - x, top, a), (cut - x, top, b), (x - cut, top, b)], lining, (0, -1, 0))
     # The wall toward the cockpit
+    quad(p, [(STAIRS + grow, CEILING - 0.05 + grow, front), (-STAIRS - grow, CEILING - 0.05 + grow, front), (-STAIRS - grow, top, front), (STAIRS + grow, top, front)], lining, (0, 0, -1))
     for k in (1, -1):
-        quad(p, [(0, floor, front), (k * x, floor, front), (k * x, top - cut, front), (0, top - cut, front)], lining, (0, 0, -1))
-        quad(p, [(0, top - cut, front), (k * x, top - cut, front), (k * (x - cut), top, front), (0, top, front)], lining, (0, 0, -1))
+        side, head, deck = STAIRS + grow, CEILING - 0.05 + grow, DECK - grow
+        quad(p, [(k * side, floor, front), (k * x, floor, front), (k * x, top - cut, front), (k * side, top - cut, front)], lining, (0, 0, -1))
+        quad(p, [(k * side, top - cut, front), (k * x, top - cut, front), (k * (x - cut), top, front), (k * side, top, front)], lining, (0, 0, -1))
+        # The way up to the cockpit
+        rear = 11.4 - grow
+        for a, b, low_a, low_b in ((front, STEPS[0], floor, floor), (STEPS[0], STEPS[1], floor, deck), (STEPS[1], rear, deck, deck)):
+            sunk = 0.02 if low_a < low_b else 0  # under the steps
+            quad(p, [(k * side, low_a - 0.03, a), (k * side, low_b - 0.03, b), (k * side, head, b), (k * side, head, a)], lining, (-k, 0, 0))
+            quad(p, [(k * side, low_a - sunk, a), (0, low_a - sunk, a), (0, low_b - sunk, b), (k * side, low_b - sunk, b)], "floor", (0, 1, -0.2))
+            quad(p, [(k * side, head, a), (0, head, a), (0, head, b), (k * side, head, b)], lining, (0, -1, 0))
         # Over the ramp the walls run in and the ceiling comes down a little toward the tail
         end, side, low = TAIL - grow, 1.73 + grow, TAIL_Y - 0.04
         quad(p, [(k * x, BELLY + 0.05, back), (k * x, top - cut, back), (k * side, 4.10, end), (k * side, low, end)], lining, (-k, 0, 0))
@@ -350,9 +380,12 @@ def cockpit(p: Part, grow: float, lining: str) -> None:
         quad(p, [m(rows[1][2]), m(rows[1][3]), (k * 0.90, 4.660, 14.215), (k * 1.185, 4.625, 14.13)], lining, (-k, -1, 0))
         quad(p, [m(rows[1][3]), (0, 5.00 + grow, 13.3), (0, 4.670, 14.455), (k * 0.90, 4.660, 14.215)], lining, (0, -1, 0))
         # The back wall, the floor, and what is under the glass
-        quad(p, [m(rows[0][0]), m(rows[0][1]), (0, SILL, rear), (0, DECK - grow, rear)], lining, (0, 0, 1))
-        quad(p, [m(rows[0][1]), m(rows[0][2]), m(rows[0][3]), (0, SILL, rear)], lining, (0, 0, 1))
-        quad(p, [m(rows[0][3]), m(rows[0][4]), (0, 5.0, rear), (0, SILL, rear)], lining, (0, 0, 1))
+        d, head = k * (STAIRS + grow), CEILING - 0.05 + grow
+        quad(p, [m(rows[0][0]), m(rows[0][1]), (d, SILL - grow, rear), (d, DECK - grow, rear)], lining, (0, 0, 1))
+        quad(p, [m(rows[0][1]), m(rows[0][2]), (d, 4.36 - grow, rear), (d, SILL - grow, rear)], lining, (0, 0, 1))
+        quad(p, [m(rows[0][2]), m(rows[0][3]), (d, 4.98 + grow, rear), (d, 4.36 - grow, rear)], lining, (0, 0, 1))
+        quad(p, [(d, head, rear), (0, head, rear), (0, 4.98 + grow, rear), (d, 4.98 + grow, rear)], lining, (0, 0, 1))
+        quad(p, [m(rows[0][3]), (0, 4.98 + grow, rear), m(rows[0][4]), (k * 0.69, 5.09 + grow, rear)], lining, (0, 0, 1))
         quad(p, [m(rows[0][0]), (0, DECK - grow, rear), (0, DECK - grow, 13.3), m(rows[1][0])], "floor", (0, 1, 0))
         quad(p, [m(rows[1][0]), (0, DECK - grow, 13.3), (0, DECK - grow, fore), m(ahead[0])], "floor", (0, 1, 0))
         quad(p, [m(rows[1][1]), (k * 2.05, sill - 0.004, 13.3), (k * 1.60, sill - 0.004, 15.0), m(ahead[1])], lining, (0, 1, 0))
@@ -381,12 +414,12 @@ def stick(p: Part, at: Matrix) -> None:
 
 def inside(panels: list[dict]):
     s = inside_sheet(4000, panels, white="70767a", lining="8d9598", pale="4d5356", cloth="33383d",
-                     notes=(("CARGO", "MAX 32 T"), ("RAMP", "STAND CLEAR"), ("JUMP", "DOOR"), ("TIE DOWN", "LOADS")))
+                     notes=(("CARGO", "MAX 32 T"), ("RAMP", "STAND CLEAR"), ("CREW", "DOOR"), ("TIE DOWN", "LOADS")))
     p = Part("a400m_inside", s)
     shell(p, 0.0, "lining")
     cockpit(p, 0.0, "lining")
     back = HINGE[2]
-    for z in np.arange(-7.2, 9.2, 1.36):
+    for z in np.arange(-7.2, 9.0, 1.36):
         for k in (1, -1):
             a, b = span(k, WALL - 0.05, WALL + 0.01)
             p.box((a, FLOOR, z - 0.04), (b, CEILING - 0.55, z + 0.04), "edge", "edge")
@@ -406,19 +439,38 @@ def inside(panels: list[dict]):
             lamp(p, (k * 0.45, CEILING, z), "-y", 0.08)
         # The cable that parachutes are hooked to
         beam(p, (k * 1.12, 3.72, back + 0.2), (k * 1.12, 3.72, BULKHEAD - 0.1), 0.008, "bright")
-    note(p, 0, (0.0, 3.60, BULKHEAD - 0.005), (-1, 0, 0), (0, 1, 0), 0.34)
+    note(p, 0, (-1.25, 3.10, BULKHEAD - 0.005), (-1, 0, 0), (0, 1, 0), 0.34)
     note(p, 1, (WALL - 0.01, 2.90, -7.55), (0, 0, 1), (0, 1, 0), 0.30)
     note(p, 1, (-WALL + 0.01, 2.90, -7.55), (0, 0, -1), (0, 1, 0), 0.30)
     extinguisher(p, (1.62, FLOOR, 8.95), 0.42)
-    # The ladder up to the cockpit and its hatch
-    for x in (-1.45, -0.95):
-        beam(p, (x, FLOOR, BULKHEAD - 0.28), (x, 3.30, BULKHEAD - 0.06), 0.022, "bright")
-    for i in range(6):
-        y = FLOOR + 0.30 * (i + 1)
-        beam(p, (-1.45, y, BULKHEAD - 0.28 + 0.22 * (y - FLOOR) / 2.15), (-0.95, y, BULKHEAD - 0.28 + 0.22 * (y - FLOOR) / 2.15), 0.018, "bright")
-    p.box((-1.50, 2.35, BULKHEAD - 0.02), (-0.90, 3.75, BULKHEAD + 0.01), "edge", "edge")
+    # The crew's door, in both walls: its frame, the door, its window and its lever
+    for k in (1, -1):
+        for lo, hi in (((1.15, 8.20), (3.20, 8.27)), ((1.15, 9.13), (3.20, 9.20)), ((3.13, 8.20), (3.20, 9.20))):
+            a, b = span(k, WALL - 0.045, WALL + 0.01)
+            p.box((a, lo[0], lo[1]), (b, hi[0], hi[1]), "edge", "edge")
+        a, b = span(k, WALL - 0.02, WALL + 0.01)
+        p.box((a, FLOOR, 8.27), (b, 3.13, 9.13), "pale", "pale")
+        a, b = span(k, WALL - 0.07, WALL - 0.02)
+        p.box((a, 2.05, 8.40), (b, 2.10, 8.72), "bright", "bright")
+        note(p, 2, (k * (WALL - 0.026), 2.62, 8.70), (0, 0, k), (0, 1, 0), 0.34)
+    # The steps up to the cockpit, a frame round the doorway and rails to hold on to
+    rise, tread = (DECK - FLOOR) / STEP_COUNT, (STEPS[1] - STEPS[0]) / STEP_COUNT
+    for i in range(STEP_COUNT):
+        y, z = FLOOR + rise * (i + 1), STEPS[0] + tread * i
+        p.box((-STAIRS, y - rise - 0.02, z), (STAIRS, y - 0.004, STEPS[1] + 0.01), "pale", "floor")
+        p.box((-STAIRS + 0.01, y - 0.03, z - 0.012), (STAIRS - 0.01, y, z + 0.03), "bright", "bright")
+    for k in (1, -1):
+        a, b = span(k, STAIRS - 0.03, STAIRS + 0.05)
+        p.box((a, FLOOR, BULKHEAD - 0.03), (b, CEILING - 0.08, BULKHEAD + 0.05), "edge", "edge")
+        a, b = span(k, STAIRS - 0.03, STAIRS + 0.03)
+        p.box((a, DECK, 11.36), (b, CEILING - 0.08, 11.43), "edge", "edge")
+        beam(p, (k * (STAIRS - 0.06), FLOOR + 0.95, 9.38), (k * (STAIRS - 0.06), DECK + 0.95, 10.88), 0.02, "bright")
+        beam(p, (k * (STAIRS - 0.06), DECK + 0.95, 10.88), (k * (STAIRS - 0.06), DECK + 0.95, 11.34), 0.02, "bright")
+    p.box((-STAIRS - 0.05, CEILING - 0.08, BULKHEAD - 0.03), (STAIRS + 0.05, CEILING - 0.03, BULKHEAD + 0.05), "edge", "edge")
+    p.box((-STAIRS - 0.03, CEILING - 0.08, 11.36), (STAIRS + 0.03, CEILING - 0.03, 11.43), "edge", "edge")
+    lamp(p, (0, CEILING - 0.05, 10.2), "-y", 0.08)
     # Racks of equipment at the other side of that wall
-    p.box((0.30, FLOOR, BULKHEAD - 0.34), (1.30, 2.35, BULKHEAD), "can", "fuses")
+    p.box((0.86, FLOOR, BULKHEAD - 0.30), (1.46, 2.35, BULKHEAD), "can", "fuses")
     # The cockpit
     armchair(p, *PILOT)
     armchair(p, *COPILOT)
@@ -524,7 +576,8 @@ def main() -> None:
             place(tyre, paintwork, Matrix.Translation((k * (x or 0.24), r, z)) @ Matrix.Rotation(0 if k > 0 else math.pi, 4, "Y") @ Matrix.Scale(r / MAIN_WHEELS[0][1], 4))
             if x or k > 0:
                 place(strut, paintwork, Matrix.Translation((k * x, r, z)))
-    render("a400m", [((26, 9, 30), (0, 4, 0), 40), ((5, 2.2, -22), (0, 2.8, -8), 38), ((0, 2.77, -7.6), (0, 2.4, 6), 16), ((0, 2.77, 8.6), (0, 2.0, -8), 16),
+    render("a400m", [((4.5, 1.2, 9.6), (2.0, 1.8, 13.0), 34), ((1.8, 6.6, 17.2), (0.4, 4.6, 14.2), 34), ((3.4, 6.2, 8.4), (1.8, 5.2, 3.6), 34), ((3.2, 6.6, -7.6), (1.8, 5.2, -2.6), 34),
+                     ((2.9, 0.9, -12.6), (1.0, 2.6, -10.8), 34), ((2.6, 0.6, -9.2), (1.2, 1.6, -8.8), 34), ((-0.6, 2.77, 7.4), (1.8, 2.2, 8.7), 18), ((0.0, 2.77, 6.2), (0.0, 2.6, 9.4), 18), ((0.3, 3.4, 9.6), (0.0, 3.6, 12.0), 18), ((-0.5, 4.07, 12.5), (0.2, 3.4, 10.6), 18), ((0.9, 4.0, 11.7), (-0.3, 3.4, 13.2), 18), ((26, 9, 30), (0, 4, 0), 40), ((5, 2.2, -22), (0, 2.8, -8), 38), ((0, 2.77, -7.6), (0, 2.4, 6), 16), ((0, 2.77, 8.6), (0, 2.0, -8), 16),
                      ((0.70, 3.95, 13.42), (0.5, 3.75, 15), 16), ((0.70, 3.95, 13.42), (3, 3.7, 14.2), 16), ((0, 4.2, 14.2), (0, 3.2, 11.5), 16), ((86, 11, 28), (60, 2, 0), 40), ((0, 2.9, -20), (0, 2.6, -4), 40)])
 
 

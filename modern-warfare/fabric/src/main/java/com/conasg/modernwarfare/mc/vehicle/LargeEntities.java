@@ -24,8 +24,9 @@ public final class LargeEntities {
 
     static void remember(VehicleEntity vehicle) {
         List<VehicleEntity> known = ((Holder) vehicle.level()).modernWarfare$largeEntities().all;
-        if (!known.contains(vehicle)) {
-            known.removeIf(Entity::isRemoved);
+        if (known.stream().noneMatch(one -> one == vehicle)) {
+            // One that was out of sight comes back as a new object with the old number, which to the game makes the two equal
+            known.removeIf(one -> one.isRemoved() || one.getId() == vehicle.getId());
             known.add(vehicle);
         }
     }

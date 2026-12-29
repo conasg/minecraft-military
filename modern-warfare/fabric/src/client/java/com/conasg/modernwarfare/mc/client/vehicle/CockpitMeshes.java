@@ -277,14 +277,9 @@ final class CockpitMeshes {
 
         /** The brake is on while nobody drives, or while whoever plays here is the driver and pulls it. */
         private static boolean isParked(VehicleEntity vehicle) {
-            for (Entity occupant : vehicle.getPassengers()) {
-                int seat = vehicle.seatOf(occupant);
-                if (seat >= 0 && vehicle.spec().seats().get(seat).drives()) {
-                    Minecraft mc = Minecraft.getInstance();
-                    return occupant == mc.player && mc.gui.screen() == null && VehicleKeys.HANDBRAKE.isDown();
-                }
-            }
-            return true;
+            Entity driving = vehicle.driverSeat();
+            Minecraft mc = Minecraft.getInstance();
+            return driving == null || (driving == mc.player && mc.gui.screen() == null && VehicleKeys.HANDBRAKE.isDown());
         }
 
         private boolean hasPower() {

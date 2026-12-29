@@ -110,7 +110,7 @@ public final class VehiclePayloads {
         }
     }
 
-    /** The server to everyone watching: where somebody else stands. */
+    /** The server to everyone watching: where somebody else stands. To somebody themself: they went through the crew's door. */
     public record Standing(int player, Stand where) implements CustomPacketPayload {
         public static final Type<Standing> TYPE = new Type<>(ModernWarfare.id("vehicle_standing"));
         static final StreamCodec<RegistryFriendlyByteBuf, Standing> CODEC = StreamCodec.composite(
@@ -123,8 +123,13 @@ public final class VehiclePayloads {
 
         /** In the game of somebody who watches. */
         public void show(Level level) {
-            if (level.getEntity(player) instanceof Player who && !who.isLocalPlayer()) {
+            if (!(level.getEntity(player) instanceof Player who)) {
+                return;
+            }
+            if (!who.isLocalPlayer()) {
                 place(who, where);
+            } else if (level.getEntity(where.vehicle) instanceof VehicleEntity vehicle) {
+                vehicle.wentThrough(who, where.inside);
             }
         }
     }
@@ -165,7 +170,7 @@ public final class VehiclePayloads {
     /** What an occupant can switch, open or fire from their seat. */
     public enum Control {
         HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR, RAMP, GET_OUT, EJECT,
-        FLAK_MODE, FLAK_BURST, FLAK_LOCK
+        FLAK_MODE, FLAK_BURST, FLAK_LOCK, TAKE_CONTROLS
     }
 
     /** Occupant to server: designate a radar contact on the Gepard PPI scope (-1 to drop lock). */

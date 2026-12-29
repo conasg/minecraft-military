@@ -213,7 +213,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
      */
     public int seatAfter(int from, IntPredicate free) {
         List<ArmsSpec.DoorGun> doors = arms.map(ArmsSpec::doors).orElse(List.of());
-        if (!doors.isEmpty()) {
+        if (!doors.isEmpty() || ramp.filter(RampSpec::whole).isPresent()) {
             return crewSeatAfter(from, doors, free);
         }
         int gunner = turret.map(TurretSpec::gunner).or(() -> launcher.map(LauncherSpec::gunner)).orElse(from);
@@ -233,6 +233,11 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
             }
         }
         return last;
+    }
+
+    /** Whether there are controls at more than one seat. */
+    public boolean hasCopilot() {
+        return seats.stream().filter(SeatSpec::drives).count() > 1;
     }
 
     /** The controls, the guns, and then whatever else there is up front. */

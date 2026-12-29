@@ -131,4 +131,58 @@ class AtlasTest {
         assertTrue(BuildZone.between(0, 0, 0, 35, 0, 37).fits(Vehicles.A400M, 0));
         assertTrue(!BuildZone.between(0, 0, 0, 31, 0, 31).fits(Vehicles.A400M, 0));
     }
+
+    /** With the longest load aboard there is still a way out, up front. */
+    @Test
+    void crewDoorIsClearOfAnyLoad() {
+        RampSpec ramp = Vehicles.A400M.ramp().orElseThrow();
+        RampSpec.CrewDoor door = ramp.crewDoor().orElseThrow();
+        for (VehicleSpec load : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY)) {
+            if (Hold.fits(Vehicles.A400M, load)) {
+                double length = load.bounds().maxZ() - load.bounds().minZ();
+                assertTrue(ramp.aisle().minZ() + length < door.left().middle().z() - 0.3, load.id() + " stands in front of it");
+            }
+        }
+        Vec3 eyes = new Vec3(0, 2.77, 8.7);
+        assertTrue(door.struck(eyes, new Vec3(1, -0.3, 0).normalize(), 1) < 2, "the left one");
+        assertTrue(door.struck(eyes, new Vec3(-1, -0.3, 0).normalize(), -1) < 2, "the right one");
+        assertEquals(Double.POSITIVE_INFINITY, door.struck(eyes, new Vec3(0, 0, -1), 1), "looking back down the hold");
+    }
+
+    /** From the hold up the steps to the pilots and back down, feet on the floor all the way. */
+    @Test
+    void cockpitIsReachedOnFoot() {
+        RampSpec ramp = Vehicles.A400M.ramp().orElseThrow();
+        Vec3 feet = new Vec3(0.2, 1.15, 5);
+        for (int i = 0; i < 60; i++) {
+            feet = step(ramp, feet, 0.216);
+        }
+        assertEquals(2.45, feet.y(), 1e-6, "on the floor of the cockpit");
+        assertTrue(feet.z() > 12.4 && feet.z() < 13, "behind the seats, not at " + feet);
+        assertTrue(ramp.isIn(feet, false, 0), "still aboard");
+        assertEquals(feet.y(), ramp.besideSeat(Vehicles.A400M.seats().getFirst(), 0.3).y(), 0.02, "pilots get up in there too");
+        for (int i = 0; i < 60; i++) {
+            feet = step(ramp, feet, -0.216);
+        }
+        assertEquals(1.15, feet.y(), 1e-6, "back in the hold");
+    }
+
+    private static Vec3 step(RampSpec ramp, Vec3 feet, double ahead) {
+        RampSpec.Footing next = ramp.walk(feet.add(0, 0, ahead), 0.3, 1.8, false, true);
+        assertTrue(next != null && next.inside(), "lost at " + feet);
+        assertEquals(ramp.floorAt(next.feet()), next.feet().y(), 1e-6, "off the floor at " + next.feet());
+        return next.feet();
+    }
+
+    /** Beside the way through there is a wall, however hard somebody is thrown at it. */
+    @Test
+    void wallBesideTheStepsHolds() {
+        RampSpec ramp = Vehicles.A400M.ramp().orElseThrow();
+        for (double far = 0.05; far < 0.9; far += 0.1) {
+            Vec3 at = ramp.walk(new Vec3(1.4, 1.15, 8.9 + far), 0.3, 1.8, false, true).feet();
+            assertTrue(at.z() < 8.91 || Math.abs(at.x()) < 0.46, "in the wall at " + at);
+        }
+        Vec3 up = ramp.walk(new Vec3(2.4, 2.45, 14), 0.3, 1.8, false, true).feet();
+        assertTrue(up.x() < 1.21 && up.z() < 12.56, "through the cockpit's wall at " + up);
+    }
 }

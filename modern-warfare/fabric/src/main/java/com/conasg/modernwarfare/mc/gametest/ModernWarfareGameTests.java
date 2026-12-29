@@ -152,6 +152,7 @@ public final class ModernWarfareGameTests {
         reg("flak_guns_hit_an_aircraft", aircraftGameTests::flakGunsHitAnAircraft);
         reg("gepard_auto_engages_unmanned", aircraftGameTests::gepardAutoEngagesUnmanned);
         reg("chinook_is_one_room_in_the_air", aircraftGameTests::chinookIsOneRoomInTheAir);
+        reg("chinook_flies_from_either_front_seat", aircraftGameTests::chinookFliesFromEitherFrontSeat);
         reg("chinook_comes_down_without_anybody", aircraftGameTests::chinookComesDownWithoutAnybody);
         reg("chinook_door_guns_fire", aircraftGameTests::chinookDoorGunsFire);
         reg("chinook_is_found_from_end_to_end", aircraftGameTests::chinookIsFoundFromEndToEnd);

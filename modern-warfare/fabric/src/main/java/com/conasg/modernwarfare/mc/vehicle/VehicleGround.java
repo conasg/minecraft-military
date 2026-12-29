@@ -45,6 +45,8 @@ public final class VehicleGround {
     /** Slower than this and with nobody pushing on, a tank leans on a tree without felling it. */
     private static final double LEANING = 0.5;
 
+    /** Over more columns of blocks than this, only those near the hull itself are looked at. */
+    private static final int WIDE = 400;
     private static final double SOFT_GRIP = 0.7;
     private static final double ICE_GRIP = 0.3;
     /** The height of the waves in fair weather, in blocks. */
@@ -82,17 +84,18 @@ public final class VehicleGround {
         if (!level.hasChunksAt(x0, z0, x1, z1)) {
             return null;
         }
+        List<Box> near = nx(x0, x1) * nx(z0, z1) > WIDE ? pieces(spec, state, ax, ay, az) : null;
         boolean breaking = state.velocity().length() > BREAKING_SPEED;
         boolean felling = isFelling(spec, state);
-        int nx = x1 - x0 + 1;
-        int nz = z1 - z0 + 1;
+        int nx = nx(x0, x1);
+        int nz = nx(z0, z1);
         // Shapes of three layers at a time, so that each block can ask about the ones beside and above it.
         VoxelShape[] below = null;
-        VoxelShape[] here = layer(level, x0, y0, z0, nx, nz, breaking, felling, !spec.flies(), state, ramming);
+        VoxelShape[] here = layer(level, near, x0, y0, z0, nx, nz, breaking, felling, !spec.flies(), state, ramming);
         List<Box> boxes = new ArrayList<>();
         List<Boolean> open = new ArrayList<>();
         for (int y = y0; y <= y1; y++) {
-            VoxelShape[] above = layer(level, x0, y + 1, z0, nx, nz, breaking, felling, !spec.flies(), state, ramming);
+            VoxelShape[] above = layer(level, near, x0, y + 1, z0, nx, nz, breaking, felling, !spec.flies(), state, ramming);
             for (int i = 0; i < here.length; i++) {
                 VoxelShape shape = here[i];
                 if (shape.isEmpty() || isBuried(below, here, above, i, nx, nz)) {
@@ -144,11 +147,53 @@ public final class VehicleGround {
         return calm * (1 + 0.8 * level.getRainLevel(1) + 1.2 * level.getThunderLevel(1));
     }
 
-    private static VoxelShape[] layer(Level level, int x0, int y, int z0, int nx, int nz, boolean breaking, boolean felling,
+    private static int nx(int from, int to) {
+        return to - from + 1;
+    }
+
+    /** The room around each piece of a large hull. Most of the box around a whole plane is air beside its fuselage. */
+    private static List<Box> pieces(VehicleSpec spec, VehicleState state, double ax, double ay, double az) {
+        List<Box> all = new ArrayList<>();
+        for (Box piece : spec.hull()) {
+            Box b = VehicleBody.worldBounds(state.rotation(), state.position(), piece);
+            all.add(new Box(b.minX() - 1.8 + Math.min(0, ax), b.minY() - 2.0 + Math.min(0, ay), b.minZ() - 1.8 + Math.min(0, az),
+                    b.maxX() + 1.8 + Math.max(0, ax), b.maxY() + 2.0 + Math.max(0, ay), b.maxZ() + 1.8 + Math.max(0, az)));
+        }
+        return all;
+    }
+
+    /** Which blocks of a layer matter. */
+    private static boolean[] wanted(@Nullable List<Box> near, int x0, int y, int z0, int nx, int nz) {
+        boolean[] wanted = new boolean[nx * nz];
+        if (near == null) {
+            java.util.Arrays.fill(wanted, true);
+            return wanted;
+        }
+        for (Box b : near) {
+            if (y + 1 < b.minY() || y > b.maxY()) {
+                continue;
+            }
+            int toX = Math.min(nx - 1, (int) Math.floor(b.maxX()) - x0);
+            int toZ = Math.min(nz - 1, (int) Math.floor(b.maxZ()) - z0);
+            for (int z = Math.max(0, (int) Math.floor(b.minZ()) - z0); z <= toZ; z++) {
+                for (int x = Math.max(0, (int) Math.floor(b.minX()) - x0); x <= toX; x++) {
+                    wanted[z * nx + x] = true;
+                }
+            }
+        }
+        return wanted;
+    }
+
+    private static VoxelShape[] layer(Level level, @Nullable List<Box> near, int x0, int y, int z0, int nx, int nz, boolean breaking, boolean felling,
                                       boolean drives, VehicleState state, @Nullable Ramming ramming) {
         VoxelShape[] shapes = new VoxelShape[nx * nz];
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        boolean[] wanted = wanted(near, x0, y, z0, nx, nz);
         for (int i = 0; i < shapes.length; i++) {
+            if (!wanted[i]) {
+                shapes[i] = Shapes.empty();
+                continue;
+            }
             BlockState block = level.getBlockState(at.set(x0 + i % nx, y, z0 + i / nx));
             shapes[i] = block.is(FLATTENS) || (breaking && block.is(BREAKS))
                     || (felling && block.is(BlockTags.LOGS) && Trees.isTree(level, at))

@@ -37,6 +37,7 @@ public final class VehicleKeys {
 
     static final KeyMapping GET_OUT = key("get_out", InputConstants.KEY_F, VEHICLES);
     static final KeyMapping SWITCH_SEAT = key("switch_seat", InputConstants.KEY_Z, VEHICLES);
+    static final KeyMapping TAKE_CONTROLS = key("take_controls", InputConstants.KEY_C, VEHICLES);
     static final KeyMapping SHOW_KEYS = key("vehicle_keys", InputConstants.KEY_K, VEHICLES);
     static final KeyMapping LIGHTS = key("vehicle_lights", InputConstants.KEY_H, VEHICLES);
     static final KeyMapping WINDOW = key("vehicle_window", InputConstants.KEY_B, VEHICLES);
@@ -86,6 +87,7 @@ public final class VehicleKeys {
     private static final List<List<KeyMapping>> SEATS = List.of(
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, WINDOW, JACKS, FORWARD, BACK, LEFT, RIGHT, HANDBRAKE, SMOKE),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK, CHANGE_WEAPON, THERMAL, DECOYS, JACKS),
+            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, DECOYS, JACKS, PLANE_RAMP, TAKE_CONTROLS),
             List.of(GET_OUT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, RADAR, LOOK_AROUND, EJECT_HOLD, EJECT, CHANGE_WEAPON, THERMAL, DECOYS),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, PLANE_RAMP, LOOK_AROUND),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, JACKS, CHANGE_WEAPON, THERMAL, SMOKE, AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER),
@@ -212,16 +214,14 @@ public final class VehicleKeys {
     private static List<KeyMapping> of(VehicleEntity vehicle, int seat) {
         VehicleSpec spec = vehicle.spec();
         List<KeyMapping> keys = new ArrayList<>();
-        boolean drives = spec.seats().get(seat).drives();
+        boolean upFront = spec.seats().get(seat).drives();
+        boolean drives = vehicle.hasControls(seat);
         if (drives && spec.wing().isPresent()) {
             keys.addAll(List.of(THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR));
             if (spec.arms().flatMap(ArmsSpec::radar).isPresent()) {
                 keys.add(RADAR);
             }
             keys.add(LOOK_AROUND);
-            if (spec.ramp().isPresent()) {
-                keys.add(PLANE_RAMP);
-            }
             if (spec.ejects()) {
                 keys.addAll(List.of(EJECT_HOLD, EJECT));
             }
@@ -255,10 +255,15 @@ public final class VehicleKeys {
         if (vehicle.launcher() != null && !drives && player != null && vehicle.isGunner(player)) {
             keys.addAll(List.of(AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER));
         }
-        if (vehicle.launcher() != null || (spec.ramp().isPresent() && !(drives && spec.wing().isPresent()))) {
+        if (vehicle.launcher() != null || (spec.ramp().isPresent() && !(upFront && spec.wing().isPresent()))) {
             keys.add(JACKS);
+        } else if (spec.ramp().isPresent()) {
+            keys.add(PLANE_RAMP);
         }
-        if (drives && !spec.fittings().lamps().isEmpty()) {
+        if (upFront && !drives) {
+            keys.add(TAKE_CONTROLS);
+        }
+        if (upFront && !spec.fittings().lamps().isEmpty()) {
             keys.add(LIGHTS);
         }
         if (!spec.fittings().windows().isEmpty()) {

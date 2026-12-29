@@ -27,6 +27,7 @@ import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
@@ -114,6 +115,14 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
 
     private static Quaternionf joml(Quat q) {
         return new Quaternionf((float) q.x(), (float) q.y(), (float) q.z(), (float) q.w());
+    }
+
+    /** As far as its blades reach, or they and their shadow would vanish as soon as the hull is out of the picture. */
+    @Override
+    protected AABB getBoundingBoxForCulling(VehicleEntity vehicle, float partialTick) {
+        VehicleState now = vehicle.state(partialTick);
+        Box all = VehicleBody.worldBounds(now.rotation(), now.position(), vehicle.spec().room());
+        return super.getBoundingBoxForCulling(vehicle, partialTick).minmax(new AABB(all.minX(), all.minY(), all.minZ(), all.maxX(), all.maxY(), all.maxZ()));
     }
 
     @Override

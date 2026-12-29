@@ -35,6 +35,8 @@ public final class VehicleDriver implements VehicleEntity.Driver {
     private static boolean stood;
     /** The seat they were in a tick ago. */
     private int sat = -1;
+    /** Whether the player flew a plane a tick ago. */
+    private boolean hadControls;
     private FirePayloads.Hold held = LET_GO;
 
     private static final FirePayloads.Hold LET_GO = new FirePayloads.Hold(0, 0, false);
@@ -102,6 +104,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         press(mc, VehicleKeys.PLANE_RAMP, VehiclePayloads.Control.RAMP);
         press(mc, VehicleKeys.SMOKE, VehiclePayloads.Control.SMOKE);
         press(mc, VehicleKeys.DECOYS, VehiclePayloads.Control.SMOKE);
+        press(mc, VehicleKeys.TAKE_CONTROLS, VehiclePayloads.Control.TAKE_CONTROLS);
         press(mc, VehicleKeys.GET_OUT, VehiclePayloads.Control.GET_OUT);
         boolean held = VehicleKeys.EJECT_HOLD.isDown();
         if (VehicleKeys.pressed(VehicleKeys.EJECT) && isAboard(mc)) {
@@ -232,11 +235,25 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             }
             return;
         }
+        boolean flies = vehicle.spec().wing().isPresent() && vehicle.driverSeat() == player;
+        boolean takesOver = flies && !(hadControls && riding == vehicle) && vehicle.isFlying();
+        hadControls = flies;
         int seat = vehicle.seatOf(player);
         // Each door gun looks another way, and so does whoever goes to it
         boolean turns = seat >= 0 && seat != sat && vehicle.spec().arms().filter(a -> !a.doors().isEmpty()).isPresent();
         sat = seat;
-        if (riding != vehicle || turns) {
+        if (takesOver) {
+            // A plane goes where its pilot looks, so they begin with where it is going
+            riding = vehicle;
+            heading = vehicle.getYRot();
+            var way = vehicle.state().velocity();
+            float yaw = (float) -Math.toDegrees(Math.atan2(way.x(), way.z()));
+            float pitch = (float) -Math.toDegrees(Math.atan2(way.y(), way.horizontalLength()));
+            player.setYRot(yaw);
+            player.yRotO = yaw;
+            player.setXRot(pitch);
+            player.xRotO = pitch;
+        } else if (riding != vehicle || turns) {
             riding = vehicle;
             heading = vehicle.getYRot();
             float ahead = heading + (float) vehicle.seatFacing(Math.max(0, vehicle.seatOf(player)));

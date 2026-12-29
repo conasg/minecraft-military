@@ -347,7 +347,7 @@ public final class Vehicles {
             420, chinookParts(), chinookCargo(),
             Optional.empty(), Optional.empty(),
             Optional.of(new RampSpec(new Vec3(0, 0.73, -4.72), 54, 50.4, 4.0, 1.02, 2.94,
-                    new Box(-0.75, 0.75, -4.72, 0.75, 2.72, 5.25), true)),
+                    new Box(-0.75, 0.75, -4.72, 0.75, 2.72, 5.25), true, Optional.empty(), Optional.empty())),
             Optional.empty(),
             new Fittings(List.of(lamp(0.42, 0.62, 6.72, 0.09), lamp(-0.42, 0.62, 6.72, 0.09)), List.of(), Optional.empty(), 0.35, Optional.empty(),
                     List.of(Beacon.left(new Vec3(1.93, 1.10, 1.0)), Beacon.right(new Vec3(-1.93, 1.10, 1.0)), Beacon.tail(new Vec3(0, 3.4, -7.95)),
@@ -385,7 +385,9 @@ public final class Vehicles {
             atlasSeats(),
             900, atlasParts(), List.of(),
             Optional.empty(), Optional.empty(),
-            Optional.of(new RampSpec(new Vec3(0, 1.10, -8.0), 61.4, 43.1, 5.0, 1.70, 4.40, new Box(-1.8, 1.15, -8.0, 1.8, 4.45, 9.2), true)),
+            Optional.of(new RampSpec(new Vec3(0, 1.10, -8.0), 61.4, 43.1, 5.0, 1.70, 4.40, new Box(-1.8, 1.15, -8.0, 1.8, 4.45, 9.2), true,
+                    Optional.of(new RampSpec.CrewDoor(new Box(1.72, 1.15, 8.25, 2.30, 3.15, 9.15), 3.0)),
+                    Optional.of(new RampSpec.Upstairs(0.75, 9.275, 10.775, new Box(-1.5, 2.45, 11.4, 1.5, 4.85, 12.85))))),
             Optional.empty(),
             new Fittings(List.of(), List.of(), Optional.empty(), 0.35, Optional.empty(),
                     List.of(Beacon.left(new Vec3(ATLAS_SPAN + 0.05, 5.4, 0.3)), Beacon.right(new Vec3(-ATLAS_SPAN - 0.05, 5.4, 0.3)),
@@ -397,7 +399,7 @@ public final class Vehicles {
     private static List<SeatSpec> atlasSeats() {
         List<SeatSpec> seats = new ArrayList<>(List.of(
                 new SeatSpec(new Vec3(0.70, 3.05, 13.30), new Vec3(0.70, 3.95, 13.42), new Vec3(3.6, 0, 11.0), 0, true),
-                new SeatSpec(new Vec3(-0.70, 3.05, 13.30), new Vec3(-0.70, 3.95, 13.42), new Vec3(-3.6, 0, 11.0), 0, false)));
+                new SeatSpec(new Vec3(-0.70, 3.05, 13.30), new Vec3(-0.70, 3.95, 13.42), new Vec3(-3.6, 0, 11.0), 0, true)));
         for (int row = 0; row < 12; row++) {
             for (int side = 1; side >= -1; side -= 2) {
                 double z = 7.8 - row * 0.68;
@@ -449,7 +451,7 @@ public final class Vehicles {
     private static List<SeatSpec> chinookSeats() {
         List<SeatSpec> seats = new ArrayList<>(List.of(
                 new SeatSpec(new Vec3(-0.56, 1.30, 5.80), new Vec3(-0.56, 2.20, 5.92), new Vec3(-2.3, 0, 4.9), 0, true),
-                new SeatSpec(new Vec3(0.56, 1.30, 5.80), new Vec3(0.56, 2.20, 5.92), new Vec3(2.3, 0, 4.9), 0, false),
+                new SeatSpec(new Vec3(0.56, 1.30, 5.80), new Vec3(0.56, 2.20, 5.92), new Vec3(2.3, 0, 4.9), 0, true),
                 new SeatSpec(new Vec3(0.62, 1.20, 4.12), new Vec3(0.70, 2.08, 4.12), new Vec3(2.3, 0, 4.1), -90, false),
                 new SeatSpec(new Vec3(-0.62, 1.20, 4.12), new Vec3(-0.70, 2.08, 4.12), new Vec3(-2.3, 0, 4.1), 90, false),
                 new SeatSpec(new Vec3(0.62, 1.16, -3.92), new Vec3(0.62, 2.02, -4.00), new Vec3(0.5, 0, -8.2), 180, false)));

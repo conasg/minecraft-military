@@ -110,6 +110,7 @@ final class SeatHints {
             case DECOYS -> List.of(VehicleKeys.DECOYS);
             case SEAT -> List.of(VehicleKeys.SWITCH_SEAT);
             case WINDOW -> List.of(VehicleKeys.WINDOW);
+            case TAKE_CONTROLS -> List.of(VehicleKeys.TAKE_CONTROLS);
             case EJECT -> List.of(VehicleKeys.EJECT_HOLD, VehicleKeys.EJECT);
         };
     }
@@ -186,7 +187,7 @@ final class SeatHints {
 
     private static SeatTip.Now situation(LocalPlayer player, VehicleEntity vehicle) {
         VehicleSpec spec = vehicle.spec();
-        boolean drives = spec.seats().get(seat).drives();
+        boolean drives = vehicle.hasControls(seat);
         var state = vehicle.state();
         boolean flying = vehicle.isFlying();
         SeatTip.Kind kind = spec.wing().isPresent() ? SeatTip.Kind.PLANE : spec.rotor().isPresent() ? SeatTip.Kind.HELICOPTER : spec.boat().isPresent() ? SeatTip.Kind.BOAT : SeatTip.Kind.GROUND;
@@ -205,7 +206,7 @@ final class SeatHints {
                 state.velocity().length(), !spec.flies() ? 0 : FlightHud.height(vehicle), state.throttle(), kind == SeatTip.Kind.PLANE && vehicle.wantsWheels(),
                 dark, hurt > 0, new SeatTip.Weapons(vehicle.spec().arms().filter(a -> a.doors().isEmpty()).isPresent(), sight, launcher,
                 turret != null && turret.spec().room(ShellKind.BULLET) > 0, vehicle.arms() == null && vehicle.fireControl() != null && vehicle.isGunner(player)),
-                new SeatTip.Extras(spec.ramp().isPresent(), spec.seats().size() > 1, !spec.fittings().windows().isEmpty(), vehicle.smokeGrenades() > 0, silent, night));
+                new SeatTip.Extras(spec.ramp().isPresent(), spec.seats().size() > 1, !spec.fittings().windows().isEmpty(), vehicle.smokeGrenades() > 0, silent, night, spec.seats().get(seat).drives() && !drives));
     }
 
     private static Path file() {

@@ -16,7 +16,7 @@ import java.util.List;
 
 class CoachTest {
 
-    private static final Extras PLAIN = new Extras(false, false, false, false, false, false);
+    private static final Extras PLAIN = new Extras(false, false, false, false, false, false, false);
     private static final Weapons ARMED = new Weapons(true, Sight.NONE, Launcher.NONE, false, false);
 
     private static List<SeatTip> plane(boolean flying, boolean rolls, boolean arrived, double speed, double height, double throttle, boolean wheels) {
