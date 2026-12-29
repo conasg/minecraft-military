@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "AbstractContainerMenuInvoker",
+    "EntityMixin",
     "InventoryMenuCommsSlotMixin",
+    "LevelMixin",
     "LivingEntityMixin",
     "PlayerCommsSlotMixin",
     "ChunkMapMixin",

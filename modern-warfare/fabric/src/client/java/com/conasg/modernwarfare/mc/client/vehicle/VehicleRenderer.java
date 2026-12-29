@@ -16,6 +16,7 @@ import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ModernWarfareRenderTypes;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
+import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
@@ -99,6 +100,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     /** The part of a vehicle's rotation that is not its heading, for things that already face the right way. */
     public static Quaternionf tilt(VehicleState state) {
         return joml(state.rotation().times(VehicleState.facing(state.yawDegrees()).inverse()));
+    }
+
+    /** The same for somebody on their feet in it. */
+    public static Quaternionf tilt(OnFoot place, float partialTick) {
+        return joml(place.stance(partialTick).times(VehicleState.facing(place.vehicle().state(partialTick).yawDegrees()).inverse()));
     }
 
     private static Quaternionf joml(Quat q) {

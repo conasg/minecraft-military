@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import com.conasg.modernwarfare.core.vehicle.RotorSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -27,8 +28,9 @@ public final class RotorSound extends AbstractTickableSoundInstance {
     private final Part part;
 
     public static void start(SoundManager sounds, VehicleEntity vehicle) {
-        sounds.play(new RotorSound(vehicle, ModernWarfareSounds.ROTOR_BLADES, Part.BLADES));
-        sounds.play(new RotorSound(vehicle, ModernWarfareSounds.ROTOR_FAR, Part.FAR));
+        boolean tandem = vehicle.spec().rotor().filter(RotorSpec::tandem).isPresent();
+        sounds.play(new RotorSound(vehicle, tandem ? ModernWarfareSounds.TANDEM_ROTOR_BLADES : ModernWarfareSounds.ROTOR_BLADES, Part.BLADES));
+        sounds.play(new RotorSound(vehicle, tandem ? ModernWarfareSounds.TANDEM_ROTOR_FAR : ModernWarfareSounds.ROTOR_FAR, Part.FAR));
         sounds.play(new RotorSound(vehicle, ModernWarfareSounds.ROTOR_TURBINE, Part.TURBINE));
     }
 

@@ -300,6 +300,24 @@
       }
     ]
   },
+  "tandem_rotor_blades": {
+    "subtitle": "subtitles.modern_warfare.rotor_blades",
+    "sounds": [
+      {
+        "name": "modern_warfare:tandem_rotor_blades",
+        "attenuation_distance": 170
+      }
+    ]
+  },
+  "tandem_rotor_far": {
+    "subtitle": "subtitles.modern_warfare.rotor_far",
+    "sounds": [
+      {
+        "name": "modern_warfare:tandem_rotor_far",
+        "attenuation_distance": 460
+      }
+    ]
+  },
   "rotor_turbine": {
     "subtitle": "subtitles.modern_warfare.rotor_turbine",
     "sounds": [

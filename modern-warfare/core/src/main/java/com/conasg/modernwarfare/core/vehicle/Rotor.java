@@ -66,7 +66,7 @@ final class Rotor {
 
     void lose(boolean main, boolean tail) {
         broken = main;
-        tailBroken = tail;
+        tailBroken = tail && !spec.tandem();
     }
 
     /** The rotor speeds up or slows down, one tick at a time. This goes on in every game that sees it. */

@@ -50,6 +50,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.*;
@@ -116,6 +117,230 @@ public class AircraftGameTests {
             check(apache.damage().isLost(PartSpec.Kind.ROTOR), "the rotor should have broken");
             helper.setBlock(leaves, Blocks.AIR);
             apache.discard();
+            helper.succeed();
+        });
+    }
+
+    private static VehicleEntity flownChinook(GameTestHelper helper) {
+        VehicleEntity chinook = flying(helper, Vehicles.CHINOOK, 24);
+        var pilot = chinook.getPassengers().getFirst();
+        for (int i = 0; i < 5 && chinook.seatOf(pilot) != 0; i++) {
+            chinook.nextSeat(pilot);
+        }
+        check(chinook.seatOf(pilot) == 0, "at the controls");
+        return chinook;
+    }
+
+    /** Somebody gets up in the air, walks about while it flies, and it waits for its pilot in a hover. */
+    public void chinookIsOneRoomInTheAir(GameTestHelper helper) {
+        VehicleEntity chinook = flownChinook(helper);
+        Vec3 from = chinook.position();
+        ServerPlayer pilot = connectedPlayer(helper);
+        pilot.setGameMode(GameType.SURVIVAL);
+        chinook.ejectPassengers();
+        sit(pilot, chinook, 0);
+        helper.runAfterDelay(4, () -> {
+            check(chinook.isRunning() && !chinook.isHoldingHover(), "the pilot flies it");
+            chinook.nextSeat(pilot);
+            check(chinook.seatOf(pilot) == 2, "from the controls to a gun, not to seat " + chinook.seatOf(pilot));
+        });
+        helper.runAfterDelay(70, () -> {
+            check(chinook.isHoldingHover() && chinook.isRunning(), "it holds its hover");
+            check(chinook.position().distanceTo(from) < 3, "moved " + chinook.position().subtract(from));
+            chinook.work(pilot, VehiclePayloads.Control.GET_OUT);
+            check(pilot.getVehicle() == null, "they get up");
+            var at = chinook.state().toLocal(Conv.core(pilot.position()));
+            check(Math.abs(at.x()) < 0.7 && at.y() > 0.7 && at.y() < 0.9 && at.z() > -4.7 && at.z() < 5.3, "in the cabin, not at " + at);
+        });
+        for (int tick = 72; tick < 130; tick++) {
+            helper.runAfterDelay(tick, () -> { // a player's own game does this for them
+                pilot.setPos(pilot.position().add(Conv.mc(chinook.state().rotation().rotate(new com.conasg.modernwarfare.core.math.Vec3(0, 0, -0.05)))));
+                chinook.keepOut(pilot);
+            });
+        }
+        helper.runAfterDelay(130, () -> {
+            check(chinook.holds(pilot) && !VehicleEntity.isUnderLowRoof(pilot), "standing up inside");
+            check(chinook.isHoldingHover() && chinook.position().distanceTo(from) < 3, "it waits while they walk about");
+            var at = chinook.state().toLocal(Conv.core(pilot.position()));
+            check(at.z() < 2 && at.y() > 0.7, "walked to " + at);
+            sit(pilot, chinook, 0);
+            check(pilot.getVehicle() == chinook, "and back to the controls");
+        });
+        helper.runAfterDelay(134, () -> {
+            check(!chinook.isHoldingHover() && chinook.damage().isUnhurt(), "flown again");
+            pilot.stopRiding();
+            pilot.discard();
+            chinook.discard();
+            helper.succeed();
+        });
+    }
+
+    /** The server hears a little late where people inside are. It must not run them over with the walls around them. */
+    public void chinookDoesNotRunOverItsOwnPeople(GameTestHelper helper) {
+        VehicleEntity chinook = flownChinook(helper);
+        ServerPlayer walker = connectedPlayer(helper);
+        walker.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        walker.setGameMode(GameType.SURVIVAL);
+        walker.setPos(Conv.mc(chinook.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, 0.75, 0))));
+        helper.runAfterDelay(5, () -> {
+            check(chinook.holds(walker), "inside");
+            chinook.push(new Vec3(Vehicles.CHINOOK.mass() * 14.0, 0, Vehicles.CHINOOK.mass() * 14.0), chinook.position().add(0, 1.9, 0));
+        });
+        helper.runAfterDelay(12, () -> {
+            check(walker.getHealth() == walker.getMaxHealth(), "left with " + walker.getHealth());
+            walker.discard();
+            chinook.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Whoever stands in there stays there on the server too, and looks and reaches the way the floor tilts them. */
+    public void chinookTiltsWhoeverStandsInIt(GameTestHelper helper) {
+        VehicleEntity chinook = flownChinook(helper);
+        ServerPlayer walker = connectedPlayer(helper);
+        walker.setGameMode(GameType.SURVIVAL);
+        var feet = new com.conasg.modernwarfare.core.math.Vec3(0, 0.75, 4.8);
+        var none = com.conasg.modernwarfare.core.math.Vec3.ZERO;
+        walker.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        walker.setPos(helper.absoluteVec(Vec3.ZERO));
+        check(!chinook.hear(walker, feet, none, 0, true), "nobody gets in from down there by saying so");
+        walker.setPos(Conv.mc(chinook.state().toWorld(feet)));
+        check(!chinook.hear(walker, feet.add(3, 0, 0), none, 0, true), "nor stands in a wall");
+        for (int tick = 1; tick < 30; tick++) {
+            helper.runAfterDelay(tick, () -> chinook.hear(walker, feet, none, 33, true));
+        }
+        helper.runAfterDelay(8, () -> com.conasg.modernwarfare.mc.vehicle.Shells.fireByHand(helper.getLevel(), walker,
+                com.conasg.modernwarfare.core.vehicle.ShellKind.RIFLE_ROUND, walker.getEyePosition(), walker.getLookAngle()));
+        helper.runAfterDelay(12, () -> check(walker.getHealth() >= walker.getMaxHealth(), "a shot fired in there must not hurt whoever fires it"));
+        helper.runAfterDelay(3, () -> chinook.push(new Vec3(0, 0, Vehicles.CHINOOK.mass() * 3.0), chinook.position().add(0, 5.5, 0)));
+        helper.runAfterDelay(14, () -> {
+            var now = chinook.state();
+            check(now.up().y() < 0.98 && now.up().y() > 0.6, "it should lean, not " + now.up().y());
+            check(now.toLocal(Conv.core(walker.position())).distance(feet) < 0.01, "carried along, not at " + now.toLocal(Conv.core(walker.position())));
+            var eyes = now.toLocal(Conv.core(walker.getEyePosition()));
+            check(Math.abs(eyes.x()) < 0.01 && Math.abs(eyes.z() - 4.8) < 0.01, "eyes above their feet: " + eyes);
+            var look = now.rotation().inverse().rotate(Conv.core(walker.getLookAngle()));
+            check(Math.abs(Math.toDegrees(Math.atan2(-look.x(), look.z())) - 33) < 0.5 && Math.abs(look.y()) < 0.01, "looks " + look);
+            chinook.getPassengers().getFirst().stopRiding();
+            walker.setXRot(38);
+            chinook.interact(walker, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            check(chinook.seatOf(walker) == 0, "sits down at the controls it looks at, not in " + chinook.seatOf(walker));
+        });
+        helper.runAfterDelay(32, () -> {
+            check(com.conasg.modernwarfare.mc.vehicle.OnFoot.of(walker) == null, "no longer on their feet");
+            walker.stopRiding();
+            walker.discard();
+            chinook.discard();
+            helper.succeed();
+        });
+    }
+
+    /** With everybody gone it does not hang in the air for ever. */
+    public void chinookComesDownWithoutAnybody(GameTestHelper helper) {
+        VehicleEntity chinook = flownChinook(helper);
+        double from = chinook.getY();
+        helper.runAfterDelay(10, chinook::ejectPassengers);
+        helper.runAfterDelay(100, () -> {
+            check(!chinook.isHoldingHover() && !chinook.isRunning() && chinook.getY() < from - 5, "sinks, from " + from + " to " + chinook.getY());
+            chinook.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Each gun fires to its own side, the one at the back only over an open ramp, and all from the same belts. */
+    public void chinookDoorGunsFire(GameTestHelper helper) {
+        VehicleEntity chinook = flownChinook(helper);
+        VehicleArms arms = arms(chinook);
+        ServerPlayer gunner = connectedPlayer(helper);
+        gunner.setGameMode(GameType.SURVIVAL);
+        arms.store().setRounds(ShellKind.BULLET, 600);
+        int[] before = new int[4];
+        int[] seats = {2, 3, 4, 4};
+        for (int i = 0; i < seats.length; i++) {
+            int which = i;
+            int start = 5 + i * 40;
+            helper.runAfterDelay(start, () -> {
+                before[which] = arms.store().rounds(ShellKind.BULLET);
+                sit(gunner, chinook, seats[which]);
+                if (which == 3) {
+                    chinook.workRampForTesting(gunner);
+                }
+            });
+            for (int tick = 1; tick < 30; tick++) {
+                boolean pull = tick > 8;
+                helper.runAfterDelay(start + tick, () -> {
+                    double facing = arms.spec().doors().get(seats[which] - 2).facing();
+                    var out = chinook.state().toWorld(com.conasg.modernwarfare.core.vehicle.LauncherSpec.direction(facing, -15).scale(40).add(0, 2, 0));
+                    aim(gunner, chinook, Conv.mc(out), pull, ShellKind.BULLET);
+                });
+            }
+            helper.runAfterDelay(start + 35, () -> {
+                int fired = before[which] - arms.store().rounds(ShellKind.BULLET);
+                check(which == 2 ? fired == 0 : fired >= 9 && fired <= 15, "seat " + seats[which] + ", ramp " + chinook.isRampDown() + ": fired " + fired);
+                check(chinook.damage().isUnhurt(), "it should not hit itself");
+            });
+        }
+        helper.runAfterDelay(175, () -> {
+            gunner.stopRiding();
+            gunner.discard();
+            chinook.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Clicks, shells and blasts all ask the game what is in a box, and it only knows where the middle of something is. */
+    public void chinookIsFoundFromEndToEnd(GameTestHelper helper) {
+        VehicleEntity chinook = flownChinook(helper);
+        helper.runAfterDelay(3, () -> {
+            for (int step = -14; step <= 14; step++) {
+                double z = step * 0.52;
+                AABB small = AABB.ofSize(Conv.mc(chinook.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, 2.4, z))), 0.4, 0.4, 0.4);
+                check(helper.getLevel().getEntities((net.minecraft.world.entity.Entity) null, small, e -> e == chinook).size() == 1, "found once at " + z);
+                check(helper.getLevel().getEntitiesOfClass(VehicleEntity.class, small).size() == 1, "and as a vehicle at " + z);
+                check(helper.getLevel().getEntities(chinook, small, e -> e == chinook).isEmpty(), "but not by itself");
+            }
+            chinook.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Twenty chests or twenty soldiers. */
+    public void chinookCarriesChests(GameTestHelper helper) {
+        for (int x = 14; x <= 34; x++) {
+            for (int z = 1; z <= 10; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        VehicleEntity chinook = VehicleEntity.create(helper.getLevel(), Vehicles.CHINOOK);
+        if (chinook == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        chinook.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(24, 1, 6))), -90);
+        helper.getLevel().addFreshEntity(chinook);
+        ServerPlayer loader = connectedPlayer(helper);
+        loader.setGameMode(GameType.SURVIVAL);
+        helper.runAfterDelay(10, () -> {
+            loader.setPos(Conv.mc(chinook.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, 0.75, 0))));
+            loader.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.CHEST, 21));
+            Vec3 at = Conv.mc(chinook.state().toWorld(chinook.spec().cargo().get(6).box().middle()));
+            loader.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, at);
+            for (int i = 0; i < 21; i++) {
+                loader.setShiftKeyDown(true);
+                chinook.interact(loader, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            }
+            int full = 0;
+            for (int i = 0; i < 20; i++) {
+                full += chinook.cargo(i).isAir() ? 0 : 1;
+            }
+            check(full == 20 && loader.getMainHandItem().getCount() == 1, full + " chests aboard, " + loader.getMainHandItem().getCount() + " left");
+            VehicleEntity copy = VehicleEntity.create(helper.getLevel(), Vehicles.CHINOOK);
+            if (copy == null) {
+                throw assertFail("there should be such a vehicle");
+            }
+            loadEntity(copy, saveEntity(chinook));
+            check(!copy.cargo(19).isAir(), "still there when the world is loaded again");
+            loader.discard();
+            chinook.discard();
             helper.succeed();
         });
     }
@@ -368,7 +593,7 @@ public class AircraftGameTests {
     private static void sit(ServerPlayer player, VehicleEntity vehicle, int seat) {
         player.setPos(vehicle.position());
         check(player.getVehicle() == vehicle || player.startRiding(vehicle, true, true), "there is room");
-        if (vehicle.seatOf(player) != seat) {
+        for (int i = 0; i < vehicle.spec().seats().size() && vehicle.seatOf(player) != seat; i++) {
             vehicle.nextSeat(player);
         }
         check(vehicle.seatOf(player) == seat, "in seat " + seat + ", not " + vehicle.seatOf(player));
@@ -376,7 +601,7 @@ public class AircraftGameTests {
 
     /** What a crew member's own game sends each tick. */
     private static void aim(ServerPlayer crew, VehicleEntity vehicle, Vec3 at, boolean fire, ShellKind kind) {
-        Vec3 way = at.subtract(Conv.mc(arms(vehicle).sight(1.0f)));
+        Vec3 way = at.subtract(Conv.mc(arms(vehicle).sight(vehicle.seatOf(crew), 1.0f)));
         arms(vehicle).hold(crew, Math.toDegrees(Math.atan2(-way.x, way.z)), -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())), fire, kind);
     }
 

@@ -143,7 +143,9 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         int best = -1;
         double nearest = Double.POSITIVE_INFINITY;
         for (Box b : hull) {
-            nearest = Math.min(nearest, b.enteredAt(from, toward));
+            if (!b.contains(from)) { // somebody inside sees no hull
+                nearest = Math.min(nearest, b.enteredAt(from, toward));
+            }
         }
         for (int i = 0; i < cargo.size(); i++) {
             double at = cargo.get(i).box().enteredAt(from, toward);
@@ -175,8 +177,10 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
     /** The room it needs to stand in and be used: its outline, and the circle its blades make. */
     public Box room() {
         Box b = outline();
-        return rotor.map(r -> around(List.of(b, new Box(r.hub().x() - r.radius(), b.minY(), r.hub().z() - r.radius(),
-                r.hub().x() + r.radius(), r.hub().y() + 0.5, r.hub().z() + r.radius())))).orElse(b);
+        List<Box> all = new ArrayList<>(List.of(b));
+        rotor.ifPresent(r -> r.hubs().forEach(hub -> all.add(new Box(hub.x() - r.radius(), b.minY(), hub.z() - r.radius(),
+                hub.x() + r.radius(), hub.y() + 0.5, hub.z() + r.radius()))));
+        return around(all);
     }
 
     private static Box around(List<Box> boxes) {
@@ -197,11 +201,16 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
      * Where someone goes when they change seat. From the wheel it is the gunner's seat first, so that one person can
      * stop and shoot; otherwise the next one down that is free, or up in a
      * boat, where the navigator sits beside the helm. Where a gun is loaded by hand, or has a radar
-     * with a screen of its own, it goes all the way round, so that somebody alone gets to every seat.
+     * with a screen of its own, it goes all the way round, so that somebody alone gets to every seat. Where there are guns at
+     * the doors, it goes from the controls to each of those, and leaves out the seats for passengers.
      *
      * @return the seat, or -1 if there is none
      */
     public int seatAfter(int from, IntPredicate free) {
+        List<ArmsSpec.DoorGun> doors = arms.map(ArmsSpec::doors).orElse(List.of());
+        if (!doors.isEmpty()) {
+            return crewSeatAfter(from, doors, free);
+        }
         int gunner = turret.map(TurretSpec::gunner).or(() -> launcher.map(LauncherSpec::gunner)).orElse(from);
         if (seats.get(from).drives() && gunner != from && free.test(gunner)) {
             return gunner;
@@ -219,6 +228,26 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
             }
         }
         return last;
+    }
+
+    /** The controls, the guns, and then whatever else there is up front. */
+    private int crewSeatAfter(int from, List<ArmsSpec.DoorGun> doors, IntPredicate free) {
+        List<Integer> round = new ArrayList<>(List.of(0));
+        doors.forEach(door -> round.add(door.seat()));
+        for (int i = 1; i < seats.size(); i++) {
+            SeatSpec seat = seats.get(i);
+            if (!round.contains(i) && ramp.filter(r -> r.leadsTo(seat)).isEmpty()) {
+                round.add(i);
+            }
+        }
+        int at = round.indexOf(from);
+        for (int i = 1; i <= round.size(); i++) {
+            int to = round.get((at + i) % round.size());
+            if (to != from && free.test(to)) {
+                return to;
+            }
+        }
+        return -1;
     }
 
     /** Whether a part turns with the turret. */

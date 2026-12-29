@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -17,6 +18,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 /** What drivers tell the server, and what the server tells everyone else. */
 public final class VehiclePayloads {
@@ -80,6 +83,71 @@ public final class VehiclePayloads {
         @Override
         public Type<Push> type() {
             return TYPE;
+        }
+    }
+
+    /** Somebody to the server: where in a vehicle I stand. {@code vehicle} is -1 once I have left. */
+    public record Stand(int vehicle, Vec3 feet, Vec3 leaning, float turned, boolean inside) implements CustomPacketPayload {
+        public static final Type<Stand> TYPE = new Type<>(ModernWarfare.id("vehicle_stand"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Stand> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.vehicle);
+                    for (double v : new double[] {p.feet.x(), p.feet.y(), p.feet.z(), p.leaning.x(), p.leaning.z(), p.turned}) {
+                        buf.writeFloat((float) v);
+                    }
+                    buf.writeBoolean(p.inside);
+                },
+                buf -> new Stand(buf.readVarInt(), new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat()),
+                        new Vec3(buf.readFloat(), 0, buf.readFloat()), buf.readFloat(), buf.readBoolean()));
+
+        public static Stand nowhere() {
+            return new Stand(-1, Vec3.ZERO, Vec3.ZERO, 0, false);
+        }
+
+        @Override
+        public Type<Stand> type() {
+            return TYPE;
+        }
+    }
+
+    /** The server to everyone watching: where somebody else stands. */
+    public record Standing(int player, Stand where) implements CustomPacketPayload {
+        public static final Type<Standing> TYPE = new Type<>(ModernWarfare.id("vehicle_standing"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Standing> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Standing::player, Stand.CODEC, Standing::where, Standing::new);
+
+        @Override
+        public Type<Standing> type() {
+            return TYPE;
+        }
+
+        /** In the game of somebody who watches. */
+        public void show(Level level) {
+            if (level.getEntity(player) instanceof Player who && !who.isLocalPlayer()) {
+                place(who, where);
+            }
+        }
+    }
+
+    private static boolean place(Player who, Stand where) {
+        if (who.level().getEntity(where.vehicle) instanceof VehicleEntity vehicle && vehicle.hear(who, where.feet, where.leaning, where.turned, where.inside)) {
+            return true;
+        }
+        OnFoot.set(who, null);
+        return false;
+    }
+
+    private static void stand(ServerPlayer player, Stand where) {
+        OnFoot last = OnFoot.of(player);
+        boolean stands = place(player, where);
+        if (!stands && last == null) {
+            return;
+        }
+        Standing news = new Standing(player.getId(), stands ? where : Stand.nowhere());
+        for (ServerPlayer other : PlayerLookup.tracking(player)) {
+            if (other != player) {
+                ServerPlayNetworking.send(other, news);
+            }
         }
     }
 
@@ -184,6 +252,9 @@ public final class VehiclePayloads {
                 target.getVehicle() instanceof VehicleEntity vehicle && !player.isPassenger()
                         ? vehicle.interact(player, hand, vehicle.position()) : InteractionResult.PASS);
         PayloadTypeRegistry.serverboundPlay().register(Drive.TYPE, Drive.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Stand.TYPE, Stand.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Standing.TYPE, Standing.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Stand.TYPE, (payload, ctx) -> stand(ctx.player(), payload));
         PayloadTypeRegistry.serverboundPlay().register(SwitchSeat.TYPE, SwitchSeat.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Work.TYPE, Work.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Designate.TYPE, Designate.CODEC);

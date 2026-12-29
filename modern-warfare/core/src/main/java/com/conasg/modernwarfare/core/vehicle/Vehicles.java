@@ -325,6 +325,98 @@ public final class Vehicles {
                     Optional.of(new NoseRadar.Spec(600, 60)))),
             Optional.of(new WingSpec(20, Math.toRadians(24), 4.0, 7.5, 13.0, 0.00212, 3.2, 5.0, 2.2)));
 
+    /**
+     * The CH-47F Chinook, which Britain and Germany fly: a helicopter that carries twenty soldiers or their stores. The pilot
+     * sits on the right. Two machine guns look out behind the cockpit and a third over the ramp. From the ramp to the cockpit
+     * it is all one room, high enough to stand in.
+     */
+    public static final VehicleSpec CHINOOK = new VehicleSpec("chinook", 14500,
+            new Vec3(0, 1.9, -0.4),
+            List.of(new Box(-1.35, 0.45, -4.70, 1.35, 2.95, 6.10), new Box(-1.05, 0.65, 6.10, 1.05, 2.45, 7.70),
+                    new Box(-1.20, 2.62, -7.60, 1.20, 3.05, -4.70), new Box(-1.88, 0.50, -4.60, 1.88, 1.35, 3.30),
+                    new Box(-0.50, 2.95, 4.50, 0.50, 4.25, 6.80), new Box(-0.42, 3.05, -7.75, 0.42, 5.15, -4.30),
+                    new Box(-1.60, 2.80, -6.60, 1.60, 3.70, -4.20)),
+            List.of(new WheelSpec(new Vec3(1.55, 0.26, 2.10), 0.42, 0, 0, 0.3077), new WheelSpec(new Vec3(-1.55, 0.26, 2.10), 0.42, 0, 0, 0.3077),
+                    new WheelSpec(new Vec3(1.55, 0.20, -4.40), 0.36, 0, 0, 0.1923), new WheelSpec(new Vec3(-1.55, 0.20, -4.40), 0.36, 0, 0, 0.1923)),
+            new VehicleSpec.Suspension(1.7, 0.7, 0.42, 0.6, 1.2),
+            new VehicleSpec.Engine(0, 1, 47.0, 12.0, 9.0, 1),
+            TURBINES,
+            new VehicleSpec.Steering(0, 1, 4.0), 1.1, 1.4,
+            new VehicleSpec.Fuel(1000, 0.25, 1.5, 3.0),
+            chinookSeats(),
+            420, chinookParts(), chinookCargo(),
+            Optional.empty(), Optional.empty(),
+            Optional.of(new RampSpec(new Vec3(0, 0.73, -4.72), 54, 50.4, 4.0, 1.02, 2.94,
+                    new Box(-0.75, 0.75, -4.72, 0.75, 2.72, 5.25), true)),
+            Optional.empty(),
+            new Fittings(List.of(lamp(0.42, 0.62, 6.72, 0.09), lamp(-0.42, 0.62, 6.72, 0.09)), List.of(), Optional.empty(), 0.35, Optional.empty(),
+                    List.of(Beacon.left(new Vec3(1.93, 1.10, 1.0)), Beacon.right(new Vec3(-1.93, 1.10, 1.0)), Beacon.tail(new Vec3(0, 3.4, -7.95)),
+                            Beacon.flashing(new Vec3(0, 0.40, 0.6)))),
+            Optional.of(new RotorSpec(new Vec3(0, 4.60, 5.92), 9.14, new Vec3(0, 5.55, -5.93), 9.14, 12.0, 8.5, 0.95,
+                    Math.toRadians(20), 1.7, 12.0, 3.75, 3, true)),
+            Optional.of(new ArmsSpec(Optional.empty(), Optional.empty(), Map.of(), new Vec3(0, 1.30, 7.75), -1,
+                    Map.of(ShellKind.BULLET, 1800), 12, Optional.empty(),
+                    List.of(new ArmsSpec.DoorGun(2, new ArmsSpec.Gun(new Vec3(1.40, 1.62, 4.12), 0.86, 48, -45, -20, 12, 240, 2), 90, false),
+                            new ArmsSpec.DoorGun(3, new ArmsSpec.Gun(new Vec3(-1.40, 1.62, 4.12), 0.86, 48, -45, -20, 12, 240, 2), -90, false),
+                            new ArmsSpec.DoorGun(4, new ArmsSpec.Gun(new Vec3(0.62, 1.55, -4.55), 0.86, 50, -60, -8, 12, 240, 2), 180, true)))),
+            Optional.empty());
+
+    /** How far apart the seats along the walls of the Chinook are. Must match the model. */
+    private static final double CHINOOK_ROW = 0.68;
+
+    private static List<SeatSpec> chinookSeats() {
+        List<SeatSpec> seats = new ArrayList<>(List.of(
+                new SeatSpec(new Vec3(-0.56, 1.30, 5.80), new Vec3(-0.56, 2.20, 5.92), new Vec3(-2.3, 0, 4.9), 0, true),
+                new SeatSpec(new Vec3(0.56, 1.30, 5.80), new Vec3(0.56, 2.20, 5.92), new Vec3(2.3, 0, 4.9), 0, false),
+                new SeatSpec(new Vec3(0.62, 1.20, 4.12), new Vec3(0.70, 2.08, 4.12), new Vec3(2.3, 0, 4.1), -90, false),
+                new SeatSpec(new Vec3(-0.62, 1.20, 4.12), new Vec3(-0.70, 2.08, 4.12), new Vec3(-2.3, 0, 4.1), 90, false),
+                new SeatSpec(new Vec3(0.62, 1.16, -3.92), new Vec3(0.62, 2.02, -4.00), new Vec3(0.5, 0, -8.2), 180, false)));
+        for (int row = 0; row < 10; row++) {
+            for (int side = 1; side >= -1; side -= 2) {
+                double z = chinookRow(row);
+                seats.add(new SeatSpec(new Vec3(side * 0.90, 1.14, z), new Vec3(side * 0.80, 2.02, z), new Vec3(side * 0.5, 0, -8.2), side * 90, false));
+            }
+        }
+        return seats;
+    }
+
+    private static double chinookRow(int row) {
+        return 3.05 - row * CHINOOK_ROW;
+    }
+
+    /** Each seat along the walls folds up to make room for a chest. */
+    private static List<CargoSpec> chinookCargo() {
+        List<CargoSpec> places = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            double x = i % 2 == 0 ? 0.80 : -0.80;
+            double z = chinookRow(i / 2);
+            places.add(new CargoSpec(new Box(x - 0.33, 0.76, z - 0.33, x + 0.33, 1.42, z + 0.33), 5 + i));
+        }
+        return places;
+    }
+
+    private static List<PartSpec> chinookParts() {
+        List<PartSpec> parts = new ArrayList<>(List.of(
+                new PartSpec("engine_left", PartSpec.Kind.ENGINE, new Box(0.70, 2.85, -6.5, 1.60, 3.70, -4.2), 40),
+                new PartSpec("engine_right", PartSpec.Kind.ENGINE, new Box(-1.60, 2.85, -6.5, -0.70, 3.70, -4.2), 40),
+                new PartSpec("fuel_tank_left", PartSpec.Kind.FUEL_TANK, new Box(1.35, 0.55, -2.4, 1.88, 1.30, 2.4), 40),
+                new PartSpec("fuel_tank_right", PartSpec.Kind.FUEL_TANK, new Box(-1.88, 0.55, -2.4, -1.35, 1.30, 2.4), 40),
+                new PartSpec("rotor", PartSpec.Kind.ROTOR, new Box(-0.5, 4.20, 5.42, 0.5, 4.85, 6.42), 45),
+                new PartSpec("rotor_rear", PartSpec.Kind.ROTOR, new Box(-0.5, 5.15, -6.43, 0.5, 5.80, -5.43), 45),
+                new PartSpec("wheel_front_left", PartSpec.Kind.WHEEL, new Box(1.38, 0, 1.68, 1.72, 0.84, 2.52), 22, 0),
+                new PartSpec("wheel_front_right", PartSpec.Kind.WHEEL, new Box(-1.72, 0, 1.68, -1.38, 0.84, 2.52), 22, 1),
+                new PartSpec("wheel_rear_left", PartSpec.Kind.WHEEL, new Box(1.42, 0, -4.76, 1.68, 0.72, -4.04), 18, 2),
+                new PartSpec("wheel_rear_right", PartSpec.Kind.WHEEL, new Box(-1.68, 0, -4.76, -1.42, 0.72, -4.04), 18, 3),
+                window("windscreen_left", 0.04, 0.82, 1.80, 2.56, 6.55, 7.38), window("windscreen_right", -0.82, -0.04, 1.80, 2.56, 6.55, 7.38),
+                window("window_left", 0.80, 1.24, 1.80, 2.52, 5.50, 7.10), window("window_right", -1.24, -0.80, 1.80, 2.52, 5.50, 7.10)));
+        for (int i = 0; i < 4; i++) {
+            double z = 2.55 - i * 1.95;
+            parts.add(window("cabin_left_" + (i + 1), 1.33, 1.37, 1.92, 2.32, z - 0.20, z + 0.20));
+            parts.add(window("cabin_right_" + (i + 1), -1.37, -1.33, 1.92, 2.32, z - 0.20, z + 0.20));
+        }
+        return parts;
+    }
+
     private Vehicles() {
     }
 

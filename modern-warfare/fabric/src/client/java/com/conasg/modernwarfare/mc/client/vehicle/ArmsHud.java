@@ -68,6 +68,9 @@ final class ArmsHud {
         int decoys = arms.store().decoys();
         g.text(mc.font, Component.translatable("gui.modern_warfare.arms.decoys", decoys), left, line, decoys == 0 ? RED : DIM);
 
+        if (arms.choices(seat).isEmpty()) {
+            return;
+        }
         double range = arms.range(seat);
         g.text(mc.font, range < Sightline.FURTHEST ? Component.translatable("gui.modern_warfare.sight.range", String.format(Locale.ROOT, "%03d", Math.round(range)))
                 : Component.translatable("gui.modern_warfare.sight.no_range"), right, top, DIM);
@@ -80,7 +83,9 @@ final class ArmsHud {
             g.fill(x, y - 5, x + 1, y + 6, GREEN);
         }
 
-        if (arms.store().rounds(chosen) == 0) {
+        if (arms.isShutIn(seat)) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.ramp_up", VehicleKeys.name(VehicleKeys.JACKS)), x, y - 30, AMBER);
+        } else if (arms.store().rounds(chosen) == 0) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.arms.empty"), x, y - 30, RED);
         } else {
             switch (chosen) {
@@ -103,7 +108,9 @@ final class ArmsHud {
 
     /** A small ring of ticks where the gun really points, as it takes a moment to follow the eye. */
     private static void drawGun(GuiGraphicsExtractor g, Minecraft mc, VehicleArms arms, int seat, int x, int y, float partialTick) {
-        Vec3 sight = arms.sight(partialTick);
+        Vec3 sight = arms.sight(seat, partialTick);
+        int door = arms.spec().doorOf(seat);
+        double turning = door < 0 ? arms.turn(1) - arms.turn(0) : arms.doorTurn(door, 1) - arms.doorTurn(door, 0);
         Vec3 landing = arms.landing(seat, partialTick);
         double off = Math.toDegrees(Math.acos(Math.clamp(landing.sub(sight).normalize().dot(AirSight.aimed()), -1, 1)));
         boolean there = off < ON + 60 / Math.max(10, arms.range(seat));
@@ -115,7 +122,7 @@ final class ArmsHud {
                 g.fill(at.x() - 2, at.y() + side * 6, at.x() + 3, at.y() + side * 6 + 1, colour);
             }
         }
-        if (!there && Math.abs(arms.turn(1) - arms.turn(0)) < 0.2 && off > 5) {
+        if (!there && Math.abs(turning) < 0.2 && off > 5) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.stop"), x, y - 30, AMBER);
         }
     }

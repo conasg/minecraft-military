@@ -195,6 +195,8 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.GEPARD), 3.5f, 2.9f, 16, 20);
     public static final EntityType<VehicleEntity> APACHE = registerEntity("apache",
             (type, level) -> new VehicleEntity(type, level, Vehicles.APACHE), 5.2f, 4.0f, 32, 20);
+    public static final EntityType<VehicleEntity> CHINOOK = registerEntity("chinook",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.CHINOOK), 7.0f, 5.6f, 32, 20);
     public static final EntityType<VehicleEntity> GRIPEN = registerEntity("gripen",
             (type, level) -> new VehicleEntity(type, level, Vehicles.GRIPEN), 6.0f, 4.4f, 32, 20);
     public static final EntityType<VehicleEntity> RIB = registerEntity("rib",

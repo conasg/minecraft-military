@@ -170,13 +170,16 @@ public final class VehicleDamage {
 
     /** Whether every part of a kind is gone. */
     public boolean isLost(PartSpec.Kind kind) {
+        // Two rotors share the load and turn through each other, so it cannot fly on with one
+        boolean needsAll = kind == PartSpec.Kind.ROTOR && spec.rotor().filter(RotorSpec::tandem).isPresent();
         boolean any = false;
         for (int i = 0; i < parts.length; i++) {
             if (spec.parts().get(i).kind() == kind) {
-                if (!isBroken(i)) {
+                if (isBroken(i)) {
+                    any = true;
+                } else if (!needsAll) {
                     return false;
                 }
-                any = true;
             }
         }
         return any;

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:chinook_door_guns_fire",
+  "environment": "modern_warfare:chinook_door_guns_fire",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 240,
+  "sky_access": true
+}

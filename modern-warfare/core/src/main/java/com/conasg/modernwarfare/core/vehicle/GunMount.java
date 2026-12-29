@@ -12,14 +12,21 @@ public final class GunMount {
     private static final double TICK = 0.05;
 
     private final ArmsSpec.Gun spec;
+    /** Where it looks at rest, in degrees to the left of the nose. */
+    private final double facing;
     private double turn;
     private double raise;
 
     public GunMount(ArmsSpec.Gun spec) {
-        this.spec = spec;
+        this(spec, 0);
     }
 
-    /** Degrees to the left of the nose. */
+    public GunMount(ArmsSpec.Gun spec, double facing) {
+        this.spec = spec;
+        this.facing = facing;
+    }
+
+    /** Degrees to the left of where it faces. */
     public double turn() {
         return turn;
     }
@@ -37,7 +44,7 @@ public final class GunMount {
     /** One tick of its motors toward a direction in the world. */
     public void step(Quat vehicle, Vec3 wanted, boolean grounded) {
         Vec3 local = vehicle.inverse().rotate(wanted).normalize();
-        approach(Math.toDegrees(Math.atan2(local.x(), local.z())), raiseOf(local), grounded);
+        approach(Math.IEEEremainder(Math.toDegrees(Math.atan2(local.x(), local.z())) - facing, 360), raiseOf(local), grounded);
     }
 
     /** One tick of its motors toward facing ahead. */
@@ -55,7 +62,7 @@ public final class GunMount {
     /** How far the barrel is from a direction in the world, in degrees. */
     public double off(Quat vehicle, Vec3 wanted) {
         Vec3 local = vehicle.inverse().rotate(wanted).normalize();
-        return Math.toDegrees(Math.acos(Vec3.clamp(local.dot(LauncherSpec.direction(turn, raise)), -1, 1)));
+        return Math.toDegrees(Math.acos(Vec3.clamp(local.dot(LauncherSpec.direction(facing + turn, raise)), -1, 1)));
     }
 
     static double raiseOf(Vec3 way) {

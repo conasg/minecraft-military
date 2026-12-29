@@ -60,7 +60,7 @@ public final class FlightHud {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.gui.screen() != null || !(player.getVehicle() instanceof VehicleEntity vehicle)
-                || !vehicle.spec().flies() || (vehicle.damage().isWreck() && vehicle.spec().wing().isEmpty())) {
+                || !vehicle.spec().flies() || !vehicle.isCrew(vehicle.seatOf(player)) || (vehicle.damage().isWreck() && vehicle.spec().wing().isEmpty())) {
             return;
         }
         VehicleState now = vehicle.state(partialTick);
@@ -92,6 +92,10 @@ public final class FlightHud {
         g.text(mc.font, Component.translatable("gui.modern_warfare.flight.rotor", turns), x - COLUMN - 34, y + TALL - 8, rotor < 0.8 ? AMBER : DIM);
         ArmsHud.draw(g, player, vehicle, x - COLUMN - 104, x + COLUMN + 32, y - 26, partialTick);
         int line = ThreatHud.draw(g, mc, vehicle, x, y, y + 16, partialTick); // the game's own messages come lower down
+        if (vehicle.isHoldingHover()) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.flight.holds"), x, line, GREEN);
+            line += 11;
+        }
         for (Component warning : warnings(vehicle, rotor)) {
             g.centeredText(mc.font, warning, x, line, RED);
             line += 11;

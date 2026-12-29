@@ -2,7 +2,9 @@ package com.conasg.modernwarfare.mc.mixin;
 
 import com.conasg.modernwarfare.mc.grenade.FlashbangStun;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -17,6 +19,13 @@ import org.spongepowered.asm.mixin.Mixin;
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
+
+    /** Legs move for the steps somebody takes over the floor of a vehicle, and not for how far it carries them. */
+    @ModifyVariable(method = "updateWalkAnimation", at = @At("HEAD"), argsOnly = true)
+    private float modernWarfare$walkInVehicle(float distance) {
+        OnFoot place = OnFoot.of((LivingEntity) (Object) this);
+        return place == null ? distance : place.steps();
+    }
 
     @WrapMethod(method = "hurtServer")
     private boolean modernWarfare$shelterInVehicles(ServerLevel level, DamageSource source, float amount, Operation<Boolean> original) {

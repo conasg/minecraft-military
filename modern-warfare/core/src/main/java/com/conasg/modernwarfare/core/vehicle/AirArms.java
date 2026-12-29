@@ -56,6 +56,13 @@ public final class AirArms {
         return true;
     }
 
+    /** Takes one from the belts, for a gun that keeps its own time. @return whether there was one */
+    public boolean take(ShellKind kind) {
+        int left = rounds(kind);
+        setRounds(kind, left - 1);
+        return left > 0;
+    }
+
     public boolean throwDecoys() {
         if (decoys == 0 || decoyWait > 0) {
             return false;

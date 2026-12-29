@@ -24,6 +24,7 @@ final class ArmsMeshes {
 
     /** How far the barrel slides back, and for how many ticks. */
     private static final float KICK = 0.05f;
+    private static final float DOOR_KICK = 0.015f;
     private static final float KICK_TICKS = 1.6f;
 
     /** What one frame needs to know. */
@@ -33,6 +34,9 @@ final class ArmsMeshes {
         private double podRaise;
         private float kicked;
         private int rockets;
+        private double[] doorTurns = new double[0];
+        private double[] doorRaises = new double[0];
+        private float[] doorKicks = new float[0];
         private final Map<ShellKind, Integer> hung = new EnumMap<>(ShellKind.class);
 
         void take(VehicleArms arms, float partialTick) {
@@ -41,6 +45,15 @@ final class ArmsMeshes {
             podRaise = arms.podRaise(partialTick);
             kicked = Math.max(0, 1 - (arms.sinceShot() + partialTick) / KICK_TICKS);
             rockets = arms.store().rounds(ShellKind.ROCKET);
+            int doors = arms.spec().doors().size();
+            doorTurns = new double[doors];
+            doorRaises = new double[doors];
+            doorKicks = new float[doors];
+            for (int i = 0; i < doors; i++) {
+                doorTurns[i] = arms.doorTurn(i, partialTick);
+                doorRaises[i] = arms.doorRaise(i, partialTick);
+                doorKicks[i] = Math.max(0, 1 - (arms.doorSinceShot(i) + partialTick) / KICK_TICKS);
+            }
             for (ShellKind kind : arms.spec().rails().keySet()) {
                 hung.put(kind, arms.store().rounds(kind));
             }
@@ -63,6 +76,9 @@ final class ArmsMeshes {
     private final ObjEntityMesh mount;
     @Nullable
     private final ObjEntityMesh gun;
+    /** The gun at each door, or null. */
+    @Nullable
+    private final ObjEntityMesh doorGun;
     /** Null without rocket pods. */
     @Nullable
     private final ObjEntityMesh pod;
@@ -75,6 +91,7 @@ final class ArmsMeshes {
         this.paint = paint;
         mount = spec.gun().filter(g -> !g.isFixed()).map(g -> VehicleMeshes.load(resources, vehicle + "_gun_mount")).orElse(null);
         gun = spec.gun().filter(g -> !g.isFixed()).map(g -> VehicleMeshes.load(resources, vehicle + "_gun")).orElse(null);
+        doorGun = spec.doors().isEmpty() ? null : VehicleMeshes.load(resources, vehicle + "_door_gun");
         pod = spec.pods().map(p -> VehicleMeshes.load(resources, vehicle + "_pod")).orElse(null);
         rocket = spec.pods().map(p -> VehicleMeshes.load(resources, vehicle + "_pod_rocket")).orElse(null);
         for (ShellKind kind : spec.rails().keySet()) {
@@ -96,6 +113,16 @@ final class ArmsMeshes {
 
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose) {
         spec.gun().filter(g -> !g.isFixed()).ifPresent(built -> submitGun(poseStack, collector, light, pose, built));
+        for (int i = 0; doorGun != null && i < spec.doors().size(); i++) {
+            ArmsSpec.DoorGun door = spec.doors().get(i);
+            boolean known = i < pose.doorTurns.length;
+            at(poseStack, door.gun().pivot());
+            poseStack.rotate(Axis.YP.rotationDegrees((float) (door.facing() + (known ? pose.doorTurns[i] : 0))));
+            poseStack.rotate(Axis.XP.rotationDegrees((float) -(known ? pose.doorRaises[i] : 0)));
+            poseStack.translate(0, 0, known ? -DOOR_KICK * pose.doorKicks[i] : 0);
+            doorGun.submit(poseStack, collector, paint, light);
+            poseStack.popPose();
+        }
         spec.pods().ifPresent(built -> submitPods(poseStack, collector, light, pose, built));
         spec.rails().forEach((kind, rails) -> {
             Store store = Objects.requireNonNull(stores.get(kind));

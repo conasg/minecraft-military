@@ -47,11 +47,14 @@ final class VehicleMeshes {
     /** The stick between the pilot's knees. */
     private static final Controls APACHE = new Controls(new Vec3(0, 1.20, 1.88), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     private static final Controls GRIPEN = new Controls(new Vec3(0, 1.52, 4.40), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
+    private static final Controls CHINOOK = new Controls(new Vec3(-0.56, 1.00, 6.30), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     private static final Controls RIB = new Controls(new Vec3(0.42, 1.18, 0.98), 32.0f, WHEEL_LOCK, Vec3.ZERO, Vec3.ZERO);
     // The Panzerhaubitze's driver has the Leopard's compartment
-    private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
-            Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD,
-            Vehicles.PZH.id(), LEOPARD, Vehicles.GEPARD.id(), GEPARD, Vehicles.APACHE.id(), APACHE, Vehicles.GRIPEN.id(), GRIPEN, Vehicles.RIB.id(), RIB);
+    private static final Map<String, Controls> CONTROLS = Map.ofEntries(Map.entry(Vehicles.UTILITY_TRUCK.id(), TRUCK),
+            Map.entry(Vehicles.LARS.id(), LARS), Map.entry(Vehicles.HIMARS.id(), HIMARS), Map.entry(Vehicles.BRADLEY.id(), BRADLEY),
+            Map.entry(Vehicles.LEOPARD.id(), LEOPARD), Map.entry(Vehicles.PZH.id(), LEOPARD), Map.entry(Vehicles.GEPARD.id(), GEPARD),
+            Map.entry(Vehicles.APACHE.id(), APACHE), Map.entry(Vehicles.CHINOOK.id(), CHINOOK), Map.entry(Vehicles.GRIPEN.id(), GRIPEN),
+            Map.entry(Vehicles.RIB.id(), RIB));
     /** A launcher being built appears when the work has got this far above its turntable. */
     static final double LAUNCHER_TALL = 1.2;
     /** From one end of a dial to the other, with the needle straight up in the middle. */
@@ -235,6 +238,9 @@ final class VehicleMeshes {
                 rotor.submit(poseStack, collector, light, 0, 0, true, true);
             }
             submitDials(poseStack, collector, light, 0, 0);
+        }
+        if (arms != null && !spec.arms().orElseThrow().doors().isEmpty() && height > spec.arms().orElseThrow().doors().getFirst().gun().pivot().y() + 0.2) {
+            arms.submit(poseStack, collector, light, new ArmsMeshes.Pose());
         }
         if (arms != null && spec.arms().orElseThrow().pods().filter(p -> height > p.pivots().getFirst().y() + 0.5).isPresent()) {
             arms.submit(poseStack, collector, light, new ArmsMeshes.Pose());

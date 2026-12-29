@@ -1,6 +1,8 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.core.math.Quat;
+import com.conasg.modernwarfare.core.vehicle.RampSpec;
+import com.conasg.modernwarfare.core.vehicle.RotorSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.client.FpvController;
@@ -11,6 +13,7 @@ import com.conasg.modernwarfare.mc.client.vehicle.PilotLook;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
+import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -41,6 +44,12 @@ public abstract class CameraMixin {
 
     @Shadow
     private boolean detached;
+
+    @Shadow
+    private float eyeHeight;
+
+    @Shadow
+    private float eyeHeightOld;
 
     @Shadow
     private float xRot;
@@ -82,6 +91,10 @@ public abstract class CameraMixin {
 
     @Unique
     private static final float FOLLOW_DISTANCE = 8.5f;
+    @Unique
+    private static final float FOLLOW_ON_FOOT = 4.0f;
+    @Unique
+    private static final float FOLLOW_A_BIG_ONE = 25.0f;
     @Unique
     private static final double FOLLOW_HEIGHT = 2.2;
     @Unique
@@ -129,11 +142,46 @@ public abstract class CameraMixin {
             }
         } else if (entity instanceof LocalPlayer player && player.getVehicle() instanceof VehicleEntity vehicle) {
             modernWarfare$rideAlong(player, vehicle, partialTick);
+        } else if (entity instanceof LocalPlayer player && OnFoot.of(player) instanceof OnFoot place) {
+            modernWarfare$standAlong(player, place, partialTick);
         } else if (detached && entity instanceof LocalPlayer player && Parachutes.of(player) != null) {
             // Far enough back to see the canopy too
             setPosition(player.getPosition(partialTick).add(0.0, UNDER_A_CANOPY, 0.0));
             move(-getMaxZoom(FOLLOW_A_CANOPY), 0.0f, 0.0f);
         }
+    }
+
+    /**
+     * On their feet inside, the view tilts with the floor and with the way they sway. From behind them it stays in the room, or
+     * it would only show the vehicle from outside.
+     */
+    @Unique
+    private void modernWarfare$standAlong(LocalPlayer player, OnFoot place, float partialTick) {
+        boolean mirrored = detached && minecraft.options.getCameraType().isMirrored();
+        float look = player.getYRot() - (float) place.vehicle().state().yawDegrees();
+        setRotation(mirrored ? look + 180.0f : look, mirrored ? -player.getXRot() : player.getXRot());
+        modernWarfare$tilt(place.stance(partialTick));
+        double height = eyeHeightOld + (eyeHeight - eyeHeightOld) * partialTick;
+        com.conasg.modernwarfare.core.math.Vec3 eye = place.eye(partialTick, height);
+        setPosition(Conv.mc(eye));
+        if (detached) {
+            float wanted = getMaxZoom(FOLLOW_ON_FOOT);
+            RampSpec door = place.vehicle().spec().ramp().orElse(null);
+            if (door != null && door.whole() && place.isInside()) { // in a small one there is only room for the back of their head
+                VehicleState state = place.vehicle().state(partialTick);
+                wanted = (float) Math.min(wanted, door.lookBack(state.toLocal(eye),
+                        state.rotation().inverse().rotate(new com.conasg.modernwarfare.core.math.Vec3(-forwards.x, -forwards.y, -forwards.z))));
+            }
+            move(-wanted, 0.0f, 0.0f);
+        }
+    }
+
+    @Unique
+    private void modernWarfare$tilt(Quat q) {
+        rotation.premul(new Quaternionf((float) q.x(), (float) q.y(), (float) q.z(), (float) q.w()));
+        modernWarfare$turnAxes();
+        yRot = (float) Math.toDegrees(Math.atan2(-forwards.x, forwards.z));
+        xRot = (float) -Math.toDegrees(Math.asin(Math.clamp(forwards.y, -1.0f, 1.0f)));
     }
 
     /** In first person, looks from the seat and tilts with the vehicle. Otherwise follows from further back. */
@@ -165,15 +213,12 @@ public abstract class CameraMixin {
             boolean flies = vehicle.spec().rotor().isPresent();
             // Over the top of an aircraft, as its crew aim at what is in the middle of the screen
             setPosition(Conv.mc(state.position()).add(0.0, flies ? OVER_THE_TOP : FOLLOW_HEIGHT, 0.0));
-            move(-getMaxZoom(flies ? FOLLOW_DISTANCE * 2 : FOLLOW_DISTANCE), 0.0f, 0.0f);
+            boolean tandem = vehicle.spec().rotor().filter(RotorSpec::tandem).isPresent();
+            move(-getMaxZoom(tandem ? FOLLOW_A_BIG_ONE : flies ? FOLLOW_DISTANCE * 2 : FOLLOW_DISTANCE), 0.0f, 0.0f);
             return;
         }
         setRotation(look, player.getXRot());
-        Quat q = state.rotation();
-        rotation.premul(new Quaternionf((float) q.x(), (float) q.y(), (float) q.z(), (float) q.w()));
-        modernWarfare$turnAxes();
-        yRot = (float) Math.toDegrees(Math.atan2(-forwards.x, forwards.z));
-        xRot = (float) -Math.toDegrees(Math.asin(Math.clamp(forwards.y, -1.0f, 1.0f)));
+        modernWarfare$tilt(state.rotation());
         setPosition(Conv.mc(state.toWorld(vehicle.atSeat(seat, vehicle.spec().seats().get(seat).eyes(), partialTick))));
     }
 

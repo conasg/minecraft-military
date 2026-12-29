@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
+import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import org.joml.Quaternionf;
@@ -20,6 +21,7 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -59,6 +61,19 @@ public abstract class AvatarRendererMixin {
         }
         state.setData(VehicleRenderer.SEAT_TILT, avatar.getVehicle() instanceof VehicleEntity vehicle
                 ? VehicleRenderer.tilt(vehicle.state(partialTick)) : null);
+        OnFoot place = OnFoot.of(avatar);
+        if (place != null) {
+            Quaternionf tilt = VehicleRenderer.tilt(place, partialTick);
+            state.setData(VehicleRenderer.SEAT_TILT, tilt);
+            if (state.nameTagAttachment != null) {
+                var above = tilt.transform(state.nameTagAttachment.toVector3f());
+                state.nameTagAttachment = new Vec3(above.x, above.y, above.z);
+            }
+            var at = place.position(partialTick);
+            state.x = at.x();
+            state.y = at.y();
+            state.z = at.z();
+        }
     }
 
     @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",

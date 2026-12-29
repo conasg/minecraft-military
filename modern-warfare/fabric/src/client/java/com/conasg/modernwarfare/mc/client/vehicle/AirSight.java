@@ -35,10 +35,14 @@ public final class AirSight {
     private static final float HIGHEST = -35.0f;
     /** Nearer than this, the camera and the eye see things from too different places. */
     private static final double NEAREST = 6.0;
+    /** How much bigger things look to somebody bent over the sights of a door gun. */
+    private static final double LEANT_IN = 1.7;
 
     @Nullable
     private static VehicleEntity vehicle;
     private static boolean on;
+    /** Bent over the sights of a door gun, which has no camera. */
+    private static boolean leansIn;
     private static boolean thermal;
     private static int zoom;
     private static ShellKind kind = ShellKind.CHAIN_GUN;
@@ -58,8 +62,12 @@ public final class AirSight {
     /** The weapons this player can use now, or null. */
     @Nullable
     private static VehicleArms mine(@Nullable LocalPlayer player) {
-        return player != null && player.getVehicle() instanceof VehicleEntity ridden && !ridden.damage().isWreck()
-                && ridden.seatOf(player) >= 0 ? ridden.arms() : null;
+        if (player == null || !(player.getVehicle() instanceof VehicleEntity ridden) || ridden.damage().isWreck()) {
+            return null;
+        }
+        VehicleArms arms = ridden.arms();
+        int seat = ridden.seatOf(player);
+        return arms == null || seat < 0 || arms.choices(seat).isEmpty() ? null : arms;
     }
 
     /** Whether the fire button belongs to an aircraft's weapons. */
@@ -77,7 +85,7 @@ public final class AirSight {
     }
 
     static double magnification() {
-        return on ? ZOOMS[zoom] : 1;
+        return on ? ZOOMS[zoom] : leansIn ? LEANT_IN : 1;
     }
 
     static ShellKind kind() {
@@ -116,12 +124,18 @@ public final class AirSight {
         }
         pressed = true;
         SeatHints.toggled();
-        if (on) {
+        if (hasDoorGun(arms, player)) {
+            leansIn = !leansIn;
+        } else if (on) {
             leave(player);
         } else {
             enter(player);
         }
         return true;
+    }
+
+    static boolean hasDoorGun(VehicleArms arms, LocalPlayer player) {
+        return arms.spec().doorOf(arms.vehicle().seatOf(player)) >= 0;
     }
 
     /** The camera goes on looking at what the eye looked at. */
@@ -172,6 +186,7 @@ public final class AirSight {
                 leave(player);
             }
             on = false;
+            leansIn = false;
             firing = false;
             tapped = false;
             vehicle = null;
@@ -183,6 +198,7 @@ public final class AirSight {
             stale = true;
         }
         ticks++;
+        leansIn = leansIn && hasDoorGun(arms, player);
         if (on && !mc.options.getCameraType().isFirstPerson()) {
             leave(player);
         }
@@ -218,7 +234,7 @@ public final class AirSight {
         if (on || mc.level == null) {
             return look;
         }
-        Vec3 nose = arms.sight(1.0f);
+        Vec3 nose = arms.sight(mc.player == null ? -1 : arms.vehicle().seatOf(mc.player), 1.0f);
         Vec3 eye = Conv.core(camera.position());
         // From level with the nose on, or it would find whatever is between the machine and somebody looking from behind
         Vec3 from = eye.add(look.scale(Math.max(0, nose.sub(eye).dot(look))));

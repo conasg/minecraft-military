@@ -84,7 +84,7 @@ public final class VehicleKeys {
     /** Which of them somebody may have at the same time, by kind of seat. */
     private static final List<List<KeyMapping>> SEATS = List.of(
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, WINDOW, JACKS, FORWARD, BACK, LEFT, RIGHT, HANDBRAKE, SMOKE),
-            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK, CHANGE_WEAPON, THERMAL, DECOYS),
+            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK, CHANGE_WEAPON, THERMAL, DECOYS, JACKS),
             List.of(GET_OUT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, RADAR, LOOK_AROUND, EJECT_HOLD, EJECT, CHANGE_WEAPON, THERMAL, DECOYS),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, JACKS, CHANGE_WEAPON, THERMAL, SMOKE, AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, CHANGE_WEAPON, THERMAL, TURRET_RADAR, FLAK_MODE, FLAK_LOCK, SMOKE));
@@ -226,8 +226,14 @@ public final class VehicleKeys {
         }
         var turret = vehicle.turret();
         boolean sight = turret != null && turret.hasSight(seat);
-        if (vehicle.arms() != null) {
-            keys.addAll(List.of(CHANGE_WEAPON, THERMAL, DECOYS));
+        ArmsSpec arms = vehicle.spec().arms().orElse(null);
+        if (arms != null) {
+            if (arms.doors().isEmpty()) {
+                keys.addAll(List.of(CHANGE_WEAPON, THERMAL));
+            }
+            if (vehicle.isCrew(seat)) {
+                keys.add(DECOYS);
+            }
         } else if (sight) {
             keys.addAll(List.of(CHANGE_WEAPON, THERMAL));
             if (turret.spec().room(ShellKind.BULLET) > 0) {
@@ -280,7 +286,11 @@ public final class VehicleKeys {
                 lines.add(new Line(keys, Component.translatable(key.getName() + ".short")));
             }
         }
-        if (active.contains(CHANGE_WEAPON)) {
+        VehicleEntity ridden = mc.player != null && mc.player.getVehicle() instanceof VehicleEntity one ? one : null;
+        if (ridden != null && ridden.spec().arms().filter(a -> a.doorOf(ridden.seatOf(mc.player)) >= 0).isPresent()) {
+            lines.addAll(0, List.of(new Line(button(mc.options.keyAttack), Component.translatable("gui.modern_warfare.keys.fire")),
+                    new Line(button(mc.options.keyUse), Component.translatable("gui.modern_warfare.keys.lean_in"))));
+        } else if (active.contains(CHANGE_WEAPON)) {
             // With a weapon in hand, the mouse belongs to it
             lines.addAll(0, List.of(new Line(button(mc.options.keyAttack), Component.translatable("gui.modern_warfare.keys.fire")),
                     new Line(button(mc.options.keyUse), Component.translatable("gui.modern_warfare.keys.sight")),

@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.stream.IntStream;
 
 /**
  * An aircraft's weapons. Each of the crew aims by looking and has a weapon of their own chosen, so both can fire at once,
@@ -70,6 +71,12 @@ public final class VehicleArms {
     private static final double KEEPS = Math.cos(Math.toRadians(6));
     private static final double GUN_SPREAD = 0.0035;
     private static final double ROCKET_SPREAD = 0.006;
+    private static final double DOOR_SPREAD = 0.0055;
+    /** A door gun is swung by hand, so it may still be this far off when it fires, in degrees. */
+    private static final double DOOR_ON_AIM = 8.0;
+    /** From where a door gun swings up to the sights on it. */
+    private static final double DOOR_SIGHT = 0.12;
+    private static final int PER_DOOR = 5;
     /** The gun does not fire while it is still this far from where it should point, in degrees. */
     private static final double ON_AIM = 3.0;
     /** A plane's gun helps out this much, in degrees: with the pilot's eyes this near to where they should be, it does the rest. */
@@ -113,6 +120,9 @@ public final class VehicleArms {
     private final Map<ShellKind, Integer> nextIn = new EnumMap<>(ShellKind.class);
     private final Random random = new Random();
     private final Hand[] hands;
+    /** The seats that have any weapons at all. */
+    private final int[] armed;
+    private final Door[] doors;
     private Vec3 gunWanted = new Vec3(0, 0, 1);
     private boolean gunHeld;
     private double podRaise;
@@ -127,6 +137,30 @@ public final class VehicleArms {
     private double raiseBefore;
     private double podBefore;
     private int sinceShot = 100;
+
+    /** A machine gun at a door, as it points now. */
+    private static final class Door {
+        private final ArmsSpec.DoorGun spec;
+        private final GunMount mount;
+        private Vec3 wanted;
+        private boolean held;
+        private double wait;
+        private double turnBefore;
+        private double raiseBefore;
+        private int sinceShot = 100;
+
+        private Door(ArmsSpec.DoorGun spec) {
+            this.spec = spec;
+            this.mount = new GunMount(spec.gun(), spec.facing());
+            this.wanted = LauncherSpec.direction(spec.facing(), 0);
+        }
+
+        private void remember() {
+            turnBefore = mount.turn();
+            raiseBefore = mount.raise();
+            sinceShot++;
+        }
+    }
 
     /** Somebody at the weapons: what they told us, and what came of it. */
     private static final class Hand {
@@ -170,10 +204,12 @@ public final class VehicleArms {
         this.strike = spec.room(ShellKind.CRUISE) > 0 ? new VehicleStrike(vehicle, this) : null;
         this.threats = new ThreatWatch(vehicle);
         this.sensors = spec.radar().map(r -> new AirSensors(vehicle, r)).orElse(null);
+        this.doors = spec.doors().stream().map(Door::new).toArray(Door[]::new);
+        this.armed = IntStream.range(0, vehicle.spec().seats().size()).filter(seat -> !spec.choices(seat, false).isEmpty()).toArray();
         this.hands = new Hand[vehicle.spec().seats().size()];
         for (int i = 0; i < hands.length; i++) {
             hands[i] = new Hand();
-            hands[i].kind = spec.choices(i, false).getFirst();
+            hands[i].kind = spec.choices(i, false).stream().findFirst().orElse(ShellKind.BULLET);
         }
     }
 
@@ -265,6 +301,75 @@ public final class VehicleArms {
         sinceShot = 0;
     }
 
+    // --- Guns at the doors ---------------------------------------------------------------------
+
+    /** How far a door gun is turned to the left of where it faces, in degrees. */
+    public double doorTurn(int door, float partialTick) {
+        return doors[door].turnBefore + (doors[door].mount.turn() - doors[door].turnBefore) * partialTick;
+    }
+
+    public double doorRaise(int door, float partialTick) {
+        return doors[door].raiseBefore + (doors[door].mount.raise() - doors[door].raiseBefore) * partialTick;
+    }
+
+    public int doorSinceShot(int door) {
+        return doors[door].sinceShot;
+    }
+
+    public Vec3 doorMuzzle(int door, float partialTick) {
+        return vehicle.state(partialTick).toWorld(doors[door].spec.muzzleAt(doorTurn(door, partialTick), doorRaise(door, partialTick)));
+    }
+
+    public Vec3 doorDirection(int door, float partialTick) {
+        return vehicle.state(partialTick).rotation().rotate(LauncherSpec.direction(doors[door].spec.facing() + doorTurn(door, partialTick), doorRaise(door, partialTick)));
+    }
+
+    /** A shot has left one of the barrels, on this computer. @return which, or -1 */
+    public int doorFired(Vec3 muzzle) {
+        int nearest = -1;
+        double least = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < doors.length; i++) {
+            double away = doorMuzzle(i, 1).distance(muzzle);
+            if (away < least) {
+                least = away;
+                nearest = i;
+            }
+        }
+        if (nearest >= 0) {
+            doors[nearest].sinceShot = 0;
+        }
+        return nearest;
+    }
+
+    /** Whether a gun cannot fire as the ramp in front of it is shut. */
+    public boolean isShutIn(int seat) {
+        int door = spec.doorOf(seat);
+        return door >= 0 && doors[door].spec.ramp() && !vehicle.isRampDown();
+    }
+
+    private void aimDoor(ServerLevel level, VehicleState state, Door door, ServerPlayer player, Vec3 look, Vec3 spot, boolean fires) {
+        door.held = true;
+        door.wanted = lobbed(ShellKind.BULLET, state.toWorld(door.spec.gun().pivot()), spot, look);
+        door.mount.step(state.rotation(), door.wanted, !vehicle.isFlying());
+        door.wait--;
+        if (!fires || isShutIn(door.spec.seat()) || door.mount.off(state.rotation(), door.wanted) > DOOR_ON_AIM) {
+            door.wait = Math.max(0, door.wait);
+            return;
+        }
+        if (door.wait <= 0 && store.take(ShellKind.BULLET)) {
+            door.wait += door.spec.gun().ticksPerShot();
+            Vec3 way = state.rotation().rotate(LauncherSpec.direction(door.spec.facing() + door.mount.turn(), door.mount.raise()));
+            Shells.fire(level, vehicle, player, ShellKind.BULLET, Conv.mc(state.toWorld(door.spec.muzzleAt(door.mount.turn(), door.mount.raise()))),
+                    Conv.mc(strayed(way, DOOR_SPREAD)), Conv.mc(state.velocity()));
+        }
+    }
+
+    /** Where somebody aims from: the sights of their own gun, or the camera in the nose. */
+    public Vec3 sight(int seat, float partialTick) {
+        int door = spec.doorOf(seat);
+        return door < 0 ? sight(partialTick) : vehicle.state(partialTick).toWorld(doors[door].spec.gun().pivot().add(0, DOOR_SIGHT, 0));
+    }
+
     /** Where the crew's cameras look out in the world. */
     public Vec3 sight(float partialTick) {
         return vehicle.state(partialTick).toWorld(spec.sight());
@@ -281,6 +386,10 @@ public final class VehicleArms {
     /** Where the gun would hit now, at the range that somebody measured. */
     public Vec3 landing(int seat, float partialTick) {
         double range = Math.max(hands[seat].range, NEAREST);
+        int door = spec.doorOf(seat);
+        if (door >= 0) {
+            return doorMuzzle(door, partialTick).add(doorDirection(door, partialTick).scale(range)).add(0, -ShellKind.BULLET.drop(range), 0);
+        }
         if (spec.gun().orElseThrow().isFixed()) {
             Vec3 muzzle = muzzle(partialTick);
             double away = hands[seat].targetId >= 0 ? hands[seat].spot.sub(muzzle).length() : range;
@@ -309,7 +418,7 @@ public final class VehicleArms {
     /** @param camera whether they look through the camera, and so at something in particular */
     public void hold(ServerPlayer player, double yaw, double pitch, boolean fire, boolean camera, ShellKind kind) {
         int seat = vehicle.seatOf(player);
-        if (seat < 0) {
+        if (seat < 0 || choices(seat).isEmpty()) {
             return;
         }
         Hand hand = hands[seat];
@@ -342,10 +451,14 @@ public final class VehicleArms {
         if (sensors != null) {
             sensors.tick(level);
         }
+        for (Door door : doors) {
+            door.remember();
+            door.held = false;
+        }
         gunHeld = false;
         boolean podsHeld = false;
         VehicleState state = vehicle.state();
-        for (int seat = 0; seat < hands.length; seat++) {
+        for (int seat : armed) {
             Hand hand = hands[seat];
             hand.ticks = Math.max(0, hand.ticks - 1);
             ServerPlayer player = hand.player;
@@ -355,7 +468,7 @@ public final class VehicleArms {
                 hand.forget();
                 continue;
             }
-            Vec3 eye = state.toWorld(spec.sight());
+            Vec3 eye = sight(seat, 1);
             Vec3 look = LauncherSpec.direction(-hand.yaw, -hand.pitch);
             hand.range = Sightline.measure(level, vehicle, Conv.mc(eye), Conv.mc(look));
             Vec3 spot = eye.add(look.scale(Math.max(hand.range, NEAREST)));
@@ -398,6 +511,7 @@ public final class VehicleArms {
                         drop(level, state, player);
                     }
                 }
+                case BULLET -> aimDoor(level, state, doors[spec.doorOf(seat)], player, look, spot, fires);
                 default -> {
                     if (hand.kind == ShellKind.FIGHTER_GUN) {
                         seek(level, hand, player, eye, look, GUN_KEEPS);
@@ -412,6 +526,12 @@ public final class VehicleArms {
         }
         if (!gunHeld && gun != null) {
             gun.rest(!vehicle.isFlying());
+        }
+        for (Door door : doors) {
+            if (!door.held) {
+                door.wait = 0;
+                door.mount.rest(!vehicle.isFlying());
+            }
         }
         if (!podsHeld) {
             podRaise -= Vec3.clamp(podRaise, -POD_TIPS, POD_TIPS);
@@ -859,7 +979,15 @@ public final class VehicleArms {
         out.add((int) Math.round(podRaise * FINE));
         out.add(next(ShellKind.CRUISE));
         out.add(next(ShellKind.BOMB));
-        for (Hand hand : hands) {
+        for (Door door : doors) {
+            out.add(door.held ? 1 : 0);
+            out.add((int) Math.round(Math.toDegrees(Math.atan2(door.wanted.x(), door.wanted.z())) * FINE));
+            out.add((int) Math.round(Math.toDegrees(Math.asin(Vec3.clamp(door.wanted.y(), -1, 1))) * FINE));
+            out.add((int) Math.round(door.mount.turn() * FINE));
+            out.add((int) Math.round(door.mount.raise() * FINE));
+        }
+        for (int seat : armed) {
+            Hand hand = hands[seat];
             out.add(hand.kind.ordinal());
             out.add((int) Math.round(hand.range * 10));
             out.add(hand.targetId);
@@ -888,7 +1016,10 @@ public final class VehicleArms {
         raiseBefore = gun == null ? 0 : gun.raise();
         podBefore = podRaise;
         sinceShot++;
-        if (in.size() < store.size() + SHARED + PER_SEAT * hands.length) {
+        for (Door door : doors) {
+            door.remember();
+        }
+        if (in.size() < store.size() + SHARED + PER_DOOR * doors.length + PER_SEAT * armed.length) {
             return;
         }
         store.unpack(in);
@@ -906,8 +1037,17 @@ public final class VehicleArms {
         podRaise += (in.get(at + 5) / FINE - podRaise) * 0.6;
         nextIn.put(ShellKind.CRUISE, in.get(at + 6));
         nextIn.put(ShellKind.BOMB, in.get(at + 7));
-        for (int i = 0; i < hands.length; i++) {
-            int from = at + SHARED + PER_SEAT * i;
+        for (int i = 0; i < doors.length; i++) {
+            int from = at + SHARED + PER_DOOR * i;
+            if (in.get(from) == 1) {
+                doors[i].mount.step(vehicle.state().rotation(), LauncherSpec.direction(in.get(from + 1) / FINE, in.get(from + 2) / FINE), !vehicle.isFlying());
+            } else {
+                doors[i].mount.set(in.get(from + 3) / FINE, in.get(from + 4) / FINE);
+            }
+        }
+        for (int one = 0; one < armed.length; one++) {
+            int i = armed[one];
+            int from = at + SHARED + PER_DOOR * doors.length + PER_SEAT * one;
             hands[i].kind = ShellKind.values()[Math.clamp(in.get(from), 0, ShellKind.values().length - 1)];
             hands[i].range = in.get(from + 1) / 10.0;
             hands[i].targetId = in.get(from + 2);

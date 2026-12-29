@@ -52,13 +52,12 @@ Wall screens stay exactly as they are. This adds a second way to use them, for s
 
 ## 8. TODO: More Vehicles
 - **Gepard:** built. See `VEHICLES.md`.
-- **Black Hawk:** a helicopter that carries troops. It can reuse the Apache's flight, and the seats and walking about from the Bradley.
+- **CH-47F Chinook:** built, in place of the Black Hawk, as Britain and Germany fly it. See `VEHICLES.md`. Still open: carrying a vehicle or a crate on the hooks under its belly.
 - **C-130:** drive a Humvee up the ramp and tie it down inside. Players can walk about in the back, also while it flies. The experiment below comes first.
 - **Experiment, people and vehicles inside something that flies:** a plain box in the air that moves, turns, climbs and banks.
-  - Nobody may slip through its walls or floor, and everybody must stay on the floor while they walk about.
-  - Test it with two players and a slow connection. Each must see the other in the right place.
+  - Done for people, in the Chinook: nobody slips through its walls or floor, and each player sees the others in the right place. Still to try with two real players and a slow connection.
   - Then a vehicle on its floor, first tied down, then driven on and off.
-  - Start from what the Bradley does: `RampSpec.walk` and `VehicleEntity.carryInside` already take somebody on foot along with its floor. Look at how the mods Create Aeronautics and Sable do it.
+  - The Chinook is a first step: people walk about in it while it flies. Start from what it and the Bradley do: `RampSpec.walk` and `VehicleEntity.carryInside` already take somebody on foot along with its floor. Look at how the mods Create Aeronautics and Sable do it.
 
 ## 9. TODO: White Phosphorus
 Not in the mod yet. Napalm is the nearest thing.

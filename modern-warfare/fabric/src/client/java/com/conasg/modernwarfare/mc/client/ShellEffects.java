@@ -9,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -122,13 +123,28 @@ public final class ShellEffects {
             };
         }
 
+        /** A gun at one of the doors. */
+        static Muzzle of(VehicleArms arms, int door) {
+            return new Muzzle() {
+                @Override
+                public com.conasg.modernwarfare.core.math.Vec3 at(float partialTick) {
+                    return arms.doorMuzzle(door, partialTick);
+                }
+
+                @Override
+                public com.conasg.modernwarfare.core.math.Vec3 way(float partialTick) {
+                    return arms.doorDirection(door, partialTick);
+                }
+            };
+        }
+
         /** In front of somebody's shoulder, or straight ahead of an eye that looks down the sight. */
         static Muzzle of(LivingEntity shooter) {
             return new Muzzle() {
                 @Override
                 public com.conasg.modernwarfare.core.math.Vec3 at(float partialTick) {
                     Vec3 look = shooter.getViewVector(partialTick);
-                    Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
+                    Vec3 right = look.cross(OnFoot.tilt(shooter, new Vec3(0, 1, 0))).normalize();
                     float aim = shooter == Minecraft.getInstance().player ? GunHands.aimed(partialTick) : 0;
                     return Conv.core(shooter.getEyePosition(partialTick).add(look.scale(0.85 + 0.15 * (1 - aim)))
                             .add(right.scale(0.145 * (1 - aim))).add(right.cross(look).scale(-0.085 - 0.06 * (1 - aim))));
@@ -450,6 +466,21 @@ public final class ShellEffects {
         }
     }
 
+    private static void fromDoor(ShellPayloads.Shot shot, VehicleArms arms, double away, Vec3 way) {
+        int door = arms.doorFired(Conv.core(shot.muzzle()));
+        if (door < 0) {
+            return;
+        }
+        if (shot.id() % GLOWING == 0) {
+            TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind(), LONGEST));
+        }
+        FLASHES.add(new Flash(Muzzle.of(arms, door), shot.muzzle(), 0.34f));
+        if (shot.id() % 3 == 0) {
+            SmokePuffs.add(shot.muzzle(), way.scale(2.5).add(SmokePuffs.jitter(0.3)).add(0, 0.4, 0), 3.0f, 0.08f, 0.4f, 0.6f, SmokePuffs.Look.grey(WHITE, 0.12f), 0f, 0);
+        }
+        MachineGunSound.heardAtDoor(arms, door, away);
+    }
+
     /** The gun under the nose, or something that leaves a pod or a rail. */
     private static void fromAircraft(Minecraft mc, ShellPayloads.Shot shot, VehicleArms arms) {
         boolean inside = mc.player != null && mc.player.getVehicle() == arms.vehicle() && mc.options.getCameraType().isFirstPerson();
@@ -471,6 +502,10 @@ public final class ShellEffects {
             if (inside) {
                 play(SoundEvents.PISTON_EXTEND, shot.muzzle(), 0.7f, 0.55f, 0);
             }
+            return;
+        }
+        if (shot.kind() == ShellKind.BULLET) {
+            fromDoor(shot, arms, away, way);
             return;
         }
         TRACERS.put(shot.id(), new Tracer(shot.muzzle(), shot.velocity(), shot.kind(), LONGEST));

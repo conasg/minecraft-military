@@ -20,9 +20,10 @@ import java.util.Optional;
  * @param racks  how many of each kind it has room for
  * @param decoys how many times it can throw out decoys
  * @param radar  the one in its nose, if it has one. With it comes a set that listens for other radars
+ * @param doors  machine guns at its doors, each with somebody of its own. They share their belts
  */
 public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Rails> rails, Vec3 sight, int gunner, Map<ShellKind, Integer> racks, int decoys,
-                       Optional<NoseRadar.Spec> radar) {
+                       Optional<NoseRadar.Spec> radar, List<DoorGun> doors) {
 
     private static final double FIXED = 10;
 
@@ -44,6 +45,36 @@ public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Ra
         public Vec3 muzzleAt(double turn, double raise) {
             return pivot.add(LauncherSpec.direction(turn, raise).scale(muzzle));
         }
+    }
+
+    /**
+     * A machine gun that somebody swings by hand. Its angles are measured from where it faces.
+     *
+     * @param seat   who fires it
+     * @param facing how far to the left of the nose it faces, in degrees
+     * @param ramp   whether it fires out over the ramp, and so only while that is down
+     */
+    public record DoorGun(int seat, Gun gun, double facing, boolean ramp) {
+
+        public Vec3 muzzleAt(double turn, double raise) {
+            return gun.muzzleAt(facing + turn, raise);
+        }
+    }
+
+    /** One without guns at its doors. */
+    public ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Rails> rails, Vec3 sight, int gunner, Map<ShellKind, Integer> racks, int decoys,
+                    Optional<NoseRadar.Spec> radar) {
+        this(gun, pods, rails, sight, gunner, racks, decoys, radar, List.of());
+    }
+
+    /** The number of the gun that somebody in this seat has, or -1. */
+    public int doorOf(int seat) {
+        for (int i = 0; i < doors.size(); i++) {
+            if (doors.get(i).seat() == seat) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -72,8 +103,15 @@ public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Ra
     }
 
     public ArmsSpec {
-        rails = Collections.unmodifiableMap(new EnumMap<>(rails));
-        racks = Collections.unmodifiableMap(new EnumMap<>(racks));
+        rails = sorted(rails);
+        racks = sorted(racks);
+        doors = List.copyOf(doors);
+    }
+
+    private static <T> Map<ShellKind, T> sorted(Map<ShellKind, T> all) {
+        Map<ShellKind, T> out = new EnumMap<>(ShellKind.class);
+        out.putAll(all);
+        return Collections.unmodifiableMap(out);
     }
 
     public int room(ShellKind kind) {
@@ -90,8 +128,11 @@ public record ArmsSpec(Optional<Gun> gun, Optional<Pods> pods, Map<ShellKind, Ra
         return racks.containsKey(ShellKind.FIGHTER_GUN) ? ShellKind.FIGHTER_GUN : ShellKind.CHAIN_GUN;
     }
 
-    /** What somebody can fire from their seat. Alone, either of the crew has everything they can aim. */
+    /** What somebody can fire from their seat, which may be nothing. Alone, either of the crew has everything they can aim. */
     public List<ShellKind> choices(int seat, boolean hasGunner) {
+        if (!doors.isEmpty()) {
+            return doorOf(seat) >= 0 ? List.of(ShellKind.BULLET) : List.of();
+        }
         if (gunner < 0) {
             return kinds();
         }

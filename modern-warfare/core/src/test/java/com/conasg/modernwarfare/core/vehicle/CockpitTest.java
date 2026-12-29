@@ -26,6 +26,7 @@ class CockpitTest {
     private static final Cockpit BRADLEY = Cockpit.of(Vehicles.BRADLEY).orElseThrow();
     private static final Cockpit PZH = Cockpit.of(Vehicles.PZH).orElseThrow();
     private static final Cockpit GEPARD = Cockpit.of(Vehicles.GEPARD).orElseThrow();
+    private static final Cockpit CHINOOK = Cockpit.of(Vehicles.CHINOOK).orElseThrow();
     private static final Cockpit GRIPEN = Cockpit.of(Vehicles.GRIPEN).orElseThrow();
 
     private static Optional<Cockpit.Seen> look(int seat, double turn, Vec3 eyes, Vec3 at) {
@@ -44,7 +45,7 @@ class CockpitTest {
 
     @Test
     void everythingFitsOnItsPanelAndNothingOverlaps() {
-        for (PanelSpec panel : Stream.of(COCKPIT, TRUCK, HIMARS, LARS, APACHE, GRIPEN, RIB, BRADLEY, PZH, GEPARD).flatMap(c -> c.panels().stream()).toList()) {
+        for (PanelSpec panel : Stream.of(COCKPIT, TRUCK, HIMARS, LARS, APACHE, CHINOOK, GRIPEN, RIB, BRADLEY, PZH, GEPARD).flatMap(c -> c.panels().stream()).toList()) {
             panel.switches().forEach(s -> assertTrue(Math.abs(s.x()) < panel.width() / 2 - 0.02 && Math.abs(s.y()) < panel.height() / 2 - 0.02, panel.id() + s));
             panel.screens().forEach(s -> assertTrue(Math.abs(s.x()) + s.width() / 2 < panel.width() / 2 && Math.abs(s.y()) + s.height() / 2 < panel.height() / 2, panel.id() + s));
             panel.dials().forEach(d -> assertTrue(Math.abs(d.x()) + d.radius() < panel.width() / 2 && Math.abs(d.y()) + d.radius() < panel.height() / 2, panel.id() + d));
@@ -83,6 +84,7 @@ class CockpitTest {
         cabWorks(Vehicles.HIMARS, HIMARS, 3);
         cabWorks(Vehicles.LARS, LARS, 3);
         cabWorks(Vehicles.APACHE, APACHE, 2);
+        cabWorks(Vehicles.CHINOOK, CHINOOK, 2);
         cabWorks(Vehicles.GRIPEN, GRIPEN, 1);
         cabWorks(Vehicles.RIB, RIB, 1);
         cabWorks(Vehicles.BRADLEY, BRADLEY, 9);

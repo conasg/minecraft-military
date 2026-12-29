@@ -1,0 +1,32 @@
+# The Chinook's control panels. The game and blender/build_chinook.py both read this file; what each kind of line means is
+# at the top of leopard.txt. The pilot sits on the right. What the screens show is our own.
+
+panel pilot hull seats=0 at=-0.56,1.590,6.690 yaw=0 tilt=18 size=0.72,0.34
+screen FLIGHT -0.185 0.050 0.300 0.200
+screen MAP 0.165 0.050 0.320 0.200
+light HEADLIGHTS -0.320 -0.100 BEAM
+light FUEL -0.265 -0.100 FUEL
+light ENGINE -0.210 -0.100 ENG
+light TRACKS -0.155 -0.100 TYRE
+light RAMP -0.100 -0.100 RAMP
+switch HEADLIGHTS TOGGLE 0.030 -0.125 LIGHTS
+switch RAMP TOGGLE 0.150 -0.125 RAMP
+
+panel copilot hull seats=1 at=0.56,1.590,6.690 yaw=0 tilt=18 size=0.72,0.34
+screen MAP -0.165 0.050 0.320 0.200
+screen FLIGHT 0.185 0.050 0.300 0.200
+light FUEL -0.320 -0.100 FUEL
+light ENGINE -0.265 -0.100 ENG
+light RAMP -0.210 -0.100 RAMP
+switch RAMP TOGGLE 0.030 -0.125 RAMP
+
+# Whoever has the gun over the ramp, and the seats next to it, work the ramp from the wall
+panel ramp_left hull seats=4,21,23 at=1.10,1.62,-4.30 yaw=90 tilt=0 size=0.26,0.20
+light RAMP -0.070 0.050 OPEN
+switch RAMP TOGGLE 0.045 -0.015 RAMP
+panel ramp_right hull seats=22,24 at=-1.10,1.62,-4.30 yaw=-90 tilt=0 size=0.26,0.20
+light RAMP -0.070 0.050 OPEN
+switch RAMP TOGGLE 0.045 -0.015 RAMP
+
+lever COLLECTIVE hull -0.20 1.02 5.55
+lever COLLECTIVE hull 0.92 1.02 5.55

@@ -159,7 +159,7 @@ public final class Shells {
     /** A bullet from a gun in somebody's hands. It starts at the eye, or one held round a corner would hit the corner. */
     public static void fireByHand(ServerLevel level, LivingEntity shooter, ShellKind kind, Vec3 eye, Vec3 way) {
         Flight bullet = new Flight(level, null, shooter, kind, eye,
-                way.scale(kind.speed()).add(0, -ShellKind.GRAVITY * TICK / 2, 0)); // half a tick ahead, or it would fall too late for the marks of a scope
+                way.scale(kind.speed()).add(OnFoot.carried(shooter)).add(0, -ShellKind.GRAVITY * TICK / 2, 0)); // half a tick ahead, or it would fall too late for the marks of a scope
         FLYING.add(bullet);
         ShellPayloads.tell(level, eye, new ShellPayloads.Shot(bullet.id, shooter.getId(), kind, eye, bullet.velocity));
     }
@@ -184,7 +184,8 @@ public final class Shells {
         if (gun != null) {
             return canHit(gun, other);
         }
-        return (gunner == null || (other != gunner && other != gunner.getVehicle())) && !other.isSpectator() && other.isPickable()
+        // Whoever shoots from inside a vehicle would otherwise hit it from outside, and with it themselves
+        return (gunner == null || (other != gunner && other != gunner.getVehicle() && !(other instanceof VehicleEntity around && around.holds(gunner)))) && !other.isSpectator() && other.isPickable()
                 && !(other instanceof ItemEntity) && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity);
     }
 

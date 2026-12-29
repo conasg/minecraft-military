@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:chinook_carries_chests",
+  "environment": "modern_warfare:chinook_carries_chests",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

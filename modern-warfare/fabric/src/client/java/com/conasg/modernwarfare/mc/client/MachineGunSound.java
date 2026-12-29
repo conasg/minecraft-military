@@ -31,7 +31,7 @@ final class MachineGunSound extends AbstractTickableSoundInstance {
     private static final double BLOCKS_PER_TICK = 343.0 / 20;
     /** Bullets come one or two ticks apart. A longer gap than this is the end of the burst. */
     private static final int GAP = 2;
-    private static final Map<Entity, Burst> BURSTS = new HashMap<>();
+    private static final Map<Object, Burst> BURSTS = new HashMap<>();
     private static long now;
 
     private final Gun gun;
@@ -83,6 +83,16 @@ final class MachineGunSound extends AbstractTickableSoundInstance {
     static void heard(VehicleArms arms, double away) {
         heard(new Gun(arms.vehicle(), () -> arms.muzzle(1.0f), ModernWarfareSounds.FIGHTER_GUN, ModernWarfareSounds.FIGHTER_GUN_INSIDE,
                 ModernWarfareSounds.FIGHTER_GUN_END), away);
+    }
+
+    /** The same for a gun at the door of a helicopter. Each has a burst of its own. */
+    static void heardAtDoor(VehicleArms arms, int door, double away) {
+        Gun gun = new Gun(arms.vehicle(), () -> arms.doorMuzzle(door, 1.0f), ModernWarfareSounds.MACHINE_GUN, ModernWarfareSounds.MACHINE_GUN,
+                ModernWarfareSounds.MACHINE_GUN_END);
+        BURSTS.computeIfAbsent(new AtDoor(arms.vehicle(), door), v -> new Burst(gun, null)).coming.add(now + Math.round(away / BLOCKS_PER_TICK));
+    }
+
+    private record AtDoor(Entity holder, int door) {
     }
 
     /** Somebody with a machine gun in their hands. The first shot has a sound of its own, so that a single one is just that. */

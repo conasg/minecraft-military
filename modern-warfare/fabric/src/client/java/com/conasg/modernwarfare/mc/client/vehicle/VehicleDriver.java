@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletFireApp;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
+import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
@@ -30,6 +31,10 @@ public final class VehicleDriver implements VehicleEntity.Driver {
     private float heading;
     @Nullable
     private VehicleEntity riding;
+    /** Whether they were on their feet in a vehicle a tick ago. */
+    private static boolean stood;
+    /** The seat they were in a tick ago. */
+    private int sat = -1;
     private FirePayloads.Hold held = LET_GO;
 
     private static final FirePayloads.Hold LET_GO = new FirePayloads.Hold(0, 0, false);
@@ -65,11 +70,24 @@ public final class VehicleDriver implements VehicleEntity.Driver {
                 vehicle.receive(payload.state(), payload.jump());
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(VehiclePayloads.Standing.TYPE, (payload, context) -> payload.show(context.player().level()));
+        ClientTickEvents.END_CLIENT_TICK.register(VehicleDriver::tellWhereIStand);
         ClientPlayNetworking.registerGlobalReceiver(VehiclePayloads.Push.TYPE, (payload, context) -> {
             if (context.player().level().getEntity(payload.vehicle()) instanceof VehicleEntity vehicle) {
                 vehicle.push(Conv.mc(payload.impulse()), Conv.mc(vehicle.state().toWorld(payload.at())));
             }
         });
+    }
+
+    private static void tellWhereIStand(Minecraft mc) {
+        VehicleEntity.setSwaying(mc.options.screenEffectScale().get());
+        OnFoot place = OnFoot.of(mc.player);
+        if (place != null) {
+            ClientPlayNetworking.send(new VehiclePayloads.Stand(place.vehicle().getId(), place.feet(), place.leaning(), place.turned(), place.isInside()));
+        } else if (stood && mc.player != null) {
+            ClientPlayNetworking.send(VehiclePayloads.Stand.nowhere());
+        }
+        stood = place != null;
     }
 
     /** Everything that takes one press of a key. */
@@ -207,7 +225,11 @@ public final class VehicleDriver implements VehicleEntity.Driver {
             }
             return;
         }
-        if (riding != vehicle) {
+        int seat = vehicle.seatOf(player);
+        // Each door gun looks another way, and so does whoever goes to it
+        boolean turns = seat >= 0 && seat != sat && vehicle.spec().arms().filter(a -> !a.doors().isEmpty()).isPresent();
+        sat = seat;
+        if (riding != vehicle || turns) {
             riding = vehicle;
             heading = vehicle.getYRot();
             float ahead = heading + (float) vehicle.seatFacing(Math.max(0, vehicle.seatOf(player)));

@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import com.conasg.modernwarfare.mc.team.TeamManager;
+import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
 import com.conasg.modernwarfare.mc.vehicle.Shells;
@@ -173,9 +174,9 @@ public final class GunHandling {
         double turn = random.nextDouble() * Math.TAU;
         double up = Math.clamp(-pitch, -90f, 90f) + kind.raise(setting) + off * Math.sin(turn);
         double across = yaw + off * Math.cos(turn) / Math.max(0.05, Math.cos(Math.toRadians(pitch)));
-        Shells.fireByHand(player.level(), player, kind.round(), player.getEyePosition(), way(up, across));
+        Shells.fireByHand(player.level(), player, kind.round(), player.getEyePosition(), OnFoot.tilt(player, way(up, across)));
         if (kind.isThrownAway()) {
-            BlastRoom.blow(player, way(Math.clamp(-pitch, -90f, 90f), yaw));
+            BlastRoom.blow(player, OnFoot.tilt(player, way(Math.clamp(-pitch, -90f, 90f), yaw)));
         }
         player.level().gameEvent(player, GameEvent.PROJECTILE_SHOOT, player.position());
         return true;

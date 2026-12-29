@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000, Apache, Gripen and Gepard are built). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000, Apache, Chinook, Gripen and Gepard are built). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -149,6 +149,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | Flakpanzer Gepard | 3 | A pair of anti-aircraft guns, and a radar that rides on a turret |
 | RIB, any type | 1, and passengers | Water |
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
+| CH-47F Chinook | 25 | Two rotors, a cabin to walk about in while it flies, guns at the doors |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
 Next: finish the TB2 (what is left is at the end of its section), then the infantry weapons (`INFANTRY.md`). More vehicles, and what tanks should crash through, are on the list in `ROADMAP.md`.
@@ -479,6 +480,22 @@ gun follows whichever helmet has it, and either seat can fire anything.
 - In third person the view is over the top of the machine, so that the crosshair is clear of it.
 - Sounds are borrowed for now: the Bradley's cannon a little lower, and the TOW's launch, higher for rockets.
 - Not yet: other kinds of rocket.
+
+## CH-47F Chinook (built)
+It carries troops and stores. Britain and Germany fly it. No national markings.
+- **Two rotors** that turn against each other, so there is no tail rotor to lose. Losing either one is fatal.
+- **Seats:** pilot (right), co-pilot, three gunners and twenty soldiers along the walls. A chest can be tied down in place of each soldier.
+- **One long room:** the ramp leads to the cabin and the cabin to the cockpit, high enough to stand in. `F` gets you up from any seat in the air. On the ground the pilots and gunners get out at the side.
+  Look at any free seat and right-click to sit down. The ramp also opens in the air, so people can jump out with parachutes.
+- **On your feet in the air:** your view tilts with the floor and sways a little, so it never leaves the cabin. *Distortion Effects* in the game's accessibility settings turns the swaying down.
+  Steady flight only makes you lean. Hard braking sends you sliding until a wall stops you, and a floor that drops away leaves you floating for a moment. It does not hurt.
+  Nobody goes through a wall, whatever happens. Off the open ramp you can fall, and then you keep the helicopter's speed. Everybody sees you where you really stand inside.
+- **It holds its hover** while a player is aboard and nobody is at the controls. The display says HOLDING HOVER. So one person can fly there, go to a gun and go back. The Apache does the same.
+  With nobody aboard the engines stop and it sinks.
+- **Three machine guns** (the 7.62 mm one the armoured vehicles have): left window, right door, and over the ramp, which must be open. Whoever sits behind one fires it, and all three can fire at once.
+  They share 1800 rounds. Right click leans in for a closer look. `Z` goes from the controls to the guns in turn and back.
+- **Decoys:** 12, thrown by the pilots or a gunner.
+- **It needs a build zone of 31 by 19 blocks**, as the blades reach far out at both ends. The largest zone is 32 by 32.
 
 ## JAS 39C Gripen (built)
 

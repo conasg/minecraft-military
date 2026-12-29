@@ -202,7 +202,7 @@ final class SeatHints {
         boolean silent = (spec.arms().flatMap(ArmsSpec::radar).isPresent() || spec.turret().flatMap(TurretSpec::radar).isPresent()) && !SensorHud.isOn(vehicle.getId());
         return new SeatTip.Now(kind, drives, ready, flying, spec.wing().map(w -> state.velocity().length() > w.slowest() * 1.05).orElse(false), arrived,
                 state.velocity().length(), !spec.flies() ? 0 : FlightHud.height(vehicle), state.throttle(), kind == SeatTip.Kind.PLANE && vehicle.wantsWheels(),
-                dark, hurt > 0, new SeatTip.Weapons(vehicle.arms() != null, sight, launcher,
+                dark, hurt > 0, new SeatTip.Weapons(vehicle.spec().arms().filter(a -> a.doors().isEmpty()).isPresent(), sight, launcher,
                 turret != null && turret.spec().room(ShellKind.BULLET) > 0, vehicle.arms() == null && vehicle.fireControl() != null && vehicle.isGunner(player)),
                 new SeatTip.Extras(spec.ramp().isPresent(), spec.seats().size() > 1, !spec.fittings().windows().isEmpty(), vehicle.smokeGrenades() > 0, silent, night));
     }
