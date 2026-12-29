@@ -71,6 +71,8 @@ public final class VehicleKeys {
     static final KeyMapping CHANGE_WEAPON = key("turret_shells", InputConstants.KEY_R, WEAPONS);
     static final KeyMapping THERMAL = key("turret_thermal", InputConstants.KEY_C, WEAPONS);
     static final KeyMapping TURRET_RADAR = key("turret_radar", InputConstants.KEY_G, WEAPONS);
+    static final KeyMapping FLAK_MODE = key("flak_mode", InputConstants.KEY_M, WEAPONS);
+    static final KeyMapping FLAK_LOCK = key("flak_lock", InputConstants.KEY_T, WEAPONS);
     static final KeyMapping SMOKE = key("vehicle_smoke", InputConstants.KEY_N, WEAPONS);
     static final KeyMapping DECOYS = key("vehicle_decoys", InputConstants.KEY_N, WEAPONS);
     static final KeyMapping AIM_UP = key("launcher_up", InputConstants.KEY_W, WEAPONS);
@@ -85,7 +87,7 @@ public final class VehicleKeys {
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK, CHANGE_WEAPON, THERMAL, DECOYS),
             List.of(GET_OUT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, RADAR, LOOK_AROUND, EJECT_HOLD, EJECT, CHANGE_WEAPON, THERMAL, DECOYS),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, JACKS, CHANGE_WEAPON, THERMAL, SMOKE, AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER),
-            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, CHANGE_WEAPON, THERMAL, TURRET_RADAR, SMOKE));
+            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, CHANGE_WEAPON, THERMAL, TURRET_RADAR, FLAK_MODE, FLAK_LOCK, SMOKE));
 
     private static final int LINE = 10;
     /** More lines than this go into two columns, so that the list stays below the middle of the screen. */
@@ -232,7 +234,7 @@ public final class VehicleKeys {
                 keys.add(SECOND_TRIGGER);
             }
             if (turret.spec().radar().isPresent()) {
-                keys.add(TURRET_RADAR);
+                keys.addAll(List.of(TURRET_RADAR, FLAK_MODE, FLAK_LOCK));
             }
         }
         LocalPlayer player = Minecraft.getInstance().player;

@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.FlakControl;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vision.VisionProfile;
@@ -50,6 +51,7 @@ public final class GunnerSight {
     private static boolean tapped;
     /** When the gun last came into this player's hands from the other's, on the clock of {@link #ticks}. */
     private static int given;
+    private static boolean wasFlakLocked;
 
     private GunnerSight() {
     }
@@ -231,12 +233,18 @@ public final class GunnerSight {
             given = watches ? given : ticks;
             player.playSound(SoundEvents.LEVER_CLICK, 0.6f, watches ? 0.7f : 1.1f);
         }
-        if (watching) {
+        if (watching || mine.isFlakSlaved()) {
             kind = mine.gun().chosen();
         } else if (change && mine.wire() != VehicleTurret.Wire.WHOLE) {
             kind = mine.spec().after(kind);
             player.playSound(SoundEvents.LEVER_CLICK, 0.5f, 0.8f);
         }
+        FlakControl flak = mine.flak();
+        boolean lockedNow = flak != null && flak.isLocked();
+        if (lockedNow && !wasFlakLocked) {
+            player.playSound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.45f, 1.8f);
+        }
+        wasFlakLocked = lockedNow;
         if (hot) {
             thermal = !thermal;
             player.playSound(SoundEvents.LEVER_CLICK, 0.4f, 1.4f);
@@ -264,7 +272,7 @@ public final class GunnerSight {
         if (mine == null) {
             return;
         }
-        if (watching) {
+        if (watching || mine.isFlakSlaved()) {
             face(player, mine.seenYaw(partialTick), mine.seenPitch(partialTick));
             return;
         }

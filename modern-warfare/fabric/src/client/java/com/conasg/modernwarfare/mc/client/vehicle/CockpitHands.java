@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.vehicle.Cockpit;
+import com.conasg.modernwarfare.core.vehicle.FlakControl;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
@@ -31,6 +32,8 @@ public final class CockpitHands {
     @Nullable
     private static Cockpit.Seen seen;
     @Nullable
+    private static Cockpit.SeenScreen seenScreen;
+    @Nullable
     private static PanelSpec.Switch pushed;
     private static int pushedIn;
     private static int since = HELD;
@@ -48,6 +51,7 @@ public final class CockpitHands {
         since = Math.min(HELD, since + 1);
         vehicle = null;
         seen = null;
+        seenScreen = null;
         LocalPlayer player = mc.player;
         if (player == null || mc.gui.screen() != null || GunnerSight.isOn() || AirSight.isOn() || !mc.options.getCameraType().isFirstPerson()
                 || !(player.getVehicle() instanceof VehicleEntity ridden) || ridden.damage().isWreck()) {
@@ -55,12 +59,20 @@ public final class CockpitHands {
         }
         VehicleState state = ridden.state();
         vehicle = ridden;
-        seen = Cockpit.of(ridden.spec()).flatMap(c -> c.lookedAt(ridden.seatOf(player), ridden.spec().swivel(), ridden.swung(1),
-                state.toLocal(Conv.core(player.getEyePosition())), state.rotation().inverse().rotate(GunnerSight.look(player)))).orElse(null);
+        int seat = ridden.seatOf(player);
+        var eyes = state.toLocal(Conv.core(player.getEyePosition()));
+        var look = state.rotation().inverse().rotate(GunnerSight.look(player));
+        seen = Cockpit.of(ridden.spec()).flatMap(c -> c.lookedAt(seat, ridden.spec().swivel(), ridden.swung(1), eyes, look)).orElse(null);
+        if (seen == null && ridden.turret() != null && ridden.turret().flak() != null && ridden.turret().hasSight(seat)) {
+            seenScreen = Cockpit.of(ridden.spec())
+                    .flatMap(c -> c.lookedAtScreen(seat, ridden.spec().swivel(), ridden.swung(1), eyes, look))
+                    .filter(s -> s.which().view() == PanelSpec.View.RADAR)
+                    .orElse(null);
+        }
     }
 
     static boolean isLooking() {
-        return seen != null;
+        return seen != null || seenScreen != null;
     }
 
     static boolean isPressing(int which, PanelSpec.Switch each) {
@@ -78,7 +90,15 @@ public final class CockpitHands {
         }
         Cockpit.Seen at = seen;
         VehicleEntity mine = vehicle;
-        if (at == null || mine == null) {
+        if (mine == null) {
+            return false;
+        }
+        if (at == null) {
+            if (seenScreen != null && mine.turret() != null && !mine.turret().isBroken()) {
+                down = true;
+                Minecraft.getInstance().gui.setScreen(new FlakRadarScreen(mine));
+                return true;
+            }
             return false;
         }
         down = true;
@@ -99,6 +119,7 @@ public final class CockpitHands {
             case GEAR -> VehiclePayloads.Control.GEAR;
             case RADAR -> VehiclePayloads.Control.RADAR;
             case RAMP -> VehiclePayloads.Control.RAMP;
+            case FLAK_MODE -> VehiclePayloads.Control.FLAK_MODE;
         }));
         return true;
     }
@@ -107,10 +128,19 @@ public final class CockpitHands {
     public static void draw(GuiGraphicsExtractor g) {
         Cockpit.Seen at = seen;
         VehicleEntity mine = vehicle;
-        if (at == null || mine == null) {
+        if (mine == null) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
+        int x = g.guiWidth() / 2;
+        int y = g.guiHeight() / 2 + 12;
+        if (at == null) {
+            if (seenScreen != null) {
+                g.centeredText(mc.font, Component.translatable("gui.modern_warfare.switch.radar_scope"), x, y, 0xFFFFFFFF);
+                g.centeredText(mc.font, Component.translatable("gui.modern_warfare.switch.hint", mc.options.keyUse.getTranslatedKeyMessage()), x, y + 11, 0xFF7DFF8C);
+            }
+            return;
+        }
         String key = "gui.modern_warfare.switch." + at.which().job().name().toLowerCase(Locale.ROOT);
         VehicleTurret turret = mine.turret();
         VehicleLauncher launcher = mine.launcher();
@@ -126,10 +156,10 @@ public final class CockpitHands {
             case RADAR -> Component.translatable(key + (SensorHud.isOn(mine.getId()) ? ".on" : ".off"));
             case RAMP -> Component.translatable(key + (mine.isRampDown() ? ".on" : ".off"));
             case LAY -> Component.translatable(key + (launcher == null ? ".gun" : ""));
+            case FLAK_MODE -> Component.translatable(key,
+                    (turret != null && turret.flak() != null ? turret.flak().mode() : FlakControl.Mode.MANUAL).name());
             case HORN, CRANE, FIRE -> Component.translatable(key);
         };
-        int x = g.guiWidth() / 2;
-        int y = g.guiHeight() / 2 + 12;
         g.centeredText(mc.font, what, x, y, 0xFFFFFFFF);
         g.centeredText(mc.font, Component.translatable("gui.modern_warfare.switch.hint", mc.options.keyUse.getTranslatedKeyMessage()), x, y + 11, 0xFF7DFF8C);
     }

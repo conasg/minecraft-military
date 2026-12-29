@@ -49,7 +49,7 @@ public final class TrackStore {
             if (confidence <= 0.0) {
                 return true;
             }
-            entry.setValue(new Track(t.id(), t.position(), t.velocity(), t.lastSeenTime(), confidence));
+            entry.setValue(new Track(t.id(), t.position().add(t.velocity().scale(dt)), t.velocity(), t.lastSeenTime(), confidence));
             return false;
         });
     }

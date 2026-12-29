@@ -150,6 +150,7 @@ public final class ModernWarfareGameTests {
         reg("plane_gun_hits_an_aircraft", aircraftGameTests::planeGunHitsAnAircraft);
         reg("flak_radar_knows_its_friends", aircraftGameTests::flakRadarKnowsItsFriends);
         reg("flak_guns_hit_an_aircraft", aircraftGameTests::flakGunsHitAnAircraft);
+        reg("gepard_auto_engages_unmanned", aircraftGameTests::gepardAutoEngagesUnmanned);
         reg("plane_radar_sees_and_is_heard", aircraftGameTests::planeRadarSeesAndIsHeard);
         reg("plane_missile_finds_a_radar", aircraftGameTests::planeMissileFindsARadar);
         reg("plane_missile_misses_a_silent_radar", aircraftGameTests::planeMissileMissesASilentRadar);

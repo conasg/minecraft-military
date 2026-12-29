@@ -3,18 +3,21 @@ package com.conasg.modernwarfare.mc.vehicle;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Cannon;
 import com.conasg.modernwarfare.core.vehicle.FlakAim;
+import com.conasg.modernwarfare.core.vehicle.FlakControl;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.LoaderSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.RadarMast;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
+import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.TowLauncher;
 import com.conasg.modernwarfare.core.vehicle.TowSpec;
 import com.conasg.modernwarfare.core.vehicle.Turret;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -59,6 +62,7 @@ public final class VehicleTurret {
     /** The first numbers of {@link Cannon#packed} are spread out for the sake of old worlds. The rest come from here on. */
     private static final int KEPT = 5;
     private static final int AFTER = 15;
+    private static final int FLAK_AT = AFTER + ShellKind.values().length + 2 - KEPT;
 
     private final VehicleEntity vehicle;
     private final TurretSpec spec;
@@ -70,6 +74,8 @@ public final class VehicleTurret {
     private final VehicleHowitzer howitzer;
     @Nullable
     private final AirSensors sensors;
+    @Nullable
+    private final FlakControl flak;
     private final Random random = new Random();
 
     // Server
@@ -90,6 +96,11 @@ public final class VehicleTurret {
     private int side = -1;
     /** How far off the shells of a pair cross. */
     private double crossing = FlakAim.CROSS;
+    /** Ticks remaining for commander firing directly from the PPI radar scope. */
+    private int radarFireTicks;
+    @Nullable
+    private ServerPlayer radarFirer;
+    private int chaffCheckTicks;
 
     // Both
     private Wire wire = Wire.NONE;
@@ -125,6 +136,7 @@ public final class VehicleTurret {
         this.tow = spec.tow().map(TowLauncher::new).orElse(null);
         this.howitzer = spec.artillery().map(a -> new VehicleHowitzer(vehicle, this, a)).orElse(null);
         this.sensors = spec.radar().map(r -> new AirSensors(vehicle, r.sees())).orElse(null);
+        this.flak = spec.radar().isPresent() ? new FlakControl() : null;
         this.loading = new int[vehicle.spec().seats().size()];
         this.gunner = new Eye(spec.gunner(), gun.chosen());
         this.commander = new Eye(spec.commander(), gun.chosen());
@@ -187,6 +199,17 @@ public final class VehicleTurret {
     @Nullable
     public AirSensors sensors() {
         return sensors;
+    }
+
+    /** Its anti-aircraft fire-control computer, if it has a radar. */
+    @Nullable
+    public FlakControl flak() {
+        return flak;
+    }
+
+    /** Whether the fire-control computer is currently slaving the turret to a locked/tracked target. */
+    public boolean isFlakSlaved() {
+        return flak != null && flak.mode() != FlakControl.Mode.MANUAL && flak.targetId() != FlakControl.NO_TARGET;
     }
 
     /** The arm of its radar, on this computer. */
@@ -409,6 +432,56 @@ public final class VehicleTurret {
         return true;
     }
 
+    /** Cycles MANUAL -> TRACK -> AUTO on a radar-equipped turret. */
+    @Nullable
+    public FlakControl.Mode cycleFlakMode() {
+        if (flak == null || isBroken()) {
+            return null;
+        }
+        return flak.cycleMode();
+    }
+
+    /** Cycles SHORT -> LONG -> CONT burst length on a radar-equipped turret. */
+    @Nullable
+    public FlakControl.Burst cycleFlakBurst() {
+        if (flak == null || isBroken()) {
+            return null;
+        }
+        return flak.cycleBurst();
+    }
+
+    /** Designates a specific radar contact from the commander's PPI scope (-1 to drop lock). */
+    public void designate(ServerPlayer player, long targetId) {
+        if (flak == null || isBroken() || !hasSight(vehicle.seatOf(player))) {
+            return;
+        }
+        flak.designate(targetId);
+    }
+
+    /** Commander pressing or releasing FIRE directly from the PPI radar scope. */
+    public void radarFire(ServerPlayer player, boolean firing) {
+        if (flak == null || isBroken() || !hasSight(vehicle.seatOf(player))) {
+            return;
+        }
+        radarFirer = firing ? player : null;
+        radarFireTicks = firing ? HAND_TICKS : 0;
+    }
+
+    /** Gunner or commander pressed the lock/cycle key from the turret. */
+    public long lockOrCycle(ServerPlayer player) {
+        if (flak == null || sensors == null || isBroken() || !hasSight(vehicle.seatOf(player))) {
+            return FlakControl.NO_TARGET;
+        }
+        VehicleState state = vehicle.state();
+        Vec3 muzzle = state.toWorld(spec.sightAt(turret.turn()));
+        int seat = vehicle.seatOf(player);
+        Eye eye = seat == spec.gunner() ? gunner : commander;
+        Vec3 look = eye.isThere(vehicle)
+                ? LauncherSpec.direction(-eye.yaw, -eye.pitch)
+                : Conv.core(player.getLookAngle());
+        return flak.lockOrCycle(muzzle, look, sensors.targets());
+    }
+
     /** How much of a round gets loaded in this tick. */
     private double work() {
         LoaderSpec loader = spec.loader().orElse(null);
@@ -450,6 +523,10 @@ public final class VehicleTurret {
         }
         gunner.ticks = Math.max(0, gunner.ticks - 1);
         commander.ticks = Math.max(0, commander.ticks - 1);
+        radarFireTicks = Math.max(0, radarFireTicks - 1);
+        if (radarFireTicks == 0) {
+            radarFirer = null;
+        }
         boolean works = !isBroken();
         work = work();
         control.tick(works && gunner.isThere(vehicle), works && commander.isThere(vehicle), commander.trigger,
@@ -462,6 +539,12 @@ public final class VehicleTurret {
         wire = missile == null ? Wire.NONE : missile.isSteered() ? Wire.WHOLE : Wire.CUT;
         Eye eye = hands == SightControl.Hands.COMMANDER ? commander : gunner;
         ServerPlayer player = eye.player;
+        if (flak != null && sensors != null && stepFlak(level, works, eye, player)) {
+            gun.tickBeside(false);
+            swingTow(false);
+            pulled = true;
+            return;
+        }
         if (hands == SightControl.Hands.NOBODY || player == null) {
             fireFar(level);
             gun.tickBeside(false);
@@ -500,6 +583,64 @@ public final class VehicleTurret {
             launch(level, state, player);
         }
         pulled = eye.trigger;
+    }
+
+    /** Runs the Gepard fire-control computer in TRACK or AUTO mode. @return true if it took over turret aiming/firing this tick */
+    private boolean stepFlak(ServerLevel level, boolean works, Eye eye, @Nullable ServerPlayer player) {
+        if (flak == null || sensors == null) {
+            return false;
+        }
+        VehicleState state = vehicle.state();
+        boolean radarReady = works && vehicle.hasPower() && sensors.isOn() && sensors.isMastUp();
+        boolean hasFlak = gun.rounds(ShellKind.FLAK) > 0;
+        Vec3 muzzle = state.toWorld(spec.sightAt(turret.turn()));
+        Vec3 turretDir = state.rotation().rotate(turret.direction());
+        boolean operatorTrigger = (hands != SightControl.Hands.NOBODY && eye.trigger && control.mayFire())
+                || (radarFireTicks > 0 && radarFirer != null && hasSight(vehicle.seatOf(radarFirer)));
+        FlakControl.Output out = flak.step(radarReady, hasFlak, muzzle, turretDir,
+                sensors.targets(), sensors.friends(), pos -> isLineClear(level, muzzle, pos), operatorTrigger);
+        if (!out.slaved() || out.aimDirection() == null) {
+            return false;
+        }
+        centring = false;
+        wanted = out.aimDirection();
+        range = out.targetRange();
+        straight = true;
+        crossing = Math.max(15.0, range - spec.muzzle());
+        gun.choose(ShellKind.FLAK);
+        yaw = Math.toDegrees(Math.atan2(-wanted.x(), wanted.z()));
+        pitch = -Math.toDegrees(Math.asin(Vec3.clamp(wanted.y(), -1.0, 1.0)));
+        turret.step(state.rotation(), wanted);
+        if (out.hardLock() && out.targetId() >= 0) {
+            Entity target = level.getEntity((int) out.targetId());
+            if (target instanceof VehicleEntity aircraft) {
+                aircraft.warn(Threat.Kind.LOCK, vehicle, net.minecraft.world.phys.Vec3.ZERO);
+            }
+            if (target != null && ++chaffCheckTicks % 10 == 0 && ChaffDecoyManager.rollDecoySpoof(level, target.position())) {
+                flak.breakLock();
+            }
+        }
+        if (gun.tick(out.fire(), work)) {
+            Entity shooter = player != null ? player : radarFirer != null ? radarFirer : vehicle;
+            if (spec.isTwin()) {
+                side = -side;
+                Vec3 from = spec.muzzleAt(turret.turn(), turret.raise(), side);
+                shoot(level, state, shooter, ShellKind.FLAK, from, FlakAim.toward(turret.direction(), from.sub(turret.muzzle()), crossing), TWIN_SPREAD);
+            } else {
+                shoot(level, state, shooter, ShellKind.FLAK, turret.muzzle(), turret.direction(), SPREAD);
+            }
+        }
+        return true;
+    }
+
+    private boolean isLineClear(ServerLevel level, Vec3 from, Vec3 to) {
+        Vec3 diff = to.sub(from);
+        double dist = diff.length();
+        if (dist < 1.0) {
+            return true;
+        }
+        double seen = Sightline.measure(level, vehicle, Conv.mc(from), Conv.mc(diff.scale(1.0 / dist)));
+        return seen >= dist - 4.0;
     }
 
     /** Nobody is at the sight, so the gun does what the tablet has told it. */
@@ -545,7 +686,7 @@ public final class VehicleTurret {
                 : new Line(vehicle.state().toWorld(spec.sightAt(turret.turn())), LauncherSpec.direction(-yaw, -pitch));
     }
 
-    private void shoot(ServerLevel level, VehicleState state, ServerPlayer player, ShellKind kind, Vec3 from, Vec3 way, double spread) {
+    private void shoot(ServerLevel level, VehicleState state, Entity player, ShellKind kind, Vec3 from, Vec3 way, double spread) {
         Vec3 stray = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread);
         Shells.fire(level, vehicle, player, kind, Conv.mc(state.toWorld(from)),
                 Conv.mc(state.rotation().rotate(way).add(stray).normalize()));
@@ -604,6 +745,13 @@ public final class VehicleTurret {
         out.add(tow == null ? 0 : tow.ticks());
         out.add(wire.ordinal());
         out.addAll(loaded.subList(KEPT, loaded.size()));
+        if (flak != null) {
+            out.add(flak.mode().ordinal());
+            out.add(flak.burst().ordinal());
+            out.add(flak.status().ordinal());
+            out.add((int) flak.targetId());
+            out.add(flak.lockTicks());
+        }
         return List.copyOf(out);
     }
 
@@ -613,6 +761,10 @@ public final class VehicleTurret {
             turret.set(in.get(3) / FINE, in.get(4) / FINE);
             turnBefore = turret.turn();
             raiseBefore = turret.raise();
+            if (flak != null && in.size() >= FLAK_AT + 2) {
+                flak.setMode(FlakControl.Mode.values()[Math.clamp(in.get(FLAK_AT), 0, FlakControl.Mode.values().length - 1)]);
+                flak.setBurst(FlakControl.Burst.values()[Math.clamp(in.get(FLAK_AT + 1), 0, FlakControl.Burst.values().length - 1)]);
+            }
         }
     }
 
@@ -661,7 +813,16 @@ public final class VehicleTurret {
         wanted = LauncherSpec.direction(in.get(6) / FINE, in.get(7) / FINE);
         range = Math.abs(in.get(8)) / 10.0;
         straight = in.get(8) < 0;
-        if (hands != SightControl.Hands.NOBODY) {
+        if (flak != null && in.size() >= FLAK_AT + 5) {
+            flak.sync(
+                    FlakControl.Mode.values()[Math.clamp(in.get(FLAK_AT), 0, FlakControl.Mode.values().length - 1)],
+                    FlakControl.Burst.values()[Math.clamp(in.get(FLAK_AT + 1), 0, FlakControl.Burst.values().length - 1)],
+                    FlakControl.Status.values()[Math.clamp(in.get(FLAK_AT + 2), 0, FlakControl.Status.values().length - 1)],
+                    in.get(FLAK_AT + 3),
+                    in.get(FLAK_AT + 4)
+            );
+        }
+        if (hands != SightControl.Hands.NOBODY || isFlakSlaved()) {
             turret.step(vehicle.state().rotation(), wanted);
             double out = Turret.wrap(turn - turret.turn());
             if (Math.abs(out) > ASTRAY * 4) {

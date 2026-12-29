@@ -96,7 +96,32 @@ public final class VehiclePayloads {
 
     /** What an occupant can switch, open or fire from their seat. */
     public enum Control {
-        HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR, RAMP, GET_OUT, EJECT
+        HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR, RAMP, GET_OUT, EJECT,
+        FLAK_MODE, FLAK_BURST, FLAK_LOCK
+    }
+
+    /** Occupant to server: designate a radar contact on the Gepard PPI scope (-1 to drop lock). */
+    public record Designate(long targetId) implements CustomPacketPayload {
+        public static final Type<Designate> TYPE = new Type<>(ModernWarfare.id("flak_designate"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Designate> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, Designate::targetId, Designate::new);
+
+        @Override
+        public Type<Designate> type() {
+            return TYPE;
+        }
+    }
+
+    /** Occupant to server: fire button state from the Gepard PPI radar scope. */
+    public record RadarFire(boolean firing) implements CustomPacketPayload {
+        public static final Type<RadarFire> TYPE = new Type<>(ModernWarfare.id("flak_radar_fire"));
+        static final StreamCodec<RegistryFriendlyByteBuf, RadarFire> CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, RadarFire::firing, RadarFire::new);
+
+        @Override
+        public Type<RadarFire> type() {
+            return TYPE;
+        }
     }
 
     /** Occupant to server: I worked this. */
@@ -161,6 +186,8 @@ public final class VehiclePayloads {
         PayloadTypeRegistry.serverboundPlay().register(Drive.TYPE, Drive.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SwitchSeat.TYPE, SwitchSeat.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Work.TYPE, Work.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Designate.TYPE, Designate.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RadarFire.TYPE, RadarFire.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MarkZone.TYPE, MarkZone.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(MarkZone.TYPE, (payload, ctx) -> markZone(ctx.player(), payload));
         PayloadTypeRegistry.clientboundPlay().register(Move.TYPE, Move.CODEC);
@@ -173,6 +200,16 @@ public final class VehiclePayloads {
         ServerPlayNetworking.registerGlobalReceiver(Work.TYPE, (payload, ctx) -> {
             if (ctx.player().getVehicle() instanceof VehicleEntity vehicle) {
                 vehicle.work(ctx.player(), payload.control());
+            }
+        });
+        ServerPlayNetworking.registerGlobalReceiver(Designate.TYPE, (payload, ctx) -> {
+            if (ctx.player().getVehicle() instanceof VehicleEntity vehicle && vehicle.turret() != null) {
+                vehicle.turret().designate(ctx.player(), payload.targetId());
+            }
+        });
+        ServerPlayNetworking.registerGlobalReceiver(RadarFire.TYPE, (payload, ctx) -> {
+            if (ctx.player().getVehicle() instanceof VehicleEntity vehicle && vehicle.turret() != null) {
+                vehicle.turret().radarFire(ctx.player(), payload.firing());
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(SwitchSeat.TYPE, (payload, ctx) -> {

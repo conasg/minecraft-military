@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -61,11 +62,18 @@ public final class RadarPicture {
 
         List<ScopeBlip> next = new ArrayList<>();
         for (Track track : tracks) {
+            boolean dead = false;
+            if (track.id() >= 0) {
+                Entity entity = level.getEntity((int) track.id());
+                dead = entity == null || !entity.isAlive() || entity.isRemoved()
+                        || (entity instanceof VehicleEntity v && v.damage().isWreck());
+            }
+            float confidence = dead ? Math.min((float) track.confidence(), 0.5f) : (float) track.confidence();
             next.add(new ScopeBlip(track.id(),
                     (float) (track.position().x() - center.x),
                     (float) (track.position().z() - center.z),
                     (float) track.velocity().x(), (float) track.velocity().z(),
-                    (float) track.confidence(), engaged.contains((int) track.id()), false,
+                    confidence, !dead && engaged.contains((int) track.id()), false,
                     friendlyIds.contains((int) track.id())));
         }
         AABB area = new AABB(radarPos).inflate(range);

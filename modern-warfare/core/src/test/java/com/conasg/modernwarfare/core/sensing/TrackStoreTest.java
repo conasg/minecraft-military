@@ -89,6 +89,21 @@ class TrackStoreTest {
     }
 
     @Test
+    void aCoastingTrackExtrapolatesSmoothlyAlongVelocity() {
+        TrackStore store = new TrackStore(5.0, 0.5);
+        store.update(List.of(new Detection(1, new Vec3(0, 10, 0), new Vec3(20, 0, 0))), 0.0, DT);
+
+        double now = 0.0;
+        for (int i = 0; i < 10; i++) { // 0.5 s coasting at 20 blocks/s -> x = 10
+            now += DT;
+            store.update(List.of(), now, DT);
+        }
+        Track coasting = store.get(1).orElseThrow();
+        assertTrue(coasting.confidence() < 1.0);
+        assertEquals(10.0, coasting.position().x(), 1e-6);
+    }
+
+    @Test
     void tracksAreIndependentPerId() {
         TrackStore store = new TrackStore(5.0, 0.5);
         store.update(List.of(det(1, 10), det(2, 20)), 0.0, DT);

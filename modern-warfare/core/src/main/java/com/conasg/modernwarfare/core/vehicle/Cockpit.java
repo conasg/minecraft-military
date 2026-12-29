@@ -53,6 +53,10 @@ public record Cockpit(List<PanelSpec> panels, List<Lever> levers) {
     public record Seen(PanelSpec panel, Switch which) {
     }
 
+    /** A screen somebody looks at, and the panel it is on. */
+    public record SeenScreen(PanelSpec panel, Screen which) {
+    }
+
     /** The panels of a vehicle, if it has any that work. */
     public static Optional<Cockpit> of(VehicleSpec spec) {
         return KNOWN.computeIfAbsent(spec.id(), Cockpit::load);
@@ -162,6 +166,43 @@ public record Cockpit(List<PanelSpec> panels, List<Lever> levers) {
                 if (along > 0 && along < REACH && aside < least) {
                     least = aside;
                     best = new Seen(panel, each);
+                }
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /**
+     * The screen that somebody looks at from their seat, if any.
+     */
+    public Optional<SeenScreen> lookedAtScreen(int seat, Optional<Vec3> swivel, double turn, Vec3 eyes, Vec3 toward) {
+        SeenScreen best = null;
+        double least = REACH;
+        for (PanelSpec panel : panels) {
+            if (!panel.seats().contains(seat)) {
+                continue;
+            }
+            boolean swings = panel.onTurret() && swivel.isPresent();
+            Vec3 from = swings ? swivel.get().add(TurretSpec.turned(eyes.sub(swivel.get()), -turn)) : eyes;
+            Vec3 way = swings ? TurretSpec.turned(toward, -turn) : toward;
+            Vec3 normal = panel.facing();
+            double denom = way.dot(normal);
+            if (denom >= -1e-4) {
+                continue;
+            }
+            for (Screen each : panel.screens()) {
+                Vec3 center = panel.place(each.x(), each.y());
+                double t = center.sub(from).dot(normal) / denom;
+                if (t <= 0 || t >= least) {
+                    continue;
+                }
+                Vec3 hit = from.add(way.scale(t)).sub(center);
+                Vec3 right = TurretSpec.turned(new Vec3(-1, 0, 0), panel.yaw());
+                double lean = Math.toRadians(panel.tilt());
+                Vec3 up = TurretSpec.turned(new Vec3(0, Math.cos(lean), Math.sin(lean)), panel.yaw());
+                if (Math.abs(hit.dot(right)) <= each.width() / 2 && Math.abs(hit.dot(up)) <= each.height() / 2) {
+                    least = t;
+                    best = new SeenScreen(panel, each);
                 }
             }
         }

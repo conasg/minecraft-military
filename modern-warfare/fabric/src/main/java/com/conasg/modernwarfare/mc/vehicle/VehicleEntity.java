@@ -1035,6 +1035,31 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 }
                 level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, 0.8f);
             }
+            case FLAK_MODE -> {
+                if (turret == null || !turret.hasSight(seat)) {
+                    return;
+                }
+                var mode = turret.cycleFlakMode();
+                if (mode != null) {
+                    level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.5f, 0.9f + mode.ordinal() * 0.15f);
+                }
+            }
+            case FLAK_BURST -> {
+                if (turret == null || !turret.hasSight(seat)) {
+                    return;
+                }
+                var burst = turret.cycleFlakBurst();
+                if (burst != null) {
+                    level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.5f, 1.0f + burst.ordinal() * 0.1f);
+                }
+            }
+            case FLAK_LOCK -> {
+                if (turret == null || !turret.hasSight(seat) || !(player instanceof ServerPlayer serverPlayer)) {
+                    return;
+                }
+                long locked = turret.lockOrCycle(serverPlayer);
+                level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.5f, locked >= 0 ? 1.3f : 0.7f);
+            }
         }
     }
 
@@ -2713,6 +2738,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (turret != null) {
             out.putIntArray("Turret", turret.packed().stream().mapToInt(Integer::intValue).toArray());
+            if (turret.sensors() != null) {
+                out.putString("RadarTeam", turret.sensors().ownerTeam());
+                out.putBoolean("RadarOn", turret.sensors().isOn());
+            }
         }
         out.putDouble("TurnX", q.x());
         out.putDouble("TurnY", q.y());
@@ -2759,6 +2788,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (turret != null) {
             in.getIntArray("Turret").ifPresent(saved -> turret.unpack(Arrays.stream(saved).boxed().toList()));
+            if (turret.sensors() != null) {
+                turret.sensors().setOwnerTeam(in.getStringOr("RadarTeam", ""));
+                if (in.getBooleanOr("RadarOn", false)) {
+                    turret.sensors().setOn(true);
+                }
+            }
             shareTurret();
         }
         com.conasg.modernwarfare.core.math.Vec3 speed = new com.conasg.modernwarfare.core.math.Vec3(in.getDoubleOr("SpeedX", 0), in.getDoubleOr("SpeedY", 0), in.getDoubleOr("SpeedZ", 0));

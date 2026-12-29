@@ -430,7 +430,13 @@ public final class TacticalMapRenderer {
         for (AirSensors.Contact one : air.contacts()) {
             int px = (int) Math.round(v.worldToScreenX(one.at().x, one.at().z));
             int py = (int) Math.round(v.worldToScreenY(one.at().x, one.at().z));
-            c.fillDiamond(px, py, 3, one.friendly() ? CYAN : GREEN_BLIP);
+            if (one.coasting()) {
+                int dimCol = one.friendly() ? 0x9033DDFF : 0x9055AA66;
+                c.drawDiamond(px, py, 3, dimCol);
+                c.drawText(px + 6, py - 3, "CST", dimCol, 1);
+            } else {
+                c.fillDiamond(px, py, 3, one.friendly() ? CYAN : GREEN_BLIP);
+            }
         }
     }
 

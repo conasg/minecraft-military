@@ -44,7 +44,7 @@ public record PanelSpec(String id, List<Integer> seats, boolean onTurret, Vec3 a
     }
 
     /** What a switch does. */
-    public enum Job { HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR, RAMP }
+    public enum Job { HEADLIGHTS, WINDOW, SMOKE, SHELLS, STOW, HORN, LAY, CRANE, FIRE, JACKS, GEAR, RADAR, RAMP, FLAK_MODE }
 
     /** What a switch looks like. */
     public enum Shape { TOGGLE, KNOB, BUTTON, CRANK }

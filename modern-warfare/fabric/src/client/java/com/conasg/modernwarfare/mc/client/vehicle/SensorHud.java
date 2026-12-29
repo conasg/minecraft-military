@@ -101,10 +101,10 @@ public final class SensorHud {
         return player != null && mc.gui.screen() != null && player.getVehicle() instanceof VehicleEntity plane ? of(plane.getId()) : null;
     }
 
-    /** Whatever the radar of a turret sees, either its own side or all the others, where it should be by now. */
+    /** Whatever the radar of a turret sees, either its own side or all the others, where it should be by now. Excludes coasting/lost tracks. */
     static List<FlakAim.Target> targets(VehicleEntity gun, boolean friendly, float partialTick) {
         AirSensors.Picture now = of(gun.getId());
-        return now == null ? List.of() : now.contacts().stream().filter(one -> one.friendly() == friendly)
+        return now == null ? List.of() : now.contacts().stream().filter(one -> !one.coasting() && one.friendly() == friendly)
                 .map(one -> new FlakAim.Target(one.id(), Conv.core(now(one, partialTick)), moving(one))).toList();
     }
 
@@ -143,10 +143,14 @@ public final class SensorHud {
                 continue; // the weapon's own mark is round it
             }
             Vec3 at = now(one, partialTick);
-            int colour = one.friendly() ? CYAN : GREEN;
+            int colour = one.coasting()
+                    ? (one.friendly() ? 0x805AB8FF : 0x8080A080)
+                    : (one.friendly() ? CYAN : GREEN);
             SightMarks.Spot spot = SightMarks.spot(g, Conv.core(at));
             if (spot == null) {
-                offside(g, plane, x, y, ring, at, colour);
+                if (!one.coasting()) {
+                    offside(g, plane, x, y, ring, at, colour);
+                }
                 continue;
             }
             if (one.friendly()) {
@@ -155,7 +159,8 @@ public final class SensorHud {
             } else {
                 box(g, spot, colour);
             }
-            g.centeredText(mc.font, String.valueOf(Math.round(at.distanceTo(eye))), spot.x(), spot.y() + 7, colour);
+            String label = one.coasting() ? "CST" : String.valueOf(Math.round(at.distanceTo(eye)));
+            g.centeredText(mc.font, label, spot.x(), spot.y() + 7, colour);
         }
     }
 

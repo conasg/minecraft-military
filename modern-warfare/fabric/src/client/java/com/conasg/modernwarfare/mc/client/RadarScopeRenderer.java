@@ -57,20 +57,31 @@ final class RadarScopeRenderer {
             if (Math.hypot(x, y) > RADIUS) {
                 continue;
             }
+            boolean coasting = !blip.interceptor() && blip.confidence() < 0.72f;
             if (blip.interceptor()) {
                 square(graphics, x, y, 1.5, 0xFF000000 | CYAN);
                 heading(graphics, x, y, blip.vx(), blip.vz(), scale, 0x9000DDFF);
             } else if (blip.friendly()) {
-                int alpha = 120 + (int) (135 * clamp01(blip.confidence()));
-                square(graphics, x, y, 2, (alpha << 24) | CYAN);
-                heading(graphics, x, y, blip.vx(), blip.vz(), scale, 0x9000DDFF);
-                box(graphics, x, y, 4, 0x9000DDFF);
+                int alpha = 90 + (int) (165 * clamp01(blip.confidence()));
+                if (coasting) {
+                    box(graphics, x, y, 3, (alpha << 24) | CYAN);
+                    heading(graphics, x, y, blip.vx(), blip.vz(), scale, 0x4500DDFF);
+                } else {
+                    square(graphics, x, y, 2, (alpha << 24) | CYAN);
+                    heading(graphics, x, y, blip.vx(), blip.vz(), scale, 0x9000DDFF);
+                    box(graphics, x, y, 4, 0x9000DDFF);
+                }
             } else {
-                int alpha = 120 + (int) (135 * clamp01(blip.confidence()));
-                square(graphics, x, y, 2, (alpha << 24) | GREEN);
-                heading(graphics, x, y, blip.vx(), blip.vz(), scale, 0x80FFFFFF);
-                if (blip.engaged()) {
-                    box(graphics, x, y, 6, 0xFF000000 | AMBER);
+                int alpha = 90 + (int) (165 * clamp01(blip.confidence()));
+                if (coasting) {
+                    box(graphics, x, y, 2, (alpha << 24) | GREEN);
+                    heading(graphics, x, y, blip.vx(), blip.vz(), scale, 0x45FFFFFF);
+                } else {
+                    square(graphics, x, y, 2, (alpha << 24) | GREEN);
+                    heading(graphics, x, y, blip.vx(), blip.vz(), scale, 0x80FFFFFF);
+                    if (blip.engaged()) {
+                        box(graphics, x, y, 6, 0xFF000000 | AMBER);
+                    }
                 }
             }
         }

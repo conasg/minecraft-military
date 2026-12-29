@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.FlakAim;
+import com.conasg.modernwarfare.core.vehicle.FlakControl;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.TowFlight;
 import com.conasg.modernwarfare.core.vehicle.TowLauncher;
@@ -146,8 +147,24 @@ public final class SightHud {
         if (hold && !GunnerSight.isWatching()) {
             g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.friend"), w / 2, h / 2 - 42, RED);
         }
-        FlakAim.Target target = FlakAim.wanted(GunnerSight.kind(), eye, GunnerSight.look(player), SensorHud.targets(vehicle, false, partialTick)).orElse(null);
+        FlakControl flak = turret.flak();
+        var hostiles = SensorHud.targets(vehicle, false, partialTick);
+        FlakAim.Target target = null;
+        if (flak != null && flak.targetId() != FlakControl.NO_TARGET) {
+            for (FlakAim.Target one : hostiles) {
+                if (one.id() == flak.targetId()) {
+                    target = one;
+                    break;
+                }
+            }
+        }
         if (target == null) {
+            target = FlakAim.wanted(GunnerSight.kind(), eye, GunnerSight.look(player), hostiles).orElse(null);
+        }
+        if (target == null) {
+            if (flak != null && flak.mode() != FlakControl.Mode.MANUAL && !GunnerSight.isWatching()) {
+                drawFlakStatus(g, mc, flak, w / 2, h / 2 - 42);
+            }
             return;
         }
         Vec3 lead = FlakAim.lead(GunnerSight.kind(), eye, target).way();
@@ -156,6 +173,10 @@ public final class SightHud {
         int colour = there && !hold ? GREEN : AMBER;
         SightMarks.Spot ring = SightMarks.spot(g, eye.add(lead.scale(1000)));
         SightMarks.Spot at = SightMarks.spot(g, target.at());
+        if (flak != null && target.id() == flak.targetId() && at != null) {
+            int lockCol = flak.status() == FlakControl.Status.IN_RANGE ? GREEN : RED;
+            g.outline(at.x() - 9, at.y() - 9, 19, 19, lockCol);
+        }
         if (ring != null) {
             for (int i = 0; i < 24; i++) {
                 int px = ring.x() + (int) Math.round(8 * Math.sin(i * Math.PI / 12));
@@ -167,8 +188,23 @@ public final class SightHud {
             }
         }
         if (!hold && !GunnerSight.isWatching()) {
-            g.centeredText(mc.font, Component.translatable(there ? "gui.modern_warfare.arms.on_lead" : "gui.modern_warfare.sight.lead"), w / 2, h / 2 - 42, colour);
+            if (flak != null && flak.mode() != FlakControl.Mode.MANUAL) {
+                drawFlakStatus(g, mc, flak, w / 2, h / 2 - 42);
+            } else {
+                g.centeredText(mc.font, Component.translatable(there ? "gui.modern_warfare.arms.on_lead" : "gui.modern_warfare.sight.lead"), w / 2, h / 2 - 42, colour);
+            }
         }
+    }
+
+    private static void drawFlakStatus(GuiGraphicsExtractor g, Minecraft mc, FlakControl flak, int x, int y) {
+        FlakControl.Status status = flak.status();
+        int colour = switch (status) {
+            case IN_RANGE -> GREEN;
+            case HOLD_FIRE, NO_FLAK -> RED;
+            case SLEWING, LOCKING, OUT_OF_RANGE, BLOCKED -> AMBER;
+            default -> DIM;
+        };
+        g.centeredText(mc.font, Component.translatable("gui.modern_warfare.flak.status." + status.name().toLowerCase(java.util.Locale.ROOT)), x, y, colour);
     }
 
     private static void drawText(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, VehicleEntity vehicle,
@@ -216,6 +252,16 @@ public final class SightHud {
             boolean on = vehicle.isRadarOn();
             Component radar = Component.translatable(!on ? "gui.modern_warfare.air.radar_off" : turret.mast().isUp() ? "gui.modern_warfare.air.radar_on" : "gui.modern_warfare.sight.radar_rising");
             g.text(mc.font, radar, right - mc.font.width(radar), h / 2 + 22, on ? AMBER : DIM, true);
+            FlakControl flak = turret.flak();
+            if (flak != null) {
+                Component mode = Component.translatable("gui.modern_warfare.flak.mode", flak.mode().name());
+                int modeCol = flak.mode() == FlakControl.Mode.AUTO ? AMBER : flak.mode() == FlakControl.Mode.TRACK ? GREEN : DIM;
+                g.text(mc.font, mode, right - mc.font.width(mode), h / 2 + 34, modeCol, true);
+                if (flak.mode() == FlakControl.Mode.TRACK) {
+                    Component burst = Component.translatable("gui.modern_warfare.flak.burst", flak.burst().name());
+                    g.text(mc.font, burst, right - mc.font.width(burst), h / 2 + 46, GREEN, true);
+                }
+            }
         }
 
         if (GunnerSight.kind() == ShellKind.MISSILE) {

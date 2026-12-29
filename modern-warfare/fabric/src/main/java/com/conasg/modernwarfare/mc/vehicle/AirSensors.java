@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.sensing.RadarEars;
 import com.conasg.modernwarfare.core.sensing.Track;
 import com.conasg.modernwarfare.core.sensing.TrackStore;
 import com.conasg.modernwarfare.core.vehicle.FlakAim;
+import com.conasg.modernwarfare.core.vehicle.FlakControl;
 import com.conasg.modernwarfare.core.vehicle.RadarMast;
 import com.conasg.modernwarfare.mc.BallisticFlightManager;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -56,6 +57,8 @@ public final class AirSensors {
     private final Set<Long> flying = new HashSet<>();
     private final RadarMast mast = new RadarMast();
     private boolean on;
+    /** Last crewmember's team, remembered so an unmanned AUTO Gepard still respects friendly IFF. */
+    private String ownerTeam = "";
 
     AirSensors(VehicleEntity vehicle, NoseRadar.Spec spec) {
         this.vehicle = vehicle;
@@ -63,11 +66,12 @@ public final class AirSensors {
         this.radar = new Radar(nose, new TrackStore(2.0, 0.4));
     }
 
-    /** Something the radar sees. The speed is in blocks per second. */
-    public record Contact(long id, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 velocity, boolean friendly) {
+    /** Something the radar sees. The speed is in blocks per second. {@code coasting} is true once the contact is lost and extrapolating. */
+    public record Contact(long id, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 velocity, boolean friendly, boolean coasting) {
         private static final StreamCodec<RegistryFriendlyByteBuf, Contact> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, Contact::id, net.minecraft.world.phys.Vec3.STREAM_CODEC, Contact::at,
-                net.minecraft.world.phys.Vec3.STREAM_CODEC, Contact::velocity, ByteBufCodecs.BOOL, Contact::friendly, Contact::new);
+                net.minecraft.world.phys.Vec3.STREAM_CODEC, Contact::velocity, ByteBufCodecs.BOOL, Contact::friendly,
+                ByteBufCodecs.BOOL, Contact::coasting, Contact::new);
     }
 
     /**
@@ -109,14 +113,27 @@ public final class AirSensors {
         return ON.stream().filter(one -> one.vehicle.level() == level).toList();
     }
 
-    /** Whose vehicle it is: the first player's aboard. */
+    /** Whose vehicle it is: the first player's aboard, or the remembered crew team when unmanned. */
     public static String teamOf(VehicleEntity one) {
         for (Entity aboard : one.getPassengers()) {
             if (aboard instanceof Player player) {
                 return TeamManager.teamIdOf(player);
             }
         }
-        return "";
+        AirSensors sensors = one.sensors();
+        return sensors != null ? sensors.ownerTeam : "";
+    }
+
+    public String ownerTeam() {
+        return ownerTeam;
+    }
+
+    public void setOwnerTeam(String team) {
+        this.ownerTeam = team == null ? "" : team;
+    }
+
+    public boolean isMastUp() {
+        return mast.isUp();
     }
 
     public VehicleEntity vehicle() {
@@ -128,7 +145,7 @@ public final class AirSensors {
     }
 
     /** @return whether it could be switched */
-    boolean toggle() {
+    public boolean toggle() {
         if (!on && !canRun()) {
             return false;
         }
@@ -136,11 +153,19 @@ public final class AirSensors {
         return true;
     }
 
+    public void setOn(boolean now) {
+        if (now && !canRun()) {
+            return;
+        }
+        set(now);
+    }
+
     private boolean canRun() {
         VehicleTurret turret = vehicle.turret();
         // A turret has a small engine of its own for this, so nobody has to sit at the wheel
         boolean powered = turret == null ? vehicle.isRunning() : vehicle.hasPower() && !turret.isBroken();
-        return powered && !vehicle.damage().isWreck() && !vehicle.getPassengers().isEmpty();
+        boolean unmannedAuto = turret != null && turret.flak() != null && turret.flak().mode() == FlakControl.Mode.AUTO;
+        return powered && !vehicle.damage().isWreck() && (!vehicle.getPassengers().isEmpty() || unmannedAuto);
     }
 
     private void set(boolean now) {
@@ -180,13 +205,43 @@ public final class AirSensors {
         return one != null && Iff.isFriendly(team, one);
     }
 
+    /** Whether a radar track still corresponds to a live, non-wrecked target refreshed on the latest sweep. */
+    private static boolean isLiveTrack(ServerLevel level, Track track) {
+        if (track.confidence() < 1.0) {
+            return false;
+        }
+        if (track.id() < 0) {
+            return true;
+        }
+        Entity one = level.getEntity((int) track.id());
+        if (one == null || !one.isAlive() || one.isRemoved()) {
+            return false;
+        }
+        return !(one instanceof VehicleEntity v && v.damage().isWreck());
+    }
+
     /** Everything it sees that is not on its own side. */
     List<FlakAim.Target> targets() {
         if (!on || !(vehicle.level() instanceof ServerLevel level)) {
             return List.of();
         }
         String team = teamOf(vehicle);
-        return radar.tracks().stream().filter(track -> !answers(level, track.id(), team)).map(track -> new FlakAim.Target(track.id(), track.position(), track.velocity())).toList();
+        return radar.tracks().stream()
+                .filter(track -> isLiveTrack(level, track) && !answers(level, track.id(), team))
+                .map(track -> new FlakAim.Target(track.id(), track.position(), track.velocity()))
+                .toList();
+    }
+
+    /** Everything it sees that answers as friendly. */
+    List<FlakAim.Target> friends() {
+        if (!on || !(vehicle.level() instanceof ServerLevel level)) {
+            return List.of();
+        }
+        String team = teamOf(vehicle);
+        return radar.tracks().stream()
+                .filter(track -> isLiveTrack(level, track) && answers(level, track.id(), team))
+                .map(track -> new FlakAim.Target(track.id(), track.position(), track.velocity()))
+                .toList();
     }
 
     /** The radars on the ground that it hears at the moment and that are not on its own side. */
@@ -202,9 +257,14 @@ public final class AirSensors {
         mast.tick(on);
         boolean ready = vehicle.turret() == null || mast.isUp();
         nose.face(vehicle.state().forward());
-        if (vehicle.getPassengers().isEmpty()) {
-            audible = List.of();
-            return;
+        for (Entity aboard : vehicle.getPassengers()) {
+            if (aboard instanceof Player player) {
+                String t = TeamManager.teamIdOf(player);
+                if (!t.isEmpty()) {
+                    ownerTeam = t;
+                }
+                break;
+            }
         }
         Vec3 eye = eye();
         double now = level.getGameTime() * SECONDS;
@@ -213,6 +273,10 @@ public final class AirSensors {
             var seen = RadarWorldContacts.collect(level, Conv.mc(eye), nose.spec().range(), TargetCategory.defaultMask()).stream()
                     .filter(target -> target.id() != vehicle.getId()).toList();
             radar.tick(eye, seen, new KnownLandSight(level), SWEEPS * SECONDS);
+        }
+        if (vehicle.getPassengers().isEmpty()) {
+            audible = List.of();
+            return;
         }
         if (vehicle.tickCount % LISTENS == 0) {
             audible = Emitters.heardFrom(level, eye).stream().filter(one -> one.vehicle() != vehicle).toList();
@@ -245,7 +309,9 @@ public final class AirSensors {
         List<Contact> contacts = new ArrayList<>();
         if (on) {
             for (Track track : radar.tracks()) {
-                contacts.add(new Contact(track.id(), Conv.mc(track.position()), Conv.mc(track.velocity()), answers(level, track.id(), team)));
+                boolean coasting = !isLiveTrack(level, track);
+                contacts.add(new Contact(track.id(), Conv.mc(track.position()), Conv.mc(track.velocity()),
+                        answers(level, track.id(), team), coasting));
             }
         }
         List<Heard> heard = ears.heard(eye, now).stream()

@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Cockpit;
+import com.conasg.modernwarfare.core.vehicle.FlakControl;
 import com.conasg.modernwarfare.core.vehicle.Instruments;
 import com.conasg.modernwarfare.core.vehicle.MapView;
 import com.conasg.modernwarfare.core.vehicle.PanelSpec;
@@ -180,6 +181,9 @@ final class CockpitMeshes {
         /** How far the radar on the turret sees, and how far round it has turned. */
         double radarRange;
         double sweep;
+        FlakControl.Mode flakMode = FlakControl.Mode.MANUAL;
+        long flakTarget = FlakControl.NO_TARGET;
+        FlakControl.Status flakStatus = FlakControl.Status.OFF;
         final Map<ShellKind, Integer> rounds = new EnumMap<>(ShellKind.class);
 
         void take(VehicleEntity vehicle, VehicleState now, float partialTick) {
@@ -222,6 +226,10 @@ final class CockpitMeshes {
                 raise = gun.raise(partialTick);
                 radarRange = gun.spec().radar().map(r -> r.sees().range()).orElse(0.0);
                 sweep = gun.mast().spin(partialTick);
+                FlakControl flak = gun.flak();
+                flakMode = flak != null ? flak.mode() : FlakControl.Mode.MANUAL;
+                flakTarget = flak != null ? flak.targetId() : FlakControl.NO_TARGET;
+                flakStatus = flak != null ? flak.status() : FlakControl.Status.OFF;
                 mission = gun.spec().artillery().isPresent() ? Mission.of(vehicle.aim(), gun.turn(partialTick), raise) : null;
                 turning = (gun.turn(1) - gun.turn(0)) * 20 / gun.spec().turning();
                 raising = (gun.raise(1) - gun.raise(0)) * 20 / gun.spec().raising();
@@ -484,8 +492,12 @@ final class CockpitMeshes {
             boolean on = each.job() == Job.HEADLIGHTS ? pose.tells.headlights() : each.job() == Job.GEAR ? pose.gear > 0.5 : each.job() == Job.RADAR ? SensorHud.isOn(pose.vehicle) : each.job() == Job.RAMP ? pose.tells.ramp() : pose.windowOpen[panel.seats().getFirst()];
             poseStack.rotate(Axis.XP.rotationDegrees(on ? -FLICKED : FLICKED));
         } else if (each.shape() == Shape.KNOB) {
-            int all = pose.choices.size();
-            poseStack.rotate(Axis.ZP.rotationDegrees(all < 2 ? 0 : 45.0f - 90.0f * pose.choices.indexOf(pose.kind) / (all - 1)));
+            if (each.job() == Job.FLAK_MODE) {
+                poseStack.rotate(Axis.ZP.rotationDegrees(45.0f - 45.0f * pose.flakMode.ordinal()));
+            } else {
+                int all = pose.choices.size();
+                poseStack.rotate(Axis.ZP.rotationDegrees(all < 2 ? 0 : 45.0f - 90.0f * pose.choices.indexOf(pose.kind) / (all - 1)));
+            }
         } else if (each.shape() == Shape.CRANK) {
             poseStack.rotate(Axis.ZP.rotationDegrees(pose.cranked[panel.seats().getFirst()] * CRANK_TURNS));
         } else {
@@ -695,11 +707,11 @@ final class CockpitMeshes {
             double px = ox + (dz * sin - dx * cos) * scale;
             double py = oy + (dx * sin + dz * cos) * scale;
             if (within(s, px, py)) {
-                int colour = one.friendly() ? BLUE : GREEN;
+                int colour = one.coasting() ? FAINT : one.friendly() ? BLUE : GREEN;
                 double vx = (one.velocity().z * sin - one.velocity().x * cos) * scale * 2;
                 double vy = (one.velocity().x * sin + one.velocity().z * cos) * scale * 2;
                 scopeLine(c, s, px, py, px + vx, py + vy, 0.0014, colour);
-                blip(c, px, py, one.friendly(), colour);
+                blip(c, px, py, one.friendly() || one.coasting(), colour);
             }
         }
         c.text("RADAR", s.x() - w * 0.46, s.y() + h * 0.42, h * 0.055, w * 0.3, -1, GREEN);
@@ -740,11 +752,20 @@ final class CockpitMeshes {
             double px = (dz * sin - dx * cos) * scale;
             double py = (dx * sin + dz * cos) * scale;
             if (Math.hypot(px, py) < radius) {
-                int colour = one.friendly() ? BLUE : AMBER;
+                boolean locked = !one.coasting() && one.id() == pose.flakTarget;
+                int colour = one.coasting() ? FAINT : one.friendly() ? BLUE : locked ? RED : AMBER;
                 double vx = (one.velocity().z * sin - one.velocity().x * cos) * scale * 2;
                 double vy = (one.velocity().x * sin + one.velocity().z * cos) * scale * 2;
                 scopeLine(c, s, x + px, y + py, x + px + vx, y + py + vy, 0.0014, colour);
-                blip(c, x + px, y + py, one.friendly(), colour);
+                blip(c, x + px, y + py, one.friendly() || one.coasting(), colour);
+                if (locked) {
+                    int lockCol = pose.flakStatus == FlakControl.Status.IN_RANGE ? GREEN : RED;
+                    double r = 0.008;
+                    c.line(x + px - r, y + py - r, x + px + r, y + py - r, 0.0014, lockCol);
+                    c.line(x + px + r, y + py - r, x + px + r, y + py + r, 0.0014, lockCol);
+                    c.line(x + px + r, y + py + r, x + px - r, y + py + r, 0.0014, lockCol);
+                    c.line(x + px - r, y + py + r, x + px - r, y + py - r, 0.0014, lockCol);
+                }
             }
         }
         c.text(String.valueOf((int) pose.radarRange), s.x() + s.width() / 2 - 0.008, s.y() + s.height() / 2 - 0.012, 0.010, 0.05, 1, FAINT);
@@ -756,6 +777,8 @@ final class CockpitMeshes {
         if (friends > 0) {
             c.text(friends + " FRIEND", left, bottom, 0.009, 0.07, -1, BLUE);
         }
+        int modeCol = pose.flakMode == FlakControl.Mode.AUTO ? AMBER : pose.flakMode == FlakControl.Mode.TRACK ? GREEN : FAINT;
+        c.text(pose.flakMode.name(), s.x() + s.width() / 2 - 0.008, bottom, 0.009, 0.06, 1, modeCol);
     }
 
     /** Something a radar sees: a friend is a ring, anything else a square, so that they differ in more than colour. */

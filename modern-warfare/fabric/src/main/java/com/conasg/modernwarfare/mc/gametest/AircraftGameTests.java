@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.core.flight.BombFall;
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.FlakAim;
+import com.conasg.modernwarfare.core.vehicle.FlakControl;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
@@ -794,6 +795,53 @@ public class AircraftGameTests {
         }).thenWaitUntil(() -> check(!prey.damage().isUnhurt(), "not one shell hit")).thenExecute(() -> {
             check(gepard.damage().isUnhurt(), "it hit itself");
             gunner.discard();
+            gepard.discard();
+            prey.discard();
+        }).thenSucceed();
+    }
+
+    /** Unmanned Gepard in AUTO mode: raises radar, slews, acquires tracking lock (RWR LOCK), and shoots down a hostile helicopter. */
+    public void gepardAutoEngagesUnmanned(GameTestHelper helper) {
+        VehicleEntity prey = hovering(helper, 24);
+        VehicleEntity gepard = java.util.Objects.requireNonNull(VehicleEntity.create(helper.getLevel(), Vehicles.GEPARD));
+        for (int x = 2; x <= 14; x++) {
+            for (int z = 1; z <= 11; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        gepard.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 1, 6))), -90);
+        gepard.fillUp();
+        helper.getLevel().addFreshEntity(gepard);
+        ServerPlayer operator = GameTestFixtures.connectedPlayer(helper);
+        operator.setGameMode(GameType.SURVIVAL);
+        operator.setPos(gepard.position());
+        VehicleTurret turret = java.util.Objects.requireNonNull(gepard.turret());
+        AirSensors sensors = java.util.Objects.requireNonNull(turret.sensors());
+        FlakControl flak = java.util.Objects.requireNonNull(turret.flak());
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            check(operator.startRiding(gepard, true, true), "there is room");
+            while (gepard.seatOf(operator) != 1) {
+                gepard.nextSeat(operator);
+            }
+            gepard.work(operator, VehiclePayloads.Control.RADAR);
+            check(sensors.isOn(), "radar switched on");
+            // MANUAL -> TRACK -> AUTO
+            gepard.work(operator, VehiclePayloads.Control.FLAK_MODE);
+            check(flak.mode() == FlakControl.Mode.TRACK, "switched to TRACK");
+            gepard.work(operator, VehiclePayloads.Control.FLAK_MODE);
+            check(flak.mode() == FlakControl.Mode.AUTO, "switched to AUTO");
+            turret.gun().setRounds(ShellKind.FLAK, 120);
+            // Step out: Gepard must stay active unmanned
+            operator.stopRiding();
+            check(gepard.getPassengers().isEmpty(), "nobody aboard");
+        }).thenWaitUntil(() -> {
+            check(sensors.isOn(), "radar stays on while unmanned in AUTO");
+            check(warnsOf(prey, Threat.Kind.LOCK), "target receives hard tracking-radar LOCK warning");
+            check(!prey.damage().isUnhurt(), "unmanned AUTO Gepard hits the helicopter");
+        }).thenExecute(() -> {
+            check(turret.gun().rounds(ShellKind.FLAK) < 120, "HE flak rounds spent");
+            check(gepard.damage().isUnhurt(), "it did not hit itself");
+            operator.discard();
             gepard.discard();
             prey.discard();
         }).thenSucceed();
