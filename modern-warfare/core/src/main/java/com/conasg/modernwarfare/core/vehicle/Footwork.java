@@ -34,6 +34,7 @@ public final class Footwork {
     private Vec3 felt = new Vec3(0, -GRAVITY, 0);
     private Vec3 slip = Vec3.ZERO;
     private double rise;
+    private boolean onFloor = true;
     private Vec3 sway = Vec3.ZERO;
     private Vec3 swaying = Vec3.ZERO;
 
@@ -44,15 +45,15 @@ public final class Footwork {
      * @param now    and how it is
      * @param feet   where they stand, with their own steps already in it
      * @param slope  how steeply the floor falls toward the back, in radians
-     * @param stands whether their feet are on it
+     * @param jumps  whether their own legs are taking them off it
      * @return where they get to if nothing is in the way. Tell {@link #meet} what was
      */
-    public Vec3 move(VehicleState before, VehicleState now, Vec3 feet, double slope, boolean stands) {
+    public Vec3 move(VehicleState before, VehicleState now, Vec3 feet, double slope, boolean jumps) {
         feel(before, now, feet);
         Vec3 up = new Vec3(0, Math.cos(slope), -Math.sin(slope));
         double weight = -felt.dot(up);
         Vec3 along = felt.add(up.scale(weight));
-        if (!stands) {
+        if (!onFloor || jumps) {
             rise += (felt.y() + GRAVITY) * TICK; // the game has them fall as fast as in a room that stands still
             slip = slip.add(new Vec3(felt.x(), 0, felt.z()).scale(TICK));
         } else if (weight < 0) {
@@ -113,9 +114,11 @@ public final class Footwork {
      *
      * @param wanted what {@link #move} said
      * @param got    where they are after all
+     * @param floor  whether that is on the floor. The game itself does not know, as there are no blocks under them
      * @return how hard they hit a wall or the ceiling, in blocks per second
      */
-    public double meet(Vec3 wanted, Vec3 got) {
+    public double meet(Vec3 wanted, Vec3 got, boolean floor) {
+        onFloor = floor;
         double x = Math.abs(wanted.x() - got.x()) > 1e-6 ? slip.x() : 0;
         double z = Math.abs(wanted.z() - got.z()) > 1e-6 ? slip.z() : 0;
         double y = got.y() < wanted.y() - 1e-6 ? Math.max(0, rise) : 0;

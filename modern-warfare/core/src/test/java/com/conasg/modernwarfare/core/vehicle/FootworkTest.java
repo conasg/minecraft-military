@@ -28,13 +28,13 @@ class FootworkTest {
 
         private void tick(VehicleState before, VehicleState now, boolean rampDown) {
             boolean onRamp = feet.z() < RAMP.aisle().minZ() - 0.35;
-            Vec3 wanted = work.move(before, now, feet, onRamp ? RAMP.slope() : 0, feet.y() < FLOOR + 1e-6);
+            Vec3 wanted = work.move(before, now, feet, onRamp ? RAMP.slope() : 0, false);
             RampSpec.Footing at = RAMP.walk(wanted.add(0, -0.004, 0), 0.3, 1.8, rampDown, !onRamp);
             if (at == null) {
                 out = true;
                 return;
             }
-            hardest = Math.max(hardest, work.meet(wanted, at.feet()));
+            hardest = Math.max(hardest, work.meet(wanted, at.feet(), !at.inside() || at.feet().y() < FLOOR + 1e-6));
             feet = at.feet();
             fastest = Math.max(fastest, work.slipping().length());
             lean = Math.max(lean, work.leaning().length());
@@ -61,6 +61,26 @@ class FootworkTest {
         VehicleBody body = new VehicleBody(Vehicles.CHINOOK, VehicleState.parked(new Vec3(0, 300, 0), VehicleState.facing(0)));
         body.setRotorSpeed(1);
         return body;
+    }
+
+    /** Parked on uneven ground they stay where they are, also after a jump. */
+    @Test
+    void standStillWhileParked() {
+        for (double tilt : new double[] {0.1, 3, 9, 15}) {
+            VehicleState parked = VehicleState.parked(new Vec3(0, 100, 0), Quat.aroundAxis(new Vec3(1, 0, 0.3).normalize(), Math.toRadians(tilt)));
+            Passenger who = new Passenger(0);
+            for (int i = 0; i < 400; i++) {
+                who.tick(parked, parked, false);
+            }
+            assertTrue(who.feet.sub(new Vec3(0, FLOOR, 0)).length() < 1e-6, tilt + ": " + who);
+            who.feet = who.feet.add(0, 0.3, 0);
+            who.work.meet(who.feet, who.feet, false);
+            for (int i = 0; i < 60; i++) {
+                who.feet = new Vec3(who.feet.x(), Math.max(FLOOR, who.feet.y() - 0.04), who.feet.z()); // the game has them fall
+                who.tick(parked, parked, false);
+            }
+            assertTrue(who.work.slipping().length() < 1e-9 && Math.abs(who.feet.z()) < 0.3, "after a jump, " + tilt + ": " + who);
+        }
     }
 
     /** Steady flight only makes them lean. */

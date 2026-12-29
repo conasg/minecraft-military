@@ -149,6 +149,7 @@ public class AircraftGameTests {
             check(chinook.position().distanceTo(from) < 3, "moved " + chinook.position().subtract(from));
             chinook.work(pilot, VehiclePayloads.Control.GET_OUT);
             check(pilot.getVehicle() == null, "they get up");
+            check(!chinook.isCrew(chinook.seatOf(pilot)), "and have no seat");
             var at = chinook.state().toLocal(Conv.core(pilot.position()));
             check(Math.abs(at.x()) < 0.7 && at.y() > 0.7 && at.y() < 0.9 && at.z() > -4.7 && at.z() < 5.3, "in the cabin, not at " + at);
         });

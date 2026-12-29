@@ -959,12 +959,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Whether somebody here has more to do than ride along. */
     public boolean isCrew(int seat) {
-        return !isBehindRamp(seat) || (arms != null && arms.spec().doorOf(seat) >= 0);
+        return seat >= 0 && (!isBehindRamp(seat) || (arms != null && arms.spec().doorOf(seat) >= 0));
     }
 
     /** Whether a seat is in the back, behind the ramp. */
     private boolean isBehindRamp(int seat) {
-        return spec.ramp().isPresent() && spec.ramp().orElseThrow().leadsTo(spec.seats().get(seat));
+        return seat >= 0 && spec.ramp().isPresent() && spec.ramp().orElseThrow().leadsTo(spec.seats().get(seat));
     }
 
     /** Whether someone on foot has to stoop here, because they are in the back of a vehicle or about to be. */
@@ -1034,12 +1034,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             gotUpAt = null;
         }
         boolean onRamp = feet.z() < door.aisle().minZ() - player.getBbWidth() / 2 - 0.05;
-        boolean stands = player.onGround() && player.getDeltaMovement().y <= 0;
         if (place != null && tickCount - handedOver < HANDS_OVER) {
             place.work().ignoreJolt();
         }
         com.conasg.modernwarfare.core.math.Vec3 wanted = place == null ? feet
-                : place.work().move(before, now, feet, onRamp ? door.slope() : 0, stands);
+                : place.work().move(before, now, feet, onRamp ? door.slope() : 0, player.getDeltaMovement().y > 0);
         wanted = hold.clear(wanted, place == null ? feet : place.feet(), player.getBbWidth() / 2, player.getBbHeight());
         RampSpec.Footing at = door.walk(wanted, player.getBbWidth() / 2, player.getBbHeight(), isRampDown(), place != null && place.isInside());
         if (at == null) {
@@ -1051,11 +1050,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             return false;
         }
         double bump = 0;
+        boolean floor = !at.inside() || at.feet().y() <= door.aisle().minY() + 1e-4 || hold.holdsUp(at.feet(), player.getBbWidth() / 2);
         if (place == null) {
             place = new OnFoot(this, at.feet(), true);
             OnFoot.set(player, place);
         } else {
-            bump = place.work().meet(wanted, at.feet());
+            bump = place.work().meet(wanted, at.feet(), floor);
         }
         Vec3 to = Conv.mc(now.toWorld(at.feet()));
         player.setPos(to);
