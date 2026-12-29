@@ -48,6 +48,8 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * The flying cruise missile. A thin Minecraft adapter around the pure-Java
  * {@link FlightController}: on the server it ticks the controller (substepped), copies the
@@ -176,6 +178,13 @@ public class CruiseMissileEntity extends Entity {
         beginConfiguredFlight(LaunchScenario.railLaunch(
                 new RailLaunch(Conv.core(position()), Conv.core(direction)), targetPoint, sampler, config, warhead),
                 config, warhead);
+    }
+
+    /** Sends it round by these places first. Call right after launching it; a missile that flies an arc cannot. */
+    public void follow(List<com.conasg.modernwarfare.core.math.Vec3> corners) {
+        if (controller instanceof FlightController flight && !isInterceptor()) {
+            flight.follow(corners);
+        }
     }
 
     /** Let go by a plane that flies this fast, in blocks per second. It turns onto its course from there. */

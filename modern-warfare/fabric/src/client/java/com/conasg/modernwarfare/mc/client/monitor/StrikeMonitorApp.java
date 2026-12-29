@@ -42,6 +42,9 @@ public final class StrikeMonitorApp {
     private static final String BTN_ADD_POI = "strike:add_poi";
     private static final String BTN_LOCK_POI = "strike:lock_poi";
     private static final String BTN_DEL_POI = "strike:del_poi";
+    private static final String BTN_ROUTE = "strike:route";
+    private static final String BTN_UNDO = "strike:route_undo";
+    private static final String BTN_CLEAR = "strike:route_clear";
     private static final String BTN_TOGGLE_GRID = "strike:grid";
     private static final String BTN_TOGGLE_RLY = "strike:relays";
 
@@ -51,6 +54,7 @@ public final class StrikeMonitorApp {
     public static void render(CrtCanvas c, PanelBlockEntity panel, MonitorViewState state,
                               int x, int y, int w, int h, double gameTime) {
         state.syncStrikeCoords(panel);
+        state.route.sync(panel);
         Direction facing = panel.getBlockState()
                 .getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
         state.ensureMapInitialized(Math.max(256.0, panel.displayRange()), facing);
@@ -117,7 +121,12 @@ public final class StrikeMonitorApp {
         int cx = (int) Math.round(view.worldToScreenX(tx, tz));
         int cy = (int) Math.round(view.worldToScreenY(tx, tz));
 
-        c.drawLine(ox, oy, cx, cy, 0xFF4A2A18);
+        List<TacticalPoi> marks = ClientMapStore.pois(mapTeam, dimId);
+        if (state.route.drawing || !state.route.isEmpty() || state.route.summary(panel, state, marks).inDanger()) {
+            state.route.draw(c, panel, state, marks);
+        } else {
+            c.drawLine(ox, oy, cx, cy, 0xFF4A2A18);
+        }
 
         boolean pulse = ((int) (gameTime / 6.0) & 1) == 0;
         int retCol = pulse ? RED : AMBER;
@@ -152,7 +161,9 @@ public final class StrikeMonitorApp {
 
         // Bottom cursor / drag hint bar
         c.fillRect(mx + 1, my + mh - 11, mw - 2, 10, 0xCC060C09);
-        if (state.localFocused && state.isInMap(state.hoverX, state.hoverY)) {
+        if (state.route.drawing) {
+            c.drawText(mx + 4, my + mh - 9, "LMB:ADD OR DRAG POINT  RMB:REMOVE", CYAN, 1);
+        } else if (state.localFocused && state.isInMap(state.hoverX, state.hoverY)) {
             int hwx = (int) Math.round(view.screenToWorldX(state.hoverX, state.hoverY));
             int hwz = (int) Math.round(view.screenToWorldZ(state.hoverX, state.hoverY));
             var ht = ClientMapStore.tile(mapTeam, dimId, Math.floorDiv(hwx, 16), Math.floorDiv(hwz, 16));
@@ -223,6 +234,8 @@ public final class StrikeMonitorApp {
                 canFire ? RED : MUTED, canFire, state.isHovered(BTN_LAUNCH), 1);
         py += 18;
 
+        py = renderRoute(c, panel, state, strike, px, py, pw);
+
         // Selected NATO POI Intel Card (only shown when a POI is clicked!)
         TacticalPoi selPoi = findSelectedPoi(panel, state);
         if (selPoi != null && py + 44 <= y + h - 4) {
@@ -272,6 +285,41 @@ public final class StrikeMonitorApp {
         }
     }
 
+    /** The way there: buttons to draw it with, and what it comes to. Returns where the next thing goes. */
+    private static int renderRoute(CrtCanvas c, PanelBlockEntity panel, MonitorViewState state, StrikeState strike, int px, int top, int pw) {
+        int py = top;
+        boolean drawing = state.route.drawing;
+        int third = (pw - 8) / 3;
+        c.button(BTN_ROUTE, px, py, drawing ? third : pw, 13, drawing ? "DONE" : state.route.isEmpty() ? "DRAW ROUTE" : "EDIT ROUTE",
+                CYAN, drawing, state.isHovered(BTN_ROUTE), 1);
+        if (drawing) {
+            c.button(BTN_UNDO, px + third + 4, py, third, 13, "UNDO", state.route.canUndo() ? GREEN : MUTED, false, state.isHovered(BTN_UNDO), 1);
+            c.button(BTN_CLEAR, px + 2 * third + 8, py, pw - 2 * third - 8, 13, "CLEAR", state.route.isEmpty() ? MUTED : RED, false, state.isHovered(BTN_CLEAR), 1);
+        }
+        py += 16;
+        StrikeRouteDraft.Summary sum = state.route.summary(panel, state, ClientMapStore.pois(resolveTeamId(panel), currentDimId()));
+        if (!drawing && state.route.isEmpty() && sum.reaches() && !sum.inDanger()) {
+            return py;
+        }
+        c.drawText(px, py, "WAY " + sum.length() + "m", sum.reaches() ? GREEN : RED, 1);
+        c.drawRightText(px + pw, py, sum.reaches() ? sum.seconds() + "s" : "TOO FAR", sum.reaches() ? GREEN : RED, 1);
+        py += 10;
+        if (sum.inDanger()) {
+            c.drawText(px, py, CrtPixelFont.truncate("IN AIR DEFENCE REACH", pw, 1), RED, 1);
+            py += 10;
+        }
+        if (strike.ballisticReady() + strike.mlrsReady() > 0) {
+            c.drawText(px, py, CrtPixelFont.truncate("ROCKETS GO DIRECT", pw, 1), MUTED, 1);
+            py += 10;
+        }
+        return py + 3;
+    }
+
+    /** Whether a click here draws on the map. Marks on it do not get in the way, but the buttons over it do. */
+    static boolean draws(MonitorViewState state, String hitId) {
+        return state.route.drawing && (hitId == null || hitId.startsWith(TacticalMapRenderer.POI_HIT_PREFIX));
+    }
+
     /** Moves the 2D targeting crosshair directly to canvas pixel {@code (canvasX, canvasY)} on the map. */
     public static boolean aimAtCanvasPoint(PanelBlockEntity panel, MonitorViewState state, int canvasX, int canvasY) {
         if (!state.isInMap(canvasX, canvasY)) {
@@ -301,6 +349,18 @@ public final class StrikeMonitorApp {
         }
         if (FIELD_Z.equals(hitId)) {
             state.focusedCoord = 2;
+            return true;
+        }
+        if (BTN_ROUTE.equals(hitId)) {
+            state.route.drawing = !state.route.drawing;
+            return true;
+        }
+        if (BTN_UNDO.equals(hitId)) {
+            state.route.undo(panel);
+            return true;
+        }
+        if (BTN_CLEAR.equals(hitId)) {
+            state.route.clear(panel);
             return true;
         }
         if (BTN_ZOOM_IN.equals(hitId)) {

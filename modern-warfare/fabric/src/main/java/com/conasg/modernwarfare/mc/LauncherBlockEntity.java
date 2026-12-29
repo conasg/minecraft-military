@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import java.util.List;
 import java.util.function.Consumer;
 import com.conasg.modernwarfare.mc.launch.TubeDoors;
 import com.conasg.modernwarfare.mc.launch.LaunchTubeBlock;
@@ -47,7 +48,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
     private FireOrder order;
 
     /** {@code result} is told the missile that left, or null if none did. */
-    private record FireOrder(BlockPos target, Consumer<@Nullable CruiseMissileEntity> result) {
+    private record FireOrder(BlockPos target, List<com.conasg.modernwarfare.core.math.Vec3> route, Consumer<@Nullable CruiseMissileEntity> result) {
     }
 
     /** Which rounds this tube takes — the cruise tube rejects the (heavier) ballistic rounds. */
@@ -166,12 +167,19 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
      */
     @Nullable
     public final CruiseMissileEntity fireAt(@Nullable BlockPos target) {
-        return fireAt(target, missile -> { });
+        return fireAt(target, List.of(), missile -> { });
     }
 
     /** As {@link #fireAt(BlockPos)}; {@code result} hears how it ended, now or once the doors have opened. */
     @Nullable
     public final CruiseMissileEntity fireAt(@Nullable BlockPos target,
+                                            Consumer<@Nullable CruiseMissileEntity> result) {
+        return fireAt(target, List.of(), result);
+    }
+
+    /** The same, but it first goes round by these places. Anything that flies an arc goes straight there. */
+    @Nullable
+    public final CruiseMissileEntity fireAt(@Nullable BlockPos target, List<com.conasg.modernwarfare.core.math.Vec3> route,
                                             Consumer<@Nullable CruiseMissileEntity> result) {
         if (target == null || !(getLevel() instanceof ServerLevel server) || !isLoaded()) {
             result.accept(null);
@@ -188,10 +196,13 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
             case GO -> {
                 order = null;
                 CruiseMissileEntity missile = launch(server, target);
+                if (missile != null) {
+                    missile.follow(route);
+                }
                 result.accept(missile);
                 return missile;
             }
-            case WAIT -> order = new FireOrder(target, result);
+            case WAIT -> order = new FireOrder(target, route, result);
             case STUCK -> {
                 reportBlocked(server);
                 result.accept(null);
@@ -209,7 +220,7 @@ public class LauncherBlockEntity extends WireTerminalBlockEntity
                     tube.order = null;
                     waiting.result.accept(null);
                 } else {
-                    tube.fireAt(waiting.target, waiting.result);
+                    tube.fireAt(waiting.target, waiting.route, waiting.result);
                 }
             }
             LaunchTubeBlock.refresh(server, pos, tube.magazine);

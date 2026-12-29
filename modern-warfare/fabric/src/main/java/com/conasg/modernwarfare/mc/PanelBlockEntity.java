@@ -596,6 +596,13 @@ public class PanelBlockEntity extends WireTerminalBlockEntity implements WallDis
         syncNow();
     }
 
+    /** The way that missiles and drones take to the target. */
+    public void setStrikeRoute(List<BlockPos> corners) {
+        strikeState.setRoute(corners);
+        setChanged();
+        syncNow();
+    }
+
     /** Push coordinates (from Radar track or UAV recon) to every Strike Monitor on the command network. */
     public void relayTargetToStrikeMonitors(ServerLevel server, BlockPos target) {
         setStrikeTarget(target);

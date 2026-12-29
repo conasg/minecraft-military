@@ -86,6 +86,7 @@ public final class ModernWarfareNetwork {
         PayloadTypeRegistry.serverboundPlay().register(DroneInputPayload.TYPE, DroneInputPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RadarConfigPayload.TYPE, RadarConfigPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MonitorActionPayload.TYPE, MonitorActionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(StrikeRoutePayload.TYPE, StrikeRoutePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MonitorCursorPayload.TYPE, MonitorCursorPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AirDefenseCommandPayload.TYPE, AirDefenseCommandPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(
@@ -243,6 +244,16 @@ public final class ModernWarfareNetwork {
                 }
                 default -> {
                 }
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(StrikeRoutePayload.TYPE, (payload, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (!DimensionInterference.isScrambled(player.level())
+                    && ControlSessions.allows(player, payload.pos(), ControlSessions.ScreenKind.RADAR)
+                    && player.level().getBlockEntity(payload.pos()) instanceof PanelBlockEntity panel && panel.master() != null) {
+                panel.master().setStrikeRoute(payload.corners().stream()
+                        .map(at -> new BlockPos(clampCoord(at.getX()), 0, clampCoord(at.getZ()))).toList());
             }
         });
 

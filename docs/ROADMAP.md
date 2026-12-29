@@ -5,7 +5,7 @@ Design & status tracker for command-center, electronic warfare, point-defence, a
 ## 1. Command-Post Monitor Separation (Implemented)
 Dedicated wall-mounted, auto-merging (`1×1` up to `6×4`) console blocks that only merge with tiles of the same type so separate stations can sit flush side-by-side:
 - **Air Defence Monitor (`modern_warfare:panel`)** — Radar picture, EMCON, target categories, SAM/ABM readiness, IFF, EM Jamming, and Laser/CIWS Point-Defence controls.
-- **Strike Control Monitor (`modern_warfare:strike_monitor`)** — Offensive missile & OWA launcher targeting, firing solutions, ripple launch, and Salvo Board. Receives target handoffs relayed over the network from Air Defence & UAV monitors.
+- **Strike Control Monitor (`modern_warfare:strike_monitor`)** — Offensive missile & OWA launcher targeting, firing solutions, ripple launch, and Salvo Board. Receives target handoffs relayed over the network from Air Defence & UAV monitors. DRAW ROUTE sends cruise missiles and attack drones round marked air defences.
 - **Recon Drone Monitor (`modern_warfare:drone_terminal`)** — Plans routes for recon drones, shows their live camera on the wall, and lets somebody fly them.
 - **UAV Operations Monitor (`modern_warfare:uav_monitor`)** — Fleet telemetry, sector map, FPV launch, and upcoming live optical downlinks.
 

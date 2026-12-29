@@ -248,6 +248,7 @@ public final class ModernWarfareGameTests {
         reg("control_session_is_bound_to_player_block_and_screen", infrastructureGameTests::controlSessionIsBoundToPlayerBlockAndScreen);
         reg("monitor_multiblock_merges_and_splits_cleanly", infrastructureGameTests::monitorMultiblockMergesAndSplitsCleanly);
         reg("monitor_isolated_tile_stays_separate", infrastructureGameTests::monitorIsolatedTileStaysSeparate);
+        reg("strike_route_is_flown", infrastructureGameTests::strikeRouteIsFlown);
         reg("monitor_strike_mode_launches_wired_launchers", infrastructureGameTests::monitorStrikeModeLaunchesWiredLaunchers);
         reg("monitor_uav_mode_tracks_nearby_drones", infrastructureGameTests::monitorUavModeTracksNearbyDrones);
         reg("weapons_tight_holds_auto_fire_until_manual_engage", infrastructureGameTests::weaponsTightHoldsAutoFireUntilManualEngage);

@@ -31,6 +31,7 @@ public final class MonitorFocusScreen
     private float lastSentNy = -1f;
     private boolean panningMap;
     private boolean draggingStrikeAim;
+    private boolean drawingRoute;
     private double panStartCanvasX;
     private double panStartCanvasY;
     private double panStartCenterX;
@@ -124,6 +125,18 @@ public final class MonitorFocusScreen
         }
         if ((panel.mode() == MonitorMode.RADAR || panel.mode() == MonitorMode.STRIKE)
                 && surface.state.isInMap(cx, cy)) {
+            if (panel.mode() == MonitorMode.STRIKE && StrikeMonitorApp.draws(surface.state, surface.canvas.hitTest(cx, cy))) {
+                if (isLeft) {
+                    drawingRoute = true;
+                    surface.state.route.press(panel, surface.state, cx, cy);
+                    cache.getOrRender(panel, gameTime, true);
+                    return true;
+                }
+                if (btn == InputConstants.MOUSE_BUTTON_RIGHT && surface.state.route.remove(panel, surface.state, cx, cy)) {
+                    cache.getOrRender(panel, gameTime, true);
+                    return true;
+                }
+            }
             if (isPanBtn) {
                 panningMap = true;
                 panStartCanvasX = toCanvasExactX(event.x(), cw);
@@ -164,7 +177,7 @@ public final class MonitorFocusScreen
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (!panningMap && !draggingStrikeAim) {
+        if (!panningMap && !draggingStrikeAim && !drawingRoute) {
             return super.mouseDragged(event, dragX, dragY);
         }
         PanelBlockEntity panel = resolveMaster();
@@ -172,10 +185,17 @@ public final class MonitorFocusScreen
                 || (panel.mode() != MonitorMode.RADAR && panel.mode() != MonitorMode.STRIKE)) {
             panningMap = false;
             draggingStrikeAim = false;
+            drawingRoute = false;
             return false;
         }
         double gameTime = currentGameTime(0f);
         WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, gameTime, false);
+        if (drawingRoute) {
+            surface.state.route.drag(panel, surface.state, toCanvasX((int) Math.round(event.x()), surface.canvas.width()),
+                    toCanvasY((int) Math.round(event.y()), surface.canvas.height()));
+            cache.getOrRender(panel, gameTime, true);
+            return true;
+        }
         if (draggingStrikeAim && panel.mode() == MonitorMode.STRIKE) {
             int cx = toCanvasX((int) Math.round(event.x()), surface.canvas.width());
             int cy = toCanvasY((int) Math.round(event.y()), surface.canvas.height());
@@ -202,7 +222,16 @@ public final class MonitorFocusScreen
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (draggingStrikeAim) {
+        boolean movedTarget = false;
+        if (drawingRoute) {
+            drawingRoute = false;
+            PanelBlockEntity panel = resolveMaster();
+            if (panel == null || !cache.getOrRender(panel, currentGameTime(0f), false).state.route.release(panel)) {
+                return true;
+            }
+            movedTarget = true;
+        }
+        if (draggingStrikeAim || movedTarget) {
             draggingStrikeAim = false;
             PanelBlockEntity panel = resolveMaster();
             if (panel != null && panel.mode() == MonitorMode.STRIKE) {

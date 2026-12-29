@@ -17,6 +17,7 @@ import com.conasg.modernwarfare.mc.SirenBlockEntity;
 import com.conasg.modernwarfare.mc.firecontrol.ConsoleShot;
 import com.conasg.modernwarfare.mc.network.ControlSessions;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +25,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.loadEntity;
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.saveEntity;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.*;
 
 /** In-engine integration tests for the infrastructure subsystem. */
@@ -516,6 +519,51 @@ public class InfrastructureGameTests {
             throw assertFail("launched missile should appear on monitor salvo board");
         }
         helper.succeed();
+    }
+
+    /** A missile sent round by a corner goes there first, also after the world was closed, and stays home if that is too far. */
+    public void strikeRouteIsFlown(GameTestHelper helper) {
+        BlockPos screen = new BlockPos(4, 1, 6);
+        BlockPos tubeAt = new BlockPos(7, 1, 6);
+        helper.setBlock(screen, ModernWarfareRegistries.PANEL);
+        helper.setBlock(tubeAt, ModernWarfareRegistries.LAUNCHER);
+        connectData(helper, screen, tubeAt);
+        if (!(blockEntity(helper, tubeAt) instanceof LauncherBlockEntity tube) || !(blockEntity(helper, screen) instanceof PanelBlockEntity monitor)) {
+            throw assertFail("monitor or tube missing");
+        }
+        tube.magazine().setItem(0, new ItemStack(ModernWarfareRegistries.MISSILE_ITEM));
+        monitor.setMode(com.conasg.modernwarfare.mc.monitor.MonitorMode.STRIKE);
+        monitor.setStrikeTarget(helper.absolutePos(tubeAt.offset(500, 0, 0)));
+        monitor.setStrikeRoute(java.util.List.of(helper.absolutePos(tubeAt.offset(0, 0, 9000))));
+        if (monitor.launchStrikeSalvo(helper.getLevel()) != 0 || !tube.isLoaded() || !monitor.strikeState().status().equals("NO RANGE")) {
+            throw assertFail("it cannot fly that far, but the monitor says " + monitor.strikeState().status());
+        }
+        monitor.setStrikeRoute(java.util.List.of(helper.absolutePos(tubeAt.offset(0, 0, 400))));
+        if (monitor.launchStrikeSalvo(helper.getLevel()) != 1) {
+            throw assertFail("it should launch");
+        }
+        net.minecraft.world.phys.Vec3 from = net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(tubeAt));
+        CruiseMissileEntity missile = helper.getLevel().getEntitiesOfClass(CruiseMissileEntity.class, new net.minecraft.world.phys.AABB(from, from).inflate(4))
+                .stream().findFirst().orElseThrow(() -> assertFail("where is it?"));
+        helper.succeedWhen(() -> {
+            net.minecraft.world.phys.Vec3 moved = missile.position().subtract(from);
+            // Not further, as the land out there takes longer to make than the test takes
+            if (moved.z < 4 || Math.abs(moved.x) > 0.5) {
+                throw assertFail("it should be on its way to the corner, but moved " + moved);
+            }
+            CompoundTag saved = saveEntity(missile);
+            CompoundTag flight = saved.getCompoundOrEmpty("FlightData").getCompoundOrEmpty("OrdnanceFlight");
+            if (flight.getIntOr("Corners", 0) != 3 || flight.getDoubleOr("Along", 0) < 2) {
+                throw assertFail("the route should be saved: " + flight);
+            }
+            CruiseMissileEntity again = new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, helper.getLevel());
+            loadEntity(again, saved);
+            if (!saveEntity(again).getCompoundOrEmpty("FlightData").getCompoundOrEmpty("OrdnanceFlight").equals(flight)) {
+                throw assertFail("and be the same after loading");
+            }
+            again.discard();
+            missile.discard();
+        });
     }
 
     /** UAV mode on a monitor tracks nearby drones with live telemetry. */

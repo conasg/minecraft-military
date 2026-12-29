@@ -20,6 +20,7 @@ public record Sighting(String key, Kind kind, int x, int z, long tick) {
         LAUNCHER(TacticalPoi.Category.TARGET, false),
         JAMMER(TacticalPoi.Category.RADAR, false),
         VEHICLE(TacticalPoi.Category.TARGET, true),
+        MOBILE_AIR_DEFENCE(TacticalPoi.Category.SAM, true),
         PERSON(TacticalPoi.Category.INFANTRY, true);
 
         private final TacticalPoi.Category category;
@@ -72,6 +73,7 @@ public record Sighting(String key, Kind kind, int x, int z, long tick) {
     /** Whether whatever it marks has probably gone elsewhere by now. */
     public static boolean isStale(TacticalPoi poi, long now) {
         return isOpen(poi) && now - poi.createdAtTick() > STALE
-                && (poi.category() == TacticalPoi.Category.INFANTRY || poi.title().equals(Kind.VEHICLE.title()));
+                && (poi.category() == TacticalPoi.Category.INFANTRY || poi.title().equals(Kind.VEHICLE.title())
+                || poi.title().equals(Kind.MOBILE_AIR_DEFENCE.title()));
     }
 }

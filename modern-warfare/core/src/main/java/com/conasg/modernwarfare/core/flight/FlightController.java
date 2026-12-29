@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.GuidanceCommand;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.MissileState;
+import com.conasg.modernwarfare.core.TargetSource;
 import com.conasg.modernwarfare.core.guidance.GuidancePhase;
 import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.math.Geometry;
@@ -17,6 +18,7 @@ import com.conasg.modernwarfare.core.warhead.ImpactReport;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.core.warhead.WarheadRegistry;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -77,6 +79,7 @@ public final class FlightController implements Flight {
     private LaunchAttitude attitude; // null => the nose follows the direction of flight
     private RailLaunch rail;      // null => not on a launch rail, or its booster is spent
     private GentleTurn gentleTurn; // null => guidance steers directly
+    private FlightRoute route;     // null => straight to the target
     private boolean slowIgnition; // lit while nearly hanging still, so the nozzle has to do the steering
 
     /** Convenience constructor using the v1 default warhead (inert — no explosion). */
@@ -122,6 +125,37 @@ public final class FlightController implements Flight {
     /** Starts it off in the air, facing the way it goes: it turns onto its course in a wide curve. Call before the first step. */
     public void startInFlight() {
         gentleTurn = new GentleTurn(state.forward());
+    }
+
+    /** Sends it round by these places before it goes for the target. Call before the first step. */
+    public void follow(List<Vec3> corners) {
+        if (corners.isEmpty()) {
+            return;
+        }
+        List<Vec3> all = new ArrayList<>();
+        all.add(launchPos);
+        all.addAll(corners);
+        all.add(ctx.targetPos());
+        route = new FlightRoute(all, ctx.config());
+        if (attitude != null) {
+            attitude = new LaunchAttitude(heading().horizontalBearingTo(launchPos));
+        }
+    }
+
+    /** Puts it back on a route it was already flying, so far along. */
+    public void resume(List<Vec3> corners, double along) {
+        route = new FlightRoute(corners, ctx.config());
+        route.resumeAt(along);
+    }
+
+    /** The route it still follows, or null. */
+    public FlightRoute route() {
+        return route;
+    }
+
+    /** What guidance should head for now: the next stretch of the route, or else the target. */
+    private FlightContext heading() {
+        return route == null ? ctx : new FlightContext(TargetSource.fixed(route.next(state.position())), ctx.terrain(), ctx.config());
     }
 
     /** The launch it is still on, or null. */
@@ -227,13 +261,17 @@ public final class FlightController implements Flight {
 
     /** Choose this substep's command and transition phases when conditions are met. */
     private GuidanceCommand decideAndMaybeAdvancePhase() {
+        FlightContext way = heading();
+        if (route != null && route.isDone()) {
+            route = null;
+        }
         if (inShaft && state.position().y() >= shaftTop) {
             inShaft = false;
             leanFrom = phaseTime;
         }
         if (phaseIndex < 0) {
             GuidanceCommand cmd = inShaft ? GuidanceCommand.coast(Vec3.UP)
-                    : opening.update(state, ctx, phaseTime - leanFrom);
+                    : opening.update(state, way, phaseTime - leanFrom);
             if (opening.ignitionReady(state, ctx, phaseTime, launchY)) {
                 phaseIndex = 0;
                 phaseTime = 0;
@@ -250,8 +288,10 @@ public final class FlightController implements Flight {
             return GuidanceCommand.full(Vec3.UP);
         }
         GuidancePhase phase = phases.get(phaseIndex);
-        GuidanceCommand cmd = phase.guide(state, ctx, phaseTime);
-        if (phase.isComplete(state, ctx, phaseTime) && phaseIndex < phases.size() - 1) {
+        GuidanceCommand cmd = phase.guide(state, way, phaseTime);
+        // On a route it goes on cruising, even if that takes it past the target
+        boolean cruising = route != null && phaseIndex >= phases.size() - 3;
+        if (!cruising && phase.isComplete(state, phaseIndex == 0 ? way : ctx, phaseTime) && phaseIndex < phases.size() - 1) {
             phaseIndex++;
             phaseTime = 0;
             currentPhaseName = phases.get(phaseIndex).name();

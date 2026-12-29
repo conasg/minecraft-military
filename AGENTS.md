@@ -128,6 +128,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The heightmap only counts blocks in the `blocks_motion_no_leaves` tag. Add every new solid block to it, or missiles and rain pass through; `EcosystemInvariantsTest` checks.
 - `LevelTerrainSampler` sees through open trapdoors, which the heightmap calls solid. A cruise missile or interceptor climbs straight up until it is out of its shaft (`FlightController.shaftTop`, `SiloLaunchTest`).
 - Tube models, the round that shows in each bore, their block states and the hatch all come from `blender/build_launch_tubes.py`.
+- `FlightRoute` (`:core`) takes a cruise missile or attack drone round by the corners drawn on a Strike Monitor (`StrikeRouteDraft`). It only tells the guidance where to head; the map draws the same `SmoothLine`. Rockets and ballistic missiles ignore it. `FlightRouteTest` flies whole routes. Its corners and how far along it is are saved with the flight.
+- The Strike Monitor draws a ring of `FlakAim.REACH` round every hostile mark of the category SAM. A Recon Drone marks a vehicle with a radar on its turret as `MOBILE_AIR_DEFENCE`.
 - The siren's sound is a client loop (`SirenSound`) made by `blender/build_siren_sound.py`; it follows the block's `LIT` state.
 - GameTest arenas are smaller than that range, so call `setInterceptorTerrainForTesting`, which also removes the minimum. Use `spawnHoverTarget` when counting rockets: a fast missile that close can be missed, and the replacement shot is correct.
 - `SmokePuffs` draws all launch, trail and wreckage smoke. It dims itself under a shader pack, where bright smoke would glow, and draws dark puffs on an ordinary layer there, because a glow cannot darken.

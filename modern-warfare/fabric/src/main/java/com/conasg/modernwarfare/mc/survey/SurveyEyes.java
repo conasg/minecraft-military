@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.survey;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.survey.Sighting;
+import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.survey.SightingLog;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.CiwsBlockEntity;
@@ -55,7 +56,8 @@ final class SurveyEyes {
         AABB below = new AABB(at.getX() - sees, level.getMinY(), at.getZ() - sees, at.getX() + sees, drone.getY(), at.getZ() + sees);
         for (VehicleEntity one : level.getEntitiesOfClass(VehicleEntity.class, below, v -> v != drone && !v.damage().isWreck())) {
             if (!Iff.isFriendly(team, one) && isSeen(one.getX(), one.getZ(), at, sees, home) && isOpen(level, one.getBlockX(), Mth.ceil(one.getBoundingBox().maxY), one.getBlockZ())) {
-                log.see(new Sighting("entity/" + one.getUUID(), Sighting.Kind.VEHICLE, one.getBlockX(), one.getBlockZ(), now));
+                log.see(new Sighting("entity/" + one.getUUID(), one.spec().turret().flatMap(TurretSpec::radar).isPresent()
+                        ? Sighting.Kind.MOBILE_AIR_DEFENCE : Sighting.Kind.VEHICLE, one.getBlockX(), one.getBlockZ(), now));
             }
         }
         for (Player one : level.getEntitiesOfClass(Player.class, below, p -> !p.isSpectator() && !p.isInvisible() && !p.isPassenger())) {

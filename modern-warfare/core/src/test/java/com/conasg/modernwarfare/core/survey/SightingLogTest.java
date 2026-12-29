@@ -73,6 +73,9 @@ class SightingLogTest {
         TacticalPoi truck = new Sighting("entity/1", Sighting.Kind.VEHICLE, 0, 0, 100).poi(TEAM);
         assertFalse(Sighting.isStale(truck, 100 + Sighting.STALE / 2));
         assertTrue(Sighting.isStale(truck, 101 + Sighting.STALE));
+        TacticalPoi gepard = new Sighting("entity/2", Sighting.Kind.MOBILE_AIR_DEFENCE, 0, 0, 100).poi(TEAM);
+        assertEquals(TacticalPoi.Category.SAM, gepard.category());
+        assertTrue(Sighting.isStale(gepard, 101 + Sighting.STALE));
         assertFalse(Sighting.isStale(radar(100).poi(TEAM), 101 + Sighting.STALE), "a radar stays where it is");
     }
 }

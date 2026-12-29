@@ -68,6 +68,9 @@ public final class MonitorViewState {
     @Nullable
     private BlockPos lastSyncedTarget;
 
+    /** The way to the target. */
+    public final StrikeRouteDraft route = new StrikeRouteDraft();
+
     // UAV app selection
     public int selectedDroneId = -1;
 
