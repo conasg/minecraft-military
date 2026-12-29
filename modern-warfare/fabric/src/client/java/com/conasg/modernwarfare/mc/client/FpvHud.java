@@ -36,7 +36,7 @@ public final class FpvHud {
             if (reasonTicks > 0) {
                 reasonTicks--;
                 FpvNoiseRenderer.draw(g, w, h, Math.min(1f, reasonTicks / 40f));
-                g.centeredText(mc.font, reason, w / 2, h / 2 - 4, OSD_WHITE);
+                overStatic(g, mc, reason, w / 2, h / 2 - 4);
                 return true;
             }
             return false;
@@ -51,12 +51,18 @@ public final class FpvHud {
         }
 
         if (signal < 0.06f) {
-            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.fpv.no_signal"),
-                    w / 2, h / 2 - 4, OSD_WHITE);
+            overStatic(g, mc, Component.translatable("gui.modern_warfare.fpv.no_signal"), w / 2, h / 2 - 4);
         } else if (drone != null && mc.player != null) {
             drawOsd(g, mc, drone, w, h, signal);
         }
         return true;
+    }
+
+    /** Text on a dark plate, as nobody could read it in the middle of the noise. */
+    private static void overStatic(GuiGraphicsExtractor g, Minecraft mc, Component text, int x, int y) {
+        int half = mc.font.width(text) / 2 + 6;
+        g.fill(x - half, y - 5, x + half, y + 13, 0xD0101010);
+        g.centeredText(mc.font, text, x, y, OSD_WHITE);
     }
 
     private static void drawOsd(GuiGraphicsExtractor g, Minecraft mc, DroneEntity drone,
@@ -108,7 +114,7 @@ public final class FpvHud {
         Component lnk = Component.translatable("gui.modern_warfare.fpv.link", (int) (signal * 100));
         g.text(mc.font, lnk, w - 8 - mc.font.width(lnk), 22, OSD_DIM, true);
         String activeMode = drone.activeLinkLabel();
-        int modeColor = activeMode.startsWith("SAT") ? 0xFF60E8FF
+        int modeColor = activeMode.equals(DroneEntity.JAMMED) ? 0xFFFFB000 : activeMode.startsWith("SAT") ? 0xFF60E8FF
                 : (activeMode.startsWith("RF-L") ? 0xFF70F090 : OSD_DIM);
         g.text(mc.font, activeMode, w - 8 - mc.font.width(activeMode), 33, modeColor, true);
 

@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderers;
+import net.minecraft.util.LightCoordsUtil;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -42,7 +43,11 @@ public final class GunMeshes {
     private final ObjEntityMesh cover;
     @Nullable
     private final ObjEntityMesh bipod;
+    /** Of a jammer only: what shines on it while it is on. */
+    @Nullable
+    private final ObjEntityMesh lamps;
     private final RenderType paint;
+    private final RenderType glow;
 
     private GunMeshes(GunKind kind) {
         var files = Minecraft.getInstance().getResourceManager();
@@ -50,10 +55,12 @@ public final class GunMeshes {
         magazine = ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_magazine.obj"));
         cover = kind.isBeltFed() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_cover.obj")) : null;
         bipod = kind.isBeltFed() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_bipod.obj")) : null;
+        lamps = kind.jams() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_lamps.obj")) : null;
+        glow = RenderTypes.eyes(ModernWarfare.id("textures/entity/" + kind.id() + ".png"));
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + kind.id() + ".png"));
     }
 
-    static GunMeshes of(GunKind kind) {
+    public static GunMeshes of(GunKind kind) {
         return ALL.computeIfAbsent(kind, GunMeshes::new);
     }
 
@@ -82,6 +89,12 @@ public final class GunMeshes {
         pose.translate(0, -y, -z);
         part.submitWhole(pose, out, paint, light);
         pose.popPose();
+    }
+
+    public void submitLamps(PoseStack pose, SubmitNodeCollector out) {
+        if (lamps != null) {
+            lamps.submitWhole(pose, out, glow, LightCoordsUtil.FULL_BRIGHT);
+        }
     }
 
     void submitMagazine(PoseStack pose, SubmitNodeCollector out, int light) {

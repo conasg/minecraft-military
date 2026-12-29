@@ -9,7 +9,6 @@ their feet and the screw at the collar, so that one slides into the other. Their
 MortarRenderer. The round points along -Z, like everything that flies.
 """
 
-import copy
 import math
 import sys
 from pathlib import Path
@@ -17,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mathutils import Matrix  # noqa: E402
 
-from build_rifle import picture  # noqa: E402
+from build_rifle import dimmed, picture  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
 
 PIVOT, TUBE = 0.10, 1.20
@@ -131,14 +130,6 @@ def standing(s: Sheet, name: str, loft: float) -> Part:
     screw(s, p, Matrix.Translation((0, y, z)) @ down @ Matrix.Translation((0, 0, 0)))
     legs(s, p, Matrix.Translation((0, 0, FEET)) @ down @ Matrix.Translation((0, 0, 0.0575)))
     sight(s, p, Matrix.Translation((0, y, z)))
-    return p
-
-
-def dimmed(p: Part, by: float) -> Part:
-    """For its picture, which comes out brighter than the model."""
-    p.sheet = copy.copy(p.sheet)
-    p.sheet.px = p.sheet.px.copy()
-    p.sheet.px[..., :3] *= by
     return p
 
 

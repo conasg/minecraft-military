@@ -10,7 +10,7 @@ public enum ReloadStep {
     OUT(0.20, 0.28),
     IN(0.70, 0.60),
     CLOSE(Double.NaN, 0.83),
-    /** Only after the last round. The bolt goes home, or is pulled back by its handle. */
+    /** Only after the last round. The bolt goes home, or is pulled back by its handle. A jammer is switched on again. */
     BOLT(1.08, 1.06);
 
     private final double magazine;

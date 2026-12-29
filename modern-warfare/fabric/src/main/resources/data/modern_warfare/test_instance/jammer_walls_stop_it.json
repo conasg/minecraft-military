@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:jammer_walls_stop_it",
+  "environment": "modern_warfare:jammer_walls_stop_it",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 400,
+  "sky_access": true
+}

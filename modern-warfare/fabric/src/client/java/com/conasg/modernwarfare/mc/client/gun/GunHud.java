@@ -1,7 +1,9 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.mc.client.jammer.JammerHud;
 import com.conasg.modernwarfare.mc.gun.GunItem;
+import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -39,6 +41,15 @@ public final class GunHud {
             g.text(mc.font, Component.translatable("gui.modern_warfare.gun.range", (int) GunHands.range()), x, y, WHITE, true);
             g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (rounds == 0 ? "fired" : trouble == null ? "ready" : trouble)),
                     x, y + 10, rounds == 0 ? GREY : trouble == null ? GREEN : AMBER, true);
+            return;
+        }
+        if (kind.jams()) {
+            int percent = JammerBatteryItem.percent(stack);
+            boolean on = GunHands.isTransmitting();
+            g.text(mc.font, Component.translatable("gui.modern_warfare.jammer.battery", percent), x, y, percent <= 15 ? RED : WHITE, true);
+            g.text(mc.font, Component.translatable("gui.modern_warfare.jammer." + (GunHands.isReloading() ? "changing" : on ? "on" : rounds == 0 ? "empty" : "ready")),
+                    x, y + 10, GunHands.isReloading() ? AMBER : on ? GREEN : GREY, true);
+            JammerHud.draw(g, on, GunHands.aimed(1.0f));
             return;
         }
         String loaded = Integer.toString(rounds);

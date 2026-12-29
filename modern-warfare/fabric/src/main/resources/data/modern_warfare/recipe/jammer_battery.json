@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CPC",
+    "PRP",
+    "PRP"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "P": "#c:plates/steel",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "modern_warfare:jammer_battery",
+    "count": 1
+  }
+}

@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.gun;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.ReloadStep;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
+import com.conasg.modernwarfare.mc.client.jammer.JammerSound;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.geom.ModelPart;
@@ -12,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -90,7 +92,7 @@ public final class GunStance {
             busyAt = now;
         }
         float tube = !kind.locksOn() || !empty ? -1 : reload >= 0 ? reload : reloaded > 0.9f && now - busyAt < NEWS ? 1 : -1;
-        boolean up = avatar.isUsingItem() || now - shotAt < ALERT || reload >= 0;
+        boolean up = avatar.isUsingItem() || now - shotAt < ALERT || reload >= 0 || (avatar instanceof Player player && JammerSound.isOn(player));
         raised = Math.clamp(raised + (up ? passed / RISES : -passed / SINKS), 0, 1);
         if (now - shotAt < 1) {
             raised = 1; // nobody fires at their own feet

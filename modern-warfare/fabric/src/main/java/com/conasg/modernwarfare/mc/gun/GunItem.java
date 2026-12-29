@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.gun;
 
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -31,7 +32,7 @@ public final class GunItem extends Item {
     private final GunKind kind;
 
     public GunItem(Properties properties, GunKind kind) {
-        super((kind.isThrownAway() ? properties.component(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine()) : properties).stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isBeltFed() || kind.hasScope() || kind.isLauncher() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
+        super((kind.isThrownAway() || kind.jams() ? properties.component(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine()) : properties).stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isBeltFed() || kind.hasScope() || kind.isLauncher() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
         this.kind = kind;
     }
 
@@ -56,15 +57,16 @@ public final class GunItem extends Item {
             case ANTI_TANK_LAUNCHER -> ModernWarfareRegistries.ANTI_TANK_LAUNCHER;
             case JAVELIN -> ModernWarfareRegistries.JAVELIN_TUBE;
             case STINGER -> ModernWarfareRegistries.STINGER_TUBE;
+            case DRONE_JAMMER -> ModernWarfareRegistries.JAMMER_BATTERY;
         };
     }
 
-    /** How many loose rounds for it somebody carries. */
+    /** How many loose rounds for it somebody carries, or batteries with anything in them. */
     public static int carried(Player player, GunKind kind) {
         int found = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
-            found += stack.is(ammunition(kind)) ? stack.getCount() : 0;
+            found += stack.is(ammunition(kind)) && (!kind.jams() || rounds(stack) > 0) ? stack.getCount() : 0;
         }
         return found;
     }
@@ -101,9 +103,31 @@ public final class GunItem extends Item {
     }
 
     @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return kind.jams() && rounds(stack) < kind.magazine();
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        return JammerBatteryItem.barWidth(stack);
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return JammerBatteryItem.barColor(stack);
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
+        if (kind.jams()) {
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.jammer.battery", JammerBatteryItem.percent(stack)).withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.jammer.use", Component.keybind("key.attack")).withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.jammer.reload", Component.keybind("key.modern_warfare.gun_reload")).withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.jammer.charge", Component.keybind("key.use")).withStyle(ChatFormatting.GRAY));
+            return;
+        }
         if (kind.isThrownAway()) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.once").withStyle(ChatFormatting.GRAY));
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.aim", Component.keybind("key.use"), Component.keybind("key.attack"))

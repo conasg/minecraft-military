@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:jammer_breaks_the_link",
+  "environment": "modern_warfare:jammer_breaks_the_link",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 800,
+  "sky_access": true
+}

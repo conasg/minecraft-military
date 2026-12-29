@@ -36,6 +36,16 @@ public final class GunTubeLayer extends RenderLayer<AvatarRenderState, PlayerMod
         });
     }
 
+    /** Moves to where the gun in somebody's hand is, as the game does with whatever is in one. */
+    public static void toGun(PoseStack pose, PlayerModel model, AvatarRenderState state) {
+        model.translateToHand(state, state.mainArm, pose);
+        pose.rotate(Axis.XP.rotationDegrees(-90));
+        pose.rotate(Axis.YP.rotationDegrees(180));
+        pose.translate((state.mainArm == HumanoidArm.RIGHT ? 1 : -1) / 16f, 2 / 16f, -10 / 16f);
+        pose.translate(0, UP, 0);
+        pose.scale(SIZE, SIZE, SIZE);
+    }
+
     @Override
     public void submit(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState state, float yaw, float pitch) {
         GunStance.Pose stance = GunStance.of(state);
@@ -47,13 +57,7 @@ public final class GunTubeLayer extends RenderLayer<AvatarRenderState, PlayerMod
             return;
         }
         pose.pushPose();
-        getParentModel().translateToHand(state, state.mainArm, pose);
-        // From here on as the game does with whatever is in a hand
-        pose.rotate(Axis.XP.rotationDegrees(-90));
-        pose.rotate(Axis.YP.rotationDegrees(180));
-        pose.translate((state.mainArm == HumanoidArm.RIGHT ? 1 : -1) / 16f, 2 / 16f, -10 / 16f);
-        pose.translate(0, UP, 0);
-        pose.scale(SIZE, SIZE, SIZE);
+        toGun(pose, getParentModel(), state);
         double[] by = motion.carried(stance.tube(), true);
         by[0] *= CLOSER;
         GunView.carry(pose, by);

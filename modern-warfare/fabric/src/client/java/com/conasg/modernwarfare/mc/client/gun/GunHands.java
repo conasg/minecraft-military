@@ -18,6 +18,7 @@ import com.conasg.modernwarfare.mc.gun.BlastRoom;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.gun.GunRest;
+import com.conasg.modernwarfare.mc.jammer.DroneJamming;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -80,6 +81,10 @@ public final class GunHands {
     /** See {@link #trouble()}. */
     @Nullable
     private static String trouble;
+    /** Whether the player's jammer is on, and ticks until the server is told so again. */
+    private static boolean transmitting;
+    private static int tellAgain;
+    private static final int TELLS_EVERY = 10;
     private static long lastFrame;
 
     private GunHands() {
@@ -117,6 +122,11 @@ public final class GunHands {
     /** Whether the attack button is a trigger now. */
     public static boolean hasTrigger() {
         return held() != null;
+    }
+
+    /** Whether the jammer in the player's hands is on. */
+    public static boolean isTransmitting() {
+        return transmitting;
     }
 
     static boolean isReloading() {
@@ -286,6 +296,7 @@ public final class GunHands {
             TRIGGER.release();
             RECOIL.settle();
             GunCamera.reset();
+            transmit(false);
         }
         if (kind == null || player == null) {
             run = 0;
@@ -334,7 +345,13 @@ public final class GunHands {
         }
         boolean ready = rounds > 0 && reload < 0 && !lowered;
         boolean trigger = mc.gui.screen() == null && mc.options.keyAttack.isDown();
-        if (TRIGGER.tick(kind, automatic, trigger, tapped, ready)) {
+        if (kind.jams()) {
+            transmit(ready && trigger);
+            sinceShot = transmitting ? 0 : sinceShot;
+            if (tapped && rounds == 0 && reload < 0 && awaited == 0) {
+                reload(player, kind, rounds);
+            }
+        } else if (TRIGGER.tick(kind, automatic, trigger, tapped, ready)) {
             fire(player, kind, stack, rounds);
         } else if (tapped && rounds == 0 && !kind.isThrownAway() && reload < 0 && awaited == 0) {
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.6f, 1.0f);
@@ -357,6 +374,17 @@ public final class GunHands {
         }
         run = Math.clamp(run + (player.isSprinting() && !aiming && sinceShot >= RAISED && reload < 0 ? 0.2f : -0.34f), 0, 1);
         GunCamera.tickAudio();
+    }
+
+    private static void transmit(boolean on) {
+        tellAgain = on && transmitting ? tellAgain - 1 : 0;
+        if (on != transmitting || (on && tellAgain <= 0)) {
+            tellAgain = TELLS_EVERY;
+            if (ClientPlayNetworking.canSend(DroneJamming.Transmit.TYPE)) {
+                ClientPlayNetworking.send(new DroneJamming.Transmit(on));
+            }
+        }
+        transmitting = on;
     }
 
     /** Applies launch recoil when the server confirms a Javelin shot. */
@@ -387,7 +415,11 @@ public final class GunHands {
         if (reload >= 0 || awaited > 0) {
             return;
         }
-        if (!player.hasInfiniteMaterials() && GunItem.carried(player, kind) == 0) {
+        if (!GunHandling.hasMore(player, kind, player.getMainHandItem())) {
+            if (kind.jams()) {
+                player.sendOverlayMessage(Component.translatable("message.modern_warfare.jammer.no_battery"));
+                return;
+            }
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.gun.no_rounds",
                     Component.translatable(GunItem.ammunition(kind).getDescriptionId())));
             return;

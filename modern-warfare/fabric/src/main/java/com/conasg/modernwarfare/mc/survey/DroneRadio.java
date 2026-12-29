@@ -5,6 +5,7 @@ import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.RadioPropagation;
 import com.conasg.modernwarfare.core.comms.RfAttenuation;
 import com.conasg.modernwarfare.mc.comms.CommsWorldRegistry;
+import com.conasg.modernwarfare.mc.jammer.DroneJamming;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -73,6 +74,7 @@ public final class DroneRadio {
         if (antenna.linked()) {
             best = Math.max(best, antenna.signalPercent() / 100.0);
         }
+        best *= 1 - DroneJamming.interference(vehicle);
         return best < RfAttenuation.SQUELCH_CUTOFF ? 0 : Math.clamp(Math.round(best * 100), 1, 100);
     }
 

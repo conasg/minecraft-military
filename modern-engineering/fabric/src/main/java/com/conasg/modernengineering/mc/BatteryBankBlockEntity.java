@@ -51,6 +51,16 @@ public final class BatteryBankBlockEntity extends BlockEntity implements Network
         return (int) Math.round((buffer.getAmount() * 100.0) / CAPACITY);
     }
 
+    /** Takes out up to this much at once, for something that is held against it. Returns how much there was. */
+    public long draw(long wanted) {
+        long taken = Math.min(wanted, buffer.getAmount());
+        if (taken > 0L) {
+            buffer.setStored(buffer.getAmount() - taken);
+            setChanged();
+        }
+        return taken;
+    }
+
     /** Drains the entire battery bank to zero (triggered by an EMP pulse). */
     public void drainByEmp() {
         if (buffer.getAmount() > 0L) {

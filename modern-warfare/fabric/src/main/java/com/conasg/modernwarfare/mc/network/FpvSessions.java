@@ -4,6 +4,7 @@ import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.RadioPropagation;
 import com.conasg.modernwarfare.core.drone.LinkQuality;
+import com.conasg.modernwarfare.mc.jammer.DroneJamming;
 import com.conasg.modernwarfare.mc.DroneControllerItem;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -30,6 +31,9 @@ import java.util.UUID;
 public final class FpvSessions {
 
     public static final String REASON_SIGNAL_LOST = "gui.modern_warfare.fpv.reason.signal_lost";
+    public static final String REASON_JAMMED = "gui.modern_warfare.fpv.reason.jammed";
+    /** From here on the pilot is told why the signal is bad. */
+    private static final double SHOWS_JAMMING = 0.1;
     public static final String REASON_LINK_CLOSED = "gui.modern_warfare.fpv.reason.link_closed";
     public static final String REASON_LANDING = "gui.modern_warfare.fpv.reason.landing";
     public static final String REASON_BATTERY_DEAD = "gui.modern_warfare.fpv.reason.battery_dead";
@@ -170,7 +174,7 @@ public final class FpvSessions {
         }
         if (drone.hasLostLink() || !playerId.equals(drone.operator())) {
             return closeActiveSession(player, session, drone.batteryCharge() <= 0
-                    ? REASON_BATTERY_DEAD : REASON_SIGNAL_LOST);
+                    ? REASON_BATTERY_DEAD : DroneJamming.interference(drone) >= 1 ? REASON_JAMMED : REASON_SIGNAL_LOST);
         }
         boolean holding = player.getMainHandItem().getItem() instanceof DroneControllerItem
                 && drone.getUUID().equals(player.getMainHandItem().get(ModernWarfareRegistries.PAIRED_DRONE));
@@ -219,7 +223,8 @@ public final class FpvSessions {
                 case SHORT, NONE -> "RF-S 150m";
             };
         }
-        drone.setActiveLinkLabel(badge);
+        double jam = Math.max(drone.jamInterference(), DroneJamming.interference(drone));
+        drone.setActiveLinkLabel(jam > SHOWS_JAMMING ? DroneEntity.JAMMED : badge);
 
         // Smooth through dwell tracker (0m = full quality, >100m = dead link)
         double syntheticDist = bestRaw <= 0.01 ? 200.0 : (1.0 - bestRaw) * 100.0;
@@ -227,7 +232,7 @@ public final class FpvSessions {
         if (bestRaw > 0.01) {
             quality = Math.min(quality, bestRaw);
         }
-        double jammedQuality = Math.max(0.0, quality * (1.0 - drone.jamInterference()));
+        double jammedQuality = Math.max(0.0, quality * (1.0 - jam));
         drone.setSignal(jammedQuality);
         if (!session.tracker.lost()) {
             return false;

@@ -74,7 +74,7 @@ Not in the mod yet. Napalm is the nearest thing.
 | Guns (done, see `INFANTRY.md`; a thermal scope is still to come) | Rifle (HK416), light machine gun (FN Minimi), marksman rifle (HK417) | Bullets from the vehicles' machine guns (`Shells`) |
 | Rockets and missiles (done, see `INFANTRY.md`) | AT4, Javelin, Stinger | The TOW and Hellfire, the anti-air rocket, decoys and warnings |
 | Mortar (done, see `INFANTRY.md`) | 81 mm mortar | The howitzer's flight and the tablet's FIRE page |
-| Other | Directed drone jammer | The EM jammer |
+| Drone jammer (done, see `INFANTRY.md`) | Handheld, directed | The EM jammer |
 
 **Mines**
 - Using something on a mine buries it a little at a time, until only a small part sticks out (done, with a shovel).

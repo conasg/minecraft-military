@@ -77,6 +77,12 @@ public final class ModernWarfareGameTests {
         reg("gun_launchers_can_be_made", gunGameTests::launchersCanBeMade);
         reg("gun_stinger_locks_air_only", gunGameTests::stingerLocksAirOnly);
         reg("gun_machine_gun_rests_and_reloads", gunGameTests::machineGunRestsAndReloads);
+        JammerGameTests jammerGameTests = new JammerGameTests();
+        reg("jammer_breaks_the_link", jammerGameTests::breaksTheLink);
+        reg("jammer_walls_stop_it", jammerGameTests::wallsStopIt);
+        reg("jammer_batteries_are_swapped_and_charged", jammerGameTests::batteriesAreSwappedAndCharged);
+        reg("jammer_can_be_made", jammerGameTests::canBeMade);
+        reg("jammer_turns_an_attack_drone_away", jammerGameTests::turnsAnAttackDroneAway);
         ObstacleGameTests obstacleGameTests = new ObstacleGameTests();
         reg("obstacle_wire_is_laid_in_a_row", obstacleGameTests::wireIsLaidInARow);
         reg("obstacle_wire_cuts_whoever_moves", obstacleGameTests::wireCutsWhoeverMoves);
@@ -115,6 +121,7 @@ public final class ModernWarfareGameTests {
         reg("survey_drone_camera_goes_where_clicked", surveyGameTests::droneCameraGoesWhereClicked);
         reg("survey_drone_goes_on_after_a_reload", surveyGameTests::droneGoesOnAfterAReload);
         reg("survey_drone_keeps_what_it_finds_until_heard", surveyGameTests::droneKeepsWhatItFindsUntilHeard);
+        reg("survey_drone_comes_home_when_jammed", surveyGameTests::droneComesHomeWhenJammed);
         reg("survey_drone_is_pushed_by_hand", surveyGameTests::droneIsPushedByHand);
         reg("survey_landing_pad_is_laid", surveyGameTests::landingPadIsLaid);
         reg("survey_drone_keeps_its_wings_out_of_walls", surveyGameTests::droneKeepsItsWingsOutOfWalls);

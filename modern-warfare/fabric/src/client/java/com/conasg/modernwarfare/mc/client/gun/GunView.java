@@ -21,7 +21,7 @@ import org.joml.Vector3f;
 /**
  * The gun as its owner sees it, with both hands on it. The numbers of the sight must match {@code build_rifle.py}
  * {@code build_machine_gun.py}, {@code build_marksman_rifle.py}, {@code build_anti_tank_launcher.py}, {@code build_javelin.py}
- * and {@code build_stinger.py}. The red
+ * and {@code build_stinger.py}. The drone jammer has the rifle's sight in the same place. The red
  * dot is where the line from the eye along the barrel crosses the glass, so it stays true however the gun moves.
  */
 public final class GunView {
@@ -68,7 +68,7 @@ public final class GunView {
 
         static Hold of(GunKind kind) {
             return switch (kind) {
-                case ASSAULT_RIFLE -> RIFLE;
+                case ASSAULT_RIFLE, DRONE_JAMMER -> RIFLE;
                 case LIGHT_MACHINE_GUN -> MACHINE_GUN;
                 case MARKSMAN_RIFLE -> MARKSMAN;
                 case ANTI_TANK_LAUNCHER -> LAUNCHER;
@@ -143,6 +143,9 @@ public final class GunView {
 
         GunMeshes meshes = GunMeshes.of(kind);
         meshes.submitGun(pose, out, light, (float) motion.cover(share), GunHands.rested(partial));
+        if (GunHands.isTransmitting()) {
+            meshes.submitLamps(pose, out);
+        }
         Vector3f left = vector(reload < 0 ? motion.front() : motion.hand(share, empty));
         pose.pushPose();
         if (reload >= 0) {

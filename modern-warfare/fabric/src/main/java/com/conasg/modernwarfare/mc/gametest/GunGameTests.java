@@ -301,7 +301,7 @@ public final class GunGameTests {
         return tank;
     }
 
-    private static void lookAt(ServerPlayer player, Vec3 target) {
+    static void lookAt(ServerPlayer player, Vec3 target) {
         Vec3 way = target.subtract(player.getEyePosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()));
@@ -435,7 +435,7 @@ public final class GunGameTests {
         helper.succeed();
     }
 
-    private static void makes(GameTestHelper helper, Item wanted, String... table) {
+    static void makes(GameTestHelper helper, Item wanted, String... table) {
         CraftingInput input = CraftingInput.of(3, 3, Stream.of(table).map(id -> new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)))).toList());
         ItemStack made = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
                 .map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);

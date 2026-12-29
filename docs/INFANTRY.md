@@ -131,6 +131,23 @@ The same idea against aircraft, drones and missiles. The gripstock is kept, and 
 - **Cost:** less than the Javelin. The gripstock takes an IFF transponder, two circuit boards and a guidance computer, but no thermal optics. Every
   tube takes another guidance computer, and gunpowder instead of TNT.
 
+## Drone Jammer
+
+It looks like a rifle with a wide, flat aerial. It fires nothing: it drowns out the radio of a drone in front of it.
+
+- **Use:** hold left click with the drone in the beam. The four corners on the screen show how wide that is, 12° to each side. Right click
+  brings up the sight, which is not needed. A bar shows how far the drone's link is worn down.
+- **Time:** about 3 s for an ordinary drone up to 100 blocks away, and longer beyond that. It ends at 250 blocks. Two jammers are faster than one.
+- **What the pilot sees:** "JAMMED" and more and more static. Out of the beam the picture is clear again within 4 s.
+- **What happens then:** a small drone lands itself. Recon and Combat Drones are steadier. They lose touch with their people and do what they
+  always do then. An attack drone listens to satellites only, takes twice as long, and then wanders off and comes down.
+- **Protection:** an ECCM drone holds out for 20 s. With a satellite link as well, one battery is not enough.
+- **What stops it:** walls and hills, but not leaves, glass or smoke.
+- **Friend or foe:** it makes no difference between them, but leaves alone whatever is outside the beam. Cruise missiles do not mind it.
+- **Battery:** lasts for a minute. `R` puts in the fullest one carried and keeps the old one. Using the jammer or a battery on a Battery Bank
+  charges it at once, for up to 2,400 E.
+- Everybody nearby sees it raised with its lamps lit, and hears a quiet hum.
+
 ## Mortar (81 mm)
 
 It folds up into one item. Put it on the ground and it faces the way you look. Sneak and use it with an empty hand to pick it up again. It

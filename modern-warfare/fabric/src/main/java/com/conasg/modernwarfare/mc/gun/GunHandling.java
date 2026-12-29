@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import com.conasg.modernwarfare.mc.team.TeamManager;
 import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.ShellPayloads;
@@ -31,6 +32,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
@@ -119,6 +121,9 @@ public final class GunHandling {
         }
         Hands hands = HANDS.computeIfAbsent(player.getUUID(), id -> new Hands());
         GunKind kind = gun.kind();
+        if (kind.jams()) {
+            return false; // see DroneJamming
+        }
         if (kind.locksOn()) {
             if (hands.reload >= 0 || !isAimed(player, kind)) {
                 return false;
@@ -191,7 +196,7 @@ public final class GunHandling {
         ItemStack stack = player.getMainHandItem();
         Hands hands = HANDS.computeIfAbsent(player.getUUID(), id -> new Hands());
         if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || gun.kind().isThrownAway() || hands.reload >= 0 || GunItem.rounds(stack) >= gun.kind().magazine()
-                || (!player.hasInfiniteMaterials() && GunItem.carried(player, gun.kind()) == 0)) {
+                || !hasMore(player, gun.kind(), stack)) {
             return false;
         }
         hands.kind = gun.kind();
@@ -200,6 +205,11 @@ public final class GunHandling {
         hands.reload = 0;
         player.setAttached(RELOADING, hands.kind.reloadTicks(hands.empty));
         return true;
+    }
+
+    /** Whether somebody has anything to put into their gun. A battery must have more in it than the one that comes out. */
+    public static boolean hasMore(Player player, GunKind kind, ItemStack gun) {
+        return player.hasInfiniteMaterials() || (kind.jams() ? JammerBatteryItem.fullest(player, gun) >= 0 : GunItem.carried(player, kind) > 0);
     }
 
     /** How many ticks this player's reload takes, or 0 if they are not at one. */
@@ -273,6 +283,10 @@ public final class GunHandling {
     }
 
     private static void fill(ServerPlayer player, ItemStack gun, GunKind kind) {
+        if (kind.jams()) {
+            JammerBatteryItem.swap(player, gun);
+            return;
+        }
         int wanted = kind.magazine() - GunItem.rounds(gun);
         int missing = player.hasInfiniteMaterials() ? 0 : wanted;
         for (int i = 0; i < player.getInventory().getContainerSize() && missing > 0; i++) {
@@ -293,7 +307,7 @@ public final class GunHandling {
             case OUT -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOX_OUT : ModernWarfareSounds.RIFLE_MAGAZINE_OUT;
             case IN -> kind.locksOn() ? ModernWarfareSounds.JAVELIN_TUBE_IN : belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOX_IN : ModernWarfareSounds.RIFLE_MAGAZINE_IN;
             case CLOSE -> ModernWarfareSounds.LIGHT_MACHINE_GUN_CLOSE;
-            case BOLT -> belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOLT : ModernWarfareSounds.RIFLE_BOLT;
+            case BOLT -> kind.jams() ? ModernWarfareSounds.JAMMER_START : belt ? ModernWarfareSounds.LIGHT_MACHINE_GUN_BOLT : ModernWarfareSounds.RIFLE_BOLT;
         };
     }
 }

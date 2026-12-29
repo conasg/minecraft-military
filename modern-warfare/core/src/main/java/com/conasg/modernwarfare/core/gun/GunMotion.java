@@ -18,7 +18,8 @@ public final class GunMotion {
     private static final Map<GunKind, GunMotion> ALL = new EnumMap<>(Map.of(
             GunKind.ASSAULT_RIFLE, rifle(GunKind.ASSAULT_RIFLE, new double[] {-0.012, -0.034, -0.300}, new double[] {-0.006, -0.130, -0.105}, 1),
             GunKind.MARKSMAN_RIFLE, rifle(GunKind.MARKSMAN_RIFLE, new double[] {-0.012, -0.012, -0.330}, new double[] {-0.006, -0.112, -0.100}, 1.25), GunKind.LIGHT_MACHINE_GUN, machineGun(),
-            GunKind.ANTI_TANK_LAUNCHER, launcher(), GunKind.JAVELIN, javelin(), GunKind.STINGER, stinger()));
+            GunKind.ANTI_TANK_LAUNCHER, launcher(), GunKind.JAVELIN, javelin(), GunKind.STINGER, stinger(),
+            GunKind.DRONE_JAMMER, rifle(GunKind.DRONE_JAMMER, new double[] {-0.012, -0.030, -0.270}, new double[] {-0.006, -0.100, -0.115}, 1.2)));
 
     /** A launcher's tube, from upright on the back to level. */
     private static final Track TUBE_TIPS = new Track(new double[] {FETCHED, 72}, new double[] {0.42, 68}, new double[] {0.54, 28},

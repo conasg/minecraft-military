@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:survey_drone_comes_home_when_jammed",
+  "environment": "modern_warfare:survey_drone_comes_home_when_jammed",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 2400,
+  "sky_access": true
+}

@@ -9,6 +9,7 @@ The muzzle points along -Z, +Y is up and the origin is where the grip meets the 
 match GunView, which looks through the sight and draws the magazine coming out.
 """
 
+import copy
 import math
 import sys
 from pathlib import Path
@@ -29,8 +30,8 @@ MUZZLE = -0.60
 BLACK, DARK, METAL, POLYMER = "393c3f", "1f2123", "53585c", "4e4f45"
 
 
-def paint() -> Sheet:
-    s = Sheet(416, 128)
+def paint(size: int = 128) -> Sheet:
+    s = Sheet(416, size)
     upper = s.region("upper", 0, 0, 64, 20, BLACK, 0.04)
     upper.rows((0,), 1.35).rows((19,), 0.6)
     upper.rect(26, 7, 16, 6, DARK).rect(27, 8, 14, 1, "4a4f52").rect(48, 9, 3, 3, METAL)
@@ -197,6 +198,14 @@ def picture(name: str, parts, size: int = 32, tilt: float = 40.0) -> None:
             else:
                 pixels += [0.0] * 4
     write_png(ASSETS / "textures" / "item" / f"{name}.png", size, size, pixels)
+
+
+def dimmed(p: Part, by: float) -> Part:
+    """For its picture, which comes out brighter than the model."""
+    p.sheet = copy.copy(p.sheet)
+    p.sheet.px = p.sheet.px.copy()
+    p.sheet.px[..., :3] *= by
+    return p
 
 
 def main() -> None:

@@ -1,5 +1,10 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
+import com.conasg.modernwarfare.mc.client.jammer.JammerHud;
+import com.conasg.modernwarfare.mc.client.jammer.JammerLampLayer;
+import com.conasg.modernwarfare.mc.client.jammer.JammerSound;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
 /** Sets up everything about guns on the player's side. */
 public final class GunClient {
 
@@ -10,5 +15,8 @@ public final class GunClient {
         GunHands.register();
         GunCamera.register();
         GunMeshes.register();
+        JammerHud.register();
+        JammerLampLayer.register();
+        ClientTickEvents.END_CLIENT_TICK.register(JammerSound::tick);
     }
 }

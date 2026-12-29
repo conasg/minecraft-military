@@ -30,7 +30,13 @@ public enum GunKind {
      * A gripstock with an open ring sight and IFF antenna, on a tube with a heat-seeking missile against aircraft and drones.
      * The gripstock is kept and the tube thrown away. Its model is built by {@code build_stinger.py}.
      */
-    STINGER(ShellKind.STINGER, 1, 20, Fire.SINGLE, 80, 80, 0, 5.0, 0.35, 0.2, 1.5, 12, 0.6, 0.35);
+    STINGER(ShellKind.STINGER, 1, 20, Fire.SINGLE, 80, 80, 0, 5.0, 0.35, 0.2, 1.5, 12, 0.6, 0.35),
+    /**
+     * It has the shape of a rifle and fires nothing: as long as the trigger is held it drowns out the radio of a drone in front of
+     * it, {@link com.conasg.modernwarfare.core.jammer.JammerBeam}. Its magazine is a battery and its rounds are the charge. Its
+     * model is built by {@code build_drone_jammer.py}.
+     */
+    DRONE_JAMMER(null, 120, 0, Fire.AUTOMATIC, 52, 66, 0, 0, 0, 0, 1.5, 6, 0.6, 0.35);
 
     /** How it can fire. */
     private enum Fire {
@@ -38,6 +44,8 @@ public enum GunKind {
     }
 
 
+    /** A drone jammer uses up one part of its battery in this many ticks, so that a full one lasts for a minute. */
+    public static final int JAMMER_TICKS = 10;
     /** A shot to the head does this many times as much. */
     public static final double HEAD = 2.0;
     /** Sights are set for these distances: a red dot, and a scope, which has marks for farther ones. */
@@ -94,6 +102,7 @@ public enum GunKind {
         return name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** What it fires, or null for one that {@link #jams()}. */
     public ShellKind round() {
         return round;
     }
@@ -113,7 +122,7 @@ public enum GunKind {
 
     /** Whether a burst is to be heard as one sound that goes round. */
     public boolean soundsAsOne() {
-        return between != Math.rint(between);
+        return !jams() && between != Math.rint(between);
     }
 
     /** Whether its owner can choose between single shots and automatic fire, or how a missile comes at its target. */
@@ -198,6 +207,11 @@ public enum GunKind {
         return this == STINGER;
     }
 
+    /** Whether it fires nothing and disturbs radio links instead. */
+    public boolean jams() {
+        return this == DRONE_JAMMER;
+    }
+
     /** Whether it is a tube on the shoulder. It is fired only from there, and something comes out behind too. */
     public boolean isLauncher() {
         return isThrownAway() || locksOn();
@@ -261,6 +275,6 @@ public enum GunKind {
 
     /** How much higher than the line of sight it points, so that the bullet comes down on that line. */
     public double raise(int setting) {
-        return locksOn() ? 0 : Math.toDegrees(round.raiseFor(range(setting), 0));
+        return locksOn() || jams() ? 0 : Math.toDegrees(round.raiseFor(range(setting), 0));
     }
 }

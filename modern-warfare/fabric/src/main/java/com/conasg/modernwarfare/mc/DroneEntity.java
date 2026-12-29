@@ -454,6 +454,9 @@ public class DroneEntity extends Entity implements BlastReceiver {
         entityData.set(DATA_COMMS, (byte) resolved.ordinal());
     }
 
+    /** What its screen says instead of the kind of link while somebody jams it. */
+    public static final String JAMMED = "JAMMED";
+
     public String activeLinkLabel() {
         String s = entityData.get(DATA_ACTIVE_LINK);
         return s == null || s.isEmpty() ? commsLink().shortCode() : s;

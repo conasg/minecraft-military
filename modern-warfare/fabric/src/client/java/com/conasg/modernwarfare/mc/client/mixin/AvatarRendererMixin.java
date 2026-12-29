@@ -48,6 +48,7 @@ public abstract class AvatarRendererMixin {
     private void modernWarfare$leanWithVehicle(Avatar avatar, AvatarRenderState state, float partialTick,
                                                CallbackInfo ci) {
         GunStance.mark(avatar, state, partialTick);
+        com.conasg.modernwarfare.mc.client.jammer.JammerLampLayer.mark(avatar, state);
         MortarStance.mark(avatar, state);
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);

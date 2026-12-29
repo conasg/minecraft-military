@@ -1164,6 +1164,22 @@
       }
     ]
   },
+  "jammer_start": {
+    "subtitle": "subtitles.modern_warfare.jammer_start",
+    "sounds": [
+      {
+        "name": "modern_warfare:jammer_start"
+      }
+    ]
+  },
+  "jammer_hum": {
+    "subtitle": "subtitles.modern_warfare.jammer_hum",
+    "sounds": [
+      {
+        "name": "modern_warfare:jammer_hum"
+      }
+    ]
+  },
   "mortar_drop": {
     "subtitle": "subtitles.modern_warfare.mortar_drop",
     "sounds": [

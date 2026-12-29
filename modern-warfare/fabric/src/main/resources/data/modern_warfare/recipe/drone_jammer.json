@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "AAP",
+    "AGC",
+    "PBP"
+  ],
+  "key": {
+    "A": "modern_engineering:short_antenna",
+    "P": "#c:plates/steel",
+    "G": "modern_warfare:guidance_computer",
+    "C": "modern_engineering:circuit_board",
+    "B": "modern_warfare:jammer_battery"
+  },
+  "result": {
+    "id": "modern_warfare:drone_jammer",
+    "count": 1
+  }
+}

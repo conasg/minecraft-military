@@ -157,6 +157,11 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `build_gun_sounds.py` writes every gun sound anew, and the files differ slightly each time. Commit only those you meant to change.
 - A mock player in a GameTest cannot be hurt until `player.connection.handleAcceptPlayerLoad` is called.
 
+## Drone Jammer
+- `core/jammer` holds the rules: `JammerBeam` how strongly it is felt where, `LinkStrain` how a link gives way and recovers. `JammerTest` holds the balance. `mc/jammer/DroneJamming` finds out who is in whose beam. Whatever has a radio link asks its `interference`; add new kinds of drone to `hasLink`, `resistance` and `giveWay`.
+- To its owner's hands it is a `GunKind` that `jams()`: its `round()` is null, its magazine is a battery and `GUN_ROUNDS` the charge, on loose batteries too. The attachment `jammer_on` tells other games that it is on, for `JammerSound`, `JammerLampLayer` and `GunStance`.
+- It finds nothing and locks on to nothing. It only disturbs what it is pointed at.
+
 ## Mortar
 - `core/mortar` holds the rules: `MortarArc` how a round flies for each distance on the sight, `MortarLay` the two wheels and how the first rounds shake them, `Landing` what the spotter calls, `Spotter` who can see it. `MortarTest` holds the balance. `mc/mortar` has the entity and `Spotters`, `client/mortar` the sight and what it shows.
 - It is an entity, not a vehicle, and has no `FireControl`. The tablet's page goes to `MortarEntity.answer`, which only picks a target. Nothing on it may turn by itself.

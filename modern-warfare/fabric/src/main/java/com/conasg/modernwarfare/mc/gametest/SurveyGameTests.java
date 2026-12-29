@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.survey.Route;
 import com.conasg.modernwarfare.core.survey.Sighting;
 import com.conasg.modernwarfare.core.survey.SurveyPilot;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.jammer.DroneJamming;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.map.ReconServerManager;
@@ -283,6 +284,42 @@ public class SurveyGameTests {
             check(again[0] != null && again[0].survey() != null && !again[0].survey().isAway(), "still away");
             check(again[0].position().distanceTo(base.stand) < 0.6 && again[0].damage().health() > 0.98, "back on its pad, not " + again[0].position().subtract(base.stand));
             again[0].discard();
+        });
+    }
+
+    /** A handheld jammer cuts it off, so it comes home by itself. */
+    public void droneComesHomeWhenJammed(GameTestHelper helper) {
+        Base base = new Base(helper);
+        keepTheAirClear(helper);
+        base.drone.fillUp();
+        ServerPlayer[] enemy = new ServerPlayer[1];
+        boolean[] cut = new boolean[1];
+        helper.runAfterDelay(30, () -> {
+            base.open();
+            base.order(SurveyPayloads.Act.FLY, 0, 0, base.out(-120, 0, -120, -60));
+        });
+        helper.runAfterDelay(200, () -> {
+            check(base.survey.isAway() && base.survey.isLinked(), "it should be on its way");
+            base.order(SurveyPayloads.Act.TAKE, 0, 0, null);
+            enemy[0] = JammerGameTests.jammer(helper, base.stand.add(-6, 0, -3), 120);
+        });
+        helper.onEachTick(() -> {
+            if (enemy[0] == null || cut[0]) {
+                return;
+            }
+            GunGameTests.lookAt(enemy[0], base.drone.position());
+            DroneJamming.transmit(enemy[0], true);
+            if (!base.survey.isLinked()) {
+                cut[0] = true;
+                enemy[0].discard();
+                DroneJamming.transmit(enemy[0], false);
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(cut[0], "not cut off yet");
+            check(!base.survey.isAway(), "it should come home, not be at " + base.survey.pilot().phase());
+            check(base.drone.damage().health() > 0.98, "in one piece");
+            base.drone.discard();
         });
     }
 

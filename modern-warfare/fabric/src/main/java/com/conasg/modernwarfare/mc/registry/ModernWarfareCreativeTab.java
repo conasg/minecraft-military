@@ -73,6 +73,8 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.JAVELIN_TUBE,
                 ModernWarfareRegistries.STINGER,
                 ModernWarfareRegistries.STINGER_TUBE,
+                ModernWarfareRegistries.DRONE_JAMMER,
+                ModernWarfareRegistries.JAMMER_BATTERY,
                 ModernWarfareRegistries.RIFLE_ROUNDS,
                 ModernWarfareRegistries.MARKSMAN_ROUNDS,
                 ModernWarfareRegistries.FRAG_GRENADE,
