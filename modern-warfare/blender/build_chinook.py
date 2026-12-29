@@ -29,6 +29,7 @@ LIVERY = Livery((-8.1, 8.1), (0.2, 5.5), 2.0, {"side": (0, 0), "top": (0, 214), 
 # Shared with Vehicles.CHINOOK
 FRONT_HUB, REAR_HUB, RADIUS = (0, 4.60, 5.92), (0, 5.55, -5.93), 9.14
 WHEELS = [(1.55, 0.42, 2.10), (1.55, 0.36, -4.40)]
+WELL = (1.72, 0.92, 1.60, 2.60)  # what the front wheels go up into: its outer side, its top, its back and front
 HINGE, LEANS, OPENS, RAMP_HALF, RAMP_LONG = (0, 0.73, -4.72), 54.0, 50.4, 1.02, 2.94
 GUNS = [((1.40, 1.62, 4.12), 90), ((-1.40, 1.62, 4.12), -90), ((0.62, 1.55, -4.55), 180)]
 MUZZLE = 0.86
@@ -41,6 +42,8 @@ HALF, BELLY, SILL, SHOULDER, ROOF, ROOF_HALF = 1.35, 0.45, 1.80, 2.53, 2.95, 1.0
 NOSE_BACK = 5.30  # where the cabin begins
 TAIL = -7.10  # as far back as the ramp reaches while shut
 FLOOR, CEILING, WALL = 0.75, 2.72, 1.14
+EDGE = 1.04  # the opening for the ramp, half its width
+LINED = TAIL - 0.05  # where the lining ends, clear of the edge of the shut ramp
 DOOR = (3.66, 4.58, 1.45, 2.45)  # on both sides: the door on the right and a wide window on the left, each with a gun
 PORTS = [(2.55 - i * 1.95 - 0.20, 2.55 - i * 1.95 + 0.20, 1.92, 2.32) for i in range(4)]
 
@@ -201,16 +204,26 @@ def body(s: Sheet, name: str = "chinook", burnt: bool = False) -> Part:
     # From the sill to the glass, and the roof over the pilots
     hide.quad([(0.97, SILL, 7.38), (-0.97, SILL, 7.38), (-0.87, SILL, 7.00), (0.87, SILL, 7.00)], (0, 1, 0))
     for k in (1, -1):
-        hide.quad([(k * 0.97, SILL, 7.38), (k * 1.14, SILL, 6.60), (k * 0.97, SILL, 6.60), (k * 0.80, SILL, 7.10)], (0, 1, 0))
+        hide.quad([(k * 0.97, SILL, 7.38), (k * 1.14, SILL, 6.60), (k * 0.97, SILL, 6.60), (k * 0.87, SILL, 7.00)], (0, 1, 0))
         hide.quad([(k * 1.14, SILL, 6.60), (k * HALF, SILL, NOSE_BACK), (k * 1.23, SILL, NOSE_BACK), (k * 0.97, SILL, 6.60)], (0, 1, 0))
         hide.quad([(k * HALF, SILL, NOSE_BACK), (k * HALF, SHOULDER, NOSE_BACK), (k * 1.12, 2.50, 5.52), (k * 1.23, SILL, 5.52)], (k, 0, 0.3))
         hide.quad([(k * HALF, SHOULDER, NOSE_BACK), (k * ROOF_HALF, ROOF, NOSE_BACK), (k * 0.84, 2.84, 5.52), (k * 1.12, 2.50, 5.52)], (k, 0.8, 0.2))
         hide.quad([(k * 1.12, 2.50, 5.52), (k * 0.84, 2.84, 5.52), (k * 0.62, 2.62, 6.55), (k * 0.80, 2.50, 6.55)], (k, 0.8, 0.1))
         quad(p, [(k * 0.80, 2.50, 6.55), (k * 0.62, 2.62, 6.55), (0, 2.64, 6.70), (k * 0.05, 2.56, 6.74)], "dark_drab", (0, 0.5, 1))
-        quad(p, [(k * 0.80, 2.50, 6.55), (k * 0.74, 2.54, 6.55), (k * 0.80, SILL, 7.10), (k * 0.87, SILL, 7.00)], "dark_drab", (k, 0.2, 0.5))
+        # What closes the edge of the lining round the glass, above and behind it
+        quad(p, [(k * 0.77, 2.47, 6.52), (0, 2.47, 6.52), (0, 2.57, 6.75), (k * 0.80, 2.545, 6.56)], "dark_drab", (0, -1, 0))
+        quad(p, [(k * 1.09, 2.46, 5.54), (k * 0.77, 2.47, 6.52), (k * 0.81, 2.505, 6.56), (k * 1.13, 2.505, 5.51)], "dark_drab", (-k * 0.3, -1, 0))
+        quad(p, [(k * 1.19, SILL, 5.54), (k * 1.09, 2.46, 5.54), (k * 1.13, 2.505, 5.52), (k * 1.24, SILL, 5.52)], "dark_drab", (0, 0, 1))
+        # The posts between the panes, from outside and from inside
+        post = [Vector(q) for q in ((k * 0.80, 2.50, 6.55), (k * 0.74, 2.54, 6.55), (k * 0.80, SILL, 7.10), (k * 0.87, SILL, 7.00))]
+        quad(p, post, "dark_drab", (k, 0.2, 0.5))
+        quad(p, [q - Vector((k * 0.010, 0, 0.012)) for q in post], "dark_drab", (-k, -0.2, -0.5))
     hide.quad([(ROOF_HALF, ROOF, NOSE_BACK), (-ROOF_HALF, ROOF, NOSE_BACK), (-0.84, 2.84, 5.52), (0.84, 2.84, 5.52)], (0, 1, 0))
     hide.quad([(0.84, 2.84, 5.52), (-0.84, 2.84, 5.52), (-0.62, 2.62, 6.55), (0.62, 2.62, 6.55)], (0, 1, 0))
     quad(p, [(0.05, 2.56, 6.74), (-0.05, 2.56, 6.74), (-0.05, SILL, 7.38), (0.05, SILL, 7.38)], "dark_drab", (0, 0.4, 1))
+    quad(p, [(0.05, 2.56, 6.725), (-0.05, 2.56, 6.725), (-0.05, SILL, 7.365), (0.05, SILL, 7.365)], "dark_drab", (0, -0.4, -1))
+    # The end of the floor, over which the ramp hangs
+    quad(p, [(EDGE, BELLY, HINGE[2] + 0.004), (-EDGE, BELLY, HINGE[2] + 0.004), (-EDGE, FLOOR - 0.04, HINGE[2] + 0.004), (EDGE, FLOOR - 0.04, HINGE[2] + 0.004)], "dark_drab", (0, 0, -1))
     # The cabin
     low = [(HALF * 0.80, BELLY), (HALF, BELLY + (SILL - BELLY) * 0.28)]
     back = HINGE[2]
@@ -223,7 +236,8 @@ def body(s: Sheet, name: str = "chinook", burnt: bool = False) -> Part:
             hide.quad([(k * HALF * half_a, SHOULDER, a), (k * ROOF_HALF * half_a, ROOF, a), (k * ROOF_HALF * half_b, ROOF, b), (k * HALF * half_b, SHOULDER, b)], (k, 1, 0))
         # Beside the ramp, up to the tail
         hide.quad([(k * HALF, low[1][1], back), (k * HALF, SHOULDER, back), (k * HALF * 0.88, SHOULDER, TAIL), (k * HALF * 0.88, 2.36, TAIL)], (k, 0, 0))
-        hide.quad([(k * low[0][0], BELLY, back), (k * HALF, low[1][1], back), (k * HALF * 0.88, 2.36, TAIL), (k * RAMP_HALF, 2.36, TAIL)], (k * 0.4, -1, -0.6))
+        hide.quad([(k * low[0][0], BELLY, back), (k * HALF, low[1][1], back), (k * HALF * 0.88, 2.36, TAIL)], (k * 0.4, -1, -0.6))
+        hide.quad([(k * EDGE, BELLY, back), (k * low[0][0], BELLY, back), (k * HALF * 0.88, 2.36, TAIL), (k * EDGE, 2.36, TAIL)], (0, -1, -0.6))
         end = -7.92
         hide.quad([(k * HALF * 0.88, 2.36, TAIL), (k * HALF * 0.88, SHOULDER, TAIL), (k * 0.86, SHOULDER, end), (k * 0.86, 2.46, end)], (k, 0, -0.3))
         hide.quad([(k * HALF * 0.88, SHOULDER, TAIL), (k * ROOF_HALF * 0.88, ROOF, TAIL), (k * 0.62, 2.88, end), (k * 0.86, SHOULDER, end)], (k, 1, -0.3))
@@ -233,8 +247,10 @@ def body(s: Sheet, name: str = "chinook", burnt: bool = False) -> Part:
         for za, zb, ya, yb in PORTS:
             for z, dz in ((za, 0.11), (zb, -0.11)):
                 for y, dy in ((ya, 0.11), (yb, -0.11)):
-                    for x, way in ((k * HALF, k), (k * (HALF - 0.004), -k)):
-                        quad(p, [(x, y, z), (x, y + dy, z), (x, y, z + dz), (x, y, z)], "drab" if way == k else "dark_drab", (way, 0, 0))
+                    x = k * HALF
+                    hide.quad([(x, y, z), (x, y + dy, z), (x, y, z + dz)], (k, 0, 0))
+                    x = k * (HALF - 0.004)
+                    quad(p, [(x, y, z), (x, y + dy, z), (x, y, z + dz), (x, y, z)], "dark_drab", (-k, 0, 0))
     hide.quad([(ROOF_HALF, ROOF, NOSE_BACK), (-ROOF_HALF, ROOF, NOSE_BACK), (-ROOF_HALF, ROOF, back), (ROOF_HALF, ROOF, back)], (0, 1, 0))
     hide.quad([(ROOF_HALF, ROOF, back), (-ROOF_HALF, ROOF, back), (-0.88 * ROOF_HALF, ROOF, TAIL), (0.88 * ROOF_HALF, ROOF, TAIL)], (0, 1, 0))
     hide.quad([(0.88 * ROOF_HALF, ROOF, TAIL), (-0.88 * ROOF_HALF, ROOF, TAIL), (-0.62, 2.88, -7.92), (0.62, 2.88, -7.92)], (0, 1, 0))
@@ -247,18 +263,37 @@ def body(s: Sheet, name: str = "chinook", burnt: bool = False) -> Part:
     tower(hide, [(2.85, 0.74, -7.86, -2.70), (3.50, 0.50, -7.92, -3.75), (4.70, 0.40, -7.86, -4.65), (5.12, 0.34, -7.60, -4.90), (5.26, 0.24, -7.10, -5.15)])
     engines(p, hide, burnt)
     fittings(p, burnt)
-    shell(p, WALL + 0.05, "lining", tub=True)
+    tub(p)
     return p
 
 
+def skin(y: float) -> float:
+    """How far out the cabin's own side is at a height."""
+    knee = BELLY + (SILL - BELLY) * 0.28
+    return HALF if y >= knee else HALF * (0.80 + 0.20 * (y - BELLY) / (knee - BELLY))
+
+
 def rounded(p: Part, hide: Hide, k: int) -> None:
-    """The fuel tanks along one side, tapered at both ends."""
-    profile = [(1.32, 0.50), (1.70, 0.52), (1.88, 0.74), (1.88, 1.16), (1.72, 1.32), (1.32, 1.42)]
-    ends = [(3.62, 0.10), (3.05, 1.0), (-4.30, 1.0), (-4.95, 0.12)]
-    for (za, ga), (zb, gb) in zip(ends, ends[1:]):
-        for (xa, ya), (xb, yb) in zip(profile, profile[1:]):
-            q = [(k * (1.33 + (x - 1.33) * g if x > 1.33 else x), y, z) for x, y, z, g in ((xa, ya, za, ga), (xb, yb, za, ga), (xb, yb, zb, gb), (xa, ya, zb, gb))]
-            hide.quad(q, (k * max(0.15, abs(yb - ya)), xa - xb if ya > 0.9 else -(xb - xa) if yb < 1 else 0, 0) if ya < 1.1 or yb < 1.2 else (k * 0.4, 1, 0))
+    """The fuel tanks along one side. At both ends they run into the side of the cabin, before the rear wheel at the back."""
+    profile = [(1.08, 0.47), (WELL[0], 0.52), (1.88, 0.74), (1.88, 1.16), (1.72, 1.32), (1.32, 1.42)]
+    outs = [(0, -1, 0), (k * 0.8, -1, 0), (k, 0, 0), (k, 0.8, 0), (k * 0.4, 1, 0)]
+    _, _, za, zb = WELL
+    ends = [(3.75, 0.0), (3.45, 0.62), (3.05, 1.0), (zb, 1.0), (za, 1.0), (-3.30, 1.0), (-3.68, 0.62), (-3.96, 0.0)]
+    for (z0, g0), (z1, g1) in zip(ends, ends[1:]):
+        for i, ((xa, ya), (xb, yb)) in enumerate(zip(profile, profile[1:])):
+            if i == 0 and z0 == zb:
+                continue  # the front wheel goes up in here
+
+            def at(x, y, z, g):
+                inner = skin(y) - 0.03
+                return k * (inner + (x - inner) * g), y, z
+            hide.quad([at(xa, ya, z0, g0), at(xb, yb, z0, g0), at(xb, yb, z1, g1), at(xa, ya, z1, g1)], outs[i])
+    x, top, za, zb = WELL
+    inner = 1.06
+    quad(p, [(k * inner, top, za), (k * x, top, za), (k * x, top, zb), (k * inner, top, zb)], "dark", (0, -1, 0))
+    quad(p, [(k * x, 0.52, za), (k * x, 0.52, zb), (k * x, top, zb), (k * x, top, za)], "dark_drab", (-k, 0, 0))
+    for z, out in ((za, 1), (zb, -1)):
+        quad(p, [(k * inner, 0.47, z), (k * x, 0.52, z), (k * x, top, z), (k * inner, top, z)], "dark_drab", (0, 0, out))
 
 
 def engines(p: Part, hide: Hide, burnt: bool) -> None:
@@ -309,7 +344,7 @@ def fittings(p: Part, burnt: bool) -> None:
         p.box((a, 2.58, -5.35), (b, 2.86, -4.95), "dark_drab", "dark_drab")
         for i in range(8):
             y, z = 2.63 + i % 2 * 0.11, -5.31 + i // 2 * 0.09
-            quad(p, [(k * 1.362, y, z), (k * 1.362, y, z + 0.07), (k * 1.362, y + 0.09, z + 0.07), (k * 1.362, y + 0.09, z)], "dark", (k, 0, 0))
+            quad(p, [(k * 1.367, y, z), (k * 1.367, y, z + 0.07), (k * 1.367, y + 0.09, z + 0.07), (k * 1.367, y + 0.09, z)], "dark", (k, 0, 0))
     p.box((-0.05, 1.20, 7.90), (0.05, 1.32, 8.00), "chassis")
     p.disc("lamp", 0.05, 0.0, frame((0, 3.40, -7.925), "-z"), 8, bulge=0.02)
     p.box((-0.06, 0.36, 0.50), (0.06, 0.46, 0.70), "dark_drab", "dark_drab")
@@ -320,11 +355,23 @@ def fittings(p: Part, burnt: bool) -> None:
         bars(p, PANES, 0.024)
 
 
-def shell(p: Part, x: float, lining: str, tub: bool = False) -> None:
-    """The walls of the room inside. Drawn twice: plain and a little further out with the hull, and in full with the lining."""
+def tub(p: Part) -> None:
+    """The room inside as it is seen from afar, when the real lining is not drawn. It lies a little further out everywhere, or the two would flicker."""
+    bare = Part("", p.sheet)
+    shell(bare, WALL, "lining", True)
+
+    def out(v: Vector) -> Vector:
+        ahead = min(1.0, max(0.0, (v.z - NOSE_BACK) / 0.24))  # there is less room round the pilots
+        up = 0.030 - 0.015 * ahead
+        y = v.y + (up if v.y > 2.42 or v.z < HINGE[2] - 0.2 and v.y > 2.3 else -0.03 if v.y < 0.8 else -0.01 if 1.7 < v.y < 1.85 else 0)
+        return Vector((v.x * (1.045 - 0.025 * ahead), y, v.z + (0.03 if v.z > 7 else 0.012 if v.z > 6.5 and v.y > 2.4 else -0.03 if v.z < -7 else 0)))
+    p.faces += [([out(Vector(v)) for v in pts], uvs) for pts, uvs in bare.faces]
+
+
+def shell(p: Part, x: float, lining: str, plain: bool = False) -> None:
+    """The walls of the room inside."""
     front, back = NOSE_BACK, HINGE[2]
-    grow = 0.03 if tub else 0.0
-    floor, top = FLOOR - grow, CEILING + grow
+    floor, top = FLOOR, CEILING
     ports, door = PORTS, DOOR
     for k in (1, -1):
         side_wall(lambda a, b, c, d: quad(p, [(k * x, c, a), (k * x, c, b), (k * x, d, b), (k * x, d, a)], lining, (-k, 0, 0)),
@@ -335,20 +382,20 @@ def shell(p: Part, x: float, lining: str, tub: bool = False) -> None:
         quad(p, [(k * 0.98, floor, 6.70), (k * 0.84, floor, 7.22), (k * 0.84, SILL - 0.02, 7.22), (k * 0.98, SILL - 0.02, 6.70)], lining, (-k, 0, 0))
         # The ledge under the side window
         quad(p, [(k * x, SILL - 0.02, front), (k * 1.27, SILL - 0.004, front), (k * 0.98, SILL - 0.004, 6.60), (k * 0.96, SILL - 0.02, 6.70)], lining, (0, 1, 0))
-        side = 1.05 + grow
+        side = 1.05
         quad(p, [(k * x, floor, back), (k * x, top - 0.24, back), (k * side, top - 0.24, back - 0.10), (k * side, floor, back - 0.10)], lining, (-k, 0, 0.2))
         quad(p, [(k * x, top - 0.24, back), (k * side, top - 0.24, back - 0.10), (k * 0.80, top, back), (k * 0.86, top, back)], lining, (-k, -1, 0.2))
         quad(p, [(k * x, floor - 0.004, back), (k * 1.02, floor - 0.004, back), (k * 1.02, floor - 0.03, back - 0.12), (k * x, floor - 0.03, back - 0.12)], lining, (0, 1, 0))
-        quad(p, [(k * side, BELLY + 0.12, back), (k * side, top - 0.24, back - 0.10), (k * side, 2.50, TAIL), (k * side, 2.34, TAIL)], lining, (-k, 0, 0))
-        quad(p, [(k * side, top - 0.24, back - 0.10), (k * 0.80, top, back), (k * 0.80, 2.62, TAIL), (k * side, 2.50, TAIL)], lining, (-k, -1, 0))
-        if not tub:
+        quad(p, [(k * side, BELLY + 0.01, back), (k * side, top - 0.24, back - 0.10), (k * side, 2.50, LINED), (k * side, 2.37, LINED)], lining, (-k, 0, 0))
+        quad(p, [(k * side, top - 0.24, back - 0.10), (k * 0.80, top, back), (k * 0.80, 2.62, LINED), (k * side, 2.50, LINED)], lining, (-k, -1, 0))
+        if not plain:
             for za, zb, ya, yb in [door, *ports]:
                 for pts, out in (([(x, ya, za), (HALF, ya, za), (HALF, ya, zb), (x, ya, zb)], (0, 1, 0)), ([(x, yb, za), (HALF, yb, za), (HALF, yb, zb), (x, yb, zb)], (0, -1, 0)),
                                  ([(x, ya, za), (HALF, ya, za), (HALF, yb, za), (x, yb, za)], (0, 0, 1)), ([(x, ya, zb), (HALF, ya, zb), (HALF, yb, zb), (x, yb, zb)], (0, 0, -1))):
                     quad(p, [(k * a, b, c) for a, b, c in pts], "edge", out)
     quad(p, [(0.86, top, back), (-0.86, top, back), (-0.86, top, front), (0.86, top, front)], lining, (0, -1, 0))
-    quad(p, [(0.80, top, back), (-0.80, top, back), (-0.80, 2.62, TAIL), (0.80, 2.62, TAIL)], lining, (0, -1, 0))
-    quad(p, [(1.05 + grow, 2.34, TAIL), (-1.05 - grow, 2.34, TAIL), (-1.05 - grow, 2.62, TAIL), (1.05 + grow, 2.62, TAIL)], lining, (0, 0, 1))
+    quad(p, [(0.80, top, back), (-0.80, top, back), (-0.80, 2.62, LINED), (0.80, 2.62, LINED)], lining, (0, -1, 0))
+    quad(p, [(1.05, 2.37, LINED), (-1.05, 2.37, LINED), (-1.05, 2.62, LINED), (1.05, 2.62, LINED)], lining, (0, 0, 1))
     steps = 6
     for i in range(steps):
         a, b = back + (front - back) * i / steps, back + (front - back) * (i + 1) / steps
@@ -535,8 +582,8 @@ def inside(panels: list[dict]) -> tuple[Sheet, Part]:
     quad(p, [(0.15, 1.28, 6.445), (-0.15, 1.28, 6.445), (-0.15, 1.58, 6.445), (0.15, 1.58, 6.445)], "radio", (0, 0, -1))
     p.box((-0.98, 1.745, 6.62), (0.98, 1.765, 6.86), "rubber", "rubber")
     # Switches over their heads
-    p.box((-0.22, 2.60, 5.75), (0.22, 2.69, 6.25), "can", "can")
-    quad(p, [(0.20, 2.598, 6.22), (-0.20, 2.598, 6.22), (-0.20, 2.598, 5.78), (0.20, 2.598, 5.78)], "fuses", (0, -1, 0))
+    p.box((-0.22, 2.603, 5.75), (0.22, 2.69, 6.25), "can", "can")
+    quad(p, [(0.20, 2.597, 6.22), (-0.20, 2.597, 6.22), (-0.20, 2.597, 5.78), (0.20, 2.597, 5.78)], "fuses", (0, -1, 0))
     for panel in panels:
         panel_mesh(p, panel, 0.12 if panel["id"] in ("pilot", "copilot") else 0.04)
         x, y, z = panel["at"]
@@ -592,9 +639,10 @@ def main() -> None:
     bare = rim(s, "chinook_rim", WHEELS[0][1], 0.09)
     ruin = wreck(s)
     panes = dict(PANES)
+    x = HALF - 0.03  # behind the painted corners that make them round
     for i, (za, zb, ya, yb) in enumerate(PORTS):
-        panes[f"cabin_left_{i + 1}"] = [(HALF, ya, za), (HALF, ya, zb), (HALF, yb, zb), (HALF, yb, za)]
-        panes[f"cabin_right_{i + 1}"] = [(-HALF, ya, zb), (-HALF, ya, za), (-HALF, yb, za), (-HALF, yb, zb)]
+        panes[f"cabin_left_{i + 1}"] = [(x, ya, za), (x, ya, zb), (x, yb, zb), (x, yb, za)]
+        panes[f"cabin_right_{i + 1}"] = [(-x, ya, zb), (-x, ya, za), (-x, yb, za), (-x, yb, zb)]
     glass = window_panes("chinook", panes)
     for part in [hull, *spinning, yoke, door, gun, seat, cabin, tyre, bare, ruin, *glass]:
         part.export(entity / f"{part.name}.obj")
@@ -631,7 +679,7 @@ def main() -> None:
     render("chinook", [((13, 5, 15), (0, 2.2, 0), 32), ((-17, 3.0, -1), (0, 2.6, -0.5), 28), ((9, 6, -16), (0, 2.2, -2), 32),
                        ((3.4, 2.6, 11.5), (0, 2.0, 6.5), 40), ((-0.56, 2.20, 5.92), (-0.4, 1.95, 7.4), 16), ((0, 2.37, -3.9), (0, 1.7, 4), 16),
                        ((0, 2.37, 4.6), (0, 1.5, -5), 16), ((-0.70, 2.08, 4.12), (-2, 1.7, 4.12), 16), ((0.5, 2.0, -8.6), (0, 1.5, -3), 24),
-                       ((40, 7, 12), (26, 1.8, 0), 32), ((5, 1.9, 6.5), (1.3, 1.6, 4.1), 45), ((0.62, 2.02, -4.00), (0.5, 1.2, -7), 16)])
+                       ((40, 7, 12), (26, 1.8, 0), 32), ((5, 1.9, 6.5), (1.3, 1.6, 4.1), 45), ((3.6, 0.7, -7.4), (1.3, 0.9, -4.3), 34), ((1.9, 0.5, -6.6), (1.1, 0.7, -4.6), 26), ((3.4, 0.55, 4.6), (1.5, 0.7, 2.2), 34), ((3.4, 1.4, 5.6), (1.4, 1.0, 3.2), 34), ((0.62, 2.02, -4.00), (0.5, 1.2, -7), 16)])
 
 
 main()
