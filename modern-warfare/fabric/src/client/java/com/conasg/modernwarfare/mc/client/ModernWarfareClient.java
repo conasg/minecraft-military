@@ -266,6 +266,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.LEOPARD));
         EntityRenderers.register(ModernWarfareRegistries.PZH,
                 ctx -> new VehicleRenderer(ctx, Vehicles.PZH));
+        EntityRenderers.register(ModernWarfareRegistries.GEPARD,
+                ctx -> new VehicleRenderer(ctx, Vehicles.GEPARD));
         EntityRenderers.register(ModernWarfareRegistries.APACHE,
                 ctx -> new VehicleRenderer(ctx, Vehicles.APACHE));
         EntityRenderers.register(ModernWarfareRegistries.TB2, ctx -> new VehicleRenderer(ctx, Vehicles.TB2));

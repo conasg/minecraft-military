@@ -100,7 +100,7 @@ class TankTest {
     @Test
     void onlyTheHeavyOnesFellTrees() {
         List<VehicleSpec> heavy = Blueprint.ALL.stream().map(Blueprint::vehicle).filter(VehicleSpec::fellsTrees).toList();
-        assertEquals(List.of(TANK, Vehicles.PZH), heavy);
+        assertEquals(List.of(TANK, Vehicles.PZH, Vehicles.GEPARD), heavy);
     }
 
     @Test
@@ -250,7 +250,7 @@ class TankTest {
 
     @Test
     void whateverIsMadeToStopTanksKnocksOutLighterArmourAtOnce() {
-        for (VehicleSpec light : List.of(Vehicles.BRADLEY, Vehicles.PZH)) {
+        for (VehicleSpec light : List.of(Vehicles.BRADLEY, Vehicles.PZH, Vehicles.GEPARD)) {
             for (ShellKind kind : List.of(ShellKind.ANTI_TANK_ROCKET, ShellKind.HEAT, ShellKind.SABOT, ShellKind.MISSILE, ShellKind.HUNTER)) {
                 for (int degrees = 0; degrees < 360; degrees += 45) {
                     Vec3 way = LauncherSpec.direction(degrees, 0).scale(-1);

@@ -43,7 +43,11 @@ public enum ShellKind {
     /** From somebody's shoulder too, but it finds its own way like {@link #HUNTER} and comes down from above. */
     JAVELIN(HunterFlight.Profile.SHOULDER.fastest(), 700, 800, 200, 7, 40, 0, 1, 70, 1, 0),
     /** A shoulder-launched heat-seeking missile against aircraft and drones. */
-    STINGER(116, 0, 0, 0, 0, 0, 0, 1, 18, 1, 0);
+    STINGER(116, 0, 0, 0, 0, 0, 0, 1, 18, 1, 0),
+    /** 35 mm from an anti-aircraft gun: bursts like {@link #EXPLOSIVE}, and leaves the barrel faster than anything its size. */
+    FLAK(560, 26, 30, 100, 0, 1.3, 4.5, 80, 0, 0.01, 0),
+    /** Its dart, for whatever drives up to it on the ground. */
+    FLAK_PIERCING(600, 75, 90, 100, 2.8, 0.7, 0, 20, 0, 0.01, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;

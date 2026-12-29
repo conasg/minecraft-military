@@ -2,9 +2,11 @@ package com.conasg.modernwarfare.mc.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Cannon;
+import com.conasg.modernwarfare.core.vehicle.FlakAim;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.LoaderSpec;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.RadarMast;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.TowLauncher;
@@ -39,6 +41,7 @@ public final class VehicleTurret {
     /** Shells spread a little: one part in this many. */
     private static final double SPREAD = 0.0008;
     private static final double BULLET_SPREAD = 0.0018;
+    private static final double TWIN_SPREAD = 0.0012;
     /** How long the missile launcher is. */
     private static final double TUBE = 1.3;
     /** How long after its last bullet the gun still counts as firing them. */
@@ -65,6 +68,8 @@ public final class VehicleTurret {
     private final TowLauncher tow;
     @Nullable
     private final VehicleHowitzer howitzer;
+    @Nullable
+    private final AirSensors sensors;
     private final Random random = new Random();
 
     // Server
@@ -81,6 +86,10 @@ public final class VehicleTurret {
     private boolean centring;
     /** The trigger was down last tick. Each missile takes a pull of its own. */
     private boolean pulled;
+    /** Of a pair, which barrel fired last: 1 for the left one, -1 for the right. */
+    private int side = -1;
+    /** How far off the shells of a pair cross. */
+    private double crossing = FlakAim.CROSS;
 
     // Both
     private Wire wire = Wire.NONE;
@@ -89,6 +98,8 @@ public final class VehicleTurret {
     private double pitch;
     private Vec3 wanted = new Vec3(0, 0, 1);
     private double range = FURTHEST;
+    /** Against aircraft the gun points exactly where the sight looks. How far ahead of them that must be is up to the gunner. */
+    private boolean straight;
 
     // Client
     private double turnBefore;
@@ -100,7 +111,10 @@ public final class VehicleTurret {
     private double seenPitch;
     private double seenYawBefore;
     private double seenPitchBefore;
-    private int sinceShot = 100;
+    /** For each barrel, the left one first. */
+    private final int[] sinceShot = {100, 100};
+    private final RadarMast mast = new RadarMast();
+    private boolean met;
     private int sinceBullet = 100;
 
     VehicleTurret(VehicleEntity vehicle, TurretSpec spec) {
@@ -110,6 +124,7 @@ public final class VehicleTurret {
         this.gun = new Cannon(spec);
         this.tow = spec.tow().map(TowLauncher::new).orElse(null);
         this.howitzer = spec.artillery().map(a -> new VehicleHowitzer(vehicle, this, a)).orElse(null);
+        this.sensors = spec.radar().map(r -> new AirSensors(vehicle, r.sees())).orElse(null);
         this.loading = new int[vehicle.spec().seats().size()];
         this.gunner = new Eye(spec.gunner(), gun.chosen());
         this.commander = new Eye(spec.commander(), gun.chosen());
@@ -161,6 +176,22 @@ public final class VehicleTurret {
     @Nullable
     public TowLauncher tow() {
         return tow;
+    }
+
+    /** Whether the left one of a pair fired last. */
+    public boolean firedLeft() {
+        return side > 0;
+    }
+
+    /** Its radar, and what hears others, if it has those. */
+    @Nullable
+    public AirSensors sensors() {
+        return sensors;
+    }
+
+    /** The arm of its radar, on this computer. */
+    public RadarMast mast() {
+        return mast;
     }
 
     /** What aims it at places on the map, if it can do that. */
@@ -258,14 +289,24 @@ public final class VehicleTurret {
         return effort;
     }
 
-    /** Ticks since the gun last fired, on this computer. */
-    public int sinceShot() {
-        return sinceShot;
+    /** Ticks since the gun last fired, on this computer. {@code which} is 1 for the left one of a pair, -1 for the right. */
+    public int sinceShot(int which) {
+        return sinceShot[which > 0 ? 0 : 1];
     }
 
-    /** The gun has fired, on this computer. */
-    public void kick() {
-        sinceShot = 0;
+    /**
+     * The gun has fired, on this computer.
+     *
+     * @return which one of a pair it was: 1 for the left, -1 for the right. 0 if there is only one
+     */
+    public int kick(Vec3 muzzle) {
+        if (!spec.isTwin()) {
+            sinceShot[0] = 0;
+            return 0;
+        }
+        Vec3 there = TurretSpec.turned(vehicle.state().toLocal(muzzle).sub(spec.ring()), -turret.turn());
+        sinceShot[there.x() > 0 ? 0 : 1] = 0;
+        return there.x() > 0 ? 1 : -1;
     }
 
     /** So has the machine gun. */
@@ -293,6 +334,11 @@ public final class VehicleTurret {
         return vehicle.state(partialTick).toWorld(spec.muzzleAt(turn(partialTick), raise(partialTick)));
     }
 
+    /** The same for one barrel of a pair. {@code which} is 1 for the left one, -1 for the right, 0 for the middle. */
+    public Vec3 muzzle(float partialTick, int which) {
+        return vehicle.state(partialTick).toWorld(spec.muzzleAt(turn(partialTick), raise(partialTick), which));
+    }
+
     /** The end of the machine gun in the world, part of the way through a tick. */
     public Vec3 port(float partialTick) {
         return vehicle.state(partialTick).toWorld(spec.portAt(turn(partialTick), raise(partialTick)));
@@ -310,6 +356,9 @@ public final class VehicleTurret {
 
     /** Where a shell fired now would pass at the range that was measured. */
     public Vec3 landing(float partialTick) {
+        if (straight) {
+            return sight(partialTick).add(direction(partialTick).scale(range));
+        }
         return muzzle(partialTick).add(direction(partialTick).scale(range)).add(0, -(sinceBullet < RATTLE_TICKS ? ShellKind.BULLET : shell()).drop(range), 0);
     }
 
@@ -396,6 +445,9 @@ public final class VehicleTurret {
         turnBefore = turret.turn();
         raiseBefore = turret.raise();
         vehicle.damage().setTurretTurn(turret.turn());
+        if (sensors != null) {
+            sensors.tick(level);
+        }
         gunner.ticks = Math.max(0, gunner.ticks - 1);
         commander.ticks = Math.max(0, commander.ticks - 1);
         boolean works = !isBroken();
@@ -433,10 +485,16 @@ public final class VehicleTurret {
         aim(level, state, beside && !trigger ? ShellKind.BULLET : shell());
         turret.step(state.rotation(), wanted);
         if (gun.tick(trigger, work)) {
-            shoot(level, state, player, gun.chosen(), turret.muzzle(), SPREAD);
+            if (spec.isTwin()) {
+                side = -side;
+                Vec3 from = spec.muzzleAt(turret.turn(), turret.raise(), side);
+                shoot(level, state, player, gun.chosen(), from, FlakAim.toward(turret.direction(), from.sub(turret.muzzle()), crossing), TWIN_SPREAD);
+            } else {
+                shoot(level, state, player, gun.chosen(), turret.muzzle(), turret.direction(), SPREAD);
+            }
         }
         if (gun.tickBeside(beside)) {
-            shoot(level, state, player, ShellKind.BULLET, spec.portAt(turret.turn(), turret.raise()), BULLET_SPREAD);
+            shoot(level, state, player, ShellKind.BULLET, spec.portAt(turret.turn(), turret.raise()), turret.direction(), BULLET_SPREAD);
         }
         if (trigger && !pulled && gun.chosen() == ShellKind.MISSILE && towSnag() == TowLauncher.Snag.NONE) {
             launch(level, state, player);
@@ -487,10 +545,10 @@ public final class VehicleTurret {
                 : new Line(vehicle.state().toWorld(spec.sightAt(turret.turn())), LauncherSpec.direction(-yaw, -pitch));
     }
 
-    private void shoot(ServerLevel level, VehicleState state, ServerPlayer player, ShellKind kind, Vec3 from, double spread) {
+    private void shoot(ServerLevel level, VehicleState state, ServerPlayer player, ShellKind kind, Vec3 from, Vec3 way, double spread) {
         Vec3 stray = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread);
         Shells.fire(level, vehicle, player, kind, Conv.mc(state.toWorld(from)),
-                Conv.mc(state.rotation().rotate(turret.direction()).add(stray).normalize()));
+                Conv.mc(state.rotation().rotate(way).add(stray).normalize()));
         if (kind.recoil() > 0) {
             recoil(level, state, kind, state.toWorld(from));
         }
@@ -509,6 +567,17 @@ public final class VehicleTurret {
         Vec3 eye = state.toWorld(spec.sightAt(turret.turn()));
         Vec3 look = LauncherSpec.direction(-yaw, -pitch);
         range = Sightline.measure(level, vehicle, Conv.mc(eye), Conv.mc(look));
+        straight = false;
+        if (sensors != null) {
+            double seen = FlakAim.wanted(kind, eye, look, sensors.targets()).map(t -> t.at().sub(eye).length()).orElse(FURTHEST);
+            straight = seen < FURTHEST || range >= FURTHEST;
+            range = straight ? seen : range;
+            crossing = (range < FURTHEST ? range : FlakAim.CROSS) - spec.muzzle();
+            if (straight) {
+                wanted = look;
+                return;
+            }
+        }
         Vec3 pivot = state.toWorld(spec.ring().add(TurretSpec.turned(spec.trunnion(), turret.turn())));
         Vec3 to = eye.add(look.scale(Math.max(range, NEAREST))).sub(pivot);
         double raise = kind.raiseFor(to.horizontalLength(), to.y());
@@ -526,7 +595,7 @@ public final class VehicleTurret {
         out.add(hands.ordinal());
         out.add((int) Math.round(Math.toDegrees(Math.atan2(wanted.x(), wanted.z())) * FINE));
         out.add((int) Math.round(Math.toDegrees(Math.asin(Vec3.clamp(wanted.y(), -1, 1))) * FINE));
-        out.add((int) Math.round(range * 10));
+        out.add((int) Math.round(range * (straight ? -10 : 10)));
         // From here on, what vehicles saved by older versions do not have
         out.add(loaded.get(3));
         out.add((int) Math.round(yaw * FINE));
@@ -563,7 +632,15 @@ public final class VehicleTurret {
     void follow(List<Integer> in) {
         turnBefore = turret.turn();
         raiseBefore = turret.raise();
-        sinceShot++;
+        sinceShot[0]++;
+        sinceShot[1]++;
+        if (spec.radar().isPresent()) {
+            if (!met) {
+                mast.set(vehicle.isRadarOn());
+                met = true;
+            }
+            mast.tick(vehicle.isRadarOn());
+        }
         sinceBullet++;
         if (in.size() < 9) {
             return;
@@ -582,7 +659,8 @@ public final class VehicleTurret {
             seenPitch += (in.get(11) / FINE - seenPitch) * SMOOTH;
         }
         wanted = LauncherSpec.direction(in.get(6) / FINE, in.get(7) / FINE);
-        range = in.get(8) / 10.0;
+        range = Math.abs(in.get(8)) / 10.0;
+        straight = in.get(8) < 0;
         if (hands != SightControl.Hands.NOBODY) {
             turret.step(vehicle.state().rotation(), wanted);
             double out = Turret.wrap(turn - turret.turn());

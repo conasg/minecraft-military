@@ -763,6 +763,33 @@
       }
     ]
   },
+  "flak_guns": {
+    "subtitle": "subtitles.modern_warfare.flak_guns",
+    "sounds": [
+      {
+        "name": "modern_warfare:flak_guns",
+        "attenuation_distance": 400
+      }
+    ]
+  },
+  "flak_guns_inside": {
+    "subtitle": "subtitles.modern_warfare.flak_guns",
+    "sounds": [
+      {
+        "name": "modern_warfare:flak_guns_inside",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "flak_guns_end": {
+    "subtitle": "subtitles.modern_warfare.flak_guns",
+    "sounds": [
+      {
+        "name": "modern_warfare:flak_guns_end",
+        "attenuation_distance": 400
+      }
+    ]
+  },
   "fighter_gun": {
     "subtitle": "subtitles.modern_warfare.fighter_gun",
     "sounds": [

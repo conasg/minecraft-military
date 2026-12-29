@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:flak_radar_knows_its_friends",
+  "environment": "modern_warfare:flak_radar_knows_its_friends",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 300,
+  "sky_access": true
+}

@@ -31,22 +31,38 @@ import java.util.Optional;
  * @param ticksPerBullet how long the machine gun takes over each bullet
  * @param tow      its missile launcher, if it has one
  * @param artillery how it fires at things out of sight, if it can
+ * @param apart     for a pair of guns, one on each side, how far each is from the middle. 0 for a single one
+ * @param radar     what finds aircraft for it, if it has that
  */
 public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, double lowest, double lowestBehind,
                          double highest, double turning, double raising, int gunner, int commander,
                          List<Integer> riders, Map<ShellKind, Integer> racks, int ticksPerShot,
                          Optional<LoaderSpec> loader, double kick, Vec3 port, double ticksPerBullet,
-                         Optional<TowSpec> tow, Optional<ArtillerySpec> artillery) {
+                         Optional<TowSpec> tow, Optional<ArtillerySpec> artillery, double apart, Optional<SearchRadar> radar) {
 
     /** What the gunner goes through when changing over, starting with what a new turret has chosen. */
     private static final List<ShellKind> ORDER = List.of(ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING, ShellKind.HEAT,
-            ShellKind.SABOT, ShellKind.HOWITZER, ShellKind.MISSILE);
+            ShellKind.SABOT, ShellKind.HOWITZER, ShellKind.MISSILE, ShellKind.FLAK, ShellKind.FLAK_PIERCING);
 
     private static final double BEHIND = 100;
 
     public TurretSpec {
         riders = List.copyOf(riders);
         racks = Collections.unmodifiableMap(new EnumMap<>(racks));
+    }
+
+    /** One with a single gun and no radar. */
+    public TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, double lowest, double lowestBehind,
+                      double highest, double turning, double raising, int gunner, int commander,
+                      List<Integer> riders, Map<ShellKind, Integer> racks, int ticksPerShot,
+                      Optional<LoaderSpec> loader, double kick, Vec3 port, double ticksPerBullet,
+                      Optional<TowSpec> tow, Optional<ArtillerySpec> artillery) {
+        this(ring, trunnion, muzzle, sight, lowest, lowestBehind, highest, turning, raising, gunner, commander, riders, racks,
+                ticksPerShot, loader, kick, port, ticksPerBullet, tow, artillery, 0, Optional.empty());
+    }
+
+    public boolean isTwin() {
+        return apart > 0;
     }
 
     /** How many of a kind it has room for. */
@@ -79,7 +95,12 @@ public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, do
         return ring.add(turned(place.sub(ring), turn));
     }
 
-    /** The end of the barrel, in the vehicle's space. */
+    /** The end of one barrel of a pair, in the vehicle's space. {@code side} is 1 for the left one, -1 for the right. */
+    public Vec3 muzzleAt(double turn, double raise, int side) {
+        return muzzleAt(turn, raise).add(turned(new Vec3(side * apart, 0, 0), turn));
+    }
+
+    /** The end of the barrel, in the vehicle's space. For a pair, the middle between both. */
     public Vec3 muzzleAt(double turn, double raise) {
         return ring.add(turned(trunnion, turn)).add(LauncherSpec.direction(turn, raise).scale(muzzle));
     }
@@ -94,6 +115,11 @@ public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, do
     /** Where the gunner's sight looks out, in the vehicle's space. */
     public Vec3 sightAt(double turn) {
         return ring.add(turned(sight, turn));
+    }
+
+    /** The middle of the radar's antenna while it is up, in the vehicle's space. */
+    public Vec3 antennaAt(double turn) {
+        return radar.map(r -> ring.add(turned(r.foot().add(0, r.arm(), 0), turn))).orElseGet(() -> sightAt(turn));
     }
 
     /** A direction, turned with the turret. */

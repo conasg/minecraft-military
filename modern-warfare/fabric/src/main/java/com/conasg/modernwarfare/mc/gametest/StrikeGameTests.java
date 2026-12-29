@@ -16,6 +16,7 @@ import com.conasg.modernwarfare.mc.strike.StrikePayloads.Act;
 import com.conasg.modernwarfare.mc.strike.StrikeSessions;
 import com.conasg.modernwarfare.mc.team.TeamManager;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.wiring.WallScreenBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -77,6 +78,12 @@ public class StrikeGameTests {
             for (int x = 1; x <= 12; x++) {
                 for (int z = 1; z <= 11; z++) {
                     helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+                }
+            }
+            // The monitors of finished tests still stand next door, and would claim this drone for their own teams
+            for (WallScreenBlockEntity old : WallScreenBlockEntity.activeScreens()) {
+                if (old instanceof StrikeMonitorBlockEntity monitor && old.getLevel() == helper.getLevel()) {
+                    monitor.setTeamId("");
                 }
             }
             helper.setBlock(DESK, ModernWarfareRegistries.COMBAT_DRONE_MONITOR);

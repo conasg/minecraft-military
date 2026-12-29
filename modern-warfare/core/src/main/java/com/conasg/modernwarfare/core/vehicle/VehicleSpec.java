@@ -196,8 +196,8 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
     /**
      * Where someone goes when they change seat. From the wheel it is the gunner's seat first, so that one person can
      * stop and shoot; otherwise the next one down that is free, or up in a
-     * boat, where the navigator sits beside the helm. Where a gun is loaded by hand it goes all the way
-     * round, so that somebody alone can load too.
+     * boat, where the navigator sits beside the helm. Where a gun is loaded by hand, or has a radar
+     * with a screen of its own, it goes all the way round, so that somebody alone gets to every seat.
      *
      * @return the seat, or -1 if there is none
      */
@@ -206,7 +206,7 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
         if (seats.get(from).drives() && gunner != from && free.test(gunner)) {
             return gunner;
         }
-        boolean round = turret.flatMap(TurretSpec::loader).isPresent();
+        boolean round = turret.filter(t -> t.loader().isPresent() || t.radar().isPresent()).isPresent();
         int start = round && from == gunner ? seats.size() : from;
         int last = -1;
         for (int i = 1; i <= seats.size(); i++) {

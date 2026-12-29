@@ -191,6 +191,8 @@ public final class ModernWarfareRegistries {
             (type, level) -> new VehicleEntity(type, level, Vehicles.LEOPARD), 3.7f, 2.9f, 16, 20);
     public static final EntityType<VehicleEntity> PZH = registerEntity("pzh",
             (type, level) -> new VehicleEntity(type, level, Vehicles.PZH), 3.6f, 3.2f, 16, 20);
+    public static final EntityType<VehicleEntity> GEPARD = registerEntity("gepard",
+            (type, level) -> new VehicleEntity(type, level, Vehicles.GEPARD), 3.5f, 2.9f, 16, 20);
     public static final EntityType<VehicleEntity> APACHE = registerEntity("apache",
             (type, level) -> new VehicleEntity(type, level, Vehicles.APACHE), 5.2f, 4.0f, 32, 20);
     public static final EntityType<VehicleEntity> GRIPEN = registerEntity("gripen",
@@ -545,6 +547,10 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.CHAIN_GUN));
     public static final Item FIGHTER_GUN_ROUNDS = registerItem("fighter_gun_rounds",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.FIGHTER_GUN));
+    public static final Item FLAK_ROUNDS = registerItem("flak_rounds",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.FLAK));
+    public static final Item FLAK_PIERCING_ROUNDS = registerItem("flak_piercing_rounds",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.FLAK_PIERCING));
     public static final Item AIRCRAFT_ROCKETS = registerItem("aircraft_rockets",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.ROCKET));
     public static final Item HUNTER_MISSILE = registerItem("hunter_missile",

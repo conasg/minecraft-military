@@ -101,6 +101,8 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.MORTAR_ROUND,
                 ModernWarfareRegistries.CHAIN_GUN_ROUNDS,
                 ModernWarfareRegistries.FIGHTER_GUN_ROUNDS,
+                ModernWarfareRegistries.FLAK_ROUNDS,
+                ModernWarfareRegistries.FLAK_PIERCING_ROUNDS,
                 ModernWarfareRegistries.AIRCRAFT_ROCKETS,
                 ModernWarfareRegistries.HUNTER_MISSILE,
                 ModernWarfareRegistries.RADAR_MISSILE,

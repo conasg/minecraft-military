@@ -1,11 +1,13 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.vehicle.FlakAim;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.TowFlight;
 import com.conasg.modernwarfare.core.vehicle.TowLauncher;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.client.SightMarks;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
 import net.minecraft.client.Minecraft;
@@ -36,6 +38,12 @@ public final class SightHud {
     /** How near the gun must be to the cross to count as on it, in degrees. */
     private static final double ON = 0.25;
 
+    /** Things the radar sees out of view are dots on a ring this wide, as a share of the screen's height. */
+    private static final double CONTACTS = 0.34;
+    /** How near the guns must point to where a target will be: half as wide as that is, in blocks, but at least this angle. */
+    private static final double HALF_AS_WIDE = 1.5;
+    private static final double CLOSE = Math.toRadians(0.4);
+
     /** Half as wide as the bar that shows how far the next round is in. */
     private static final int BAR = 30;
 
@@ -57,6 +65,9 @@ public final class SightHud {
         drawCross(g, w / 2, h / 2);
         // The missile goes to the cross by itself, wherever the gun points
         double off = GunnerSight.kind() == ShellKind.MISSILE ? 0 : drawGun(g, mc, turret, player, w, h, partialTick);
+        if (turret.spec().radar().isPresent()) {
+            drawAircraft(g, mc, turret, vehicle, w, h, partialTick);
+        }
         drawText(g, mc, turret, vehicle, w, h, off, partialTick);
         drawHeading(g, turret, w / 2, h - 34, partialTick);
         VehicleKeys.draw(g);
@@ -123,6 +134,43 @@ public final class SightHud {
         return off;
     }
 
+    /** What the radar sees, and for the one the gunner is after a ring that far ahead of it as the guns must point. */
+    private static void drawAircraft(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, VehicleEntity vehicle, int w, int h, float partialTick) {
+        SensorHud.drawInSight(g, mc, vehicle, w / 2, h / 2, (int) (h * CONTACTS), partialTick);
+        LocalPlayer player = mc.player;
+        Vec3 eye = turret.sight(partialTick);
+        if (player == null || turret.gun().rounds(GunnerSight.kind()) == 0) {
+            return;
+        }
+        boolean hold = FlakAim.endangers(GunnerSight.kind(), eye, turret.direction(partialTick), SensorHud.targets(vehicle, true, partialTick));
+        if (hold && !GunnerSight.isWatching()) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.sight.friend"), w / 2, h / 2 - 42, RED);
+        }
+        FlakAim.Target target = FlakAim.wanted(GunnerSight.kind(), eye, GunnerSight.look(player), SensorHud.targets(vehicle, false, partialTick)).orElse(null);
+        if (target == null) {
+            return;
+        }
+        Vec3 lead = FlakAim.lead(GunnerSight.kind(), eye, target).way();
+        double wide = Math.max(CLOSE, Math.atan(HALF_AS_WIDE / target.at().sub(eye).length()));
+        boolean there = lead.dot(turret.direction(partialTick)) > Math.cos(wide);
+        int colour = there && !hold ? GREEN : AMBER;
+        SightMarks.Spot ring = SightMarks.spot(g, eye.add(lead.scale(1000)));
+        SightMarks.Spot at = SightMarks.spot(g, target.at());
+        if (ring != null) {
+            for (int i = 0; i < 24; i++) {
+                int px = ring.x() + (int) Math.round(8 * Math.sin(i * Math.PI / 12));
+                int py = ring.y() + (int) Math.round(8 * Math.cos(i * Math.PI / 12));
+                g.fill(px, py, px + 1, py + 1, colour);
+            }
+            if (at != null) {
+                ArmsHud.dots(g, at, ring, colour);
+            }
+        }
+        if (!hold && !GunnerSight.isWatching()) {
+            g.centeredText(mc.font, Component.translatable(there ? "gui.modern_warfare.arms.on_lead" : "gui.modern_warfare.sight.lead"), w / 2, h / 2 - 42, colour);
+        }
+    }
+
     private static void drawText(GuiGraphicsExtractor g, Minecraft mc, VehicleTurret turret, VehicleEntity vehicle,
                                  int w, int h, double off, float partialTick) {
         // Beside the opening if the screen is wide enough, else just inside it
@@ -163,6 +211,12 @@ public final class SightHud {
         Component hull = Component.translatable("gui.modern_warfare.sight.hull", (int) Math.ceil(health * 100));
         g.text(mc.font, hull, right - mc.font.width(hull), h / 2 + 10,
                 vehicle.damage().condition() == VehicleDamage.Condition.WORKING ? GREEN : health > 0.3 ? AMBER : RED, true);
+
+        if (turret.spec().radar().isPresent()) {
+            boolean on = vehicle.isRadarOn();
+            Component radar = Component.translatable(!on ? "gui.modern_warfare.air.radar_off" : turret.mast().isUp() ? "gui.modern_warfare.air.radar_on" : "gui.modern_warfare.sight.radar_rising");
+            g.text(mc.font, radar, right - mc.font.width(radar), h / 2 + 22, on ? AMBER : DIM, true);
+        }
 
         if (GunnerSight.kind() == ShellKind.MISSILE) {
             drawMissile(g, mc, turret, w / 2, h / 2 - 42);

@@ -59,7 +59,7 @@ class JavelinTest {
 
     @Test
     void oneFromAboveIsEnoughForAnyVehicle() {
-        for (VehicleSpec at : List.of(Vehicles.LEOPARD, Vehicles.BRADLEY, Vehicles.PZH, Vehicles.UTILITY_TRUCK)) {
+        for (VehicleSpec at : List.of(Vehicles.LEOPARD, Vehicles.BRADLEY, Vehicles.PZH, Vehicles.GEPARD, Vehicles.UTILITY_TRUCK)) {
             for (double range : RANGES) {
                 for (int bearing = 0; bearing < 360; bearing += 45) {
                     for (double speed : new double[] {0, 14}) {

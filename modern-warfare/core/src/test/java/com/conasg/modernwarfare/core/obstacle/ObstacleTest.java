@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ObstacleTest {
 
     private static final List<VehicleSpec> ON_LAND = List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS,
-            Vehicles.BRADLEY, Vehicles.LEOPARD, Vehicles.PZH);
+            Vehicles.BRADLEY, Vehicles.LEOPARD, Vehicles.PZH, Vehicles.GEPARD);
 
     /** Flat land with a trap on every second block of one row, the first of them this far to the side. */
     private static Ground row(double z, double shift) {

@@ -5,13 +5,16 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The radar in a plane's nose. It sees everything in a wide cone ahead of it at once, and nothing beside or behind it. */
+/**
+ * A radar that rides on a vehicle. In a plane's nose it sees everything in a wide cone ahead of it at once, and nothing beside
+ * or behind it. One that turns on an arm sees all round.
+ */
 public final class NoseRadar implements Sensor {
 
     private final Spec spec;
     private Vec3 facing = new Vec3(0, 0, 1);
 
-    /** @param halfWidth how far to each side of the nose it sees, in degrees */
+    /** @param halfWidth how far to each side of the nose it sees, in degrees. 180 for all round */
     public record Spec(double range, double halfWidth) {
     }
 
@@ -36,7 +39,7 @@ public final class NoseRadar implements Sensor {
     @Override
     public List<Detection> update(Vec3 sensorPos, List<DetectableTarget> world, LineOfSight los, double dt) {
         List<Detection> found = new ArrayList<>();
-        double edge = Math.cos(Math.toRadians(spec.halfWidth()));
+        double edge = spec.halfWidth() >= 180 ? -2 : Math.cos(Math.toRadians(spec.halfWidth()));
         for (DetectableTarget target : world) {
             Vec3 to = target.position().sub(sensorPos);
             double away = to.length();

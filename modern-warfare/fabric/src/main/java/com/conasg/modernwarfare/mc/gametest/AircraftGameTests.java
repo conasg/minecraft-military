@@ -10,6 +10,7 @@ import com.conasg.modernwarfare.core.MissileState;
 import com.conasg.modernwarfare.core.flight.BombFall;
 import com.conasg.modernwarfare.core.terrain.FlatTerrain;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
+import com.conasg.modernwarfare.core.vehicle.FlakAim;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Threat;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
@@ -22,7 +23,10 @@ import com.conasg.modernwarfare.mc.MissileOutcomeReporter;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
+import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.team.TeamSavedData;
+import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
@@ -31,6 +35,7 @@ import com.conasg.modernwarfare.mc.vehicle.FireControl;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.SeatKeeper;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleTurret;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import net.minecraft.core.BlockPos;
@@ -728,6 +733,107 @@ public class AircraftGameTests {
             check(heardBy(helper, site, places, id) == null, "off again, there is nothing to hear");
             sortie.end();
             other.discard();
+        }).thenSucceed();
+    }
+
+    /** The Gepard: its radar goes up, sees a helicopter and warns its crew. With the cross on the ring, both guns hit it. */
+    public void flakGunsHitAnAircraft(GameTestHelper helper) {
+        VehicleEntity prey = hovering(helper, 24);
+        VehicleEntity gepard = java.util.Objects.requireNonNull(VehicleEntity.create(helper.getLevel(), Vehicles.GEPARD));
+        for (int x = 2; x <= 14; x++) {
+            for (int z = 1; z <= 11; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        gepard.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 1, 6))), -90);
+        helper.getLevel().addFreshEntity(gepard);
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        gunner.setGameMode(GameType.SURVIVAL);
+        gunner.setPos(gepard.position());
+        VehicleTurret turret = java.util.Objects.requireNonNull(gepard.turret());
+        AirSensors sensors = java.util.Objects.requireNonNull(turret.sensors());
+        java.util.function.Consumer<Boolean> aim = fire -> {
+            var lead = FlakAim.lead(ShellKind.FLAK, turret.sight(1), new FlakAim.Target(prey.getId(), prey.state().toWorld(prey.spec().balance()), prey.state().velocity())).way();
+            turret.hold(gunner, Math.toDegrees(Math.atan2(-lead.x(), lead.z())), -Math.toDegrees(Math.asin(lead.y())), fire, false, ShellKind.FLAK);
+        };
+        java.util.Set<Boolean> sides = new java.util.HashSet<>();
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            check(gunner.startRiding(gepard, true, true), "there is room");
+            for (int i = 0; i < 3 && gepard.seatOf(gunner) != 0; i++) {
+                gepard.nextSeat(gunner);
+            }
+            check(gepard.seatOf(gunner) == 0, "at the wheel");
+            gepard.work(gunner, VehiclePayloads.Control.RADAR);
+            check(!sensors.isOn(), "the driver has no switch for it");
+            gepard.nextSeat(gunner);
+            check(gepard.seatOf(gunner) == 1, "then the guns, not " + gepard.seatOf(gunner));
+            gepard.fuel().set(0);
+            gepard.work(gunner, VehiclePayloads.Control.RADAR);
+            check(!sensors.isOn(), "a dry tank gives it no power");
+            gepard.fillUp();
+            gepard.work(gunner, VehiclePayloads.Control.RADAR);
+            check(sensors.isOn() && !gepard.isRunning(), "it needs nobody at the wheel");
+            turret.gun().setRounds(ShellKind.FLAK, 0);
+            gunner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.FLAK_ROUNDS));
+            gunner.getMainHandItem().use(helper.getLevel(), gunner, InteractionHand.MAIN_HAND);
+            check(turret.gun().rounds(ShellKind.FLAK) == 80, "a box is eighty, not " + turret.gun().rounds(ShellKind.FLAK));
+        }).thenExecuteAfter(20, () -> check(sensors.picture().contacts().isEmpty(), "it is still on its way up"))
+        .thenExecuteFor(60, () -> aim.accept(false)).thenExecute(() -> {
+            check(gepard.isRadarOn(), "everybody sees it up");
+            check(sensors.picture().contacts().stream().anyMatch(one -> one.id() == prey.getId()), "it should see the helicopter");
+            check(warnsOf(prey, Threat.Kind.RADAR), "whose crew are warned");
+            check(turret.gun().rounds(ShellKind.FLAK) == 80 && prey.damage().isUnhurt(), "it waits for the trigger");
+        }).thenExecuteFor(12, () -> {
+            aim.accept(true);
+            sides.add(turret.firedLeft());
+        }).thenExecute(() -> {
+            int left = turret.gun().rounds(ShellKind.FLAK);
+            check(left >= 67 && left <= 70, "twenty a second, leaving " + left);
+            check(sides.size() == 2, "the two take turns");
+        }).thenWaitUntil(() -> check(!prey.damage().isUnhurt(), "not one shell hit")).thenExecute(() -> {
+            check(gepard.damage().isUnhurt(), "it hit itself");
+            gunner.discard();
+            gepard.discard();
+            prey.discard();
+        }).thenSucceed();
+    }
+
+    /** A teammate's helicopter answers as a friend while somebody aboard has a radio, and is unknown without one. */
+    public void flakRadarKnowsItsFriends(GameTestHelper helper) {
+        VehicleEntity friend = hovering(helper, 24);
+        VehicleEntity gepard = java.util.Objects.requireNonNull(VehicleEntity.create(helper.getLevel(), Vehicles.GEPARD));
+        gepard.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 1, 6))), -90);
+        gepard.fillUp();
+        helper.getLevel().addFreshEntity(gepard);
+        ServerPlayer gunner = GameTestFixtures.connectedPlayer(helper);
+        ServerPlayer mate = GameTestFixtures.connectedPlayer(helper);
+        gunner.setPos(gepard.position());
+        mate.setPos(friend.position());
+        AirSensors sensors = java.util.Objects.requireNonNull(gepard.sensors());
+        CommsSlotContainer radio = new CommsSlotContainer(mate);
+        java.util.function.BooleanSupplier answers = () -> sensors.picture().contacts().stream()
+                .filter(one -> one.id() == friend.getId()).findFirst().orElseThrow(() -> assertFail("the radar should see it")).friendly();
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            check(gunner.startRiding(gepard, true, true) && mate.startRiding(friend, true, true), "there is room");
+            for (int i = 0; i < 3 && gepard.seatOf(gunner) != 1; i++) {
+                gepard.nextSeat(gunner);
+            }
+            gepard.work(gunner, VehiclePayloads.Control.RADAR);
+            radio.setItem(0, new ItemStack(ModernWarfareRegistries.TACTICAL_RADIO));
+        }).thenExecuteAfter(70, () -> {
+            check(!answers.getAsBoolean(), "somebody of another team is no friend, radio or not");
+            var teams = TeamSavedData.get(helper.getLevel()).directory();
+            String name = "Flak-" + gunner.getUUID().toString().substring(0, 6);
+            check(teams.createTeam(gunner.getUUID(), "Gunner", name, "FLK", TeamColor.CYAN, 0).ok(), "a new team");
+            check(teams.invitePlayer(gunner.getUUID(), "Gunner", mate.getUUID(), 0).ok(), "an invitation");
+            check(teams.acceptInvite(mate.getUUID(), "Mate", name, 0).ok(), "and both are in it");
+            check(answers.getAsBoolean(), "now it answers as a friend");
+            radio.setItem(0, ItemStack.EMPTY);
+            check(!answers.getAsBoolean(), "nothing answers without a radio");
+            gunner.discard();
+            mate.discard();
+            gepard.discard();
+            friend.discard();
         }).thenSucceed();
     }
 

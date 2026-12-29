@@ -77,6 +77,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         press(mc, VehicleKeys.LIGHTS, VehiclePayloads.Control.HEADLIGHTS);
         press(mc, VehicleKeys.WINDOW, VehiclePayloads.Control.WINDOW);
         press(mc, VehicleKeys.RADAR, VehiclePayloads.Control.RADAR);
+        press(mc, VehicleKeys.TURRET_RADAR, VehiclePayloads.Control.RADAR);
         press(mc, VehicleKeys.GEAR, VehiclePayloads.Control.GEAR);
         press(mc, VehicleKeys.SMOKE, VehiclePayloads.Control.SMOKE);
         press(mc, VehicleKeys.DECOYS, VehiclePayloads.Control.SMOKE);

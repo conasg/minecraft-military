@@ -253,3 +253,26 @@ loop("fighter_gun_inside", ring(burst(revolver_inside), 2.2), 0.75)
 t = seconds(1.8)
 save("fighter_gun_end", band(country(shot(t, BIG * 1.3, 0.006, 0.5), 1.7, ((0.05, 0.5), (0.13, 0.45), (0.25, 0.35), (0.42, 0.2)), 0.30, 700)
                              * np.where(t < 0.012, t / 0.012 * 0.3, 1), 40, 3500, 1), 0.7, 2.0)
+
+# The Gepard's pair of 35 mm guns, which take turns: as many shots as the fighter's gun, but each is bigger and rounder.
+# They have their own chance, so that nothing above changes
+rng = np.random.default_rng(35)
+PAIR = 0.0031
+t = seconds(0.8)
+
+
+def pair() -> np.ndarray:
+    one = country(shot(t, PAIR, 0.0058, 0.9, 0.08), 0.75, ((0.038, 0.35), (0.088, 0.28)), 0.12)
+    return one / np.max(np.abs(one)) + 0.50 * thump(t, 130, 58, 0.022, 0.042)
+
+
+def pair_inside() -> np.ndarray:
+    one = band(shot(t, PAIR * 1.4, 0.005, 0.45, 0.08), 28, 1200, 1)
+    return one / np.max(np.abs(one)) + 0.65 * thump(t, 105, 52, 0.024, 0.045)
+
+
+loop("flak_guns", ring(burst(pair), 3.0), 0.95)
+loop("flak_guns_inside", ring(burst(pair_inside), 2.0), 0.72)
+t = seconds(2.2)
+save("flak_guns_end", band(country(shot(t, PAIR * 1.3, 0.007, 0.5), 2.0, ((0.06, 0.5), (0.15, 0.45), (0.30, 0.38), (0.52, 0.24)), 0.34, 600)
+                           * np.where(t < 0.012, t / 0.012 * 0.3, 1), 32, 3000, 1), 0.75, 2.0)

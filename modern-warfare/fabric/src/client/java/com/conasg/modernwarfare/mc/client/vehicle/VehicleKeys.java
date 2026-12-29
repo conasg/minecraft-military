@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
 import com.conasg.modernwarfare.core.vehicle.Coach;
 import com.conasg.modernwarfare.core.vehicle.SeatTip;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.FpvController;
@@ -69,6 +70,7 @@ public final class VehicleKeys {
 
     static final KeyMapping CHANGE_WEAPON = key("turret_shells", InputConstants.KEY_R, WEAPONS);
     static final KeyMapping THERMAL = key("turret_thermal", InputConstants.KEY_C, WEAPONS);
+    static final KeyMapping TURRET_RADAR = key("turret_radar", InputConstants.KEY_G, WEAPONS);
     static final KeyMapping SMOKE = key("vehicle_smoke", InputConstants.KEY_N, WEAPONS);
     static final KeyMapping DECOYS = key("vehicle_decoys", InputConstants.KEY_N, WEAPONS);
     static final KeyMapping AIM_UP = key("launcher_up", InputConstants.KEY_W, WEAPONS);
@@ -82,7 +84,8 @@ public final class VehicleKeys {
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, WINDOW, JACKS, FORWARD, BACK, LEFT, RIGHT, HANDBRAKE, SMOKE),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK, CHANGE_WEAPON, THERMAL, DECOYS),
             List.of(GET_OUT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, RADAR, LOOK_AROUND, EJECT_HOLD, EJECT, CHANGE_WEAPON, THERMAL, DECOYS),
-            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, JACKS, CHANGE_WEAPON, THERMAL, SMOKE, AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER));
+            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, JACKS, CHANGE_WEAPON, THERMAL, SMOKE, AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER),
+            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, CHANGE_WEAPON, THERMAL, TURRET_RADAR, SMOKE));
 
     private static final int LINE = 10;
     /** More lines than this go into two columns, so that the list stays below the middle of the screen. */
@@ -224,7 +227,13 @@ public final class VehicleKeys {
         if (vehicle.arms() != null) {
             keys.addAll(List.of(CHANGE_WEAPON, THERMAL, DECOYS));
         } else if (sight) {
-            keys.addAll(List.of(CHANGE_WEAPON, THERMAL, SECOND_TRIGGER));
+            keys.addAll(List.of(CHANGE_WEAPON, THERMAL));
+            if (turret.spec().room(ShellKind.BULLET) > 0) {
+                keys.add(SECOND_TRIGGER);
+            }
+            if (turret.spec().radar().isPresent()) {
+                keys.add(TURRET_RADAR);
+            }
         }
         LocalPlayer player = Minecraft.getInstance().player;
         if (vehicle.launcher() != null && !drives && player != null && vehicle.isGunner(player)) {

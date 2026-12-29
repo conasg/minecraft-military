@@ -165,6 +165,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Whether the head lamps are on, then one bit for each open window, then one for each loaded smoke tube. */
     private static final EntityDataAccessor<List<Integer>> DATA_FITTINGS =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** Whether the radar on its turret is on, so that everybody sees it go up. */
+    private static final EntityDataAccessor<Boolean> DATA_RADAR =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BOOLEAN);
     /** How fast the main rotor turns, for players who start watching later. */
     private static final EntityDataAccessor<Float> DATA_ROTOR =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.FLOAT);
@@ -448,6 +451,17 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return turret;
     }
 
+    /** The radar it carries and what hears others, if it has those. */
+    @Nullable
+    public AirSensors sensors() {
+        return turret != null ? turret.sensors() : arms != null ? arms.sensors() : null;
+    }
+
+    /** Whether the radar on its turret is on. */
+    public boolean isRadarOn() {
+        return entityData.get(DATA_RADAR);
+    }
+
     /** What aims it at places on the map from a tablet, if it can do that. */
     @Nullable
     public FireControl fireControl() {
@@ -457,6 +471,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private void shareTurret() {
         if (turret != null) {
             entityData.set(DATA_TURRET, turret.packed());
+            AirSensors sensors = turret.sensors();
+            entityData.set(DATA_RADAR, sensors != null && sensors.isOn());
             VehicleHowitzer howitzer = turret.howitzer();
             if (howitzer != null) {
                 entityData.set(DATA_AIM, howitzer.packedAim());
@@ -527,6 +543,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Whether the engine is turning over. */
     public boolean isRunning() {
         return (driverSeat() != null || isAway()) && enginePower() > 0;
+    }
+
+    /** Whether its engine could run: it is whole enough and has fuel. */
+    boolean hasPower() {
+        return enginePower() > 0;
     }
 
     /** What flies it instead of a crew, or null for everything with a seat. */
@@ -988,12 +1009,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 }
             }
             case RADAR -> {
-                AirSensors sensors = arms == null ? null : arms.sensors();
-                if (sensors != null && spec.seats().get(seat).drives()) {
+                AirSensors sensors = sensors();
+                if (sensors != null && (turret != null ? turret.hasSight(seat) : spec.seats().get(seat).drives())) {
                     if (sensors.toggle()) {
                         level.playSound(null, player.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.4f, sensors.isOn() ? 1.1f : 0.8f);
                     } else {
-                        player.sendOverlayMessage(Component.translatable("message.modern_warfare.plane.radar_needs_engine"));
+                        player.sendOverlayMessage(Component.translatable(turret != null
+                                ? "message.modern_warfare.turret.radar_needs_power" : "message.modern_warfare.plane.radar_needs_engine"));
                     }
                 }
             }
@@ -2657,6 +2679,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_FUEL, 0);
         builder.define(DATA_ROTOR, 0.0f);
         builder.define(DATA_RAMP, false);
+        builder.define(DATA_RADAR, false);
         builder.define(DATA_GEAR, true);
         builder.define(DATA_AWAY, false);
         builder.define(DATA_FITTINGS, List.of());

@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.vehicle;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
 import com.conasg.modernwarfare.core.vehicle.LoaderSpec;
+import com.conasg.modernwarfare.core.vehicle.SearchRadar;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.TowSpec;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
@@ -41,6 +42,10 @@ final class TurretGunMeshes {
         double turn;
         double raise;
         double kicked;
+        /** The same for the right one of a pair. */
+        double kickedRight;
+        double radarUp;
+        double radarSpin;
         double open;
         int missiles;
         double loaded = 1;
@@ -51,7 +56,10 @@ final class TurretGunMeshes {
             turn = turret.turn(partialTick);
             raise = turret.raise(partialTick);
             double kick = turret.spec().kick();
-            kicked = kick * Math.exp(-(turret.sinceShot() + partialTick) / (kick * RETURN));
+            kicked = kick * Math.exp(-(turret.sinceShot(1) + partialTick) / (kick * RETURN));
+            kickedRight = kick * Math.exp(-(turret.sinceShot(-1) + partialTick) / (kick * RETURN));
+            radarUp = turret.mast().up(partialTick);
+            radarSpin = turret.mast().spin(partialTick);
             loaded = turret.loaded(partialTick);
             round = turret.gun().chosen();
             any = turret.gun().rounds(round) > 0;
@@ -73,6 +81,11 @@ final class TurretGunMeshes {
     /** What shuts the breech of a gun that is loaded by hand, and what goes into it. */
     @Nullable
     private final ObjEntityMesh breech;
+    /** The arm of its radar, and the antenna that turns on the end of it. */
+    @Nullable
+    private final ObjEntityMesh arm;
+    @Nullable
+    private final ObjEntityMesh antenna;
     private final Map<ShellKind, ObjEntityMesh> rounds = new EnumMap<>(ShellKind.class);
     private final ObjEntityMesh turretWreck;
     private final ObjEntityMesh mountWreck;
@@ -87,6 +100,8 @@ final class TurretGunMeshes {
         barrel = VehicleMeshes.load(resources, vehicle + "_barrel");
         tow = spec.tow().isPresent() ? VehicleMeshes.load(resources, vehicle + "_tow") : null;
         towRound = spec.tow().isPresent() ? VehicleMeshes.load(resources, vehicle + "_tow_round") : null;
+        arm = spec.radar().isPresent() ? VehicleMeshes.load(resources, vehicle + "_radar_arm") : null;
+        antenna = spec.radar().isPresent() ? VehicleMeshes.load(resources, vehicle + "_radar") : null;
         breech = spec.loader().isPresent() ? VehicleMeshes.load(resources, vehicle + "_breech") : null;
         if (spec.loader().isPresent()) {
             for (ShellKind kind : spec.choices()) {
@@ -102,6 +117,25 @@ final class TurretGunMeshes {
         submit(poseStack, collector, light, pose, pose.raise, paint, turret, mount, barrel);
         submitTow(poseStack, collector, light, pose);
         submitLoading(poseStack, collector, light, pose);
+        submitRadar(poseStack, collector, light, pose);
+    }
+
+    /** Folded, the arm lies back over the engine with the antenna facing up. */
+    private void submitRadar(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose) {
+        SearchRadar at = spec.radar().orElse(null);
+        if (at == null || arm == null || antenna == null) {
+            return;
+        }
+        double smooth = pose.radarUp * pose.radarUp * (3 - 2 * pose.radarUp);
+        poseStack.pushPose();
+        toRing(poseStack, pose);
+        poseStack.translate(at.foot().x(), at.foot().y(), at.foot().z());
+        poseStack.rotate(Axis.XP.rotationDegrees((float) (-SearchRadar.FOLDED * (1 - smooth))));
+        arm.submit(poseStack, collector, paint, light);
+        poseStack.translate(0, at.arm(), 0);
+        poseStack.rotate(Axis.YP.rotationDegrees((float) pose.radarSpin));
+        antenna.submit(poseStack, collector, paint, light);
+        poseStack.popPose();
     }
 
     /** The missile launcher, which swings up and out from the turret's side and then tips with the gun. */
@@ -189,9 +223,17 @@ final class TurretGunMeshes {
         poseStack.translate(spec.trunnion().x(), spec.trunnion().y(), spec.trunnion().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) -raise));
         tipping.submit(poseStack, collector, type, light);
-        poseStack.translate(0, 0, -pose.kicked);
-        tube.submit(poseStack, collector, type, light);
+        submitBarrels(poseStack, collector, type, light, tube, pose);
         poseStack.popPose();
+    }
+
+    private void submitBarrels(PoseStack poseStack, SubmitNodeCollector collector, RenderType type, int light, ObjEntityMesh tube, Pose pose) {
+        for (int side = 1; side >= (spec.isTwin() ? -1 : 1); side -= 2) {
+            poseStack.pushPose();
+            poseStack.translate(side * spec.apart(), 0, -(side > 0 ? pose.kicked : pose.kickedRight));
+            tube.submit(poseStack, collector, type, light);
+            poseStack.popPose();
+        }
     }
 
     /** As much as has been built, up to {@code height} above the ground. */
@@ -204,11 +246,12 @@ final class TurretGunMeshes {
         if (height > pivot) {
             poseStack.translate(spec.trunnion().x(), spec.trunnion().y(), spec.trunnion().z());
             mount.submit(poseStack, collector, paint, light);
-            barrel.submit(poseStack, collector, paint, light);
+            submitBarrels(poseStack, collector, paint, light, barrel, new Pose());
         }
         poseStack.popPose();
         if (height > pivot) {
             submitTow(poseStack, collector, light, new Pose());
+            submitRadar(poseStack, collector, light, new Pose());
         }
     }
 

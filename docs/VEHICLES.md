@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000, Apache and Gripen are built). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000, Apache, Gripen and Gepard are built). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -146,6 +146,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | Bradley IFV | 3, and troops | Tracks, a turret with a stabilised autocannon, bullets that break glass, anti-tank missiles, armour |
 | Leopard 2 | 4 | A tank gun and its shells, a loader, heavy armour, knocking down trees |
 | Panzerhaubitze 2000 | 5 | Artillery shells, using the launcher's aiming computer |
+| Flakpanzer Gepard | 3 | A pair of anti-aircraft guns, and a radar that rides on a turret |
 | RIB, any type | 1, and passengers | Water |
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
@@ -350,6 +351,34 @@ How ours works:
 - It has no machine gun. It carries eight smoke grenades and has the Bradley's engine sound.
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
+
+## Flakpanzer Gepard (built)
+
+What the real one is:
+
+- The hull of a Leopard 1: 47.5 t, 830 hp, 65 km/h, 7.68 m long with the guns forward, 3.27 m wide, 3.29 m high with the
+  radar folded and 4.03 m with it up. Crew of driver, gunner and commander.
+- Two 35 mm Oerlikon KDA guns outside the turret, 1,100 rounds a minute together, with 640 anti-aircraft and 40
+  armour-piercing rounds. They go from 10 degrees down to 85 up.
+- A search radar on an arm at the back sees 15 km. A tracking radar sits in front, and a computer lays the guns.
+
+What ours does:
+
+- **Guns:** 1,200 rounds a minute, as each game tick fires one. The two take turns, and their shells cross at the distance
+  of the target. HE bursts on what it hits; AP goes through light armour, never through the front of a tank.
+- **Radar:** `G` or a switch in the turret raises it, which takes 2 seconds. It sees 500 blocks all round, tells the crew of
+  an aircraft that it does, and others hear it. It runs with nobody at the wheel, as long as there is fuel and the turret
+  works. Everybody sees the arm go up and the antenna turn.
+- **Friend or foe:** a friend is a blue ring marked FRIEND, anything else a box, on the radar screen and in the sight. A friend is an
+  aircraft with a teammate aboard who has a radio or transponder switched on, or one of the team's own drones and missiles that
+  answer. Everything else is unknown, also a teammate without a radio. A friend gets no aiming ring, and the sight says
+  HOLD FIRE while the guns point at one or where it is about to be. They still fire if the trigger is pulled.
+- **Aiming is by hand.** The sight puts a box round everything the radar sees, and a ring ahead of the one nearest to the cross.
+  With the cross on the ring the shells meet it. The real one's computer does this by itself; here it is the gunner's
+  job, so that flying well against it is worth something. Without the radar there is no ring.
+- **Alone:** `Z` goes from the wheel to the guns, then to the commander's seat with the radar screen, and back.
+- **Armour** is thin. Any anti-tank weapon stops it.
+- The tracking radar is only for show: it does not turn by itself.
 
 ## Working interiors
 

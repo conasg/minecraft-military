@@ -228,6 +228,41 @@ public final class Vehicles {
             new Fittings(List.of(lamp(1.30, 1.50, 3.36, 0.085), lamp(-1.30, 1.50, 3.36, 0.085)),
                     pzhShutters(), Optional.of(new SmokeSpec(pzhSmoke())), 0.02, Optional.of(new Armour(35, 25, 20, 15))));
 
+    private static final double GEPARD_TRACK = 1.35;
+    /** Seven road wheels a side, front first. The gap behind the third is a little wider. */
+    private static final double[] GEPARD_WHEELS = {2.02, 1.32, 0.62, -0.16, -0.86, -1.56, -2.26};
+    private static final double GEPARD_WHEEL = 0.39;
+    /** The turret with a gun on either side of it, facing forwards. */
+    private static final Box GEPARD_TURRET = new Box(-1.50, 1.80, -1.45, 1.50, 2.92, 1.70);
+
+    /**
+     * The German Flakpanzer Gepard: an anti-aircraft tank on the hull of the Leopard 1, with a pair of 35 mm guns and
+     * a search radar of its own. The gunner and the commander sit side by side between the guns.
+     */
+    public static final VehicleSpec GEPARD = new VehicleSpec("gepard", 47300,
+            new Vec3(0, 1.10, 0),
+            List.of(new Box(-1.65, 0.60, -3.42, 1.65, 1.80, 2.25), new Box(-1.65, 0.85, 2.25, 1.65, 1.40, 3.42), GEPARD_TURRET),
+            roadWheels(GEPARD_TRACK, 0.20, GEPARD_WHEEL, GEPARD_WHEELS),
+            new VehicleSpec.Suspension(1.5, 0.6, 0.45, 1.1, 1.7),
+            new VehicleSpec.Engine(4.6, 7.0, 18.0, 7.6, 12.0, 4),
+            V8,
+            new VehicleSpec.Steering(0, 1, 3.0), 1.3, 1.2,
+            new VehicleSpec.Fuel(985, 0.07, 0.9, 4.5),
+            List.of(new SeatSpec(new Vec3(-0.55, 0.60, 1.75), new Vec3(-0.55, 1.50, 1.85), new Vec3(-2.3, 0, 1.85), 0, true),
+                    new SeatSpec(new Vec3(-0.36, 1.42, -0.05), new Vec3(-0.36, 2.32, 0.05), new Vec3(-2.3, 0, 0), 0, false),
+                    new SeatSpec(new Vec3(0.36, 1.42, -0.05), new Vec3(0.36, 2.32, 0.05), new Vec3(2.3, 0, 0), 0, false)),
+            700, gepardParts(), List.of(), Optional.empty(),
+            Optional.of(new TrackSpec(GEPARD_TRACK, 1.0, 16, 0.35, List.of(new TrackSpec.Roller(2.74, 0.79, 0.27),
+                    new TrackSpec.Roller(1.67, 0.98, 0.07), new TrackSpec.Roller(0.24, 0.98, 0.07),
+                    new TrackSpec.Roller(-1.22, 0.98, 0.07), new TrackSpec.Roller(-2.84, 0.75, 0.27)), 84, 0.06)),
+            Optional.empty(),
+            Optional.of(new TurretSpec(new Vec3(0, 1.80, 0.25), new Vec3(0, 0.66, -0.70), 4.50, new Vec3(-0.40, 1.24, 0.42),
+                    -10, -5, 85, 90, 56, 1, 2, List.of(1, 2), Map.of(ShellKind.FLAK, 640, ShellKind.FLAK_PIERCING, 40),
+                    1, Optional.empty(), 0.10, Vec3.ZERO, 1, Optional.empty(), Optional.empty(), 1.22,
+                    Optional.of(new SearchRadar(new Vec3(0, 1.02, -1.30), 0.75, new NoseRadar.Spec(500, 180))))),
+            new Fittings(List.of(lamp(0.98, 1.44, 2.99, 0.08), lamp(-0.98, 1.44, 2.99, 0.08)),
+                    gepardShutters(), Optional.of(new SmokeSpec(gepardSmoke())), 0.02, Optional.of(new Armour(70, 35, 25, 15))));
+
     private static final EngineVoice TURBINES =
             new EngineVoice("apache", 4, 12.0, 24.0, 0.05, 1.0, 1, 1.0, 0.0, 0.0, 0.2, 0.2, 0.3);
 
@@ -511,6 +546,41 @@ public final class Vehicles {
                 double up = Math.toRadians(28);
                 Vec3 way = new Vec3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
                 tubes.add(new SmokeSpec.Tube(new Vec3(side * (1.22 + 0.10 * i), 2.62, 0.62 - 0.12 * i).add(way.scale(0.25)), way));
+            }
+        }
+        return tubes;
+    }
+
+    private static List<PartSpec> gepardParts() {
+        List<PartSpec> parts = new ArrayList<>(List.of(
+                new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-1.0, 0.65, -3.2, 1.0, 1.7, -1.1), 180),
+                new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(1.1, 1.22, -2.0, 1.6, 1.75, -0.6), 120),
+                new PartSpec("turret", PartSpec.Kind.TURRET, GEPARD_TURRET, 200)));
+        for (int side = 0; side < 2; side++) {
+            double x = side == 0 ? GEPARD_TRACK : -GEPARD_TRACK;
+            parts.add(new PartSpec(side == 0 ? "track_left" : "track_right", PartSpec.Kind.TRACK,
+                    new Box(x - 0.28, 0, -3.15, x + 0.28, 1.10, 3.05), 140, side));
+        }
+        parts.addAll(panes(gepardShutters()));
+        return parts;
+    }
+
+    private static List<WindowSpec> gepardShutters() {
+        return List.of(
+                new WindowSpec("driver", List.of(new Box(-0.98, 1.43, 2.25, -0.12, 1.55, 2.28)), List.of(0), true),
+                new WindowSpec("gunner", List.of(new Box(-0.52, 2.27, 0.69, -0.20, 2.38, 0.72)), List.of(1, 2), true),
+                new WindowSpec("commander", List.of(new Box(0.20, 2.27, 0.69, 0.52, 2.38, 0.72)), List.of(2, 1), true));
+    }
+
+    /** Four in a row under each gun. */
+    private static List<SmokeSpec.Tube> gepardSmoke() {
+        List<SmokeSpec.Tube> tubes = new ArrayList<>();
+        for (int side = 1; side >= -1; side -= 2) {
+            for (int i = 0; i < 4; i++) {
+                double yaw = Math.toRadians(side * (8 + 14 * i));
+                double up = Math.toRadians(40);
+                Vec3 way = new Vec3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+                tubes.add(new SmokeSpec.Tube(new Vec3(side * 1.30, 2.02, 0.62 - 0.16 * i).add(way.scale(0.20)), way));
             }
         }
         return tubes;

@@ -103,8 +103,12 @@ public enum SeatTip {
             tips.addAll(List.of(SIGHT, FIRE, CHANGE_WEAPON, DECOYS));
         }
         switch (has.sight) {
-            case CLOSED -> tips.add(SIGHT);
+            case CLOSED -> {
+                tips.add(SIGHT);
+                add(tips, RADAR, now.extras.silentRadar);
+            }
             case OPEN -> {
+                add(tips, RADAR, now.extras.silentRadar);
                 tips.addAll(List.of(FIRE, CHANGE_WEAPON, ZOOM));
                 add(tips, SECOND_TRIGGER, has.beside);
                 add(tips, THERMAL, now.extras.night);

@@ -12,21 +12,21 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Every radar that is switched on, on the ground or in a plane's nose, for whoever listens. */
+/** Every radar that is switched on, on the ground or on a vehicle, for whoever listens. */
 public final class Emitters {
 
     private Emitters() {
     }
 
     /**
-     * One radar that is on. Either a block or an aircraft.
+     * One radar that is on. Either a block or a vehicle.
      *
      * @param code whose it is, if it is a block
      */
-    public record Emitter(long id, Emission emission, @Nullable BlockPos block, @Nullable VehicleEntity aircraft, String code) {
+    public record Emitter(long id, Emission emission, @Nullable BlockPos block, @Nullable VehicleEntity vehicle, String code) {
 
         public boolean isFriendlyTo(String team) {
-            return !team.isEmpty() && (aircraft != null ? team.equals(AirSensors.teamOf(aircraft)) || Iff.isFriendly(team, aircraft) : team.equals(code));
+            return !team.isEmpty() && (vehicle != null ? team.equals(AirSensors.teamOf(vehicle)) || Iff.isFriendly(team, vehicle) : team.equals(code));
         }
     }
 

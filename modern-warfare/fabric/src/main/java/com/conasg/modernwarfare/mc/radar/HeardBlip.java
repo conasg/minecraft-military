@@ -43,7 +43,7 @@ public record HeardBlip(long id, float fromX, float fromZ, float toX, float toZ,
         String code = radars.isEmpty() ? "" : radars.getFirst().iffCode();
         for (RadarBlockEntity radar : radars) {
             for (Emitters.Emitter one : radar.audible()) {
-                if (!own.contains(one.id()) && !seen.contains(one.id()) && (one.aircraft() != null || !one.isFriendlyTo(code))) {
+                if (!own.contains(one.id()) && !seen.contains(one.id()) && (one.vehicle() != null || !one.isFriendlyTo(code))) {
                     sources.put(one.id(), one);
                     ears.computeIfAbsent(one.id(), id -> new ArrayList<>()).add(RadarMemory.dish(radar.getBlockPos()));
                 }
@@ -59,7 +59,7 @@ public record HeardBlip(long id, float fromX, float fromZ, float toX, float toZ,
             double x = screen.getX() + 0.5;
             double z = screen.getZ() + 0.5;
             out.add(new HeardBlip(id, (float) (first.x() - x), (float) (first.z() - z), (float) (to.x() - x), (float) (to.z() - z),
-                    placed, one.aircraft() != null, one.isFriendlyTo(code)));
+                    placed, one.vehicle() != null && one.vehicle().spec().flies(), one.isFriendlyTo(code)));
         });
         return out;
     }

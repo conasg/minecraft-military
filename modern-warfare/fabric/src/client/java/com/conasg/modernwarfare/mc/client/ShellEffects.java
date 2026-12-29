@@ -104,10 +104,15 @@ public final class ShellEffects {
         com.conasg.modernwarfare.core.math.Vec3 way(float partialTick);
 
         static Muzzle of(VehicleTurret gun, boolean beside) {
+            return of(gun, beside, 0);
+        }
+
+        /** {@code side} is 1 for the left one of a pair, -1 for the right. */
+        static Muzzle of(VehicleTurret gun, boolean beside, int side) {
             return new Muzzle() {
                 @Override
                 public com.conasg.modernwarfare.core.math.Vec3 at(float partialTick) {
-                    return beside ? gun.port(partialTick) : gun.muzzle(partialTick);
+                    return beside ? gun.port(partialTick) : gun.muzzle(partialTick, side);
                 }
 
                 @Override
@@ -238,7 +243,7 @@ public final class ShellEffects {
         boolean big = shot.kind().recoil() > 0;
         boolean howitzer = shot.kind() == ShellKind.HOWITZER;
         if (gun != null && big) {
-            gun.kick();
+            gun.kick(Conv.core(shot.muzzle()));
             inside = mc.player.getVehicle() == gun.vehicle() && mc.options.getCameraType().isFirstPerson();
             FLASHES.add(new Flash(Muzzle.of(gun, false), shot.muzzle(), BIG_FLASH));
             muzzleBlast(mc.level, shot.muzzle(), shot.velocity().normalize());
@@ -249,10 +254,18 @@ public final class ShellEffects {
                 ClientTraumaState.addGroundRumble((float) (0.55 * (1 - away / SHAKES)), 0.7f);
             }
         } else if (gun != null) {
-            gun.kick();
-            FLASHES.add(new Flash(Muzzle.of(gun, false), shot.muzzle(), 1.0f));
+            int side = gun.kick(Conv.core(shot.muzzle()));
+            FLASHES.add(new Flash(Muzzle.of(gun, false, side), shot.muzzle(), 1.0f));
             inside = mc.player.getVehicle() == gun.vehicle() && mc.options.getCameraType().isFirstPerson();
             Vec3 way = shot.velocity().normalize();
+            if (side != 0) { // twenty a second, so only a wisp from each
+                if (shot.id() % 2 == 0) {
+                    SmokePuffs.add(shot.muzzle().add(way.scale(0.4)), way.scale(5).add(SmokePuffs.jitter(0.5)).add(0, 0.4, 0), 3.0f, 0.16f, 0.8f,
+                            0.6f + SmokePuffs.RNG.nextFloat() * 0.5f, SmokePuffs.Look.grey(WHITE, 0.16f), 0f, 0);
+                }
+                MachineGunSound.heardPair(gun, away);
+                return;
+            }
             for (int i = 0; i < 2; i++) {
                 SmokePuffs.add(shot.muzzle().add(way.scale(0.3 + i * 0.5)),
                         way.scale(5 - 2.5 * i).add(SmokePuffs.jitter(0.5)).add(0, 0.4, 0), 3.0f, 0.16f, 0.75f,

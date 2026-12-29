@@ -215,7 +215,7 @@ final class ArmsHud {
         }
     }
 
-    private static void dots(GuiGraphicsExtractor g, Spot from, Spot to, int colour) {
+    static void dots(GuiGraphicsExtractor g, Spot from, Spot to, int colour) {
         double length = Math.hypot(to.x() - from.x(), to.y() - from.y());
         for (double d = 10; d < length - 8; d += 4) {
             int px = (int) Math.round(from.x() + (to.x() - from.x()) * d / length);

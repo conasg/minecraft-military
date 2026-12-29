@@ -43,6 +43,7 @@ final class VehicleMeshes {
             new Vec3(0.812, 1.39, 1.974), new Vec3(0.524, 1.39, 1.974));
     private static final Controls LEOPARD = new Controls(new Vec3(-0.55, 0.98, 2.44), 50.0f, 0.6f,
             new Vec3(-0.438, 1.071, 2.594), new Vec3(-0.698, 1.071, 2.594));
+    private static final Controls GEPARD = new Controls(new Vec3(-0.55, 0.98, 2.24), 50.0f, 0.6f, Vec3.ZERO, Vec3.ZERO);
     /** The stick between the pilot's knees. */
     private static final Controls APACHE = new Controls(new Vec3(0, 1.20, 1.88), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     private static final Controls GRIPEN = new Controls(new Vec3(0, 1.52, 4.40), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
@@ -50,7 +51,7 @@ final class VehicleMeshes {
     // The Panzerhaubitze's driver has the Leopard's compartment
     private static final Map<String, Controls> CONTROLS = Map.of(Vehicles.UTILITY_TRUCK.id(), TRUCK,
             Vehicles.LARS.id(), LARS, Vehicles.HIMARS.id(), HIMARS, Vehicles.BRADLEY.id(), BRADLEY, Vehicles.LEOPARD.id(), LEOPARD,
-            Vehicles.PZH.id(), LEOPARD, Vehicles.APACHE.id(), APACHE, Vehicles.GRIPEN.id(), GRIPEN, Vehicles.RIB.id(), RIB);
+            Vehicles.PZH.id(), LEOPARD, Vehicles.GEPARD.id(), GEPARD, Vehicles.APACHE.id(), APACHE, Vehicles.GRIPEN.id(), GRIPEN, Vehicles.RIB.id(), RIB);
     /** A launcher being built appears when the work has got this far above its turntable. */
     static final double LAUNCHER_TALL = 1.2;
     /** From one end of a dial to the other, with the needle straight up in the middle. */

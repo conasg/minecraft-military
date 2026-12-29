@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.vehicle.ArmsSpec;
 import com.conasg.modernwarfare.core.vehicle.Coach;
 import com.conasg.modernwarfare.core.vehicle.SeatTip;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.TurretSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -104,7 +105,7 @@ final class SeatHints {
             case SLIDE -> List.of(VehicleKeys.SLIDE_LEFT, VehicleKeys.SLIDE_RIGHT);
             case HANDBRAKE -> List.of(VehicleKeys.HANDBRAKE);
             case LOOK_AROUND -> List.of(VehicleKeys.LOOK_AROUND);
-            case RADAR -> List.of(VehicleKeys.RADAR);
+            case RADAR -> List.of(aboard != null && aboard.turret() != null ? VehicleKeys.TURRET_RADAR : VehicleKeys.RADAR);
             case DECOYS -> List.of(VehicleKeys.DECOYS);
             case SEAT -> List.of(VehicleKeys.SWITCH_SEAT);
             case WINDOW -> List.of(VehicleKeys.WINDOW);
@@ -198,7 +199,7 @@ final class SeatHints {
                 : turret != null && !turret.isBroken() && turret.hasSight(seat) ? SeatTip.Sight.CLOSED : SeatTip.Sight.NONE;
         SeatTip.Launcher launcher = vehicle.launcher() == null || !vehicle.isGunner(player) ? SeatTip.Launcher.NONE
                 : vehicle.isBraced() ? SeatTip.Launcher.JACKS_DOWN : SeatTip.Launcher.JACKS_UP;
-        boolean silent = spec.arms().flatMap(ArmsSpec::radar).isPresent() && !SensorHud.isOn(vehicle.getId());
+        boolean silent = (spec.arms().flatMap(ArmsSpec::radar).isPresent() || spec.turret().flatMap(TurretSpec::radar).isPresent()) && !SensorHud.isOn(vehicle.getId());
         return new SeatTip.Now(kind, drives, ready, flying, spec.wing().map(w -> state.velocity().length() > w.slowest() * 1.05).orElse(false), arrived,
                 state.velocity().length(), !spec.flies() ? 0 : FlightHud.height(vehicle), state.throttle(), kind == SeatTip.Kind.PLANE && vehicle.wantsWheels(),
                 dark, hurt > 0, new SeatTip.Weapons(vehicle.arms() != null, sight, launcher,

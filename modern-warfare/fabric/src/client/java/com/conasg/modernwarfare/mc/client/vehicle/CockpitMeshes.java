@@ -177,6 +177,9 @@ final class CockpitMeshes {
         private Rack rack;
         @Nullable
         private Mission mission;
+        /** How far the radar on the turret sees, and how far round it has turned. */
+        double radarRange;
+        double sweep;
         final Map<ShellKind, Integer> rounds = new EnumMap<>(ShellKind.class);
 
         void take(VehicleEntity vehicle, VehicleState now, float partialTick) {
@@ -217,6 +220,8 @@ final class CockpitMeshes {
             rounds.clear();
             if (gun != null) {
                 raise = gun.raise(partialTick);
+                radarRange = gun.spec().radar().map(r -> r.sees().range()).orElse(0.0);
+                sweep = gun.mast().spin(partialTick);
                 mission = gun.spec().artillery().isPresent() ? Mission.of(vehicle.aim(), gun.turn(partialTick), raise) : null;
                 turning = (gun.turn(1) - gun.turn(0)) * 20 / gun.spec().turning();
                 raising = (gun.raise(1) - gun.raise(0)) * 20 / gun.spec().raising();
@@ -453,6 +458,7 @@ final class CockpitMeshes {
                 case DRIVER -> drawDriver(canvas, screen, pose);
                 case GUNNER -> drawGunner(canvas, screen, pose);
                 case COMMANDER -> drawCommander(canvas, screen, pose);
+                case RADAR -> drawRadar(canvas, screen, pose);
                 case LOADER -> drawLoader(canvas, screen, pose);
                 case MAP -> drawMap(canvas, screen, pose);
                 case FLIGHT -> drawFlight(canvas, screen, pose);
@@ -503,8 +509,8 @@ final class CockpitMeshes {
 
     private static String name(ShellKind kind) {
         return switch (kind) {
-            case ARMOUR_PIERCING -> "AP";
-            case EXPLOSIVE, HOWITZER -> "HE";
+            case ARMOUR_PIERCING, FLAK_PIERCING -> "AP";
+            case EXPLOSIVE, HOWITZER, FLAK -> "HE";
             case BULLET -> "MG";
             case MISSILE -> "TOW";
             default -> kind.name();
@@ -693,11 +699,76 @@ final class CockpitMeshes {
                 double vx = (one.velocity().z * sin - one.velocity().x * cos) * scale * 2;
                 double vy = (one.velocity().x * sin + one.velocity().z * cos) * scale * 2;
                 scopeLine(c, s, px, py, px + vx, py + vy, 0.0014, colour);
-                c.rect(px - 0.0035, py - 0.0035, 0.007, 0.007, colour);
+                blip(c, px, py, one.friendly(), colour);
             }
         }
         c.text("RADAR", s.x() - w * 0.46, s.y() + h * 0.42, h * 0.055, w * 0.3, -1, GREEN);
         c.text(String.valueOf((int) range), s.x() + w * 0.46, s.y() + h * 0.42, h * 0.055, w * 0.3, 1, FAINT);
+    }
+
+    /** What a radar that sees all round has found, from above: the vehicle in the middle, its nose up, and a line where the guns point. */
+    private static void drawRadar(PanelCanvas c, PanelSpec.Screen s, Pose pose) {
+        double radius = Math.min(s.width(), s.height()) / 2 - 0.012;
+        double x = s.x();
+        double y = s.y();
+        AirSensors.Picture picture = SensorHud.of(pose.vehicle);
+        boolean on = pose.radarRange > 0 && picture != null && picture.on();
+        for (int ring = 1; ring <= 2; ring++) {
+            for (int i = 0; i < 24; i++) {
+                double a = i * Math.PI / 12;
+                double b = (i + 1) * Math.PI / 12;
+                double far = radius * ring / 2;
+                c.line(x + Math.sin(a) * far, y + Math.cos(a) * far, x + Math.sin(b) * far, y + Math.cos(b) * far, 0.0012, FAINT);
+            }
+        }
+        double gun = Math.toRadians(pose.tells.turn());
+        c.line(x, y, x - Math.sin(gun) * radius, y + Math.cos(gun) * radius, 0.0016, on ? WHITE : FAINT);
+        if (!on || picture == null) {
+            c.over();
+            c.text("RADAR OFF", x, y - radius * 0.5, 0.013, s.width() * 0.8, 0, AMBER);
+            return;
+        }
+        double sweep = gun + Math.toRadians(pose.sweep);
+        c.line(x, y, x - Math.sin(sweep) * radius, y + Math.cos(sweep) * radius, 0.0022, GREEN);
+        c.over();
+        double sin = Math.sin(pose.heading);
+        double cos = Math.cos(pose.heading);
+        double scale = radius / pose.radarRange;
+        for (AirSensors.Contact one : picture.contacts()) {
+            double dx = one.at().x - pose.x;
+            double dz = one.at().z - pose.z;
+            double px = (dz * sin - dx * cos) * scale;
+            double py = (dx * sin + dz * cos) * scale;
+            if (Math.hypot(px, py) < radius) {
+                int colour = one.friendly() ? BLUE : AMBER;
+                double vx = (one.velocity().z * sin - one.velocity().x * cos) * scale * 2;
+                double vy = (one.velocity().x * sin + one.velocity().z * cos) * scale * 2;
+                scopeLine(c, s, x + px, y + py, x + px + vx, y + py + vy, 0.0014, colour);
+                blip(c, x + px, y + py, one.friendly(), colour);
+            }
+        }
+        c.text(String.valueOf((int) pose.radarRange), s.x() + s.width() / 2 - 0.008, s.y() + s.height() / 2 - 0.012, 0.010, 0.05, 1, FAINT);
+        int friends = (int) picture.contacts().stream().filter(AirSensors.Contact::friendly).count();
+        int others = picture.contacts().size() - friends;
+        double left = s.x() - s.width() / 2 + 0.008;
+        double bottom = s.y() - s.height() / 2 + 0.012;
+        c.text(String.valueOf(others), left, s.y() + s.height() / 2 - 0.012, 0.010, 0.05, -1, others == 0 ? FAINT : AMBER);
+        if (friends > 0) {
+            c.text(friends + " FRIEND", left, bottom, 0.009, 0.07, -1, BLUE);
+        }
+    }
+
+    /** Something a radar sees: a friend is a ring, anything else a square, so that they differ in more than colour. */
+    private static void blip(PanelCanvas c, double x, double y, boolean friendly, int colour) {
+        if (!friendly) {
+            c.rect(x - 0.0035, y - 0.0035, 0.007, 0.007, colour);
+            return;
+        }
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4;
+            double b = (i + 1) * Math.PI / 4;
+            c.line(x + Math.sin(a) * 0.0055, y + Math.cos(a) * 0.0055, x + Math.sin(b) * 0.0055, y + Math.cos(b) * 0.0055, 0.0016, colour);
+        }
     }
 
     private static boolean within(PanelSpec.Screen s, double x, double y) {

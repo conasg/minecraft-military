@@ -67,6 +67,16 @@ public record Blueprint(VehicleSpec vehicle, Kind kind, List<Material> materials
             new Material("modern_engineering:circuit_board", 20),
             new Material("minecraft:glass_pane", 14),
             new Material("minecraft:leather", 15)), 360, 80),
+            new Blueprint(Vehicles.GEPARD, Kind.LAND, List.of(
+            new Material("modern_engineering:steel_plate", 208),
+            new Material("modern_engineering:steel_ingot", 144),
+            new Material("minecraft:iron_ingot", 96),
+            new Material("modern_engineering:high_speed_rotor", 5),
+            new Material("modern_engineering:servo_actuator", 18),
+            new Material("modern_engineering:circuit_board", 32),
+            new Material("modern_warfare:guidance_computer", 1),
+            new Material("minecraft:glass_pane", 9),
+            new Material("minecraft:leather", 9)), 340, 80),
             new Blueprint(Vehicles.RIB, Kind.SEA, List.of(
             new Material("modern_engineering:steel_plate", 12),
             new Material("modern_engineering:steel_ingot", 12),

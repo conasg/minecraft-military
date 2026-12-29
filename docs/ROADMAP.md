@@ -51,7 +51,7 @@ Wall screens stay exactly as they are. This adds a second way to use them, for s
 - **To settle first:** how many monitors fit on one desk, how cables reach it, and how the content is laid out for 16:9.
 
 ## 8. TODO: More Vehicles
-- **Gepard:** mobile air defence on tracks. Two guns and its own radars.
+- **Gepard:** built. See `VEHICLES.md`.
 - **Black Hawk:** a helicopter that carries troops. It can reuse the Apache's flight, and the seats and walking about from the Bradley.
 - **C-130:** drive a Humvee up the ramp and tie it down inside. Players can walk about in the back, also while it flies. The experiment below comes first.
 - **Experiment, people and vehicles inside something that flies:** a plain box in the air that moves, turns, climbs and banks.

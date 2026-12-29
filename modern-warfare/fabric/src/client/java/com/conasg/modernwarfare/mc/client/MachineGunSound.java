@@ -73,6 +73,12 @@ final class MachineGunSound extends AbstractTickableSoundInstance {
                 ModernWarfareSounds.MACHINE_GUN_END), away);
     }
 
+    /** The same for a pair of anti-aircraft guns, which take turns. */
+    static void heardPair(VehicleTurret gun, double away) {
+        heard(new Gun(gun.vehicle(), () -> gun.muzzle(1.0f), ModernWarfareSounds.FLAK_GUNS, ModernWarfareSounds.FLAK_GUNS_INSIDE,
+                ModernWarfareSounds.FLAK_GUNS_END), away);
+    }
+
     /** The same for the gun of a plane. */
     static void heard(VehicleArms arms, double away) {
         heard(new Gun(arms.vehicle(), () -> arms.muzzle(1.0f), ModernWarfareSounds.FIGHTER_GUN, ModernWarfareSounds.FIGHTER_GUN_INSIDE,

@@ -25,7 +25,7 @@ class ChargeTest {
 
     @Test
     void everyWheelSetsAMineOff() {
-        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY, Vehicles.LEOPARD, Vehicles.PZH, Vehicles.GRIPEN)) {
+        for (VehicleSpec spec : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY, Vehicles.LEOPARD, Vehicles.PZH, Vehicles.GEPARD, Vehicles.GRIPEN)) {
             for (int i = 0; i < spec.wheels().size(); i++) {
                 Vec3 hub = spec.wheels().get(i).hub();
                 assertEquals(i, Tread.over(spec, at(Vec3.ZERO, 0), new Vec3(hub.x(), 0, hub.z()), RADIUS, 0.05), spec.id() + " wheel " + i);
