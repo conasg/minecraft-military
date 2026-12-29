@@ -1,23 +1,29 @@
 package com.conasg.modernwarfare.mc.client.ui.tablet;
 
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
+import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
+import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher.Snag;
 import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
+import com.conasg.modernwarfare.mc.client.map.StrikeRouteDraft;
 import com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Ask;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Link;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Order;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Status;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Way;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Wheels;
 import com.conasg.modernwarfare.mc.vehicle.VehicleLauncher.CraneUse;
+import com.conasg.modernwarfare.mc.vehicle.VehicleStrike;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
@@ -39,6 +45,9 @@ public final class TabletFireApp implements TabletApp {
     private static final String ALL = "fire:all";
     private static final String STOW = "fire:stow";
     private static final String TOGETHER = "fire:together";
+    private static final String ROUTE = "fire:route";
+    private static final String UNDO = "fire:route_undo";
+    private static final String CLEAR = "fire:route_clear";
     private static final int SIDE = 128;
     private static final long ASK_EVERY = 5;
     private static final double CLOSEST = 48;
@@ -65,6 +74,84 @@ public final class TabletFireApp implements TabletApp {
     private double pressY;
     private double pressCentreX;
     private double pressCentreZ;
+    private StrikeRouteDraft route = new StrikeRouteDraft();
+    /** Where the pointer has pulled the target, until the plane knows. */
+    @Nullable
+    private BlockPos pulled;
+    private long pulledAt;
+
+    /** The tablet's map, for drawing the way of a plane's cruise missiles on. */
+    private final class PlaneChart implements StrikeRouteDraft.Chart {
+        private final Status s;
+
+        PlaneChart(Status s) {
+            this.s = s;
+        }
+
+        @Override
+        public int x(double wx, double wz) {
+            return (int) Math.round(mapX + mapW * 0.5 + (wx - centreX) * pxPerBlock);
+        }
+
+        @Override
+        public int y(double wx, double wz) {
+            return (int) Math.round(mapY + mapH * 0.5 + (wz - centreZ) * pxPerBlock);
+        }
+
+        @Override
+        public BlockPos under(int cx, int cy) {
+            return new BlockPos((int) Math.round(worldX(cx)), 0, (int) Math.round(worldZ(cy)));
+        }
+
+        @Override
+        public double scale() {
+            return pxPerBlock;
+        }
+
+        @Override
+        public boolean has(int cx, int cy) {
+            return isOnMap(cx, cy);
+        }
+
+        @Override
+        public Vec3 start() {
+            return new Vec3(s.x(), 0, s.z());
+        }
+
+        @Override
+        @Nullable
+        public BlockPos target() {
+            return pulled != null ? pulled : s.problem() == Problem.NO_TARGET ? null : s.target();
+        }
+
+        @Override
+        public void aim(int cx, int cy) {
+            if (isOnMap(cx, cy)) {
+                pulled = under(cx, cy);
+                pulledAt = System.currentTimeMillis();
+            }
+        }
+
+        @Override
+        public MissileConfig flier() {
+            return VehicleStrike.MISSILE;
+        }
+
+        @Override
+        public List<BlockPos> known() {
+            return s.route();
+        }
+
+        @Override
+        public void send(List<BlockPos> corners) {
+            ClientPlayNetworking.send(new Way(corners));
+        }
+
+        @Override
+        public double passes() {
+            return VehicleStrike.PASSED;
+        }
+    }
 
     /** The launcher has answered. */
     public static void receive(Status answer) {
@@ -123,6 +210,8 @@ public final class TabletFireApp implements TabletApp {
             c.drawCenteredText(cx, cy + 4, paired ? "YOUR LAUNCHER IS OUT OF REACH" : "SIT IN A ROCKET LAUNCHER, HOWITZER OR PLANE, SET UP A MORTAR,", MUTED, 1);
             c.drawCenteredText(cx, cy + 15, paired ? "GO WITHIN 128 BLOCKS OF IT" : "OR CLICK ONE WITH THE TABLET IN HAND", MUTED, 1);
             centred = false;
+            route = new StrikeRouteDraft();
+            pulled = null;
             return;
         }
         if (!centred) {
@@ -135,8 +224,25 @@ public final class TabletFireApp implements TabletApp {
         mapW = w - SIDE - 10;
         mapH = h - 6;
         pxPerBlock = Math.min(mapW, mapH) * 0.5 / halfSpan;
+        if (s.plane()) {
+            keepRoute(s);
+        } else if (route.drawing || !route.isEmpty()) {
+            route = new StrikeRouteDraft();
+        }
         drawMap(c, s, ctx);
         drawSide(c, s, mapX + mapW + 4, mapY, ctx);
+    }
+
+    private void keepRoute(Status s) {
+        if (pulled != null && !pressed && ((pulled.getX() == s.target().getX() && pulled.getZ() == s.target().getZ())
+                || System.currentTimeMillis() - pulledAt > 2000)) {
+            pulled = null;
+        }
+        PlaneChart chart = new PlaneChart(s);
+        route.sync(chart);
+        if (chart.target() == null) {
+            route.drawing = false;
+        }
     }
 
     private void drawMap(CrtCanvas c, Status s, Context ctx) {
@@ -151,10 +257,17 @@ public final class TabletFireApp implements TabletApp {
         c.drawDashedCircle(lx, ly, px(s.nearest()), GREEN_DIM);
         c.drawDashedCircle(lx, ly, px(s.furthest()), GREEN_DIM);
         if (s.problem() != Problem.NO_TARGET) {
-            int tx = (int) Math.round(view.worldToScreenX(s.target().getX() + 0.5, s.target().getZ() + 0.5));
-            int ty = (int) Math.round(view.worldToScreenY(s.target().getX() + 0.5, s.target().getZ() + 0.5));
+            BlockPos target = pulled != null ? pulled : s.target();
+            int tx = (int) Math.round(view.worldToScreenX(target.getX() + 0.5, target.getZ() + 0.5));
+            int ty = (int) Math.round(view.worldToScreenY(target.getX() + 0.5, target.getZ() + 0.5));
             int colour = canHit(s) ? AMBER : RED;
-            c.drawDashedLine(lx, ly, tx, ty, 3, s.onAim() ? GREEN : GREEN_DIM);
+            PlaneChart chart = new PlaneChart(s);
+            List<TacticalPoi> marks = ClientMapStore.pois(ctx.teamId(), ctx.dimId());
+            if (s.plane() && route.shows(chart, marks)) {
+                route.draw(c, chart, marks, ctx.hoverX(), ctx.hoverY());
+            } else {
+                c.drawDashedLine(lx, ly, tx, ty, 3, s.onAim() ? GREEN : GREEN_DIM);
+            }
             c.drawCross(tx, ty, 5, colour);
             if (s.scatter() > 0) {
                 c.drawCircle(tx, ty, Math.max(3, px(s.scatter())), colour);
@@ -185,6 +298,10 @@ public final class TabletFireApp implements TabletApp {
         if (s.problem() == Problem.NO_TARGET) {
             c.fillRect(mapX + 4, mapY + 4, 112, 11, 0xCC1A2810);
             c.drawText(mapX + 6, mapY + 6, "CLICK MAP TO AIM", AMBER, 1);
+        }
+        if (route.drawing) {
+            c.fillRect(mapX + 1, mapY + mapH - 12, mapW - 2, 11, 0xCC081418);
+            c.drawText(mapX + 4, mapY + mapH - 10, "LMB:ADD OR DRAG POINT  RMB:REMOVE", CYAN, 1);
         }
         c.clearClip();
         c.drawRect(mapX, mapY, mapW, mapH, BORDER_DIM);
@@ -217,6 +334,12 @@ public final class TabletFireApp implements TabletApp {
         py = line(c, px, pw, py, "TARGET", aimed ? s.target().getX() + ", " + s.target().getZ() : "-");
         py = line(c, px, pw, py, "RANGE", s.range() > 0 ? Math.round(s.range()) + " m" : "-");
         py = line(c, px, pw, py, "FLIGHT", s.seconds() > 0 ? Math.round(s.seconds()) + " s" : "-");
+        boolean inDanger = false;
+        if (s.plane() && aimed) {
+            StrikeRouteDraft.Summary way = route.summary(new PlaneChart(s), ClientMapStore.pois(ctx.teamId(), ctx.dimId()));
+            inDanger = way.inDanger();
+            py = line(c, px, pw, py, "WAY", way.length() + " m");
+        }
         if (!s.plane()) {
             py = line(c, px, pw, py, "SPREAD", s.scatter() > 0 ? Math.round(s.scatter()) + " m" : "-");
         }
@@ -226,12 +349,16 @@ public final class TabletFireApp implements TabletApp {
         String[] says = says(s);
         c.drawText(px, py, says[0], colour(s), 1);
         c.drawText(px, py + 10, says[1], MUTED, 1);
+        if (inDanger) {
+            c.drawText(px, py + 24, "AIR DEFENCE ON WAY", RED, 1);
+        }
 
         int by = y + mapH - 88;
         if (s.plane()) {
+            drawRouteButtons(c, px, by + 18, pw, aimed, ctx);
             boolean clear = s.snag() == Snag.NONE;
             c.button(ONE, px, by + 38, pw, 20, "LAUNCH", clear ? RED : MUTED, false, ctx.isHovered(ONE), 1,
-                    "Sends one to the target. It finds\nits own way, whichever way you fly");
+                    "Launch one at the target, along\nthe route if there is one");
             c.button(STOW, px, by + 62, pw, 15, "FORGET TARGET", aimed ? GREEN : MUTED, false, ctx.isHovered(STOW), 1,
                     "Then a cruise missile goes to\nthe place you look at instead");
             return;
@@ -263,6 +390,17 @@ public final class TabletFireApp implements TabletApp {
         by += 24;
         c.button(STOW, px, by, pw, 15, "STOW FOR THE ROAD", GREEN, false, ctx.isHovered(STOW), 1,
                 s.howitzer() ? "Lay the gun flat, facing forwards" : "Lay the tubes flat, facing forwards");
+    }
+
+    private void drawRouteButtons(CrtCanvas c, int x, int y, int w, boolean aimed, Context ctx) {
+        boolean drawing = route.drawing;
+        int third = (w - 6) / 3;
+        c.button(ROUTE, x, y, drawing ? third : w, 15, drawing ? "DONE" : route.isEmpty() ? "DRAW ROUTE" : "EDIT ROUTE",
+                aimed ? CYAN : MUTED, drawing, ctx.isHovered(ROUTE), 1, "Put points on the map for the\nmissile to fly through");
+        if (drawing) {
+            c.button(UNDO, x + third + 3, y, third, 15, "UNDO", route.canUndo() ? GREEN : MUTED, false, ctx.isHovered(UNDO), 1);
+            c.button(CLEAR, x + 2 * third + 6, y, w - 2 * third - 6, 15, "CLEAR", route.isEmpty() ? MUTED : RED, false, ctx.isHovered(CLEAR), 1);
+        }
     }
 
     /** It has no motors, so there is nothing to press: only what the player at its sight has to do. */
@@ -326,7 +464,7 @@ public final class TabletFireApp implements TabletApp {
             return s.rockets() == 0 ? new String[] {"NONE LEFT", "LAND AND LOAD SOME"} : switch (s.problem()) {
                 case NO_TARGET -> new String[] {"NO TARGET", "CLICK THE MAP"};
                 case TOO_NEAR -> new String[] {"TOO NEAR", "IT NEEDS " + Math.round(s.nearest()) + " m"};
-                case TOO_FAR -> new String[] {"TOO FAR", "GO WITHIN " + Math.round(s.furthest()) + " m"};
+                case TOO_FAR -> new String[] {"TOO FAR", s.range() > s.furthest() ? "GO WITHIN " + Math.round(s.furthest()) + " m" : "SHORTEN THE ROUTE"};
                 default -> s.snag() == Snag.DRIVING ? new String[] {"ON THE GROUND", "TAKE OFF FIRST"}
                         : new String[] {"READY", "LAUNCH IT FROM HERE"};
             };
@@ -382,7 +520,13 @@ public final class TabletFireApp implements TabletApp {
             case ALL -> ask(s.firing() ? Order.STOP : Order.FIRE_ALL, 0, 0);
             case STOW -> ask(Order.STOW, 0, 0);
             case TOGETHER -> ask(Order.FIRE_TOGETHER, 0, 0);
+            case ROUTE -> route.drawing = !route.drawing && s.problem() != Problem.NO_TARGET;
+            case UNDO -> route.undo(new PlaneChart(s));
+            case CLEAR -> route.clear(new PlaneChart(s));
             default -> {
+                if (route.drawing) {
+                    return false; // a mark on the map does not get in the way of drawing
+                }
                 return hit.startsWith(TacticalMapRenderer.POI_HIT_PREFIX) && aimAtPoi(hit, ctx);
             }
         }
@@ -419,9 +563,23 @@ public final class TabletFireApp implements TabletApp {
 
     @Override
     public boolean onBodyClick(double canvasX, double canvasY, int button, Context ctx) {
-        if (status == null || status.link() != Link.OK || !isOnMap(canvasX, canvasY)
-                || button != InputConstants.MOUSE_BUTTON_LEFT) {
+        Status s = status;
+        if (s == null || s.link() != Link.OK || !isOnMap(canvasX, canvasY)) {
             return false;
+        }
+        if (route.drawing && button == InputConstants.MOUSE_BUTTON_RIGHT
+                && route.remove(new PlaneChart(s), (int) canvasX, (int) canvasY)) {
+            ctx.playClick().run();
+            return true;
+        }
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) {
+            return false;
+        }
+        if (route.drawing) {
+            pressed = true;
+            route.press(new PlaneChart(s), (int) canvasX, (int) canvasY);
+            ctx.playClick().run();
+            return true;
         }
         pressed = true;
         dragged = false;
@@ -436,6 +594,11 @@ public final class TabletFireApp implements TabletApp {
     public boolean onMouseDragged(double canvasX, double canvasY, double dx, double dy, Context ctx) {
         if (!pressed) {
             return false;
+        }
+        Status s = status;
+        if (route.drawing && s != null) {
+            route.drag(new PlaneChart(s), (int) canvasX, (int) canvasY);
+            return true;
         }
         dragged |= Math.hypot(canvasX - pressX, canvasY - pressY) >= DRAG;
         if (dragged) {
@@ -452,6 +615,14 @@ public final class TabletFireApp implements TabletApp {
             return false;
         }
         pressed = false;
+        Status s = status;
+        if (route.drawing && s != null) {
+            if (route.release(new PlaneChart(s)) && pulled != null) {
+                pulledAt = System.currentTimeMillis();
+                ask(Order.TARGET, pulled.getX(), pulled.getZ());
+            }
+            return true;
+        }
         if (!dragged) {
             ask(Order.TARGET, (int) Math.floor(worldX(pressX)), (int) Math.floor(worldZ(pressY)));
             ctx.playClick().run();

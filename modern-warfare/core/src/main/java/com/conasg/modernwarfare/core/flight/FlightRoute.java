@@ -26,6 +26,9 @@ public final class FlightRoute {
     /** How much further along the line than before it can be. It never jumps to a later stretch that passes the same spot. */
     private static final double REACH = 90;
     private static final double SEARCH = 2;
+    /** Points on the line, and about how many of them there may be however long it is. */
+    private static final double STEP = 6;
+    private static final int MOST_POINTS = 3000;
     /** Seconds that starting and speeding up take, on top of what the way takes at full speed. */
     private static final double STARTING = 6;
 
@@ -63,7 +66,11 @@ public final class FlightRoute {
         }
         double speed = missile.terminalSpeed();
         double pull = Math.min(missile.aeroTurnCoeff() * speed * speed, missile.maxStructuralLateralAccel());
-        return SmoothLine.through(flat, Math.max(speed * speed / pull * EASY, speed * UNHURRIED));
+        double length = 0;
+        for (int i = 1; i < flat.size(); i++) {
+            length += flat.get(i).distance(flat.get(i - 1));
+        }
+        return SmoothLine.through(flat, Math.max(speed * speed / pull * EASY, speed * UNHURRIED), Math.max(STEP, length / MOST_POINTS));
     }
 
     /** About how many seconds something flies for so many blocks. */

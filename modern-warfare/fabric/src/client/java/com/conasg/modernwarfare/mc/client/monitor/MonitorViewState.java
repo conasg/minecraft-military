@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.mc.radar.SiteAsset;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
+import com.conasg.modernwarfare.mc.client.map.StrikeRouteDraft;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;

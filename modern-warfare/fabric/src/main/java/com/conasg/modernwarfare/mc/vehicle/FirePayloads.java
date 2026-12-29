@@ -89,6 +89,17 @@ public final class FirePayloads {
         }
     }
 
+    /** Tablet to server: the way that a plane's cruise missiles take, as the pilot has drawn it. */
+    public record Way(List<BlockPos> corners) implements CustomPacketPayload {
+        public static final Type<Way> TYPE = new Type<>(ModernWarfare.id("cruise_way"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Way> CODEC = PLACES.map(Way::new, Way::corners);
+
+        @Override
+        public Type<Way> type() {
+            return TYPE;
+        }
+    }
+
     /**
      * How the player at a mortar has to turn its wheels, as nothing else does.
      *
@@ -116,18 +127,19 @@ public final class FirePayloads {
      * @param atOnce   how many shells it could make land at the same moment
      * @param plane    whether it is a plane with cruise missiles
      * @param wheels   for a mortar, how to turn its wheels, else null
+     * @param route    where a plane's cruise missiles go round by
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                          @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
                          double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
-                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels)
+                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels, List<BlockPos> route)
             implements CustomPacketPayload {
         public static final Type<Status> TYPE = new Type<>(ModernWarfare.id("launcher_status"));
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
 
-        /** For everything but a mortar. */
+        /** For everything but a mortar and a plane. */
         Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
@@ -135,14 +147,14 @@ public final class FirePayloads {
                double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
                boolean howitzer, int atOnce, boolean plane) {
             this(link, name, x, z, heading, rockets, tubes, pod, hasJacks, usesPods, crane, snag, firing, laying, onAim, jacksWanted, jacks, problem,
-                    target, hill, nearest, furthest, range, seconds, scatter, hits, howitzer, atOnce, plane, null);
+                    target, hill, nearest, furthest, range, seconds, scatter, hits, howitzer, atOnce, plane, null, List.of());
         }
 
         public static Status mortar(String name, double x, double z, double heading, Problem problem, BlockPos target, double range,
                                     double seconds, double scatter, List<BlockPos> hits, Wheels wheels) {
             return new Status(Link.OK, name, x, z, heading, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false,
                     false, problem == Problem.NONE && wheels.isSet(), false, 0, problem, target, BlockPos.ZERO, MortarArc.NEAREST, MortarArc.FURTHEST,
-                    range, seconds, scatter, hits, false, 0, false, wheels);
+                    range, seconds, scatter, hits, false, 0, false, wheels, List.of());
         }
 
         static Status without(Link link) {
@@ -185,6 +197,7 @@ public final class FirePayloads {
                 buf.writeFloat((float) s.wheels.distance);
                 buf.writeBoolean(s.wheels.reaches);
             }
+            PLACES.encode(buf, s.route);
         }
 
         private static Status read(RegistryFriendlyByteBuf buf) {
@@ -194,7 +207,7 @@ public final class FirePayloads {
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readEnum(Problem.class),
                     buf.readBlockPos(), buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
                     buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
-                    buf.readBoolean() ? new Wheels(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean()) : null);
+                    buf.readBoolean() ? new Wheels(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean()) : null, PLACES.decode(buf));
         }
 
         @Nullable
@@ -213,6 +226,7 @@ public final class FirePayloads {
         PayloadTypeRegistry.serverboundPlay().register(Hold.TYPE, Hold.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Jacks.TYPE, Jacks.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Ask.TYPE, Ask.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Way.TYPE, Way.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Status.TYPE, Status.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Hold.TYPE, (p, ctx) -> {
             if (ctx.player().getVehicle() instanceof VehicleEntity vehicle && Double.isFinite(p.turn() + p.raise())) {
@@ -239,6 +253,10 @@ public final class FirePayloads {
         });
         ServerPlayNetworking.registerGlobalReceiver(Ask.TYPE, (p, ctx) ->
                 ServerPlayNetworking.send(ctx.player(), answer(ctx.player(), p)));
+        ServerPlayNetworking.registerGlobalReceiver(Way.TYPE, (p, ctx) -> {
+            setWay(ctx.player(), p.corners());
+            ServerPlayNetworking.send(ctx.player(), answer(ctx.player(), new Ask(Order.ASK, 0, 0)));
+        });
     }
 
     static void workJacks(ServerPlayer player, VehicleLauncher launcher) {
@@ -259,6 +277,19 @@ public final class FirePayloads {
         return player.getVehicle() instanceof VehicleEntity vehicle ? vehicle.launcher() : null;
     }
 
+    @Nullable
+    private static FireControl inReach(ServerPlayer player, VehicleEntity vehicle) {
+        return vehicle.damage().isWreck() || vehicle.distanceTo(player) > TABLET_REACH ? null : vehicle.fireControl();
+    }
+
+    /** Gives the plane that this player's tablet is paired with a way for its cruise missiles. */
+    public static void setWay(ServerPlayer player, List<BlockPos> corners) {
+        UUID paired = TacticalTabletItem.findAccessibleTablet(player).get(ModernWarfareRegistries.PAIRED_LAUNCHER);
+        if (paired != null && player.level().getEntity(paired) instanceof VehicleEntity vehicle && inReach(player, vehicle) instanceof VehicleStrike strike) {
+            strike.setRoute(corners);
+        }
+    }
+
     /** Does what the tablet asks, and says how things stand afterwards. */
     public static Status answer(ServerPlayer player, Ask ask) {
         ItemStack tablet = TacticalTabletItem.findAccessibleTablet(player);
@@ -273,8 +304,8 @@ public final class FirePayloads {
         if (!(found instanceof VehicleEntity vehicle)) {
             return Status.without(Link.OUT_OF_REACH);
         }
-        FireControl launcher = vehicle.fireControl();
-        if (launcher == null || vehicle.damage().isWreck() || vehicle.distanceTo(player) > TABLET_REACH) {
+        FireControl launcher = inReach(player, vehicle);
+        if (launcher == null) {
             return Status.without(Link.OUT_OF_REACH);
         }
         switch (ask.order()) {

@@ -516,6 +516,7 @@ gun follows whichever helmet has it, and either seat can fire anything.
     missed by 7 blocks.
   - *Cruise missiles, 2.* The launcher's own item, with whatever the Assembly Bench put in it. It goes to the target on the
     tablet's FIRE page, in any direction, or else to the place the pilot looks at. 90 to 4000 blocks.
+    DRAW ROUTE on that page sends it round air defences, as on a Strike Monitor. A place marked by looking is flown to directly.
   - *Bombs, 4.* A new item that takes the warheads of a cruise missile at the Assembly Bench. The mark on the display shows
     where one would land. Below about one second of falling it is a dud, so that it cannot take the plane with it.
   - *Gun, 120 rounds.* A fixed 27 mm under the left of the belly, 20 shots a second, so six seconds in all. Its shells keep the

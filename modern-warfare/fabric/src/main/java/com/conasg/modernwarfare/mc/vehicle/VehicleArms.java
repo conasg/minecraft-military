@@ -336,6 +336,9 @@ public final class VehicleArms {
         store.tick();
         throwOne(level);
         threats.tick(level);
+        if (strike != null) {
+            strike.tick();
+        }
         if (sensors != null) {
             sensors.tick(level);
         }
@@ -386,7 +389,7 @@ public final class VehicleArms {
                 }
                 case CRUISE -> {
                     mark(hand, spot);
-                    if (fires && hand.locked >= LOCK_TICKS && (hand.says & OUT_OF_REACH) == 0 && sendCruise(player, Conv.mc(hand.spot))) {
+                    if (fires && hand.locked >= LOCK_TICKS && (hand.says & OUT_OF_REACH) == 0 && sendCruise(player, Conv.mc(hand.spot), (hand.says & FROM_MAP) != 0 ? Objects.requireNonNull(strike).way() : List.of())) {
                         hand.pulled = true;
                     }
                 }
@@ -696,7 +699,7 @@ public final class VehicleArms {
         if (place != null && !hand.camera) {
             hand.spot = Conv.core(place);
             hand.locked = LOCK_TICKS;
-            hand.says = FROM_MAP | (map.reaches(place) ? 0 : OUT_OF_REACH);
+            hand.says = FROM_MAP | (map.reachesTarget() ? 0 : OUT_OF_REACH);
             return;
         }
         if (hand.range >= Sightline.FURTHEST) {
@@ -709,8 +712,8 @@ public final class VehicleArms {
         hand.says = map.reaches(Conv.mc(seen)) ? 0 : OUT_OF_REACH;
     }
 
-    /** Lets go of a cruise missile. @return whether it could */
-    boolean sendCruise(ServerPlayer pilot, net.minecraft.world.phys.Vec3 target) {
+    /** Lets go of a cruise missile, which goes round by these places. @return whether it could */
+    boolean sendCruise(ServerPlayer pilot, net.minecraft.world.phys.Vec3 target, List<Vec3> route) {
         if (!(vehicle.level() instanceof ServerLevel level) || !vehicle.isFlying() || vehicle.damage().isWreck() || !store.fire(ShellKind.CRUISE)) {
             return false;
         }
@@ -720,6 +723,7 @@ public final class VehicleArms {
         CruiseMissileEntity missile = new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, level);
         missile.setPos(Conv.mc(from.position()));
         missile.launchFromAir(Conv.mc(from.velocity()), target, CruiseMissileItem.STORM_SHADOW_CONFIG, CruiseMissileItem.warheadOf(round));
+        missile.follow(route);
         missile.setMunitionConfig(MunitionConfig.of(round));
         missile.enableBuiltInChaff();
         missile.setRoundItem(round.getItem());

@@ -32,6 +32,7 @@ import com.conasg.modernwarfare.mc.munition.ChaffDecoyManager;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.FireControl;
+import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
 import com.conasg.modernwarfare.mc.vehicle.VehicleArms;
 import com.conasg.modernwarfare.mc.vehicle.SeatKeeper;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -945,7 +946,9 @@ public class AircraftGameTests {
             parked.discard();
             player.discard();
             Sortie sortie = new Sortie(helper, 6, HIGH + 6, 30);
+            java.util.UUID id = sortie.plane.getUUID();
             loadEntity(sortie.plane, saveEntity(copy));
+            sortie.plane.setUUID(id); // or a tablet would look for the other one
             sit(sortie.pilot, sortie.plane, 0);
             sortie.plane.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, HIGH + 6, 6))), -90);
             FireControl strike = sortie.plane.fireControl();
@@ -956,12 +959,20 @@ public class AircraftGameTests {
             check(sortie.left(ShellKind.CRUISE) == 1, "it has no target yet");
             int x = sortie.plane.getBlockX() - 400;
             strike.aimAt(sortie.pilot, x, sortie.plane.getBlockZ());
+            ItemStack tablet = new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET);
+            FirePayloads.pair(tablet, sortie.plane);
+            CommsSlotContainer.setTabletItem(sortie.pilot, tablet);
+            BlockPos corner = new BlockPos(x + 150, 0, sortie.plane.getBlockZ() + 250);
+            FirePayloads.setWay(sortie.pilot, java.util.List.of(corner));
+            FirePayloads.Status told = FirePayloads.answer(sortie.pilot, new FirePayloads.Ask(FirePayloads.Order.ASK, 0, 0));
+            check(told.route().equals(java.util.List.of(corner)) && told.seconds() * 74 > told.range() + 50, "the way round is known and longer: " + told);
             sortie.fly(true, sortie.plane.position().add(60, 0, 0), false, ShellKind.CRUISE);
             strike.fire(1);
             check(sortie.left(ShellKind.CRUISE) == 0, "it should be gone");
             CruiseMissileEntity missile = helper.getLevel().getEntitiesOfClass(CruiseMissileEntity.class, sortie.plane.getBoundingBox().inflate(6)).getFirst();
             check(missile.munitionConfig().primaryWarheadKind() == WarheadKind.BUNKER_BUSTER && missile.munitionConfig().eccm(), "with what was in it");
             check(missile.getType() == ModernWarfareRegistries.CRUISE_MISSILE, "a cruise missile");
+            check(saveEntity(missile).toString().contains("Corner1"), "it goes round by the corner");
             missile.discard();
             helper.runAfterDelay(2, () -> sortie.fly(true, sortie.plane.position().add(60, -20, 0), true, ShellKind.BOMB));
             helper.runAfterDelay(4, () -> {

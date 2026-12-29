@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.ShotStatus;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
 import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
+import com.conasg.modernwarfare.mc.client.map.StrikeRouteDraft;
 import com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer;
 import com.conasg.modernwarfare.mc.firecontrol.ConsoleShot;
 import com.conasg.modernwarfare.mc.map.PoiActionPayload;
@@ -54,7 +55,7 @@ public final class StrikeMonitorApp {
     public static void render(CrtCanvas c, PanelBlockEntity panel, MonitorViewState state,
                               int x, int y, int w, int h, double gameTime) {
         state.syncStrikeCoords(panel);
-        state.route.sync(panel);
+        state.route.sync(new StrikeChart(panel, state));
         Direction facing = panel.getBlockState()
                 .getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
         state.ensureMapInitialized(Math.max(256.0, panel.displayRange()), facing);
@@ -122,8 +123,9 @@ public final class StrikeMonitorApp {
         int cy = (int) Math.round(view.worldToScreenY(tx, tz));
 
         List<TacticalPoi> marks = ClientMapStore.pois(mapTeam, dimId);
-        if (state.route.drawing || !state.route.isEmpty() || state.route.summary(panel, state, marks).inDanger()) {
-            state.route.draw(c, panel, state, marks);
+        StrikeChart chart = new StrikeChart(panel, state);
+        if (state.route.shows(chart, marks)) {
+            state.route.draw(c, chart, marks, state.localFocused ? state.hoverX : -1, state.hoverY);
         } else {
             c.drawLine(ox, oy, cx, cy, 0xFF4A2A18);
         }
@@ -297,7 +299,7 @@ public final class StrikeMonitorApp {
             c.button(BTN_CLEAR, px + 2 * third + 8, py, pw - 2 * third - 8, 13, "CLEAR", state.route.isEmpty() ? MUTED : RED, false, state.isHovered(BTN_CLEAR), 1);
         }
         py += 16;
-        StrikeRouteDraft.Summary sum = state.route.summary(panel, state, ClientMapStore.pois(resolveTeamId(panel), currentDimId()));
+        StrikeRouteDraft.Summary sum = state.route.summary(new StrikeChart(panel, state), ClientMapStore.pois(resolveTeamId(panel), currentDimId()));
         if (!drawing && state.route.isEmpty() && sum.reaches() && !sum.inDanger()) {
             return py;
         }
@@ -356,11 +358,11 @@ public final class StrikeMonitorApp {
             return true;
         }
         if (BTN_UNDO.equals(hitId)) {
-            state.route.undo(panel);
+            state.route.undo(new StrikeChart(panel, state));
             return true;
         }
         if (BTN_CLEAR.equals(hitId)) {
-            state.route.clear(panel);
+            state.route.clear(new StrikeChart(panel, state));
             return true;
         }
         if (BTN_ZOOM_IN.equals(hitId)) {

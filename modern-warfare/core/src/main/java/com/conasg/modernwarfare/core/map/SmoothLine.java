@@ -16,7 +16,7 @@ import java.util.List;
  */
 public record SmoothLine(List<Vec3> points, double length, double start, double end) {
 
-    /** How far apart the points are. */
+    /** How far apart the points usually are. */
     private static final double STEP = 6;
     /** The cosine of the angle beyond which a corner becomes a half circle. */
     private static final double SHARP = -0.7;
@@ -27,7 +27,12 @@ public record SmoothLine(List<Vec3> points, double length, double start, double 
 
     /** @param corners where it begins, everywhere it goes and where it ends */
     public static SmoothLine through(List<Vec3> corners, double radius) {
-        return smooth(turnAbout(corners, radius), radius);
+        return through(corners, radius, STEP);
+    }
+
+    /** @param step how far apart its points should be */
+    public static SmoothLine through(List<Vec3> corners, double radius, double step) {
+        return smooth(turnAbout(corners, radius), radius, step);
     }
 
     /** Where it all but doubles back on itself, whoever flies it needs room to turn round. */
@@ -53,7 +58,7 @@ public record SmoothLine(List<Vec3> points, double length, double start, double 
     }
 
     /** Rounds off every corner with a bend, and measures the result. */
-    private static SmoothLine smooth(List<Vec3> corners, double radius) {
+    private static SmoothLine smooth(List<Vec3> corners, double radius, double step) {
         List<Vec3> line = new ArrayList<>();
         line.add(corners.getFirst());
         double length = 0;
@@ -71,11 +76,11 @@ public record SmoothLine(List<Vec3> points, double length, double start, double 
             double cut = Math.min(room, radius * Math.tan(Math.min(turn, Math.toRadians(150)) / 2));
             Vec3 from = at.sub(a.scale(cut));
             Vec3 to = at.add(b.scale(cut));
-            length += straight(line, from);
+            length += straight(line, from, step);
             if (i == 1) {
                 start = length;
             }
-            int pieces = Math.max(1, (int) Math.ceil(cut * 2 / STEP));
+            int pieces = Math.max(1, (int) Math.ceil(cut * 2 / step));
             for (int k = 1; k <= pieces && cut > 0.5; k++) {
                 double t = (double) k / pieces;
                 Vec3 p = from.lerp(at, t).lerp(at.lerp(to, t), t);
@@ -86,14 +91,14 @@ public record SmoothLine(List<Vec3> points, double length, double start, double 
                 end = length;
             }
         }
-        length += straight(line, corners.getLast());
+        length += straight(line, corners.getLast(), step);
         return new SmoothLine(line, length, start, end);
     }
 
-    private static double straight(List<Vec3> line, Vec3 to) {
+    private static double straight(List<Vec3> line, Vec3 to, double step) {
         Vec3 from = line.getLast();
         double far = from.distance(to);
-        int pieces = (int) Math.ceil(far / STEP);
+        int pieces = (int) Math.ceil(far / step);
         for (int i = 1; i <= pieces; i++) {
             line.add(from.lerp(to, (double) i / pieces));
         }

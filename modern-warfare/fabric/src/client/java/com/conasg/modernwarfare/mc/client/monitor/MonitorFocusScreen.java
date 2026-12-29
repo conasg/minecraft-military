@@ -128,11 +128,11 @@ public final class MonitorFocusScreen
             if (panel.mode() == MonitorMode.STRIKE && StrikeMonitorApp.draws(surface.state, surface.canvas.hitTest(cx, cy))) {
                 if (isLeft) {
                     drawingRoute = true;
-                    surface.state.route.press(panel, surface.state, cx, cy);
+                    surface.state.route.press(new StrikeChart(panel, surface.state), cx, cy);
                     cache.getOrRender(panel, gameTime, true);
                     return true;
                 }
-                if (btn == InputConstants.MOUSE_BUTTON_RIGHT && surface.state.route.remove(panel, surface.state, cx, cy)) {
+                if (btn == InputConstants.MOUSE_BUTTON_RIGHT && surface.state.route.remove(new StrikeChart(panel, surface.state), cx, cy)) {
                     cache.getOrRender(panel, gameTime, true);
                     return true;
                 }
@@ -191,7 +191,7 @@ public final class MonitorFocusScreen
         double gameTime = currentGameTime(0f);
         WallDisplayCache.Surface<MonitorViewState> surface = cache.getOrRender(panel, gameTime, false);
         if (drawingRoute) {
-            surface.state.route.drag(panel, surface.state, toCanvasX((int) Math.round(event.x()), surface.canvas.width()),
+            surface.state.route.drag(new StrikeChart(panel, surface.state), toCanvasX((int) Math.round(event.x()), surface.canvas.width()),
                     toCanvasY((int) Math.round(event.y()), surface.canvas.height()));
             cache.getOrRender(panel, gameTime, true);
             return true;
@@ -226,7 +226,11 @@ public final class MonitorFocusScreen
         if (drawingRoute) {
             drawingRoute = false;
             PanelBlockEntity panel = resolveMaster();
-            if (panel == null || !cache.getOrRender(panel, currentGameTime(0f), false).state.route.release(panel)) {
+            if (panel == null) {
+                return true;
+            }
+            MonitorViewState drawn = cache.getOrRender(panel, currentGameTime(0f), false).state;
+            if (!drawn.route.release(new StrikeChart(panel, drawn))) {
                 return true;
             }
             movedTarget = true;

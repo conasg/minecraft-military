@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.core.flight;
 
 import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.MissileConfig;
+import com.conasg.modernwarfare.core.MissileState;
 import com.conasg.modernwarfare.core.map.SmoothLine;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
@@ -151,5 +152,23 @@ class FlightRouteTest {
         fly(flight, target, corners, MISSILE);
         assertEquals(FlightStatus.HIT, flight.status());
         assertEquals(FlightRoute.seconds(length, MISSILE), flight.totalTime(), 5);
+    }
+
+    /** Let go high up by a plane, whichever way that is heading. */
+    @Test
+    void planesSendThemRoundToo() {
+        Vec3 target = new Vec3(1600, GROUND, 0);
+        Vec3 danger = new Vec3(800, GROUND, 0);
+        List<Vec3> corners = List.of(new Vec3(250, 0, 450), new Vec3(800, 0, 620), new Vec3(1350, 0, 450));
+        for (double height : new double[] {120, 400}) {
+            for (Vec3 speed : List.of(new Vec3(55, -4, 0), new Vec3(-55, -4, 0), new Vec3(0, -4, -55), new Vec3(0, -4, 90))) {
+                FlightController flight = LaunchScenario.dropped(new MissileState(START.add(0, height, 0), speed), target, new FlatTerrain(GROUND), MISSILE,
+                        WarheadRegistry.defaultWarhead());
+                flight.follow(corners);
+                Flown flown = fly(flight, target, corners, MISSILE);
+                assertEquals(FlightStatus.HIT, flight.status(), "from " + height + " at " + speed);
+                assertTrue(flown.nearest(danger) > 480, "from " + height + " at " + speed + " it came within " + flown.nearest(danger));
+            }
+        }
     }
 }
