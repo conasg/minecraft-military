@@ -127,7 +127,7 @@ final class Wing {
         braking = false;
         if (input.throttle() > 0) {
             boolean below = lever < WingSpec.DRY;
-            lever = Math.min(1, lever + 0.05 * LEVER);
+            lever = Math.min(spec.isJet() ? 1 : WingSpec.DRY, lever + 0.05 * LEVER);
             if (below && lever >= WingSpec.DRY) {
                 atStop = STOPS_FOR;
             }

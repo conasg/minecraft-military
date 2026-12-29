@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.CargoSpec;
 import com.conasg.modernwarfare.core.vehicle.Cockpit;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
+import com.conasg.modernwarfare.core.vehicle.SeatSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
@@ -48,12 +49,13 @@ final class VehicleMeshes {
     private static final Controls APACHE = new Controls(new Vec3(0, 1.20, 1.88), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     private static final Controls GRIPEN = new Controls(new Vec3(0, 1.52, 4.40), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     private static final Controls CHINOOK = new Controls(new Vec3(-0.56, 1.00, 6.30), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
+    private static final Controls A400M = new Controls(new Vec3(1.30, 3.17, 13.62), 0.0f, 0.22f, Vec3.ZERO, Vec3.ZERO);
     private static final Controls RIB = new Controls(new Vec3(0.42, 1.18, 0.98), 32.0f, WHEEL_LOCK, Vec3.ZERO, Vec3.ZERO);
     // The Panzerhaubitze's driver has the Leopard's compartment
     private static final Map<String, Controls> CONTROLS = Map.ofEntries(Map.entry(Vehicles.UTILITY_TRUCK.id(), TRUCK),
             Map.entry(Vehicles.LARS.id(), LARS), Map.entry(Vehicles.HIMARS.id(), HIMARS), Map.entry(Vehicles.BRADLEY.id(), BRADLEY),
             Map.entry(Vehicles.LEOPARD.id(), LEOPARD), Map.entry(Vehicles.PZH.id(), LEOPARD), Map.entry(Vehicles.GEPARD.id(), GEPARD),
-            Map.entry(Vehicles.APACHE.id(), APACHE), Map.entry(Vehicles.CHINOOK.id(), CHINOOK), Map.entry(Vehicles.GRIPEN.id(), GRIPEN),
+            Map.entry(Vehicles.APACHE.id(), APACHE), Map.entry(Vehicles.CHINOOK.id(), CHINOOK), Map.entry(Vehicles.A400M.id(), A400M), Map.entry(Vehicles.GRIPEN.id(), GRIPEN),
             Map.entry(Vehicles.RIB.id(), RIB));
     /** A launcher being built appears when the work has got this far above its turntable. */
     static final double LAUNCHER_TALL = 1.2;
@@ -87,6 +89,8 @@ final class VehicleMeshes {
     @Nullable
     final PlaneMeshes plane;
     @Nullable
+    final TurbopropMeshes turboprop;
+    @Nullable
     final BoatMeshes boat;
     @Nullable
     final FanMeshes fan;
@@ -103,7 +107,7 @@ final class VehicleMeshes {
         steering = bare ? ObjEntityMesh.EMPTY : load(resources, spec.id() + "_steering");
         fan = fanned ? new FanMeshes(resources, spec.id(), paint) : null;
         controls = CONTROLS.getOrDefault(spec.id(), TRUCK);
-        bench = spec.cargo().isEmpty() ? null : load(resources, spec.id() + "_bench");
+        bench = spec.cargo().isEmpty() && spec.ramp().filter(RampSpec::whole).isEmpty() ? null : load(resources, spec.id() + "_bench");
         launcher = spec.launcher().map(l -> new LauncherMeshes(resources, spec.id(), l, paint)).orElse(null);
         tracks = spec.tracks().map(t -> new TrackMeshes(resources, spec, t, paint)).orElse(null);
         ramp = spec.ramp().isPresent() ? load(resources, spec.id() + "_ramp") : null;
@@ -111,6 +115,7 @@ final class VehicleMeshes {
         needle = cockpit == null && !bare ? load(resources, spec.id() + "_needle") : null;
         rotor = spec.rotor().map(r -> new RotorMeshes(resources, spec.id(), r, paint)).orElse(null);
         prop = spec.wing().isPresent() && bare ? new PropMeshes(resources, spec.id(), paint) : null;
+        turboprop = spec.wing().filter(w -> !w.isJet()).isPresent() && !bare ? new TurbopropMeshes(resources, spec, paint) : null;
         plane = spec.wing().filter(WingSpec::isJet).isPresent() ? new PlaneMeshes(resources, spec, paint) : null;
         arms = spec.arms().map(a -> new ArmsMeshes(resources, spec.id(), a, paint)).orElse(null);
         turret = spec.turret().map(t -> new TurretGunMeshes(resources, spec.id(), t, paint,
@@ -167,14 +172,37 @@ final class VehicleMeshes {
 
     /** The bench that folds away when there is a chest at this place. */
     void submitBench(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, CargoSpec place) {
+        submitBench(poseStack, collector, light, spec.seats().get(place.seat()), false);
+    }
+
+    private static final float WALL = 1.76f;
+
+    /** All the benches of a hold that does not take chests. */
+    void submitBenches(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, boolean[] folded) {
+        if (spec.cargo().isEmpty() && bench != null) {
+            for (int i = 0; i < spec.seats().size(); i++) {
+                if (spec.ramp().orElseThrow().leadsTo(spec.seats().get(i))) {
+                    submitBench(poseStack, collector, light, spec.seats().get(i), folded[i]);
+                }
+            }
+        }
+    }
+
+    private void submitBench(PoseStack poseStack, SubmitNodeCollector collector, int light, SeatSpec seat, boolean folded) {
         if (bench == null) {
             return;
         }
-        Vec3 hips = spec.seats().get(place.seat()).hips();
+        Vec3 hips = seat.hips();
         poseStack.pushPose();
         poseStack.translate(0, 0, hips.z());
         if (hips.x() < 0) {
             poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
+        }
+        if (folded) {
+            // Up against the wall
+            poseStack.translate(WALL, 0, 0);
+            poseStack.scale(0.2f, 1, 1);
+            poseStack.translate(-WALL, 0, 0);
         }
         bench.submit(poseStack, collector, paint, light);
         poseStack.popPose();
@@ -209,6 +237,9 @@ final class VehicleMeshes {
         }
         if (prop != null) {
             prop.submitUnfinished(poseStack, collector, light, (float) height);
+        }
+        if (turboprop != null) {
+            turboprop.submitUnfinished(poseStack, collector, light, spec.parts().size(), (float) height);
         }
         if (plane != null) {
             plane.submitUnfinished(poseStack, collector, light, (float) height);

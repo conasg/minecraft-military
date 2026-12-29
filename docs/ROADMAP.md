@@ -53,10 +53,10 @@ Wall screens stay exactly as they are. This adds a second way to use them, for s
 ## 8. TODO: More Vehicles
 - **Gepard:** built. See `VEHICLES.md`.
 - **CH-47F Chinook:** built, in place of the Black Hawk, as Britain and Germany fly it. See `VEHICLES.md`. Still open: carrying a vehicle or a crate on the hooks under its belly.
-- **C-130:** drive a Humvee up the ramp and tie it down inside. Players can walk about in the back, also while it flies. The experiment below comes first.
+- **Airbus A400M:** built, in place of the C-130. See `VEHICLES.md`. Still open: dropping vehicles by parachute from its ramp.
 - **Experiment, people and vehicles inside something that flies:** a plain box in the air that moves, turns, climbs and banks.
   - Done for people, in the Chinook: nobody slips through its walls or floor, and each player sees the others in the right place. Still to try with two real players and a slow connection.
-  - Then a vehicle on its floor, first tied down, then driven on and off.
+  - Done for vehicles, in the A400M: they drive on and off while it stands, and are tied down while it moves. Driving about in there in the air is left out.
   - The Chinook is a first step: people walk about in it while it flies. Start from what it and the Bradley do: `RampSpec.walk` and `VehicleEntity.carryInside` already take somebody on foot along with its floor. Look at how the mods Create Aeronautics and Sable do it.
 
 ## 9. TODO: White Phosphorus

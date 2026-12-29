@@ -154,7 +154,7 @@ public final class ModernWarfareCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> vehicleBranch() {
         LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("vehicle");
-        for (VehicleSpec vehicle : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY, Vehicles.LEOPARD, Vehicles.PZH, Vehicles.GEPARD, Vehicles.APACHE, Vehicles.CHINOOK, Vehicles.GRIPEN, Vehicles.RIB, Vehicles.VBAT, Vehicles.TB2)) {
+        for (VehicleSpec vehicle : List.of(Vehicles.UTILITY_TRUCK, Vehicles.LARS, Vehicles.HIMARS, Vehicles.BRADLEY, Vehicles.LEOPARD, Vehicles.PZH, Vehicles.GEPARD, Vehicles.APACHE, Vehicles.CHINOOK, Vehicles.A400M, Vehicles.GRIPEN, Vehicles.RIB, Vehicles.VBAT, Vehicles.TB2)) {
             node.then(Commands.literal(vehicle.id()).executes(ctx -> spawnVehicle(ctx.getSource(), vehicle)));
         }
         return node;

@@ -131,7 +131,12 @@ public record VehicleSpec(String id, double mass, Vec3 balance, List<Box> hull, 
 
     /** Whether trees give way to it, where they stop anything lighter. */
     public boolean fellsTrees() {
-        return mass >= FELLS_TREES;
+        return mass >= FELLS_TREES && !flies();
+    }
+
+    /** Whether its crew sit on ejection seats. Out of a plane with a hold they jump. */
+    public boolean ejects() {
+        return wing.isPresent() && !seats.isEmpty() && ramp.isEmpty();
     }
 
     /**

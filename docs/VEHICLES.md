@@ -117,7 +117,7 @@ A wrench in hand already means "work on it" and never "get in".
 
 ## Building vehicles
 The Vehicle Bay Controller is a desk. With no zone yet, its screen offers only MARK ZONE: the player clicks two corners
-of the ground up to 48 blocks away, and the vehicle will face the way they are looking. The zone may be 32 blocks long
+of the ground up to 48 blocks away, and the vehicle will face the way they are looking. The zone may be 40 blocks long
 and must be within 40 of the desk. After that the zone's settings are behind the cog, with a plan drawn the way round
 the player sees it; never ask players to work in compass directions.
 
@@ -132,7 +132,7 @@ power) and costs far more than its wreck returns. Work pauses when something is 
    seats, switching seats, and a simple interior.
 2. Damage (built): hit shapes, breaking windows, smoke, disabling, repair, fire and the wreck.
 3. The spawn controller (built): see "Building vehicles".
-4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000, Apache, Chinook, Gripen and Gepard are built). Each brings the new parts it needs, rather than testing them on a plain one.
+4. The real vehicles below, one at a time (the LARS-2, HIMARS, Bradley, Leopard 2, Panzerhaubitze 2000, Apache, Chinook, A400M, Gripen and Gepard are built). Each brings the new parts it needs, rather than testing them on a plain one.
 
 ## Vehicles wanted
 
@@ -150,6 +150,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | RIB, any type | 1, and passengers | Water |
 | AH-64 Apache | 2 | Helicopter flight, a gun that follows the gunner's head, rockets and missiles |
 | CH-47F Chinook | 25 | Two rotors, a cabin to walk about in while it flies, guns at the doors |
+| Airbus A400M | 26 | Four propellers, a hold for vehicles, a ramp to jump from |
 | JAS 39 Gripen | 1 | Jet flight, gravity bombs, HARM, and cruise and anti-air missiles launched from the air |
 
 Next: finish the TB2 (what is left is at the end of its section), then the infantry weapons (`INFANTRY.md`). More vehicles, and what tanks should crash through, are on the list in `ROADMAP.md`.
@@ -495,7 +496,31 @@ It carries troops and stores. Britain and Germany fly it. No national markings.
 - **Three machine guns** (the 7.62 mm one the armoured vehicles have): left window, right door, and over the ramp, which must be open. Whoever sits behind one fires it, and all three can fire at once.
   They share 1800 rounds. Right click leans in for a closer look. `Z` goes from the controls to the guns in turn and back.
 - **Decoys:** 12, thrown by the pilots or a gunner.
-- **It needs a build zone of 31 by 19 blocks**, as the blades reach far out at both ends. The largest zone is 32 by 32.
+- **It needs a build zone of 31 by 19 blocks**, as the blades reach far out at both ends. The largest zone is 40 by 40.
+
+## Airbus A400M (built)
+
+The big transport of the European air forces. The outside is about 80% of the real size (36 long, 34 across), so that it
+fits the world. The hold inside is 3.6 wide and 3.3 high, for vehicles at their full size.
+
+- **Flying it:** as the Gripen: it flies where the pilot looks. It is heavy and slow to turn, but takes off and lands in
+  well under 100 blocks. There is no afterburner. `G` works the wheels, `B` the ramp. It holds its height on two engines and
+  sinks on one. A vehicle in the hold makes it slower to speed up.
+- **Autopilot:** when the pilot gets up in the air it keeps its heading and height, as long as somebody is aboard, also in
+  a vehicle in the hold. So one player alone can fly there, walk to the back and jump. Once empty, it goes down.
+- **Getting in:** clicking the nose from outside leads to the pilot's seat. The hold is reached by the ramp. There are 24
+  seats along its walls.
+- **Nobody has an ejection seat.** People jump from the ramp and open a parachute.
+- **Vehicles:** the truck, LARS-2, HIMARS and Bradley fit. The tanks, the howitzer and the Gepard are too heavy (32 t at
+  most) or too wide. Two shorter ones go in one behind the other.
+  - The ramp guides whoever drives up: it brings the vehicle into line and slows it down inside.
+  - A vehicle that has stopped in the hold is tied down with straps. The seats beside it fold up.
+  - To drive off, land, open the ramp and step on the pedal. In the air it stays tied down.
+  - Its guns and jacks do not work in there. People can sit in it, get out beside it and walk past, where there is room.
+  - The ramp does not close on a vehicle.
+  - If the plane crashes, what is in it is lost too.
+- **It needs a build zone of about 36 by 38 blocks.**
+- **Left to do:** two real players over a slow connection; dropping a vehicle by parachute.
 
 ## JAS 39C Gripen (built)
 

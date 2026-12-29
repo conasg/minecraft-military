@@ -96,7 +96,8 @@ final class SeatHints {
             case FIRE -> List.of(options.keyAttack);
             case CHANGE_WEAPON -> List.of(VehicleKeys.CHANGE_WEAPON);
             case SECOND_TRIGGER, FIRE_LAUNCHER -> List.of(VehicleKeys.SECOND_TRIGGER);
-            case JACKS, RAMP -> List.of(VehicleKeys.JACKS);
+            case JACKS -> List.of(VehicleKeys.JACKS);
+            case RAMP -> List.of(aboard != null && seat >= 0 && aboard.spec().wing().isPresent() && aboard.spec().seats().get(seat).drives() ? VehicleKeys.PLANE_RAMP : VehicleKeys.JACKS);
             case AIM_LAUNCHER -> List.of(VehicleKeys.AIM_UP, VehicleKeys.AIM_LEFT, VehicleKeys.AIM_DOWN, VehicleKeys.AIM_RIGHT);
             case TABLET -> List.of(ModernWarfareClient.TACTICAL_WORKSPACE_KEY);
             case LIGHTS -> List.of(VehicleKeys.LIGHTS);

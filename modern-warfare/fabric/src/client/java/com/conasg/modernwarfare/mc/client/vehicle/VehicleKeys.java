@@ -64,6 +64,7 @@ public final class VehicleKeys {
     static final KeyMapping WHEEL_BRAKE = key("plane_wheel_brake", InputConstants.KEY_SPACE, PLANE);
     static final KeyMapping GEAR = key("plane_gear", InputConstants.KEY_G, PLANE);
     static final KeyMapping RADAR = key("plane_radar", InputConstants.KEY_B, PLANE);
+    static final KeyMapping PLANE_RAMP = key("plane_ramp", InputConstants.KEY_B, PLANE);
     static final KeyMapping LOOK_AROUND = key("plane_look_around", InputConstants.KEY_LALT, PLANE);
     static final KeyMapping EJECT_HOLD = key("plane_eject_hold", InputConstants.KEY_LSHIFT, PLANE);
     static final KeyMapping EJECT = key("plane_eject", InputConstants.KEY_X, PLANE);
@@ -86,6 +87,7 @@ public final class VehicleKeys {
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, WINDOW, JACKS, FORWARD, BACK, LEFT, RIGHT, HANDBRAKE, SMOKE),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK, CHANGE_WEAPON, THERMAL, DECOYS, JACKS),
             List.of(GET_OUT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, RADAR, LOOK_AROUND, EJECT_HOLD, EJECT, CHANGE_WEAPON, THERMAL, DECOYS),
+            List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, LIGHTS, THROTTLE_UP, THROTTLE_DOWN, ROLL_LEFT, ROLL_RIGHT, WHEEL_BRAKE, GEAR, PLANE_RAMP, LOOK_AROUND),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, JACKS, CHANGE_WEAPON, THERMAL, SMOKE, AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER),
             List.of(GET_OUT, SWITCH_SEAT, SHOW_KEYS, WINDOW, CHANGE_WEAPON, THERMAL, TURRET_RADAR, FLAK_MODE, FLAK_LOCK, SMOKE));
 
@@ -216,7 +218,13 @@ public final class VehicleKeys {
             if (spec.arms().flatMap(ArmsSpec::radar).isPresent()) {
                 keys.add(RADAR);
             }
-            keys.addAll(List.of(LOOK_AROUND, EJECT_HOLD, EJECT));
+            keys.add(LOOK_AROUND);
+            if (spec.ramp().isPresent()) {
+                keys.add(PLANE_RAMP);
+            }
+            if (spec.ejects()) {
+                keys.addAll(List.of(EJECT_HOLD, EJECT));
+            }
         } else if (drives && spec.rotor().isPresent()) {
             keys.addAll(List.of(FLY_FORWARD, FLY_BACK, TURN_LEFT, TURN_RIGHT, SLIDE_LEFT, SLIDE_RIGHT, CLIMB, SINK));
         } else if (drives && spec.boat().isPresent()) {
@@ -247,7 +255,7 @@ public final class VehicleKeys {
         if (vehicle.launcher() != null && !drives && player != null && vehicle.isGunner(player)) {
             keys.addAll(List.of(AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER));
         }
-        if (vehicle.launcher() != null || spec.ramp().isPresent()) {
+        if (vehicle.launcher() != null || (spec.ramp().isPresent() && !(drives && spec.wing().isPresent()))) {
             keys.add(JACKS);
         }
         if (drives && !spec.fittings().lamps().isEmpty()) {

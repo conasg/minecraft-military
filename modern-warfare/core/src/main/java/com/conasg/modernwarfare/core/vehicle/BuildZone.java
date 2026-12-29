@@ -14,9 +14,9 @@ import java.util.List;
  */
 public record BuildZone(int minX, int minZ, int maxX, int maxZ, int floor) {
 
-    public static final int LONGEST_SIDE = 32;
+    public static final int LONGEST_SIDE = 40;
     /** How far the zone's middle may be from its controller. */
-    public static final int REACH = 40;
+    public static final int REACH = 46;
     /** Bumps lower than this do not get in the way. The suspension deals with them. */
     private static final double CLEARANCE = 0.55;
 

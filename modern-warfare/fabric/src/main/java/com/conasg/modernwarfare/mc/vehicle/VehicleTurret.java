@@ -251,7 +251,7 @@ public final class VehicleTurret {
 
     /** Whether somebody in this seat can use the sight. */
     public boolean hasSight(int seat) {
-        return seat >= 0 && (seat == spec.gunner() || seat == spec.commander());
+        return seat >= 0 && !vehicle.hold.isTied() && (seat == spec.gunner() || seat == spec.commander());
     }
 
     public SightControl.Hands hands() {

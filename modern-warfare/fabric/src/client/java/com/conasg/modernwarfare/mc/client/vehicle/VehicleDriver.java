@@ -99,6 +99,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         press(mc, VehicleKeys.FLAK_MODE, VehiclePayloads.Control.FLAK_MODE);
         press(mc, VehicleKeys.FLAK_LOCK, VehiclePayloads.Control.FLAK_LOCK);
         press(mc, VehicleKeys.GEAR, VehiclePayloads.Control.GEAR);
+        press(mc, VehicleKeys.PLANE_RAMP, VehiclePayloads.Control.RAMP);
         press(mc, VehicleKeys.SMOKE, VehiclePayloads.Control.SMOKE);
         press(mc, VehicleKeys.DECOYS, VehiclePayloads.Control.SMOKE);
         press(mc, VehicleKeys.GET_OUT, VehiclePayloads.Control.GET_OUT);
@@ -211,6 +212,12 @@ public final class VehicleDriver implements VehicleEntity.Driver {
     @Override
     public void report(VehicleEntity vehicle) {
         ClientPlayNetworking.send(new VehiclePayloads.Drive(vehicle.getId(), vehicle.state()));
+    }
+
+    @Override
+    @Nullable
+    public net.minecraft.world.entity.player.Player self() {
+        return Minecraft.getInstance().player;
     }
 
     @Override

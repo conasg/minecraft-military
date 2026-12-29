@@ -76,6 +76,11 @@ public final class Footwork {
         return feet.add(slip.x() * TICK, rise * TICK, slip.z() * TICK);
     }
 
+    /** Its movement is not to be believed just now, as somebody else has begun to work it out. Only the slope of the floor counts. */
+    public void ignoreJolt() {
+        velocity = null;
+    }
+
     private void feel(VehicleState before, VehicleState now, Vec3 feet) {
         Vec3 way = now.toWorld(feet).sub(before.toWorld(feet));
         if (way.length() > JUMPED) {

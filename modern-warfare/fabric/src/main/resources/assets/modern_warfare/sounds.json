@@ -273,6 +273,24 @@
       }
     ]
   },
+  "turboprop_near": {
+    "subtitle": "subtitles.modern_warfare.propeller",
+    "sounds": [
+      {
+        "name": "modern_warfare:turboprop_near",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "turboprop_far": {
+    "subtitle": "subtitles.modern_warfare.propeller",
+    "sounds": [
+      {
+        "name": "modern_warfare:turboprop_far",
+        "attenuation_distance": 520
+      }
+    ]
+  },
   "fan_near": {
     "subtitle": "subtitles.modern_warfare.fan",
     "sounds": [

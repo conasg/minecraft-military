@@ -1,0 +1,134 @@
+package com.conasg.modernwarfare.core.vehicle;
+
+import com.conasg.modernwarfare.core.math.Vec3;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** How the A400M flies: heavy and slow to turn, but at home on a short strip. */
+class AtlasTest {
+
+    private static Ground flat(VehicleState s) {
+        List<Box> boxes = new ArrayList<>();
+        int cx = (int) Math.floor(s.position().x());
+        int cz = (int) Math.floor(s.position().z());
+        for (int x = cx - 22; x <= cx + 22 && s.position().y() < 14; x++) {
+            for (int z = cz - 22; z <= cz + 22; z++) {
+                boxes.add(new Box(x, -1, z, x + 1, 0, z + 1));
+            }
+        }
+        return Ground.of(boxes);
+    }
+
+    private static DriverInput fly(double throttle, double right, double up) {
+        double yaw = Math.toRadians(right);
+        double pitch = Math.toRadians(up);
+        return DriverInput.flying(throttle, 0, false, new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)));
+    }
+
+    private static void run(VehicleBody body, DriverInput input, double seconds) {
+        for (int i = 0; i < seconds * 20; i++) {
+            body.turnRotor(true);
+            body.tick(input, flat(body.state()));
+        }
+    }
+
+    private static VehicleBody flying(double speed) {
+        VehicleBody body = new VehicleBody(Vehicles.A400M, new VehicleState(new Vec3(0, 150, 0), VehicleState.facing(0),
+                new Vec3(0, 0, speed), Vec3.ZERO, 0, WingSpec.DRY));
+        body.setRotorSpeed(1);
+        body.setGear(false);
+        return body;
+    }
+
+    private static String say(VehicleBody b) {
+        VehicleState s = b.state();
+        return String.format("at %.1f %.1f %.1f speed %.1f up %.3f yaw %.1f wheels %d nose %.1f", s.position().x(), s.position().y(), s.position().z(),
+                s.velocity().length(), s.up().y(), s.yawDegrees(), b.wheelsDown(), Math.toDegrees(Math.asin(s.forward().y())));
+    }
+
+    @Test
+    void takesOffFromAShortStrip() {
+        VehicleBody body = new VehicleBody(Vehicles.A400M, VehicleState.parked(new Vec3(0, 0.05, 0), VehicleState.facing(0)));
+        run(body, DriverInput.PARKED, 4);
+        assertTrue(body.wheelsDown() == 7 && body.state().up().y() > 0.998, "stands on all its wheels: " + say(body));
+        body.setRotorSpeed(0.25);
+        for (int i = 0; i < 600 && body.state().position().y() < 1.5; i++) {
+            run(body, fly(1, 0, 10), 0.05);
+        }
+        assertTrue(body.state().position().y() >= 1.5, "leaves the ground: " + say(body));
+        assertTrue(body.state().position().z() > 40 && body.state().position().z() < 100, "takeoff run: " + say(body));
+    }
+
+    @Test
+    void landsOnAShortStrip() {
+        VehicleBody body = flying(24);
+        body.setGear(true);
+        body.set(new VehicleState(new Vec3(0, 12, 0), VehicleState.facing(0), new Vec3(0, 0, 24), Vec3.ZERO, 0, 0.3));
+        double touched = 0;
+        for (int i = 0; i < 900 && (touched == 0 || body.state().velocity().length() > 0.5); i++) {
+            run(body, fly(body.wheelsDown() > 3 ? -1 : 0, 0, body.state().position().y() > 4 ? -8 : -2), 0.05);
+            if (touched == 0 && body.wheelsDown() > 3) {
+                touched = body.state().position().z();
+            }
+        }
+        assertTrue(touched > 0 && body.wheelsDown() == 7 && body.state().up().y() > 0.99, say(body));
+        assertTrue(body.state().position().z() - touched < 60, "stops within " + (body.state().position().z() - touched));
+    }
+
+    /** The pilot can get up and walk about: it goes on as it was, also out of a turn. */
+    @Test
+    void autopilotKeepsItsWayAndHeight() {
+        VehicleBody body = flying(38);
+        run(body, fly(0, 60, 8), 3);
+        Vec3 way = body.state().velocity().horizontalUnit();
+        double height = body.state().position().y();
+        Autopilot pilot = new Autopilot(way, height);
+        for (int i = 0; i < 60 * 20; i++) {
+            run(body, pilot.fly(body.state()), 0.05);
+            assertTrue(Math.abs(body.state().position().y() - height) < 25, "strays: " + say(body));
+        }
+        assertEquals(height, body.state().position().y(), 3, say(body));
+        assertTrue(body.state().velocity().horizontalUnit().dot(way) > 0.999 && body.state().up().y() > 0.99, say(body));
+        assertTrue(body.state().velocity().length() > 28, say(body));
+    }
+
+    @Test
+    void isHeavyToTurn() {
+        VehicleBody body = flying(40);
+        run(body, fly(0, 90, 0), 4);
+        assertTrue(body.state().yawDegrees() > 25 && body.state().yawDegrees() < 80, "after 4 s: " + say(body));
+        run(body, fly(0, 90, 0), 10);
+        assertEquals(90, body.state().yawDegrees(), 4, say(body));
+        assertEquals(150, body.state().position().y(), 12, say(body));
+    }
+
+    /** It keeps its height on two engines of four, and comes down slowly on one. */
+    @Test
+    void fliesOnWithEnginesOut() {
+        double[] height = new double[5];
+        for (int engines = 1; engines <= 4; engines++) {
+            VehicleBody body = flying(38);
+            body.handle(engines / 4.0, 0);
+            for (int i = 0; i < 30 * 20; i++) {
+                body.turnRotor(true);
+                body.tick(fly(1, 0, 0), flat(body.state()));
+            }
+            height[engines] = body.state().position().y();
+            assertTrue(body.state().up().y() > 0.95, engines + " engines: " + say(body));
+        }
+        assertEquals(150, height[4], 10);
+        assertEquals(150, height[2], 15);
+        assertTrue(height[1] < height[2] && height[1] > 40, "on one engine: " + height[1]);
+    }
+
+    @Test
+    void fitsTheLargestZone() {
+        assertTrue(BuildZone.between(0, 0, 0, 35, 0, 37).fits(Vehicles.A400M, 0));
+        assertTrue(!BuildZone.between(0, 0, 0, 31, 0, 31).fits(Vehicles.A400M, 0));
+    }
+}

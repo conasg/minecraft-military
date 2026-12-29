@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.obstacle.Barrier;
 import com.conasg.modernwarfare.mc.charge.ChargeItem;
 import com.conasg.modernwarfare.mc.obstacle.BarbedWireBlock;
 import com.conasg.modernwarfare.core.math.Quat;
+import com.conasg.modernwarfare.core.vehicle.Autopilot;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.core.vehicle.FuelTank;
@@ -130,6 +131,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
         /** The vehicle has moved, on this computer. */
         void moved(VehicleEntity vehicle, double turnedDegrees);
+
+        /** The player at this computer. */
+        @Nullable
+        Player self();
     }
 
     @Nullable
@@ -152,6 +157,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     /** For the gunner's panel: see {@link VehicleLauncher#packedAim}. */
     private static final EntityDataAccessor<List<Integer>> DATA_AIM =
+            SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
+    /** What it is tied down in and where, or empty. See {@link VehicleHold}. */
+    private static final EntityDataAccessor<List<Integer>> DATA_TIED =
             SynchedEntityData.defineId(VehicleEntity.class, VehicleSeats.SERIALIZER);
     /** See {@link VehicleTurret#packed}. Empty for vehicles without one. */
     private static final EntityDataAccessor<List<Integer>> DATA_TURRET =
@@ -270,6 +278,20 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Hitting a wall this fast can be heard, in blocks per second. */
     private static final double HARD_BUMP = 1.5;
     private static double swaying = 1;
+    /** For so many ticks the game may still have somebody who got up where they sat. */
+    private static final int JUST_UP = 5;
+    /** Whoever has gone over the edge of the ramp in the air does not land on it again for so many ticks. */
+    private static final int FALLS_CLEAR = 30;
+    private int fellOut = -1;
+    private int fellOutAt;
+    /** How far somebody can reach, and from what length on a vehicle is only in the way of the crosshair where it really is. */
+    private static final double ARM = 5.5;
+    private static final double A_BIG_ONE = 25;
+    /** When another game starts to work out where it goes, it jumps about for this many ticks. */
+    private static final int HANDS_OVER = 12;
+    @Nullable
+    private Entity flewLast;
+    private int handedOver;
     /** For how many ticks somebody on foot still counts as inside. In a wild turn the server loses sight of them for a moment. */
     private static final int STILL_ABOARD = 20;
     /** Slower than this, in blocks per second, somebody can step out, and with a rotor or engine slower than this. */
@@ -288,6 +310,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final int CLEAR_TICKS = 40;
     /** For so many ticks after somebody has got out, a creative player's blow does not remove it. */
     private static final int JUST_OUT = 20;
+    private static final int JUST_LEFT = 10;
     private static final double SEAT_LANDS_ABOVE = 5.5;
     /** Even nearly dry it burns like this much. */
     private static final double CRASH_LITRES = 40;
@@ -309,6 +332,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private final RemoteDrone remote;
 
     private final VehicleNeighbours neighbours = new VehicleNeighbours(this);
+    final VehicleHold hold = new VehicleHold(this);
 
     // Server
     private int stillTicks;
@@ -558,7 +582,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Whether the engine is turning over. */
     public boolean isRunning() {
-        return (driverSeat() != null || isAway() || isHoldingHover()) && enginePower() > 0;
+        return (driverSeat() != null || isAway() || isHoldingHover()) && enginePower() > 0 && !hold.isTied();
     }
 
     /** Whether its engine could run: it is whole enough and has fuel. */
@@ -584,7 +608,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     private double enginePower() {
-        return fuel.isEmpty() ? 0 : damage.power();
+        return fuel.isEmpty() ? 0 : damage.power() * hold.share();
     }
 
     /** How fast it was going a tick ago, before anything it is hitting now slowed it down. */
@@ -594,6 +618,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Where to draw it, part of the way through a tick. */
     public VehicleState state(float partialTick) {
+        VehicleState carried = hold.state(partialTick);
+        if (carried != null) {
+            return carried;
+        }
         return before.lerp(body.state(), partialTick);
     }
 
@@ -649,7 +677,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** How strongly a jet's afterburner burns, from 0 to 1. */
     public float burner() {
-        return spec.wing().isEmpty() || body.rotorSpeed() < 0.94 || !isRunning() ? 0
+        return spec.wing().filter(WingSpec::isJet).isEmpty() || body.rotorSpeed() < 0.94 || !isRunning() ? 0
                 : (float) Math.clamp((body.state().throttle() - WingSpec.DRY) / (1 - WingSpec.DRY), 0.0, 1.0);
     }
 
@@ -693,7 +721,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (damage.isWreck()) {
             return !falling;
         }
-        if (isOneRoom()) {
+        if (isOneRoom() || hold.isTied()) {
             return true;
         }
         // Over the side of a boat one goes at any speed that is not foolish
@@ -714,10 +742,18 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return entityData.get(DATA_HOVERS);
     }
 
+    /** What flies a plane while its pilot is out of the seat. It turns to where it was pointing then. */
+    @Nullable
+    private Autopilot autopilot;
+
     private void holdHover() {
-        boolean holds = spec.rotor().isPresent() && !damage.isWreck() && isFlying() && !(driverSeat() instanceof Player)
+        boolean holds = (spec.rotor().isPresent() || (spec.wing().isPresent() && isOneRoom())) && !damage.isWreck() && isFlying() && !(driverSeat() instanceof Player)
                 && (getPassengers().stream().anyMatch(Player.class::isInstance)
-                || level().players().stream().anyMatch(p -> !p.isPassenger() && !p.isSpectator() && isAboard(p)));
+                || level().players().stream().anyMatch(p -> p.getVehicle() instanceof VehicleEntity other ? other.hold.carrier() == this : !p.isPassenger() && !p.isSpectator() && isAboard(p)));
+        if (holds && !isHoldingHover() && spec.wing().isPresent()) {
+            com.conasg.modernwarfare.core.math.Vec3 way = body.state().velocity();
+            autopilot = new Autopilot(way.horizontalLength() < 1 ? body.state().forward().horizontalUnit() : way.horizontalUnit(), body.state().position().y());
+        }
         entityData.set(DATA_HOVERS, holds);
     }
 
@@ -732,7 +768,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** The pilot pulls the loop between their knees. The seat works at any height, also from the ground. */
     private void eject(Player player) {
         int seat = seatOf(player);
-        if (spec.wing().isEmpty() || seat < 0 || !spec.seats().get(seat).drives()) {
+        if (!spec.ejects() || seat < 0 || !spec.seats().get(seat).drives()) {
             return;
         }
         pulled = true;
@@ -910,6 +946,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     void workRamp(Player player) {
         if (!isRampDown() && !isOneRoom() && body.state().velocity().length() > RAMP_SPEED) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.ramp_moving"));
+        } else if (isRampDown() && hold.isRampTaken()) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.vehicle.ramp_taken"));
         } else if (!damage.isWreck()) {
             setRamp(!isRampDown());
         }
@@ -985,20 +1023,30 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             OnFoot.set(player, null);
             return false;
         }
+        if (place == null && isFlying() && player.getId() == fellOut && tickCount - fellOutAt < FALLS_CLEAR) {
+            return false;
+        }
         VehicleState now = body.state();
         com.conasg.modernwarfare.core.math.Vec3 feet = place == null ? null : place.stepped(player, before, FARTHEST_STEP);
         if (feet == null) {
             place = null;
-            feet = before.toLocal(Conv.core(player.position()));
+            feet = gotUpAt != null && tickCount - gotUp <= JUST_UP ? gotUpAt : before.toLocal(Conv.core(player.position()));
+            gotUpAt = null;
         }
         boolean onRamp = feet.z() < door.aisle().minZ() - player.getBbWidth() / 2 - 0.05;
         boolean stands = player.onGround() && player.getDeltaMovement().y <= 0;
+        if (place != null && tickCount - handedOver < HANDS_OVER) {
+            place.work().ignoreJolt();
+        }
         com.conasg.modernwarfare.core.math.Vec3 wanted = place == null ? feet
                 : place.work().move(before, now, feet, onRamp ? door.slope() : 0, stands);
+        wanted = hold.clear(wanted, place == null ? feet : place.feet(), player.getBbWidth() / 2, player.getBbHeight());
         RampSpec.Footing at = door.walk(wanted, player.getBbWidth() / 2, player.getBbHeight(), isRampDown(), place != null && place.isInside());
         if (at == null) {
             if (place != null) {
                 letGo(player, feet, now);
+                fellOut = player.getId();
+                fellOutAt = tickCount;
             }
             return false;
         }
@@ -1015,7 +1063,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         place.moved(at.feet(), at.inside(), player.getYRot() - (float) now.yawDegrees(), to, swaying);
         Vec3 v = player.getDeltaMovement();
         boolean ceiling = at.feet().y() < wanted.y() - 1e-6;
-        if (!at.inside() || at.feet().y() <= door.aisle().minY() + 1e-4) {
+        if (!at.inside() || at.feet().y() <= door.aisle().minY() + 1e-4 || (v.y <= 0 && hold.holdsUp(at.feet(), player.getBbWidth() / 2))) {
             player.setDeltaMovement(v.x, Math.max(0, v.y), v.z);
             player.setOnGround(true);
             player.resetFallDistance();
@@ -1060,6 +1108,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         for (Player player : level().players()) {
             OnFoot place = OnFoot.of(player);
             if (place == null || place.vehicle() != this || player.isLocalPlayer() || (!level().isClientSide() && !place.isHeard())) {
+                continue;
+            }
+            if (!level().isClientSide() && player.position().distanceTo(Conv.mc(before.toWorld(place.feet()))) > BOARDS_FROM + speed() * 0.5) {
+                OnFoot.set(player, null); // put somewhere else
                 continue;
             }
             place.follow(level().isClientSide() ? 0.6 : 1);
@@ -1343,6 +1395,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     public void tick() {
         super.tick();
         LargeEntities.remember(this);
+        if (hold.isTied()) {
+            tickTied();
+            return;
+        }
         before = body.state();
         ramming.tick(before);
         if (!position().equals(Conv.mc(before.position()))) {
@@ -1360,19 +1416,139 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             body.turnRotor(isRunning());
             tickRotor(server);
             tickServer(server);
+            hold.carry();
             carryOthers();
         } else {
             gearBefore = body.gear();
             body.turnRotor(isRunning());
             bladesBefore = blades;
-            blades += spec.rotor().map(r -> r.turns() * Math.PI / 10).orElse(remote != null ? FAN_TURNS : 0.0) * body.rotorSpeed();
+            blades += spec.rotor().map(r -> r.turns() * Math.PI / 10).orElse(remote != null || spec.wing().filter(w -> !w.isJet()).isPresent() ? FAN_TURNS : 0.0) * body.rotorSpeed();
             tickClient();
+            hold.carry();
             carryOthers();
+        }
+    }
+
+    /** Tied down in something bigger. That moves it, with {@link #follow}. */
+    private void tickTied() {
+        // The game has just set these to where it is now, which may be after its carrier has moved
+        Vec3 was = Conv.mc(before.position());
+        xo = xOld = was.x;
+        yo = yOld = was.y;
+        zo = zOld = was.z;
+        if (level() instanceof ServerLevel level) {
+            hold.check(level);
+            wearOn(level);
+            if (launcher != null) {
+                launcher.remember();
+                launcher.tick(level);
+                shareLauncher();
+            }
+            if (turret != null) {
+                turret.tick(level);
+                shareTurret();
+            }
+            stillTicks = 0;
+            return;
+        }
+        glide.clear();
+        rolledBefore = rolled;
+        swungBefore = swung;
+        rampBefore = ramp;
+        System.arraycopy(wheels, 0, wheelsBefore, 0, wheels.length);
+        System.arraycopy(windows, 0, windowsBefore, 0, windows.length);
+        if (launcher != null) {
+            launcher.remember();
+            launcher.rack().unpack(entityData.get(DATA_LAUNCHER));
+        }
+        if (turret != null) {
+            turret.follow(entityData.get(DATA_TURRET));
+        }
+        if (driver == null) {
+            return;
+        }
+        DriverInput input = driver.input(this);
+        if (input != null) {
+            VehicleState s = body.state();
+            body.set(new VehicleState(s.position(), s.rotation(), s.velocity(), s.spin(), input.steer(), input.throttle()));
+            driver.report(this);
+        }
+        Player self = driver.self();
+        if (self != null && self.getVehicle() == this) {
+            driver.moved(this, net.minecraft.util.Mth.wrapDegrees(body.state().yawDegrees() - before.yawDegrees()));
+        }
+    }
+
+    /** Goes where its place in the hold has gone. */
+    void follow(com.conasg.modernwarfare.core.vehicle.Hold.Place place, VehicleState from, VehicleState to) {
+        VehicleState s = body.state();
+        before = parkedAt(place.on(from, s.steer(), s.throttle()));
+        body.set(parkedAt(place.on(to, s.steer(), s.throttle())));
+        settle();
+        Vec3 was = Conv.mc(before.position());
+        xo = xOld = was.x;
+        yo = yOld = was.y;
+        zo = zOld = was.z;
+        for (Entity passenger : getPassengers()) {
+            positionRider(passenger);
+        }
+    }
+
+    private static VehicleState parkedAt(VehicleState s) {
+        return new VehicleState(s.position(), s.rotation(), com.conasg.modernwarfare.core.math.Vec3.ZERO, com.conasg.modernwarfare.core.math.Vec3.ZERO, s.steer(), s.throttle());
+    }
+
+    List<Integer> tied() {
+        return entityData.get(DATA_TIED);
+    }
+
+    void setTied(List<Integer> where) {
+        entityData.set(DATA_TIED, where);
+    }
+
+    public VehicleHold hold() {
+        return hold;
+    }
+
+    /** Free again, to be moved by its driver or by itself. */
+    void letLoose() {
+        stillTicks = 0;
+        joltPause = JOLT_PAUSE;
+        shareRotation();
+        tell(true);
+    }
+
+    VehicleState lastState() {
+        return before;
+    }
+
+    boolean isFalling() {
+        return falling;
+    }
+
+    void destroy(ServerLevel level) {
+        hurt(level, damage::finish);
+    }
+
+    /** Whoever sat where a vehicle stands now goes to another seat, or gets up. */
+    void clearSeats() {
+        for (Entity passenger : List.copyOf(getPassengers())) {
+            int seat = seatOf(passenger);
+            if (seat >= 0 && hold.blocks(seat)) {
+                nextSeat(passenger);
+                if (seatOf(passenger) == seat) {
+                    passenger.stopRiding();
+                }
+            }
         }
     }
 
     private void tickServer(ServerLevel level) {
         joltPause = Math.max(0, joltPause - 1);
+        hold.look(level);
+        if (hold.isTied()) {
+            return;
+        }
         wearOn(level);
         useFuel(level);
         throwClear();
@@ -1466,7 +1642,8 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             return remote.fly((ServerLevel) level(), body.state(), body.wheelsDown() > 0);
         }
         if (isHoldingHover()) {
-            return DriverInput.NONE;
+            flownAt = tickCount;
+            return autopilot == null ? DriverInput.NONE : autopilot.fly(body.state());
         }
         if (spec.wing().isEmpty() || !isFlying() || tickCount - flownAt > ALONE_FOR) {
             return DriverInput.PARKED;
@@ -1501,6 +1678,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (launcher != null) {
             launcher.remember();
             launcher.rack().unpack(entityData.get(DATA_LAUNCHER));
+        }
+        Entity atControls = driverSeat();
+        if (atControls != flewLast) {
+            flewLast = atControls;
+            handedOver = tickCount;
         }
         DriverInput input = driver == null ? null : driver.input(this);
         Ground ground = VehicleGround.around(level(), spec, body.state(), ramming);
@@ -1570,6 +1752,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** A driver says where they have got to. */
     public void driveTo(ServerPlayer player, VehicleState next) {
         if (driverSeat() != player || !(level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (hold.isTied()) {
+            if (next.isFinite()) {
+                hold.pull(level, next);
+            }
             return;
         }
         if (!next.isFinite() || next.position().distance(body.state().position()) > FURTHEST_REPORT
@@ -1853,7 +2041,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         handle();
     }
 
-    private void handle() {
+    void handle() {
         body.handle(enginePower(), damage.flatWheels());
         body.loseRotors(damage.isWreck() || damage.isLost(PartSpec.Kind.ROTOR), damage.isWreck() || damage.isLost(PartSpec.Kind.TAIL_ROTOR));
         body.hole(damage.isTubeLost(true), damage.isTubeLost(false), damage.isWreck());
@@ -1893,6 +2081,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     @Override
     public void remove(RemovalReason reason) {
+        if (reason.shouldDestroy() && !level().isClientSide()) {
+            hold.letGo();
+        }
         if (remote != null && reason.shouldDestroy() && level() instanceof ServerLevel server) {
             remote.lost(server);
         }
@@ -1978,6 +2169,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** The fuel goes up, and everybody is thrown clear. */
     private void ruin(ServerLevel level) {
         stillTicks = 0;
+        hold.ruin(level);
         for (Entity occupant : List.copyOf(getPassengers())) {
             occupant.stopRiding();
             occupant.hurtServer(level, level.damageSources().explosion(this, null), 8.0f);
@@ -2481,8 +2673,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 return false;
             }
         }
-        return entityData.get(DATA_SEATS).get(seat) == VehicleSeats.EMPTY;
+        return entityData.get(DATA_SEATS).get(seat) == VehicleSeats.EMPTY && !hold.blocks(seat);
     }
+
+    @Nullable
+    private com.conasg.modernwarfare.core.math.Vec3 gotUpAt;
+    private int gotUp;
 
     private void setSeat(int seat, int occupant) {
         List<Integer> seats = new ArrayList<>(entityData.get(DATA_SEATS));
@@ -2506,6 +2702,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (player.isPassenger()) {
             return InteractionResult.PASS;
         }
+        VehicleEntity meant = meant(player);
+        return meant != null ? meant.use(player, hand) : use(player, hand);
+    }
+
+    private InteractionResult use(Player player, InteractionHand hand) {
         boolean jerrycan = player.getItemInHand(hand).is(ModernEngineeringRegistries.JERRYCAN) && !damage.isWreck();
         if (!(level() instanceof ServerLevel level)) {
             return player.getItemInHand(hand).is(ModernWarfareRegistries.DETONATOR) || (!jerrycan && player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()
@@ -2580,6 +2781,22 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.GRAVEL_STEP, SoundSource.NEUTRAL, 1.0f, 0.6f);
     }
 
+    /** What they really point at, where this one only surrounds them. Null if it is this one. */
+    @Nullable
+    private VehicleEntity meant(Player player) {
+        double mine;
+        if (isAboard(player)) {
+            com.conasg.modernwarfare.core.math.Vec3 eyes = body.state().toLocal(Conv.core(player.getEyePosition()));
+            com.conasg.modernwarfare.core.math.Vec3 toward = localWay(player.getLookAngle());
+            int seat = SeatPicker.lookedAt(spec, eyes, toward, this::isFree);
+            mine = Math.min(spec.ramp().map(r -> r.struck(eyes, toward, isRampDown())).orElse(Double.POSITIVE_INFINITY),
+                    seat < 0 ? Double.POSITIVE_INFINITY : SeatPicker.distance(spec.seats().get(seat), eyes, toward));
+        } else {
+            mine = VehicleHold.struck(this, player, 0);
+        }
+        return hold.meant(player, ARM, mine);
+    }
+
     /** Works the ramp, or takes the seat being looked at. */
     private InteractionResult climb(Player player) {
         com.conasg.modernwarfare.core.math.Vec3 eyes = body.state().toLocal(Conv.core(player.getEyePosition()));
@@ -2608,9 +2825,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             }
             seat = nearest;
         }
+        if (!aboard && isOneRoom() && seat > 0 && !isBehindRamp(seat) && isFree(0)) {
+            seat = 0; // the crew door leads to the pilot's seat first
+        }
         wantedSeat = seat;
-        // The game makes people wait after getting up. Not those who only change places in here
-        boolean changes = aboard && isOneRoom();
+        // The game makes people wait for seconds after getting up from anything. A moment is enough, and only here
+        boolean changes = (aboard && isOneRoom()) || tickCount - leftAt > JUST_LEFT;
         return seat >= 0 && player.startRiding(this, changes, true) ? InteractionResult.SUCCESS : InteractionResult.PASS;
     }
 
@@ -2646,6 +2866,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (seat >= 0) {
             leftSeat = seat;
             leftAt = tickCount;
+            if (level().isClientSide() && driver != null && passenger == driver.self() && passenger instanceof Player player) {
+                com.conasg.modernwarfare.core.math.Vec3 spot = standsUpAt(player);
+                VehicleEntity carrier = hold.carrier();
+                if (spot != null) {
+                    (carrier == null ? this : carrier).standUp(spot);
+                }
+            }
             if (!level().isClientSide() && ejects() && !(passenger instanceof ServerPlayer player && player.hasDisconnected())) {
                 ejected = passenger;
                 ejectedAt = tickCount;
@@ -2668,7 +2895,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Whether somebody who leaves it now goes by the ejection seat. That still works on the way down, but not in the crash. */
     private boolean ejects() {
-        return pulled || (spec.wing().isPresent() && isFlying() && (falling || !damage.isWreck()));
+        return pulled || (spec.ejects() && isFlying() && (falling || !damage.isWreck()));
     }
 
     /** The rocket under the seat, once the game has put its passenger down beside the plane. */
@@ -2704,16 +2931,22 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (passenger instanceof LivingEntity living) {
             living.yBodyRot = getYRot() + (float) seatFacing(seat);
         }
+        if (hold.isTied()) {
+            Vec3 was = Conv.mc(before.toWorld(hips.add(0, -SITTING_HIPS, 0)));
+            passenger.xo = passenger.xOld = was.x;
+            passenger.yo = passenger.yOld = was.y;
+            passenger.zo = passenger.zOld = was.z;
+        }
     }
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        boolean moving = isFlying() || speed() > STEPS_OUT;
-        if ((isBehindRamp(leftSeat) || (isOneRoom() && moving)) && passenger instanceof Player && !damage.isWreck() && !body.isOnItsSide()) {
-            // They stand up inside. The ramp is their way out
-            Box aisle = spec.ramp().orElseThrow().aisle();
-            return Conv.mc(body.state().toWorld(new com.conasg.modernwarfare.core.math.Vec3(0, aisle.minY() + 0.01,
-                    Math.clamp(spec.seats().get(leftSeat).hips().z(), aisle.minZ() + 0.35, aisle.maxZ() - 0.35))));
+        if (passenger instanceof Player player) {
+            VehicleEntity room = hold.carrier() != null ? hold.carrier() : this;
+            com.conasg.modernwarfare.core.math.Vec3 spot = standsUpAt(player);
+            if (room != null && spot != null) {
+                return Conv.mc(room.body.state().toWorld(spot));
+            }
         }
         if (ejects()) {
             return Conv.mc(body.state().toWorld(spec.seats().get(leftSeat).eyes())).add(0, SEAT_LANDS_ABOVE - spec.seats().get(leftSeat).eyes().y(), 0);
@@ -2741,6 +2974,32 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return new Vec3(getX(), getBoundingBox().maxY + 0.05, getZ());
     }
 
+    /** Where somebody who gets up is on their feet inside, in the space of what they are in then. Null if they get out. */
+    @Nullable
+    private com.conasg.modernwarfare.core.math.Vec3 standsUpAt(Player player) {
+        VehicleEntity carrier = hold.carrier();
+        if (carrier != null) {
+            return carrier.hold.beside(this, player.getBbWidth() / 2);
+        }
+        boolean moving = isFlying() || speed() > STEPS_OUT;
+        if ((!isBehindRamp(leftSeat) && !(isOneRoom() && moving)) || damage.isWreck() || body.isOnItsSide()) {
+            return null;
+        }
+        // The ramp is their way out
+        Box aisle = spec.ramp().orElseThrow().aisle();
+        return hold.clear(new com.conasg.modernwarfare.core.math.Vec3(0, aisle.minY() + 0.01,
+                Math.clamp(spec.seats().get(leftSeat).hips().z(), aisle.minZ() + 0.35, aisle.maxZ() - 0.35)), com.conasg.modernwarfare.core.math.Vec3.ZERO, player.getBbWidth() / 2, 1.8);
+    }
+
+    /**
+     * Somebody has got up in here. Their own game knows at once where they stand: news from the server would be a tick or two
+     * old, and a plane goes a long way in that time.
+     */
+    private void standUp(com.conasg.modernwarfare.core.math.Vec3 feet) {
+        gotUpAt = feet;
+        gotUp = tickCount;
+    }
+
     /** Otherwise the game takes the vehicle away with a player who logs out in it. */
     @Override
     public boolean hasExactlyOnePlayerPassenger() {
@@ -2765,6 +3024,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     @Override
     public boolean isPickable() {
+        if (!isRemoved() && level().isClientSide() && driver != null && spec.bounds().maxZ() - spec.bounds().minZ() > A_BIG_ONE) {
+            // The box around a big plane holds half an airfield. Nobody under its wing means the plane
+            Player self = driver.self();
+            return self == null || isAboard(self) || VehicleHold.struck(this, self, 0.3) < ARM + 1;
+        }
         return !isRemoved();
     }
 
@@ -2773,6 +3037,19 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (source.isDirect() && source.getEntity() instanceof Player inside && inside.getVehicle() == this) {
             return false; // a stray click inside must not break it, or remove it in creative mode
         }
+        if (source.isDirect() && source.getEntity() instanceof Player hitter) {
+            VehicleEntity meant = meant(hitter);
+            if (meant != null) {
+                return meant.strike(level, source, amount);
+            }
+            if (isAboard(hitter)) {
+                return false;
+            }
+        }
+        return strike(level, source, amount);
+    }
+
+    private boolean strike(ServerLevel level, DamageSource source, float amount) {
         if (source.getEntity() instanceof Player player && player.isCreative() && source.isDirect()) {
             if (!getPassengers().isEmpty() || tickCount - leftAt < JUST_OUT) {
                 return false; // never from under somebody, nor by the last click of whoever has just got out
@@ -2879,6 +3156,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_TURRET, List.of());
         builder.define(DATA_ARMS, List.of());
         builder.define(DATA_AIM, List.of());
+        builder.define(DATA_TIED, List.of());
     }
 
     @Override
@@ -2910,6 +3188,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 out.putBoolean("RadarOn", turret.sensors().isOn());
             }
         }
+        hold.save(out);
         out.putDouble("TurnX", q.x());
         out.putDouble("TurnY", q.y());
         out.putDouble("TurnZ", q.z());
@@ -2968,6 +3247,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         before = body.state();
         settle();
         shareRotation();
+        hold.load(in);
     }
 
     private final class IgnoreGameMovement implements InterpolationHandler {

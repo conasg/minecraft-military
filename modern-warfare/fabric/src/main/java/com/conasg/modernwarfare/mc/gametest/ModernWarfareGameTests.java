@@ -157,6 +157,7 @@ public final class ModernWarfareGameTests {
         reg("chinook_is_found_from_end_to_end", aircraftGameTests::chinookIsFoundFromEndToEnd);
         reg("chinook_does_not_run_over_its_own_people", aircraftGameTests::chinookDoesNotRunOverItsOwnPeople);
         reg("chinook_tilts_whoever_stands_in_it", aircraftGameTests::chinookTiltsWhoeverStandsInIt);
+        reg("atlas_carries_a_truck", aircraftGameTests::atlasCarriesATruck);
         reg("chinook_carries_chests", aircraftGameTests::chinookCarriesChests);
         reg("plane_radar_sees_and_is_heard", aircraftGameTests::planeRadarSeesAndIsHeard);
         reg("plane_missile_finds_a_radar", aircraftGameTests::planeMissileFindsARadar);

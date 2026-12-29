@@ -68,7 +68,7 @@ public enum SeatTip {
                     add(tips, WHEELS_UP, now.flying && now.wheels && now.speed > FAST && now.throttle > 0.5);
                     add(tips, LOOK_AROUND, settled && !now.wheels);
                     add(tips, RADAR, settled && !now.wheels && now.extras.silentRadar);
-                    add(tips, EJECT, settled && !now.wheels);
+                    add(tips, EJECT, settled && !now.wheels && !now.extras.ramp);
                 }
                 case HELICOPTER -> {
                     add(tips, CLIMB, !now.flying && now.running && !now.arrived);

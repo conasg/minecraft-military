@@ -304,6 +304,59 @@ public class AircraftGameTests {
         });
     }
 
+    /** Something parked in the hold is tied down, flies along, also after a new start, and is let go when the plane is gone. */
+    public void atlasCarriesATruck(GameTestHelper helper) {
+        VehicleEntity atlas = flying(helper, Vehicles.A400M, 6);
+        atlas.ejectPassengers();
+        ServerPlayer pilot = connectedPlayer(helper);
+        pilot.setGameMode(GameType.SURVIVAL);
+        VehicleEntity truck = VehicleEntity.create(helper.getLevel(), Vehicles.UTILITY_TRUCK);
+        if (truck == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        var place = new com.conasg.modernwarfare.core.math.Vec3(0, 1.15, 2);
+        truck.fillUp();
+        truck.park(Conv.mc(atlas.state().toWorld(place)), atlas.getYRot());
+        helper.getLevel().addFreshEntity(truck);
+        helper.runAfterDelay(6, () -> {
+            check(truck.hold().carrier() == atlas, "tied down, as the ramp is shut");
+            CompoundTag saved = saveEntity(atlas);
+            saved.putDouble("SpeedX", 38);
+            saved.putDouble("SpeedY", 0);
+            saved.putBoolean("Gear", false);
+            loadEntity(atlas, saved);
+            pilot.setPos(truck.position());
+            check(pilot.startRiding(truck, true, true), "in the cab");
+        });
+        VehicleEntity[] again = new VehicleEntity[1];
+        com.conasg.modernwarfare.core.math.Vec3[] tied = new com.conasg.modernwarfare.core.math.Vec3[1];
+        helper.runAfterDelay(8, () -> tied[0] = atlas.state().toLocal(Conv.core(truck.position())));
+        helper.runAfterDelay(16, () -> {
+            check(atlas.state().velocity().length() > 25 && atlas.isHoldingHover(), "the autopilot flies it at " + atlas.state().velocity().length());
+            check(atlas.state().toLocal(Conv.core(truck.position())).distance(tied[0]) < 0.01, "carried at " + atlas.state().toLocal(Conv.core(truck.position())));
+            check(truck.damage().isUnhurt() && atlas.damage().isUnhurt(), "neither has hurt the other");
+            pilot.stopRiding();
+            pilot.discard();
+            // As after a new start of the world
+            CompoundTag saved = saveEntity(truck);
+            truck.discard();
+            again[0] = VehicleEntity.create(helper.getLevel(), Vehicles.UTILITY_TRUCK);
+            loadEntity(again[0], saved);
+            again[0].setUUID(java.util.UUID.randomUUID());
+            helper.getLevel().addFreshEntity(again[0]);
+        });
+        helper.runAfterDelay(22, () -> {
+            check(again[0].hold().carrier() == atlas, "tied down again");
+            check(atlas.state().toLocal(Conv.core(again[0].position())).distance(tied[0]) < 0.01, "in its place");
+            atlas.discard();
+        });
+        helper.runAfterDelay(24, () -> {
+            check(!again[0].hold().isTied(), "nothing to be tied down in");
+            again[0].discard();
+            helper.succeed();
+        });
+    }
+
     /** Twenty chests or twenty soldiers. */
     public void chinookCarriesChests(GameTestHelper helper) {
         for (int x = 14; x <= 34; x++) {

@@ -22,7 +22,7 @@ final class VehicleNeighbours {
 
     private List<VehicleEntity> near() {
         return vehicle.level().getEntitiesOfClass(VehicleEntity.class, vehicle.getBoundingBox().inflate(REACH),
-                other -> other != vehicle && !other.isRemoved());
+                other -> other != vehicle && !other.isRemoved() && !VehicleHold.areOneInTheOther(vehicle, other));
     }
 
     boolean isAnyClose() {
@@ -37,5 +37,8 @@ final class VehicleNeighbours {
     void tick(VehicleBody body, DriverInput input, Ground ground) {
         encounters.tick(body, input, ground, near().stream().map(other -> new Encounters.Other(
                 other.getId(), other.spec(), other.state(), other.lastVelocity())).toList());
+        if (!vehicle.spec().flies()) {
+            vehicle.hold.guide(body);
+        }
     }
 }

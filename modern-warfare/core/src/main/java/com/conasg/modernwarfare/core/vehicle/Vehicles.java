@@ -361,6 +361,88 @@ public final class Vehicles {
                             new ArmsSpec.DoorGun(4, new ArmsSpec.Gun(new Vec3(0.62, 1.55, -4.55), 0.86, 50, -60, -8, 12, 240, 2), 180, true)))),
             Optional.empty());
 
+    /** Half the span of the A400M, and how high its wing sits. */
+    private static final double ATLAS_SPAN = 17.0;
+
+    /**
+     * The Airbus A400M, which carries troops and vehicles for Germany, Britain, France, Spain and others. Four propellers pull
+     * it off short, rough strips. Outside it is four fifths of its real size, as the airfields people build are small. The
+     * hold is as wide as the walls allow, so that a vehicle up to the size of the Bradley fits.
+     */
+    public static final VehicleSpec A400M = new VehicleSpec("a400m", 76500,
+            new Vec3(0, 3.2, 0.92),
+            List.of(new Box(-2.25, 0.90, -8.0, 2.25, 5.40, 12.5), new Box(-1.70, 1.30, 12.5, 1.70, 4.60, 15.5),
+                    new Box(-0.90, 1.70, 15.5, 0.90, 3.40, 17.4), new Box(-1.90, 2.70, -13.0, 1.90, 5.30, -8.0),
+                    new Box(-0.90, 3.80, -18.0, 0.90, 5.20, -13.0), new Box(-ATLAS_SPAN, 5.20, -0.8, ATLAS_SPAN, 5.60, 2.9),
+                    new Box(-3.00, 0.50, -3.6, 3.00, 2.10, 3.6), new Box(-0.20, 5.20, -18.0, 0.20, 11.60, -13.6),
+                    new Box(-5.20, 11.40, -18.4, 5.20, 11.75, -15.8)),
+            atlasWheels(),
+            new VehicleSpec.Suspension(1.7, 0.7, 0.42, 0.6, 1.2),
+            new VehicleSpec.Engine(0, 1, 52.0, 2.0, 7.0, 1),
+            TURBINES,
+            new VehicleSpec.Steering(0.9, 5, 3.0), 1.2, 1.4,
+            new VehicleSpec.Fuel(4000, 0.5, 5.0, 4.0),
+            atlasSeats(),
+            900, atlasParts(), List.of(),
+            Optional.empty(), Optional.empty(),
+            Optional.of(new RampSpec(new Vec3(0, 1.10, -8.0), 61.4, 43.1, 5.0, 1.70, 4.40, new Box(-1.8, 1.15, -8.0, 1.8, 4.45, 9.2), true)),
+            Optional.empty(),
+            new Fittings(List.of(), List.of(), Optional.empty(), 0.35, Optional.empty(),
+                    List.of(Beacon.left(new Vec3(ATLAS_SPAN + 0.05, 5.4, 0.3)), Beacon.right(new Vec3(-ATLAS_SPAN - 0.05, 5.4, 0.3)),
+                            Beacon.tail(new Vec3(0, 4.6, -18.1)), Beacon.strobe(new Vec3(0, 11.85, -17.0)), Beacon.flashing(new Vec3(0, 0.82, 1.0)))),
+            Optional.empty(), Optional.empty(),
+            Optional.of(new WingSpec(17, Math.toRadians(16), 1.5, 7.0, 7.0, 0.0029, 0.45, 6.0, 3.0)));
+
+    /** The two pilots, then twelve seats along each wall of the hold, left and right in turn. */
+    private static List<SeatSpec> atlasSeats() {
+        List<SeatSpec> seats = new ArrayList<>(List.of(
+                new SeatSpec(new Vec3(0.70, 3.05, 13.30), new Vec3(0.70, 3.95, 13.42), new Vec3(3.6, 0, 11.0), 0, true),
+                new SeatSpec(new Vec3(-0.70, 3.05, 13.30), new Vec3(-0.70, 3.95, 13.42), new Vec3(-3.6, 0, 11.0), 0, false)));
+        for (int row = 0; row < 12; row++) {
+            for (int side = 1; side >= -1; side -= 2) {
+                double z = 7.8 - row * 0.68;
+                seats.add(new SeatSpec(new Vec3(side * 1.50, 1.58, z), new Vec3(side * 1.40, 2.46, z), new Vec3(side * 0.8, 0, -13.0), side * 90, false));
+            }
+        }
+        return seats;
+    }
+
+    private static List<WheelSpec> atlasWheels() {
+        List<WheelSpec> wheels = new ArrayList<>(List.of(new WheelSpec(new Vec3(0, 0.292, 11.5), 0.45, 1, 0, 0.08)));
+        for (int row = 0; row < 3; row++) {
+            for (int side = 1; side >= -1; side -= 2) {
+                wheels.add(new WheelSpec(new Vec3(side * 2.45, 0.392, 1.6 - 1.6 * row), 0.55, 0, 0, 0.92 / 6));
+            }
+        }
+        return wheels;
+    }
+
+    private static List<PartSpec> atlasParts() {
+        List<PartSpec> parts = new ArrayList<>();
+        String[] engines = {"left_outer", "left_inner", "right_inner", "right_outer"};
+        double[] across = {10.4, 5.6, -5.6, -10.4};
+        for (int i = 0; i < 4; i++) {
+            parts.add(new PartSpec("engine_" + engines[i], PartSpec.Kind.ENGINE, new Box(across[i] - 0.6, 4.3, 0.6, across[i] + 0.6, 5.5, 5.2), 70));
+        }
+        parts.add(new PartSpec("fuel_tank_left", PartSpec.Kind.FUEL_TANK, new Box(2.4, 5.2, -0.4, 9.0, 5.6, 2.4), 80));
+        parts.add(new PartSpec("fuel_tank_right", PartSpec.Kind.FUEL_TANK, new Box(-9.0, 5.2, -0.4, -2.4, 5.6, 2.4), 80));
+        parts.add(new PartSpec("wing_left", PartSpec.Kind.WING, new Box(2.4, 5.15, -0.8, ATLAS_SPAN, 5.65, 2.9), 160, 0));
+        parts.add(new PartSpec("wing_right", PartSpec.Kind.WING, new Box(-ATLAS_SPAN, 5.15, -0.8, -2.4, 5.65, 2.9), 160, 1));
+        List<WheelSpec> wheels = atlasWheels();
+        for (int i = 0; i < wheels.size(); i++) {
+            WheelSpec wheel = wheels.get(i);
+            double r = wheel.radius();
+            double x = wheel.hub().x();
+            double z = wheel.hub().z();
+            parts.add(new PartSpec("wheel_" + i, PartSpec.Kind.WHEEL, new Box(x - 0.3, 0, z - r, x + 0.3, 2 * r, z + r), 30, i));
+        }
+        parts.add(window("windscreen_left", 0.05, 1.55, 3.75, 4.66, 14.15, 15.50));
+        parts.add(window("windscreen_right", -1.55, -0.05, 3.75, 4.66, 14.15, 15.50));
+        parts.add(window("window_left", 1.22, 2.06, 3.75, 4.62, 13.30, 15.00));
+        parts.add(window("window_right", -2.06, -1.22, 3.75, 4.62, 13.30, 15.00));
+        return parts;
+    }
+
     /** How far apart the seats along the walls of the Chinook are. Must match the model. */
     private static final double CHINOOK_ROW = 0.68;
 

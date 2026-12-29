@@ -96,6 +96,10 @@ public abstract class CameraMixin {
     @Unique
     private static final float FOLLOW_A_BIG_ONE = 25.0f;
     @Unique
+    private static final double A_LONG_ONE = 25;
+    @Unique
+    private static final float FOLLOW_A_LONG_ONE = 46.0f;
+    @Unique
     private static final double FOLLOW_HEIGHT = 2.2;
     @Unique
     private static final double OVER_THE_TOP = 7.0;
@@ -200,7 +204,7 @@ public abstract class CameraMixin {
             return;
         }
         VehicleState state = vehicle.state(partialTick);
-        if (vehicle.spec().wing().isPresent()) {
+        if (vehicle.spec().wing().isPresent() && vehicle.driverSeat() == player) {
             modernWarfare$flyAlong(player, vehicle, state, partialTick);
             return;
         }
@@ -210,11 +214,12 @@ public abstract class CameraMixin {
             boolean mirrored = minecraft.options.getCameraType().isMirrored();
             float yaw = (float) state.yawDegrees() + look;
             setRotation(mirrored ? yaw + 180.0f : yaw, mirrored ? -player.getXRot() : player.getXRot());
-            boolean flies = vehicle.spec().rotor().isPresent();
+            boolean flies = vehicle.spec().flies();
             // Over the top of an aircraft, as its crew aim at what is in the middle of the screen
             setPosition(Conv.mc(state.position()).add(0.0, flies ? OVER_THE_TOP : FOLLOW_HEIGHT, 0.0));
             boolean tandem = vehicle.spec().rotor().filter(RotorSpec::tandem).isPresent();
-            move(-getMaxZoom(tandem ? FOLLOW_A_BIG_ONE : flies ? FOLLOW_DISTANCE * 2 : FOLLOW_DISTANCE), 0.0f, 0.0f);
+            VehicleEntity room = vehicle.hold().room();
+            move(room != null ? -modernWarfare$roomBehind(room, state.position().add(0, FOLLOW_HEIGHT, 0), partialTick) : -getMaxZoom(modernWarfare$isLong(vehicle) ? FOLLOW_A_LONG_ONE : tandem ? FOLLOW_A_BIG_ONE : flies ? FOLLOW_DISTANCE * 2 : FOLLOW_DISTANCE), 0.0f, 0.0f);
             return;
         }
         setRotation(look, player.getXRot());
@@ -235,13 +240,25 @@ public abstract class CameraMixin {
             boolean mirrored = minecraft.options.getCameraType().isMirrored();
             setRotation(mirrored ? yaw + 180.0f : yaw, mirrored ? -pitch : pitch);
             setPosition(Conv.mc(state.position()).add(0.0, OVER_A_PLANE, 0.0));
-            move(-getMaxZoom(FOLLOW_A_PLANE), 0.0f, 0.0f);
+            move(-getMaxZoom(modernWarfare$isLong(vehicle) ? FOLLOW_A_LONG_ONE : FOLLOW_A_PLANE), 0.0f, 0.0f);
             return;
         }
         setRotation(yaw, pitch);
         rotation.rotateZ((float) PilotLook.lean(state));
         modernWarfare$turnAxes();
         setPosition(Conv.mc(state.toWorld(vehicle.spec().seats().getFirst().eyes())));
+    }
+
+    /** Between the walls of the plane that carries it. */
+    @Unique
+    private float modernWarfare$roomBehind(VehicleEntity room, com.conasg.modernwarfare.core.math.Vec3 from, float partialTick) {
+        VehicleState around = room.state(partialTick);
+        return (float) Math.min(FOLLOW_DISTANCE, room.spec().ramp().orElseThrow().lookBack(around.toLocal(from), around.rotation().inverse().rotate(new com.conasg.modernwarfare.core.math.Vec3(-forwards.x, -forwards.y, -forwards.z))));
+    }
+
+    @Unique
+    private static boolean modernWarfare$isLong(VehicleEntity vehicle) {
+        return vehicle.spec().bounds().maxZ() - vehicle.spec().bounds().minZ() > A_LONG_ONE;
     }
 
     @Unique

@@ -60,6 +60,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             ModernWarfareRenderTypes.glass(texture("utility_truck_glass_cracked")),
             ModernWarfareRenderTypes.glass(texture("utility_truck_glass_broken"))};
     private static final int LAMP_SIDES = 12;
+    /** The straps that hold a vehicle down in a hold share the texture of the plane. */
+    private static final RenderType STRAPS = RenderTypes.entityCutoutCull(texture("a400m"));
+    private static final float STRAPS_END = 1.74f;
     private static final BlockDisplayContext CARGO = BlockDisplayContext.create();
 
     private final VehicleMeshes meshes;
@@ -68,6 +71,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     private final ObjEntityMesh[] shutters;
     private final ObjEntityMesh rim;
     private final ObjEntityMesh wreck;
+    private final ObjEntityMesh strap;
     private final RenderType burnt;
     private final BlockModelResolver blocks;
 
@@ -88,6 +92,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         // A road wheel has nothing to lose but its track
         rim = spec.tracks().isPresent() || spec.boat().isPresent() || spec.seats().isEmpty() ? meshes.wheel : VehicleMeshes.load(resources, spec.id() + "_rim");
         wreck = VehicleMeshes.load(resources, spec.id() + "_wreck");
+        strap = VehicleMeshes.load(resources, "cargo_strap");
         burnt = RenderTypes.entityCutoutCull(texture(spec.id() + "_wreck"));
         blocks = context.getBlockModelResolver();
         shadowRadius = spec.fan().isPresent() ? 0.6f : 1.6f;
@@ -133,6 +138,14 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         state.pushed = state.spec.rotor().isPresent() ? (float) -now.forward().y() * 0.5f : state.spec.wing().isPresent() ? (float) (vehicle.load() - 1) * -0.08f : 0;
         if (meshes.plane != null) {
             state.plane.take(vehicle, now, partialTick);
+        }
+        state.gear = (float) vehicle.gear(partialTick);
+        state.tied = vehicle.hold().isTied();
+        if (meshes.turboprop != null) {
+            state.folded = new boolean[state.spec.seats().size()];
+            for (int i = 0; i < state.folded.length; i++) {
+                state.folded[i] = vehicle.hold().blocks(i);
+            }
         }
         state.blades = vehicle.blades(partialTick);
         state.rotorSpeed = (float) vehicle.rotorSpeed();
@@ -225,12 +238,25 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         if (meshes.plane != null) {
             meshes.plane.submit(poseStack, collector, state.lightCoords, state.plane);
         }
-        for (int i = 0; i < state.pressed.length && (meshes.plane == null || state.plane.hasWheels()); i++) {
+        if (meshes.turboprop != null) {
+            meshes.turboprop.submit(poseStack, collector, state.lightCoords, state.blades, state.rotorSpeed, state.gear, state.glass, state.hasLeftWing, state.hasRightWing);
+            if (state.cockpit.lined && !state.cockpit.closed) {
+                meshes.submitBenches(poseStack, collector, state.lightCoords, state.spec, state.folded);
+            }
+        }
+        if (state.tied) {
+            submitStraps(state, poseStack, collector);
+        }
+        boolean onWheels = meshes.plane != null ? state.plane.hasWheels() : meshes.turboprop == null || TurbopropMeshes.hasWheels(state.gear);
+        for (int i = 0; i < state.pressed.length && onWheels; i++) {
             WheelSpec spec = state.spec.wheels().get(i);
             Vec3 hub = spec.hub();
             poseStack.pushPose();
             if (meshes.plane != null) {
                 PlaneMeshes.fold(poseStack, i, state.plane);
+            }
+            if (meshes.turboprop != null) {
+                TurbopropMeshes.fold(poseStack, i, state.gear);
             }
             poseStack.translate(hub.x(), hub.y() + state.pressed[i], hub.z());
             poseStack.rotate(Axis.YP.rotation(state.turned * (float) spec.steering()));
@@ -244,7 +270,14 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             }
             poseStack.rotate(Axis.XP.rotation(spin));
             VehicleMeshes.fit(poseStack, state.spec, spec);
-            ((state.flat & 1 << i) != 0 ? rim : meshes.wheel).submit(poseStack, collector, meshes.paint, state.lightCoords);
+            ObjEntityMesh wheel = (state.flat & 1 << i) != 0 ? rim : meshes.wheel;
+            if (meshes.turboprop != null && i == 0) {
+                poseStack.translate(TurbopropMeshes.TWIN, 0, 0);
+                wheel.submit(poseStack, collector, meshes.paint, state.lightCoords);
+                poseStack.translate(-2 * TurbopropMeshes.TWIN, 0, 0);
+                poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
+            }
+            wheel.submit(poseStack, collector, meshes.paint, state.lightCoords);
             poseStack.popPose();
         }
 
@@ -313,6 +346,25 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         }
         poseStack.popPose();
         super.submit(state, poseStack, collector, camera);
+    }
+
+    /** Four straps from its sides to rings in the floor of the hold. */
+    private void submitStraps(State state, PoseStack poseStack, SubmitNodeCollector collector) {
+        Box b = state.spec.bounds();
+        float half = (float) Math.max(b.maxX(), -b.minX());
+        float ring = Math.min(half + 0.35f, STRAPS_END);
+        for (int i = 0; i < 4; i++) {
+            float side = i % 2 == 0 ? 1 : -1;
+            float end = i < 2 ? (float) b.maxZ() : (float) b.minZ();
+            org.joml.Vector3f from = new org.joml.Vector3f(side * (half - 0.04f), 0.75f, end * 0.62f);
+            org.joml.Vector3f way = new org.joml.Vector3f(side * ring, 0.02f, end * 0.62f + Math.signum(end) * 0.95f).sub(from);
+            poseStack.pushPose();
+            poseStack.translate(from.x, from.y, from.z);
+            poseStack.rotate(new Quaternionf().rotationTo(new org.joml.Vector3f(0, 0, 1), new org.joml.Vector3f(way).normalize()));
+            poseStack.scale(1, 1, way.length());
+            strap.submit(poseStack, collector, STRAPS, state.lightCoords);
+            poseStack.popPose();
+        }
     }
 
     /** Glass goes down into the door as it is wound open. */
@@ -393,6 +445,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         private float ramp;
         private float pushed;
         private double blades;
+        float gear;
+        private boolean tied;
+        private boolean[] folded = {};
         private float rotorSpeed;
         private boolean hasRotor;
         private boolean hasLeftWing;

@@ -37,6 +37,15 @@ def main() -> None:
     wash = level(shaped(rng.standard_normal(N), 160, 1100)) * (1 + 0.22 * np.sin(2 * np.pi * round(seconds * PROP * 2) * T))
     air = level(shaped(rng.standard_normal(N), 1100, 3600))
     finish("propeller_near", blades * 0.62 * wander(rng, 0.7, 0.2) + engine * 0.55 * wander(rng, 1.1, 0.22) + wash * 0.40 + air * 0.13, 0.72)
+    # The A400M: eight long blades on each of four engines, not quite in step, over the whine of the turbines
+    turn, blades8 = 13.0, 8
+    big = sum(hum(seconds * (turn + d) * blades8, ((1, 1.0), (2, 0.50), (3, 0.24), (4, 0.10))) for d in (0.0, 0.045, 0.11, 0.17)) / 4
+    slow = hum(seconds * turn, ((1, 0.5), (2, 0.4), (4, 0.6)))
+    whine = hum(seconds * 1130, ((1, 1.0), (1.5, 0.35))) * wander(rng, 0.5, 0.3)
+    rush = level(shaped(rng.standard_normal(N), 90, 700)) * (1 + 0.18 * np.sin(2 * np.pi * round(seconds * turn * blades8) * T))
+    hiss = level(shaped(rng.standard_normal(N), 900, 3200))
+    finish("turboprop_near", big * 0.95 + slow * 0.16 + whine * 0.05 + rush * 0.60 + hiss * 0.16, 0.80)
+    finish("turboprop_far", big * 0.90 * wander(rng, 0.3, 0.35) + level(shaped(rng.standard_normal(N), 45, 260)) * 0.55, 0.72)
     finish("propeller_far", blades * 0.75 * wander(rng, 0.35, 0.45) + engine * 0.45 * wander(rng, 0.5, 0.5) + level(shaped(rng.standard_normal(N), 60, 340)) * 0.3, 0.65)
 
 

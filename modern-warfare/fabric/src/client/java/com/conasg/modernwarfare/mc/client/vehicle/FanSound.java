@@ -34,6 +34,12 @@ public final class FanSound extends AbstractTickableSoundInstance {
         sounds.play(new FanSound(vehicle, ModernWarfareSounds.PROPELLER_FAR, false));
     }
 
+    /** For a big plane with several of them. {@code blender/build_propeller_sounds.py} makes these as well. */
+    public static void startTurboprops(SoundManager sounds, VehicleEntity vehicle) {
+        sounds.play(new FanSound(vehicle, ModernWarfareSounds.TURBOPROP_NEAR, true));
+        sounds.play(new FanSound(vehicle, ModernWarfareSounds.TURBOPROP_FAR, false));
+    }
+
     private FanSound(VehicleEntity vehicle, SoundEvent loop, boolean near) {
         super(loop, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
         this.vehicle = vehicle;

@@ -114,7 +114,7 @@ public final class VehicleGround {
             tops[i] = open.get(i);
         }
         BlockPos middle = BlockPos.containing(state.position().x(), state.position().y() + 0.2, state.position().z());
-        Ground ground = new Ground(boxes, tops, grip(level, middle), waterLevel(level, middle));
+        Ground ground = VehicleHold.withFloors(level, spec, state, hull, new Ground(boxes, tops, grip(level, middle), waterLevel(level, middle)));
         return spec.boat().isEmpty() ? ground : ground.with(surface(level, x0, y0, z0, nx, y1, nz));
     }
 

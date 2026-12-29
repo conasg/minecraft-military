@@ -268,6 +268,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 ctx -> new VehicleRenderer(ctx, Vehicles.PZH));
         EntityRenderers.register(ModernWarfareRegistries.GEPARD,
                 ctx -> new VehicleRenderer(ctx, Vehicles.GEPARD));
+        EntityRenderers.register(ModernWarfareRegistries.A400M,
+                ctx -> new VehicleRenderer(ctx, Vehicles.A400M));
         EntityRenderers.register(ModernWarfareRegistries.CHINOOK,
                 ctx -> new VehicleRenderer(ctx, Vehicles.CHINOOK));
         EntityRenderers.register(ModernWarfareRegistries.APACHE,
@@ -438,6 +440,8 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 }
                 if (vehicle.spec().wing().isPresent() && vehicle.spec().seats().isEmpty()) {
                     FanSound.startPropeller(mc.getSoundManager(), vehicle);
+                } else if (vehicle.spec().wing().filter(w -> !w.isJet()).isPresent()) {
+                    FanSound.startTurboprops(mc.getSoundManager(), vehicle);
                 }
                 if (vehicle.spec().wing().filter(WingSpec::isJet).isPresent()) {
                     JetSound.start(mc.getSoundManager(), vehicle);

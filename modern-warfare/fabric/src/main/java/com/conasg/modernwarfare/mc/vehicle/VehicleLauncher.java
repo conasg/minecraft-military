@@ -343,6 +343,9 @@ public final class VehicleLauncher extends FireControl {
     /** Lowers the jacks if they are up, or the other way round. */
     @Override
     public boolean setJacks(boolean down) {
+        if (down && vehicle.hold.isTied()) {
+            return false;
+        }
         if (rack.spec().jacks().isEmpty() || vehicle.damage().isWreck() || (down && vehicle.state().velocity().length() > PARKED)) {
             return false;
         }

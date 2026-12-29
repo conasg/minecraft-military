@@ -1,0 +1,21 @@
+# The A400M's control panels. The game and blender/build_a400m.py both read this file; what each kind of line means is
+# at the top of leopard.txt. The captain sits on the left. What the screens show is our own.
+
+panel pilot hull seats=0 at=0.70,3.420,14.200 yaw=0 tilt=18 size=0.80,0.36
+screen FLIGHT -0.200 0.055 0.320 0.210
+screen MAP 0.190 0.055 0.340 0.210
+light HEADLIGHTS -0.360 -0.110 BEAM
+light FUEL -0.300 -0.110 FUEL
+light ENGINE -0.240 -0.110 ENG
+light TRACKS -0.180 -0.110 TYRE
+light RAMP -0.120 -0.110 RAMP
+switch HEADLIGHTS TOGGLE 0.030 -0.135 LIGHTS
+switch RAMP TOGGLE 0.150 -0.135 RAMP
+
+panel copilot hull seats=1 at=-0.70,3.420,14.200 yaw=0 tilt=18 size=0.80,0.36
+screen MAP -0.190 0.055 0.340 0.210
+screen FLIGHT 0.200 0.055 0.320 0.210
+light FUEL -0.360 -0.110 FUEL
+light ENGINE -0.300 -0.110 ENG
+light RAMP -0.240 -0.110 RAMP
+switch RAMP TOGGLE 0.030 -0.135 RAMP

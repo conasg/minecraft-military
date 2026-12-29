@@ -63,7 +63,7 @@ final class PlaneHud {
 
     static void draw(GuiGraphicsExtractor g, Minecraft mc, VehicleEntity plane, VehicleState now, int x, int y, double height, float partialTick) {
         if (plane.damage().isWreck()) {
-            if (plane.isFlying()) {
+            if (plane.isFlying() && plane.spec().ejects()) {
                 g.centeredText(mc.font, eject(), x, y + 16, RED);
             }
             return;
@@ -108,7 +108,11 @@ final class PlaneHud {
         }
         int line = ThreatHud.draw(g, mc, plane, x, y, y + 16, partialTick);
         List<Component> warnings = warnings(plane, now, height, flying);
-        if (flying && (!plane.isRunning() || plane.damage().isWingLost(true) || plane.damage().isWingLost(false))) {
+        if (plane.isHoldingHover()) {
+            g.centeredText(mc.font, Component.translatable("gui.modern_warfare.plane.autopilot"), x, line, GREEN);
+            line += 11;
+        }
+        if (flying && plane.spec().ejects() && (!plane.isRunning() || plane.damage().isWingLost(true) || plane.damage().isWingLost(false))) {
             warnings.add(eject());
         }
         for (Component warning : warnings) {
