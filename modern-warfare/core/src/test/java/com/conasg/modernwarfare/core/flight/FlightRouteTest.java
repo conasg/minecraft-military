@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -102,6 +103,42 @@ class FlightRouteTest {
                 assertEquals(FlightStatus.HIT, flight.status(), "at " + flight.impactPoint());
                 assertTrue(flown.nearest(corners.get(2)) < 120, "it left out a corner by " + flown.nearest(corners.get(2)));
                 assertTrue(flown.strayed < 25, "strayed " + flown.strayed);
+            }
+        }
+    }
+
+    /** It must look like something with wings: every turn builds up and eases off, however wildly the line was drawn. */
+    @Test
+    void theyNeverTurnInJerks() {
+        Random random = new Random(5);
+        for (int run = 0; run < 40; run++) {
+            MissileConfig config = run % 2 == 0 ? DRONE : MISSILE;
+            Vec3 target = new Vec3(500 + random.nextInt(400), GROUND, random.nextInt(800) - 400);
+            List<Vec3> corners = new ArrayList<>();
+            double way = random.nextDouble() * 6;
+            Vec3 at = Vec3.ZERO;
+            for (int i = 0; i < 2 + run % 11; i++) {
+                way += random.nextDouble() * 2 - 1;
+                double far = run % 3 == 0 ? 30 : 250;
+                at = at.add(new Vec3(Math.sin(way) * far, 0, Math.cos(way) * far));
+                corners.add(at);
+            }
+            FlightController flight = launch(target, new FlatTerrain(GROUND), config);
+            flight.follow(corners);
+            double heading = 0;
+            double turned = 0;
+            for (int tick = 0; !flight.status().isTerminal(); tick++) {
+                for (int i = 0; i < 4; i++) {
+                    flight.step(DT);
+                }
+                Vec3 v = flight.state().velocity();
+                double now = Math.toDegrees(Math.atan2(v.x(), v.z()));
+                double turn = Math.IEEEremainder(now - heading, 360);
+                if (tick > 90 && flight.route() != null) {
+                    assertTrue(Math.abs(turn - turned) < 2, "route " + run + ", tick " + tick + ": from " + turned + " to " + turn + " degrees a tick");
+                }
+                heading = now;
+                turned = turn;
             }
         }
     }

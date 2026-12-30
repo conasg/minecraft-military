@@ -79,6 +79,8 @@ public final class FlightController implements Flight {
     private LaunchAttitude attitude; // null => the nose follows the direction of flight
     private RailLaunch rail;      // null => not on a launch rail, or its booster is spent
     private GentleTurn gentleTurn; // null => guidance steers directly
+    /** How it turns on a route, or null if it flies straight to its target. */
+    private SteadyHand hand;
     private FlightRoute route;     // null => straight to the target
     private boolean slowIgnition; // lit while nearly hanging still, so the nozzle has to do the steering
 
@@ -137,6 +139,7 @@ public final class FlightController implements Flight {
         all.addAll(corners);
         all.add(ctx.targetPos());
         route = new FlightRoute(all, ctx.config());
+        hand = new SteadyHand(FlightRoute.fastestTurn(ctx.config()));
         if (attitude != null) {
             attitude = new LaunchAttitude(heading().horizontalBearingTo(launchPos));
         }
@@ -145,6 +148,7 @@ public final class FlightController implements Flight {
     /** Puts it back on a route it was already flying, so far along. */
     public void resume(List<Vec3> corners, double along) {
         route = new FlightRoute(corners, ctx.config());
+        hand = new SteadyHand(FlightRoute.fastestTurn(ctx.config()));
         route.resumeAt(along);
     }
 
@@ -210,6 +214,15 @@ public final class FlightController implements Flight {
             cmd = new GuidanceCommand(gentleTurn.step(cmd.desiredDirection(), dt), cmd.throttle());
             if (gentleTurn.isDone()) {
                 gentleTurn = null;
+            }
+        }
+        if (hand != null) {
+            // Not while it still climbs out of its tube, and not in the dive, where only hitting counts
+            boolean flying = phaseIndex >= (attitude == null ? 0 : phases.size() - 3) && phaseIndex < phases.size() - 1;
+            if (flying && gentleTurn == null) {
+                cmd = new GuidanceCommand(hand.step(state.velocity(), cmd.desiredDirection(), dt), cmd.throttle());
+            } else {
+                hand.watch(state.velocity(), dt);
             }
         }
         if (phaseIndex >= 0) {

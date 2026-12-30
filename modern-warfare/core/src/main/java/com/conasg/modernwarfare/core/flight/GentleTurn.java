@@ -12,6 +12,8 @@ final class GentleTurn {
     private static final double CLIMB_RATE = 0.45;
     /** Seconds to build up to those rates. */
     private static final double RAMP = 0.6;
+    private static final double EASE = 3.0;
+    private static final double SLOWEST = 0.08;
     private static final double SETTLED = Math.toRadians(1.0);
 
     private double heading;
@@ -31,11 +33,17 @@ final class GentleTurn {
         Vec3 unit = wanted.normalize();
         double climbLeft = Math.asin(Vec3.clamp(unit.y(), -1.0, 1.0)) - climb;
         double headingLeft = Math.IEEEremainder(Math.atan2(unit.x(), unit.z()) - heading, Math.PI * 2.0);
-        climb += Vec3.clamp(climbLeft, -CLIMB_RATE * share, CLIMB_RATE * share);
-        heading += Vec3.clamp(headingLeft, -HEADING_RATE * share, HEADING_RATE * share);
+        climb += eased(climbLeft, CLIMB_RATE, share);
+        heading += eased(headingLeft, HEADING_RATE, share);
         done = Math.abs(climbLeft) < SETTLED && Math.abs(headingLeft) < SETTLED;
         double level = Math.cos(climb);
         return new Vec3(Math.sin(heading) * level, Math.sin(climb), Math.cos(heading) * level);
+    }
+
+    /** Slower towards the end, so that the turn does not stop with a jolt. */
+    private static double eased(double left, double fastest, double share) {
+        double most = Math.min(fastest, Math.max(SLOWEST, Math.abs(left) * EASE)) * share;
+        return Vec3.clamp(left, -most, most);
     }
 
     boolean isDone() {

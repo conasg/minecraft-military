@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.flight.Flight;
 import com.conasg.modernwarfare.core.flight.FlightController;
 import com.conasg.modernwarfare.core.flight.RailLaunch;
+import com.conasg.modernwarfare.core.flight.SeenFlight;
 import com.conasg.modernwarfare.core.intercept.DecoyCloud;
 import com.conasg.modernwarfare.core.intercept.InterceptorFuze;
 import com.conasg.modernwarfare.core.MissileState;
@@ -295,14 +296,17 @@ public class CruiseMissileEntity extends Entity {
                     setPos(prevX + v.x, prevY + v.y, prevZ + v.z);
                 }
             }
-            double dx = getX() - prevX;
-            double dy = getY() - prevY;
-            double dz = getZ() - prevZ;
+            var velocity = Conv.core(getDeltaMovement());
+            var moved = Conv.core(position().subtract(prevX, prevY, prevZ));
+            if (SeenFlight.slipsBack(moved, velocity)) {
+                setPos(prevX, prevY, prevZ);
+            }
+            var course = SeenFlight.course(moved, velocity);
             Vector3fc nose = entityData.get(DATA_NOSE);
             if (nose.lengthSquared() > 0.5f) {
                 applyVelocityOrientation(nose.x(), nose.y(), nose.z());
-            } else if (dx * dx + dy * dy + dz * dz > 1.0E-6) {
-                applyVelocityOrientation(dx, dy, dz);
+            } else if (course.length() > 1.0E-3) {
+                applyVelocityOrientation(course.x(), course.y(), course.z());
             }
             tickUnfolding();
             return;
