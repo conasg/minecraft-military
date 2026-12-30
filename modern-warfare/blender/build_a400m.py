@@ -233,6 +233,14 @@ def pods(p: Part, hide: Hide) -> None:
                 def q(x, y, z, g):
                     return k * (2.10 + (x - 2.10) * g), 1.30 + (y - 1.30) * (0.35 + 0.65 * g), z
                 hide.quad([q(xa, ya, za, ga), q(xb, yb, za, ga), q(xb, yb, zb, gb), q(xa, ya, zb, gb)], (k * (yb - ya + 0.02), xa - xb, 0))
+        # Their inner side, from the bottom up into the fuselage, and what shows of their ends
+        inner = (1.85, 1.00)
+        low = [(2.10 + (x - 2.10) * g, 1.30 + (y - 1.30) * (0.35 + 0.65 * g), z) for z, g in ends for x, y in profile[:1]]
+        for (xa, ya, za), (xb, yb, zb) in zip(low, low[1:]):
+            hide.quad([(k * inner[0], inner[1], za), (k * xa, ya, za), (k * xb, yb, zb), (k * inner[0], inner[1], zb)], (-k, -0.5, 0))
+        for (z, g), way in ((ends[0], 1), (ends[-1], -1)):
+            edge = [(k * (2.10 + (x - 2.10) * g), 1.30 + (y - 1.30) * (0.35 + 0.65 * g), z) for x, y in profile]
+            hide.quad([(k * inner[0], inner[1], z), edge[0], edge[2], edge[-1]], (0, 0, way))
         # The bays that the wheels go into
         for x, r, z in MAIN_WHEELS:
             a, b = span(k, x - 0.24, x + 0.24)
@@ -254,6 +262,8 @@ def fittings(p: Part) -> None:
         p.box((a, 1.10, -4.0), (b, 1.50, -3.2), "dark_drab", "dark")
     # The flap over the hinge of the ramp
     p.box((-1.79, 1.06, HINGE[2] - 0.15), (1.79, FLOOR + 0.006, HINGE[2] + 0.06), "dark_drab", "dark_drab")
+    # The lip that covers the slit below it
+    quad(p, [(-1.79, BELLY, HINGE[2]), (1.79, BELLY, HINGE[2]), (1.79, BELLY + 0.045, HINGE[2] - 0.12), (-1.79, BELLY + 0.045, HINGE[2] - 0.12)], "grey", (0, -1, 0))
     for z in (8.6, 6.4, -3.9):
         p.box((-0.015, 5.38, z - 0.14), (0.015, 5.72, z + 0.10), "dark_drab", "dark_drab")
     # The probe for refuelling in flight, over the windscreen

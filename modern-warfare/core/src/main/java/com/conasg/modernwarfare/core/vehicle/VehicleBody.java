@@ -141,6 +141,13 @@ public final class VehicleBody {
         return fan == null ? 0 : fan.onWings();
     }
 
+    /** How unevenly a plane's engines pull, as {@link VehicleDamage#lopsided} says. */
+    public void pullUnevenly(double lopsided) {
+        if (wing != null) {
+            wing.pullUnevenly(lopsided);
+        }
+    }
+
     /** Whether a plane has lost its wings. */
     public void loseWings(boolean left, boolean right) {
         if (wing != null) {

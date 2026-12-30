@@ -46,6 +46,13 @@ final class Wing {
     /** What is left of the pilot's grip on it with one wing. */
     private static final double ONE_WING = 0.25;
 
+    /** With all the engines on one side stopped, the share of its roll that goes on holding that wing up. */
+    private static final double DEAD_SIDE = 0.5;
+    /** And how far the nose then hangs over to that side, radians. */
+    private static final double CRABS = Math.toRadians(4);
+    /** That is at low speed. The faster it flies, the more the fin does about it. */
+    private static final double FIN_HELPS = 1.7;
+
     private final WingSpec spec;
     private double lever;
     private int atStop;
@@ -55,6 +62,7 @@ final class Wing {
     private boolean wheelsWanted = true;
     private boolean leftLost;
     private boolean rightLost;
+    private double lopsided;
     private double load;
     private double nose;
 
@@ -111,6 +119,15 @@ final class Wing {
     void lose(boolean left, boolean right) {
         leftLost = left;
         rightLost = right;
+    }
+
+    void pullUnevenly(double value) {
+        lopsided = value;
+    }
+
+    /** How much the engines that are left pull it round toward the dead ones now, from -1, to the left, to 1. */
+    private double drag(double power, double bears) {
+        return power <= 0 ? 0 : lopsided * push(1) / spec.wet() * Math.min(1, FIN_HELPS / Math.sqrt(Math.max(bears, 1e-3)));
     }
 
     /** The engine and the wheels move on by a tick, in every game that sees it. */
@@ -202,7 +219,7 @@ final class Wing {
             twist = twist.add(ahead.scale((leftLost ? -1 : 1) * ROLL_OFF * Math.min(3, Math.abs(load) + 0.5)));
         }
         if (wings > 0) {
-            Vec3 steers = grounded ? raise(input, now, way, bears) : steer(input, now, way, speed, bears, lifts);
+            Vec3 steers = grounded ? raise(input, now, way, bears) : steer(input, now, way, speed, bears, lifts, drag(power, bears));
             twist = twist.add(steers.scale(bite));
         }
         return new Rotor.Moment(push.scale(dt), twist.scale(dt));
@@ -224,7 +241,7 @@ final class Wing {
     }
 
     /** In the air it banks toward where the pilot looks, and pulls. */
-    private Vec3 steer(DriverInput input, VehicleState now, Vec3 way, double speed, double bears, Vec3 lifts) {
+    private Vec3 steer(DriverInput input, VehicleState now, Vec3 way, double speed, double bears, Vec3 lifts, double drag) {
         Vec3 ahead = now.forward();
         Vec3 up = now.up();
         double g = VehicleBody.GRAVITY;
@@ -251,10 +268,12 @@ final class Wing {
         if (input.steer() != 0) {
             rolling = -input.steer() * spec.roll();
         }
+        rolling += drag * DEAD_SIDE * spec.roll();
         Vec3 wanted = high.scale(climb).add(aside.scale(across));
         double pull = Vec3.clamp(wanted.dot(lifts), -PUSHES * g, most);
         double angle = Vec3.clamp(pull / (g * bears), -0.6, 0.97) * (spec.steepest() + CAMBER) - CAMBER;
-        Vec3 points = way.scale(Math.cos(angle)).add(lifts.scale(Math.sin(angle)));
+        Vec3 points = way.scale(Math.cos(angle)).add(lifts.scale(Math.sin(angle)))
+                .add(way.cross(lifts).scale(Math.sin(drag * CRABS))).normalize();
         // Its path bends, and the nose has to come round with it
         Vec3 bends = lifts.scale(load * g).add(new Vec3(0, -g, 0));
         Vec3 turning = way.cross(bends).scale(1 / Math.max(speed, spec.slowest() / 2));

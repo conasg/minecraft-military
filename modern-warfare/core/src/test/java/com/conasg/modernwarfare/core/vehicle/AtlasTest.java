@@ -126,6 +126,47 @@ class AtlasTest {
         assertTrue(height[1] < height[2] && height[1] > 40, "on one engine: " + height[1]);
     }
 
+    private static void stop(VehicleDamage damage, int engine) {
+        damage.hit(Vehicles.A400M.parts().get(engine).box().middle().add(0, 0, 8), new Vec3(0, 0, -1), 80);
+    }
+
+    /** Dead engines on the right pull it round that way: a nuisance, but it still goes where its pilot wants. */
+    @Test
+    void pullsTowardItsDeadEngines() {
+        double[] strays = new double[3];
+        for (int dead = 0; dead <= 2; dead++) {
+            VehicleDamage damage = new VehicleDamage(Vehicles.A400M);
+            for (int i = 0; i < dead; i++) {
+                stop(damage, 3 - i);
+                assertTrue(damage.isBroken(3 - i), "engine " + (3 - i));
+            }
+            VehicleBody body = flying(38);
+            body.handle(damage.power(), 0);
+            body.pullUnevenly(damage.lopsided());
+            run(body, fly(1, 0, 0), 5);
+            strays[dead] = body.state().yawDegrees();
+            for (double side : new double[]{-80, 80}) {
+                VehicleBody turns = flying(38);
+                turns.handle(damage.power(), 0);
+                turns.pullUnevenly(damage.lopsided());
+                run(turns, fly(1, side, 0), 9);
+                assertEquals(side, turns.state().yawDegrees(), 25, dead + " dead, turned " + side + ": " + say(turns));
+                assertTrue(turns.state().position().y() > 125, dead + " dead, turned " + side + ": " + say(turns));
+            }
+        }
+        assertEquals(0, strays[0], 0.2);
+        assertTrue(strays[1] > 1.5 && strays[2] > strays[1] + 1 && strays[2] < 9, strays[1] + " and " + strays[2]);
+    }
+
+    @Test
+    void enginesOutOnBothSidesPullStraight() {
+        VehicleDamage damage = new VehicleDamage(Vehicles.A400M);
+        stop(damage, 0);
+        stop(damage, 3);
+        assertEquals(0, damage.lopsided(), 0.05);
+        assertEquals(0, new VehicleDamage(Vehicles.GRIPEN).lopsided(), 1e-9);
+    }
+
     @Test
     void fitsTheLargestZone() {
         assertTrue(BuildZone.between(0, 0, 0, 35, 0, 37).fits(Vehicles.A400M, 0));

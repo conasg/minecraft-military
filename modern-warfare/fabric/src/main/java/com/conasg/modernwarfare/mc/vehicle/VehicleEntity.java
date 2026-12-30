@@ -13,6 +13,7 @@ import com.conasg.modernwarfare.core.vehicle.FuelTank;
 import com.conasg.modernwarfare.core.vehicle.Glide;
 import com.conasg.modernwarfare.core.vehicle.Ground;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
+import com.conasg.modernwarfare.core.vehicle.Impact;
 import com.conasg.modernwarfare.core.vehicle.Opening;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
@@ -261,8 +262,6 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final double SKIN_TAKES = 5;
     /** The sideways kick at the tail of a wreck in the air, blocks per second. */
     private static final double TUMBLES = 1.4;
-    /** Hitting something this hard is the end of an aircraft. */
-    private static final double SMASHES = 11;
     /** Leaning further than this it does not stand on its wheels. */
     private static final double TIPPED = 0.5;
     /** The share of its speed that an aircraft feels as a blow when it comes down on water. */
@@ -1911,9 +1910,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
     }
 
-    /** Going through a wall slows it as suddenly as a crash, but does it no harm. */
+    /** Going through a wall slows it as suddenly as a crash, but does it no harm. In the air a tree excuses nothing. */
     private void minds(ServerLevel level) {
-        if (ramming.isBusy(level, body.state())) {
+        if (!isFlying() && ramming.isBusy(level, body.state())) {
             joltPause = Math.max(joltPause, RAMMING_PAUSE);
         }
     }
@@ -2064,6 +2063,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         body.loseRotors(damage.isWreck() || damage.isLost(PartSpec.Kind.ROTOR), damage.isWreck() || damage.isLost(PartSpec.Kind.TAIL_ROTOR));
         body.hole(damage.isTubeLost(true), damage.isTubeLost(false), damage.isWreck());
         body.loseFan(damage.isWreck() || damage.isLost(PartSpec.Kind.ROTOR), damage.isWreck() || damage.isWingLost(true), damage.isWreck() || damage.isWingLost(false));
+        body.pullUnevenly(damage.lopsided());
         body.loseWings(damage.isWreck() || damage.isWingLost(true), damage.isWreck() || damage.isWingLost(false));
     }
 
@@ -2230,15 +2230,19 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (joltPause > 0) {
             return;
         }
+        com.conasg.modernwarfare.core.math.Vec3 slowed = now.velocity().sub(was.velocity());
+        // Water takes the worst out of it, down to the bottom
         com.conasg.modernwarfare.core.math.Vec3 change =
-                now.rotation().inverse().rotate(now.velocity().sub(was.velocity()).sub(splash ? was.velocity().scale(WATER_HITS) : com.conasg.modernwarfare.core.math.Vec3.ZERO));
+                now.rotation().inverse().rotate((wet ? slowed : Impact.felt(spec, was.velocity(), slowed)).sub(
+                        splash ? was.velocity().scale(WATER_HITS) : com.conasg.modernwarfare.core.math.Vec3.ZERO));
+        List<Entity> crew = List.copyOf(getPassengers()); // a wreck throws them out
         double[] hard = new double[1];
         hurt(level, () -> hard[0] = damage.jolt(change, neighbours.isAnyClose()));
         if (hard[0] <= 0) {
             return;
         }
         if (spec.flies()) {
-            if (!damage.isWreck() && (hard[0] > SMASHES || damage.isBurning())) {
+            if (!damage.isWreck() && (Impact.smashes(spec, hard[0], wet) || damage.isBurning())) {
                 hurt(level, damage::finish);
                 if (!falling) {
                     ImpactEffects.burnCrashSite(level, position(), crashLitres());
@@ -2251,7 +2255,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL,
                 (float) Math.min(1.0, 0.25 + hard[0] * 0.05), 0.55f);
         if (hard[0] > CREW_HURT_BY) {
-            for (Entity occupant : List.copyOf(getPassengers())) {
+            for (Entity occupant : crew) {
                 occupant.hurtServer(level, level.damageSources().flyIntoWall(), (float) ((hard[0] - CREW_HURT_BY) * 0.8));
             }
         }

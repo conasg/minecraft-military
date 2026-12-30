@@ -168,6 +168,24 @@ public final class VehicleDamage {
         return engines == 0 ? 1 : power / engines;
     }
 
+    /**
+     * How unevenly the engines pull: 1 with all on the right stopped, -1 with all on the left, and 0 if both sides pull
+     * alike or the engine sits in the middle.
+     */
+    public double lopsided() {
+        double pull = 0;
+        double most = 0;
+        for (int i = 0; i < parts.length; i++) {
+            PartSpec part = spec.parts().get(i);
+            if (part.kind() == PartSpec.Kind.ENGINE) {
+                double across = part.box().middle().x();
+                pull += isBroken(i) ? 0 : across * (0.35 + 0.65 * part(i));
+                most += Math.abs(across) / 2;
+            }
+        }
+        return most < 0.5 || health() <= STOPS_BELOW ? 0 : pull / most;
+    }
+
     /** Whether every part of a kind is gone. */
     public boolean isLost(PartSpec.Kind kind) {
         // Two rotors share the load and turn through each other, so it cannot fly on with one
