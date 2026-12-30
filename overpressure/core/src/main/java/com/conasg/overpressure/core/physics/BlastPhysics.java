@@ -404,6 +404,14 @@ public final class BlastPhysics {
         );
     }
 
+    /**
+     * How far off (blocks) the fire and the cloud can still be made out. For the picture only: what is felt and
+     * heard ends at {@link BlastRadii#visualRange} or before.
+     */
+    public static double sightRangeBlocks(BlastSpec spec) {
+        return Math.max(300.0, Math.min(6000.0, 400.0 * spec.cubeRootMass() * spec.worldScale()));
+    }
+
     /** Binary search for the open-air radius (blocks) where peak overpressure equals {@code targetKPa}. */
     public static double radiusForOverpressureKPa(BlastSpec spec, double targetKPa) {
         if (peakOverpressureKPa(spec, 0.5) < targetKPa) {

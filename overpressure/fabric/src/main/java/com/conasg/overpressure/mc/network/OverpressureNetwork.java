@@ -22,9 +22,9 @@ public final class OverpressureNetwork {
         PayloadTypeRegistry.clientboundPlay().register(FuelMistPayload.TYPE, FuelMistPayload.CODEC);
     }
 
-    /** Sends one compact detonation packet to every player in {@code level} within visual range. */
+    /** Sends one compact detonation packet to every player in {@code level} who could see the cloud. */
     public static void broadcastDetonation(ServerLevel level, int blastId, BlastSpec spec, int dustColorRgb, byte visualFlags) {
-        double maxDist = Math.max(BlastPhysics.characteristicRadii(spec).visualRange(), BlastPhysics.empRadiusBlocks(spec));
+        double maxDist = Math.max(BlastPhysics.sightRangeBlocks(spec), BlastPhysics.empRadiusBlocks(spec));
         double maxDistSq = maxDist * maxDist;
         BlastDetonatePayload payload = BlastDetonatePayload.fromSpec(blastId, spec, dustColorRgb, visualFlags);
 

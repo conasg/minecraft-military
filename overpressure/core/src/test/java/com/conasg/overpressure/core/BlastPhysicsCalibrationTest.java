@@ -188,4 +188,16 @@ class BlastPhysicsCalibrationTest {
         }
         assertEquals(20, BlastPhysics.acousticArrivalTicks(343.0), "Pure acoustic 343 blocks must take 20 ticks (1s)");
     }
+
+    @Test
+    void biggerCloudsAreSeenFromFartherOff() {
+        Vec3 origin = new Vec3(0, 64, 0);
+        double scale = BlastSpec.DEFAULT_WORLD_SCALE;
+        BlastSpec nuke = BlastSpec.tacticalNuke500t(origin, BurstGeometry.SURFACE, scale);
+        double cruise = BlastPhysics.sightRangeBlocks(BlastSpec.cruiseMissileMedium(origin, scale));
+        assertEquals(300.0, BlastPhysics.sightRangeBlocks(BlastSpec.clusterBomblet(origin, scale)));
+        assertTrue(cruise > 900.0 && cruise < 1400.0, "cruise missile " + cruise);
+        assertTrue(BlastPhysics.sightRangeBlocks(nuke) > 4000.0, "nuke " + BlastPhysics.sightRangeBlocks(nuke));
+        assertEquals(1400.0, BlastPhysics.characteristicRadii(nuke).visualRange(), "felt no farther than before");
+    }
 }

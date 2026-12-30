@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.client;
 
+import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.visual.FireballCloudModel;
 import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.network.GasVolumePayload;
@@ -26,6 +27,7 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -80,6 +82,7 @@ public final class BlastPostEffect {
         return BindGroupLayout.builder()
                 .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                 .withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("FarSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                 .withUniform("TerrainSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                 .withUniform("GasVolumeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                 .withUniform("NoiseSampler", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -122,7 +125,7 @@ public final class BlastPostEffect {
         private TextureTarget smoke;
         @Nullable
         private TextureTarget heat;
-        /** Depth of the scene before anything see-through was drawn. */
+        /** Depth of the scene before anything see-through was drawn, and in its color what {@link DistantLand} adds. */
         @Nullable
         private TextureTarget solid;
         /** Whether {@link #solid} belongs to the picture being drawn now. */
@@ -139,6 +142,7 @@ public final class BlastPostEffect {
         }
     }
 
+    private static final Vector4f NO_LAND = new Vector4f();
     private static final Canvases PLAYER = new Canvases();
     private static final Canvases REMOTE = new Canvases();
     @Nullable
@@ -211,10 +215,14 @@ public final class BlastPostEffect {
                 solid.destroyBuffers();
             }
             solid = new TextureTarget("Overpressure Solid Depth", target.width, target.height,
-                    GpuFormat.RGBA8_UNORM, depth.getFormat());
+                    DistantLand.DISTANCE, depth.getFormat());
             canvases.solid = solid;
         }
         solid.copyDepthFrom(target);
+        GpuTexture distances = solid.getColorTexture();
+        if (distances != null) {
+            RenderSystem.getDevice().createCommandEncoder().clearColorTexture(distances, NO_LAND);
+        }
         if (!remote) {
             DistantLand.addTo(solid);
         }
@@ -292,6 +300,9 @@ public final class BlastPostEffect {
         GpuTextureView kept = solid != null && solid.width == width && solid.height == height
                 ? solid.getDepthTextureView() : null;
         GpuTextureView solidView = kept != null ? kept : depthView;
+        // Without it any depth picture will do: the shader takes nothing nearer than a block for distant land
+        GpuTextureView distances = kept != null ? solid.getColorTextureView() : null;
+        GpuTextureView farView = distances != null ? distances : depthView;
         TextureTarget scene = Canvases.fit(canvases.scene, "Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM);
         canvases.scene = scene;
         GpuTexture scratchTex = scene.getColorTexture();
@@ -316,7 +327,7 @@ public final class BlastPostEffect {
             if (b.volumetricStyle() < 0) {
                 continue;
             }
-            double maxR = b.radii.visualRange();
+            double maxR = BlastPhysics.sightRangeBlocks(b.spec);
             double dx = b.spec.origin().x() - camPos.x;
             double dy = b.spec.origin().y() - camPos.y;
             double dz = b.spec.origin().z() - camPos.z;
@@ -533,6 +544,7 @@ public final class BlastPostEffect {
         Consumer<RenderPass> sceneInputs = pass -> {
             pass.setUniform("InSampler", scratchView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("DepthSampler", depthView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("FarSampler", farView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("TerrainSampler", terrainView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("GasVolumeSampler", gasView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setUniform("NoiseSampler", noiseView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));

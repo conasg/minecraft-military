@@ -3,6 +3,8 @@
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
+// Blocks to land that another mod draws beyond the game's own. Below 1 there is none.
+uniform sampler2D FarSampler;
 uniform sampler2D TerrainSampler;
 uniform sampler2D GasVolumeSampler;
 uniform sampler2D NoiseSampler;
@@ -41,6 +43,10 @@ layout(location = 0) out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float TERRAIN_HEIGHT_RANGE = 48.0;
+// Farther than any blast is drawn (BlastPhysics.sightRangeBlocks)
+const float SKY = 8000.0;
+// From here on the game's own depth is too coarse to tell which of two things is nearer
+const float COARSE = 900.0;
 
 // Exposure box around the camera; must match BlastExposureGrid.java
 const ivec3 VOX_DIMS = ivec3(64, 48, 64);
@@ -123,10 +129,17 @@ vec3 reconstructRelWorldPos(vec2 uv, float rawDepth) {
     return world.xyz / max(abs(world.w), 1e-6);
 }
 
+// How much of something this far away still shows through the haze
+float throughHaze(float dist) {
+    return exp(-max(dist - 250.0, 0.0) / 1500.0);
+}
+
 // How far away the clouds end here
 float distanceAt(vec2 uv) {
     float depth = textureLod(CLOUD_DEPTH, uv, 0.0).r;
-    return depth > 0.00001 ? length(reconstructRelWorldPos(uv, depth)) : 1200.0;
+    float dist = depth > 0.00001 ? length(reconstructRelWorldPos(uv, depth)) : SKY;
+    float far = textureLod(FarSampler, uv, 0.0).r;
+    return far > 1.0 && dist > COARSE ? far : dist;
 }
 
 #ifndef SMOKE_PASS
@@ -1201,8 +1214,14 @@ void main() {
     vec3 pNear = reconstructRelWorldPos(uv, 0.8);
     vec3 pFar = reconstructRelWorldPos(uv, 0.1);
     vec3 rd = normalize(pFar - pNear);
-    vec3 hitRel = hasSceneHit ? reconstructRelWorldPos(uv, rawDepth) : (rd * 1200.0);
-    float sceneDist = hasSceneHit ? length(hitRel) : 1200.0;
+    vec3 hitRel = hasSceneHit ? reconstructRelWorldPos(uv, rawDepth) : (rd * SKY);
+    float sceneDist = hasSceneHit ? length(hitRel) : SKY;
+    float farLand = texture(FarSampler, uv).r;
+    if (farLand > 1.0 && sceneDist > COARSE) {
+        hasSceneHit = true;
+        sceneDist = farLand;
+        hitRel = rd * farLand;
+    }
 
     int blastCount = int(ShockwaveAndCounts.z + 0.5);
     bool writeThermalAlpha = ShockwaveAndCounts.w > 1.5;
@@ -1397,7 +1416,8 @@ void main() {
         if (sunElevGate > 0.005) {
             float sunLitSurface = hasValidNormal
                     ? smoothstep(-0.10, 0.30, dot(surfN, sunDir))
-                    : 0.78;
+                    // Far away nearly every edge is too thin to tell, and would stand out as a dark speck
+                    : 0.78 * (1.0 - smoothstep(150.0, 500.0, sceneDist));
             bool inVoxelBox = startVox.z > 0.5;
             if (sunLitSurface > 0.01 && inVoxelBox) {
                 vec3 sunDda = traceVoxelDda(voxRayStart, sunDir, 56.0, 80);
@@ -1434,7 +1454,7 @@ void main() {
                             b1.x, b1.y, b1.z, b6.y, b3.x, b4.y, b4.z, b6.z) * sunlitMask;
                     cloudShadowVis *= (1.0 - sh);
                 }
-                float totalShadow = (1.0 - cloudShadowVis) * sunElevGate * sunLitSurface;
+                float totalShadow = (1.0 - cloudShadowVis) * sunElevGate * sunLitSurface * throughHaze(sceneDist);
                 if (totalShadow > 0.002) {
                     // Block warm direct sunlight while preserving cool sky-ambient scatter
                     col *= mix(vec3(1.0), vec3(0.42, 0.48, 0.58), totalShadow);
@@ -1483,7 +1503,7 @@ void main() {
             } else {
                 float range = chemical ? max(16.0, b1.w * 7.0 + 8.0) : max(34.0, b1.w * 15.0 + plumeScale * 26.0);
                 float normD = dist / range;
-                float atten = (1.0 / (1.0 + pow(normD, 1.85) * 2.4)) * exp(-normD * 0.48) * rawPower;
+                float atten = (1.0 / (1.0 + pow(normD, 1.85) * 2.4)) * exp(-normD * 0.48) * rawPower * sqrt(throughHaze(sceneDist));
                 if (atten > 0.004) {
                     float directVis = traceBlastLightVis(
                             hitRel, voxRayStart, startVox, surfN, hasValidNormal, lightPos, b0.xyz,
@@ -1492,7 +1512,7 @@ void main() {
                     col += fireCol * (atten * directVis * 1.45 * lightBoost) * (chemical ? 0.06 + 1.10 * col + 0.26 * (1.0 - dayLight) : 0.45 + 0.55 * col);
 
                     // Light scattered off the sky and surrounding ground, arriving through any opening
-                    float skyAtten = rawPower / (1.0 + pow(dist / (range * 2.2), 1.6));
+                    float skyAtten = rawPower / (1.0 + pow(dist / (range * 2.2), 1.6)) * throughHaze(sceneDist);
                     float indoorShare = 1.0 - 0.6 * smoothstep(0.80, 1.0, surfaceOutdoors);
                     col = relight(col, mix(fireCol, vec3(1.0), 0.35),
                             skyAtten * surfaceOutdoors * indoorShare * 0.85 * lightBoost);
@@ -1918,7 +1938,7 @@ void main() {
 
         // Far away, haze lies before the cloud. What is behind shows through instead, which has the colour of the haze
         // under any shader pack. Fire cuts through haze better than daylight on smoke does.
-        float clear = exp(-max(length(boundCenter) - 250.0, 0.0) / 1500.0);
+        float clear = throughHaze(length(boundCenter));
         float seenThrough = mix(1.0, transmittance, clear);
         col = col * seenThrough + accumLight * clear + toneMapEmission(accumEmit) * sqrt(clear);
         sceneShows *= seenThrough;

@@ -38,7 +38,10 @@ import java.util.OptionalDouble;
  */
 final class DistantLand {
 
-    private static final int UNIFORM_BYTES = 80;
+    /** The color of the solid depth holds how many blocks away such land is, or 0 for none. */
+    static final GpuFormat DISTANCE = GpuFormat.R32_FLOAT;
+
+    private static final int UNIFORM_BYTES = 144;
 
     private static final RenderPipeline PIPELINE = RenderPipelines.register(RenderPipeline.builder()
             .withLocation(Overpressure.id("pipeline/distant_land"))
@@ -50,7 +53,7 @@ final class DistantLand {
                     .build())
             .withCull(false)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_NONE))
+            .withColorTargetState(new ColorTargetState(Optional.empty(), DISTANCE, ColorTargetState.WRITE_ALL))
             // Nearer is greater
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
             .build());
@@ -106,7 +109,8 @@ final class DistantLand {
         }
         STAGING.clear();
         land.toGame().get(0, STAGING);
-        STAGING.putFloat(64, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1.0f : 0.0f);
+        land.toBlocks().get(64, STAGING);
+        STAGING.putFloat(128, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1.0f : 0.0f);
 
         GpuTextureView far = viewOf(land);
         GpuBuffer filled = params;
@@ -142,8 +146,9 @@ final class DistantLand {
      * What Voxy last drew.
      *
      * @param toGame turns a place on the screen with Voxy's depth into one with the game's
+     * @param toBlocks turns it into blocks from the eye
      */
-    private record Land(int id, int width, int height, Matrix4f toGame) {}
+    private record Land(int id, int width, int height, Matrix4f toGame, Matrix4f toBlocks) {}
 
     /** Voxy's own picture. It is never closed from here, as that would delete it. */
     private static final class Borrowed extends GlTexture {
@@ -211,8 +216,9 @@ final class DistantLand {
             if (own == null || game == null) {
                 return null;
             }
+            Matrix4f toBlocks = new Matrix4f(own).invert();
             return new Land(id.getInt(picture), (int) width.invoke(picture), (int) height.invoke(picture),
-                    new Matrix4f(game).mul(new Matrix4f(own).invert()));
+                    new Matrix4f(game).mul(toBlocks), toBlocks);
         }
     }
 }

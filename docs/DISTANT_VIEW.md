@@ -22,7 +22,7 @@ Nobody seems to have published proper measurements of the two, so measure both o
 **With our mods:** a nuke 600 blocks off shows above Voxy's land, at 60 to 90 fps with shaders. Tested with a wall in the distant land:
 - Voxy's land hides the cloud. Without shaders Voxy writes its depth into the game's. Complementary asks it not to (`excludeLodsFromVanillaDepth`), so `DistantLand` reads Voxy's own depth texture and adds it to the solid depth. It finds that by reflection; Voxy 0.2.20 and 0.2.21 both have it in the same place.
 - Far clouds fade into the haze by letting through what is behind them.
-- Still open: the shader takes anything beyond 1,200 blocks for sky, so no cloud shows farther off than that.
+- A nuke 2,000 blocks off shows behind a mountain at 1,900, with shaders and without. The game's own depth is too coarse for that, so `DistantLand` also keeps the distance in blocks, in the color of the solid depth.
 
 **If Voxy stays behind Iris 1.12:** a small add-on of our own beside the unchanged Voxy, never a changed copy of it, as its licence forbids passing that on. Of the 57 Iris classes that Voxy 0.2.21 uses, 5 are gone in Iris 1.12.3, and about 12 of 58 functions and fields. Nearly all of them have to do with how Iris hands a shader its values (`gl/uniform`, `CustomUniforms`). What kept its name may still behave differently.
 
@@ -30,7 +30,7 @@ Also tried: a Linux machine in OrbStack 2.3.2. It only offers OpenGL 3.3; told t
 
 ## What stops us today
 - **Aircraft and missiles:** the server tells a player about them only within 512 blocks (the A400M 768), and never further than the server's view distance.
-- **Explosions:** sent as far as 300 to 1,400 blocks, by size (`BlastPhysics.visualRange`).
+- **Explosions:** done. They are sent and drawn as far as 300 to 6,000 blocks, by size (`BlastPhysics.sightRangeBlocks`): a cruise missile about 1,000, a nuke 6,000. What is felt and heard ends where it did (`visualRange`). Only the four nearest clouds are drawn.
 - **Hiding:** done for clouds behind Voxy's land. Aircraft and trails still know only the game's own land.
 - **Missiles nobody is near** are not in the world at all (`QuietFlights`), so there is nothing to send.
 
@@ -47,7 +47,7 @@ A far jet is only sent to players who could see it. Otherwise a changed game wou
 
 ## Order of work
 1. **Try it:** Voxy, with Iris as soon as the two work together, a mushroom cloud 2,000 blocks off behind a mountain, depth of both lands joined. This decides whether the rest is worth doing. Both ways of drawing must work: with a shader pack and without.
-2. **Explosions** to several thousand blocks.
+2. **Explosions** to several thousand blocks. Done.
 3. **Aircraft and missiles:** the list, simple shapes, and the change to the real thing.
 4. **Trails, lamps and fires** that show from afar.
 5. **Measure** picture and server with a big battle in view.
