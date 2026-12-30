@@ -17,6 +17,9 @@ import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
 import java.util.List;
@@ -232,13 +235,15 @@ final class GameTestFixtures {
             }
         };
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        // Such a channel keeps whatever is sent through it, and these players stay until the server stops: that is gigabytes
-        new EmbeddedChannel(connection) {
+        // Such a channel keeps or queues whatever is sent through it, and these players stay until the server stops: that is
+        // gigabytes. So nothing may get as far as the channel itself
+        new EmbeddedChannel(connection).pipeline().addFirst(new ChannelOutboundHandlerAdapter() {
             @Override
-            protected void handleOutboundMessage(Object message) {
+            public void write(ChannelHandlerContext context, Object message, ChannelPromise promise) {
                 ReferenceCountUtil.release(message);
+                promise.setSuccess();
             }
-        };
+        });
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         return player;
     }
