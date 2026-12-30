@@ -320,4 +320,23 @@ class WingTest {
         assertFalse(BuildZone.between(0, 0, 0, 8, 0, 12).fits(Vehicles.GRIPEN, 0));
         assertTrue(BuildZone.between(0, 0, 0, 9, 0, 15).fits(Vehicles.GRIPEN, 0));
     }
+
+    private static double afterSwitchingOff(VehicleSpec spec, int seconds) {
+        VehicleBody body = new VehicleBody(spec, VehicleState.parked(Vec3.ZERO, VehicleState.facing(0)));
+        body.setRotorSpeed(0.25);
+        for (int i = 0; i < 20 * seconds; i++) {
+            body.turnRotor(false);
+        }
+        return body.rotorSpeed();
+    }
+
+    /** Switched off after landing, turbines whine on for a while and come to rest in the end. */
+    @Test
+    void turbinesCoastDown() {
+        for (VehicleSpec spec : java.util.List.of(Vehicles.GRIPEN, Vehicles.A400M)) {
+            assertTrue(afterSwitchingOff(spec, 8) > 0.05, spec.id() + " after 8 s");
+            assertTrue(afterSwitchingOff(spec, 22) <= 0, spec.id() + " after 22 s");
+        }
+        assertTrue(afterSwitchingOff(Vehicles.TB2, 3) <= 0, "a piston engine stops at once");
+    }
 }

@@ -21,6 +21,11 @@ public record WingSpec(double slowest, double steepest, double pull, double dry,
         return wet > dry;
     }
 
+    /** Whether turbines drive it. They take long to start and long to stop, unlike the piston engine of a small drone. */
+    public boolean hasTurbines() {
+        return start > 3;
+    }
+
     /** The throttle stops here. Pushed on past it, the afterburner lights. */
     public static final double DRY = 0.8;
     /** What the engine burns flat out without the afterburner, as a share of what it burns with it. */

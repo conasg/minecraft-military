@@ -877,6 +877,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return remote != null ? SMALL_CRASH_LITRES : CRASH_LITRES;
     }
 
+    private void turnEngines() {
+        body.turnRotor(isRunning());
+        if (damage.isWreck() && spec.wing().isPresent()) {
+            body.setRotorSpeed(body.rotorSpeed() * 0.9); // nothing is left of it that could run on
+        }
+    }
+
     private void tickRotor(ServerLevel level) {
         if (!spec.flies()) {
             return;
@@ -1434,14 +1441,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (level() instanceof ServerLevel server) {
             passControls();
             holdHover();
-            body.turnRotor(isRunning());
+            turnEngines();
             tickRotor(server);
             tickServer(server);
             hold.carry();
             carryOthers();
         } else {
             gearBefore = body.gear();
-            body.turnRotor(isRunning());
+            turnEngines();
             bladesBefore = blades;
             blades += spec.rotor().map(r -> r.turns() * Math.PI / 10).orElse(remote != null || spec.wing().filter(w -> !w.isJet()).isPresent() ? FAN_TURNS : 0.0) * body.rotorSpeed();
             tickClient();

@@ -37,6 +37,8 @@ final class Wing {
 
     private static final double IDLE = 0.25;
     private static final double SPOOLS = 1.7;
+    /** The longer, the longer a turbine whines on after it was switched off: twice this many seconds from idling. */
+    private static final double COASTS = 9;
     private static final double LEVER = 0.65;
     /** The lever rests at the stop this many ticks before it goes on into the afterburner. */
     private static final int STOPS_FOR = 8;
@@ -130,11 +132,17 @@ final class Wing {
         return power <= 0 ? 0 : lopsided * push(1) / spec.wet() * Math.min(1, FIN_HELPS / Math.sqrt(Math.max(bears, 1e-3)));
     }
 
+    /** How fast a turbine that was switched off slows down. With nothing but air to stop it, it takes its time. */
+    private double coast() {
+        return 0.004 + Math.min(revs, IDLE) / COASTS + Math.max(0, revs - IDLE) * 0.35;
+    }
+
     /** The engine and the wheels move on by a tick, in every game that sees it. */
     void work(boolean running) {
         double wanted = running ? IDLE + (1 - IDLE) * Math.min(1, lever / WingSpec.DRY) : 0;
         double rise = revs < IDLE ? IDLE / spec.start() : (1 - IDLE) / SPOOLS;
-        revs += Vec3.clamp(wanted - revs, -0.05 / (running ? SPOOLS : SPOOLS * 3), 0.05 * rise);
+        double fall = running ? 1 / SPOOLS : spec.hasTurbines() ? coast() : 1 / (SPOOLS * 3);
+        revs += Vec3.clamp(wanted - revs, -0.05 * fall, 0.05 * rise);
         double step = 0.05 / spec.gear();
         gear = Vec3.clamp(gear + (wheelsWanted ? step : -step), 0, 1);
     }
