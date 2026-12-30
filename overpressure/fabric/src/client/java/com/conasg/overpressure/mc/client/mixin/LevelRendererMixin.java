@@ -3,6 +3,8 @@ package com.conasg.overpressure.mc.client.mixin;
 import com.conasg.overpressure.mc.client.BlastPostEffect;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -29,7 +31,7 @@ public abstract class LevelRendererMixin {
     )
     private void overpressure$keepSolidDepth(LevelRenderer renderer, ChunkSectionsToRender chunks,
                                              FeatureRenderDispatcher.PreparedFrame frame, RenderPass pass,
-                                             Operation<Void> original) {
+                                             Operation<Void> original, @Local LocalRef<RenderPass> current) {
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (!BlastPostEffect.wantsSolidDepth() || main.getColorTextureView() == null) {
             original.call(renderer, chunks, frame, pass);
@@ -42,6 +44,7 @@ public abstract class LevelRendererMixin {
                 () -> "Overpressure See-through", main.getColorTextureView(), Optional.empty(),
                 main.getDepthTextureView(), OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(rest);
+            current.set(rest); // Iris before 1.12 looks for the pass there, ends it and leaves its own
             original.call(renderer, chunks, frame, rest);
         }
     }
