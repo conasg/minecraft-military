@@ -323,6 +323,7 @@
     "sounds": [
       {
         "name": "modern_warfare:tandem_rotor_blades",
+        "preload": true,
         "attenuation_distance": 170
       }
     ]
@@ -332,7 +333,27 @@
     "sounds": [
       {
         "name": "modern_warfare:tandem_rotor_far",
+        "preload": true,
         "attenuation_distance": 460
+      }
+    ]
+  },
+  "tandem_rotor_slap": {
+    "subtitle": "subtitles.modern_warfare.rotor_blades",
+    "sounds": [
+      {
+        "name": "modern_warfare:tandem_rotor_slap",
+        "preload": true,
+        "attenuation_distance": 480
+      }
+    ]
+  },
+  "tandem_turbine": {
+    "subtitle": "subtitles.modern_warfare.rotor_turbine",
+    "sounds": [
+      {
+        "name": "modern_warfare:tandem_turbine",
+        "attenuation_distance": 130
       }
     ]
   },
