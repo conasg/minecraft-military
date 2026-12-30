@@ -25,5 +25,7 @@ public enum WarheadType {
     /** Spreads a fuel mist through openings, then ignites it. */
     THERMOBARIC,
     /** Tactical nuclear detonation (surface, airburst, EMP, salted, or neutron). */
-    NUCLEAR
+    NUCLEAR,
+    /** Bursts into burning pieces of magnesium and thermite. */
+    THERMITE
 }

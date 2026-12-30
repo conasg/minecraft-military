@@ -19,7 +19,7 @@ it leaves the hand. They cannot be thrown from a vehicle's seat.
 - Wardens, withers and ender dragons do not mind a flashbang (entity tag `flashbang_proof`).
 - Smoke or gas thrown into a cloud of its kind makes that thicker and last longer.
 
-Left for later: dropping them from the bomber drone, dispensers, and white phosphorus.
+Left for later: dropping them from the bomber drone, dispensers, and a white phosphorus grenade.
 
 ## Mines and charges
 Right click lays them. Three seconds later they are armed. Sneaking and using an empty hand takes one back.
@@ -168,3 +168,18 @@ throws rounds in a high arc over 40 to 600 blocks, so it can hit what stands beh
   distance to set, hills included. The corrections then count from the target ("5 short, 2 left"). Without a target they say how far away
   the round fell and how far to the side.
 - **Hits:** one round kills within about 4 blocks and hurts out to 10. It opens a roof, and several bring down a small house.
+- **Incendiary rounds** burst 24 blocks up instead (see below).
+
+## Incendiary shells
+
+For the mortar and the Panzerhaubitze. They are filled with magnesium and thermite, made from raw iron, glowstone dust and blaze powder.
+
+- **Over the target:** the shell bursts 42 blocks up (24 for the mortar). More than a hundred bright pieces, about sixty from the mortar, rain down over
+  some 25 blocks to every side (15 for the mortar). That takes about ten seconds, enough to get under a roof. At night they light the land.
+- **Fires:** each piece burns for 12 to 35 seconds where it lands, and a fire put out before then starts again. Not even
+  water stops a piece from burning. Wood and leaves then burn by themselves.
+- **People:** a piece sets fire to whoever it falls on or whoever walks over it. Roofs, walls and closed vehicles keep it out.
+- **Vehicles:** pieces that lie against one slowly damage it.
+- **On the ground:** a shell that hits something on its way, or one that the howitzer fires straight, throws its pieces out in arcs.
+  Whoever is right beside it burns.
+- It digs no crater and hardly has a blast.

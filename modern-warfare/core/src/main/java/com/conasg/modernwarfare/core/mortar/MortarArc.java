@@ -51,6 +51,11 @@ public final class MortarArc {
         return ShellArc.at(distance - TUBE * Math.cos(loft), -PIVOT - TUBE * Math.sin(loft), loft).orElseThrow();
     }
 
+    /** The flight of a round that bursts this high above the ground, right over the place. */
+    public static ShellArc over(double distance, double height) {
+        return at(height > 0 ? dialFor(distance, height).orElse(distance) : distance);
+    }
+
     /** How far away a round set for this distance really comes down, if the land there lies this much higher. NaN if it never gets so high. */
     public static double landsAt(double distance, double up) {
         ShellArc arc = at(distance);

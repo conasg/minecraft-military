@@ -121,6 +121,24 @@ public final class OverpressureBridge {
         OverpressureEngine.detonate(level, spec);
     }
 
+    private static final double RAINS_FROM = 8.0;
+
+    /**
+     * Magnesium thermite. High above the ground, burning pieces rain down slowly over a wide area. Lower than that they fly out in
+     * arcs, and thick white smoke hides the place.
+     */
+    public static void detonateThermite(ServerLevel level, double x, double y, double z, double megajoules) {
+        double height = y - level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .energyMJ(megajoules)
+                .burstGeometry(height > RAINS_FROM ? BurstGeometry.airburst(height) : BurstGeometry.SURFACE)
+                .profile(BlastProfile.THERMITE)
+                .destroysTerrain(false)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
     /** Two-stage fuel-air warhead; {@link ImpactReport#power()} carries its TNT equivalent in kilograms. */
     public static BlastHandle detonateThermobaric(ServerLevel level, ImpactReport report) {
         Vec3 origin = new Vec3(report.center().x(), report.center().y(), report.center().z());

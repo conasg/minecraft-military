@@ -34,6 +34,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
     private final ObjEntityMesh legs;
     private final ObjEntityMesh sight;
     private final ObjEntityMesh round;
+    private final ObjEntityMesh thermite;
     private final RenderType paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/mortar.png"));
 
     public MortarRenderer(EntityRendererProvider.Context context) {
@@ -44,6 +45,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
         legs = load(context, "legs");
         sight = load(context, "sight");
         round = load(context, "round");
+        thermite = load(context, "thermite_round");
     }
 
     private static ObjEntityMesh load(EntityRendererProvider.Context context, String part) {
@@ -67,6 +69,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
         state.heading = (float) mortar.heading(partialTick);
         state.loft = (float) MortarArc.loft(mortar.distance(partialTick));
         state.dropped = mortar.dropped(partialTick);
+        state.burns = mortar.burns();
         MortarStance.works(mortar);
     }
 
@@ -91,7 +94,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
             pose.translate(0, MortarArc.TUBE + HALF_ROUND * (1 - 0.35 * Math.min(1, state.dropped / MortarRound.HELD))
                     - DEEP * MortarRound.depth(state.dropped), 0);
             pose.rotate(Axis.XP.rotation(Mth.HALF_PI)); // it is modelled nose along -Z
-            round.submit(pose, out, paint, state.lightCoords);
+            (state.burns ? thermite : round).submit(pose, out, paint, state.lightCoords);
         }
         pose.popPose();
 
@@ -116,5 +119,6 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
         private float heading;
         private float loft;
         private float dropped = -1;
+        private boolean burns;
     }
 }

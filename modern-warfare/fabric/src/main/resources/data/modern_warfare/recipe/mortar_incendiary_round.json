@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "C",
+    "T",
+    "P"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "T": "modern_warfare:magnesium_thermite",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:mortar_incendiary_round",
+    "count": 4
+  }
+}

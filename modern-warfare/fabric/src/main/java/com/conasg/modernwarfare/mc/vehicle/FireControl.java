@@ -56,6 +56,10 @@ public abstract class FireControl {
     public void fireTogether() {
     }
 
+    /** Changes over to another kind of shell, if it has any. */
+    public void changeRound() {
+    }
+
     /** Fires until it is told to stop, or there is nothing left. */
     public abstract void fireAll();
 

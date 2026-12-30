@@ -15,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
  * <ul>
  *   <li>{@link #CLOUD_PUFF}: multi-lobe FBM billowing cloud puff with soft feathered edges and
  *       subtle top-lit stylized shading (neither blocky nor photorealistic).</li>
- *   <li>{@link #RADIAL_GLOW}: smooth Gaussian incandescent core + corona for fireballs, WP heads,
+ *   <li>{@link #RADIAL_GLOW}: smooth Gaussian incandescent core + corona for fireballs, thermite heads,
  *       and sky flashes.</li>
  * </ul>
  */

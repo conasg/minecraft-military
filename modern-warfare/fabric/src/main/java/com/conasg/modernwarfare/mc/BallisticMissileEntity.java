@@ -175,6 +175,10 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
             flags |= FLAG_TACTICAL_MISSILE;
         } else if (round == ModernWarfareRegistries.HOWITZER_SHELL) {
             flags |= FLAG_SHELL;
+        } else if (round == ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL) {
+            flags |= FLAG_SHELL | FLAG_TACTICAL_MISSILE;
+        } else if (round == ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND) {
+            flags |= FLAG_SHELL | FLAG_GUIDED_ROCKET | FLAG_TACTICAL_MISSILE;
         } else if (round == ModernWarfareRegistries.MORTAR_ROUND) {
             flags |= FLAG_SHELL | FLAG_GUIDED_ROCKET; // all eight are taken, and no shell is a rocket
         }
@@ -192,7 +196,12 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
     }
 
     public boolean isClientTacticalMissile() {
-        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0;
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0 && !isClientShell();
+    }
+
+    /** Client-synced flags: a shell or mortar round with magnesium thermite in it. */
+    public boolean isClientThermite() {
+        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0 && isClientShell();
     }
 
     /** Client-synced flags: a round from a mortar, which {@link #isClientShell} is true for as well. */

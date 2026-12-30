@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       tactical nuclear blasts) are emitted server-side via {@code AcousticsServer.emitExplosion}
  *       for 1,000–3,500+ block multiplayer reach, OpenAL Soft EFX, SPR-hybrid reverb, and
  *       directional terrain slap-back echoes.</li>
- *   <li>Specialized Overpressure acoustic profiles (Napalm whoomph, White Phosphorus crackle,
+ *   <li>Specialized Overpressure acoustic profiles (Napalm whoomph, Magnesium Thermite crackle,
  *       contained underground seismic thump, high-altitude EMP crack) synthesize their profile PCM
  *       via {@link BlastAudioSynthesizer} and route directly into
  *       {@link AcousticPropagationManager#playCustomImpulse} so all blast audio shares one unified
@@ -60,7 +60,7 @@ public final class DynamicBlastAudio {
     }
 
     /**
-     * Synthesizes a specialized Overpressure profile waveform (Napalm, White Phosphorus, contained
+     * Synthesizes a specialized Overpressure profile waveform (Napalm, Magnesium Thermite, contained
      * underground seismic thump, or high-altitude EMP) and routes it through {@code :acoustics}.
      */
     public static void playSpecialized(

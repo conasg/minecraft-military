@@ -164,7 +164,7 @@ public final class AcousticPropagationManager {
 
     /**
      * Immediately plays a caller-supplied mono 44.1 kHz 16-bit PCM impulse (e.g. specialized
-     * Overpressure Napalm, White Phosphorus, contained underground seismic thump, or EMP bursts)
+     * Overpressure Napalm, Magnesium Thermite, contained underground seismic thump, or EMP bursts)
      * through Acoustics' hardware EFX pool, SPR-hybrid coexistence, directional slap-back echo
      * spawner, arrival listeners, and debug telemetry HUD.
      */

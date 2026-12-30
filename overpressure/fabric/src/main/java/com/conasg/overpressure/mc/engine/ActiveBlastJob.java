@@ -16,6 +16,7 @@ import com.conasg.overpressure.core.sim.GasPlumeSolver;
 import com.conasg.overpressure.core.sim.IncendiaryPlanner;
 import com.conasg.overpressure.core.sim.TreeBlastPlanner;
 import com.conasg.overpressure.core.sim.WaterEvaporationPlanner;
+import com.conasg.overpressure.core.sim.ThermitePiece;
 import com.conasg.overpressure.core.sim.StructuralCollapse;
 import com.conasg.overpressure.core.sim.WavefrontSolver;
 import com.conasg.overpressure.core.spec.BlastProfile;
@@ -33,6 +34,7 @@ import com.conasg.overpressure.mc.radiation.OverpressureEffects;
 import com.conasg.overpressure.mc.radiation.RadiationManager;
 import com.conasg.overpressure.mc.world.BlockMaterialMapper;
 import com.conasg.overpressure.mc.world.LoadedWorldView;
+import com.conasg.overpressure.mc.world.ThermiteSurroundings;
 import com.conasg.overpressure.mc.world.SubChunkSnapshotView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -68,7 +70,7 @@ import java.util.concurrent.Executor;
  *       exposure, and off-thread submission of the DDA crater + wavefront diffraction solvers.</li>
  *   <li>Budgeted multi-tick execution (≤ 3 ms/tick): outward crater carving, progressive fragile
  *       block shattering, prompt LOS thermal fire placement, Stage 2 delayed entity shockwave delivery,
- *       and lingering special payloads (Napalm splash, WP slow rain, heavy sinking toxic gas).</li>
+ *       and lingering special payloads (Napalm splash, thermite slow rain, heavy sinking toxic gas).</li>
  * </ol>
  */
 final class ActiveBlastJob {
@@ -83,7 +85,7 @@ final class ActiveBlastJob {
             CraterGeologyPlanner.GeologyResult geology,
             WaterEvaporationPlanner.WaterResult water,
             List<IncendiaryPlanner.NapalmSplashHit> napalmHits,
-            List<IncendiaryPlanner.WpStreamer> wpStreamers) {}
+            List<IncendiaryPlanner.ThermiteStreamer> thermiteStreamers) {}
 
     private record WavefrontEffectsResult(
             List<TreeBlastPlanner.TreeAction> treeActions,
@@ -91,15 +93,6 @@ final class ActiveBlastJob {
             GasPlumeSolver gasSolver) {}
 
     private record PendingEntityHit(UUID entityId, int arrivalTick) {}
-
-    private static final class ActiveWpStreamer {
-        final IncendiaryPlanner.WpStreamer streamer;
-        boolean landed;
-
-        ActiveWpStreamer(IncendiaryPlanner.WpStreamer streamer) {
-            this.streamer = streamer;
-        }
-    }
 
     private final ServerLevel level;
     private final int blastId;
@@ -170,7 +163,10 @@ final class ActiveBlastJob {
     private int entityCursor = 0;
     private WavefrontSolver solvedWavefront;
 
-    private List<ActiveWpStreamer> wpActive = List.of();
+    /** Ticks after which burning thermite lights the ground under it again, and burns whoever stands there. */
+    private static final int RELIGHTS = 15;
+    private static final int SEARS = 10;
+    private final List<ThermitePiece> thermite = new ArrayList<>();
     private GasPlumeSolver gasSolver;
     private int gasStepsTaken = 0;
 
@@ -320,7 +316,7 @@ final class ActiveBlastJob {
      * and tactical nuclear blasts) through {@link AcousticsServer} so players up to 1,000–3,500+ blocks
      * away hear speed-of-sound propagation, OpenAL Soft EFX, SPR-hybrid reverb, and directional cliff
      * slap-back echoes with zero chunk loading. Specialized non-explosive/contained audio profiles
-     * (contained underground, high-altitude EMP, Napalm, White Phosphorus) route through Acoustics on the
+     * (contained underground, high-altitude EMP, Napalm, Magnesium Thermite) route through Acoustics on the
      * client via {@code DynamicBlastAudio.playSpecialized}.
      */
     private void emitStandardAcousticsIfApplicable(boolean breachedSurface) {
@@ -329,7 +325,7 @@ final class ActiveBlastJob {
         }
         BlastProfile.FieldType ft = spec.profile().fieldType();
         if (ft == BlastProfile.FieldType.NAPALM_FIRE
-                || ft == BlastProfile.FieldType.WHITE_PHOSPHORUS
+                || ft == BlastProfile.FieldType.THERMITE
                 || ft == BlastProfile.FieldType.TOXIC_GAS
                 || ft == BlastProfile.FieldType.TACTICAL_SMOKE) {
             return;
@@ -376,18 +372,16 @@ final class ActiveBlastJob {
         }
 
         List<IncendiaryPlanner.NapalmSplashHit> napalm = List.of();
-        List<IncendiaryPlanner.WpStreamer> wp = List.of();
+        List<IncendiaryPlanner.ThermiteStreamer> thermitePieces = List.of();
 
         BlastProfile.FieldType fieldType = spec.profile().fieldType();
         if (fieldType == BlastProfile.FieldType.NAPALM_FIRE) {
             napalm = IncendiaryPlanner.planNapalmFlashSplash(snapshot, spec);
-        } else if (fieldType == BlastProfile.FieldType.WHITE_PHOSPHORUS) {
-            double wx = (((spec.seed() & 0xFF) / 255.0) - 0.5) * 1.6;
-            double wz = ((((spec.seed() >> 8) & 0xFF) / 255.0) - 0.5) * 1.6;
-            wp = IncendiaryPlanner.planWhitePhosphorusRain(spec, new Vec3(wx, 0.0, wz));
+        } else if (fieldType == BlastProfile.FieldType.THERMITE) {
+            thermitePieces = IncendiaryPlanner.planThermite(spec);
         }
 
-        return new PromptSolveResult(crater, geology, water, napalm, wp);
+        return new PromptSolveResult(crater, geology, water, napalm, thermitePieces);
     }
 
     private WavefrontEffectsResult solveWavefrontEffectsOffThread(WavefrontSolver wf, @Nullable PromptSolveResult prompt) {
@@ -600,8 +594,8 @@ final class ActiveBlastJob {
             mutator.tryPlaceFire(hit.fireAirPos());
         }
 
-        // 5. White Phosphorus slow-falling burning rain
-        boolean wpStillFalling = tickWhitePhosphorus();
+        // 5. Magnesium Thermite slow-falling burning rain
+        boolean thermiteStillBurning = tickThermite();
 
         // 6. Heavy sinking toxic gas plume
         boolean gasStillActive = tickToxicGas();
@@ -629,7 +623,7 @@ final class ActiveBlastJob {
                 && !steamStillEmitting
                 && napalmCursor >= napalmQueue.size()
                 && entityCursor >= entityQueue.size()
-                && !wpStillFalling
+                && !thermiteStillBurning
                 && !gasStillActive
                 && !windStillActive;
 
@@ -749,12 +743,11 @@ final class ActiveBlastJob {
             emitStandardAcousticsIfApplicable(result.crater().breachedSurface());
         }
 
-        if (!result.wpStreamers().isEmpty()) {
-            List<ActiveWpStreamer> list = new ArrayList<>(result.wpStreamers().size());
-            for (IncendiaryPlanner.WpStreamer s : result.wpStreamers()) {
-                list.add(new ActiveWpStreamer(s));
+        if (!result.thermiteStreamers().isEmpty()) {
+            result.thermiteStreamers().forEach(plan -> thermite.add(new ThermitePiece(plan)));
+            if (!IncendiaryPlanner.rains(spec)) {
+                coverInThermite();
             }
-            this.wpActive = list;
         }
     }
 
@@ -1106,47 +1099,68 @@ final class ActiveBlastJob {
         return true;
     }
 
-    private boolean tickWhitePhosphorus() {
-        if (wpActive.isEmpty()) {
+    /** Its pieces fly, set fire to where they land and light it again for as long as they burn. */
+    private boolean tickThermite() {
+        if (thermite.isEmpty()) {
             return false;
         }
-        double ageSec = elapsedTicks / 20.0;
-        boolean anyAlive = false;
-
-        for (ActiveWpStreamer active : wpActive) {
-            if (active.landed) {
+        ThermiteSurroundings around = new ThermiteSurroundings(level);
+        for (ThermitePiece piece : thermite) {
+            boolean lay = piece.isLying();
+            piece.tick(around);
+            if (!piece.isBurning() || !level.hasChunkAt(BlockPos.containing(piece.at().x(), piece.at().y(), piece.at().z()))) {
                 continue;
             }
-            if (elapsedTicks >= active.streamer.lifetimeTicks()) {
-                active.landed = true;
-                continue;
+            if (piece.isLying() && (!lay || piece.age() % RELIGHTS == 0)) {
+                mutator.kindle(BlockPos.containing(piece.at().x(), piece.at().y() + 0.05, piece.at().z()));
             }
-            anyAlive = true;
-            Vec3 pos = active.streamer.positionAt(ageSec);
-            BlockPos bp = BlockPos.containing(pos.x(), pos.y(), pos.z());
-            if (!level.hasChunk(bp.getX() >> 4, bp.getZ() >> 4)) {
-                continue;
+            if (!piece.isLying() || piece.age() % SEARS == 0) {
+                sear(piece);
             }
+        }
+        thermite.removeIf(ThermitePiece::isOut);
+        return !thermite.isEmpty();
+    }
 
-            // Emit visible trailing white smoke even before M2 custom streamer ribbons are built
-            if ((elapsedTicks & 1) == 0) {
-                level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, pos.x(), pos.y(), pos.z(), 1, 0.08, 0.08, 0.08, 0.01);
-            }
-
-            BlockState hitState = level.getBlockState(bp);
-            if (!hitState.isAir() && hitState.isSolid()) {
-                active.landed = true;
-                mutator.tryPlaceFire(new BlockCoord(bp.getX(), bp.getY() + 1, bp.getZ()));
-                level.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
-                        pos.x(), bp.getY() + 1.2, pos.z(), 6, 0.6, 0.3, 0.6, 0.02);
-                AABB burnBox = new AABB(bp).inflate(2.2);
-                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, burnBox)) {
-                    e.igniteForSeconds(10.0f);
-                    e.hurtServer(level, level.damageSources().inFire(), 4.0f);
+    /** What a piece does to whoever it strikes, or whoever walks over it. */
+    private void sear(ThermitePiece piece) {
+        net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(piece.at().x(), piece.at().y(), piece.at().z());
+        AABB near = AABB.ofSize(at, 1.4, 1.4, 1.4);
+        for (Entity other : level.getEntities((Entity) null, near, e -> e instanceof LivingEntity || e instanceof BlastReceiver)) {
+            if (other instanceof BlastReceiver receiver) {
+                if (piece.age() % SEARS == 0) {
+                    receiver.receiveFire(level, at);
+                }
+            } else if (!isInsideSomething(other)) {
+                other.igniteForSeconds(8.0f);
+                other.hurtServer(level, level.damageSources().inFire(), 3.0f);
+                if (!piece.isLying()) {
+                    piece.strike();
                 }
             }
         }
-        return anyAlive;
+    }
+
+    /** Right beside a bursting shell, everybody in the open is covered in it. */
+    private void coverInThermite() {
+        double reach = IncendiaryPlanner.splashBlocks(spec);
+        net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(spec.origin().x(), spec.origin().y() + 0.8, spec.origin().z());
+        for (LivingEntity other : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(from, reach * 2, reach * 2, reach * 2))) {
+            net.minecraft.world.phys.Vec3 body = other.getBoundingBox().getCenter();
+            double away = body.distanceTo(from);
+            if (away > reach || isInsideSomething(other) || level.clip(new net.minecraft.world.level.ClipContext(from, body,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    net.minecraft.world.phys.shapes.CollisionContext.empty())).getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+                continue;
+            }
+            other.igniteForSeconds(12.0f);
+            other.hurtServer(level, level.damageSources().inFire(), (float) (4.0 + 14.0 * (1.0 - away / reach)));
+        }
+    }
+
+    /** Whether they are in a vehicle, whose own walls decide about blasts. */
+    private boolean isInsideSomething(Entity other) {
+        return other.getVehicle() instanceof BlastReceiver receiver && receiver.exposure(other, spec) < 0.5;
     }
 
     private boolean tickToxicGas() {

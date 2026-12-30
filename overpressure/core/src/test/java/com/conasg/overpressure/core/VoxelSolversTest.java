@@ -277,17 +277,17 @@ class VoxelSolversTest {
     }
 
     @Test
-    void whitePhosphorusFallsLazilyAndNapalmCoatsOpenGroundAllAtOnce() {
-        BlastSpec wp = BlastSpec.whitePhosphorus(new Vec3(0, 96, 0), 32.0, 150.0, 0.60);
-        List<IncendiaryPlanner.WpStreamer> streamers = IncendiaryPlanner.planWhitePhosphorusRain(wp, new Vec3(0.8, 0, 0.2));
-        assertTrue(streamers.size() >= 30, "WP airburst should emit dozens of burning streamers");
+    void thermiteFallsLazilyAndNapalmCoatsOpenGroundAllAtOnce() {
+        BlastSpec thermite = BlastSpec.thermite(new Vec3(0, 96, 0), 32.0, 150.0, 0.60);
+        List<IncendiaryPlanner.ThermiteStreamer> streamers = IncendiaryPlanner.planThermiteRain(thermite, new Vec3(0.8, 0, 0.2));
+        assertTrue(streamers.size() >= 30, "thermite airburst should emit dozens of burning streamers");
 
-        IncendiaryPlanner.WpStreamer sample = streamers.getFirst();
+        IncendiaryPlanner.ThermiteStreamer sample = streamers.getFirst();
         Vec3 pos2s = sample.positionAt(2.0);
         Vec3 pos5s = sample.positionAt(5.0);
         double avgFallSpeed = (pos2s.y() - pos5s.y()) / 3.0;
-        assertTrue(avgFallSpeed >= 2.0 && avgFallSpeed <= 5.0,
-                "WP streamer should drift down lazily (~2.6-4.2 blocks/s), got " + avgFallSpeed);
+        assertTrue(avgFallSpeed >= 2.5 && avgFallSpeed <= 5.6,
+                "thermite streamer should drift down lazily (~3.4-5.4 blocks/s), got " + avgFallSpeed);
 
         // Napalm splash over flat ground with a covered concrete roof shelter
         ArrayVoxelWorld world = new ArrayVoxelWorld(-24, 60, -24, 49, 16, 49);
@@ -525,7 +525,7 @@ class VoxelSolversTest {
         assertTrue(CraterRaytracer.trace(dirt, BlastSpec.toxicGas(o, 50.0, BlastSpec.DEFAULT_WORLD_SCALE)).destroyedBlocks().isEmpty());
         assertTrue(CraterRaytracer.trace(dirt, BlastSpec.builder(o).energyMJ(20.0).profile(BlastProfile.TACTICAL_SMOKE).build()).destroyedBlocks().isEmpty());
         assertTrue(CraterRaytracer.trace(dirt, BlastSpec.napalm(o, 200.0, BlastSpec.DEFAULT_WORLD_SCALE)).destroyedBlocks().isEmpty());
-        assertTrue(CraterRaytracer.trace(dirt, BlastSpec.whitePhosphorus(o.add(0, 26, 0), 26.0, 150.0, BlastSpec.DEFAULT_WORLD_SCALE)).destroyedBlocks().isEmpty());
+        assertTrue(CraterRaytracer.trace(dirt, BlastSpec.thermite(o.add(0, 26, 0), 26.0, 150.0, BlastSpec.DEFAULT_WORLD_SCALE)).destroyedBlocks().isEmpty());
 
         assertTrue(NuclearVariant.NEUTRON.promptRadiationMult() > NuclearVariant.STANDARD.promptRadiationMult());
         assertTrue(NuclearVariant.NEUTRON.residualRateMult() < NuclearVariant.STANDARD.residualRateMult());

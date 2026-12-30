@@ -199,6 +199,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final int WINDOWS = 1;
     /** What flies about inside when a shell just gets through armour. */
     private static final double SPALL = 16;
+    /** What each piece of burning thermite on it does, twice a second, and how near it has to lie. */
+    private static final double THERMITE = 1.0;
+    private static final double THERMITE_REACH = 0.4;
     private static final int SMOKE = 2;
     private static final ResourceKey<DamageType> RUN_OVER =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("run_over"));
@@ -2336,6 +2339,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (!spec.fittings().armoured() || tickCount - jetTick > JET_TICKS) {
             hurt(level, () -> damage.blast(local, d -> BlastPhysics.peakOverpressureKPa(blast, d) * openness));
+        }
+    }
+
+    @Override
+    public void receiveFire(ServerLevel level, Vec3 at) {
+        com.conasg.modernwarfare.core.math.Vec3 there = body.state().toLocal(Conv.core(at));
+        if (spec.bounds().distance(there) < THERMITE_REACH) {
+            hurt(level, () -> damage.scorch(THERMITE));
         }
     }
 

@@ -352,6 +352,8 @@ How ours works:
 - **Armour** is thin (35 mm in front): it stops bullets and splinters, not shells. It should stay behind a hill.
 - It has no machine gun. It carries eight smoke grenades and has the Bradley's engine sound.
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
+- **Shells.** It has room for 48 explosive shells and 12 incendiary ones (see `INFANTRY.md`). Change over with the ROUND switch on the gunner's
+  panel, the button on the tablet's FIRE page, or `R` at the sight.
 - Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
 
 ## Flakpanzer Gepard (built)

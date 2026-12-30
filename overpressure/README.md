@@ -13,7 +13,7 @@ A reusable, physically grounded, shader-compatible explosion, shockwave, thermal
 - **`:fabric`** — Minecraft 26.3 integration layer:
   - Off-thread chunk-section snapshot solver + budgeted multi-tick world mutation
   - Single-packet multiplayer visual sync (visible out to 1,000+ blocks)
-  - Iris-shader-compatible volumetric geometry for fireballs, curl-noise mushroom clouds, dust plumes, shockwave domes, napalm flash-fire, and white phosphorus burning rain
+  - Iris-shader-compatible volumetric geometry for fireballs, curl-noise mushroom clouds, dust plumes, shockwave domes, napalm flash-fire, and magnesium thermite burning rain
   - Native 26.3 RenderPearl post-effects (retinal flash, shockwave distortion, concussion blur) + `:acoustics` speed-of-sound audio routing (tinnitus/deafness audio-chopping intentionally disabled so rolling terrain echoes play cleanly)
   - EMP pulse system, 3D decaying radiation & fallout fields (`fallout_ash`, `contaminated_rubble`), `charred_log` / `ash`, Geiger Counter, Potassium Iodide Tablets, CBRN Hazmat suit, and `/blast` command suite
 

@@ -8,7 +8,7 @@ import java.lang.invoke.MethodType;
 
 /**
  * Zero-overhead soft bridge to Iris Shaders' {@code IrisApi.isRenderingShadowPass()}.
- * Lets volumetric fireballs, embers, WP smoke ribbons, and debug wireframes skip shadow-map passes.
+ * Lets volumetric fireballs, embers, thermite smoke ribbons, and debug wireframes skip shadow-map passes.
  */
 final class OverpressureIrisGuard {
 

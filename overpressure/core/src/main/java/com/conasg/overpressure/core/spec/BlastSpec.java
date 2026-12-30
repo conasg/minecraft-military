@@ -163,12 +163,12 @@ public record BlastSpec(
         return builder(origin).energyMJ(energyMJ).profile(BlastProfile.NAPALM).worldScale(worldScale).build();
     }
 
-    /** White phosphorus airburst (slow-falling smoke-trailing burning rain). */
-    public static BlastSpec whitePhosphorus(Vec3 origin, double heightAboveGround, double energyMJ, double worldScale) {
+    /** Magnesium thermite airburst (slow-falling smoke-trailing burning rain). */
+    public static BlastSpec thermite(Vec3 origin, double heightAboveGround, double energyMJ, double worldScale) {
         return builder(origin)
                 .energyMJ(energyMJ)
                 .burstGeometry(BurstGeometry.airburst(heightAboveGround))
-                .profile(BlastProfile.WHITE_PHOSPHORUS)
+                .profile(BlastProfile.THERMITE)
                 .worldScale(worldScale)
                 .build();
     }

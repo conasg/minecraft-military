@@ -1,6 +1,6 @@
 package com.conasg.overpressure.mc.client;
 
-import com.conasg.overpressure.core.sim.IncendiaryPlanner;
+import com.conasg.overpressure.core.sim.ThermitePiece;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -24,9 +24,9 @@ import java.util.List;
  * Iris-shader-native world-space VFX pass complementing {@link BlastPostEffect}'s 3D volumetric
  * raymarched clouds and toxic gas:
  * <ul>
- *   <li>Thrown debris with smoke trails, and White Phosphorus smoke ribbons ({@code entityShadow}, {@code depthWrite = false}
+ *   <li>Thrown debris with smoke trails, and Magnesium Thermite smoke ribbons ({@code entityShadow}, {@code depthWrite = false}
  *       so water behind trails never vanishes).</li>
- *   <li>Crisp rising firestorm embers, incandescent WP falling heads, EMP ionization star, and
+ *   <li>Crisp rising firestorm embers, incandescent thermite falling heads, EMP ionization star, and
  *       emissive fireball cores ({@code entityTranslucentEmissive}) — driving real Iris HDR bloom
  *       and live water reflections under shaderpacks like Complementary.</li>
  * </ul>
@@ -84,7 +84,7 @@ public final class BlastWorldRenderer {
             return;
         }
 
-        // 1. Thrown debris, fragment smoke and White Phosphorus smoke ribbons (no depth write -> zero water occlusion!)
+        // 1. Thrown debris, fragment smoke and Magnesium Thermite smoke ribbons (no depth write -> zero water occlusion!)
         poseStack.pushPose();
         collector.submitCustomGeometry(poseStack, RenderTypes.entityShadow(BlastTextures.CLOUD_PUFF), (entry, vc) -> {
             Matrix4f pose = entry.pose();
@@ -92,10 +92,10 @@ public final class BlastWorldRenderer {
                 if (blast.puffs.isEmpty() || !withinVisualRange(blast, camPos)) {
                     continue;
                 }
-                // This render type is unlit. Burning phosphorus lights its own smoke, but ordinary debris must
-                // darken with the night around it
-                float lit = blast.wpStreamers.isEmpty() ? Math.max(0.10f, 1.0f - mc.level.getSkyDarken() * 0.082f) : 1.0f;
-                float globalFade = blast.globalFade(partialTick);
+                // This render type is unlit, so smoke and debris must darken with the night around them. Only
+                // smoke right beside burning thermite is lit by that
+                float dusk = Math.max(0.10f, 1.0f - mc.level.getSkyDarken() * 0.082f);
+                float globalFade = blast.puffFade(partialTick);
                 List<ClientBlastInstance.CloudPuff> sorted = new ArrayList<>();
                 for (ClientBlastInstance.CloudPuff p : blast.puffs) {
                     if (p.kind != ClientBlastInstance.PuffKind.EMBER
@@ -115,6 +115,7 @@ public final class BlastWorldRenderer {
                     double py = Mth.lerp(partialTick, p.prevY, p.y) - camPos.y;
                     double pz = Mth.lerp(partialTick, p.prevZ, p.z) - camPos.z;
                     float size = p.size(partialTick);
+                    float lit = Math.max(dusk, blast.ownLight(p, partialTick));
                     float spin = p.spinAngle + p.spinSpeed * (p.age + partialTick);
 
                     emitBillboard(vc, entry, pose, (float) px, (float) py, (float) pz,
@@ -124,7 +125,7 @@ public final class BlastWorldRenderer {
         });
         poseStack.popPose();
 
-        // 2. Emissive world-space highlights (sparks/embers, WP burning heads, EMP ionization star, Iris-reflective core)
+        // 2. Emissive world-space highlights (sparks/embers, thermite burning heads, EMP ionization star, Iris-reflective core)
         BlastExposureGrid.update(mc.level, camPos);
         boolean camReachesOutdoors = BlastExposureGrid.lightAt(camPos.x, camPos.y, camPos.z) > 0.0f;
 
@@ -192,21 +193,36 @@ public final class BlastWorldRenderer {
                             Math.min(0.55f, fbStrength * 0.55f), LightCoordsUtil.FULL_BRIGHT);
                 }
 
-                // C. White Phosphorus incandescent falling burning streamer heads
-                if (!blast.wpStreamers.isEmpty()) {
-                    double ageSec = (blast.ageTicks + partialTick) / 20.0;
-                    for (IncendiaryPlanner.WpStreamer st : blast.wpStreamers) {
-                        if (blast.ageTicks >= st.lifetimeTicks()) {
-                            continue;
-                        }
-                        com.conasg.overpressure.core.math.Vec3 pos = st.positionAt(ageSec);
-                        float sx = (float) (pos.x() - camPos.x);
-                        float sy = (float) (pos.y() - camPos.y);
-                        float sz = (float) (pos.z() - camPos.z);
-                        emitBillboard(vc, entry, pose, sx, sy, sz,
-                                camRight, camUp, 1.35f, 0.0f,
-                                0.95f, 0.98f, 1.0f, 0.95f, LightCoordsUtil.FULL_BRIGHT);
+                float flash = blast.thermiteFlash(partialTick);
+                if (flash > 0.0f) {
+                    float reach = (float) (3.0 + 3.0 * blast.spec.cubeRootMass());
+                    emitBillboard(vc, entry, pose, ox, oy, oz, camRight, camUp, reach * (1.6f - 0.6f * flash), 0.0f,
+                            1.0f, 0.95f, 0.85f, 0.8f * flash, LightCoordsUtil.FULL_BRIGHT);
+                    emitBillboard(vc, entry, pose, ox, oy, oz, camRight, camUp, reach * 0.45f * flash, 0.0f,
+                            1.0f, 1.0f, 0.98f, Math.min(1.0f, flash * 1.6f), LightCoordsUtil.FULL_BRIGHT);
+                }
+
+                // C. Burning thermite, too bright to look at: smaller and yellower once it lies on the ground
+                for (ThermitePiece piece : blast.thermite) {
+                    if (!piece.isBurning()) {
+                        continue;
                     }
+                    com.conasg.overpressure.core.math.Vec3 pos = piece.at(partialTick);
+                    float own = piece.hashCode() % 628 * 0.01f;
+                    float time = blast.ageTicks + partialTick;
+                    // Each twinkles by itself, and flares up now and then
+                    float twinkle = 0.72f + 0.28f * Mth.sin(time * (0.9f + own * 0.12f) + own);
+                    float flare = Math.max(0.0f, Mth.sin(time * 0.21f + own * 7.0f) * Mth.sin(time * 0.13f + own * 3.0f) - 0.55f) * 2.2f;
+                    float px = (float) (pos.x() - camPos.x);
+                    float py = (float) (pos.y() + (piece.isLying() ? 0.15 : 0.0) - camPos.y);
+                    float pz = (float) (pos.z() - camPos.z);
+                    // From afar it still is a bright point of light
+                    float least = 0.014f * Mth.sqrt(px * px + py * py + pz * pz);
+                    float size = Math.max(least, piece.isLying() ? 0.35f + 0.45f * (float) piece.left() : 0.95f) * (twinkle + flare);
+                    emitBillboard(vc, entry, pose, px, py, pz, camRight, camUp, size, 0.0f,
+                            1.0f, piece.isLying() ? 0.82f : 0.95f, piece.isLying() ? 0.50f : 0.84f, 0.75f, LightCoordsUtil.FULL_BRIGHT);
+                    emitBillboard(vc, entry, pose, px, py, pz, camRight, camUp, size * 0.42f, 0.0f,
+                            1.0f, 0.99f, 0.95f, 1.0f, LightCoordsUtil.FULL_BRIGHT);
                 }
             }
         });

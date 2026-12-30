@@ -11,7 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /**
  * Server -> Client: compact single-packet detonation announcement broadcast to all players within
  * visual range (300–1,400 blocks). Clients deterministically simulate fireball, mushroom/dust plume,
- * shockwave shell, sky illumination, WP rain, and delayed acoustic boom locally.
+ * shockwave shell, sky illumination, thermite rain, and delayed acoustic boom locally.
  */
 public record BlastDetonatePayload(
         int blastId,

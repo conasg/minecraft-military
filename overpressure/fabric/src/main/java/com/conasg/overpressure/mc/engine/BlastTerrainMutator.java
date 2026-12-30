@@ -449,6 +449,19 @@ final class BlastTerrainMutator {
         }
     }
 
+    /** Like {@link #tryPlaceFire}, but hot enough to burn away the grass or snow that lies there. */
+    void kindle(BlockPos pos) {
+        BlockState there = level.getBlockState(pos);
+        if (there.getBlock() instanceof BaseFireBlock || !there.getFluidState().isEmpty() || !(there.isAir() || there.canBeReplaced())
+                || !canModify(pos, BlastModificationKind.FIRE_IGNITE)) {
+            return;
+        }
+        BlockState fire = BaseFireBlock.getState(level, pos);
+        if (fire.canSurvive(level, pos)) {
+            level.setBlock(pos, fire, Block.UPDATE_ALL);
+        }
+    }
+
     private boolean isLiveWaterLevelIce(BlockPos pos) {
         BlockPos belowPos = pos.below();
         BlockState below = level.getBlockState(belowPos);

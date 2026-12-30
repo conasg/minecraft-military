@@ -463,10 +463,10 @@ public final class BlastPostEffect {
                 STAGING.putFloat((float) b.plumeScale);
                 STAGING.putFloat(b.globalFade(partialTick));
                 STAGING.putFloat(b.fireballStrength(partialTick));
-                STAGING.putFloat(b.skyGlowStrength(partialTick));
+                STAGING.putFloat(b.skyGlowStrength(partialTick) * ClientBlastInstance.shareOfLight(visible, b));
 
                 // b5: fireball centre Y, blackbody temperature (K), soot veil, nuclear NO2 tint
-                STAGING.putFloat((float) vs.fireballCenterY());
+                STAGING.putFloat((float) b.lightHeight(vs));
                 STAGING.putFloat((float) vs.fireballTemperatureK());
                 STAGING.putFloat((float) vs.soot());
                 STAGING.putFloat((float) vs.no2Tint());

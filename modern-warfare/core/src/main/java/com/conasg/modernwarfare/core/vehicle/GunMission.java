@@ -87,6 +87,13 @@ public record GunMission(double turn, double raise, Vec3 way, double range, Shel
     public record Shot(ShellArc arc, double bearing, Vec3 aim) {
     }
 
+    /** The same for a shell that bursts this high above the ground: it has to be right over the target by then, not on its way there. */
+    public static Optional<Shot> shootOver(Vec3 from, double loft, Vec3 target, double height, ArtillerySpec gun, RandomGenerator random) {
+        double climbs = height + Math.max(0, target.y() - from.y());
+        boolean comesDown = Math.tan(loft) * from.horizontalDistance(target) > 2.5 * climbs;
+        return shoot(from, loft, height > 0 && comesDown ? target.add(0, height, 0) : target, gun, random);
+    }
+
     /**
      * @param from the muzzle, in the world
      * @param loft how steeply the gun points now, in radians

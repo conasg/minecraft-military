@@ -59,11 +59,12 @@ Wall screens stay exactly as they are. This adds a second way to use them, for s
   - Done for vehicles, in the A400M: they drive on and off while it stands, and are tied down while it moves. Driving about in there in the air is left out.
   - The Chinook is a first step: people walk about in it while it flies. Start from what it and the Bradley do: `RampSpec.walk` and `VehicleEntity.carryInside` already take somebody on foot along with its floor. Look at how the mods Create Aeronautics and Sable do it.
 
-## 9. TODO: White Phosphorus
-Not in the mod yet. Napalm is the nearest thing.
-- Burning pieces fly out in arcs, trailing thick white smoke. At night they light up the land.
-- It sets fire to what it touches, and keeps doing so for a while: something put out catches fire again until the pieces have burnt away.
-- To settle: which weapons carry it (warheads, howitzer and mortar shells, grenades).
+## 9. Incendiary Shells
+Done for the howitzer and the mortar (see `INFANTRY.md`).
+- Shells burst high above the target. Bright pieces of burning magnesium and thermite rain down slowly, trailing white smoke, and light up the land at night.
+- They set fire to where they land. What is put out catches fire again until the pieces have burnt away.
+- This is the glittering "rain" known from films of incendiary rockets such as the 9M22S, not white phosphorus.
+- Not done: rockets and bombs that carry it, and real white phosphorus, which is mostly a thick white smoke screen.
 
 ## 10. TODO: Infantry Weapons
 | Group | Weapons | What there is to build on |

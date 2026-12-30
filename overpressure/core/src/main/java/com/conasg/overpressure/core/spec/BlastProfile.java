@@ -30,7 +30,7 @@ public record BlastProfile(
     public enum FieldType {
         NONE,
         NAPALM_FIRE,
-        WHITE_PHOSPHORUS,
+        THERMITE,
         TOXIC_GAS,
         TACTICAL_SMOKE,
         NUCLEAR_FALLOUT
@@ -40,7 +40,7 @@ public record BlastProfile(
         CONVENTIONAL_HE,
         KINETIC_DUST,
         NAPALM_OILY,
-        WHITE_PHOSPHORUS_RAIN,
+        THERMITE_RAIN,
         TOXIC_MIST,
         TACTICAL_SMOKE,
         NUCLEAR_MUSHROOM
@@ -103,10 +103,10 @@ public record BlastProfile(
             "napalm", 0.0, 0.18, 0.25, 0.0, 0.72, 1.5, false,
             FieldType.NAPALM_FIRE, PlumeStyle.NAPALM_OILY);
 
-    /** High-altitude airburst white phosphorus canister: small burster pop (zero crater) + burning smoke-curtain rain. */
-    public static final BlastProfile WHITE_PHOSPHORUS = new BlastProfile(
-            "white_phosphorus", 0.0, 0.14, 0.15, 0.05, 0.45, 2.0, false,
-            FieldType.WHITE_PHOSPHORUS, PlumeStyle.WHITE_PHOSPHORUS_RAIN);
+    /** High-altitude airburst magnesium thermite canister: small burster pop (zero crater) + burning smoke-curtain rain. */
+    public static final BlastProfile THERMITE = new BlastProfile(
+            "thermite", 0.0, 0.14, 0.15, 0.05, 0.45, 2.0, false,
+            FieldType.THERMITE, PlumeStyle.THERMITE_RAIN);
 
     /** Non-explosive chemical burster dispersing a dense, gravity-hugging toxic gas cloud through doors & trenches. */
     public static final BlastProfile TOXIC_GAS = new BlastProfile(

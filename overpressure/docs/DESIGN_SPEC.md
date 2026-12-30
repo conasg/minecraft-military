@@ -10,7 +10,7 @@
 Overpressure is a reusable, physically grounded explosion, shockwave, thermal, and chemical dispersion library covering **six orders of magnitude** — from a **0.5 kg mine / cluster bomblet (~2 MJ)** to a **500-ton tactical nuclear device (~2.1 TJ)** — driven by one coherent physical model:
 
 - **Dynamic & unified:** Energy, burst geometry (surface / airburst / subsurface), and payload profile continuously drive crater size & depth, structural destruction, fragile-block shattering (glass, pottery, lanterns, ice, foliage), lethal & injury zones, fireball size, dust/mushroom cloud dynamics, sky illumination, and shockwave acoustics.
-- **Multi-payload capable:** Directly powers HE, airburst, bunker-buster, thermobaric, **napalm** (simultaneous flash-fire splash), **white phosphorus** (slow burning smoke-trailing rain), **toxic gas clouds** (gravity-hugging, trench-filling plumes), and **tactical nuclear** detonations.
+- **Multi-payload capable:** Directly powers HE, airburst, bunker-buster, thermobaric, **napalm** (simultaneous flash-fire splash), **magnesium thermite** (slow burning smoke-trailing rain), **toxic gas clouds** (gravity-hugging, trench-filling plumes), and **tactical nuclear** detonations.
 - **Multiplayer & server-safe:** Off-thread chunk-snapshot solving, budgeted multi-tick world mutation (2–4 ms/tick), O(1) chunk-section palette skipping, and **1 compact packet per detonation** (visible up to 1,000+ blocks).
 - **Iris shader-first visuals:** Stylized modern Minecraft aesthetic (neither chunky vanilla cubes nor clashing photorealism) designed to **ride** Iris/RenderPearl pipelines so shaderpacks automatically add HDR bloom, directional sun/moon cloud shading, atmospheric fog, and water reflections.
 
@@ -25,7 +25,7 @@ BlastSpec spec = BlastSpec.builder()
     .origin(x, y, z)
     .energyMJ(2_100.0)                      // 500 kg TNT eq. (or .tntEquivalentKg(500.0))
     .burstGeometry(BurstGeometry.SURFACE)   // SURFACE | AIRBURST(agl) | SUBSURFACE(depth)
-    .profile(BlastProfile.HIGH_EXPLOSIVE)   // HE, FRAG, THERMOBARIC, NAPALM, WHITE_PHOSPHORUS,
+    .profile(BlastProfile.HIGH_EXPLOSIVE)   // HE, FRAG, THERMOBARIC, NAPALM, THERMITE,
                                             // TOXIC_GAS, BUNKER_BUSTER, TACTICAL_NUCLEAR
     .worldScale(0.6)                        // 1 block = 1 m scaled by worldScale (config default)
     .destroysTerrain(true)
@@ -44,7 +44,7 @@ Every payload type is simply a preset (or custom combination) of five orthogonal
 | `BUNKER_BUSTER` | 1.8 (tamped) | 0.65 (surface) / 2.0 (internal) | 0.4 | 0.2 | None |
 | `THERMOBARIC` | 0.45 | 1.75 (long positive phase) | 0.1 | 1.4 (fuel-air flash) | Brief oxygen-burn haze |
 | `NAPALM` | 0.08 | 0.25 | 0.0 | 2.8 (instant flash-splash fire) | Burning ground slick + oily black smoke |
-| `WHITE_PHOSPHORUS` | 0.05 | 0.2 | 0.15 | 2.0 (slow falling burning rain) | Dense white concealing smoke + sticky burn |
+| `THERMITE` | 0.05 | 0.2 | 0.15 | 2.0 (slow falling burning rain) | Thin white smoke trails + sticky burn |
 | `TOXIC_GAS` | 0.02 | 0.15 (bursting charge) | 0.0 | 0.0 | Dense sinking chemical plume (chlorine / mustard / nerve) |
 | `TACTICAL_NUCLEAR` | 1.2 (surface) / 0.1 (air) | 1.15 (long duration) | 0.0 | 3.5 (double-flash radiative pulse) | Fallout dust + radiation zone |
 
@@ -101,7 +101,7 @@ When the shockwave reaches a player or mob at tick $t_a$, the engine computes a 
 
 ### 3.5 Special Payload Physics
 - **Napalm (Flash-Fire All At Once):** Launches a wide fast burst of downward-biased surface-coating rays + splash probes over the thermal radius (`~1.5–3×` HE fireball), instantly igniting surfaces, charring foliage, coating entities in burning napalm ticks, and spawning a roaring orange fireball + billowing black oily smoke column.
-- **White Phosphorus (Slow Burning Rain):** Detonates at airburst altitude with a crisp white-blue flash and spawns $N$ (energy-scaled, e.g. 25–140) **burning WP streamer sub-projectiles** with high drag and gentle wind drift (`vy ≈ -2.5 to -4.5 blocks/s`). Each streamer leaves a dense, curving bright-white smoke ribbon in the sky, ignites blocks on touchdown, emits billowing concealing ground smoke, and applies sticky WP burn to nearby entities.
+- **Magnesium Thermite (Slow Burning Rain):** Detonates at airburst altitude with a crisp white-blue flash and spawns $N$ (energy-scaled, e.g. 25–140) **burning thermite streamer sub-projectiles** with high drag and gentle wind drift (`vy ≈ -2.5 to -4.5 blocks/s`). Each streamer leaves a curving bright-white smoke ribbon in the sky, ignites blocks on touchdown, and applies sticky thermite burn to nearby entities.
 - **Toxic Gas Clouds (Gravity-Hugging Plumes):** Uses the **coarse 3D wavefront/advection grid** with negative buoyancy (`gravityBias`) + gentle wind vector. Dense gas pours over low walls, **sinks into craters, trenches, staircases, and open bunkers**, and decays smoothly over time. Exposes entities inside non-zero concentration cells to agent-specific effects (suffocation, blistering, blindness, poison — respect gas-mask/sealed-helmet tags!).
 
 ---
@@ -148,8 +148,8 @@ To look rich and cohesive in modern Minecraft **both vanilla and under Iris shad
    - **Soft Optional Iris Bridge:** If Iris is loaded (`FabricLoader.isModLoaded("iris")`), any custom Overpressure `RenderPipeline` registers via `IrisApi.getInstance().assignPipeline(pipeline, IrisProgram.XXX)` so every custom pass integrates seamlessly with Iris's gbuffer & shadow passes.
 2. **Sky Illumination (Shader-Safe):**
    - Renders a large additive atmospheric glow dome centered over the blast (`RenderPipelines.LIGHTNING` / `SKY_BASIC`-assigned pipeline), turning night skies bright amber-white at detonation (with double-flash curve for tactical nuclear) without touching shaderpack skybox uniforms.
-3. **White Phosphorus & Napalm Visuals:**
-   - WP streamers render as bright emissive cores (blooming brilliantly under shaders!) trailing curved camera-aligned smoke ribbons.
+3. **Magnesium Thermite & Napalm Visuals:**
+   - thermite streamers render as bright emissive cores (blooming brilliantly under shaders!) trailing curved camera-aligned smoke ribbons.
    - Napalm renders a fast-expanding bright orange ground flash sheet + dense rising charcoal-black smoke plumes.
 
 ### 5.3 RenderPearl Fullscreen Post-Effects & Sound Muffling
@@ -171,5 +171,5 @@ Reusing the proven Minecraft 26.3 RenderPearl `CommandEncoder` / `RenderPass` po
 | **M1 — Server Engine & `/blast` Command** | `:fabric` `SubChunkSnapshotCache`, off-thread executor, budgeted bulk section carving, O(1) `maybeHas()` glass/pottery shattering, entity `BlastExposure` delivery, `/blast <preset> [energy]` + test wand. | Live Fabric 26.3 test world + TPS profiling from bomblet up to 500t nuke. |
 | **M2 — Iris-Native World VFX** | Single-packet multiplayer sync, toroidal convection plume/mushroom cloud, fireball core, sky illumination dome, Wilson shockwave shell, terrain-tinted dust surge, optional `IrisApi` pipeline bridge. | Visual verification in both Vanilla 26.3 and Iris + Complementary Reimagined. |
 | **M3 — Sensory Trauma, Post-FX & Audio** | RenderPearl post-pass (flash, double-flash, shockwave distortion, concussion blur), speed-of-sound delayed boom/rumble, `SoundEngine` muffling & tinnitus ringing, camera shake. | Gameplay feel tuning: bomblet at 20 m vs. 500 kg missile behind concrete wall vs. open field. |
-| **M4 — Special Payloads** | Napalm simultaneous flash-fire, White Phosphorus slow-falling smoke streamers, heavy-than-air sinking toxic gas clouds, tactical nuclear double-flash & fallout haze. | Live test scenarios for every payload family. |
+| **M4 — Special Payloads** | Napalm simultaneous flash-fire, Magnesium Thermite slow-falling smoke streamers, heavy-than-air sinking toxic gas clouds, tactical nuclear double-flash & fallout haze. | Live test scenarios for every payload family. |
 | **M5 — Ordnance Integration** | Wire `minecraft-military` (`ImpactEffects` & warheads) to call `OverpressureEngine.detonate(...)`, replacing vanilla `level.explode()` and the legacy `BlastEffects.shatterWindows()`. | Full cruise missile, drone, MLRS, cluster, bunker-buster, napalm, chemical, and ballistic strike tests. |

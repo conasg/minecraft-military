@@ -52,6 +52,9 @@ public final class ModernWarfareGameTests {
         reg("mortar_is_aimed_and_picked_up", mortarGameTests::mortarIsAimedAndPickedUp);
         reg("mortar_listens_to_the_tablet", mortarGameTests::mortarListensToTheTablet);
         reg("mortar_rounds_are_spotted", mortarGameTests::mortarRoundsAreSpotted);
+        reg("mortar_fires_thermite", mortarGameTests::mortarFiresThermite);
+        reg("thermite_lights_again", mortarGameTests::thermiteLightsAgain);
+        reg("thermite_stays_out_of_shelter", mortarGameTests::thermiteStaysOutOfShelter);
         ChargeGameTests chargeGameTests = new ChargeGameTests();
         reg("mines_feel_feet", chargeGameTests::minesFeelFeet);
         reg("mines_set_each_other_off", chargeGameTests::minesSetEachOtherOff);
@@ -197,6 +200,7 @@ public final class ModernWarfareGameTests {
         reg("vehicle_launcher_buttons_work", vehicleGameTests::vehicleLauncherButtonsWork);
         reg("vehicle_turntable_buttons_work", vehicleGameTests::vehicleTurntableButtonsWork);
         reg("vehicle_howitzer_buttons_work", vehicleGameTests::vehicleHowitzerButtonsWork);
+        reg("vehicle_howitzer_changes_shells", vehicleGameTests::vehicleHowitzerChangesShells);
         reg("vehicle_howitzer_fires_from_the_map", vehicleGameTests::vehicleHowitzerFiresFromTheMap);
         reg("vehicle_crane_swaps_pods", vehicleGameTests::vehicleCraneSwapsPods);
         reg("vehicle_breaks_a_fence_and_hits_a_zombie", vehicleGameTests::vehicleBreaksAFenceAndHitsAZombie);

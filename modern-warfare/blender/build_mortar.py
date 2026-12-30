@@ -45,6 +45,9 @@ def paint() -> Sheet:
     s.region("fuse", 48, 80, 32, 16, "9a9d98", 0.03).rows((12,), 0.7)
     s.region("tail", 48, 96, 32, 16, "8a8e8c", 0.03).cols((6, 14, 22), 0.6)
     s.region("fins", 80, 80, 24, 16, "9ba09d", 0.03).rows((0,), 1.15)
+    # Incendiary: light red, with a yellow band
+    s.region("pale", 80, 96, 48, 20, "b8675a", 0.03).rows((5, 6, 7), 1.0).rect(0, 5, 48, 3, "c9a62e")
+    s.region("pale_rear", 80, 116, 48, 12, "a55b4f", 0.03).rows((3, 7), 0.72)
     return s
 
 
@@ -107,12 +110,12 @@ def sight(s: Sheet, p: Part, at: Matrix) -> None:
     p.disc("glass", 0.018, 0.0, at @ frame((0.1475, 0.118, -0.075), "-z"), 8)
 
 
-def shell(s: Sheet, p: Part, at: Matrix) -> None:
+def shell(s: Sheet, p: Part, at: Matrix, body: str = "shell") -> None:
     """Along +Y from the end of its tail."""
     p.disc("dark", 0.015, 0.0, at @ Matrix.Rotation(math.pi, 4, "X"), 8)
     p.lathe([("tail", [(0.015, 0.0), (0.015, 0.125)]),
-             ("shell_rear", [(0.015, 0.125), (0.026, 0.165), (0.038, 0.225), (0.0415, 0.265)]),
-             ("shell", [(0.0415, 0.265), (0.0415, 0.290), (0.037, 0.340), (0.026, 0.390)]),
+             (f"{body}_rear", [(0.015, 0.125), (0.026, 0.165), (0.038, 0.225), (0.0415, 0.265)]),
+             (body, [(0.0415, 0.265), (0.0415, 0.290), (0.037, 0.340), (0.026, 0.390)]),
              ("fuse", [(0.026, 0.390), (0.022, 0.415), (0.012, 0.435), (0.008, 0.440), (0.0, 0.440)])], at, 10)
     for i in range(6):
         p.box((-0.0025, 0.004, 0.012), (0.0025, 0.075, 0.041), "fins", at=at @ Matrix.Rotation(math.tau * i / 6, 4, "Y"))
@@ -142,11 +145,13 @@ def main() -> None:
         build(s, part, Matrix.Identity(4))
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
         print(part.name, len(part.faces), "faces")
-    flying = Part("mortar_round", s)
-    shell(s, flying, frame((0, 0, 0.22), "-z"))
-    flying.export(ASSETS / "models" / "entity" / "mortar_round.obj")
-    upright = Part("mortar_round_upright", s)
-    shell(s, upright, Matrix.Identity(4))
+    uprights = {}
+    for name, body in (("mortar_round", "shell"), ("mortar_incendiary_round", "pale")):
+        flying, uprights[name] = Part(name, s), Part(f"{name}_upright", s)
+        shell(s, flying, frame((0, 0, 0.22), "-z"), body)
+        flying.export(ASSETS / "models" / "entity" / f"{name}.obj")
+        shell(s, uprights[name], Matrix.Identity(4), body)
+    upright = uprights["mortar_round"]
     whole = standing(s, "mortar_whole", 58)
     if "preview" in sys.argv:
         place(whole, image)
@@ -155,7 +160,8 @@ def main() -> None:
         render("mortar", [((-1.9, 1.1, 2.3), (0.3, 0.5, 0.3), 45), ((2.6, 1.2, -1.9), (0.5, 0.5, 0.3), 45), ((-0.7, 0.5, 1.2), (-0.5, 0.25, 0.3), 45)])
 
     picture("mortar", [dimmed(whole, 0.85)], tilt=0)
-    picture("mortar_round", [dimmed(upright, 0.62)], tilt=45)
+    for name, part in uprights.items():
+        picture(name, [dimmed(part, 0.62)], tilt=45)
 
 
 main()

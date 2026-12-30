@@ -6,10 +6,12 @@ import com.conasg.overpressure.core.physics.BlastRadii;
 import com.conasg.overpressure.core.physics.BlastWindField;
 import com.conasg.overpressure.core.physics.GroundRumbleModel;
 import com.conasg.overpressure.core.sim.IncendiaryPlanner;
+import com.conasg.overpressure.core.sim.ThermitePiece;
 import com.conasg.overpressure.core.spec.BlastProfile;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.core.spec.BurstGeometry;
 import com.conasg.overpressure.core.visual.FireballCloudModel;
+import com.conasg.overpressure.mc.world.ThermiteSurroundings;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -30,7 +32,7 @@ import java.util.Random;
  * <p>Continuous smoke, mushroom clouds, base surges, Wilson collars, napalm billows, and heavy
  * sinking poison gas are raymarched as true 3D volumetric fields in {@code blast.fsh} using the
  * smoothly interpolated parameters driven here. Lightweight world-space particles handle crisp
- * rising firestorm embers and White Phosphorus smoke ribbons.
+ * rising firestorm embers and Magnesium Thermite smoke ribbons.
  */
 final class ClientBlastInstance {
 
@@ -53,6 +55,10 @@ final class ClientBlastInstance {
         final float shadeVariation;
         final PuffKind kind;
         boolean smoking;
+        /** Whether it hangs over a fire, which lights it. */
+        boolean byFire;
+        /** How thick it is, up to 1. */
+        float thick = 1.0f;
         int age;
         final int maxAge;
         float r, g, b;
@@ -84,7 +90,7 @@ final class ClientBlastInstance {
                 return Math.min(1.0f, (1.0f - t) * 5.0f);
             }
             float base = kind == PuffKind.EMBER ? 0.96f : 0.82f;
-            return Math.max(0.0f, base * fadeIn * fadeOut * globalFade);
+            return Math.max(0.0f, base * thick * fadeIn * fadeOut * globalFade);
         }
     }
 
@@ -93,6 +99,7 @@ final class ClientBlastInstance {
     /** Only HE stockpile-sized blasts (~20 t TNT) roll up into a mushroom; warheads throw earth and smoke. */
     private static final double HE_MUSHROOM_ENERGY_MJ = 84_000.0;
     private static final int MAX_DEBRIS_PUFFS = 700;
+    private static final int MOST_THERMITE_PUFFS = 1800;
     /** Blocks per tick squared; 20 blocks/s^2, matching the thrown earth in {@code blast.fsh}. */
     private static final double DEBRIS_GRAVITY = 0.05;
 
@@ -103,7 +110,14 @@ final class ClientBlastInstance {
     final Random rng;
 
     final List<CloudPuff> puffs = new ArrayList<>();
-    final List<IncendiaryPlanner.WpStreamer> wpStreamers;
+    /** Burning pieces of magnesium thermite, in the air and on the ground. */
+    final List<ThermitePiece> thermite = new ArrayList<>();
+    private final boolean isThermite;
+    private final boolean rains;
+    /** Share of the pieces that are still in the air, and how far above the burst they are on average. */
+    private final int pieces;
+    private double glow;
+    private double glowsAt;
 
     int ageTicks = 0;
     final int maxAgeTicks;
@@ -141,6 +155,8 @@ final class ClientBlastInstance {
         this.blastId = payload.blastId();
         this.spec = reconstructSpec(payload);
         this.radii = BlastPhysics.characteristicRadii(spec);
+        this.isThermite = spec.profile().plumeStyle() == BlastProfile.PlumeStyle.THERMITE_RAIN;
+        this.rains = isThermite && IncendiaryPlanner.rains(spec);
         this.rng = new Random(payload.seed() ^ 0x4F56_5052L);
 
         byte flags = payload.visualFlags();
@@ -189,8 +205,8 @@ final class ClientBlastInstance {
             baseLife = 280; // 14s bright upper-atmosphere EMP aurora
         } else if (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.TOXIC_MIST) {
             baseLife = 460;
-        } else if (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.WHITE_PHOSPHORUS_RAIN) {
-            baseLife = 300;
+        } else if (spec.profile().plumeStyle() == BlastProfile.PlumeStyle.THERMITE_RAIN) {
+            baseLife = 460;
         } else if (isTinyBurst) {
             baseLife = 46; // ~2.3s crisp pop
         } else if (!isMushroomScale) {
@@ -198,6 +214,7 @@ final class ClientBlastInstance {
         } else {
             baseLife = (int) Math.round(220.0 + 185.0 * Math.pow(plumeScale, 0.80));
         }
+        this.pieces = Math.max(1, isThermite ? IncendiaryPlanner.planThermite(spec).size() : 1);
         this.maxAgeTicks = Math.min(1650, baseLife);
 
         this.visualModel = FireballCloudModel.of(spec, radii, plumeScale, maxAgeTicks / 20.0,
@@ -227,12 +244,9 @@ final class ClientBlastInstance {
         this.minTerrainDrop = dropOut[0];
 
         if (!containedUnderground && !highAltEmp
-                && spec.profile().plumeStyle() == BlastProfile.PlumeStyle.WHITE_PHOSPHORUS_RAIN) {
-            double wx = (((spec.seed() & 0xFF) / 255.0) - 0.5) * 1.6;
-            double wz = ((((spec.seed() >> 8) & 0xFF) / 255.0) - 0.5) * 1.6;
-            this.wpStreamers = IncendiaryPlanner.planWhitePhosphorusRain(spec, new Vec3(wx, 0.0, wz));
-        } else {
-            this.wpStreamers = List.of();
+                && spec.profile().plumeStyle() == BlastProfile.PlumeStyle.THERMITE_RAIN) {
+            IncendiaryPlanner.planThermite(spec).forEach(plan -> thermite.add(new ThermitePiece(plan)));
+            glow = 1.0;
         }
 
         if (!containedUnderground) {
@@ -251,10 +265,10 @@ final class ClientBlastInstance {
      * Volumetric shader regime ID passed to {@code blast.fsh}:
      * {@code -1 = none}, {@code 0 = dust column/pop}, {@code 1 = mushroom cloud},
      * {@code 2 = napalm oily smoke}, {@code 3 = heavy sinking toxic gas},
-     * {@code 4 = high-altitude EMP}, {@code 5 = WP overhead burst}.
+     * {@code 4 = high-altitude EMP}, {@code 5 = thermite overhead burst}.
      */
     int volumetricStyle() {
-        if (containedUnderground) {
+        if (containedUnderground || (isThermite && ageTicks > maxAgeTicks)) {
             return -1;
         }
         if (highAltEmp) {
@@ -263,7 +277,7 @@ final class ClientBlastInstance {
         return switch (spec.profile().plumeStyle()) {
             case TOXIC_MIST, TACTICAL_SMOKE -> 3;
             case NAPALM_OILY -> 2;
-            case WHITE_PHOSPHORUS_RAIN -> 5;
+            case THERMITE_RAIN -> 5;
             case NUCLEAR_MUSHROOM -> 1;
             case KINETIC_DUST -> 0;
             case CONVENTIONAL_HE -> isMushroomScale ? 1 : 0;
@@ -297,7 +311,7 @@ final class ClientBlastInstance {
 
     boolean tick(ClientLevel level) {
         ageTicks++;
-        if (ageTicks > maxAgeTicks && puffs.isEmpty()) {
+        if (ageTicks > maxAgeTicks && puffs.isEmpty() && thermite.isEmpty()) {
             return true;
         }
 
@@ -331,13 +345,14 @@ final class ClientBlastInstance {
         torusMinorR = s.capMinorRadius();
         coreHeat = s.coreHeat();
 
+        burnThermite(level);
         if (ageTicks <= maxAgeTicks * 0.55) {
-            emitEmbersAndWpTrails(simRate);
+            emitEmbers(simRate);
         }
         applyClientPlayerWind(level, ageSeconds);
         updatePuffs();
 
-        return ageTicks > maxAgeTicks && puffs.isEmpty();
+        return ageTicks > maxAgeTicks && puffs.isEmpty() && thermite.isEmpty();
     }
 
     /**
@@ -379,11 +394,43 @@ final class ClientBlastInstance {
     }
 
     float globalFade(float partialTick) {
+        if (isThermite) {
+            // High up there is only the smoke of the pieces. On the ground a puff from the burst hangs about for a moment
+            float seconds = (ageTicks + partialTick) / 20.0f;
+            return rains ? 0.0f : Math.max(0.0f, Math.min(1.0f, 1.6f - seconds * 0.35f));
+        }
         float t = (ageTicks + partialTick) / maxAgeTicks;
         if (t <= 0.72f) {
             return 1.0f;
         }
         return Math.max(0.0f, 1.0f - (t - 0.72f) / 0.28f);
+    }
+
+    /** Smoke that burning thermite still gives off must not fade along with the burst. */
+    float puffFade(float partialTick) {
+        return isThermite ? 1.0f : globalFade(partialTick);
+    }
+
+    /** The flash as the shell bursts open, from 1 to 0. */
+    float thermiteFlash(float partialTick) {
+        return isThermite ? Math.max(0.0f, 1.0f - (ageTicks + partialTick) / 9.0f) : 0.0f;
+    }
+
+    /** How brightly a puff shines by itself: only fresh smoke, right beside the burning thermite. */
+    float ownLight(CloudPuff puff, float partialTick) {
+        float old = (puff.age + partialTick) / puff.maxAge;
+        return isThermite ? Math.max(0.95f * (1.0f - old * 3.0f), (puff.byFire ? 0.6f : 0.5f) * (1.0f - 0.7f * old)) : 0.0f;
+    }
+
+    /** Several at once must not light the land several times over. */
+    static float shareOfLight(List<ClientBlastInstance> blasts, ClientBlastInstance one) {
+        long burning = blasts.stream().filter(b -> b.isThermite && b.glow > 0.05).count();
+        return one.isThermite && burning > 1 ? (float) Math.pow((double) burning, -0.8) : 1.0f;
+    }
+
+    /** Where the light comes from, above the place of the burst: it sinks with the burning pieces. */
+    double lightHeight(FireballCloudModel.State state) {
+        return isThermite ? glowsAt : state.fireballCenterY();
     }
 
     float skyGlowStrength(float partialTick) {
@@ -411,6 +458,11 @@ final class ClientBlastInstance {
         if (volumetricStyle() == 0) {
             // A chemical detonation lights its surroundings for an instant; the fire after it is far dimmer
             return (float) (yieldBoost * Math.min(1.15, lum) * Math.exp(-ageSec / 0.11));
+        }
+        if (isThermite) {
+            // Its pieces light up the land for as long as they are in the air
+            double flicker = 0.92 + 0.08 * Math.sin(ageSec * 23.0) * Math.sin(ageSec * 7.3);
+            return (float) (flicker * (0.75 * Math.sqrt(glow) + 0.5 * Math.exp(-ageSec * 3.0)));
         }
         return (float) (yieldBoost * Math.min(1.15, lum) * Math.exp(-ageSec * (1.35 / Math.pow(plumeScale, 0.25))));
     }
@@ -493,7 +545,7 @@ final class ClientBlastInstance {
         BlastProfile.FieldType ft = spec.profile().fieldType();
         boolean usesServerAcoustics = !containedUnderground && !highAltEmp
                 && ft != BlastProfile.FieldType.NAPALM_FIRE
-                && ft != BlastProfile.FieldType.WHITE_PHOSPHORUS
+                && ft != BlastProfile.FieldType.THERMITE
                 && ft != BlastProfile.FieldType.TOXIC_GAS
                 && ft != BlastProfile.FieldType.TACTICAL_SMOKE;
 
@@ -516,7 +568,7 @@ final class ClientBlastInstance {
         if (highAltEmp) {
             return;
         }
-        if (ft == BlastProfile.FieldType.NAPALM_FIRE || ft == BlastProfile.FieldType.WHITE_PHOSPHORUS) {
+        if (ft == BlastProfile.FieldType.NAPALM_FIRE || ft == BlastProfile.FieldType.THERMITE) {
             return;
         }
         float rumble = (float) Math.min(0.45, distAtten * 0.14 * Math.log1p(plumeScale * 2.0));
@@ -554,7 +606,7 @@ final class ClientBlastInstance {
     private void spawnInitialEmbers() {
         BlastProfile.PlumeStyle style = spec.profile().plumeStyle();
         if (style == BlastProfile.PlumeStyle.TOXIC_MIST
-                || style == BlastProfile.PlumeStyle.WHITE_PHOSPHORUS_RAIN
+                || style == BlastProfile.PlumeStyle.THERMITE_RAIN
                 || style == BlastProfile.PlumeStyle.KINETIC_DUST
                 || maritimeSteam) {
             return;
@@ -656,30 +708,63 @@ final class ClientBlastInstance {
         }
     }
 
-    private void emitEmbersAndWpTrails(double simRate) {
-        BlastProfile.PlumeStyle style = spec.profile().plumeStyle();
-
-        // White phosphorus trailing white smoke along each falling incendiary streamer
-        if (style == BlastProfile.PlumeStyle.WHITE_PHOSPHORUS_RAIN) {
-            int maxPuffs = 260;
-            double ageSec = ageTicks / 20.0;
-            int stride = Math.max(1, wpStreamers.size() / 24);
-            for (int i = (ageTicks % stride); i < wpStreamers.size() && puffs.size() < maxPuffs; i += stride) {
-                IncendiaryPlanner.WpStreamer st = wpStreamers.get(i);
-                if (ageTicks >= st.lifetimeTicks()) {
-                    continue;
-                }
-                Vec3 pos = st.positionAt(ageSec);
-                CloudPuff p = new CloudPuff(pos.x(), pos.y(), pos.z(),
-                        0.65f, 2.8f, 85, PuffKind.SMOKE_TRAIL, rng);
-                p.vy = 0.028;
-                p.r = 0.94f * p.shadeVariation;
-                p.g = 0.96f * p.shadeVariation;
-                p.b = 0.98f * p.shadeVariation;
-                puffs.add(p);
-            }
+    /** In the air each piece draws a thick white line behind it. On the ground it gives off smoke until it has burnt away. */
+    private void burnThermite(ClientLevel level) {
+        if (thermite.isEmpty()) {
             return;
         }
+        ThermiteSurroundings around = new ThermiteSurroundings(level);
+        int turn = 0;
+        for (ThermitePiece piece : thermite) {
+            piece.tick(around);
+            turn++;
+            if (!piece.isBurning()) {
+                continue;
+            }
+            if (!piece.isLying() && rains && ageTicks > 14) {
+                if ((turn + ageTicks) % 4 == 0 && puffs.size() < MOST_THERMITE_PUFFS) {
+                    smoke(piece.at(), 0.30f, 1.30f, 52, 0.004);
+                    puffs.getLast().thick = 0.38f;
+                }
+            } else if (!piece.isLying()) {
+                if (puffs.size() < MOST_THERMITE_PUFFS && (!rains || (turn + ageTicks) % 2 == 0)) {
+                    // Two to a tick while it is fast, so that the line has no gaps
+                    int each = piece.at().distanceTo(piece.at(0)) > 0.55 ? 2 : 1;
+                    for (int i = 0; i < each; i++) {
+                        smoke(piece.at((i + 1.0) / each), 0.35f, 1.9f, 70, 0.012);
+                    }
+                }
+            } else if ((turn * 5 + ageTicks) % (rains ? 16 : 9) == 0 && puffs.size() < MOST_THERMITE_PUFFS) {
+                smoke(piece.at().add(0, 0.25, 0), 0.4f, (float) (1.2 + 1.3 * piece.left()), 60, 0.055);
+            }
+        }
+        thermite.removeIf(ThermitePiece::isOut);
+        double height = 0;
+        int flying = 0;
+        for (ThermitePiece piece : thermite) {
+            if (piece.isBurning() && !piece.isLying()) {
+                height += piece.at().y() - spec.origin().y();
+                flying++;
+            }
+        }
+        double share = (double) flying / pieces;
+        glow += (share - glow) * 0.15;
+        glowsAt = flying == 0 ? glowsAt : glowsAt + (height / flying - glowsAt) * 0.3;
+    }
+
+    private void smoke(Vec3 at, float from, float to, int life, double rises) {
+        CloudPuff p = new CloudPuff(at.x() + (rng.nextDouble() - 0.5) * 0.15, at.y(), at.z() + (rng.nextDouble() - 0.5) * 0.15,
+                from, to, life + rng.nextInt(20), PuffKind.SMOKE_TRAIL, rng);
+        p.vy = rises;
+        p.byFire = rises > 0.03;
+        p.r = Math.min(1.0f, 0.94f * p.shadeVariation);
+        p.g = Math.min(1.0f, 0.96f * p.shadeVariation);
+        p.b = Math.min(1.0f, 0.98f * p.shadeVariation);
+        puffs.add(p);
+    }
+
+    private void emitEmbers(double simRate) {
+        BlastProfile.PlumeStyle style = spec.profile().plumeStyle();
 
         // Hot rising embers drawn up the stem of nuclear, heavy HE, and napalm firestorms
         if ((isNuclear || style == BlastProfile.PlumeStyle.NAPALM_OILY || isMushroomScale)

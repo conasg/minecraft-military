@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.mc.mortar.MortarEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleHowitzer;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
@@ -78,9 +79,13 @@ public class CruiseMissileItem extends Item {
         } else if (stack.is(ModernWarfareRegistries.TACTICAL_MISSILE)) {
             return new HighExplosiveWarhead(PodKind.MISSILE.power(), PodKind.MISSILE.radius(), true);
         } else if (stack.is(ModernWarfareRegistries.HOWITZER_SHELL)) {
-            return new HighExplosiveWarhead(VehicleHowitzer.SHELL_POWER, VehicleHowitzer.SHELL_RADIUS, true);
+            return VehicleHowitzer.warhead(ShellKind.HOWITZER);
         } else if (stack.is(ModernWarfareRegistries.MORTAR_ROUND)) {
-            return MortarEntity.warhead();
+            return MortarEntity.warhead(false);
+        } else if (stack.is(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND)) {
+            return MortarEntity.warhead(true);
+        } else if (stack.is(ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL)) {
+            return VehicleHowitzer.warhead(ShellKind.THERMITE);
         }
         return stack.getItem() instanceof CruiseMissileItem missile ? missile.createWarhead() : new MarkerWarhead();
     }

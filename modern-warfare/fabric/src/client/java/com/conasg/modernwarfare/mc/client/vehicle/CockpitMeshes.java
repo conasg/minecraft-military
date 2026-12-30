@@ -518,6 +518,7 @@ final class CockpitMeshes {
         return switch (kind) {
             case ARMOUR_PIERCING, FLAK_PIERCING -> "AP";
             case EXPLOSIVE, HOWITZER, FLAK -> "HE";
+            case THERMITE -> "INC";
             case BULLET -> "MG";
             case MISSILE -> "TOW";
             default -> kind.name();
@@ -1002,7 +1003,7 @@ final class CockpitMeshes {
         c.text(Component.translatable("panel.modern_warfare.howitzer." + mission.snag.name().toLowerCase(Locale.ROOT)).getString(),
                 left, top - 0.018, 0.018, 0.25, -1, colour);
         int shells = pose.rounds.getOrDefault(pose.kind, 0);
-        c.text("SHELLS " + shells, right, top - 0.018, 0.013, 0.13, 1, shells == 0 ? RED : WHITE);
+        c.text(name(pose.kind) + " SHELLS " + shells, right, top - 0.018, 0.013, 0.13, 1, shells == 0 ? RED : WHITE);
         c.rect(left, top - 0.034, right - left, 0.0015, FAINT);
 
         double x = left + 0.052;

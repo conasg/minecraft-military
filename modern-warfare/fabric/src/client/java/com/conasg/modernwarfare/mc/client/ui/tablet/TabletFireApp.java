@@ -45,6 +45,7 @@ public final class TabletFireApp implements TabletApp {
     private static final String ALL = "fire:all";
     private static final String STOW = "fire:stow";
     private static final String TOGETHER = "fire:together";
+    private static final String ROUND = "fire:round";
     private static final String ROUTE = "fire:route";
     private static final String UNDO = "fire:route_undo";
     private static final String CLEAR = "fire:route_clear";
@@ -325,7 +326,11 @@ public final class TabletFireApp implements TabletApp {
             drawMortar(c, s, s.wheels(), px, py, pw, y + mapH, ctx);
             return;
         }
-        c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : s.howitzer() ? "SHELLS" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
+        if (s.howitzer()) {
+            c.button(ROUND, px, py - 3, 84, 13, s.burns() ? "INCENDIARY" : "EXPLOSIVE", s.burns() ? AMBER : GREEN, false, ctx.isHovered(ROUND), 1,
+                    "Click to change between explosive\nand incendiary shells");
+        }
+        c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : s.howitzer() ? "" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
         c.drawRightText(px + pw, py, s.rockets() + "/" + s.tubes(), s.rockets() > 0 ? WHITE : RED, 1);
         py += 11;
         c.drawBar(px, py, pw, 5, s.tubes() == 0 ? 0 : (float) s.rockets() / s.tubes(), AMBER, BG_DARK, BORDER_DIM);
@@ -520,6 +525,7 @@ public final class TabletFireApp implements TabletApp {
             case ALL -> ask(s.firing() ? Order.STOP : Order.FIRE_ALL, 0, 0);
             case STOW -> ask(Order.STOW, 0, 0);
             case TOGETHER -> ask(Order.FIRE_TOGETHER, 0, 0);
+            case ROUND -> ask(Order.CHANGE_ROUND, 0, 0);
             case ROUTE -> route.drawing = !route.drawing && s.problem() != Problem.NO_TARGET;
             case UNDO -> route.undo(new PlaneChart(s));
             case CLEAR -> route.clear(new PlaneChart(s));

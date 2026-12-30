@@ -168,7 +168,7 @@ public final class FireballCloudModel {
             case NUCLEAR_MUSHROOM -> 0.08;
             case NAPALM_OILY -> 0.82;
             case CONVENTIONAL_HE -> clamp(0.58 - profile.thermalFraction(), 0.25, 0.56);
-            case WHITE_PHOSPHORUS_RAIN -> 0.15;
+            case THERMITE_RAIN -> 0.15;
             case KINETIC_DUST, TOXIC_MIST, TACTICAL_SMOKE -> 0.0;
         };
         // Burning aviation kerosene / petrol produces iconic rich black curling smoke around the orange fireball.

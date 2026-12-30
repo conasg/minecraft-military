@@ -12,6 +12,8 @@ import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.Together;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.ThermiteWarhead;
+import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.BallisticLaunches;
 import com.conasg.modernwarfare.mc.flight.Conv;
@@ -75,11 +77,22 @@ public final class VehicleHowitzer extends FireControl {
         this.gun = gun;
     }
 
+    public static Warhead warhead(ShellKind kind) {
+        return kind.burns() ? ThermiteWarhead.HOWITZER : new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+    }
+
+    /** Changes over to its other shells, and stops a mission that was meant for the old ones. */
+    @Override
+    public void changeRound() {
+        stopFiring();
+        turret.changeShells();
+    }
+
     @Override
     public Snag snag() {
         if (turret.isBroken()) {
             return Snag.BROKEN;
-        } else if (turret.gun().rounds(ShellKind.HOWITZER) == 0) {
+        } else if (turret.gun().rounds(turret.gun().chosen()) == 0) {
             return Snag.EMPTY;
         } else if (turret.hands() != SightControl.Hands.NOBODY) {
             return Snag.AT_SIGHT;
@@ -251,7 +264,7 @@ public final class VehicleHowitzer extends FireControl {
         stopFiring();
         if (plan != null && (snag == Snag.NONE || snag == Snag.LOADING || snag == Snag.OFF_AIM)) {
             stowing = false;
-            together = new Together(shortest, longest, Math.min(Together.MOST, turret.gun().rounds(ShellKind.HOWITZER)));
+            together = new Together(shortest, longest, Math.min(Together.MOST, turret.gun().rounds(turret.gun().chosen())));
         }
     }
 
@@ -290,7 +303,7 @@ public final class VehicleHowitzer extends FireControl {
             salvo.keepUp(now, turret.ticksToLoad());
             GunMission next = salvo.isOver() ? null
                     : GunMission.lasting(state, turret.spec(), gun, Conv.core(target), salvo.seconds()).orElse(null);
-            if (next == null || turret.gun().rounds(ShellKind.HOWITZER) == 0 || !turret.isManned()) {
+            if (next == null || turret.gun().rounds(turret.gun().chosen()) == 0 || !turret.isManned()) {
                 together = null;
             } else {
                 laid = next;
@@ -310,22 +323,24 @@ public final class VehicleHowitzer extends FireControl {
         if (target == null) {
             return;
         }
+        ShellKind kind = turret.gun().chosen();
         VehicleState state = vehicle.state();
         Vec3 way = state.rotation().rotate(turret.direction());
         Vec3 muzzle = state.toWorld(turret.muzzle());
-        GunMission.Shot shot = GunMission.shoot(muzzle, Math.asin(Math.clamp(way.y(), -1, 1)), Conv.core(target), gun, random).orElse(null);
+        GunMission.Shot shot = GunMission.shootOver(muzzle, Math.asin(Math.clamp(way.y(), -1, 1)), Conv.core(target),
+                warhead(kind).fuzeHeight(), gun, random).orElse(null);
         if (shot == null) {
             return;
         }
         BallisticConfig flight = shot.arc().flight();
         var shell = BallisticLaunches.spawn(level, Conv.mc(muzzle),
                 new BallisticSolver.Solution(shot.arc().loft(), shot.bearing(), shot.arc().seconds(), muzzle.y(), shot.aim()),
-                shot.aim(), flight, ModernWarfareRegistries.HOWITZER_SHELL, new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true),
+                shot.aim(), flight, kind.burns() ? ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL : ModernWarfareRegistries.HOWITZER_SHELL, warhead(kind),
                 new LevelTerrainSampler(level), team);
         RocketTracks.follow(shell.missionId(), vehicle);
-        ShellPayloads.tell(level, Conv.mc(muzzle), new ShellPayloads.Shot(ShellPayloads.LOBBED, vehicle.getId(), ShellKind.HOWITZER,
+        ShellPayloads.tell(level, Conv.mc(muzzle), new ShellPayloads.Shot(ShellPayloads.LOBBED, vehicle.getId(), kind,
                 Conv.mc(muzzle), Conv.mc(way)));
-        turret.recoil(level, state, ShellKind.HOWITZER, muzzle);
+        turret.recoil(level, state, kind, muzzle);
         settled = now + SHAKES;
         left = Math.max(0, left - 1);
         if (together != null) {
@@ -341,13 +356,13 @@ public final class VehicleHowitzer extends FireControl {
                 : plan == null ? s.position().horizontalDistance(Conv.core(target)) < gun.nearest() * 1.2
                         ? FirePayloads.Problem.TOO_NEAR : FirePayloads.Problem.TOO_FAR
                 : hill != null ? FirePayloads.Problem.HILL : FirePayloads.Problem.NONE;
-        int rounds = turret.gun().rounds(ShellKind.HOWITZER);
+        int rounds = turret.gun().rounds(turret.gun().chosen());
         int atOnce = plan == null ? 0 : Math.min(rounds, Together.count(shortest, longest, turret.ticksPerRound()));
         return new FirePayloads.Status(FirePayloads.Link.OK, vehicle.getName().getString(), s.position().x(), s.position().z(),
-                Math.atan2(way.x(), way.z()), rounds, turret.spec().room(ShellKind.HOWITZER), null, false, false,
+                Math.atan2(way.x(), way.z()), rounds, turret.spec().room(turret.gun().chosen()), null, false, false,
                 VehicleLauncher.CraneUse.NONE, snag(), isFiring(), (laid != null || stowing) && !isOnAim(), isOnAim(), false, 0, problem,
                 target == null ? BlockPos.ZERO : BlockPos.containing(target), hill == null ? BlockPos.ZERO : BlockPos.containing(hill),
                 gun.nearest(), gun.furthest(), plan == null ? 0 : plan.range(), plan == null ? 0 : plan.arc().seconds(),
-                plan == null ? 0 : plan.scatter(), hits(), true, atOnce, false);
+                plan == null ? 0 : plan.scatter(), hits(), true, atOnce, false, null, List.of(), turret.gun().chosen().burns());
     }
 }

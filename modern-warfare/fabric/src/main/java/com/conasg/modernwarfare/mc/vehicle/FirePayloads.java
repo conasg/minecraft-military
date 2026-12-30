@@ -33,7 +33,7 @@ public final class FirePayloads {
     private static final StreamCodec<RegistryFriendlyByteBuf, List<BlockPos>> PLACES =
             BlockPos.STREAM_CODEC.<RegistryFriendlyByteBuf>cast().apply(ByteBufCodecs.list(64));
 
-    public enum Order { ASK, TARGET, LAY, JACKS_DOWN, JACKS_UP, STOW, CRANE, FIRE_ONE, FIRE_ALL, STOP, FIRE_TOGETHER }
+    public enum Order { ASK, TARGET, LAY, JACKS_DOWN, JACKS_UP, STOW, CRANE, FIRE_ONE, FIRE_ALL, STOP, FIRE_TOGETHER, CHANGE_ROUND }
 
     /** Whether the tablet can hear its launcher. */
     public enum Link { NOT_PAIRED, OUT_OF_REACH, OK }
@@ -128,13 +128,14 @@ public final class FirePayloads {
      * @param plane    whether it is a plane with cruise missiles
      * @param wheels   for a mortar, how to turn its wheels, else null
      * @param route    where a plane's cruise missiles go round by
+     * @param burns    whether a howitzer has magnesium thermite chosen
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                          @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
                          double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
-                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels, List<BlockPos> route)
+                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels, List<BlockPos> route, boolean burns)
             implements CustomPacketPayload {
         public static final Type<Status> TYPE = new Type<>(ModernWarfare.id("launcher_status"));
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
@@ -147,14 +148,14 @@ public final class FirePayloads {
                double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
                boolean howitzer, int atOnce, boolean plane) {
             this(link, name, x, z, heading, rockets, tubes, pod, hasJacks, usesPods, crane, snag, firing, laying, onAim, jacksWanted, jacks, problem,
-                    target, hill, nearest, furthest, range, seconds, scatter, hits, howitzer, atOnce, plane, null, List.of());
+                    target, hill, nearest, furthest, range, seconds, scatter, hits, howitzer, atOnce, plane, null, List.of(), false);
         }
 
         public static Status mortar(String name, double x, double z, double heading, Problem problem, BlockPos target, double range,
                                     double seconds, double scatter, List<BlockPos> hits, Wheels wheels) {
             return new Status(Link.OK, name, x, z, heading, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false,
                     false, problem == Problem.NONE && wheels.isSet(), false, 0, problem, target, BlockPos.ZERO, MortarArc.NEAREST, MortarArc.FURTHEST,
-                    range, seconds, scatter, hits, false, 0, false, wheels, List.of());
+                    range, seconds, scatter, hits, false, 0, false, wheels, List.of(), false);
         }
 
         static Status without(Link link) {
@@ -198,6 +199,7 @@ public final class FirePayloads {
                 buf.writeBoolean(s.wheels.reaches);
             }
             PLACES.encode(buf, s.route);
+            buf.writeBoolean(s.burns);
         }
 
         private static Status read(RegistryFriendlyByteBuf buf) {
@@ -207,7 +209,7 @@ public final class FirePayloads {
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readEnum(Problem.class),
                     buf.readBlockPos(), buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
                     buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
-                    buf.readBoolean() ? new Wheels(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean()) : null, PLACES.decode(buf));
+                    buf.readBoolean() ? new Wheels(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean()) : null, PLACES.decode(buf), buf.readBoolean());
         }
 
         @Nullable
@@ -320,6 +322,7 @@ public final class FirePayloads {
             case FIRE_ALL -> launcher.fireAll();
             case FIRE_TOGETHER -> launcher.fireTogether();
             case STOP -> launcher.fire(0);
+            case CHANGE_ROUND -> launcher.changeRound();
         }
         return launcher.status();
     }

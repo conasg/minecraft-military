@@ -257,13 +257,13 @@ public final class ShellEffects {
         }
         double away = ears(mc).distanceTo(shot.muzzle());
         boolean big = shot.kind().recoil() > 0;
-        boolean howitzer = shot.kind() == ShellKind.HOWITZER;
+        boolean howitzer = shot.kind().isHowitzer();
         if (gun != null && big) {
             gun.kick(Conv.core(shot.muzzle()));
             inside = mc.player.getVehicle() == gun.vehicle() && mc.options.getCameraType().isFirstPerson();
             FLASHES.add(new Flash(Muzzle.of(gun, false), shot.muzzle(), BIG_FLASH));
             muzzleBlast(mc.level, shot.muzzle(), shot.velocity().normalize());
-            if (shot.kind() == ShellKind.HOWITZER) { // its brake throws half of it out to the sides
+            if (howitzer) { // its brake throws half of it out to the sides
                 brakeBlast(shot.muzzle(), shot.velocity().normalize());
             }
             if (away < SHAKES) {

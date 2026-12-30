@@ -109,6 +109,11 @@ public record ImpactReport(
         return new ImpactReport(WarheadType.THERMOBARIC, center, 0, tntKg, true, impactVelocity, 0, 0, ChemicalAgent.NONE);
     }
 
+    /** {@code power} carries the energy of the bursting charge in megajoules. */
+    public static ImpactReport thermite(Vec3 center, double megajoules, Vec3 impactVelocity) {
+        return new ImpactReport(WarheadType.THERMITE, center, 0, megajoules, false, impactVelocity, 0, 0, ChemicalAgent.NONE);
+    }
+
     public static ImpactReport nuclear(Vec3 center, NuclearSubtype subtype, double yieldTonsTnt,
                                        double fuzeHeight, Vec3 impactVelocity) {
         boolean destroys = subtype != NuclearSubtype.EMP;

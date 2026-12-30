@@ -42,7 +42,7 @@ public record TurretSpec(Vec3 ring, Vec3 trunnion, double muzzle, Vec3 sight, do
 
     /** What the gunner goes through when changing over, starting with what a new turret has chosen. */
     private static final List<ShellKind> ORDER = List.of(ShellKind.EXPLOSIVE, ShellKind.ARMOUR_PIERCING, ShellKind.HEAT,
-            ShellKind.SABOT, ShellKind.HOWITZER, ShellKind.MISSILE, ShellKind.FLAK, ShellKind.FLAK_PIERCING);
+            ShellKind.SABOT, ShellKind.HOWITZER, ShellKind.THERMITE, ShellKind.MISSILE, ShellKind.FLAK, ShellKind.FLAK_PIERCING);
 
     private static final double BEHIND = 100;
 

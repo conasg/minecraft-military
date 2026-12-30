@@ -47,7 +47,9 @@ public enum ShellKind {
     /** 35 mm from an anti-aircraft gun: bursts like {@link #EXPLOSIVE}, and leaves the barrel faster than anything its size. */
     FLAK(560, 26, 30, 100, 0, 1.3, 4.5, 80, 0, 0.01, 0),
     /** Its dart, for whatever drives up to it on the ground. */
-    FLAK_PIERCING(600, 75, 90, 100, 2.8, 0.7, 0, 20, 0, 0.01, 0);
+    FLAK_PIERCING(600, 75, 90, 100, 2.8, 0.7, 0, 20, 0, 0.01, 0),
+    /** The howitzer's other shell. A small charge bursts it open, and burning magnesium and thermite come out. */
+    THERMITE(350, 120, 30, 400, 0.8, 15, 0, 1, 30, 0.4, 42000);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -153,6 +155,16 @@ public enum ShellKind {
     /** Whether it only hangs under a plane. These fly as entities of their own and do their harm in their own way. */
     public boolean isDropped() {
         return this == SEEKER || this == HARM || this == CRUISE || this == BOMB || this == GUIDED_BOMB;
+    }
+
+    /** Whether a howitzer fires it. */
+    public boolean isHowitzer() {
+        return this == HOWITZER || this == THERMITE;
+    }
+
+    /** Whether it sets fire to everything around it and hides it in smoke, instead of knocking it down. */
+    public boolean burns() {
+        return this == THERMITE;
     }
 
     /** Whether it is only a bullet, which does nothing to a vehicle as a whole. */

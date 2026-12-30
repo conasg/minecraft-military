@@ -7,6 +7,8 @@ import com.conasg.modernwarfare.core.mortar.MortarLay;
 import com.conasg.modernwarfare.core.mortar.MortarRound;
 import com.conasg.modernwarfare.core.vehicle.ShellArc;
 import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.ThermiteWarhead;
+import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.overpressure.mc.api.BlastReceiver;
@@ -92,6 +94,9 @@ public final class MortarEntity extends Entity implements BlastReceiver {
     private static final EntityDataAccessor<Integer> DATA_REPORT = SynchedEntityData.defineId(MortarEntity.class, EntityDataSerializers.INT);
     /** Along, left, and 1 if there was a target. */
     private static final EntityDataAccessor<Vector3fc> DATA_LANDING = SynchedEntityData.defineId(MortarEntity.class, EntityDataSerializers.VECTOR3);
+
+    /** Whether the last round dropped in had magnesium thermite in it. */
+    private static final EntityDataAccessor<Boolean> DATA_BURNS = SynchedEntityData.defineId(MortarEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final Random dice = new Random();
     private final MortarRound round = new MortarRound();
@@ -185,6 +190,10 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         return dropped < 0 ? -1 : dropped + partialTick;
     }
 
+    public boolean burns() {
+        return entityData.get(DATA_BURNS);
+    }
+
     private void share() {
         entityData.set(DATA_MIDDLE, (float) lay.middle());
         entityData.set(DATA_TURNED, (float) lay.turned());
@@ -265,7 +274,7 @@ public final class MortarEntity extends Entity implements BlastReceiver {
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 where) {
         ItemStack held = player.getItemInHand(hand);
-        boolean loads = held.is(ModernWarfareRegistries.MORTAR_ROUND);
+        boolean loads = isRound(held);
         boolean tablet = held.getItem() instanceof TacticalTabletItem;
         if (hand != InteractionHand.MAIN_HAND && !loads) {
             return InteractionResult.PASS;
@@ -290,6 +299,10 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         return InteractionResult.SUCCESS;
     }
 
+    private static boolean isRound(ItemStack held) {
+        return held.is(ModernWarfareRegistries.MORTAR_ROUND) || held.is(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND);
+    }
+
     private static void say(Player player, String what) {
         player.sendOverlayMessage(Component.translatable("message.modern_warfare.mortar." + what));
     }
@@ -304,6 +317,7 @@ public final class MortarEntity extends Entity implements BlastReceiver {
             return false;
         }
         round.drop();
+        entityData.set(DATA_BURNS, held.is(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND));
         held.consume(1, player);
         team = TeamManager.teamIdOf(player);
         level.broadcastEntityEvent(this, DROPPED);
@@ -359,11 +373,12 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         double sideways = Math.atan2(spread() * MortarArc.scatterAcross(lay.distance()), lay.distance());
         double heading = lay.heading() + sideways;
         double distance = lay.distance() + spread() * MortarArc.scatterAlong(lay.distance());
-        ShellArc arc = MortarArc.at(distance);
+        ShellArc arc = MortarArc.over(distance, warhead(burns()).fuzeHeight());
         Vec3 from = position().add(Conv.mc(MortarArc.muzzle(heading, distance)));
         Vec3 aim = position().add(Math.sin(heading) * distance, 0, Math.cos(heading) * distance);
         var shell = BallisticLaunches.spawn(level, from, new BallisticSolver.Solution(arc.loft(), heading, arc.seconds(), from.y, Conv.core(aim)),
-                Conv.core(aim), arc.flight(), ModernWarfareRegistries.MORTAR_ROUND, warhead(), new LevelTerrainSampler(level), team);
+                Conv.core(aim), arc.flight(),
+                burns() ? ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND : ModernWarfareRegistries.MORTAR_ROUND, warhead(burns()), new LevelTerrainSampler(level), team);
         RocketTracks.follow(shell.missionId(), this);
         Vec3 way = new Vec3(Math.sin(heading) * Math.cos(arc.loft()), Math.sin(arc.loft()), Math.cos(heading) * Math.cos(arc.loft()));
         ShellPayloads.tell(level, from, new MortarPayloads.Shot(from, way));
@@ -380,8 +395,8 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         return Math.clamp(dice.nextGaussian(), -2.5, 2.5);
     }
 
-    public static HighExplosiveWarhead warhead() {
-        return new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+    public static Warhead warhead(boolean burns) {
+        return burns ? ThermiteWarhead.MORTAR : new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
     }
 
     /** Whether the plate can dig into what is under it. */
@@ -513,6 +528,7 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         builder.define(DATA_DIAL, Float.NaN);
         builder.define(DATA_REPORT, 0);
         builder.define(DATA_LANDING, new Vector3f());
+        builder.define(DATA_BURNS, false);
     }
 
     @Override

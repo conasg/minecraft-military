@@ -117,7 +117,7 @@ public final class DynamicAcousticAudio {
 
     /**
      * Plays a caller-supplied mono 44.1 kHz 16-bit PCM waveform (e.g. specialized Overpressure
-     * Napalm, White Phosphorus, underground seismic thump, or high-altitude EMP bursts) through
+     * Napalm, Magnesium Thermite, underground seismic thump, or high-altitude EMP bursts) through
      * Acoustics' managed OpenAL buffer pool and hardware EFX pipeline.
      */
     public static double playCustomDirect(

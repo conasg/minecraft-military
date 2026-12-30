@@ -899,7 +899,7 @@ float sampleToxicGasVolume(
     return radial * vert * (0.42 + 0.75 * billows) * valleyPool;
 }
 
-float sampleWpBurstVolume(vec3 p, float majorR, float ageSec, float phase, bool cheap) {
+float sampleThermiteBurstVolume(vec3 p, float majorR, float ageSec, float phase, bool cheap) {
     float r = max(4.0, majorR * 1.4 + min(ageSec, 6.0) * 1.1);
     float dBase = length(p) - r;
     float warpAmp = r * 0.30;
@@ -1490,9 +1490,13 @@ void main() {
         if (style == 3 || rawPower < 0.01) continue;
 
         // Light emanates from the (rising) fireball centre, coloured by its blackbody temperature
-        vec3 lightPos = b0.xyz + vec3(0.0, style == 4 ? 0.0 : max(style == 0 ? b1.w * 1.3 : 1.5, b5.x), 0.0);
+        vec3 lightPos = b0.xyz + vec3(0.0, style == 4 ? 0.0 : style == 5 ? b5.x : max(style == 0 ? b1.w * 1.3 : 1.5, b5.x), 0.0);
         vec3 fireHot = b5.y > 1.0 ? blackbody(b5.y) : vec3(1.0, 0.62, 0.25);
         vec3 fireCool = b5.y > 1.0 ? blackbody(max(COOL_TEMP_K, b5.y * 0.55)) : vec3(1.0, 0.40, 0.10);
+        if (style == 5) { // burning thermite is white, however far its light has come
+            fireHot = vec3(1.0, 0.97, 0.90);
+            fireCool = vec3(0.94, 0.93, 0.90);
+        }
 
         // 4a. Raytraced terrain-hugging direct blast illumination (hugs ground, stops at walls/hills/corners!)
         if (hasSceneHit) {
@@ -1541,7 +1545,7 @@ void main() {
             float innerFlare = 1.0 / (1.0 + pow(perpDist / rInner, 2.2));
             float outerAir = 1.0 / (1.0 + pow(perpDist / rOuter, 1.8));
             vec3 airCol = fireHot * innerFlare * 0.40 + fireCool * outerAir * 0.22;
-            float airWeight = rawPower * colFrac * fwdGate * lightBoost;
+            float airWeight = rawPower * colFrac * fwdGate * lightBoost * (style == 5 ? 0.22 : 1.0);
             col += airCol * airWeight;
             if (writeThermalAlpha && style != 3) {
                 bool isNuke = (packed & 64) != 0;
@@ -1792,7 +1796,7 @@ void main() {
             } else if (style == 2) {
                 dens = sampleNapalmVolume(p, capY, majorR, ageSec, i, terrainSpan, phase, false);
             } else if (style == 5) {
-                dens = sampleWpBurstVolume(p, majorR, ageSec, phase, false);
+                dens = sampleThermiteBurstVolume(p, majorR, ageSec, phase, false);
             } else {
                 vec3 dv = sampleGroundBurst(p, capY, majorR, burstR, ageSec, surfaceContact, i, terrainSpan, phase, false);
                 earthShare = dv.z;
@@ -1841,7 +1845,7 @@ void main() {
                         } else if (style == 2) {
                             sd = sampleNapalmVolume(pS, capY, majorR, ageSec, i, terrainSpan, phase, true);
                         } else if (style == 5) {
-                            sd = sampleWpBurstVolume(pS, majorR, ageSec, phase, true);
+                            sd = sampleThermiteBurstVolume(pS, majorR, ageSec, phase, true);
                         } else {
                             sd = sampleGroundBurst(pS, capY, majorR, burstR, ageSec, surfaceContact, i, terrainSpan, phase, true).x;
                         }

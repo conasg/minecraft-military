@@ -171,6 +171,11 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The server runs the wheels and decides who is at the sight. The player's game sends its keys (`MortarPayloads.Crank`) and draws the view from the eyepiece.
 - Sizes in `build_mortar.py` must match `MortarArc` and `MortarRenderer`.
 
+## Incendiary Shells
+- They hold magnesium and thermite, not white phosphorus: no smoke screen, and water does not put a piece out. `ThermitePiece` (`overpressure:core`) is one burning piece. The server and every game fly it for themselves from the seed, so both must tick it the same way. `IncendiaryPlanner.rains` tells a high burst from one on the ground, `ActiveBlastJob` lights the fires, and `ThermiteTest` holds how it falls and burns.
+- `ThermiteWarhead` says how high a shell bursts. Whatever fires one must aim at that height above the target (`GunMission.shootOver`, `MortarArc.over`), or it bursts on its way there. `ThermiteWarheadTest` flies whole shells.
+- The howitzer fires what `Cannon.chosen()` says. Ask `ShellKind.isHowitzer()` or `burns()`, not for one kind.
+
 ## Mines & Charges
 - `core/charge` holds the rules: `ChargeKind` their sizes (must match `build_charges.py`), `Tread` which wheel or track rolls over a mine, `Burial` how deep it sits, `BallFan` whom a Claymore hits. All of them are one `ChargeEntity` (`mc/charge`), and `ChargeEffects` is what they do.
 - What they do to a vehicle is `VehicleDamage.mine` and `breach`. As with a missile's jet, the blast then adds nothing on armour. `ChargeTest` holds the balance.

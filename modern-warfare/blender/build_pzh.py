@@ -63,6 +63,8 @@ def paint() -> Sheet:
         for x in range(2 + y % 8 // 4 * 2, 64, 4):
             mat.rect(x, y, 2, 2, "474d3f").rect(x, y, 1, 1, "596050")
     s.region("yellow", 48, Y + 140, 16, 16, "c9a62e", 0.02)
+    # Incendiary: light red, with a yellow band
+    s.region("pale", 0, Y + 160, 48, 32, "b8675a", 0.03).rows((25, 26, 27), 1.0)
     camouflage(s)
     return s
 
@@ -571,13 +573,13 @@ def insides() -> tuple[Sheet, list[Part]]:
 
 # --- Shells -------------------------------------------------------------------------------------
 
-def a_shell(p: Part, start: float, big: float = 1.0) -> None:
+def a_shell(p: Part, start: float, big: float = 1.0, body: str = "shell") -> None:
     """A 155 mm shell along +Z, from its base."""
     def points(*at):
         return [(r * big, start + z * big) for r, z in at]
     p.disc("base", 0.070 * big, 0.0, frame((0, 0, start), "-z"), 14)
-    p.lathe([("shell", points((0.070, 0.0), (0.077, 0.05))), ("copper", points((0.080, 0.05), (0.080, 0.09))), ("shell", points((0.077, 0.09), (0.077, 0.36))),
-             ("yellow", points((0.077, 0.36), (0.075, 0.40))), ("shell", points((0.075, 0.40), (0.052, 0.58), (0.031, 0.68))),
+    p.lathe([(body, points((0.070, 0.0), (0.077, 0.05))), ("copper", points((0.080, 0.05), (0.080, 0.09))), (body, points((0.077, 0.09), (0.077, 0.36))),
+             ("yellow", points((0.077, 0.36), (0.075, 0.40))), (body, points((0.075, 0.40), (0.052, 0.58), (0.031, 0.68))),
              ("bright", points((0.031, 0.68), (0.026, 0.74), (0.0, 0.77)))], frame((0, 0, 0), "z"), 14)
 
 
@@ -586,14 +588,17 @@ def loading_parts(s: Sheet) -> list[Part]:
     wedge = Part("pzh_breech", s)
     wedge.box((-0.098, -0.098, 0.03), (0.098, 0.098, 0.16), "bright", "chassis")
     wedge.box((-0.05, -0.03, 0.022), (0.05, 0.03, 0.03), "chassis")
-    ready, flying = Part("pzh_round_howitzer", s), Part("howitzer_shell", s)
-    ready.disc("ends", 0.072, 0.0, frame((0, 0, 0), "-z"), 12)
-    ready.lathe([("charge", [(0.072, 0.0), (0.072, 0.34), (0.0, 0.34)])], frame((0, 0, 0), "z"), 12)
-    a_shell(ready, 0.34)
-    a_shell(flying, 0.0, 1.5)
     turn = Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation((0, 0, -0.55))  # things that fly point along -Z
-    flying.faces = [([turn @ v for v in pts], uvs) for pts, uvs in flying.faces]
-    return [wedge, ready, flying]
+    parts = [wedge]
+    for loaded, name, body in (("howitzer", "howitzer_shell", "shell"), ("thermite", "howitzer_incendiary_shell", "pale")):
+        ready, flying = Part(f"pzh_round_{loaded}", s), Part(name, s)
+        ready.disc("ends", 0.072, 0.0, frame((0, 0, 0), "-z"), 12)
+        ready.lathe([("charge", [(0.072, 0.0), (0.072, 0.34), (0.0, 0.34)])], frame((0, 0, 0), "z"), 12)
+        a_shell(ready, 0.34, body=body)
+        a_shell(flying, 0.0, 1.5, body)
+        flying.faces = [([turn @ v for v in pts], uvs) for pts, uvs in flying.faces]
+        parts += [ready, flying]
+    return parts
 
 
 # --- Windows ------------------------------------------------------------------------------------
@@ -706,10 +711,17 @@ def wreck(s: Sheet) -> Part:
 # --- Pictures -----------------------------------------------------------------------------------
 
 def save_pictures() -> None:
-    icon("howitzer_shell", ["................", ".......b........", "......bbb.......", "......bbc.......", "......dee.......", ".....ddeef......",
-                            ".....ddeef......", "....dddeeef.....", "....yyyyyyz.....", "....dddeeef.....", "....dddeeef.....", "....dddeeef.....",
-                            "....dddeeef.....", "....pppppqq.....", "....ddeeeff.....", "................"],
-         {"b": "c4c8c5", "c": "8d918e", "d": "6a7550", "e": "4d5638", "f": "363d27", "y": "d6b232", "z": "97791c", "p": "b9763f", "q": "7f4d27"})
+    picture = ["................", ".......b........", "......bbb.......", "......bbc.......", "......dee.......", ".....ddeef......",
+               ".....ddeef......", "....dddeeef.....", "....yyyyyyz.....", "....dddeeef.....", "....dddeeef.....", "....dddeeef.....",
+               "....dddeeef.....", "....pppppqq.....", "....ddeeeff.....", "................"]
+    same = {"b": "c4c8c5", "c": "8d918e", "y": "d6b232", "z": "97791c", "p": "b9763f", "q": "7f4d27"}
+    icon("howitzer_shell", picture, same | {"d": "6a7550", "e": "4d5638", "f": "363d27"})
+    icon("howitzer_incendiary_shell", picture, same | {"d": "d08a7c", "e": "b8675a", "f": "83443a"})
+    # A heap of silvery filings, with rust-red grains in it
+    icon("magnesium_thermite", ["................", "................", "................", "................", ".......l........", "......lmr.......",
+                                ".....lmmmd......", ".....mrmlmd.....", "....lmmmmrd.....", "...lmmlrmmmd....", "...mrmmmmlmrd...", "..lmmmrmmmmmdd..",
+                                ".lmlmmmmlrmmmrd.", ".dmmrmmmmmmddmd.", "..dddddddddddd..", "................"],
+         {"l": "e3e6e6", "m": "a9afb0", "d": "6c7273", "r": "a8513a"})
 
 
 def main() -> None:

@@ -2,9 +2,11 @@ package com.conasg.modernwarfare.mc.gametest;
 
 import com.conasg.modernwarfare.core.mortar.MortarArc;
 import com.conasg.modernwarfare.core.mortar.MortarRound;
+import com.conasg.modernwarfare.core.warhead.ThermiteWarhead;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
+import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.mortar.MortarEntity;
 import com.conasg.modernwarfare.mc.mortar.MortarEntity.Report;
 import com.conasg.modernwarfare.mc.vehicle.FirePayloads;
@@ -13,11 +15,15 @@ import com.conasg.modernwarfare.mc.vehicle.FirePayloads.Problem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -100,6 +106,78 @@ public final class MortarGameTests {
             rounds(helper).forEach(BallisticMissileEntity::discard);
             player.discard();
             mortar.discard();
+        }).thenSucceed();
+    }
+
+    public void mortarFiresThermite(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        MortarEntity mortar = set(helper, player);
+        ItemStack rounds = new ItemStack(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND, 2);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            use(player, rounds, mortar);
+            check(rounds.getCount() == 1 && mortar.burns(), "one goes in");
+        }).thenWaitUntil(() -> check(!rounds(helper).isEmpty(), "it should fire")).thenExecute(() -> {
+            BallisticMissileEntity shell = rounds(helper).getFirst();
+            check(shell.isClientMortarRound() && shell.isClientThermite() && !shell.isClientTacticalMissile(), "it should look like what it is");
+            shell.discard();
+            player.discard();
+            mortar.discard();
+        }).thenSucceed();
+    }
+
+    private static List<BlockPos> fires(GameTestHelper helper, BlockPos middle, int reach) {
+        return BlockPos.betweenClosedStream(middle.offset(-reach, -4, -reach), middle.offset(reach, 6, reach))
+                .filter(at -> helper.getLevel().getBlockState(at).getBlock() instanceof BaseFireBlock).map(BlockPos::immutable).toList();
+    }
+
+    private static void pave(GameTestHelper helper) {
+        for (int x = 0; x < 9; x++) {
+            for (int z = 0; z < 9; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+    }
+
+    /** Put out, it burns again, until there is nothing left of it. It leaves the ground whole. */
+    public void thermiteLightsAgain(GameTestHelper helper) {
+        pave(helper);
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(new BlockPos(4, 1, 4));
+        helper.startSequence().thenIdle(5).thenExecute(() -> OverpressureBridge.detonateThermite(level, middle.getX() + 0.5, middle.getY() + 0.1,
+                middle.getZ() + 0.5, ThermiteWarhead.MORTAR.megajoules())).thenIdle(80).thenExecute(() -> {
+            check(fires(helper, middle, 14).size() >= 5, "it should burn in many places, not " + fires(helper, middle, 14).size());
+            fires(helper, middle, 14).forEach(at -> level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState()));
+            check(fires(helper, middle, 14).isEmpty(), "all put out");
+        }).thenIdle(30).thenExecute(() -> check(fires(helper, middle, 14).size() >= 4, "it should be alight again, not " + fires(helper, middle, 14).size()))
+                .thenIdle(850).thenExecute(() -> fires(helper, middle, 14).forEach(at -> level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState())))
+                .thenIdle(40).thenExecute(() -> {
+                    check(fires(helper, middle, 14).isEmpty(), "by now it has burnt away");
+                    for (int x = 0; x < 9; x++) {
+                        helper.assertBlockPresent(Blocks.STONE, new BlockPos(x, 0, 4));
+                    }
+                }).thenSucceed();
+    }
+
+    /** Whoever stands beside it burns. Behind stone walls and under a roof nobody does. */
+    public void thermiteStaysOutOfShelter(GameTestHelper helper) {
+        pave(helper);
+        ServerLevel level = helper.getLevel();
+        for (BlockPos at : BlockPos.betweenClosed(new BlockPos(5, 1, 5), new BlockPos(8, 4, 8))) {
+            boolean inside = at.getX() > 5 && at.getX() < 8 && at.getZ() > 5 && at.getZ() < 8 && at.getY() < 4;
+            helper.setBlock(at, inside ? Blocks.AIR : Blocks.STONE);
+        }
+        LivingEntity outside = helper.spawnWithNoFreeWill(EntityTypes.COW, new Vec3(2.5, 1, 4.5));
+        LivingEntity sheltered = helper.spawnWithNoFreeWill(EntityTypes.COW, new Vec3(7, 1, 7));
+        Vec3 burst = helper.absoluteVec(new Vec3(3.5, 1.1, 2.5));
+        helper.startSequence().thenIdle(5).thenExecute(() -> OverpressureBridge.detonateThermite(level, burst.x, burst.y, burst.z,
+                ThermiteWarhead.MORTAR.megajoules())).thenIdle(60).thenExecute(() -> {
+            check(!outside.isAlive() || outside.isOnFire(), "whoever is outside burns");
+            check(sheltered.isAlive() && !sheltered.isOnFire() && sheltered.getHealth() > sheltered.getMaxHealth() * 0.7,
+                    "whoever is inside does not, health " + sheltered.getHealth());
+        // Until all of it has burnt away, or it would set fire to whoever stands here in the next test
+        }).thenIdle(850).thenExecute(() -> {
+            BlockPos middle = BlockPos.containing(burst);
+            fires(helper, middle, 14).forEach(at -> level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState()));
         }).thenSucceed();
     }
 

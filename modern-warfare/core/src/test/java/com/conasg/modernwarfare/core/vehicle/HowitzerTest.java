@@ -99,7 +99,7 @@ class HowitzerTest {
         Together orders = new Together(shortest, longest, Together.MOST);
         Turret turret = new Turret(TURRET);
         Cannon gun = new Cannon(TURRET);
-        gun.setRounds(ShellKind.HOWITZER, 60);
+        gun.setRounds(ShellKind.HOWITZER, 48);
         gun.tick(false, 1);
         List<Double> landings = new ArrayList<>();
         for (long now = 0; now < 4000 && !orders.isOver(); now++) {

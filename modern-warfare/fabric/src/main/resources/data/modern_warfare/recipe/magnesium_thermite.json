@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:raw_iron",
+    "minecraft:glowstone_dust",
+    "minecraft:blaze_powder"
+  ],
+  "result": {
+    "id": "modern_warfare:magnesium_thermite",
+    "count": 2
+  }
+}

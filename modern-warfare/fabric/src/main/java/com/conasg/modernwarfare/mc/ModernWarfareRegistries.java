@@ -544,9 +544,14 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(8), ShellKind.SABOT));
     public static final Item HOWITZER_SHELL = registerItem("howitzer_shell",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.HOWITZER));
+    public static final Item HOWITZER_INCENDIARY_SHELL = registerItem("howitzer_incendiary_shell",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.THERMITE));
+    /** What goes into {@link #HOWITZER_INCENDIARY_SHELL} and {@link #MORTAR_INCENDIARY_ROUND}. */
+    public static final Item MAGNESIUM_THERMITE = registerItem("magnesium_thermite", Item::new);
     /** Folded up; it is set down on the ground and picked up again. */
     public static final Item MORTAR = registerItem("mortar", props -> new MortarItem(props.stacksTo(1)));
     public static final Item MORTAR_ROUND = registerItem("mortar_round", props -> new Item(props.stacksTo(16)));
+    public static final Item MORTAR_INCENDIARY_ROUND = registerItem("mortar_incendiary_round", props -> new Item(props.stacksTo(16)));
     public static final Item CHAIN_GUN_ROUNDS = registerItem("chain_gun_rounds",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.CHAIN_GUN));
     public static final Item FIGHTER_GUN_ROUNDS = registerItem("fighter_gun_rounds",

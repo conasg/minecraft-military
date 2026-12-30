@@ -1559,6 +1559,52 @@ public class VehicleGameTests {
         }).thenSucceed();
     }
 
+    /** Magnesium thermite goes in beside the explosive shells, and one person can change over and fire it from the tablet. */
+    public void vehicleHowitzerChangesShells(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        VehicleEntity gun = VehicleEntity.create(level, Vehicles.PZH);
+        if (gun == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        gun.park(Vec3.atBottomCenterOf(helper.absolutePos(START)), 0.0f);
+        level.addFreshEntity(gun);
+        VehicleTurret turret = turret(gun);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(gun.position().add(-4, 0, 0));
+        BlockPos target = gun.blockPosition().offset(-500, 0, 500);
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL, 2));
+            gun.interact(crew, InteractionHand.MAIN_HAND, gun.position());
+            check(turret.gun().rounds(ShellKind.THERMITE) == 1 && turret.gun().rounds(ShellKind.HOWITZER) == 0, "in it goes, in its own rack");
+            turret.gun().setRounds(ShellKind.THERMITE, 3);
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET));
+            gun.interact(crew, InteractionHand.MAIN_HAND, gun.position());
+            CommsSlotContainer.setTabletItem(crew, crew.getMainHandItem().copy());
+            crew.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            sit(crew, gun, 1);
+            FirePayloads.Status first = FirePayloads.answer(crew, ask(Order.TARGET, target));
+            check(!first.burns() && first.rockets() == 0 && first.snag() == RocketLauncher.Snag.EMPTY, "explosive shells are chosen first, and there are none");
+            FirePayloads.Status changed = FirePayloads.answer(crew, ask(Order.CHANGE_ROUND, target));
+            check(changed.burns() && changed.rockets() == 3 && changed.tubes() == 12, "now the other kind, not " + changed);
+            FirePayloads.answer(crew, ask(Order.LAY, target));
+        }).thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE, "still not ready"))
+                .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ONE, target)))
+                // At once, before it flies out of the land that is loaded
+                .thenWaitUntil(() -> {
+                    List<BallisticMissileEntity> shells = level.getEntitiesOfClass(BallisticMissileEntity.class, gun.getBoundingBox().inflate(40));
+                    check(shells.size() == 1 && shells.getFirst().isClientThermite() && !shells.getFirst().isClientMortarRound()
+                            && !shells.getFirst().isClientTacticalMissile(), "one shell that looks like what it is, not " + shells);
+                    shells.forEach(Entity::discard);
+                }).thenExecute(() -> {
+                    check(turret.gun().rounds(ShellKind.THERMITE) == 2, "out of its own rack");
+                    gun.work(crew, VehiclePayloads.Control.SHELLS);
+                    check(turret.gun().chosen() == ShellKind.HOWITZER, "the switch changes back");
+                    crew.discard();
+                    gun.discard();
+                }).thenSucceed();
+    }
+
     /** Loaded through its door, then aimed and fired from the tablet, first once and then so that all land together. */
     public void vehicleHowitzerFiresFromTheMap(GameTestHelper helper) {
         floor(helper);

@@ -19,7 +19,7 @@ import java.util.SplittableRandom;
  *       atmospheric low-pass filtering strip high-frequency snap, leaving a deep, visceral,
  *       thudding low-frequency boom whose duration and sub-bass weight scale with {@code W^(1/3)}.</li>
  *   <li><b>Profile character:</b> distinct signatures for HE, frag bomblet, thermobaric fuel-air,
- *       bunker buster, napalm canister whoomph, white phosphorus airburst, underground seismic thump,
+ *       bunker buster, napalm canister whoomph, magnesium thermite airburst, underground seismic thump,
  *       high-altitude EMP, and multi-second tactical nuclear blasts.</li>
  * </ul>
  */
@@ -62,7 +62,8 @@ public final class BlastAudioSynthesizer {
         BlastProfile.FieldType fieldType = profile.fieldType();
         boolean isNuclear = profile.doubleFlash();
         boolean isNapalm = fieldType == BlastProfile.FieldType.NAPALM_FIRE;
-        boolean isWp = fieldType == BlastProfile.FieldType.WHITE_PHOSPHORUS;
+        boolean isThermite = fieldType == BlastProfile.FieldType.THERMITE;
+        boolean thermiteRain = isThermite && com.conasg.overpressure.core.sim.IncendiaryPlanner.rains(spec);
         boolean isThermobaric = "thermobaric".equals(profile.id());
         boolean isBomblet = "frag_bomblet".equals(profile.id());
 
@@ -84,7 +85,7 @@ public final class BlastAudioSynthesizer {
             baseDur = 1.8 + Math.min(1.8, 0.25 * logW);
         } else if (isNapalm) {
             baseDur = 2.4 + Math.min(1.4, 0.16 * logW) + echoRoomSec * 0.55;
-        } else if (isWp) {
+        } else if (isThermite) {
             baseDur = 1.8 + Math.min(0.9, 0.10 * logW) + echoRoomSec * 0.55;
         } else {
             baseDur = 0.85 + 0.34 * Math.pow(cbrtW, 0.65) + Math.min(1.1, dist * 0.0028) + echoRoomSec;
@@ -112,11 +113,11 @@ public final class BlastAudioSynthesizer {
         double subDecay = isNuclear ? 1.55 : (isThermobaric ? 0.58 : (0.14 + 0.11 * Math.pow(cbrtW, 0.60) + 0.22 * farFrac));
 
         // Layer weights tuned by profile & distance
-        double crackGain = isNapalm ? 0.08 : (containedUnderground ? 0.05 : (isWp ? 1.15 : (1.15 * (0.30 + 0.70 * closeFrac))));
+        double crackGain = isNapalm ? 0.08 : (containedUnderground ? 0.05 : (isThermite ? 1.15 : (1.15 * (0.30 + 0.70 * closeFrac))));
         double roarGain = isNapalm ? 0.95 : (isThermobaric ? 1.10 : (isNuclear ? 1.25 : 0.95));
-        double subGain = isWp ? 0.22 : (isNapalm ? 0.45 : (isThermobaric ? 1.20 : (isNuclear ? 1.45 : (0.68 + 0.10 * logW))));
+        double subGain = isThermite ? 0.22 : (isNapalm ? 0.45 : (isThermobaric ? 1.20 : (isNuclear ? 1.45 : (0.68 + 0.10 * logW))));
         double debrisGain = (!containedUnderground && !highAltEmp && !isNapalm && dist < 135.0)
-                ? (0.42 * closeFrac * closeFrac * (isBomblet ? 1.15 : (isWp ? 1.4 : 0.9)))
+                ? (0.42 * closeFrac * closeFrac * (isBomblet ? 1.15 : (thermiteRain ? 1.4 : 0.9)))
                 : 0.0;
 
         // Pre-shape two noise streams: warm low-mid blast roar & crisp turbulent rush
@@ -133,8 +134,8 @@ public final class BlastAudioSynthesizer {
         // Pre-generate stochastic debris / shrapnel micro-impacts near the blast
         double[] debris = new double[n];
         if (debrisGain > 0.005) {
-            int pops = isWp ? 42 : (int) Math.min(55, 14 + 5 * logW);
-            double spanSec = isWp ? 1.1 : Math.min(0.85, 0.25 + 0.08 * logW);
+            int pops = thermiteRain ? 42 : (int) Math.min(55, 14 + 5 * logW);
+            double spanSec = thermiteRain ? 1.1 : Math.min(0.85, 0.25 + 0.08 * logW);
             for (int p = 0; p < pops; p++) {
                 double tPop = 0.03 + Math.pow(rng.nextDouble(), 1.35) * spanSec;
                 int start = (int) (tPop * SAMPLE_RATE);

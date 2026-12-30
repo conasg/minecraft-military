@@ -276,6 +276,10 @@ public final class Shells {
             }
         }
         Vec3 burst = where.subtract(way.scale(SHORT));
+        if (shell.kind.burns()) {
+            OverpressureBridge.detonateThermite(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
+            return;
+        }
         OverpressureBridge.detonateShaped(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
     }
 

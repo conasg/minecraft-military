@@ -31,7 +31,7 @@ class BlastPhysicsCalibrationTest {
         arsenal.put("Ballistic (500kg)", BlastSpec.ballisticMissile(origin, scale));
         arsenal.put("Cruise Large (900kg)", BlastSpec.cruiseMissileLarge(origin, scale));
         arsenal.put("Napalm (150MJ)", BlastSpec.napalm(origin, 150.0, scale));
-        arsenal.put("White Phos (150MJ)", BlastSpec.whitePhosphorus(origin, 28.0, 150.0, scale));
+        arsenal.put("White Phos (150MJ)", BlastSpec.thermite(origin, 28.0, 150.0, scale));
         arsenal.put("Toxic Gas (50MJ)", BlastSpec.toxicGas(origin, 50.0, scale));
         arsenal.put("Tactical Nuke (500t)", BlastSpec.tacticalNuke500t(origin, BurstGeometry.SURFACE, scale));
 

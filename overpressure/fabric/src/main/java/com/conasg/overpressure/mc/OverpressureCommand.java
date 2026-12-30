@@ -41,7 +41,7 @@ public final class OverpressureCommand {
     private static final List<String> PRESETS = List.of(
             "bomblet", "drone", "cruise_small", "mirv", "cruise_medium",
             "ballistic", "cruise_large", "airburst", "bunker_buster",
-            "thermobaric", "napalm", "white_phosphorus", "toxic_gas", "tactical_smoke",
+            "thermobaric", "napalm", "thermite", "thermite_shell", "toxic_gas", "tactical_smoke",
             "nuke_500t", "nuke_500t_airburst", "nuke_500t_emp", "nuke_500t_underground",
             "nuke_500t_salted", "nuke_500t_neutron", "nuke_500t_chernobyl"
     );
@@ -331,9 +331,12 @@ public final class OverpressureCommand {
                     .profile(BlastProfile.THERMOBARIC).worldScale(scale).seed(seed).build();
             case "napalm" -> BlastSpec.builder(origin).energyMJ(200.0)
                     .profile(BlastProfile.NAPALM).worldScale(scale).seed(seed).build();
-            case "white_phosphorus" -> BlastSpec.builder(origin.add(0, 26, 0)).energyMJ(150.0)
+            case "thermite" -> BlastSpec.builder(origin.add(0, 26, 0)).energyMJ(150.0)
                     .burstGeometry(BurstGeometry.airburst(26.0))
-                    .profile(BlastProfile.WHITE_PHOSPHORUS).worldScale(scale).seed(seed).build();
+                    .profile(BlastProfile.THERMITE).worldScale(scale).seed(seed).build();
+            case "thermite_shell" -> BlastSpec.builder(origin).energyMJ(30.0)
+                    .burstGeometry(BurstGeometry.SURFACE).destroysTerrain(false)
+                    .profile(BlastProfile.THERMITE).worldScale(scale).seed(seed).build();
             case "toxic_gas" -> BlastSpec.builder(origin).energyMJ(50.0)
                     .profile(BlastProfile.TOXIC_GAS).worldScale(scale).seed(seed).build();
             case "tactical_smoke", "smoke" -> BlastSpec.builder(origin).energyMJ(20.0)
