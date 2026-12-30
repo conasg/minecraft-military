@@ -1195,7 +1195,8 @@ void main() {
     vec2 radialDir = radialDist > 1e-4 ? (aspectDelta / radialDist) : vec2(0.0);
 
     // Exact camera world ray & scene depth (reversed-Z: sky = 0.0, near = 1.0)
-    float rawDepth = texture(DepthSampler, uv).r;
+    // Land drawn by another mod may only be in the depth of solid things. Nearer is greater.
+    float rawDepth = max(texture(DepthSampler, uv).r, texture(CLOUD_DEPTH, uv).r);
     bool hasSceneHit = rawDepth > 0.00001;
     vec3 pNear = reconstructRelWorldPos(uv, 0.8);
     vec3 pFar = reconstructRelWorldPos(uv, 0.1);
@@ -1915,8 +1916,12 @@ void main() {
             }
         }
 
-        col = col * transmittance + accumLight + toneMapEmission(accumEmit);
-        sceneShows *= transmittance;
+        // Far away, haze lies before the cloud. What is behind shows through instead, which has the colour of the haze
+        // under any shader pack. Fire cuts through haze better than daylight on smoke does.
+        float clear = exp(-max(length(boundCenter) - 250.0, 0.0) / 1500.0);
+        float seenThrough = mix(1.0, transmittance, clear);
+        col = col * seenThrough + accumLight * clear + toneMapEmission(accumEmit) * sqrt(clear);
+        sceneShows *= seenThrough;
         if (writeThermalAlpha && isThermalCloud) {
             blastThermalHeat = max(blastThermalHeat, clamp(accumThermal, 0.0, 1.0));
         }

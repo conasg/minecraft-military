@@ -215,6 +215,9 @@ public final class BlastPostEffect {
             canvases.solid = solid;
         }
         solid.copyDepthFrom(target);
+        if (!remote) {
+            DistantLand.addTo(solid);
+        }
         canvases.solidReady = true;
     }
 

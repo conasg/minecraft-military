@@ -92,6 +92,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 
 ## Explosion Smoke
 - Clouds must stop at solid things only. `LevelRendererMixin` keeps the depth from before glass, water, particles and puffs are drawn (`BlastPostEffect.keepSolidDepth`; camera feeds do the same in `drawScene`). Use `distanceAt` for clouds and `DepthSampler` for everything else.
+- `DistantLand` adds the land Voxy draws to that solid depth, by reading Voxy's own depth texture through reflection. Look up its classes without starting them: they need a window. Voxy is all rights reserved, so never copy its code.
+- In the player's game `hasChunk` is true for all land. Ask `getChunk(x, z, ChunkStatus.FULL, false) != null`, or land that is not loaded looks like a deep drop.
 - A cloud's shadow is worked out from how much smoke the sunlight crosses, with the same `cloudDensity` that draws the cloud. If a cloud thins or fades in a new way, tell `analyticPlumeGroundShadow`. Its edge must stay soft (`smokeDepth`): how dark it is follows how far the light passes from the middle of the cloud, not whether it hits it.
 - Glow, ripple and other effects around a blast must fade out, never stop at a test such as `t > 1.0`: players fly through that spot and see a line across the screen. A ripple only shows against a pattern, so test it in front of stripes.
 - `blast.fsh` is compiled three times by `BlastPostEffect`: the clouds go into a small picture (`SMOKE_PASS`, and `HEAT` for thermal), then the full-size pass lays it over the scene. Anything that marches through a volume belongs in the small one.

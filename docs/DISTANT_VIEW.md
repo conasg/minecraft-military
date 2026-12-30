@@ -1,4 +1,4 @@
-# Seeing Battles from Far Away (plan, not built)
+# Seeing Battles from Far Away (plan, begun)
 
 **Goal:** from a mountain top you see the enemy base miles away, a jet coming from beyond it, and the mushroom cloud over it, all at once and hidden correctly by the hills in between.
 
@@ -8,22 +8,30 @@
 | | Voxy | Distant Horizons |
 |---|---|---|
 | Server | leaves making land alone; separate mods can send far land to players | server owners report lag from making and sending land, and so did our own server |
-| Runs on a Mac | not by itself: needs OpenGL 4.6, a Mac has 4.1 | yes |
+| Runs on a Mac | with the mod GLA, on Apple chips | yes |
 | Interface for other mods | none documented, so we would have to hook into it, and an update can break that | documented: depth texture, projection, line of sight |
 | Licence | all rights reserved: never copy any of it | LGPL |
-| Shader packs | **version 0.2.21 refuses to start with Iris 1.12 or newer**, and we use 1.12.3 | works with Iris 1.12 or newer |
+| Shader packs | only with an older set: Voxy 0.2.20, Iris 1.11.7, Sodium 0.9.2. No version starts with Iris 1.12 or newer, and we use 1.12.3 | works with Iris 1.12 or newer |
 
 Nobody seems to have published proper measurements of the two, so measure both ourselves before deciding for good.
 
-Ways to run Voxy for testing, cheapest first:
-1. A Linux machine in OrbStack (2.3.2, Ubuntu 26.04, Mesa 26.2): **tried, not good enough yet.** It only offers OpenGL 3.3. Told to claim 4.6 (`MESA_GL_VERSION_OVERRIDE`, `MESA_GLSL_VERSION_OVERRIDE`, `MESA_EXTENSION_OVERRIDE` with compute shaders and image load/store) the game runs and Voxy 0.2.21 starts, once it is given RocksDB's own library for ARM Linux and its corner shading is skipped, as shaders cannot write to images there. But no far land appears, without any error, at 12 to 14 fps.
-2. The Mac itself with the mod GLA, which Voxy's page recommends for Macs. Not tried.
-3. A PC with an RTX 3090, for final measurements only, as it costs money to run.
+**Test on the Mac with GLA.** This mod gives a Mac with an Apple chip OpenGL 4.6. With GLA 1.3.0, Sodium 0.9.4 and Voxy 0.2.21, and none of our mods or shaders, Voxy drew land 900 blocks off while the game itself only drew 80, at 270 to 300 fps in a 1280x720 window (M2 Pro).
+
+**With shaders:** Voxy 0.2.20, Iris 1.11.7, Sodium 0.9.2, GLA and Complementary r5.10.1, which supports Voxy, work together: about 120 fps in the same scene. Voxy 0.2.20 comes without its libraries for the Mac (RocksDB, LMDB, zstd); the test game takes them from `java.library.path`.
+
+**With our mods:** a nuke 600 blocks off shows above Voxy's land, at 60 to 90 fps with shaders. Tested with a wall in the distant land:
+- Voxy's land hides the cloud. Without shaders Voxy writes its depth into the game's. Complementary asks it not to (`excludeLodsFromVanillaDepth`), so `DistantLand` reads Voxy's own depth texture and adds it to the solid depth. It finds that by reflection; Voxy 0.2.20 and 0.2.21 both have it in the same place.
+- Far clouds fade into the haze by letting through what is behind them.
+- Still open: the shader takes anything beyond 1,200 blocks for sky, so no cloud shows farther off than that.
+
+**If Voxy stays behind Iris 1.12:** a small add-on of our own beside the unchanged Voxy, never a changed copy of it, as its licence forbids passing that on. Of the 57 Iris classes that Voxy 0.2.21 uses, 5 are gone in Iris 1.12.3, and about 12 of 58 functions and fields. Nearly all of them have to do with how Iris hands a shader its values (`gl/uniform`, `CustomUniforms`). What kept its name may still behave differently.
+
+Also tried: a Linux machine in OrbStack 2.3.2. It only offers OpenGL 3.3; told to claim 4.6, Voxy starts but shows no far land, even after two minutes with nothing else running, at 15 fps. Given up, as GLA works. A PC with an RTX 3090 is there for final measurements, but costs money to run.
 
 ## What stops us today
 - **Aircraft and missiles:** the server tells a player about them only within 512 blocks (the A400M 768), and never further than the server's view distance.
 - **Explosions:** sent as far as 300 to 1,400 blocks, by size (`BlastPhysics.visualRange`).
-- **Hiding:** clouds stop at the game's own land. A land mod keeps its depth separately, so a cloud would show through its mountains.
+- **Hiding:** done for clouds behind Voxy's land. Aircraft and trails still know only the game's own land.
 - **Missiles nobody is near** are not in the world at all (`QuietFlights`), so there is nothing to send.
 
 ## How it will work
@@ -45,6 +53,5 @@ A far jet is only sent to players who could see it. Otherwise a changed game wou
 5. **Measure** picture and server with a big battle in view.
 
 ## Still open
-- Voxy keeps its depth in a texture of its own (`NormalRenderPipeline`, `DepthFramebuffer.getDepthTex`). Does it still hold the land when we draw, and in what form?
-- When will Voxy work with Iris 1.12? Until then it is Voxy or shaders.
+- Do our own effects look right with Iris 1.11.7 and Sodium 0.9.2? Voxy with shaders needs that older set until it works with Iris 1.12.
 - What does a server do about land that a player has never been to? Craters also have to reach the distant land, or a destroyed base stands there as before.
