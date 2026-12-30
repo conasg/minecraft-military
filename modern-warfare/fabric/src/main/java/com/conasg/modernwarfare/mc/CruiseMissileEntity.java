@@ -796,6 +796,12 @@ public class CruiseMissileEntity extends Entity {
         return recordedImpact;
     }
 
+    /** The game would hide anything this small after a few dozen blocks. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return distance < 520.0 * 520.0;
+    }
+
     public boolean isLaunched() {
         return controller != null;
     }

@@ -57,6 +57,7 @@ public final class ObjEntityMesh {
 
     /** Set while the game draws an entity in a menu, where there is no camera and every face counts. */
     private static boolean inMenu;
+    private static final int[] TRIANGLES = {0, 1, 2, 0, 2, 3};
 
     /** The largest faces first. */
     private final float[] faces;
@@ -137,6 +138,28 @@ public final class ObjEntityMesh {
             }
         }
         new ObjEntityMesh(Arrays.copyOf(built, length)).submit(poseStack, collector, renderType, packedLight);
+    }
+
+    /** What {@link #forEachCorner} hands over. */
+    public interface Corner {
+        /** @param u where in the texture the middle of its face is, as v */
+        void take(float x, float y, float z, float normalX, float normalY, float normalZ, float u, float v);
+    }
+
+    /** Goes through all faces as triangles, for something that keeps them on the graphics card. */
+    public void forEachCorner(Corner corner) {
+        for (int f = 0; f < faces.length; f += STRIDE) {
+            float u = 0;
+            float v = 0;
+            for (int c = f; c < f + PLANE; c += CORNER) {
+                u += faces[c + 3] / 4;
+                v += faces[c + 4] / 4;
+            }
+            for (int which : TRIANGLES) {
+                int c = f + which * CORNER;
+                corner.take(faces[c], faces[c + 1], faces[c + 2], faces[c + 5], faces[c + 6], faces[c + 7], u, v);
+            }
+        }
     }
 
     public boolean isEmpty() {

@@ -723,6 +723,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         level.playSound(null, getX(), getY() + 1, getZ(), wantsWheels() ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT, SoundSource.NEUTRAL, 1.0f, 0.5f);
     }
 
+    /** The game would hide anything this small after a few dozen blocks. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return distance < 800.0 * 800.0;
+    }
+
     /** Whether it is an aircraft that is off the ground. */
     public boolean isFlying() {
         return spec.flies() && !onGroundNow();

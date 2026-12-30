@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.gametest;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.CableType;
 import com.conasg.modernwarfare.core.FlightStatus;
+import com.conasg.modernwarfare.core.sensing.FarShape;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
@@ -12,6 +13,8 @@ import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileItem;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.QuietFlights;
+import com.conasg.modernwarfare.mc.flight.FarFlights;
+import com.conasg.modernwarfare.mc.flight.FarFlightsPayload;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -23,6 +26,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -178,6 +182,56 @@ final class QuietFlightGameTests {
 
     private static boolean missileIsOver(CruiseMissileEntity missile) {
         return missile.flightStatus() != FlightStatus.FLYING;
+    }
+
+    /** Nothing is loaded for it, and nobody hears of what they could not see. */
+    public void isSeenFromAfar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double x = 40_000;
+        double z = 140_000;
+        CruiseMissileEntity missile = launch(level, x, z);
+        BlockPos stand = new BlockPos((int) (x + FAR / 2), 200, (int) z + 900);
+        ServerPlayer near = connectedPlayer(helper);
+        ServerPlayer farther = connectedPlayer(helper);
+        ServerPlayer beside = connectedPlayer(helper);
+        ServerPlayer behindAWall = connectedPlayer(helper);
+        String[] wrong = new String[1];
+        helper.onEachTick(() -> {
+            if (wrong[0] != null || !QuietFlights.isAway(level, missile.getId()) || isLoaded(level, missile.getX(), missile.getZ())) {
+                return;
+            }
+            FarShape seen = sees(level, near, Vec3.atCenterOf(stand), missile);
+            FarShape seenFarther = sees(level, farther, Vec3.atCenterOf(stand).add(0, 0, 3000), missile);
+            int sight = level.getServer().getPlayerList().getViewDistance() * 16;
+            FarShape seenBeside = sees(level, beside, missile.position().add(0, 0, sight * 0.4), missile);
+            level.getChunk(stand);
+            for (BlockPos wall : BlockPos.betweenClosed(stand.offset(-20, -10, -3), stand.offset(20, 25, -3))) {
+                level.setBlock(wall, Blocks.STONE.defaultBlockState(), 2);
+            }
+            FarShape hidden = sees(level, behindAWall, Vec3.atCenterOf(stand), missile);
+            wrong[0] = seen != FarShape.CRUISE ? "from 900 blocks it should be seen, not " + seen
+                    : isLoaded(level, missile.getX(), missile.getZ()) ? "no land should be loaded for that"
+                    : seenFarther != null ? "nobody sees so small a thing from 3900 blocks"
+                    : seenBeside != null ? "from this close the game shows the real one, which it does up to " + sight
+                    : hidden != null ? "a wall should hide it" : "";
+            for (BlockPos wall : BlockPos.betweenClosed(stand.offset(-20, -10, -3), stand.offset(20, 25, -3))) {
+                level.setBlock(wall, Blocks.AIR.defaultBlockState(), 2);
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(wrong[0] != null, "waiting for it to be over land that is not loaded");
+            check(wrong[0].isEmpty(), wrong[0]);
+        });
+    }
+
+    /** What a player who stands there for a moment is told of a missile. */
+    @Nullable
+    private static FarShape sees(ServerLevel level, ServerPlayer player, Vec3 from, CruiseMissileEntity missile) {
+        Vec3 before = player.position();
+        player.setPos(from);
+        FarShape seen = FarFlights.seenBy(level, player).stream().filter(one -> one.id() == missile.getId()).map(FarFlightsPayload.Far::shape).findFirst().orElse(null);
+        player.setPos(before);
+        return seen;
     }
 
     public void survivesClosing(GameTestHelper helper) {

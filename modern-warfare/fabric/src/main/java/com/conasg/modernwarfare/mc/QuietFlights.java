@@ -97,6 +97,12 @@ public final class QuietFlights extends SavedData {
         return flights != null && flights.away.stream().anyMatch(one -> one.getId() == id);
     }
 
+    /** Those on their way out of sight. */
+    public static List<CruiseMissileEntity> away(ServerLevel level) {
+        QuietFlights flights = level.getDataStorage().get(TYPE);
+        return flights == null ? List.of() : List.copyOf(flights.away);
+    }
+
     /** Seconds until this missile may matter to somebody. */
     private static double soonest(ServerLevel level, CruiseMissileEntity missile) {
         return missile.cruise().map(flight -> {

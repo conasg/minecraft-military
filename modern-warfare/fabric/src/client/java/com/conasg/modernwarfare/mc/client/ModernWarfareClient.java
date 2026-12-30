@@ -419,6 +419,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     com.conasg.modernwarfare.mc.client.thermal.ClientThermalWorld.clear();
                 }));
 
+        FarFlightsRenderer.register();
         ClientPlayNetworking.registerGlobalReceiver(com.conasg.modernwarfare.mc.network.InterceptDebrisPayload.TYPE,
                 (payload, ctx) -> ctx.client().execute(() -> WreckageEffects.burst(payload)));
 

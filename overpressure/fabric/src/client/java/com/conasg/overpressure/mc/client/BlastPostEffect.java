@@ -197,7 +197,7 @@ public final class BlastPostEffect {
 
     /** Whether something needs {@link #keepSolidDepth}, such as clouds to draw. */
     public static boolean wantsSolidDepth() {
-        return solidDepthSupplier.getAsBoolean() || !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
+        return solidDepthSupplier.getAsBoolean() || FarThings.isWanted() || !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
     }
 
     /**
@@ -284,7 +284,8 @@ public final class BlastPostEffect {
         boolean hasRad = !remote && ClientRadiationState.hasActiveEffect();
         boolean hasGas = !ClientGasVolumeManager.isEmpty();
         List<HeatHaze.Jet> jets = HeatHaze.drain(camPos);
-        if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty() && jets.isEmpty()) {
+        boolean farThings = !remote && FarThings.prepare(camPos, partialTick);
+        if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty() && jets.isEmpty() && !farThings) {
             return false;
         }
 
@@ -307,6 +308,10 @@ public final class BlastPostEffect {
         // Without it any depth picture will do: the shader takes nothing nearer than a block for distant land
         GpuTextureView distances = kept != null ? solid.getColorTextureView() : null;
         GpuTextureView farView = distances != null ? distances : depthView;
+        Light light = light(partialTick);
+        boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+        FarThings.Frame frame = new FarThings.Frame(levelProj, viewRot, camPos, partialTick, zZeroToOne, width, height,
+                mainView, solidView, farView, light.x, light.y, light.z, light.day, thermalMode);
         TextureTarget scene = Canvases.fit(canvases.scene, "Overpressure Blast Scratch", width, height, GpuFormat.RGBA8_UNORM);
         canvases.scene = scene;
         GpuTexture scratchTex = scene.getColorTexture();
@@ -342,7 +347,10 @@ public final class BlastPostEffect {
         List<ClientGasVolumeManager.ClientGasVolume> gasVolumes =
                 ClientGasVolumeManager.nearestVisible(camPos, MAX_GAS_VOLUMES);
 
-        if (!hasTrauma && !hasRad && visible.isEmpty() && gasVolumes.isEmpty() && jets.isEmpty()) {
+        if (!hasTrauma && !hasRad && visible.isEmpty() && gasVolumes.isEmpty() && jets.isEmpty() && !(thermalMode && farThings)) {
+            if (farThings) {
+                FarThings.draw(frame, 0, Double.MAX_VALUE);
+            }
             return false;
         }
         // Only these can be drawn whole. The rest of the clouds are pictures; see CloudPictures.
@@ -380,39 +388,12 @@ public final class BlastPostEffect {
         TMP_INV_VIEW_PROJ.set(TMP_VIEW_PROJ).invert();
         TMP_INV_VIEW_PROJ.get(MAT_FLOATS);
 
-        boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
         float timeSec = (float) ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000.0f;
 
-        float dayLight = 1.0f;
-        float sunX = 0.45f, sunY = 0.80f, sunZ = 0.38f;
-        if (mc.level != null) {
-            float skyDark = mc.level.getSkyDarken();
-            float rain = mc.level.getRainLevel(partialTick);
-            dayLight = Math.max(0.24f, Math.min(1.0f, 1.0f - skyDark * 0.072f - rain * 0.22f));
-            float sunDeg = mc.level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE);
-            double sunRad = Math.toRadians(sunDeg);
-            float rawX = (float) -Math.sin(sunRad);
-            float rawY = (float) Math.cos(sunRad);
-            // Subtle southern inclination matches shaderpacks & keeps noon shadows dimensional
-            float rawZ = 0.14f;
-            if (rawY < 0.0f) {
-                // At night, track the moon across the sky for volumetric cloud rim-lighting
-                rawX = -rawX;
-                rawY = Math.max(0.12f, -rawY);
-            } else {
-                rawY = Math.max(0.08f, rawY);
-            }
-            float len = (float) Math.sqrt(rawX * rawX + rawY * rawY + rawZ * rawZ);
-            if (len > 1e-4f) {
-                sunX = rawX / len;
-                sunY = rawY / len;
-                sunZ = rawZ / len;
-            }
-        }
 
         Set<ClientBlastInstance> pictures = mayUsePictures
                 ? CloudPictures.update(seen, visible, camPos, levelProj, viewRot, partialTick, zZeroToOne,
-                        Math.max(1, height / shrinkFor(height)), new CloudPictures.Sky(sunX, sunY, sunZ, dayLight, timeSec),
+                        Math.max(1, height / shrinkFor(height)), new CloudPictures.Sky(light.x, light.y, light.z, light.day, timeSec),
                         new CloudPictures.Tables(gasView, noiseView, voxelView))
                 : Set.of();
 
@@ -435,11 +416,11 @@ public final class BlastPostEffect {
         STAGING.putFloat(remote ? 0.0f : ClientTraumaState.shockwaveRippleStrength());
         STAGING.putFloat(remote ? 0.0f : ClientTraumaState.shockwaveRippleProgress());
         STAGING.putFloat((float) visible.size());
-        STAGING.putFloat(thermalMode ? (dayLight + 2.0f) : dayLight);
+        STAGING.putFloat(thermalMode ? (light.day + 2.0f) : light.day);
         // 5. SunAndRad (xyz = sunDir, w = ionizing radiation speckle intensity [0..1])
-        STAGING.putFloat(sunX);
-        STAGING.putFloat(sunY);
-        STAGING.putFloat(sunZ);
+        STAGING.putFloat(light.x);
+        STAGING.putFloat(light.y);
+        STAGING.putFloat(light.z);
         STAGING.putFloat(remote ? 0.0f : ClientRadiationState.speckleIntensity());
         // 6. TerrainSpans
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
@@ -506,7 +487,7 @@ public final class BlastPostEffect {
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         if (mayUsePictures) {
-            CloudPictures.drawBehind(mainView, solidView, farView);
+            CloudPictures.drawBehind(frame);
         }
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
         encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
@@ -552,9 +533,45 @@ public final class BlastPostEffect {
             pass.draw(3, 1, 0, 0);
         }
         if (mayUsePictures) {
-            CloudPictures.drawBefore(mainView, solidView, farView);
+            CloudPictures.drawBefore(frame);
+        } else if (farThings) { // the pass above has just laid out how warm everything is, and these add to it
+            FarThings.draw(frame, 0, Double.MAX_VALUE);
         }
         return thermalMode;
+    }
+
+    /** The way to the sun, or to the moon at night, and how bright the day is. */
+    private record Light(float x, float y, float z, float day) {}
+
+    private static Light light(float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        float dayLight = 1.0f;
+        float sunX = 0.45f, sunY = 0.80f, sunZ = 0.38f;
+        if (mc.level != null) {
+            float skyDark = mc.level.getSkyDarken();
+            float rain = mc.level.getRainLevel(partialTick);
+            dayLight = Math.max(0.24f, Math.min(1.0f, 1.0f - skyDark * 0.072f - rain * 0.22f));
+            float sunDeg = mc.level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE);
+            double sunRad = Math.toRadians(sunDeg);
+            float rawX = (float) -Math.sin(sunRad);
+            float rawY = (float) Math.cos(sunRad);
+            // Subtle southern inclination matches shaderpacks & keeps noon shadows dimensional
+            float rawZ = 0.14f;
+            if (rawY < 0.0f) {
+                // At night, track the moon across the sky for volumetric cloud rim-lighting
+                rawX = -rawX;
+                rawY = Math.max(0.12f, -rawY);
+            } else {
+                rawY = Math.max(0.08f, rawY);
+            }
+            float len = (float) Math.sqrt(rawX * rawX + rawY * rawY + rawZ * rawZ);
+            if (len > 1e-4f) {
+                sunX = rawX / len;
+                sunY = rawY / len;
+                sunZ = rawZ / len;
+            }
+        }
+        return new Light(sunX, sunY, sunZ, dayLight);
     }
 
     private static int shrinkFor(int height) {

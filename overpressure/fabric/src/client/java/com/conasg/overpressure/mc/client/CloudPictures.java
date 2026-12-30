@@ -150,6 +150,8 @@ final class CloudPictures {
     /** Boards of this frame, far to near. The first {@link #behind} are farther than every cloud that is drawn whole. */
     private static final List<Entry> SHOWN = new ArrayList<>();
     private static int behind;
+    private static final List<Double> DISTANCES = new ArrayList<>();
+    private static double nearestWhole;
 
     private CloudPictures() {}
 
@@ -238,6 +240,7 @@ final class CloudPictures {
             List<ClientBlastInstance> seen, List<ClientBlastInstance> whole, Vec3 eye, Matrix4f projection, Matrix4f viewRot,
             float partialTick, boolean zeroToOne, int dotsHigh, Sky sky, Tables tables) {
         SHOWN.clear();
+        DISTANCES.clear();
         behind = 0;
         Set<ClientBlastInstance> active = new HashSet<>(ClientBlastManager.active());
         ENTRIES.entrySet().removeIf(e -> {
@@ -458,7 +461,7 @@ final class CloudPictures {
     private static void layOut(Set<ClientBlastInstance> flat, List<ClientBlastInstance> seen, List<ClientBlastInstance> whole,
                                Map<ClientBlastInstance, Ball> balls, Vec3 eye, Matrix4f projection, Matrix4f viewRot,
                                boolean zeroToOne, long time) {
-        double nearestWhole = whole.stream().filter(b -> !flat.contains(b)).map(balls::get)
+        nearestWhole = whole.stream().filter(b -> !flat.contains(b)).map(balls::get)
                 .mapToDouble(ball -> ball.distance(eye)).min().orElse(0.0);
         Matrix4f viewProj = new Matrix4f(projection).mul(viewRot);
         Matrix4f inverse = new Matrix4f(viewProj).invert();
@@ -488,6 +491,7 @@ final class CloudPictures {
             double fade = entry.fadeSeconds <= 0 ? 1.0 : Math.min(1.0, (time - entry.taken) / 1e9 / entry.fadeSeconds);
             put(BOARDS, (float) fade, zeroToOne ? 1 : 0, 0, 0);
             SHOWN.add(entry);
+            DISTANCES.add(ball.distance(eye));
             if (ball.distance(eye) >= nearestWhole) {
                 behind = SHOWN.size();
             }
@@ -513,16 +517,35 @@ final class CloudPictures {
     }
 
     /** Those farther away than some cloud that is drawn whole. Call before drawing that. */
-    static void drawBehind(GpuTextureView screen, GpuTextureView solid, GpuTextureView far) {
-        draw(screen, solid, far, 0, behind);
+    static void drawBehind(FarThings.Frame frame) {
+        draw(frame, 0, behind, Double.MAX_VALUE, nearestWhole);
     }
 
     /** Those nearer than every cloud that is drawn whole. Call after drawing those. */
-    static void drawBefore(GpuTextureView screen, GpuTextureView solid, GpuTextureView far) {
-        draw(screen, solid, far, behind, SHOWN.size());
+    static void drawBefore(FarThings.Frame frame) {
+        draw(frame, behind, SHOWN.size(), nearestWhole, 0);
     }
 
-    private static void draw(GpuTextureView screen, GpuTextureView solid, GpuTextureView far, int first, int end) {
+    /** Draws some of the boards, and between them the {@link FarThings} from one distance to a nearer one. */
+    private static void draw(FarThings.Frame frame, int first, int end, double farthest, double nearest) {
+        double last = farthest;
+        int drawn = first;
+        if (FarThings.isWanted()) {
+            for (int i = first; i < end; i++) {
+                double here = DISTANCES.get(i);
+                if (FarThings.isAnyBetween(here, last)) {
+                    drawBoards(frame.screen(), frame.solid(), frame.far(), drawn, i);
+                    drawn = i;
+                    FarThings.draw(frame, here, last);
+                }
+                last = here;
+            }
+        }
+        drawBoards(frame.screen(), frame.solid(), frame.far(), drawn, end);
+        FarThings.draw(frame, nearest, last);
+    }
+
+    private static void drawBoards(GpuTextureView screen, GpuTextureView solid, GpuTextureView far, int first, int end) {
         GpuBuffer filled = boards;
         if (first >= end || filled == null) {
             return;
