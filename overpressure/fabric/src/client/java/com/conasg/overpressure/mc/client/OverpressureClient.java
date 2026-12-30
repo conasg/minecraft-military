@@ -19,6 +19,7 @@ public final class OverpressureClient implements ClientModInitializer {
     public void onInitializeClient() {
         BlastPostEffect.register();
         DistantLand.register();
+        CloudPictures.register();
         BlastTextures.prewarmNoise();
 
         ClientPlayNetworking.registerGlobalReceiver(BlastDetonatePayload.TYPE, (payload, ctx) ->

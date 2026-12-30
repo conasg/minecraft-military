@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -65,7 +66,7 @@ public final class BlastPostEffect {
     //   vec4 GasVolumes[6]         =  96 bytes (2 gas volumes x 3 vec4)
     //   vec4 HeatJets[8]           = 128 bytes (4 exhaust jets x 2 vec4)
     // Total                        = 848 bytes
-    private static final int UNIFORM_BYTES = 848;
+    static final int UNIFORM_BYTES = 848;
     private static final int VEC4_PER_BLAST = 7;
 
     /** Clouds are soft, so they are drawn no taller than this and enlarged. It keeps their cost off the screen size. */
@@ -93,7 +94,7 @@ public final class BlastPostEffect {
     public static final RenderPipeline PIPELINE = RenderPipelines.register(
             pipeline("pipeline/blast_post", LAYOUT, ColorTargetState.DEFAULT).build());
     /** The clouds: their light, and in alpha how much of the scene shows through them. */
-    private static final RenderPipeline SMOKE_PIPELINE = RenderPipelines.register(
+    static final RenderPipeline SMOKE_PIPELINE = RenderPipelines.register(
             pipeline("pipeline/blast_smoke", SMOKE_LAYOUT, writing(GpuFormat.RGBA16_FLOAT))
                     .withShaderDefine("SMOKE_PASS").build());
     /** The clouds as a thermal camera sees them. */
@@ -276,6 +277,9 @@ public final class BlastPostEffect {
         TextureTarget solid = canvases.solidReady ? canvases.solid : null;
         canvases.solidReady = false;
         List<ClientBlastInstance> activeBlasts = ClientBlastManager.active();
+        if (activeBlasts.isEmpty()) {
+            CloudPictures.clear();
+        }
         boolean hasTrauma = !remote && ClientTraumaState.hasActivePostEffect();
         boolean hasRad = !remote && ClientRadiationState.hasActiveEffect();
         boolean hasGas = !ClientGasVolumeManager.isEmpty();
@@ -341,8 +345,12 @@ public final class BlastPostEffect {
         if (!hasTrauma && !hasRad && visible.isEmpty() && gasVolumes.isEmpty() && jets.isEmpty()) {
             return false;
         }
+        // Only these can be drawn whole. The rest of the clouds are pictures; see CloudPictures.
+        List<ClientBlastInstance> seen = visible;
+        boolean mayUsePictures = !remote && !thermalMode;
+        visible = new ArrayList<>(seen);
+        visible.sort(Comparator.comparingDouble(b -> -CloudPictures.apparentSize(b, camPos, partialTick)));
         if (visible.size() > MAX_VOLUMETRIC_BLASTS) {
-            visible.sort(Comparator.comparingDouble(b -> distSq(b, camPos)));
             visible = new ArrayList<>(visible.subList(0, MAX_VOLUMETRIC_BLASTS));
         }
         visible.sort(Comparator.comparingDouble((ClientBlastInstance b) -> -distSq(b, camPos)));
@@ -402,6 +410,12 @@ public final class BlastPostEffect {
             }
         }
 
+        Set<ClientBlastInstance> pictures = mayUsePictures
+                ? CloudPictures.update(seen, visible, camPos, levelProj, viewRot, partialTick, zZeroToOne,
+                        Math.max(1, height / shrinkFor(height)), new CloudPictures.Sky(sunX, sunY, sunZ, dayLight, timeSec),
+                        new CloudPictures.Tables(gasView, noiseView, voxelView))
+                : Set.of();
+
         STAGING.clear();
         // 1. InvViewProj (mat4)
         for (int i = 0; i < 16; i++) {
@@ -444,53 +458,7 @@ public final class BlastPostEffect {
         for (int i = 0; i < MAX_VOLUMETRIC_BLASTS; i++) {
             if (i < visible.size()) {
                 ClientBlastInstance b = visible.get(i);
-                float rx = (float) (b.spec.origin().x() - camPos.x);
-                float ry = (float) (b.volumetricOriginY() - camPos.y);
-                float rz = (float) (b.spec.origin().z() - camPos.z);
-                FireballCloudModel.State vs = b.visualState(partialTick);
-                int packedStyle = b.volumetricStyle()
-                        + (b.maritimeSteam ? 16 : 0)
-                        + (b.hasSurfaceContact() ? 32 : 0)
-                        + (b.isNuclear ? 64 : 0)
-                        + (b.spec.profile().isFuelAir() ? 128 : 0);
-
-                STAGING.putFloat(rx);
-                STAGING.putFloat(ry);
-                STAGING.putFloat(rz);
-                STAGING.putFloat((float) packedStyle);
-
-                STAGING.putFloat(b.interpTorusCenterY(partialTick));
-                STAGING.putFloat(b.interpTorusMajorR(partialTick));
-                STAGING.putFloat(b.interpTorusMinorR(partialTick));
-                STAGING.putFloat((float) b.currentFireballRadius(partialTick));
-
-                STAGING.putFloat(b.dustR);
-                STAGING.putFloat(b.dustG);
-                STAGING.putFloat(b.dustB);
-                STAGING.putFloat(b.interpCoreHeat(partialTick));
-
-                STAGING.putFloat((b.ageTicks + partialTick) / 20.0f);
-                STAGING.putFloat(Math.min(1.0f, (b.ageTicks + partialTick) / b.maxAgeTicks));
-                STAGING.putFloat(b.interpShockwaveRadius(partialTick));
-                STAGING.putFloat((float) b.shockwaveMaxRadius);
-
-                STAGING.putFloat((float) b.plumeScale);
-                STAGING.putFloat(b.globalFade(partialTick));
-                STAGING.putFloat(b.fireballStrength(partialTick));
-                STAGING.putFloat(b.skyGlowStrength(partialTick) * ClientBlastInstance.shareOfLight(visible, b));
-
-                // b5: fireball centre Y, blackbody temperature (K), soot veil, nuclear NO2 tint
-                STAGING.putFloat((float) b.lightHeight(vs));
-                STAGING.putFloat((float) vs.fireballTemperatureK());
-                STAGING.putFloat((float) vs.soot());
-                STAGING.putFloat((float) vs.no2Tint());
-
-                // b6: cumulative toroidal roll angle, cap flatten (conventional blasts: thrown-earth
-                // radius), per-blast noise phase, fireball turbulence
-                STAGING.putFloat((float) vs.rollAngleRad());
-                STAGING.putFloat((float) (b.volumetricStyle() == 0 ? b.visualModel.earthRadius() : vs.capFlatten()));
-                STAGING.putFloat(b.noisePhase);
-                STAGING.putFloat((float) vs.fireballTurbulence());
+                putBlast(STAGING, b, camPos, partialTick, ClientBlastInstance.shareOfLight(visible, b), pictures.contains(b));
             } else {
                 for (int k = 0; k < VEC4_PER_BLAST * 4; k++) {
                     STAGING.putFloat(0.0f);
@@ -537,6 +505,9 @@ public final class BlastPostEffect {
         STAGING.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        if (mayUsePictures) {
+            CloudPictures.drawBehind(mainView, solidView, farView);
+        }
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
         encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
 
@@ -559,7 +530,7 @@ public final class BlastPostEffect {
         GpuTextureView smokeView = scratchView;
         GpuTextureView heatView = scratchView;
         if (!visible.isEmpty() || !gasVolumes.isEmpty()) {
-            int shrink = (height + SMOKE_HEIGHT - 1) / SMOKE_HEIGHT;
+            int shrink = shrinkFor(height);
             int smokeWidth = Math.max(1, width / shrink);
             int smokeHeight = Math.max(1, height / shrink);
             canvases.smoke = Canvases.fit(canvases.smoke, "Overpressure Blast Smoke", smokeWidth, smokeHeight,
@@ -580,7 +551,14 @@ public final class BlastPostEffect {
             pass.setUniform("SolidDepthSampler", solidView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(3, 1, 0, 0);
         }
+        if (mayUsePictures) {
+            CloudPictures.drawBefore(mainView, solidView, farView);
+        }
         return thermalMode;
+    }
+
+    private static int shrinkFor(int height) {
+        return (height + SMOKE_HEIGHT - 1) / SMOKE_HEIGHT;
     }
 
     /** @return the finished picture, or {@code otherwise} if there is none */
@@ -704,6 +682,62 @@ public final class BlastPostEffect {
         for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
             LAST_GAS_REVS[i] = i < gasVolumes.size() ? gasVolumes.get(i).revision : -1L;
         }
+    }
+
+    /**
+     * Writes one explosion as {@code blast.fsh} wants it.
+     *
+     * @param onlyLight if its cloud is drawn elsewhere, and only its light, shadow and shock wave are wanted
+     */
+    static void putBlast(ByteBuffer out, ClientBlastInstance b, Vec3 camPos, float partialTick, float share, boolean onlyLight) {
+        float rx = (float) (b.spec.origin().x() - camPos.x);
+        float ry = (float) (b.volumetricOriginY() - camPos.y);
+        float rz = (float) (b.spec.origin().z() - camPos.z);
+        FireballCloudModel.State vs = b.visualState(partialTick);
+        int packedStyle = b.volumetricStyle()
+                + (b.maritimeSteam ? 16 : 0)
+                + (b.hasSurfaceContact() ? 32 : 0)
+                + (b.isNuclear ? 64 : 0)
+                + (b.spec.profile().isFuelAir() ? 128 : 0)
+                + (onlyLight ? 256 : 0);
+
+        out.putFloat(rx);
+        out.putFloat(ry);
+        out.putFloat(rz);
+        out.putFloat((float) packedStyle);
+
+        out.putFloat(b.interpTorusCenterY(partialTick));
+        out.putFloat(b.interpTorusMajorR(partialTick));
+        out.putFloat(b.interpTorusMinorR(partialTick));
+        out.putFloat((float) b.currentFireballRadius(partialTick));
+
+        out.putFloat(b.dustR);
+        out.putFloat(b.dustG);
+        out.putFloat(b.dustB);
+        out.putFloat(b.interpCoreHeat(partialTick));
+
+        out.putFloat((b.ageTicks + partialTick) / 20.0f);
+        out.putFloat(Math.min(1.0f, (b.ageTicks + partialTick) / b.maxAgeTicks));
+        out.putFloat(b.interpShockwaveRadius(partialTick));
+        out.putFloat((float) b.shockwaveMaxRadius);
+
+        out.putFloat((float) b.plumeScale);
+        out.putFloat(b.globalFade(partialTick));
+        out.putFloat(b.fireballStrength(partialTick));
+        out.putFloat(b.skyGlowStrength(partialTick) * share);
+
+        // b5: fireball centre Y, blackbody temperature (K), soot veil, nuclear NO2 tint
+        out.putFloat((float) b.lightHeight(vs));
+        out.putFloat((float) vs.fireballTemperatureK());
+        out.putFloat((float) vs.soot());
+        out.putFloat((float) vs.no2Tint());
+
+        // b6: cumulative toroidal roll angle, cap flatten (conventional blasts: thrown-earth
+        // radius), per-blast noise phase, fireball turbulence
+        out.putFloat((float) vs.rollAngleRad());
+        out.putFloat((float) (b.volumetricStyle() == 0 ? b.visualModel.earthRadius() : vs.capFlatten()));
+        out.putFloat(b.noisePhase);
+        out.putFloat((float) vs.fireballTurbulence());
     }
 
     private static double distSq(ClientBlastInstance b, Vec3 camPos) {

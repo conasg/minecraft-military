@@ -30,7 +30,7 @@ Also tried: a Linux machine in OrbStack 2.3.2. It only offers OpenGL 3.3; told t
 
 ## What stops us today
 - **Aircraft and missiles:** the server tells a player about them only within 512 blocks (the A400M 768), and never further than the server's view distance.
-- **Explosions:** done. They are sent and drawn as far as 300 to 6,000 blocks, by size (`BlastPhysics.sightRangeBlocks`): a cruise missile about 1,000, a nuke 6,000. What is felt and heard ends where it did (`visualRange`). Only the four nearest clouds are drawn.
+- **Explosions:** done. They are sent and drawn as far as 300 to 6,000 blocks, by size (`BlastPhysics.sightRangeBlocks`): a cruise missile about 1,000, a nuke 6,000. What is felt and heard ends where it did (`visualRange`). Up to 128 clouds show at once: the four that look largest are drawn whole, the others are small pictures that are renewed in turn (`CloudPictures`). So a mushroom cloud far away is never pushed out by small hits nearby.
 - **Hiding:** done for clouds behind Voxy's land. Aircraft and trails still know only the game's own land.
 - **Missiles nobody is near** are not in the world at all (`QuietFlights`), so there is nothing to send.
 

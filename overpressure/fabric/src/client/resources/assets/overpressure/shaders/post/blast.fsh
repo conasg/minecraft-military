@@ -1609,6 +1609,7 @@ void main() {
         float minDrop = getTerrainDrop(i); // <= 0, captures deepest valley below origin!
 
         if (globalFade <= 0.005) continue;
+        if ((packed & 256) != 0) continue; // drawn by CloudPictures
 
         // Style 4: High-altitude EMP volumetric upper-atmosphere auroral curtains
         if (style == 4) {
