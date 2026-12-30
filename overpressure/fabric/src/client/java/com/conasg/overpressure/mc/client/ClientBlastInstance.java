@@ -18,6 +18,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
 
@@ -173,7 +174,7 @@ final class ClientBlastInstance {
         if (clientLevel != null) {
             int bx = (int) Math.floor(spec.origin().x());
             int bz = (int) Math.floor(spec.origin().z());
-            if (clientLevel.hasChunk(bx >> 4, bz >> 4)) {
+            if (isLoaded(clientLevel, bx, bz)) {
                 sampledGroundY = clientLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
             }
         }
@@ -862,6 +863,11 @@ final class ClientBlastInstance {
         puffs.addAll(newSmoke);
     }
 
+    /** Whether this land is here. {@code hasChunk} says yes to everything in a player's own game. */
+    private static boolean isLoaded(ClientLevel level, int x, int z) {
+        return level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false) != null;
+    }
+
     private byte[] bakeSmoothedTerrainHeightmap(ClientLevel level, float[] minDropOut) {
         int n = TERRAIN_GRID_SIZE;
         byte[] encoded = new byte[n * n];
@@ -884,7 +890,7 @@ final class ClientBlastInstance {
                 double wx = ox + (((tx + 0.5) / n) * 2.0 - 1.0) * terrainHalfSpan;
                 int ix = (int) Math.floor(wx);
                 float rel = 0.0f;
-                if (level.hasChunk(ix >> 4, iz >> 4)) {
+                if (isLoaded(level, ix, iz)) {
                     int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ix, iz);
                     rel = (float) Math.max(-TERRAIN_HEIGHT_RANGE, Math.min(TERRAIN_HEIGHT_RANGE, h - refY));
                 }
