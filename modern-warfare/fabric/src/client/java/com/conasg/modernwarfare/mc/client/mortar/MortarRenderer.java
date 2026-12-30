@@ -45,7 +45,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
         legs = load(context, "legs");
         sight = load(context, "sight");
         round = load(context, "round");
-        thermite = load(context, "thermite_round");
+        thermite = load(context, "incendiary_round");
     }
 
     private static ObjEntityMesh load(EntityRendererProvider.Context context, String part) {
