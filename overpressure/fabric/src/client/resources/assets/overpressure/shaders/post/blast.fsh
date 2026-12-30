@@ -973,38 +973,27 @@ float cloudDensity(int style, bool nuclear, float size) {
     return 2.3 * thin / max(1.0, pow(size * 0.08, 0.55));
 }
 
-// Analytic chord length (in unit-sphere diameters, 0..2) of ray `ro + rd * t` (t >= 0) through
-// an axis-aligned ellipsoid centered at `center` with semi-axes `radii`. Zero loops, ~8 ALU ops.
-float analyticEllipsoidChord(vec3 ro, vec3 rd, vec3 center, vec3 radii) {
+// How many times over a blob of smoke stops the light, where each block of it stops `thickness`. A cloud has no edge,
+// so its shadow must not have one: how dark it is follows how far the light passes from the middle, falling off gently
+// from well inside the blob to well outside it. `soft` is how far, as a part of its size, and `ragged` bends the outline.
+float smokeDepth(vec3 ro, vec3 rd, vec3 center, vec3 radii, float thickness, float soft, float ragged) {
     vec3 invR = 1.0 / max(radii, vec3(0.25));
-    vec3 oc = (ro - center) * invR;
+    vec3 oc = (center - ro) * invR;
     vec3 d = rd * invR;
-    float a = dot(d, d);
-    float b = dot(oc, d);
-    float c = dot(oc, oc) - 1.0;
-    float disc = b * b - a * c;
-    if (disc <= 0.0) {
+    float dd = dot(d, d);
+    float along = dot(oc, d) / dd; // blocks to where the light passes closest to the middle
+    float miss = length(oc - d * along) + ragged;
+    if (miss > 1.0 + soft * 0.7) {
         return 0.0;
     }
-    float s = sqrt(disc);
-    float t0 = max(0.0, (-b - s) / a);
-    float t1 = (-b + s) / a;
-    if (t1 <= t0) {
-        return 0.0;
-    }
-    return (t1 - t0) * sqrt(a);
-}
-
-// How many times over an ellipsoid of smoke stops the light, where each block of it stops `thickness`. However dark
-// the middle, the rim fades: smoke has no edge, and the sun is a disc.
-float smokeDepth(vec3 ro, vec3 rd, vec3 center, vec3 radii, float thickness) {
-    float chord = analyticEllipsoidChord(ro, rd, center, radii);
-    float stopped = 1.0 - exp(-chord * chord * 0.5 / length(rd / max(radii, vec3(0.25))) * thickness);
-    return -log(1.0 - 0.98 * stopped * smoothstep(0.0, 1.35, chord));
+    float through = 2.0 / sqrt(dd); // blocks of smoke right through the middle
+    float ahead = smoothstep(-0.5, 0.5, along / through); // only smoke between here and the sun counts
+    float stopped = 0.94 * (1.0 - exp(-through * thickness * 0.5));
+    return -log(1.0 - stopped * (1.0 - smoothstep(1.0 - soft, 1.0 + soft * 0.7, miss)) * ahead);
 }
 
 // Analytic sun-directional shadow opacity [0..1] cast by a rising mushroom cloud or dust column
-// onto world geometry at blast-local position `p0` (zero raymarch loops, zero texture fetches). It follows how much
+// onto world geometry at blast-local position `p0` (no marching, no textures). It follows how much
 // smoke the sunlight has to cross: a mushroom cloud brings darkness, the last wisps of a small one next to nothing.
 float analyticPlumeGroundShadow(
         vec3 p0, vec3 sunDir, int style, bool surfaceContact, bool nuclear,
@@ -1015,54 +1004,37 @@ float analyticPlumeGroundShadow(
     }
 
     float depth = 0.0; // how many times over the light is stopped
+    // The higher the cloud, the further its shadow spreads out. Slow, broad bulges, which move as the cloud does,
+    // keep the outline from being a neat oval.
+    float size = max(majorR + minorR, 2.0);
+    float up = max(0.0, capY - p0.y);
+    float soft = clamp(0.62 + 0.10 * up / size, 0.62, 0.92);
+    vec3 across = (p0 - sunDir * dot(p0, sunDir)) / size;
+    float ragged = 0.11 * (sin(across.x * 2.3 + across.z * 1.1 + phase * 6.3 + ageSec * 0.05)
+            + sin(across.z * 2.9 - across.x * 0.7 + phase * 11.0 - ageSec * 0.04));
     if (style == 1) {
         float capMajor = capRingRadius(majorR, capFlatten, nuclear);
         float vSquash = 1.0 - 0.40 * capFlatten;
-        // Penumbra gently widens with cloud height above the receiving terrain (realistic solar angular diameter)
-        float hAbove = max(0.0, capY - p0.y);
-        float penumbra = 1.0 + clamp(hAbove * 0.0022, 0.0, 0.28);
-        float capRX = (capMajor + minorR * 1.15) * penumbra;
-        float capRY = max(minorR * 1.18 * vSquash, 1.5) * penumbra;
+        float capRX = capMajor + minorR * 1.15;
+        float capRY = max(minorR * 1.18 * vSquash, 1.5);
 
         float thickness = cloudDensity(style, nuclear, max(capY * 0.62, capRX + minorR))
                 * (nuclear ? mix(0.06, 0.6, smoothstep(1.2, 7.5, ageSec)) : 0.5);
-        depth = smokeDepth(p0, sunDir, vec3(0.0, capY, 0.0), vec3(capRX, capRY, capRX), thickness);
+        depth = smokeDepth(p0, sunDir, vec3(0.0, capY, 0.0), vec3(capRX, capRY, capRX), thickness, soft, ragged);
         if (surfaceContact && capY > 3.0) {
             float stemGrow = nuclear ? smoothstep(0.6, 7.0, ageSec) : smoothstep(0.1, 1.8, ageSec);
             float stemTop = capY * stemGrow;
             if (stemTop > 1.0 && p0.y < stemTop) {
                 float stemR = max(1.4, majorR * (nuclear ? 0.34 : 0.24));
-                float a2 = dot(sunDir.xz, sunDir.xz);
-                float stemChord = 0.0;
-                if (a2 > 1e-5) {
-                    float b2 = dot(p0.xz, sunDir.xz);
-                    float c2 = dot(p0.xz, p0.xz) - stemR * stemR;
-                    float disc2 = b2 * b2 - a2 * c2;
-                    if (disc2 > 0.0) {
-                        float s2 = sqrt(disc2);
-                        float ts0 = max(0.0, (-b2 - s2) / a2);
-                        float ts1 = (-b2 + s2) / a2;
-                        float invSy = 1.0 / max(sunDir.y, 0.05);
-                        float seg0 = max(ts0, max(0.0, (-2.0 - p0.y) * invSy));
-                        float seg1 = min(ts1, (stemTop - p0.y) * invSy);
-                        if (seg1 > seg0) {
-                            stemChord = (seg1 - seg0) * sqrt(a2) / stemR;
-                        }
-                    }
-                } else {
-                    float rXZ = length(p0.xz);
-                    if (rXZ < stemR) {
-                        stemChord = 2.0 * sqrt(max(0.0, 1.0 - (rXZ * rXZ) / (stemR * stemR)));
-                    }
-                }
-                depth += stemChord * stemChord * 0.5 * stemR * thickness * 0.6 * stemGrow;
+                depth += smokeDepth(p0, sunDir, vec3(0.0, stemTop * 0.5, 0.0), vec3(stemR * 1.2, stemTop * 0.6, stemR * 1.2),
+                        thickness * 0.6 * stemGrow, soft, ragged);
             }
         }
     } else if (style == 2) {
         float colR = max(3.5, majorR * 1.35);
         float colH = max(6.0, min(28.0, capY * 0.85 + ageSec * 1.1));
         depth = smokeDepth(p0, sunDir, vec3(0.0, colH * 0.52, 0.0), vec3(colR, colH * 0.58, colR),
-                cloudDensity(style, nuclear, max(colR * 1.8, colH * 0.72)) * 0.5);
+                cloudDensity(style, nuclear, max(colR * 1.8, colH * 0.72)) * 0.5, soft, ragged);
     } else if (style == 0) {
         float colR = max(1.4, majorR * 1.10);
         float colH = max(2.0, capY * 1.12);
@@ -1073,7 +1045,7 @@ float analyticPlumeGroundShadow(
                 * exp(-max(0.0, ageSec - 3.5) / 3.8) * smoothstep(0.05, 0.6, ageSec);
         for (int k = 0; k < 5; k++) {
             float lobe = burstLobes[k].w * 1.12;
-            depth += smokeDepth(p0, sunDir, burstLobes[k].xyz, vec3(lobe, lobe * 1.1, lobe), thickness);
+            depth += smokeDepth(p0, sunDir, burstLobes[k].xyz, vec3(lobe, lobe * 1.1, lobe), thickness, soft, ragged);
         }
     }
 
