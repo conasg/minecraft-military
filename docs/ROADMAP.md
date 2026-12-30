@@ -83,7 +83,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 | Mortar | Explosive, incendiary | Smoke, illumination |
 | Apache's rockets | Explosive | Smoke, illumination |
 
-- Later: another shape for the kamikaze drone. It has to stay slow, cheap and driven by a propeller.
+- The kamikaze drone has two booms and a propeller at its back. It has to stay slow and cheap.
 
 ## 10. TODO: Infantry Weapons
 | Group | Weapons | What there is to build on |

@@ -51,7 +51,10 @@ final class LaunchEffects {
         TACTICAL_MISSILE(1.98, 0.0, 1.70f, 60f, true),
         BALLISTIC(2.42, 0.0, 1.90f, 60f, false),
         CRUISE(2.04, 0.34, 1.10f, 1.7f, true),
-        ATTACK_DRONE(1.40, 0.34, 0.75f, 1.0f, true);
+        /** Its booster is under it, in the cradle: see {@code NOZZLE} in build_kamikaze_drone.py. */
+        ATTACK_DRONE(0.21, 0.265, 0.75f, 0.9f, true);
+
+        private static final double DRONE_BOOSTER_BELOW = 0.34;
 
         private final double tail;
         private final double lift;
@@ -183,6 +186,9 @@ final class LaunchEffects {
         double speed = perTick.length();
         Vec3 forward = missile.nose(partialTick);
         Vec3 nozzle = missile.getPosition(partialTick).add(0.0, motor.lift, 0.0).subtract(forward.scale(motor.tail));
+        if (motor == Motor.ATTACK_DRONE) {
+            nozzle = nozzle.add(OwaDroneEntity.belly(forward).scale(Motor.DRONE_BOOSTER_BELOW));
+        }
         boolean lit = missile.isMotorBurning();
 
         Track track = TRACKS.get(missile.getId());

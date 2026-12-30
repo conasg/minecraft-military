@@ -58,7 +58,7 @@ public final class DroneRailRenderer
         poseStack.pushPose();
         poseStack.translate(state.offset.x, state.offset.y, state.offset.z);
         // The way the missile's yaw is measured differs from the game's: see applyVelocityOrientation.
-        model.submit(poseStack, collector, -state.yaw, PITCH, OwaDroneEntity.PARKED_PROP, state.lightCoords);
+        model.submit(poseStack, collector, -state.yaw, PITCH, OwaDroneEntity.PARKED_PROP, true, state.lightCoords);
         poseStack.popPose();
     }
 

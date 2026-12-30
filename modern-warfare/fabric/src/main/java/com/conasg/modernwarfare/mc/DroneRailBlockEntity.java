@@ -15,11 +15,11 @@ import net.minecraft.world.phys.Vec3;
 public class DroneRailBlockEntity extends LauncherBlockEntity {
 
     /** Where a mounted drone is, from the middle of the block's floor; see {@code build_drone_rail.py}. */
-    private static final double FORWARD = 0.46;
-    private static final double UP = 1.035;
-    /** The air that has to be free: this far along the drone's path, and this far to either side of it. */
+    private static final double FORWARD = 0.315;
+    private static final double UP = 1.18;
+    /** The air that has to be free: this far along the drone's path, and out to its wing tips. */
     private static final int CLEAR_LENGTH = 9;
-    private static final double HALF_SPAN = 0.9;
+    private static final double HALF_SPAN = 1.6;
     private static final double BODY_HEIGHT = 0.265;
 
     public DroneRailBlockEntity(BlockPos pos, BlockState state) {
@@ -47,10 +47,10 @@ public class DroneRailBlockEntity extends LauncherBlockEntity {
     /** Whether nothing solid is in the drone's way. */
     private boolean isPathClear(ServerLevel level) {
         Vec3 along = upTheRail();
-        Vec3 side = facing().getClockWise().getUnitVec3().scale(HALF_SPAN);
+        Vec3 side = facing().getClockWise().getUnitVec3().scale(HALF_SPAN / 2);
         Vec3 from = mount().add(0.0, BODY_HEIGHT, 0.0);
         for (int half = 0; half <= CLEAR_LENGTH * 2; half++) {
-            for (int wing = -1; wing <= 1; wing++) {
+            for (int wing = -2; wing <= 2; wing++) {
                 BlockPos at = BlockPos.containing(from.add(along.scale(half * 0.5)).add(side.scale(wing)));
                 if (!at.equals(getBlockPos()) && !level.getBlockState(at).getCollisionShape(level, at).isEmpty()) {
                     return false;

@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What gives an incoming cruise missile or attack drone away: shimmering air behind the engine, the glow
+ * What gives an incoming cruise missile away: shimmering air behind the engine, the glow
  * up a jet's tailpipe, and a flash of sunlight off the fuselage when the angle is right.
  */
 final class AirframeEffectsRenderer {
@@ -30,7 +30,6 @@ final class AirframeEffectsRenderer {
     /** Glare spreads in the eye, so bright points keep some size on screen however far away they are. */
     private static final float GLARE_PER_BLOCK = 0.011f;
     private static final double CRUISE_TAIL = 2.04;
-    private static final double OWA_TAIL = 1.40;
 
     private record Halo(Vec3 pos, float size, float r, float g, float b, float alpha) {}
 
@@ -53,7 +52,7 @@ final class AirframeEffectsRenderer {
         List<Halo> halos = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
             if (!(entity instanceof CruiseMissileEntity missile) || missile instanceof BallisticMissileEntity
-                    || missile.isInterceptor()) {
+                    || missile.isInterceptor() || missile instanceof OwaDroneEntity) { // dull paint and a small piston engine
                 continue;
             }
             Vec3 velocity = missile.getDeltaMovement().scale(20.0);
@@ -63,16 +62,13 @@ final class AirframeEffectsRenderer {
                 continue;
             }
             Vec3 forward = missile.nose(partialTick);
-            boolean jet = !(missile instanceof OwaDroneEntity);
-            Vec3 tail = body.subtract(forward.scale(jet ? CRUISE_TAIL : OWA_TAIL));
-            HeatHaze.addJet(tail, forward.reverse(), jet ? 0.42f : 0.20f, jet ? 9.0f : 2.5f);
+            Vec3 tail = body.subtract(forward.scale(CRUISE_TAIL));
+            HeatHaze.addJet(tail, forward.reverse(), 0.42f, 9.0f);
 
             Vec3 toCamera = camera.subtract(body);
             double distance = toCamera.length();
             toCamera = toCamera.scale(1.0 / Math.max(distance, 1.0e-3));
-            if (jet) {
-                addTailpipeGlow(halos, tail, forward, toCamera, sunlight, distance, missile.tickCount + partialTick);
-            }
+            addTailpipeGlow(halos, tail, forward, toCamera, sunlight, distance, missile.tickCount + partialTick);
             addGlint(halos, body, forward, toCamera, sun, sunlight, distance);
         }
         if (halos.isEmpty()) {

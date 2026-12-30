@@ -4,9 +4,9 @@ Builds the attack drone's launch rail. Run from the repository root:
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
         --python modern-warfare/blender/build_drone_rail.py [-- preview]
 
-One block with a wedge in it, and a pair of rails at 45 degrees that run on beyond it. The drone's belly rests
+One block with a wedge in it, and a pair of rails at 45 degrees that run on beyond it. The drone's cradle rests
 on the line FOOT..., so FOOT follows from the mount in DroneRailBlockEntity: the drone's centreline is
-0.155 blocks above the rails. It launches towards -Z.
+0.36 blocks above the rails (RAILS in build_kamikaze_drone.py). It launches towards -Z.
 """
 
 import json

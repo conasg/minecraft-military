@@ -73,6 +73,10 @@ public class DroneRailGameTests {
         helper.setBlock(wall, Blocks.STONE);
         check(rail.fireAt(target) == null && rail.isLoaded(), "it must not fly into the wall");
         helper.setBlock(wall, Blocks.AIR);
+        BlockPos besideWing = RAIL.offset(0, 1, 2);
+        helper.setBlock(besideWing, Blocks.STONE);
+        check(rail.fireAt(target) == null && rail.isLoaded(), "nor strike anything with a wing");
+        helper.setBlock(besideWing, Blocks.AIR);
         if (!(rail.fireAt(target) instanceof OwaDroneEntity drone)) {
             throw assertFail("it should launch once the way is clear");
         }

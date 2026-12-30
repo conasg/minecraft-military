@@ -164,7 +164,7 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         poseStack.popPose();
     }
 
-    public static final class MissileRenderState extends EntityRenderState {
+    public static class MissileRenderState extends EntityRenderState {
         public float yaw;
         public float pitch;
         public float propSpinRad;

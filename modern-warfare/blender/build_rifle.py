@@ -150,11 +150,11 @@ def magazine(s: Sheet) -> Part:
     return p
 
 
-def picture(name: str, parts, size: int = 32, tilt: float = 40.0) -> None:
-    """The gun from its left side, drawn small. Each dot takes what most of it covers, so that the outline stays crisp."""
+def picture(name: str, parts, size: int = 32, tilt: float = 40.0, turn: Matrix | None = None) -> None:
+    """The gun from its left side, or ``turn``ed otherwise, drawn small. Each dot takes what most of it covers, so that the outline stays crisp."""
     fine = 8
     n = size * fine
-    turn = Matrix.Rotation(math.radians(tilt), 4, "Z") @ Matrix.Rotation(math.radians(-90), 4, "Y")
+    turn = turn or Matrix.Rotation(math.radians(tilt), 4, "Z") @ Matrix.Rotation(math.radians(-90), 4, "Y")
     corners = [turn @ v for p in parts for f, _ in p.faces for v in f]
     lo = [min(c[i] for c in corners) for i in (0, 1)]
     hi = [max(c[i] for c in corners) for i in (0, 1)]
