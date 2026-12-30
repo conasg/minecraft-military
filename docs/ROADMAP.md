@@ -105,3 +105,6 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 ## 11. TODO: Obstacles
 - **Done:** barbed wire and tank traps, see [INFANTRY.md](INFANTRY.md).
 - **Done:** what a tank crashes through, see "Walls" in [VEHICLES.md](VEHICLES.md).
+
+## 12. TODO: Seeing Battles from Far Away
+- Jets, missiles and mushroom clouds over far land drawn by Voxy or Distant Horizons. See [DISTANT_VIEW.md](DISTANT_VIEW.md).
