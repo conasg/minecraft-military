@@ -139,12 +139,10 @@ public final class ModernWarfareCreativeTab {
                 // Modular Warheads
                 ModernWarfareRegistries.WARHEAD_DUMMY,
                 ModernWarfareRegistries.WARHEAD_HE,
-                ModernWarfareRegistries.WARHEAD_HE_MEDIUM,
-                ModernWarfareRegistries.WARHEAD_HE_HEAVY,
                 ModernWarfareRegistries.WARHEAD_AIRBURST,
                 ModernWarfareRegistries.WARHEAD_CLUSTER,
                 ModernWarfareRegistries.WARHEAD_BUNKER_BUSTER,
-                ModernWarfareRegistries.WARHEAD_DU_BUNKER_BUSTER,
+                ModernWarfareRegistries.WARHEAD_HEAVY_BUNKER_BUSTER,
                 ModernWarfareRegistries.WARHEAD_NAPALM,
                 ModernWarfareRegistries.WARHEAD_THERMOBARIC_LIGHT,
                 ModernWarfareRegistries.WARHEAD_THERMOBARIC,

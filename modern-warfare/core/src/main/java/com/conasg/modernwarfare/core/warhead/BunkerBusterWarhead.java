@@ -21,7 +21,7 @@ public final class BunkerBusterWarhead implements Warhead {
     }
 
     /** Depleted-Uranium deep penetrator: ~14 blocks of penetration, punches through reinforced concrete/obsidian. */
-    public static BunkerBusterWarhead depletedUranium() {
+    public static BunkerBusterWarhead heavy() {
         return new BunkerBusterWarhead(14.0, 10.5);
     }
 

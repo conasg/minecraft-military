@@ -99,6 +99,8 @@ final class ClientBlastInstance {
     /** Only HE stockpile-sized blasts (~20 t TNT) roll up into a mushroom; warheads throw earth and smoke. */
     private static final double HE_MUSHROOM_ENERGY_MJ = 84_000.0;
     private static final int MAX_DEBRIS_PUFFS = 700;
+    private static final int SPLINTERS = 160;
+    private static final double MOST_SPLINTER_REACH = 60;
     private static final int MOST_THERMITE_PUFFS = 1800;
     /** Blocks per tick squared; 20 blocks/s^2, matching the thrown earth in {@code blast.fsh}. */
     private static final double DEBRIS_GRAVITY = 0.05;
@@ -346,6 +348,9 @@ final class ClientBlastInstance {
         coreHeat = s.coreHeat();
 
         burnThermite(level);
+        if (ageTicks == 1 && BlastProfile.FRAGMENTATION.id().equals(spec.profile().id())) {
+            showerSplinters(level);
+        }
         if (ageTicks <= maxAgeTicks * 0.55) {
             emitEmbers(simRate);
         }
@@ -761,6 +766,31 @@ final class ClientBlastInstance {
         p.g = Math.min(1.0f, 0.96f * p.shadeVariation);
         p.b = Math.min(1.0f, 0.98f * p.shadeVariation);
         puffs.add(p);
+    }
+
+    /** Splinters from an overhead burst strike the ground all around, and each kicks up a little of it. */
+    private void showerSplinters(ClientLevel level) {
+        net.minecraft.util.RandomSource random = level.getRandom();
+        double reach = Math.min(MOST_SPLINTER_REACH, 2.0 * BlastPhysics.characteristicRadii(spec).lethalOpenRadius());
+        net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(spec.origin().x(), spec.origin().y(), spec.origin().z());
+        for (int i = 0; i < SPLINTERS; i++) {
+            double way = random.nextDouble() * 2 * Math.PI;
+            double down = 0.12 + 0.88 * random.nextDouble();
+            double flat = Math.sqrt(1 - down * down);
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(from, from.add(Math.cos(way) * flat * reach, -down * reach, Math.sin(way) * flat * reach),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.ANY,
+                    net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+                continue;
+            }
+            var at = hit.getLocation();
+            var struck = new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, level.getBlockState(hit.getBlockPos()));
+            for (int bit = 0; bit < 4; bit++) {
+                level.addParticle(struck, true, true, at.x, at.y + 0.1, at.z, (random.nextDouble() - 0.5) * 0.3, 0.25 + 0.35 * random.nextDouble(),
+                        (random.nextDouble() - 0.5) * 0.3);
+            }
+            level.addParticle(net.minecraft.core.particles.ParticleTypes.POOF, true, true, at.x, at.y + 0.2, at.z, 0, 0.06, 0);
+        }
     }
 
     private void emitEmbers(double simRate) {

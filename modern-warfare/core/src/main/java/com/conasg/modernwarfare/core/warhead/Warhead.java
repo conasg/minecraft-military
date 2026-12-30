@@ -28,4 +28,12 @@ public interface Warhead {
     default double fuzeHeight() {
         return 0.0;
     }
+
+    /**
+     * Whether it has to be right above the target when it goes off, because it throws its splinters to every side. Others burst
+     * on their way there, and what is in them flies on to the target.
+     */
+    default boolean burstsOverhead() {
+        return false;
+    }
 }

@@ -6,7 +6,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 
 /**
- * The one-way attack drone (Shahed-136 style): a slow, cheap, long-legged member of the cruise-missile
+ * The one-way attack drone: a slow, cheap, long-legged member of the cruise-missile
  * family — launched from a rail; same console salvos, guidance core and warhead seam; only the airframe differs
  * (see {@link OwaDroneItem#airframeConfig()}). Slow cruise means minutes of exposure to air defence
  * and small-arms fire; the fragile composite airframe can be shot down by players (bows, crossbows,

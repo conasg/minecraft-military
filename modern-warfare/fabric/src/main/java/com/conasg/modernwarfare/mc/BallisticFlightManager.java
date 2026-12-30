@@ -311,7 +311,7 @@ public final class BallisticFlightManager extends SavedData {
             MirvDispersionPlanner.RvSolution sol = solutions.get(i);
 
             BallisticMissile rvFlight = new BallisticMissile(
-                    bus.config(), wk.createWarhead(true), sampler, sol.plannedTarget(),
+                    bus.config(), wk.createWarhead(WarheadKind.AirframeKind.MIRV), sampler, sol.plannedTarget(),
                     bus.loftRad(), bus.azimuthRad(),
                     new MissileState(sol.releasePos(), sol.releaseVelocity()), bus.totalTime());
             int childId = register(parent.iffCode());

@@ -39,16 +39,14 @@ import java.util.List;
  */
 public final class ImpactEffects {
 
-    /** Shahed-136 warhead: about 77 kg TNT equivalent (see {@link OverpressureBridge#powerToEnergyMJ}). */
-    private static final double SHAHED_HE_POWER = 3.0;
     private static final double WINDOW_MIN_POWER = 3;
     private static final double WINDOW_RADIUS_PER_POWER = 4.0;
 
     // Unarmed / dummy airframe fuel-and-kinetic crash constants
-    private static final double SHAHED_WINDOW_RADIUS = 4.0;
-    private static final double SHAHED_FIRE_RADIUS = 2.6;
-    private static final int SHAHED_MAX_FIRES = 7;
-    private static final double SHAHED_IGNITE_RADIUS = 2.8;
+    private static final double DRONE_WINDOW_RADIUS = 4.0;
+    private static final double DRONE_FIRE_RADIUS = 2.6;
+    private static final int DRONE_MAX_FIRES = 7;
+    private static final double DRONE_IGNITE_RADIUS = 2.8;
 
     private static final double CRUISE_FUEL_TNT_KG = 8.0;       // ~3x bomblet crater radius, ~4.3x fireball
     private static final double CRUISE_FUEL_CABLE_RADIUS = 5.5;
@@ -93,7 +91,7 @@ public final class ImpactEffects {
                 && !(airframe instanceof BallisticMissileEntity)
                 && !(airframe instanceof GravityBombEntity)) {
             if (airframe instanceof OwaDroneEntity) {
-                applyShahedFuelCrash(level, x, y, z, at);
+                applyDroneFuelCrash(level, x, y, z, at);
             } else {
                 applyCruiseFuelCrash(level, x, y, z, at);
             }
@@ -110,14 +108,9 @@ public final class ImpactEffects {
                 BlastEffects.impactSound(level, x, y, z, SoundEvents.GENERIC_EXPLODE.value(), 1.0f, 1.0f);
             }
             case HIGH_EXPLOSIVE -> {
-                if (airframe instanceof OwaDroneEntity && report.power() > SHAHED_HE_POWER) {
-                    // A drone cannot lift what a cruise missile can
-                    report = ImpactReport.highExplosive(report.center(), report.radius(), SHAHED_HE_POWER,
-                            report.destroysTerrain(), report.impactVelocity());
-                }
                 if (report.destroysTerrain()) {
                     // Overpressure synthesizes & plays the shockwave-delayed dynamic blast audio natively.
-                    // Air-breathing airframes carry unburnt hydrocarbon fuel on impact (Shahed ~45 kg petrol,
+                    // Air-breathing airframes carry unburnt hydrocarbon fuel on impact (drone ~45 kg petrol,
                     // Storm Shadow ~240 kg Jet-A1), producing the huge buoyant orange fireball seen in real footage.
                     double fuelKg = 0.0;
                     if (airframe != null && !airframe.isInterceptor() && !(airframe instanceof BallisticMissileEntity)
@@ -188,19 +181,19 @@ public final class ImpactEffects {
         return true;
     }
 
-    /** Unarmed Shahed crash: bomblet-force detonation plus a small burning aviation-fuel splash. */
-    private static void applyShahedFuelCrash(ServerLevel level, double x, double y, double z, BlockPos at) {
+    /** Unarmed drone crash: bomblet-force detonation plus a small burning aviation-fuel splash. */
+    private static void applyDroneFuelCrash(ServerLevel level, double x, double y, double z, BlockPos at) {
         BlastHandle handle = OverpressureBridge.detonateBomblet(level, x, y, z);
         double fireballR = BlastPhysics.fireballRadiusBlocks(handle.spec());
         BlastEffects.impactSound(level, x, y, z, SoundEvents.FIRECHARGE_USE, 1.4f, 0.95f, fireballR);
-        BlastEffects.shatterWindows(level, new Vec3(x, y + 0.5, z), SHAHED_WINDOW_RADIUS);
+        BlastEffects.shatterWindows(level, new Vec3(x, y + 0.5, z), DRONE_WINDOW_RADIUS);
 
         level.sendParticles(ParticleTypes.FLAME, x, y + 0.3, z, 22, 0.9, 0.6, 0.9, 0.08);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y + 0.4, z, 16, 1.0, 0.7, 1.0, 0.04);
 
-        igniteNearby(level, at, SHAHED_IGNITE_RADIUS, 4.0f);
+        igniteNearby(level, at, DRONE_IGNITE_RADIUS, 4.0f);
         // Place burning fuel after Overpressure's small crater finishes carving so fire lands on the new rim/floor
-        DelayedEffects.schedule(3, () -> scatterFuelFire(level, x, y, z, SHAHED_FIRE_RADIUS, SHAHED_MAX_FIRES));
+        DelayedEffects.schedule(3, () -> scatterFuelFire(level, x, y, z, DRONE_FIRE_RADIUS, DRONE_MAX_FIRES));
     }
 
     /** Unarmed Storm Shadow crash: Jet-A1 fuel-air fireball several times stronger than a bomblet, plus wider fire. */

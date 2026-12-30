@@ -28,7 +28,7 @@ public class OwaDroneItem extends CruiseMissileItem {
     }
 
     /**
-     * The Shahed profile, validated in the core harness ({@code OwaProfileTest}): weak motor
+     * The drone's profile, validated in the core harness ({@code OwaProfileTest}): weak motor
      * (cruise equilibrium ~20 blocks/s), rocket-assisted takeoff (hot eject — the little motor
      * can't survive the standard cold-launch recovery), high lazy route, shallow pop-up, and a
      * terminal dive that arrives half again as fast as it cruised.

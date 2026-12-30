@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -29,16 +29,8 @@ public final class WarheadItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
                                 Consumer<Component> tooltip, TooltipFlag flag) {
         tooltip.accept(Component.literal(kind.description()).withStyle(ChatFormatting.GRAY));
-        List<String> fits = new ArrayList<>();
-        if (kind.fitsCruise()) {
-            fits.add("Cruise");
-        }
-        if (kind.fitsBallistic()) {
-            fits.add("Ballistic / MIRV");
-        }
-        if (kind.fitsOwa()) {
-            fits.add("Kamikaze Drone");
-        }
+        List<String> fits = Arrays.stream(WarheadKind.AirframeKind.values()).filter(kind::fits)
+                .map(WarheadKind.AirframeKind::displayName).toList();
         tooltip.accept(Component.literal("Fits: " + String.join(", ", fits))
                 .withStyle(ChatFormatting.DARK_AQUA));
     }

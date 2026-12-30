@@ -143,16 +143,16 @@ class FireballVisualsTest {
         assertEquals(0.39, model(bare50, 10, false).luminousDurationSec(), 0.08);
         assertEquals(0.78, model(bare450, 20, false).luminousDurationSec(), 0.12);
 
-        // Fuel-laden airframes (Shahed ~45 kg petrol, Storm Shadow ~240 kg Jet-A1): CCPS buoyant fuel fireball
-        BlastSpec shahed = BlastSpec.builder(O).tntEquivalentKg(50).fuelMassKg(45.0).profile(BlastProfile.HIGH_EXPLOSIVE).build();
+        // Fuel-laden airframes (drone ~45 kg petrol, Storm Shadow ~240 kg Jet-A1): CCPS buoyant fuel fireball
+        BlastSpec drone = BlastSpec.builder(O).tntEquivalentKg(50).fuelMassKg(45.0).profile(BlastProfile.HIGH_EXPLOSIVE).build();
         BlastSpec storm = BlastSpec.builder(O).tntEquivalentKg(450).fuelMassKg(240.0).profile(BlastProfile.HIGH_EXPLOSIVE).build();
-        assertTrue(BlastPhysics.fireballRadiusMeters(shahed) > BlastPhysics.fireballRadiusMeters(bare50) * 1.35,
-                "Shahed petrol load expands fireball substantially");
+        assertTrue(BlastPhysics.fireballRadiusMeters(drone) > BlastPhysics.fireballRadiusMeters(bare50) * 1.35,
+                "drone petrol load expands fireball substantially");
         assertTrue(BlastPhysics.fireballRadiusMeters(storm) > BlastPhysics.fireballRadiusMeters(bare450) * 1.35,
                 "Storm Shadow Jet-A1 load expands fireball substantially");
-        FireballCloudModel mShahed = model(shahed, 15, false);
+        FireballCloudModel mDrone = model(drone, 15, false);
         FireballCloudModel mStorm = model(storm, 25, false);
-        assertEquals(1.4, mShahed.luminousDurationSec(), 0.3, "Shahed fuel fireball is brief");
+        assertEquals(1.4, mDrone.luminousDurationSec(), 0.3, "drone fuel fireball is brief");
         assertEquals(2.5, mStorm.luminousDurationSec(), 0.4, "Storm Shadow fuel fireball rolls on a little longer");
         // Combustion plateau stays blazing hot (>= 2000 K) halfway through the burn (not dull brown!)
         assertTrue(mStorm.sample(mStorm.luminousDurationSec() * 0.5).fireballTemperatureK() >= 2000.0);

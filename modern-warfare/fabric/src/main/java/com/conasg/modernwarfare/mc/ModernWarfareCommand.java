@@ -8,7 +8,6 @@ import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticSolver;
 import com.conasg.modernwarfare.core.sensing.Track;
-import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
 import com.conasg.modernwarfare.core.warhead.InertWarhead;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
@@ -34,6 +33,8 @@ import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -116,7 +117,7 @@ public final class ModernWarfareCommand {
     }
 
     private static final String[] FIRE_WARHEADS = {
-            "inert", "marker", "he", "cluster", "napalm", "thermobaric", "bunker_buster", "nuke", "nuke_airburst"
+            "inert", "marker", "he", "airburst", "cluster", "napalm", "thermobaric", "bunker_buster", "nuke", "nuke_airburst"
     };
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, ?> withWarheadAndChaff(
@@ -255,19 +256,13 @@ public final class ModernWarfareCommand {
             launch = new Vec3(launch.x, launchGround + 1.0, launch.z);
         }
 
-        Warhead warhead = switch (warheadId) {
-            // Match the airframe: Storm Shadow's ~450 kg BROACH warhead (≈1.8 GJ) vs the default medium HE
-            case "he" -> "owa".equals(airframe) ? new HighExplosiveWarhead() : new HighExplosiveWarhead(6.0, 9.0, true);
-            case "inert" -> new InertWarhead();
-            case "cluster" -> WarheadKind.CLUSTER.createWarhead(false);
-            case "napalm" -> WarheadKind.NAPALM.createWarhead(false);
-            case "thermobaric" -> ("owa".equals(airframe) ? WarheadKind.THERMOBARIC_LIGHT : WarheadKind.THERMOBARIC)
-                    .createWarhead(false);
-            case "bunker_buster" -> WarheadKind.BUNKER_BUSTER.createWarhead(false);
-            case "nuke" -> WarheadKind.NUCLEAR.createWarhead(false);
-            case "nuke_airburst" -> WarheadKind.NUCLEAR_AIRBURST.createWarhead(false);
-            default -> new MarkerWarhead();
-        };
+        WarheadKind.AirframeKind carrier = "owa".equals(airframe) ? WarheadKind.AirframeKind.OWA : WarheadKind.AirframeKind.CRUISE;
+        WarheadKind kind = warheadKind(warheadId, carrier);
+        if (kind != null && !kind.fits(carrier)) {
+            src.sendFailure(doesNotFit(kind, carrier));
+            return 0;
+        }
+        Warhead warhead = "inert".equals(warheadId) ? new InertWarhead() : kind == null ? new MarkerWarhead() : kind.createWarhead(carrier);
 
         boolean isOwa = "owa".equals(airframe);
         CruiseMissileEntity missile = isOwa
@@ -290,6 +285,26 @@ public final class ModernWarfareCommand {
         src.sendSuccess(() -> Component.translatable("command.modern_warfare.fire.success",
                 (int) target.x, (int) target.y, (int) target.z), true);
         return 1;
+    }
+
+    /** @return null for a test round that carries nothing */
+    @Nullable
+    private static WarheadKind warheadKind(String id, WarheadKind.AirframeKind carrier) {
+        return switch (id) {
+            case "he" -> WarheadKind.HE;
+            case "airburst" -> WarheadKind.AIRBURST;
+            case "cluster" -> WarheadKind.CLUSTER;
+            case "napalm" -> WarheadKind.NAPALM;
+            case "thermobaric" -> carrier == WarheadKind.AirframeKind.OWA ? WarheadKind.THERMOBARIC_LIGHT : WarheadKind.THERMOBARIC;
+            case "bunker_buster" -> WarheadKind.BUNKER_BUSTER;
+            case "nuke" -> WarheadKind.NUCLEAR;
+            case "nuke_airburst" -> WarheadKind.NUCLEAR_AIRBURST;
+            default -> null;
+        };
+    }
+
+    private static Component doesNotFit(WarheadKind kind, WarheadKind.AirframeKind carrier) {
+        return Component.translatable("command.modern_warfare.fire.does_not_fit", kind.displayName(), carrier.displayName());
     }
 
     private static int fireBallistic(CommandContext<CommandSourceStack> ctx, boolean isMirv,
@@ -333,17 +348,14 @@ public final class ModernWarfareCommand {
             return 0;
         }
 
-        WarheadKind kind = switch (warheadId) {
-            case "he" -> WarheadKind.HE;
-            case "cluster" -> WarheadKind.CLUSTER;
-            case "napalm" -> WarheadKind.NAPALM;
-            case "thermobaric" -> WarheadKind.THERMOBARIC;
-            case "bunker_buster" -> WarheadKind.BUNKER_BUSTER;
-            case "nuke" -> WarheadKind.NUCLEAR;
-            case "nuke_airburst" -> WarheadKind.NUCLEAR_AIRBURST;
-            default -> WarheadKind.DUMMY;
-        };
-        Warhead warhead = "marker".equals(warheadId) && !isMirv ? new MarkerWarhead() : kind.createWarhead(true);
+        WarheadKind.AirframeKind carrier = isMirv ? WarheadKind.AirframeKind.MIRV : WarheadKind.AirframeKind.BALLISTIC;
+        WarheadKind asked = warheadKind(warheadId, carrier);
+        WarheadKind kind = asked == null ? WarheadKind.DUMMY : asked;
+        if (!kind.fits(carrier)) {
+            src.sendFailure(doesNotFit(kind, carrier));
+            return 0;
+        }
+        Warhead warhead = "marker".equals(warheadId) && !isMirv ? new MarkerWarhead() : kind.createWarhead(carrier);
         Item round = isMirv
                 ? ModernWarfareRegistries.MIRV_BALLISTIC_MISSILE_ITEM
                 : ModernWarfareRegistries.BALLISTIC_MISSILE_ITEM;

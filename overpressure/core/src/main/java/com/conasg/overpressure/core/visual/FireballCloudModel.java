@@ -17,7 +17,7 @@ import com.conasg.overpressure.core.spec.BlastSpec;
  *         <li>Pure HE: a flash and a fraction of a second of fire (~0.4–0.8 s at 50–450 kg) before the
  *             thrown earth and smoke swallow it.</li>
  *         <li>Residual hydrocarbon fuel ({@code spec.fuelMassKg() > 0}): a rolling orange fuel fireball
- *             ({@code D = 5.8 M^(1/3) m}) lasting ~1.4 s for a Shahed and ~2.5 s for a Storm Shadow.
+ *             ({@code D = 5.8 M^(1/3) m}) lasting ~1.4 s for a kamikaze drone and ~2.5 s for a Storm Shadow.
  *             This is shorter than the full-size {@code 0.80 M^(1/3) s} because the world is scaled down.</li>
  *         <li>Nuclear plasma: Glasstone &amp; Dolan double-flash &amp; incandescent plasma climb
  *             (~12.5 s for 500 t, scaling with yield) transitioning into a long-lived glowing
@@ -111,7 +111,7 @@ public final class FireballCloudModel {
         } else {
             // Bare HE burns out almost at once: ~0.4 s (50 kg) .. ~0.8 s (450 kg)
             double heDur = Math.max(0.30, 0.11 * Math.pow(wKg, 0.32)) * thermalStretch;
-            // Leftover airframe fuel rolls on for longer: ~1.3 s for 45 kg (Shahed), ~2.2 s for 240 kg (Storm Shadow)
+            // Leftover airframe fuel rolls on for longer: ~1.3 s for 45 kg (drone), ~2.2 s for 240 kg (Storm Shadow)
             double fuelDur = spec.fuelMassKg() > 0.0 ? 0.36 * Math.cbrt(spec.fuelMassKg()) : 0.0;
             if (profile.isFuelAir()) {
                 fuelDur = Math.max(fuelDur, 0.30 * Math.cbrt(wKg)); // the warhead is mostly fuel

@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
  *       acoustic history ring buffer: audio arrives from where the missile was when it emitted the
  *       wave, and after impact the final moments of engine roar / dive shriek keep arriving until
  *       the exact tick the explosion shockwave hits the listener (zero silent gap).</li>
- *   <li><b>Doppler pitch shift</b>, smooth close/distant jet crossfade + horizon fade-out, Shahed
+ *   <li><b>Doppler pitch shift</b>, smooth close/distant jet crossfade + horizon fade-out, drone
  *       terminal dive overspeed shriek, and ballistic plunge layer.</li>
  * </ul>
  */
@@ -50,7 +50,7 @@ public class MissileSoundInstance extends AbstractTickableSoundInstance {
     private static final double CRUISE_DISTANT_FAR_START = 145.0;
     private static final double CRUISE_DISTANT_FAR_END = 265.0;
 
-    // Shahed-136 (OWA drone) horizon fade & terminal dive overspeed detection.
+    // Kamikaze drone horizon fade & terminal dive overspeed detection.
     private static final double OWA_FAR_START = 105.0;
     private static final double OWA_FAR_END = 175.0;
     private static final double OWA_CRUISE_SPEED = 20.5;

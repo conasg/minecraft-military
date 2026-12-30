@@ -16,6 +16,32 @@ import com.conasg.modernwarfare.core.terrain.TerrainSampler;
  */
 public record FlightContext(TargetSource target, TerrainSampler terrain, MissileConfig config) {
 
+    /** The same flight toward a point this far above the target. */
+    public FlightContext above(double height) {
+        TargetSource on = target;
+        return new FlightContext(new TargetSource() {
+            @Override
+            public Vec3 position() {
+                return on.position().add(0, height, 0);
+            }
+
+            @Override
+            public Vec3 velocity() {
+                return on.velocity();
+            }
+
+            @Override
+            public Vec3 acceleration() {
+                return on.acceleration();
+            }
+
+            @Override
+            public boolean isValid() {
+                return on.isValid();
+            }
+        }, terrain, config);
+    }
+
     /** Current target position (convenience). */
     public Vec3 targetPos() {
         return target.position();

@@ -531,7 +531,10 @@ public class InfrastructureGameTests {
         if (!(blockEntity(helper, tubeAt) instanceof LauncherBlockEntity tube) || !(blockEntity(helper, screen) instanceof PanelBlockEntity monitor)) {
             throw assertFail("monitor or tube missing");
         }
-        tube.magazine().setItem(0, new ItemStack(ModernWarfareRegistries.MISSILE_ITEM));
+        ItemStack fitted = new ItemStack(ModernWarfareRegistries.MISSILE_ITEM);
+        com.conasg.modernwarfare.mc.munition.MunitionConfig.write(fitted, new com.conasg.modernwarfare.mc.munition.MunitionConfig(
+                java.util.List.of(com.conasg.modernwarfare.mc.munition.WarheadKind.CLUSTER), false, false, false, false));
+        tube.magazine().setItem(0, fitted);
         monitor.setMode(com.conasg.modernwarfare.mc.monitor.MonitorMode.STRIKE);
         monitor.setStrikeTarget(helper.absolutePos(tubeAt.offset(500, 0, 0)));
         monitor.setStrikeRoute(java.util.List.of(helper.absolutePos(tubeAt.offset(0, 0, 9000))));
@@ -560,6 +563,9 @@ public class InfrastructureGameTests {
             loadEntity(again, saved);
             if (!saveEntity(again).getCompoundOrEmpty("FlightData").getCompoundOrEmpty("OrdnanceFlight").equals(flight)) {
                 throw assertFail("and be the same after loading");
+            }
+            if (!missile.warhead().id().equals("cluster") || !again.warhead().id().equals("cluster")) {
+                throw assertFail("it should keep its warhead, not " + again.warhead().id());
             }
             again.discard();
             missile.discard();
@@ -971,11 +977,11 @@ public class InfrastructureGameTests {
         var menu = new com.conasg.modernwarfare.mc.munition.AssemblyBenchMenu(
                 1, player.getInventory(), helper.absolutePos(benchRel));
 
-        // 1. Configure a 6-RV MIRV (3 HE + 3 Dummy + MaRV)
+        // 1. Configure a 6-RV MIRV (3 nuclear + 3 Dummy + MaRV)
         menu.setAirframeForTest(new ItemStack(ModernWarfareRegistries.MIRV_BALLISTIC_MISSILE_ITEM));
-        menu.setSubSlotForTest(1, new ItemStack(ModernWarfareRegistries.WARHEAD_HE));
-        menu.setSubSlotForTest(2, new ItemStack(ModernWarfareRegistries.WARHEAD_HE));
-        menu.setSubSlotForTest(3, new ItemStack(ModernWarfareRegistries.WARHEAD_HE));
+        menu.setSubSlotForTest(1, new ItemStack(ModernWarfareRegistries.WARHEAD_NUCLEAR));
+        menu.setSubSlotForTest(2, new ItemStack(ModernWarfareRegistries.WARHEAD_NUCLEAR));
+        menu.setSubSlotForTest(3, new ItemStack(ModernWarfareRegistries.WARHEAD_NUCLEAR));
         menu.setSubSlotForTest(4, new ItemStack(ModernWarfareRegistries.WARHEAD_DUMMY));
         menu.setSubSlotForTest(5, new ItemStack(ModernWarfareRegistries.WARHEAD_DUMMY));
         menu.setSubSlotForTest(6, new ItemStack(ModernWarfareRegistries.WARHEAD_DUMMY));
@@ -993,9 +999,13 @@ public class InfrastructureGameTests {
             throw assertFail("removing airframe must clear bench sub-slots");
         }
 
-        // 2. Configure a stacked Stealth + ECCM + Chaff + Napalm Cruise Missile
+        // 2. Configure a stacked Stealth + ECCM + Chaff + Cluster Cruise Missile, which takes no napalm
         menu.setAirframeForTest(new ItemStack(ModernWarfareRegistries.MISSILE_ITEM));
-        menu.setSubSlotForTest(1, new ItemStack(ModernWarfareRegistries.WARHEAD_NAPALM));
+        if (menu.slots.get(1).mayPlace(new ItemStack(ModernWarfareRegistries.WARHEAD_NAPALM))
+                || !menu.slots.get(1).mayPlace(new ItemStack(ModernWarfareRegistries.WARHEAD_CLUSTER))) {
+            throw assertFail("a cruise missile takes cluster, but no napalm");
+        }
+        menu.setSubSlotForTest(1, new ItemStack(ModernWarfareRegistries.WARHEAD_CLUSTER));
         menu.setBayForTest(com.conasg.modernwarfare.mc.munition.AssemblyBenchMenu.ModuleBay.ECCM,
                 new ItemStack(ModernWarfareRegistries.MOD_ECCM));
         menu.setBayForTest(com.conasg.modernwarfare.mc.munition.AssemblyBenchMenu.ModuleBay.STEALTH,
@@ -1006,8 +1016,8 @@ public class InfrastructureGameTests {
         ItemStack cruise = menu.airframeStack().copy();
         var cruiseCfg = com.conasg.modernwarfare.mc.munition.MunitionConfig.of(cruise);
         if (!cruiseCfg.eccm() || !cruiseCfg.stealth() || !cruiseCfg.chaff()
-                || !"napalm".equals(com.conasg.modernwarfare.mc.CruiseMissileItem.warheadOf(cruise).id())) {
-            throw assertFail("expected stacked Napalm+ECCM+Stealth+Chaff cruise missile, got " + cruiseCfg);
+                || !"cluster".equals(com.conasg.modernwarfare.mc.CruiseMissileItem.warheadOf(cruise).id())) {
+            throw assertFail("expected stacked Cluster+ECCM+Stealth+Chaff cruise missile, got " + cruiseCfg);
         }
         helper.succeed();
     }

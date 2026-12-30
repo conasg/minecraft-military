@@ -5,6 +5,7 @@ import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernwarfare.core.vehicle.CrashSite;
 import com.conasg.modernwarfare.core.warhead.ChemicalAgent;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
+import com.conasg.modernwarfare.core.warhead.WarheadType;
 import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
 import com.conasg.modernwarfare.mc.DelayedEffects;
 import com.conasg.overpressure.core.math.Vec3;
@@ -30,6 +31,8 @@ import java.util.List;
  */
 public final class OverpressureBridge {
 
+    private static final double CLUSTER_OPENS_KG = 1.0;
+
     /** A burning load of jerrycans gets no worse than this. */
     private static final double MOST_LITRES = 240.0;
     private static final int COLOUR_BLISTER = 0xB6C423;
@@ -51,7 +54,7 @@ public final class OverpressureBridge {
 
     /**
      * Detonates a high-explosive warhead, optionally accompanied by {@code fuelMassKg} of unburnt
-     * hydrocarbon fuel carried by the airframe (e.g. ~45 kg petrol on a Shahed OWA drone, ~240 kg
+     * hydrocarbon fuel carried by the airframe (e.g. ~45 kg petrol on a one-way attack drone, ~240 kg
      * Jet-A1 on a Storm Shadow cruise missile), which flashes into a buoyant CCPS fuel fireball.
      */
     public static BlastHandle detonateHighExplosive(ServerLevel level, ImpactReport report, double fuelMassKg) {
@@ -79,7 +82,7 @@ public final class OverpressureBridge {
         BlastSpec spec = BlastSpec.builder(new Vec3(x, y, z))
                 .energyMJ(powerToEnergyMJ(report.power()))
                 .burstGeometry(BurstGeometry.airburst(hob))
-                .profile(BlastProfile.HIGH_EXPLOSIVE)
+                .profile(report.type() == WarheadType.AIRBURST ? BlastProfile.FRAGMENTATION : BlastProfile.HIGH_EXPLOSIVE)
                 .destroysTerrain(false)
                 .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
                 .seed(level.getRandom().nextLong())
@@ -87,6 +90,18 @@ public final class OverpressureBridge {
         BlastHandle handle = OverpressureEngine.detonate(level, spec);
         severCables(level, x, y, z, Math.max(6.0, report.power() * 2.4));
         return handle;
+    }
+
+    /** The small charge that throws a cluster warhead's casing open. The bomblets do the harm. */
+    public static void openCluster(ServerLevel level, double x, double y, double z) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .tntEquivalentKg(CLUSTER_OPENS_KG)
+                .burstGeometry(BurstGeometry.airburst(Math.max(2.5, y - level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z)))))
+                .profile(BlastProfile.BARE_CHARGE)
+                .destroysTerrain(false)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
     }
 
     public static void detonateBunkerBusterChamber(ServerLevel level, BlockPos chamber, double depth, double power) {

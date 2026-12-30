@@ -30,6 +30,7 @@ import com.conasg.overpressure.mc.api.OverpressureRadiation;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -39,6 +40,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Arrays;
+import java.util.stream.Collectors;
+
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.*;
 
 /** In-engine integration tests for the warhead subsystem. */
@@ -47,20 +51,23 @@ public class WarheadGameTests {
     /** Each cruise-missile round resolves to its own warhead — what the launch tube will detonate. */
     public void cruiseRoundsCarryTheirWarhead(GameTestHelper helper) {
         assertWarhead(ModernWarfareRegistries.MISSILE_HE, "high_explosive");
-        assertWarhead(ModernWarfareRegistries.MISSILE_HE_MEDIUM, "high_explosive");
-        assertWarhead(ModernWarfareRegistries.MISSILE_HE_HEAVY, "high_explosive");
         assertWarhead(ModernWarfareRegistries.MISSILE_AIRBURST, "airburst");
         assertWarhead(ModernWarfareRegistries.MISSILE_BLISTER, "blister_agent");
         assertWarhead(ModernWarfareRegistries.MISSILE_NERVE, "nerve_agent");
         assertWarhead(ModernWarfareRegistries.MISSILE_BUNKER_BUSTER, "bunker_buster");
         assertWarhead(ModernWarfareRegistries.MISSILE_CLUSTER, "cluster");
         assertWarhead(ModernWarfareRegistries.MISSILE_NAPALM, "napalm");
-        if (!WarheadKind.THERMOBARIC_LIGHT.fits(WarheadKind.AirframeKind.OWA)
-                || WarheadKind.THERMOBARIC_LIGHT.fits(WarheadKind.AirframeKind.CRUISE)
-                || WarheadKind.THERMOBARIC.fits(WarheadKind.AirframeKind.OWA)
-                || !WarheadKind.THERMOBARIC.fits(WarheadKind.AirframeKind.CRUISE)
-                || !WarheadKind.THERMOBARIC.fits(WarheadKind.AirframeKind.BALLISTIC)) {
-            throw assertFail("light thermobaric is for drones, the full-size one for cruise and ballistic missiles");
+        assertFits(WarheadKind.AirframeKind.CRUISE, "he airburst cluster bunker_buster heavy_bunker_buster nuclear nuclear_airburst nuclear_salted nuclear_neutron");
+        assertFits(WarheadKind.AirframeKind.BALLISTIC, "dummy he cluster bunker_buster heavy_bunker_buster thermobaric blister nerve "
+                + "nuclear nuclear_airburst nuclear_emp nuclear_salted nuclear_neutron");
+        assertFits(WarheadKind.AirframeKind.MIRV, "dummy nuclear nuclear_airburst nuclear_emp nuclear_salted nuclear_neutron");
+        assertFits(WarheadKind.AirframeKind.BOMB, "he airburst cluster bunker_buster heavy_bunker_buster napalm thermobaric blister nerve "
+                + "nuclear nuclear_airburst nuclear_salted nuclear_neutron");
+        assertFits(WarheadKind.AirframeKind.OWA, "he airburst cluster thermobaric_light");
+        assertFits(WarheadKind.AirframeKind.FPV_DRONE, "");
+        if (WarheadKind.byId("he_heavy") != WarheadKind.HE || WarheadKind.byId("du_bunker_buster") != WarheadKind.HEAVY_BUNKER_BUSTER
+                || BuiltInRegistries.ITEM.getValue(ModernWarfare.id("warhead_he_medium")) != ModernWarfareRegistries.WARHEAD_HE) {
+            throw assertFail("older worlds should keep their warheads");
         }
         if (!helper.getLevel().getServer().getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(
                 net.minecraft.core.registries.Registries.RECIPE, ModernWarfare.id("warhead_thermobaric"))).isPresent()) {
@@ -69,6 +76,13 @@ public class WarheadGameTests {
         assertWarhead(ModernWarfareRegistries.MISSILE_INERT, "inert");
         assertWarhead(ModernWarfareRegistries.MISSILE_ITEM, "marker");
         helper.succeed();
+    }
+
+    private static void assertFits(WarheadKind.AirframeKind airframe, String ids) {
+        String fits = Arrays.stream(WarheadKind.values()).filter(kind -> kind.fits(airframe)).map(WarheadKind::id).collect(Collectors.joining(" "));
+        if (!fits.equals(ids)) {
+            throw assertFail(airframe + " takes " + fits);
+        }
     }
 
     /** Each ballistic round resolves to its own warhead too — including the two chemical agents. */
@@ -450,16 +464,11 @@ public class WarheadGameTests {
             throw assertFail("toggling an existing concealed wire must disconnect it cleanly");
         }
 
-        // 3c. Verify DU Bunker Buster compatibility & deeper penetration spec
-        if (!WarheadKind.DU_BUNKER_BUSTER.fits(WarheadKind.AirframeKind.BALLISTIC)
-                || !WarheadKind.DU_BUNKER_BUSTER.fits(WarheadKind.AirframeKind.CRUISE)
-                || WarheadKind.DU_BUNKER_BUSTER.fits(WarheadKind.AirframeKind.OWA)) {
-            throw assertFail("DU Bunker Buster must fit Cruise/Ballistic and NOT OWA");
-        }
-        ImpactReport duRep = WarheadKind.DU_BUNKER_BUSTER.createWarhead(true).detonate(new ImpactContext(
+        // 3c. The heavy bunker buster goes deeper
+        ImpactReport heavy = WarheadKind.HEAVY_BUNKER_BUSTER.createWarhead(WarheadKind.AirframeKind.BALLISTIC).detonate(new ImpactContext(
                 com.conasg.modernwarfare.core.math.Vec3.ZERO, com.conasg.modernwarfare.core.math.Vec3.ZERO, true, null));
-        if (duRep.penetrationDepth() < 13.5) {
-            throw assertFail("DU Bunker Buster must penetrate >= 14 blocks, got " + duRep.penetrationDepth());
+        if (heavy.penetrationDepth() < 13.5) {
+            throw assertFail("the heavy bunker buster must penetrate >= 14 blocks, got " + heavy.penetrationDepth());
         }
 
         // 4. Verify IndustrialMachineMenu, GeneratorMenu, and client LCD telemetry sync tag
@@ -514,8 +523,8 @@ public class WarheadGameTests {
                 || WarheadKind.NUCLEAR.fits(WarheadKind.AirframeKind.OWA)) {
             throw assertFail("Nuclear warheads must fit Ballistic/Cruise (EMP Ballistic-only) and NOT OWA drones");
         }
-        if (WarheadKind.NUCLEAR_AIRBURST.createWarhead(false).fuzeHeight() >= 25.0
-                || WarheadKind.NUCLEAR_AIRBURST.createWarhead(true).fuzeHeight() < 40.0) {
+        if (WarheadKind.NUCLEAR_AIRBURST.createWarhead(WarheadKind.AirframeKind.CRUISE).fuzeHeight() >= 25.0
+                || WarheadKind.NUCLEAR_AIRBURST.createWarhead(WarheadKind.AirframeKind.BALLISTIC).fuzeHeight() < 40.0) {
             throw assertFail("Nuclear Airburst must scale fuze height down for low-flying Cruise vs high-arc Ballistic");
         }
         ServerLevel level = helper.getLevel();
@@ -536,7 +545,7 @@ public class WarheadGameTests {
         });
     }
 
-    /** Unarmed/dummy Shahed and Storm Shadow airframes still detonate with fuel-crash blast & fire. */
+    /** Unarmed/dummy drone and Storm Shadow airframes still detonate with fuel-crash blast & fire. */
     public void unarmedAirframesDetonateWithFuelFire(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         // Lay down a solid stone pad for both crash zones so fire has a clean surface to burn on.
@@ -546,22 +555,22 @@ public class WarheadGameTests {
                 helper.setBlock(new BlockPos(dx, 2, dz), Blocks.AIR);
             }
         }
-        BlockPos shahedCenter = new BlockPos(4, 2, 4);
-        BlockPos shahedGlass = new BlockPos(4, 2, 6); // 2 blocks away: within bomblet window radius (4)
-        helper.setBlock(shahedGlass, Blocks.GLASS);
+        BlockPos droneCenter = new BlockPos(4, 2, 4);
+        BlockPos droneGlass = new BlockPos(4, 2, 6); // 2 blocks away: within bomblet window radius (4)
+        helper.setBlock(droneGlass, Blocks.GLASS);
 
         BlockPos cruiseCenter = new BlockPos(11, 2, 11);
         BlockPos cruiseGlass = new BlockPos(11, 2, 5); // 6 blocks away: inside Storm Shadow fuel blast (9), outside bomblet (4)
         helper.setBlock(cruiseGlass, Blocks.GLASS);
 
-        var shahed = new com.conasg.modernwarfare.mc.OwaDroneEntity(ModernWarfareRegistries.OWA_DRONE, level);
-        Vec3 sPos = Vec3.atCenterOf(helper.absolutePos(shahedCenter));
-        shahed.setPos(sPos.x, sPos.y, sPos.z);
+        var drone = new com.conasg.modernwarfare.mc.OwaDroneEntity(ModernWarfareRegistries.OWA_DRONE, level);
+        Vec3 sPos = Vec3.atCenterOf(helper.absolutePos(droneCenter));
+        drone.setPos(sPos.x, sPos.y, sPos.z);
         ImpactEffects.apply(level,
                 new com.conasg.modernwarfare.core.warhead.InertWarhead().detonate(new ImpactContext(
                         new com.conasg.modernwarfare.core.math.Vec3(sPos.x, sPos.y, sPos.z),
                         com.conasg.modernwarfare.core.math.Vec3.ZERO, true, null)),
-                shahed);
+                drone);
 
         var cruise = new com.conasg.modernwarfare.mc.CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, level);
         Vec3 cPos = Vec3.atCenterOf(helper.absolutePos(cruiseCenter));
@@ -573,13 +582,13 @@ public class WarheadGameTests {
                 cruise);
 
         helper.runAfterDelay(10, () -> {
-            helper.assertBlockNotPresent(Blocks.GLASS, shahedGlass);
+            helper.assertBlockNotPresent(Blocks.GLASS, droneGlass);
             helper.assertBlockNotPresent(Blocks.GLASS, cruiseGlass);
 
-            int shahedFires = countFireAround(level, helper.absolutePos(shahedCenter), 3);
+            int droneFires = countFireAround(level, helper.absolutePos(droneCenter), 3);
             int cruiseFires = countFireAround(level, helper.absolutePos(cruiseCenter), 5);
-            if (shahedFires < 1) {
-                throw assertFail("unarmed Shahed fuel crash should leave at least 1 fire block, got " + shahedFires);
+            if (droneFires < 1) {
+                throw assertFail("unarmed drone fuel crash should leave at least 1 fire block, got " + droneFires);
             }
             if (cruiseFires < 2) {
                 throw assertFail("unarmed Storm Shadow fuel crash should leave multiple fire blocks, got " + cruiseFires);

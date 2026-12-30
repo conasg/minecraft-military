@@ -63,8 +63,27 @@ Wall screens stay exactly as they are. This adds a second way to use them, for s
 Done for the howitzer and the mortar (see `INFANTRY.md`).
 - Shells burst high above the target. Bright pieces of burning magnesium and thermite rain down slowly, trailing white smoke, and light up the land at night.
 - They set fire to where they land. What is put out catches fire again until the pieces have burnt away.
-- This is the glittering "rain" known from films of incendiary rockets such as the 9M22S, not white phosphorus.
+- This is the glittering "rain" known from films of incendiary rockets, not white phosphorus.
 - Not done: rockets and bombs that carry it, and real white phosphorus, which is mostly a thick white smoke screen.
+
+## Who Carries What (agreed)
+Each weapon only takes what real ones of its kind have carried. Nuclear warheads go on ballistic missiles, cruise missiles and gravity bombs
+only. We add no Russian equipment, but an effect known from there can go on a NATO launcher.
+
+| Weapon | Has now | Still to come |
+| :--- | :--- | :--- |
+| Cruise missile | Explosive, shrapnel airburst, cluster, both bunker busters, nuclear | |
+| Ballistic missile | Explosive, cluster, both bunker busters, thermobaric, gas, nuclear, dummy | |
+| MIRV | Nuclear, dummy | |
+| Gravity bomb | Explosive, shrapnel airburst, cluster, both bunker busters, napalm, thermobaric, gas, nuclear | Incendiary |
+| Kamikaze drone | Explosive, shrapnel airburst, cluster, light thermobaric | |
+| LARS-2 | Explosive | Incendiary (first), smoke, anti-tank mines, cluster |
+| HIMARS | Explosive | Rockets: a tungsten airburst, far more brutal than ordinary shrapnel. ATACMS: cluster |
+| Howitzer | Explosive, incendiary | White phosphorus smoke, illumination, mines |
+| Mortar | Explosive, incendiary | Smoke, illumination |
+| Apache's rockets | Explosive | Smoke, illumination |
+
+- Later: another shape for the kamikaze drone. It has to stay slow, cheap and driven by a propeller.
 
 ## 10. TODO: Infantry Weapons
 | Group | Weapons | What there is to build on |

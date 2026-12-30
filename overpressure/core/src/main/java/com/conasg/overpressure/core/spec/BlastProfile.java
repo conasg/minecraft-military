@@ -73,6 +73,11 @@ public record BlastProfile(
             "air_crash", 14.0, 0.42, 1.0, 0.3, 0.30, 1.4, false,
             FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
 
+    /** Made to burst overhead: most of it goes into splinters, and little into the blast. */
+    public static final BlastProfile FRAGMENTATION = new BlastProfile(
+            "fragmentation", 0.0, 0.50, 0.60, 1.6, 0.04, 0.9, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
     /** High-fragmentation anti-personnel mine or cluster bomblet. */
     public static final BlastProfile FRAG_BOMBLET = new BlastProfile(
             "frag_bomblet", 0.45, 0.90, 0.85, 2.6, 0.04, 0.7, false,

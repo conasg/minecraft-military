@@ -1,6 +1,6 @@
 """
 Procedural Blender 5.2+ builder & Minecraft exporter for the Modern Warfare
-Shahed-136 style One-Way Attack Drone (`modern_warfare:owa_drone`).
+One-Way Attack Drone, with a delta wing and a pusher propeller (`modern_warfare:owa_drone`).
 
 Run headlessly from the repository root:
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
@@ -8,12 +8,12 @@ Run headlessly from the repository root:
 
 Design Goals
 ------------
-- Scale: 80% of real-world Shahed-136 (3.50m x 2.50m x 0.65m * 0.80 -> 2.80 x 2.00 x 0.54 blocks),
+- Scale: 80% of real-world attack drone (3.50m x 2.50m x 0.65m * 0.80 -> 2.80 x 2.00 x 0.54 blocks),
   controlled by a single top-level `SCALE` constant.
 - Style: Midpoint between Minecraft and realistic — crisp low-poly flat-shaded facets
   (8-sided fuselage, clean faceted airfoil delta wing, swept wingtip endplates, exposed
   4-cylinder boxer pusher engine) paired with a crisp 128x128 nearest-neighbor pixel-art
-  classic matte light-gray Shahed composite texture.
+  classic matte light-gray drone composite texture.
 - Exports:
     1. Editable Blender source:
          modern-warfare/blender/owa_drone.blend
@@ -62,7 +62,7 @@ TEX_OUT = TEXTURES_ENTITY_DIR / "owa_drone.png"
 BODY_OBJ_OUT = MODELS_ENTITY_DIR / "owa_drone_body.obj"
 PROP_OBJ_OUT = MODELS_ENTITY_DIR / "owa_drone_prop.obj"
 
-# 80% of real-world Shahed-136 (3.50m long x 2.50m span -> 2.80 x 2.00 blocks)
+# 80% of real-world attack drone (3.50m long x 2.50m span -> 2.80 x 2.00 blocks)
 SCALE = 0.80
 
 # Exact propeller spinner hub Z coordinate in Minecraft entity space (+Z = aft).
@@ -94,7 +94,7 @@ def bl_norm_to_mc(n: Vector) -> tuple[float, float, float]:
 
 
 # ---------------------------------------------------------------------------
-# 1. Crisp 128x128 Pixel-Art Shahed-136 Classic Composite Texture Atlas
+# 1. Crisp 128x128 Pixel-Art attack drone Classic Composite Texture Atlas
 #    Layout (8 clean 32x64 / 32x32 regions on a 128x128 pixel grid):
 #      Top half    (y = 64..127 in Blender bottom-up image coords):
 #        x=  0..63,  y=64..127: `wing_top`   — matte light-gray composite panels, seams, rivets, dark stencil
@@ -118,10 +118,10 @@ UV_REGIONS = {
 }
 
 
-def generate_shahed_pixel_texture(out_path: Path) -> bpy.types.Image:
+def generate_drone_pixel_texture(out_path: Path) -> bpy.types.Image:
     """
     Generates a crisp 128x128 Minecraft-style pixel-art composite texture in classic
-    Shahed-136 matte light-gray / off-white livery with dark leading-edge trim, red
+    attack drone matte light-gray / off-white livery with dark leading-edge trim, red
     warhead stencil band, finned aluminum/gunmetal engine, and yellow-tipped prop.
     """
     size = 128
@@ -132,7 +132,7 @@ def generate_shahed_pixel_texture(out_path: Path) -> bpy.types.Image:
     def c(r: int, g: int, b: int) -> np.ndarray:
         return np.array([r / 255.0, g / 255.0, b / 255.0], dtype=np.float32)
 
-    # Classic Shahed-136 palette (harmonized with Minecraft daylight lighting)
+    # Classic attack drone palette (harmonized with Minecraft daylight lighting)
     GRAY_BASE  = c(194, 198, 194)  # Matte off-white / light composite gray
     GRAY_LIGHT = c(208, 211, 207)
     GRAY_MID   = c(178, 183, 180)
@@ -429,7 +429,7 @@ def add_box_mc(
 
 
 # ---------------------------------------------------------------------------
-# 3. Shahed-136 Airframe Builder (1:1 meters before SCALE=0.80)
+# 3. attack drone Airframe Builder (1:1 meters before SCALE=0.80)
 # ---------------------------------------------------------------------------
 def build_wing_side(bm: bmesh.types.BMesh, sign: float, uv_layer) -> None:
     """
@@ -437,10 +437,10 @@ def build_wing_side(bm: bmesh.types.BMesh, sign: float, uv_layer) -> None:
       - Clean 6-point faceted cambered airfoil cross-section
       - Distinct dark charcoal anti-abrasion leading-edge strip
       - Slightly recessed trailing-edge elevon panel detail
-      - Iconic Shahed-136 wingtip vertical stabilizer endplate (above AND below wingtip!)
+      - Iconic attack drone wingtip vertical stabilizer endplate (above AND below wingtip!)
     """
     # Spanwise stations from fuselage root (x=0.14) to cropped wingtip (x=1.22)
-    # Real Shahed-136: 2.50m total span -> wingtips at x = ±1.22m, endplate outer face at ±1.25m
+    # Real attack drone: 2.50m total span -> wingtips at x = ±1.22m, endplate outer face at ±1.25m
     # (x_abs, z_le, z_te, y_top_peak, y_bot_peak, le_thick, te_thick)
     wing_stations = [
         (0.06, -1.04, 1.18, 0.115, -0.068, 0.022, 0.016),  # Wing root tucked cleanly inside fuselage
@@ -517,7 +517,7 @@ def build_wing_side(bm: bmesh.types.BMesh, sign: float, uv_layer) -> None:
             add_quad_mc(bm, [p00, p10, p11, p01], edge_regions[i], uv_layer, (nx, ny, nz),
                         [(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
 
-    # Wingtip bullet fairing right along the wing-to-endplate seam (iconic Shahed detail!)
+    # Wingtip bullet fairing right along the wing-to-endplate seam (iconic drone detail!)
     x_tip = sign * 1.22
     tip_stations = [
         (0.54, octagon_ring(0.022, 0.022, 0.022, cx=x_tip, cy=0.008), "nose_dark"),
@@ -527,7 +527,7 @@ def build_wing_side(bm: bmesh.types.BMesh, sign: float, uv_layer) -> None:
     ]
     add_lofted_tube_z(bm, tip_stations, uv_layer, cap_front=True, cap_back=True)
 
-    # Iconic Shahed-136 Wingtip Vertical Stabilizer Endplate (extends BOTH above AND below wingtip!)
+    # Iconic attack drone Wingtip Vertical Stabilizer Endplate (extends BOTH above AND below wingtip!)
     # Swept trapezoidal silhouette: top rises to +0.40m, ventral fin drops to -0.26m (total 0.66m * 0.8 = 0.53 blocks!)
     x_in = sign * 1.215
     x_out = sign * 1.255
@@ -587,9 +587,9 @@ def build_wing_side(bm: bmesh.types.BMesh, sign: float, uv_layer) -> None:
     add_box_mc(bm, x_act - 0.022, 0.030, 0.78, x_act + 0.022, 0.068, 1.08, "fuselage", uv_layer)
 
 
-def build_shahed_body_bm() -> bmesh.types.BMesh:
+def build_drone_body_bm() -> bmesh.types.BMesh:
     """
-    Builds the complete Shahed-136 airframe (fuselage, ogive warhead nosecone, pitot probe,
+    Builds the complete attack drone airframe (fuselage, ogive warhead nosecone, pitot probe,
     dorsal CRPA antenna puck, swept delta wings, wingtip endplates, and exposed rear 4-cylinder
     MD-550 boxer engine + twin exhaust stubs).
     """
@@ -632,7 +632,7 @@ def build_shahed_body_bm() -> bmesh.types.BMesh:
     # Small dorsal telemetry blade antenna aft of center
     add_box_mc(bm, -0.010, 0.188, 0.56, 0.010, 0.285, 0.68, "nose_dark", uv_layer, skip={"bottom"})
 
-    # Ventral underbelly launch rail / skid shoe (iconic Shahed catapult rail lug)
+    # Ventral underbelly launch rail / skid shoe (iconic drone catapult rail lug)
     add_box_mc(bm, -0.045, -0.185, -0.58, 0.045, -0.150, 0.58, "nose_dark", uv_layer, skip={"top"})
 
     # 2. Port (-1) & Starboard (+1) Swept Cropped Delta Wings + Wingtip Vertical Stabilizers
@@ -670,7 +670,7 @@ def build_shahed_body_bm() -> bmesh.types.BMesh:
     return bm
 
 
-def build_shahed_prop_bm() -> bmesh.types.BMesh:
+def build_drone_prop_bm() -> bmesh.types.BMesh:
     """
     Builds the separate 2-blade pusher propeller pivoted around `(0, 0, 0)` (spin axis = Z)
     so `OwaDroneRenderer` translates to `(0, 0, PROP_HUB_Z)` and rotates cleanly around Z.
@@ -967,28 +967,28 @@ def setup_studio_and_render(body_obj: bpy.types.Object, prop_obj: bpy.types.Obje
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_OUT))
     print(f"Saved editable Blender file: {BLEND_OUT}")
 
-    # Render 1: Hero 3/4 top-front (classic Shahed silhouette)
-    snap((2.45, 2.65, 2.05), (0.0, 0.0, 0.85), 50.0, "01_shahed_hero.png", show_steve=False)
+    # Render 1: Hero 3/4 top-front (classic drone silhouette)
+    snap((2.45, 2.65, 2.05), (0.0, 0.0, 0.85), 50.0, "01_drone_hero.png", show_steve=False)
     # Render 2: Rear 3/4 close-up (exposed boxer engine, exhausts, spinning prop & wingtip endplates)
-    snap((1.95, -2.55, 1.55), (0.0, -0.55, 0.85), 55.0, "02_shahed_rear_engine.png", show_steve=False)
+    snap((1.95, -2.55, 1.55), (0.0, -0.55, 0.85), 55.0, "02_drone_rear_engine.png", show_steve=False)
     # Render 3: Underside belly shot (verifies 100% solid backface-culled underside + launch rail + ventral fins!)
-    snap((-2.10, 1.95, 0.18), (0.0, -0.05, 0.88), 48.0, "03_shahed_underside.png", show_steve=False)
+    snap((-2.10, 1.95, 0.18), (0.0, -0.05, 0.88), 48.0, "03_drone_underside.png", show_steve=False)
     # Render 4: 80% Scale comparison next to 1.8m Steve silhouette
-    snap((2.20, 3.80, 1.85), (-0.55, 0.0, 0.90), 42.0, "04_shahed_scale_vs_steve.png", show_steve=True)
+    snap((2.20, 3.80, 1.85), (-0.55, 0.0, 0.90), 42.0, "04_drone_scale_vs_steve.png", show_steve=True)
 
 
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
-    bl_img = generate_shahed_pixel_texture(TEX_OUT)
+    bl_img = generate_drone_pixel_texture(TEX_OUT)
     mat = create_drone_material(bl_img)
 
     export_col = bpy.data.collections.new("ExportMeshes")
     scene.collection.children.link(export_col)
 
-    body_obj = bmesh_to_object(build_shahed_body_bm(), "owa_drone_body", mat, export_col)
-    prop_obj = bmesh_to_object(build_shahed_prop_bm(), "owa_drone_prop", mat, export_col)
+    body_obj = bmesh_to_object(build_drone_body_bm(), "owa_drone_body", mat, export_col)
+    prop_obj = bmesh_to_object(build_drone_prop_bm(), "owa_drone_prop", mat, export_col)
 
     bv, bf = export_entity_obj(body_obj, BODY_OBJ_OUT)
     pv, pf = export_entity_obj(prop_obj, PROP_OBJ_OUT)
@@ -1002,7 +1002,7 @@ def main() -> None:
     print(f"Exported owa_drone_prop.obj: {pv} verts, {pf} faces | hub_z={PROP_HUB_Z:.4f}")
 
     setup_studio_and_render(body_obj, prop_obj)
-    print("All Shahed-136 previews rendered successfully.")
+    print("All attack drone previews rendered successfully.")
 
 
 if __name__ == "__main__":

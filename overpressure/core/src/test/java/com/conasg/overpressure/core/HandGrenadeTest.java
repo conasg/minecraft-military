@@ -31,6 +31,17 @@ class HandGrenadeTest {
         assertEquals(0, at(3.5, 0), 1e-9, "a wall stops them");
     }
 
+    /** An overhead burst kills with splinters over a wide area, and only whoever it can see. */
+    @Test
+    void shrapnelReachesFurtherThanItsBlast() {
+        BlastSpec burst = BlastSpec.builder(new Vec3(0, 10, 0)).energyMJ(1100).burstGeometry(BurstGeometry.airburst(10))
+                .profile(BlastProfile.FRAGMENTATION).worldScale(BlastSpec.DEFAULT_WORLD_SCALE).build();
+        Vec3 near = new Vec3(10, 1, 0);
+        assertTrue(TraumaModel.evaluateShockwave(burst, near, 0, 0, 1).fragDamageHp() >= 20);
+        assertEquals(0, TraumaModel.evaluateShockwave(burst, near, 0, 0, 0).fragDamageHp(), 1e-9);
+        assertTrue(TraumaModel.evaluateShockwave(burst, new Vec3(45, 1, 0), 0, 0, 1).fragDamageHp() < 6);
+    }
+
     @Test
     void theBlastItselfIsSmall() {
         assertTrue(BlastPhysics.fireballRadiusBlocks(GRENADE) < 1);

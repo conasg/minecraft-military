@@ -17,7 +17,7 @@ public final class ClusterWarhead implements Warhead {
         this.fuzeHeight = fuzeHeight;
     }
 
-    /** Defaults: 16 bomblets over ~9 blocks, opened high enough to spread (but below the
+    /** Defaults: 16 bomblets within 9 blocks, opened high enough to spread (but below the
      * dive-entry clearance of ~popUpHeight, or it would burst the moment the dive begins). */
     public ClusterWarhead() {
         this(16, 9.0, 16.0);

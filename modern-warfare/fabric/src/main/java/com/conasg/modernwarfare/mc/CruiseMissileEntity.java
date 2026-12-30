@@ -745,6 +745,10 @@ public class CruiseMissileEntity extends Entity {
         this.iffCode = code == null ? "" : code;
     }
 
+    public Warhead warhead() {
+        return warhead;
+    }
+
     public MunitionConfig munitionConfig() {
         return munitionConfig;
     }
@@ -1022,7 +1026,7 @@ public class CruiseMissileEntity extends Entity {
         }
         in.read("MunitionConfig", MunitionConfig.CODEC).ifPresent(this::setMunitionConfig);
         in.read("FlightData", CompoundTag.CODEC)
-                .flatMap(tag -> persistence.restore(tag, server))
+                .flatMap(tag -> persistence.restore(tag, server, munitionConfig))
                 .ifPresent(restored -> {
                     this.config = restored.config();
                     this.iffCode = restored.iffCode();

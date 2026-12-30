@@ -432,12 +432,10 @@ public final class ModernWarfareRegistries {
     // Modular Warheads
     public static final WarheadItem WARHEAD_DUMMY = registerWarhead("warhead_dummy", WarheadKind.DUMMY);
     public static final WarheadItem WARHEAD_HE = registerWarhead("warhead_he", WarheadKind.HE);
-    public static final WarheadItem WARHEAD_HE_MEDIUM = registerWarhead("warhead_he_medium", WarheadKind.HE_MEDIUM);
-    public static final WarheadItem WARHEAD_HE_HEAVY = registerWarhead("warhead_he_heavy", WarheadKind.HE_HEAVY);
     public static final WarheadItem WARHEAD_AIRBURST = registerWarhead("warhead_airburst", WarheadKind.AIRBURST);
     public static final WarheadItem WARHEAD_CLUSTER = registerWarhead("warhead_cluster", WarheadKind.CLUSTER);
     public static final WarheadItem WARHEAD_BUNKER_BUSTER = registerWarhead("warhead_bunker_buster", WarheadKind.BUNKER_BUSTER);
-    public static final WarheadItem WARHEAD_DU_BUNKER_BUSTER = registerWarhead("warhead_du_bunker_buster", WarheadKind.DU_BUNKER_BUSTER);
+    public static final WarheadItem WARHEAD_HEAVY_BUNKER_BUSTER = registerWarhead("warhead_heavy_bunker_buster", WarheadKind.HEAVY_BUNKER_BUSTER);
     public static final WarheadItem WARHEAD_NAPALM = registerWarhead("warhead_napalm", WarheadKind.NAPALM);
     public static final WarheadItem WARHEAD_THERMOBARIC_LIGHT =
             registerWarhead("warhead_thermobaric_light", WarheadKind.THERMOBARIC_LIGHT);
@@ -483,10 +481,6 @@ public final class ModernWarfareRegistries {
             registerCruiseRound("cruise_missile_he", HighExplosiveWarhead::new);
     public static final CruiseMissileItem MISSILE_INERT =
             registerCruiseRound("cruise_missile_inert", InertWarhead::new);
-    public static final CruiseMissileItem MISSILE_HE_MEDIUM =
-            registerCruiseRound("cruise_missile_he_medium", () -> new HighExplosiveWarhead(6.0, 9.0, true));
-    public static final CruiseMissileItem MISSILE_HE_HEAVY =
-            registerCruiseRound("cruise_missile_he_heavy", () -> new HighExplosiveWarhead(8.0, 11.0, true));
     public static final CruiseMissileItem MISSILE_AIRBURST =
             registerCruiseRound("cruise_missile_airburst", AirburstWarhead::new);
     public static final CruiseMissileItem MISSILE_BLISTER =
@@ -607,6 +601,12 @@ public final class ModernWarfareRegistries {
 
     public static void register() {
         RadarRegistrations.register();
+        // Items that older worlds still hold
+        BuiltInRegistries.ITEM.addAlias(ModernWarfare.id("warhead_he_medium"), ModernWarfare.id("warhead_he"));
+        BuiltInRegistries.ITEM.addAlias(ModernWarfare.id("warhead_he_heavy"), ModernWarfare.id("warhead_he"));
+        BuiltInRegistries.ITEM.addAlias(ModernWarfare.id("warhead_du_bunker_buster"), ModernWarfare.id("warhead_heavy_bunker_buster"));
+        BuiltInRegistries.ITEM.addAlias(ModernWarfare.id("cruise_missile_he_medium"), ModernWarfare.id("cruise_missile_he"));
+        BuiltInRegistries.ITEM.addAlias(ModernWarfare.id("cruise_missile_he_heavy"), ModernWarfare.id("cruise_missile_he"));
     }
 
     // --- Helpers ---

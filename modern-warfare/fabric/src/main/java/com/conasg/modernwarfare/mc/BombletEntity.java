@@ -1,6 +1,8 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.warhead.ClusterPattern;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -10,7 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
@@ -39,12 +40,13 @@ public class BombletEntity extends Entity implements ItemSupplier {
     /** A bomblet doesn't drive a real shockwave, but a grenade beside a window still pops the
      *  glass — a short line-of-sight window break (the HE shockwave is power-gated and far wider). */
     private static final double WINDOW_SHATTER_RADIUS = 4.0;
-    /** Ballistic fall: gravity pull and air drag per tick, shared by {@link #tick} and the CCIP
-     *  projection so the predicted impact uses the exact flight physics. */
-    private static final double GRAVITY = 0.05;
-    private static final double DRAG = 0.99;
+    /** The same fall for {@link #tick}, for where it is going to land and for how a cluster warhead spreads them. */
+    private static final double GRAVITY = ClusterPattern.GRAVITY;
+    private static final double DRAG = ClusterPattern.DRAG;
     /** Projection horizon — well past any real drop's fall time; it breaks early on ground contact. */
     private static final int MAX_PROJECTION_TICKS = 200;
+
+    private static final double SEEN_FROM = 128;
 
     private int fuse = 30;
     private boolean impactFuzed;
@@ -101,6 +103,9 @@ public class BombletEntity extends Entity implements ItemSupplier {
             setDeltaMovement(getDeltaMovement().multiply(0.5, 0, 0.5));
         }
         if (level().isClientSide()) {
+            if (!onGround()) {
+                level().addParticle(ParticleTypes.SMOKE, true, true, getX(), getY() + 0.1, getZ(), 0, 0, 0);
+            }
             return;
         }
         boolean impact = impactFuzed && tickCount >= ARM_TICKS
@@ -132,7 +137,13 @@ public class BombletEntity extends Entity implements ItemSupplier {
 
     @Override
     public ItemStack getItem() {
-        return new ItemStack(Items.FIRE_CHARGE);
+        return new ItemStack(ModernWarfareRegistries.BOMBLET_ITEM);
+    }
+
+    /** The game hides anything this small from 16 blocks on, and then nobody would see them rain down. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return distance < SEEN_FROM * SEEN_FROM;
     }
 
     @Override

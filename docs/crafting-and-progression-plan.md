@@ -96,7 +96,7 @@
 - **Ballistic Missile (`ordnance:ballistic_missile`)**: `Heavy Airframe + 2 Rocket Motors + Guidance Computer`
 - **MIRV Bus (`ordnance:mirv_ballistic_missile`)**: `Ballistic Missile + 2 Guidance Computers + 3 Warhead Mounts`
 - **Rockets & Ammo (`interceptor_rocket`, `abm_rocket`, `artillery_rocket`, `ciws_ammo`, `bomblet`)**: `Rocket Motor / Steel + Solid Propellant / Copper / Lead`
-- **Warheads (`he`, `he_medium`, `he_heavy`, `airburst`, `bunker_buster`, `cluster`, `napalm`, `blister`, `nerve`, `nuclear_*`)**: `Warhead Shell` + payload (`Solid Propellant`, `Pressurized Canister`, `Steel Penetrator`, or `Fissile Core + Lead Shielding Plates`)
+- **Warheads (`he`, `airburst`, `bunker_buster`, `cluster`, `napalm`, `blister`, `nerve`, `nuclear_*`)**: `Warhead Shell` + payload (`Solid Propellant`, `Pressurized Canister`, `Steel Penetrator`, or `Fissile Core + Lead Shielding Plates`)
 - **Upgrade Modules (`mod_chaff`, `mod_eccm`, `mod_marv`, `mod_stealth`)**: Built from `Circuit Board` / `Guidance Computer` / `Servo Actuator` / `Coal-Carbon` coatings.
 
 ### E. Overpressure Radiological Gear Recipes (Cross-Mod)

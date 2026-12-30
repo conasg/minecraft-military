@@ -33,6 +33,11 @@ public final class AirburstWarhead implements Warhead {
     }
 
     @Override
+    public boolean burstsOverhead() {
+        return true;
+    }
+
+    @Override
     public ImpactReport detonate(ImpactContext ctx) {
         return ImpactReport.airburst(ctx.impactPoint(), radius, power, ctx.impactVelocity());
     }

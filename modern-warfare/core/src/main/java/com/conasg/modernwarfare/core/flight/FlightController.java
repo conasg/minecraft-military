@@ -103,7 +103,7 @@ public final class FlightController implements Flight {
         if (this.phases.isEmpty()) {
             throw new IllegalArgumentException("at least one guidance phase is required");
         }
-        this.ctx = Objects.requireNonNull(ctx, "ctx");
+        this.ctx = warhead.burstsOverhead() ? ctx.above(warhead.fuzeHeight()) : ctx;
         this.warhead = Objects.requireNonNull(warhead, "warhead");
         this.state = Objects.requireNonNull(initial, "initial");
         this.launchY = initial.position().y();

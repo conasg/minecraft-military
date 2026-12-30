@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "modern_warfare:item/warhead_du_bunker_buster"
-  }
-}

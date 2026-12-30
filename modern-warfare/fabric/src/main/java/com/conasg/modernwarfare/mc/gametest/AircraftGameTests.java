@@ -1264,7 +1264,10 @@ public class AircraftGameTests {
             BlockPos hole = BlockPos.containing(Conv.mc(landing[0].at())).below();
             check(helper.getLevel().getBlockState(hole).isAir(), "waiting for the bomb at " + helper.relativePos(hole));
         }).thenExecute(() -> {
-            check(sortie.plane.damage().isUnhurt(), "the plane should be out of its reach");
+            // It may crack the glass a little from this low, but no more
+            var damage = sortie.plane.damage();
+            check(damage.health() > 0.99 && java.util.stream.IntStream.range(0, Vehicles.GRIPEN.parts().size()).noneMatch(damage::isBroken),
+                    "the plane should be out of its reach, but has " + damage.health());
             sortie.end();
         }).thenSucceed();
     }

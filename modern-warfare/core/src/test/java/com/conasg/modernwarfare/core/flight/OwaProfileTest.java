@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The one-way attack drone profile (Shahed-style): a LOW-thrust airframe through the standard
+ * The one-way attack drone profile: a LOW-thrust airframe through the standard
  * guidance stack. The interesting physics claim: it cruises slow (thrust/drag equilibrium ~20
  * blocks/s), but in the terminal dive gravity dominates the weak motor and it arrives much
  * faster — the speed-up is emergent, not scripted.
@@ -25,7 +25,7 @@ class OwaProfileTest {
     static MissileConfig owaConfig() {
         return MissileConfig.builder()
                 .maxThrustAccel(4.4).dragCoeff(0.011)          // cruise equilibrium ~20 blocks/s, lower dive drag
-                // Rocket-assisted takeoff (the real Shahed launch): a hot eject buys the altitude
+                // Rocket-assisted takeoff (as the real ones launch): a hot eject buys the altitude
                 // and airspeed the weak cruise motor needs before it can hold itself up.
                 .ejectSpeed(26).clearanceHeight(8).tipOverTime(1.0)
                 .acquisitionExitSpeed(14)

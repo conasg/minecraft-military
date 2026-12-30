@@ -9,7 +9,7 @@ Run headlessly from the repository root:
 Design Goals
 ------------
 - Scale: 80% of real-world Storm Shadow / SCALP-EG (5.10m x 3.00m -> 4.08 x 2.40 x ~0.68 blocks),
-  matching the 80% Shahed-136 attack drone in true proportion. Controlled by `SCALE = 0.80`.
+  matching the 80% attack drone in true proportion. Controlled by `SCALE = 0.80`.
 - Style: Midpoint between Minecraft and realistic — crisp flat-shaded faceted stealth geometry
   (chined trapezoidal stealth fuselage, chisel IR-seeker nosecone, high-mounted swept wings,
   flush ventral S-duct turbojet intake, 4 swept cruciform stealth tail fins, recessed dark

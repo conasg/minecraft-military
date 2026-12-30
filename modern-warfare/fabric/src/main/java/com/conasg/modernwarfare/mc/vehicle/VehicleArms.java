@@ -863,7 +863,7 @@ public final class VehicleArms {
         MissileState from = letGo(state, rail(state, ShellKind.BOMB));
         GravityBombEntity bomb = new GravityBombEntity(ModernWarfareRegistries.GRAVITY_BOMB, level);
         bomb.setPos(Conv.mc(from.position()));
-        bomb.fall(from, warhead == null ? new InertWarhead() : warhead.createWarhead(false));
+        bomb.fall(from, warhead == null ? new InertWarhead() : warhead.createWarhead(WarheadKind.AirframeKind.BOMB));
         bomb.setMunitionConfig(inside);
         bomb.setIffCode(TeamManager.teamIdOf(player));
         level.addFreshEntity(bomb);

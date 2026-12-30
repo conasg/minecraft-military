@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.core.warhead.WarheadRegistry;
 import com.conasg.modernwarfare.mc.CruiseMissileItem;
+import com.conasg.modernwarfare.mc.munition.MunitionConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -58,14 +59,21 @@ public final class CruiseFlightPersistence {
         CruiseFlightSnapshot.capture(controller, config, target, round, originConsole, iffCode).write(tag);
     }
 
-    /** Restore a saved flight and retain its reconstruction inputs for the next save. */
-    public Optional<RestoredFlight> restore(CompoundTag tag, ServerLevel level) {
+    /**
+     * Restore a saved flight and retain its reconstruction inputs for the next save.
+     *
+     * @param fitted what was put into it at the bench, its warhead above all
+     */
+    public Optional<RestoredFlight> restore(CompoundTag tag, ServerLevel level, MunitionConfig fitted) {
         return CruiseFlightSnapshot.read(tag).map(snapshot -> {
             target = snapshot.target();
             round = snapshot.round();
-            Warhead warhead = round instanceof CruiseMissileItem
-                    ? CruiseMissileItem.warheadOf(new ItemStack(round))
-                    : WarheadRegistry.defaultWarhead();
+            Warhead warhead = WarheadRegistry.defaultWarhead();
+            if (round instanceof CruiseMissileItem) {
+                ItemStack stack = new ItemStack(round);
+                MunitionConfig.write(stack, fitted);
+                warhead = CruiseMissileItem.warheadOf(stack);
+            }
             return new RestoredFlight(
                     snapshot.restore(level, warhead), snapshot.config(), warhead,
                     snapshot.originConsole(), snapshot.iffCode());

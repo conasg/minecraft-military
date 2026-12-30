@@ -58,11 +58,11 @@ class WarheadOnStrikeTest {
         assertTrue(r.hit(), "a burst whose footprint covers the aim point is a HIT, got " + r);
         assertEquals(WarheadType.AIRBURST, r.impactReport().type());
         double burstHeight = r.impactReport().center().y() - GROUND;
-        assertTrue(burstHeight > 4.0 && burstHeight <= 7.1,
-                "burst should sit just under the 7-block fuze height, got " + burstHeight);
+        assertTrue(burstHeight > 5.0 && burstHeight < 7.0 + config.hitRadius(),
+                "burst should be about 7 blocks up, got " + burstHeight);
         double horiz = Math.hypot(r.impactReport().center().x() - target.x(),
                 r.impactReport().center().z() - target.z());
-        assertTrue(horiz < 8.0, "burst should be nearly overhead the target, got " + horiz);
+        assertTrue(horiz < 4.0, "burst should be overhead the target, got " + horiz);
     }
 
     @Test

@@ -27,13 +27,13 @@ import java.util.function.Supplier;
 public class CruiseMissileItem extends Item {
 
     /**
-     * Storm Shadow / SCALP-EG flight profile: ~4x Shahed cruise speed (80 blocks/s),
+     * Storm Shadow / SCALP-EG flight profile: ~4x drone cruise speed (80 blocks/s),
      * low nap-of-the-earth terrain-following clearance (9 blocks), crisp high-G pop-up & terminal dive.
      */
     public static final com.conasg.modernwarfare.core.MissileConfig STORM_SHADOW_CONFIG =
             com.conasg.modernwarfare.core.MissileConfig.builder()
                     .gravity(20.0)
-                    .maxThrustAccel(44.8).dragCoeff(0.007)          // terminal speed = 80 blocks/s (4x Shahed)
+                    .maxThrustAccel(44.8).dragCoeff(0.007)          // terminal speed = 80 blocks/s (4x drone)
                     .aeroTurnCoeff(0.12).maxLateralG(15.0)          // nimble terrain-hugging turns at 80 b/s
                     .ejectSpeed(20.0).ignitionDelay(3.0)            // thrown clear, slows, then lights
                     .clearanceHeight(100.0).tipOverTime(1.6)
@@ -72,7 +72,8 @@ public class CruiseMissileItem extends Item {
         MunitionConfig cfg = MunitionConfig.of(stack);
         WarheadKind primary = cfg.primaryWarheadKind();
         if (primary != null) {
-            return primary.createWarhead(stack.getItem() instanceof BallisticMissileItem);
+            WarheadKind.AirframeKind airframe = MunitionConfig.airframeOf(stack);
+            return primary.createWarhead(airframe == null ? WarheadKind.AirframeKind.CRUISE : airframe);
         }
         if (stack.is(ModernWarfareRegistries.GUIDED_ROCKET)) {
             return new HighExplosiveWarhead(PodKind.ROCKETS.power(), PodKind.ROCKETS.radius(), true);

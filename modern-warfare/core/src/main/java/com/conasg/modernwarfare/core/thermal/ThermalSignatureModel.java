@@ -37,7 +37,7 @@ public final class ThermalSignatureModel {
         FIERY_ENTITY,
         /** Electric quadcopter FPV drone — warm brushless motors + LiPo pack scaled by throttle/spool. */
         FPV_DRONE,
-        /** Piston/2-stroke OWA attack drone (Shahed) — hot pusher engine + warm exhaust. */
+        /** Piston/2-stroke one-way attack drone — hot pusher engine + warm exhaust. */
         OWA_DRONE,
         /** Jet/rocket-propelled cruise or ballistic missile — blazing motor exhaust & aerodynamic heating. */
         ROCKET_MISSILE

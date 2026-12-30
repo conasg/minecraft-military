@@ -9,7 +9,7 @@ Working guide for agents and developers on this repository.
   - `:acoustics` (`:core` + `:fabric`) — standalone opt-in long-range (`1,000–3,500+` blocks) speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back reflections, retarded-time moving-source tracking, and SPR-aware coexistence (`acoustics.jar`).
   - `:overpressure` (`:core` + `:fabric`) — standalone blast, shockwave, volumetric plume, kinetic impact, tree damage/felling, EMP, radiation, and decaying fallout engine (Iris-shader compatible; `overpressure.jar`).
   - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, concealed wiring tool, generators/battery banks, industrial machines (Crusher, Mixer, Induction Smelter, Fuel Refinery, Gas Centrifuge), Lead/Uranium ores, wireless links & SATCOM dish, PIN-locked blast doors, reinforced concrete, lighting, monitors, and structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
-  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), OWA attack drones (Shahed-136), ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, security cameras + CCTV monitors, solar-powered radio field cameras, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
+  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), one-way attack drones, ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, security cameras + CCTV monitors, solar-powered radio field cameras, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
 
 ## Cardinal Architecture Rule
 All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, sensing, interception, acoustic propagation, energy/cable graphs) lives in each module's pure-Java **`:core`** project with **zero `net.minecraft.*` imports**, unit-tested via JUnit 5 without launching the game. The `:fabric` modules are thin Minecraft integration layers.
@@ -30,7 +30,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   ```
 - **In-game commands (`modern_warfare`, `overpressure` & `acoustics`):**
   - `/modern_warfare inspect <owa|cruise|ballistic|sam|abm|artillery> [pitch]` — spawn stationary airframe in front of you (`F3+B` for hitbox).
-  - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|cluster|napalm|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
+  - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|airburst|cluster|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
   - `/modern_warfare vehicle <utility_truck|lars|himars|bradley|leopard|pzh|gepard|apache|chinook|a400m|gripen|rib|vbat|tb2>` — park a vehicle in front of you (hit it in creative mode to remove it).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
@@ -175,6 +175,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - They hold magnesium and thermite, not white phosphorus: no smoke screen, and water does not put a piece out. `ThermitePiece` (`overpressure:core`) is one burning piece. The server and every game fly it for themselves from the seed, so both must tick it the same way. `IncendiaryPlanner.rains` tells a high burst from one on the ground, `ActiveBlastJob` lights the fires, and `ThermiteTest` holds how it falls and burns.
 - `ThermiteWarhead` says how high a shell bursts. Whatever fires one must aim at that height above the target (`GunMission.shootOver`, `MortarArc.over`), or it bursts on its way there. `ThermiteWarheadTest` flies whole shells.
 - The howitzer fires what `Cannon.chosen()` says. Ask `ShellKind.isHowitzer()` or `burns()`, not for one kind.
+
+## Warheads
+- `WarheadKind` says which weapon takes which warhead, as agreed in "Who Carries What" in `docs/ROADMAP.md`; `cruiseRoundsCarryTheirWarhead` holds the list. What a warhead does depends on what carries it: `createWarhead(airframe)`. Old ids of merged warheads live on in `byId` and as item aliases.
+- A cluster warhead opens on its way to the target, and `ClusterPattern` (`:core`) throws the bomblets so that they land round it. A shrapnel burst has to be right above the target (`Warhead.burstsOverhead`), so the flight aims there. `ClusterPatternTest` holds both.
+- `BlastProfile.FRAGMENTATION` is the shrapnel burst: splinters, little blast, and nothing broken.
+- Do not name the kamikaze drone after a real one, and add nothing Russian.
 
 ## Mines & Charges
 - `core/charge` holds the rules: `ChargeKind` their sizes (must match `build_charges.py`), `Tread` which wheel or track rolls over a mine, `Burial` how deep it sits, `BallFan` whom a Claymore hits. All of them are one `ChargeEntity` (`mc/charge`), and `ChargeEffects` is what they do.
