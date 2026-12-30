@@ -23,6 +23,8 @@ public final class VehicleBody {
     private static final double RIGHTING_SECONDS = 2.0;
     /** How much smaller a wheel is without its tyre, how much worse it holds, and how it drags. */
     public static final double TYRE = 0.17;
+    /** What is this near the middle of an aircraft belongs to its body, not to a wing. */
+    private static final double MIDDLE = 2.2;
     /** Hulls this close are touching, so that a pushed vehicle feels one that has already stopped against it. */
     private static final double SKIN = 0.05;
     /** With their middles this far apart in height, one vehicle is on top of the other. */
@@ -627,6 +629,68 @@ public final class VehicleBody {
         if (sliding > 1e-3) {
             applyImpulse(along.scale(-Math.min(impulse * 0.35, sliding / yields * 0.5) / sliding), arm);
         }
+    }
+
+    /**
+     * What the hull of an aircraft runs into on its way through a tick, or null. A nose that digs in turns the whole
+     * plane about itself, so its speed goes little by little and no single tick tells how hard it came down.
+     *
+     * @param from how it was flying when the tick began
+     */
+    public Impact.Strike meets(VehicleState from, Ground ground) {
+        BoxIndex blocks = new BoxIndex(ground.boxes());
+        double dt = 0.05 / STEPS;
+        Box reach = worldBounds(from.rotation(), from.position(), spec.bounds()).grow(1 + (from.velocity().length() + from.spin().length() * spec.bounds().maxZ()) * 0.06);
+        if (blocks.isEmpty() || ground.boxes().stream().noneMatch(reach::overlaps)) {
+            return null;
+        }
+        // The nose swings down by itself as well, often faster than the plane sinks
+        Vec3 middle = from.toWorld(spec.balance());
+        List<Vec3> starts = new ArrayList<>(hullPoints.size());
+        List<Vec3> ways = new ArrayList<>(hullPoints.size());
+        for (Vec3 local : hullPoints) {
+            Vec3 at = from.toWorld(local);
+            starts.add(at);
+            ways.add(from.velocity().add(from.spin().cross(at.sub(middle))));
+        }
+        for (int i = 0; i <= STEPS + 2; i++) {
+            Impact.Strike worst = null;
+            for (int p = 0; p < starts.size(); p++) {
+                Vec3 way = ways.get(p);
+                Vec3 at = starts.get(p).add(way.scale(dt * i));
+                Box box = blocks.at(at, reach);
+                if (box == null) {
+                    continue;
+                }
+                boolean body = Math.abs(hullPoints.get(p).x()) < MIDDLE;
+                Vec3 normal = side(at, box, way, body);
+                double whole = normal == null ? 0 : -from.velocity().dot(normal);
+                if (whole <= 0) {
+                    continue;
+                }
+                double speed = body ? Math.max(whole, -way.dot(normal)) : whole;
+                if (speed > (worst == null ? 0 : worst.speed()) && blocks.at(at.add(normal), reach) == null) {
+                    worst = new Impact.Strike(at, normal, speed, whole);
+                }
+            }
+            if (worst != null) {
+                return worst;
+            }
+        }
+        return null;
+    }
+
+    /** The side of a block that a point came in by. A step it could slide over is none, nor is what a wing tip clips. */
+    private static Vec3 side(Vec3 at, Box box, Vec3 moving, boolean middle) {
+        double deep = box.maxY() - at.y();
+        if (deep < Math.max(0.35, -moving.y() * 0.05 / STEPS * 1.5)) {
+            return Vec3.UP;
+        }
+        if (!middle) {
+            return null;
+        }
+        return Math.abs(moving.x()) > Math.abs(moving.z()) ? new Vec3(-Math.signum(moving.x()), 0, 0)
+                : new Vec3(0, 0, -Math.signum(moving.z()));
     }
 
     private static boolean isClear(Vec3 at, List<Box> boxes) {

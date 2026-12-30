@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.Autopilot;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.DriverInput;
+import com.conasg.modernwarfare.core.vehicle.CrashSite;
 import com.conasg.modernwarfare.core.vehicle.FuelTank;
 import com.conasg.modernwarfare.core.vehicle.Glide;
 import com.conasg.modernwarfare.core.vehicle.Ground;
@@ -321,6 +322,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final double SEAT_LANDS_ABOVE = 5.5;
     /** Even nearly dry it burns like this much. */
     private static final double CRASH_LITRES = 40;
+    /** A wreck slower than this has stopped sliding. Blocks per second. */
+    private static final double SPILLS = 0.8;
+    /** Slower than this an aircraft is not flown into anything. Blocks per second. */
+    private static final double STRIKES = 6;
     private static final double SMALL_CRASH_LITRES = 6;
 
     private final VehicleSpec spec;
@@ -355,6 +360,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private int jetTick = -100;
     /** Whether it was destroyed in the air and has not come down yet. */
     private boolean falling;
+    /** Whether this is a burning wreck still sliding along and losing fuel. */
+    private boolean spilling;
+    /** What it has just run into, for as long as that is being dealt with. */
+    @Nullable
+    private Impact.Strike struck;
     /** The pilot is on their way out by the ejection seat. */
     private boolean pulled;
     /** When it was last flown by somebody. */
@@ -860,10 +870,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** It has reached the ground, and goes up. */
     private void hitTheGround(ServerLevel level) {
         falling = false;
-        double litres = Math.max(crashLitres(), fuel.litres());
-        Vec3 at = position();
         ruin(level);
-        ImpactEffects.burnCrashSite(level, at, litres);
     }
 
     private double crashLitres() {
@@ -1558,6 +1565,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     private void tickServer(ServerLevel level) {
+        struck = null;
         joltPause = Math.max(0, joltPause - 1);
         hold.look(level);
         if (hold.isTied()) {
@@ -1630,11 +1638,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         crash(level, before, body.state());
         if (abandoned && !damage.isWreck() && (!isFlying() || isInWater())) {
             hurt(level, damage::finish);
-            ImpactEffects.burnCrashSite(level, position(), CRASH_LITRES);
         }
         abandoned = abandoned && isFlying();
         sweep(level, null);
         VehicleState s = body.state();
+        spill(level, s);
         boolean still = s.velocity().length() < STILL && s.spin().length() < STILL && !isHoldingHover();
         stillTicks = still ? stillTicks + 1 : 0;
         if (stillTicks >= TICKS_TO_REST) {
@@ -2194,12 +2202,22 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             occupant.igniteForSeconds(4.0f);
         }
         double litres = fuel.litres() + cargo.diesel();
+        if (spec.flies()) {
+            litres = Math.max(crashLitres(), litres);
+        }
         fuel.set(0);
         shareFuel();
         cargo.unloadAll(); // lost with it
         shareCargo();
         Vec3 middle = getBoundingBox().getCenter();
-        OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z, litres);
+        if (spec.flies()) {
+            Vec3 at = struck == null ? new Vec3(middle.x, getBoundingBox().minY + 0.5, middle.z) : Conv.mc(struck.at());
+            double speed = struck == null ? Math.max(0, -body.state().velocity().y()) : struck.whole();
+            spilling = true;
+            ImpactEffects.crashSite(level, at, CrashSite.of(spec.mass(), isInWater() ? 0 : speed, litres));
+        } else {
+            OverpressureBridge.burnFuel(level, middle.x, middle.y, middle.z, litres);
+        }
         double shells = 0;
         for (ShellKind kind : ShellKind.values()) {
             shells += rounds(kind) * kind.cooksOff();
@@ -2223,11 +2241,42 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
     }
 
+    /** Leaves fire behind it until it lies still. */
+    private void spill(ServerLevel level, VehicleState s) {
+        if (!spilling) {
+            return;
+        }
+        if (isInWater() || s.velocity().length() < SPILLS) {
+            spilling = false;
+        } else if (tickCount % 2 == 0) { // when it bounces, the fuel falls to the ground below
+            double wide = Math.min(3.5, (spec.bounds().maxZ() - spec.bounds().minZ()) * 0.12);
+            Vec3 at = Conv.mc(s.toWorld(spec.balance()));
+            ImpactEffects.spillFire(level, new Vec3(at.x, getBoundingBox().minY + 0.5, at.z), wide);
+        }
+    }
+
+    /** What an aircraft has run into since then. */
+    @Nullable
+    private Impact.Strike strike(ServerLevel level, VehicleState was) {
+        if (!spec.flies() || spec.fan().isPresent() || was.velocity().length() < STRIKES || VehicleGround.isHighUp(level, spec, was)) {
+            return null;
+        }
+        Ground ground = VehicleGround.around(level, spec, was, ramming);
+        return ground == null ? null : body.meets(was, ground);
+    }
+
     /** Compares two states a tick apart: only hitting something changes speed that quickly. */
     private void crash(ServerLevel level, VehicleState was, VehicleState now) {
         boolean splash = spec.flies() && isInWater() && !wet;
         wet = isInWater();
-        if (joltPause > 0) {
+        Impact.Strike hit = wet ? null : strike(level, was);
+        struck = hit;
+        boolean fatal = hit != null && !damage.isWreck() && Impact.isFatal(spec, hit, was);
+        if (falling && hit != null) {
+            hitTheGround(level);
+            return;
+        }
+        if (joltPause > 0 && !fatal) {
             return;
         }
         com.conasg.modernwarfare.core.math.Vec3 slowed = now.velocity().sub(was.velocity());
@@ -2237,16 +2286,14 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                         splash ? was.velocity().scale(WATER_HITS) : com.conasg.modernwarfare.core.math.Vec3.ZERO));
         List<Entity> crew = List.copyOf(getPassengers()); // a wreck throws them out
         double[] hard = new double[1];
-        hurt(level, () -> hard[0] = damage.jolt(change, neighbours.isAnyClose()));
+        com.conasg.modernwarfare.core.math.Vec3 stop = hit != null && fatal ? now.rotation().inverse().rotate(hit.stop()) : change;
+        hurt(level, () -> hard[0] = damage.jolt(stop.length() > change.length() ? stop : change, neighbours.isAnyClose()));
         if (hard[0] <= 0) {
             return;
         }
         if (spec.flies()) {
-            if (!damage.isWreck() && (Impact.smashes(spec, hard[0], wet) || damage.isBurning())) {
+            if (!damage.isWreck() && (fatal || Impact.smashes(spec, hard[0], wet) || damage.isBurning())) {
                 hurt(level, damage::finish);
-                if (!falling) {
-                    ImpactEffects.burnCrashSite(level, position(), crashLitres());
-                }
             }
             if (falling) {
                 hitTheGround(level);

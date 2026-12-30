@@ -14,8 +14,27 @@ public final class Impact {
     /** The hardest blow an aircraft survives, as {@link VehicleDamage#jolt} counts it. */
     private static final double PLANE_BREAKS = 5;
     private static final double OTHERS_BREAK = 11;
+    /** How fast a plane may come down on its belly, and with its nose or a wing well down. Blocks per second. */
+    private static final double FLAT = VehicleDamage.HARMLESS_JOLT + PLANE_BREAKS;
+    private static final double STEEP = 8;
 
     private Impact() {
+    }
+
+    /**
+     * Its hull meeting something solid.
+     *
+     * @param at     where, in the world
+     * @param normal which way that pushes it
+     * @param speed  how fast the part that struck came at that side, blocks per second
+     * @param whole  how fast the middle of the vehicle did
+     */
+    public record Strike(Vec3 at, Vec3 normal, double speed, double whole) {
+
+        /** The change of speed that would have stopped it dead. */
+        public Vec3 stop() {
+            return normal.scale(speed);
+        }
     }
 
     /**
@@ -36,6 +55,23 @@ public final class Impact {
         double came = y >= x && y >= z ? -before.y() * Math.signum(change.y())
                 : x >= z ? -before.x() * Math.signum(change.x()) : -before.z() * Math.signum(change.z());
         return change.scale(Math.max(size, came) / size);
+    }
+
+    /**
+     * Whether an aircraft that runs into something is done for. A plane may slide in on its belly, but not on its nose.
+     *
+     * @param was how it was flying just before
+     */
+    public static boolean isFatal(VehicleSpec spec, Strike strike, VehicleState was) {
+        if (spec.wing().isEmpty()) {
+            return strike.whole() > VehicleDamage.HARMLESS_JOLT + OTHERS_BREAK;
+        }
+        if (strike.normal().y() < 0.5) {
+            return strike.speed() > FLAT;
+        }
+        double tilt = Math.toDegrees(Math.acos(Math.clamp(was.up().dot(strike.normal()), -1, 1)));
+        double steep = Math.clamp((tilt - 8) / 10, 0, 1);
+        return strike.speed() > FLAT + (STEEP - FLAT) * steep;
     }
 
     /**

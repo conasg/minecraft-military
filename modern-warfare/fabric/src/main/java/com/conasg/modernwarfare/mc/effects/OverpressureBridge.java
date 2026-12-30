@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.effects;
 
 import com.conasg.acoustics.mc.AcousticsServer;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
+import com.conasg.modernwarfare.core.vehicle.CrashSite;
 import com.conasg.modernwarfare.core.warhead.ChemicalAgent;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
 import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
@@ -357,6 +358,19 @@ public final class OverpressureBridge {
                 .profile(BlastProfile.HIGH_EXPLOSIVE)
                 .fuelMassKg(4.0 + burnt * 0.3)
                 .destroysTerrain(false)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
+    /** An aircraft and the fuel left in it. Without much speed it digs no hole. */
+    public static BlastHandle crashAircraft(ServerLevel level, double x, double y, double z, CrashSite site) {
+        return OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .tntEquivalentKg(site.kilograms())
+                .burstGeometry(BurstGeometry.SURFACE)
+                .profile(BlastProfile.AIR_CRASH)
+                .fuelMassKg(site.fuelMass())
+                .destroysTerrain(site.digs())
                 .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
                 .seed(level.getRandom().nextLong())
                 .build());

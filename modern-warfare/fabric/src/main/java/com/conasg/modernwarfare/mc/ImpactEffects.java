@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.CrashSite;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
 import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
 import com.conasg.modernwarfare.core.warhead.WarheadType;
@@ -217,11 +218,27 @@ public final class ImpactEffects {
         DelayedEffects.schedule(4, () -> scatterFuelFire(level, x, y, z, CRUISE_FIRE_RADIUS, CRUISE_MAX_FIRES));
     }
 
-    /** The fires round an aircraft that has come down with fuel aboard. */
-    public static void burnCrashSite(ServerLevel level, Vec3 at, double litres) {
-        double much = Math.min(1, litres / 200);
-        DelayedEffects.schedule(4, () -> scatterFuelFire(level, at.x, at.y, at.z, 3.5 + 4.5 * much, (int) (8 + 26 * much)));
+    /** An aircraft comes down: the hole it digs, its fuel going up, and pools of it that go on burning. */
+    public static void crashSite(ServerLevel level, Vec3 at, CrashSite site) {
+        BlastHandle handle = OverpressureBridge.crashAircraft(level, at.x, at.y, at.z, site);
+        double fireballR = BlastPhysics.fireballRadiusBlocks(handle.spec());
+        BlastEffects.impactSound(level, at.x, at.y, at.z, SoundEvents.FIRECHARGE_USE, 2.2f, 0.65f, fireballR);
+        igniteNearby(level, BlockPos.containing(at), site.fireRadius() * 0.6, 6.0f);
+        // On bare ground a fire goes out by itself, so the fuel lights it again, less each time
+        for (int i = 0; i < site.burns(); i += RELIGHT_SECONDS) {
+            int after = i;
+            double left = 1 - (double) after / site.burns();
+            DelayedEffects.schedule(6 + after * 20, () -> scatterFuelFire(level, at.x, at.y, at.z,
+                    site.fireRadius() * (0.5 + 0.5 * left), (int) (site.fires() * (after == 0 ? 1 : left * 0.5))));
+        }
     }
+
+    /** Fuel running out of a wreck as it slides over the ground. */
+    public static void spillFire(ServerLevel level, Vec3 at, double radius) {
+        scatterFuelFire(level, at.x, at.y, at.z, radius, 5);
+    }
+
+    private static final int RELIGHT_SECONDS = 6;
 
     private static void igniteNearby(ServerLevel level, BlockPos at, double radius, float seconds) {
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, new AABB(at).inflate(radius))) {

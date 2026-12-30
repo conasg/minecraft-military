@@ -61,6 +61,24 @@ public final class VehicleGround {
         return spec.fellsTrees() && (state.velocity().length() > LEANING || Math.abs(state.throttle()) > 0.1);
     }
 
+    /** Whether nothing at all is as high as this, which is far quicker to find out than what is around it. */
+    static boolean isHighUp(Level level, VehicleSpec spec, VehicleState state) {
+        Box hull = VehicleBody.worldBounds(state.rotation(), state.position(), spec.bounds()).grow(4 + state.velocity().length() * 0.05);
+        for (int x = (int) Math.floor(hull.minX()) >> 4; x <= (int) Math.floor(hull.maxX()) >> 4; x++) {
+            for (int z = (int) Math.floor(hull.minZ()) >> 4; z <= (int) Math.floor(hull.maxZ()) >> 4; z++) {
+                if (!level.hasChunk(x, z)) {
+                    continue;
+                }
+                var chunk = level.getChunk(x, z);
+                int top = chunk.getHighestFilledSectionIndex();
+                if (top >= 0 && hull.minY() < net.minecraft.core.SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(top)) + 16) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** Null if part of it is not loaded, in which case the vehicle should wait. */
     @Nullable
     public static Ground around(Level level, VehicleSpec spec, VehicleState state) {

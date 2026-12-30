@@ -68,6 +68,11 @@ public record BlastProfile(
             "kinetic_impact", 4.2, 0.42, 1.25, 0.30, 0.0, 0.0, false,
             FieldType.NONE, PlumeStyle.KINETIC_DUST);
 
+    /** An aircraft flown into the ground: its weight digs the hole, its fuel makes the fire, and there is little shock. */
+    public static final BlastProfile AIR_CRASH = new BlastProfile(
+            "air_crash", 14.0, 0.42, 1.0, 0.3, 0.30, 1.4, false,
+            FieldType.NONE, PlumeStyle.CONVENTIONAL_HE);
+
     /** High-fragmentation anti-personnel mine or cluster bomblet. */
     public static final BlastProfile FRAG_BOMBLET = new BlastProfile(
             "frag_bomblet", 0.45, 0.90, 0.85, 2.6, 0.04, 0.7, false,

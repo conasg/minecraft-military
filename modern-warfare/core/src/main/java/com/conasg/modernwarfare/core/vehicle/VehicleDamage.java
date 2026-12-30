@@ -41,7 +41,7 @@ public final class VehicleDamage {
     private static final double WRECKS = 900;
 
     /** A change of speed in one tick, blocks per second. Rough driving stays about here. */
-    private static final double HARMLESS_JOLT = 9;
+    static final double HARMLESS_JOLT = 9;
     /** Another vehicle gives way, so the same crash changes the speed of each only half as much as a wall would. */
     private static final double HARMLESS_RAM = 4;
 
