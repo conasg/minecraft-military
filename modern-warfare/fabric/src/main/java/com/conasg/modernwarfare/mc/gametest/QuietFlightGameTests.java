@@ -1,0 +1,240 @@
+package com.conasg.modernwarfare.mc.gametest;
+
+import com.conasg.modernengineering.api.EngineeringNetworkApi;
+import com.conasg.modernengineering.core.CableType;
+import com.conasg.modernwarfare.core.FlightStatus;
+import com.conasg.modernwarfare.core.vehicle.VehicleState;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
+import com.conasg.modernwarfare.core.warhead.Warhead;
+import com.conasg.modernwarfare.mc.BatteryBlockEntity;
+import com.conasg.modernwarfare.mc.CruiseMissileEntity;
+import com.conasg.modernwarfare.mc.CruiseMissileItem;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.QuietFlights;
+import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
+import com.conasg.modernwarfare.mc.munition.WarheadKind;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.connectedPlayer;
+import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.loadRockets;
+
+/** Missiles on their way over land where nobody is, far from the arenas and from each other. */
+final class QuietFlightGameTests {
+
+    private static final double FAR = 1500;
+
+    private static void check(boolean ok, String message) {
+        if (!ok) {
+            throw assertFail(message);
+        }
+    }
+
+    private static int ground(ServerLevel level, double x, double z) {
+        BlockPos at = BlockPos.containing(x, 0, z);
+        level.getChunk(at);
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+    }
+
+    /** One that flies to the east. */
+    private static CruiseMissileEntity launch(ServerLevel level, double x, double z) {
+        return launch(level, x, z, new MarkerWarhead());
+    }
+
+    private static CruiseMissileEntity launch(ServerLevel level, double x, double z, Warhead warhead) {
+        FlightChunkTickets.prewarmMissileLaunch(level, ChunkPos.containing(BlockPos.containing(x, 0, z)), 4);
+        CruiseMissileEntity missile = new CruiseMissileEntity(ModernWarfareRegistries.CRUISE_MISSILE, level);
+        missile.setPos(x, ground(level, x, z) + 1, z);
+        missile.launch(new Vec3(x + FAR, ground(level, x + FAR, z), z), CruiseMissileItem.STORM_SHADOW_CONFIG, warhead);
+        level.addFreshEntity(missile);
+        return missile;
+    }
+
+    private static boolean isLoaded(ServerLevel level, double x, double z) {
+        return level.getChunkSource().getChunkNow((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4) != null;
+    }
+
+    public void needsNoLand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double x = 40_000;
+        double z = 40_000;
+        CruiseMissileEntity missile = launch(level, x, z);
+        boolean[] was = new boolean[2];
+        helper.onEachTick(() -> {
+            was[0] |= QuietFlights.isAway(level, missile.getId());
+            was[1] |= isLoaded(level, x + FAR * 0.55, z);
+        });
+        helper.succeedWhen(() -> {
+            check(missile.flightStatus() != FlightStatus.FLYING, "still flying at " + missile.position() + ", away " + QuietFlights.isAway(level, missile.getId()) + ", removed " + missile.isRemoved()
+                    + ", ticking " + level.isPositionEntityTicking(missile.blockPosition()) + ", was away " + was[0]);
+            check(missile.flightStatus() == FlightStatus.HIT, "it should hit, not " + missile.flightStatus());
+            check(was[0], "it should have been out of the world for a while");
+            check(!was[1], "nobody needed the land half way");
+        });
+    }
+
+    /** All the land that a nuclear blast reaches has to be there when it goes off. */
+    public void nukeFindsItsLand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double x = 40_000;
+        double z = 120_000;
+        Warhead warhead = WarheadKind.NUCLEAR.createWarhead(WarheadKind.AirframeKind.CRUISE);
+        CruiseMissileEntity missile = launch(level, x, z, warhead);
+        // The world is kept from one run to the next, crater and all, so look for something put there anew
+        BlockPos wall = BlockPos.containing(x + FAR + 12, ground(level, x + FAR + 12, z), z);
+        level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+        int reach = Math.min(180, (int) FlightChunkTickets.expectedBlastRadiusBlocks(warhead));
+        boolean[] away = new boolean[1];
+        int[] missing = {-1};
+        helper.onEachTick(() -> {
+            away[0] |= QuietFlights.isAway(level, missile.getId());
+            if (missing[0] < 0 && missileIsOver(missile)) {
+                missing[0] = 0;
+                for (int dx = -reach; dx <= reach; dx += 16) {
+                    for (int dz = -reach; dz <= reach; dz += 16) {
+                        if (dx * dx + dz * dz <= reach * reach && !isLoaded(level, x + FAR + dx, z + dz)) {
+                            missing[0]++;
+                        }
+                    }
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(missing[0] >= 0, "still flying");
+            check(away[0], "it should have been out of the world for a while");
+            check(missile.flightStatus() == FlightStatus.HIT, "it should hit, not " + missile.flightStatus());
+            check(missing[0] == 0, missing[0] + " chunks within " + reach + " blocks were missing");
+            check(level.getBlockState(wall).isAir(), "waiting for the blast");
+        });
+    }
+
+    public void isThereForAJet(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double z = 60_000;
+        CruiseMissileEntity missile = launch(level, 40_000, z);
+        double view = level.getServer().getPlayerList().getViewDistance() * 16;
+        VehicleEntity[] jet = new VehicleEntity[1];
+        Vec3[] from = new Vec3[1];
+        ServerPlayer pilot = connectedPlayer(helper);
+        double[] nearest = {Double.POSITIVE_INFINITY};
+        String[] wrong = new String[1];
+        helper.onEachTick(() -> {
+            Vec3 at = missile.position();
+            if (from[0] == null && QuietFlights.isAway(level, missile.getId())) {
+                // It comes from ahead and a little to the side, right at it
+                from[0] = at.add(1000, 60, 350);
+                pilot.setPos(from[0]);
+                level.getChunkSource().move(pilot);
+            }
+            if (jet[0] == null && from[0] != null && level.isPositionEntityTicking(BlockPos.containing(from[0]))) {
+                VehicleEntity plane = VehicleEntity.create(level, Vehicles.GRIPEN);
+                if (plane == null) {
+                    throw assertFail("there should be such a plane");
+                }
+                plane.fillUp();
+                plane.park(from[0], 0);
+                level.addFreshEntity(plane);
+                check(pilot.startRiding(plane, true, true), "there is room");
+                jet[0] = plane;
+            }
+            if (jet[0] != null && !missileIsOver(missile)) {
+                Vec3 to = at.subtract(jet[0].position()).multiply(1, 0, 1);
+                Vec3 way = to.normalize().scale(4);
+                Vec3 next = jet[0].position().add(way);
+                jet[0].driveTo(pilot, new VehicleState(new com.conasg.modernwarfare.core.math.Vec3(next.x, next.y, next.z),
+                        VehicleState.facing(Math.toDegrees(Math.atan2(way.x, way.z))), new com.conasg.modernwarfare.core.math.Vec3(way.x * 20, 0, way.z * 20),
+                        com.conasg.modernwarfare.core.math.Vec3.ZERO, 0, 0.8));
+                level.getChunkSource().move(pilot);
+                nearest[0] = Math.min(nearest[0], to.length());
+                if (to.length() < view + 16 && (missile.isRemoved() || QuietFlights.isAway(level, missile.getId())) && wrong[0] == null) {
+                    wrong[0] = "a pilot " + (int) to.length() + " blocks away should see it";
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(nearest[0] < 120 || missileIsOver(missile), "waiting for the jet, " + (int) nearest[0]);
+            boolean seated = pilot.isPassenger();
+            pilot.stopRiding();
+            if (jet[0] != null) {
+                jet[0].discard();
+            }
+            missile.discard();
+            level.getServer().getPlayerList().remove(pilot);
+            check(wrong[0] == null, String.valueOf(wrong[0]));
+            check(nearest[0] < 120, "the jet never got there: " + nearest[0] + ", missile " + missile.flightStatus() + missile.position() + ", jet " + (jet[0] == null ? "none" : jet[0].position() + " " + jet[0].damage().isWreck() + seated));
+        });
+    }
+
+    private static boolean missileIsOver(CruiseMissileEntity missile) {
+        return missile.flightStatus() != FlightStatus.FLYING;
+    }
+
+    public void survivesClosing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double x = 40_000;
+        double z = 80_000;
+        CruiseMissileEntity missile = launch(level, x, z);
+        boolean[] closed = new boolean[1];
+        CruiseMissileEntity[] back = new CruiseMissileEntity[1];
+        helper.onEachTick(() -> {
+            if (!closed[0] && QuietFlights.isAway(level, missile.getId())) {
+                closed[0] = true;
+                QuietFlights.reopen(level);
+            }
+            if (closed[0] && back[0] == null) {
+                List<CruiseMissileEntity> there = level.getEntitiesOfClass(CruiseMissileEntity.class, new net.minecraft.world.phys.AABB(x, -64, z - 50, x + FAR + 50, 320, z + 50));
+                back[0] = there.isEmpty() ? null : there.getFirst();
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(back[0] != null, "waiting for it to come back, closed: " + closed[0]);
+            check(missileIsOver(back[0]), "still flying");
+            check(back[0].flightStatus() == FlightStatus.HIT, "it should hit, not " + back[0].flightStatus());
+        });
+    }
+
+    /** A radar and a battery with nobody near, whose land is not even loaded when the missile is launched. */
+    public void sleepingBaseShoots(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        double x = 40_000;
+        double z = 100_000;
+        int bx = (int) (x + FAR / 2);
+        BlockPos radar = new BlockPos(bx, ground(level, bx, z + 30), (int) z + 30);
+        BlockPos battery = new BlockPos(bx, ground(level, bx, z + 33), (int) z + 33);
+        level.setBlockAndUpdate(radar, ModernWarfareRegistries.RADAR_MEDIUM.defaultBlockState());
+        level.setBlockAndUpdate(battery, ModernWarfareRegistries.BATTERY.defaultBlockState());
+        EngineeringNetworkApi.connectBlocks(level, radar, battery, CableType.DATA);
+        if (level.getBlockEntity(battery) instanceof BatteryBlockEntity one) {
+            loadRockets(one, BatteryBlockEntity.CAPACITY);
+        }
+        CruiseMissileEntity[] missile = new CruiseMissileEntity[1];
+        helper.onEachTick(() -> {
+            long time = helper.getTick();
+            if (time < 100) { // long enough for it to be remembered
+                FlightChunkTickets.prewarmReentry(level, ChunkPos.containing(radar), 4);
+            } else if (missile[0] == null && !isLoaded(level, bx, z)) {
+                missile[0] = launch(level, x, z);
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(missile[0] != null, "the base is still loaded");
+            check((missile[0].isRemoved() && !QuietFlights.isAway(level, missile[0].getId())) || missile[0].isCrippled(), "still flying");
+            boolean hit = missile[0].flightStatus() == FlightStatus.HIT;
+            level.getChunk(radar);
+            level.setBlockAndUpdate(radar, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(battery, Blocks.AIR.defaultBlockState());
+            check(!hit, "nobody shot at it");
+        });
+    }
+}

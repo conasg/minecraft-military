@@ -113,6 +113,11 @@ public final class FlightRoute {
         return along >= line.length() - runIn;
     }
 
+    /** Where it is after so many more blocks. */
+    Vec3 further(double blocks) {
+        return at(along + blocks);
+    }
+
     /** Where to head for from here. */
     Vec3 next(Vec3 where) {
         // The exact place, not the nearest of some points: heading for one that moves in steps means turning in jerks

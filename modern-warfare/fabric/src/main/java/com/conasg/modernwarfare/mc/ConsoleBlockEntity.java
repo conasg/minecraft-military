@@ -290,7 +290,8 @@ public class ConsoleBlockEntity extends WireTerminalBlockEntity {
         }
         // A ballistic shot with no entity may be coasting virtually in the flight manager.
         changed |= shotTracker.tick(missileId -> level.getEntity(missileId) != null
-                || BallisticFlightManager.isLive(level, missileId));
+                || BallisticFlightManager.isLive(level, missileId)
+                || QuietFlights.isAway(level, missileId));
         if (changed) {
             sync();
         }

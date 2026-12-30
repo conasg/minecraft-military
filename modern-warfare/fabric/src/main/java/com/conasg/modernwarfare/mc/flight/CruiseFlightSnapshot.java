@@ -6,13 +6,13 @@ import com.conasg.modernwarfare.core.flight.FlightController;
 import com.conasg.modernwarfare.core.flight.FlightRoute;
 import com.conasg.modernwarfare.core.flight.RailLaunch;
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.core.sim.LaunchScenario;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 
@@ -108,9 +108,9 @@ public record CruiseFlightSnapshot(
         return roundId != null ? BuiltInRegistries.ITEM.getValue(roundId) : null;
     }
 
-    public FlightController restore(ServerLevel level, Warhead warhead) {
+    public FlightController restore(TerrainSampler land, Warhead warhead) {
         FlightController flight = LaunchScenario.coldLaunch(
-                state.position(), target, new LevelTerrainSampler(level), config, warhead);
+                state.position(), target, land, config, warhead);
         flight.restore(state, phase, phaseTime, totalTime, maxAltitude);
         if (railDirection != null) {
             flight.startOnRail(RailLaunch.resumed(state.position(), railDirection, totalTime));

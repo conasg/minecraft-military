@@ -4,13 +4,13 @@ import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.flight.Flight;
 import com.conasg.modernwarfare.core.flight.FlightController;
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.core.warhead.WarheadRegistry;
 import com.conasg.modernwarfare.mc.CruiseMissileItem;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -64,7 +64,7 @@ public final class CruiseFlightPersistence {
      *
      * @param fitted what was put into it at the bench, its warhead above all
      */
-    public Optional<RestoredFlight> restore(CompoundTag tag, ServerLevel level, MunitionConfig fitted) {
+    public Optional<RestoredFlight> restore(CompoundTag tag, TerrainSampler land, MunitionConfig fitted) {
         return CruiseFlightSnapshot.read(tag).map(snapshot -> {
             target = snapshot.target();
             round = snapshot.round();
@@ -75,7 +75,7 @@ public final class CruiseFlightPersistence {
                 warhead = CruiseMissileItem.warheadOf(stack);
             }
             return new RestoredFlight(
-                    snapshot.restore(level, warhead), snapshot.config(), warhead,
+                    snapshot.restore(land, warhead), snapshot.config(), warhead,
                     snapshot.originConsole(), snapshot.iffCode());
         });
     }

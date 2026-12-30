@@ -20,7 +20,9 @@ import com.conasg.modernwarfare.core.warhead.ImpactContext;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.core.warhead.WarheadRegistry;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import com.conasg.modernwarfare.mc.flight.CruiseFlightPersistence;
+import com.conasg.modernwarfare.mc.flight.CruiseTerrain;
 import com.conasg.modernwarfare.mc.flight.EntityTargetSource;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.flight.FlightTickRunner;
@@ -41,6 +43,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.item.Item;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -50,6 +54,7 @@ import org.joml.Vector3fc;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The flying cruise missile. A thin Minecraft adapter around the pure-Java
@@ -70,6 +75,8 @@ public class CruiseMissileEntity extends Entity {
      * boundary crossing past a player's simulation bubble.)
      */
     private static final int TICKET_RADIUS = 4;
+    /** Where on its way land is asked for, in seconds from here. */
+    private static final double[] LAND_AHEAD = {1.5, 3, 4.5};
 
     /** Synced so the client knows which flight-loop sound to attach (cruise roar vs interceptor scream). */
     private static final EntityDataAccessor<Boolean> DATA_INTERCEPTOR =
@@ -162,8 +169,20 @@ public class CruiseMissileEntity extends Entity {
         // A point inside the ground can't be flown to — the missile would strike the surface above
         // it and "miss" by the burial depth. Resolve a sub-surface target up to the ground column
         // above it, so it cleanly strikes where you aimed (with the steep terminal dive intact).
-        LevelTerrainSampler sampler = new LevelTerrainSampler(level());
-        launch(onSurface(target, sampler), config, warhead, sampler);
+        launch(onSurface(target, new LevelTerrainSampler(level())), config, warhead, ground());
+    }
+
+    /** The ground it flies over, or null if a test made that up. */
+    @Nullable
+    private CruiseTerrain land;
+
+    private TerrainSampler ground() {
+        if (!(level() instanceof ServerLevel server)) {
+            return new LevelTerrainSampler(level());
+        }
+        CruiseTerrain now = new CruiseTerrain(server, getY());
+        land = now;
+        return now;
     }
 
     private static Vec3 onSurface(Vec3 target, LevelTerrainSampler sampler) {
@@ -173,8 +192,8 @@ public class CruiseMissileEntity extends Entity {
 
     /** Launch up an inclined rail. Position the entity on the rail first. */
     public void launchFromRail(Vec3 direction, Vec3 target, MissileConfig config, Warhead warhead) {
-        LevelTerrainSampler sampler = new LevelTerrainSampler(level());
-        var targetPoint = Conv.core(onSurface(target, sampler));
+        TerrainSampler sampler = ground();
+        var targetPoint = Conv.core(onSurface(target, new LevelTerrainSampler(level())));
         persistence.setTarget(targetPoint);
         beginConfiguredFlight(LaunchScenario.railLaunch(
                 new RailLaunch(Conv.core(position()), Conv.core(direction)), targetPoint, sampler, config, warhead),
@@ -190,8 +209,8 @@ public class CruiseMissileEntity extends Entity {
 
     /** Let go by a plane that flies this fast, in blocks per second. It turns onto its course from there. */
     public void launchFromAir(Vec3 velocity, Vec3 target, MissileConfig config, Warhead warhead) {
-        LevelTerrainSampler sampler = new LevelTerrainSampler(level());
-        var targetPoint = Conv.core(onSurface(target, sampler));
+        TerrainSampler sampler = ground();
+        var targetPoint = Conv.core(onSurface(target, new LevelTerrainSampler(level())));
         persistence.setTarget(targetPoint);
         beginConfiguredFlight(LaunchScenario.dropped(new MissileState(Conv.core(position()), Conv.core(velocity)), targetPoint, sampler,
                 config, warhead), config, warhead);
@@ -380,6 +399,15 @@ public class CruiseMissileEntity extends Entity {
         if (handOffMidcourse()) {
             return; // the flight continues virtually (ballistic midcourse) — this entity is done
         }
+        if (land != null && level() instanceof ServerLevel server && !activeController.status().isTerminal()) {
+            if (tickCount % 5 == 0) {
+                QuietFlights.wakeSites(server, this);
+            }
+            if (mayGoQuiet() && QuietFlights.take(server, this)) {
+                return;
+            }
+            prepareLand(server);
+        }
 
         if (activeController.status().isTerminal()) {
             onImpact(activeController);
@@ -420,6 +448,80 @@ public class CruiseMissileEntity extends Entity {
      */
     protected boolean handOffMidcourse() {
         return false;
+    }
+
+    // --- Out of sight ------------------------------------------------------------------------------
+
+    /** Its flight, while it is one that may go on without it being in the world. */
+    Optional<FlightController> cruise() {
+        return land != null && controller instanceof FlightController flight ? Optional.of(flight) : Optional.empty();
+    }
+
+    private boolean mayGoQuiet() {
+        return scheduledTestChaffBursts == 0 && midpointChaffTriggerDist < 0 && cruise().filter(FlightController::isCruising).isPresent();
+    }
+
+    void setUnseen(boolean unseen) {
+        CruiseTerrain ground = land;
+        if (ground != null) {
+            ground.setUnseen(unseen);
+        }
+    }
+
+    /** One tick with nobody near. Returns whether its flight is over. */
+    boolean flyUnseen(ServerLevel server) {
+        Flight flight = controller;
+        if (flight == null) {
+            return true;
+        }
+        FlightTickRunner.advance(flight);
+        tickCount++;
+        setPos(Conv.mc(flight.state().position()));
+        if (flight.status().isTerminal()) {
+            onImpact(flight);
+            return true;
+        }
+        return false;
+    }
+
+    /** Back into the world, if its land is ready. */
+    boolean comeBack(ServerLevel server, double sees) {
+        CruiseTerrain ground = land;
+        if (ground == null || !(controller instanceof FlightController flight) || !server.isPositionEntityTicking(blockPosition())) {
+            return false;
+        }
+        var from = flight.state().position();
+        double highest = ground.highest(from, flight.state().velocity().horizontalUnit(), Math.min(sees, from.horizontalDistance(flight.target())));
+        if (Double.isNaN(highest)) {
+            return false;
+        }
+        ground.setUnseen(false);
+        flight.lift(highest + flight.config().cruiseClearance());
+        setPos(Conv.mc(flight.state().position()));
+        setDeltaMovement(Conv.mc(flight.state().velocity()).scale(FlightTickRunner.TICK_SECONDS));
+        showAttitude(flight);
+        yRotO = getYRot();
+        xRotO = getXRot();
+        unsetRemoved();
+        FlightChunkTickets.keepMissileLoaded(this, TICKET_RADIUS);
+        return server.addFreshEntity(this);
+    }
+
+    /** Asks for the land a little further on, so that it knows the hills there in time. */
+    private void prepareLand(ServerLevel server) {
+        if (tickCount % 5 == 0) {
+            cruise().filter(FlightController::isCruising).ifPresent(flight -> {
+                for (double seconds : LAND_AHEAD) {
+                    var at = flight.whereabouts(seconds);
+                    server.getChunkSource().addTicketWithRadius(FlightChunkTickets.PLANE, ChunkPos.containing(BlockPos.containing(at.x(), 0, at.z())), 2);
+                }
+            });
+        }
+    }
+
+    /** Whether it is a rocket on its way to this. */
+    public boolean isAfter(Entity other) {
+        return interceptionThreat() == other;
     }
 
     /** Install the flight brain (server-side); records the launch origin and claims its chunk ticket immediately. */
@@ -624,7 +726,7 @@ public class CruiseMissileEntity extends Entity {
 
     /** Kill propulsion/guidance so the crippled airframe arcs ballistically down and crashes ahead. */
     public void cripple(ServerLevel server) {
-        if (crippled || isRemoved()) {
+        if (crippled || isRemoved() || terminalStatus != FlightStatus.FLYING) { // its own blast must not undo a hit
             return;
         }
         this.crippled = true;
@@ -809,7 +911,7 @@ public class CruiseMissileEntity extends Entity {
      * either spoofs guidance into a wild off-course veer or fries guidance into a tumbling crash.
      */
     public boolean applyJamDisruption(ServerLevel server, boolean hardKill) {
-        if (!isGuided() || isRemoved() || isInterceptor() || crippled || jamSpoofed || this instanceof BallisticMissileEntity) {
+        if (!isGuided() || isRemoved() || terminalStatus != FlightStatus.FLYING || isInterceptor() || crippled || jamSpoofed || this instanceof BallisticMissileEntity) {
             return false;
         }
         Vec3 pos = position();
@@ -1025,12 +1127,12 @@ public class CruiseMissileEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(ValueInput in) {
         persistence.markLoadedFromDisk();
-        if (!(level() instanceof ServerLevel server)) {
+        if (level().isClientSide()) {
             return;
         }
         in.read("MunitionConfig", MunitionConfig.CODEC).ifPresent(this::setMunitionConfig);
         in.read("FlightData", CompoundTag.CODEC)
-                .flatMap(tag -> persistence.restore(tag, server, munitionConfig))
+                .flatMap(tag -> persistence.restore(tag, ground(), munitionConfig))
                 .ifPresent(restored -> {
                     this.config = restored.config();
                     this.iffCode = restored.iffCode();

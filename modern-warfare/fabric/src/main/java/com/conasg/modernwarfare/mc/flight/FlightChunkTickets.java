@@ -9,7 +9,9 @@ import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
 import com.conasg.modernwarfare.core.warhead.NuclearWarhead;
 import com.conasg.modernwarfare.core.warhead.ThermobaricWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
+import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.mc.engine.BlastChunkTickets;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -22,8 +24,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.stream.Stream;
 
 /** Shared self-expiring chunk-ticket policy for long-range flying entities and ballistic reentry. */
 public final class FlightChunkTickets {
@@ -51,10 +57,15 @@ public final class FlightChunkTickets {
 
     /** Missiles in the air, and how much land each keeps around it. */
     private static final Map<Entity, Integer> FLYING = new WeakHashMap<>();
+    /** Drones with somebody at the controls, who sees what they see. */
+    private static final Set<Entity> DRONES = Collections.newSetFromMap(new WeakHashMap<>());
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> waitForLand());
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> FLYING.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            FLYING.clear();
+            DRONES.clear();
+        });
     }
 
     /**
@@ -75,8 +86,20 @@ public final class FlightChunkTickets {
         FLYING.put(entity, radius);
     }
 
+    /** Everything flying about that sees or shoots, and is not itself a missile. */
+    public static List<Entity> dronesIn(ServerLevel level) {
+        return Stream.concat(DRONES.stream(), FLYING.keySet().stream().filter(VehicleEntity.class::isInstance))
+                .filter(one -> one.level() == level && !one.isRemoved()).distinct().toList();
+    }
+
+    /** Whether a rocket is after this missile. */
+    public static boolean isHunted(Entity missile) {
+        return FLYING.keySet().stream().anyMatch(one -> one instanceof CruiseMissileEntity rocket && !rocket.isRemoved() && rocket.isAfter(missile));
+    }
+
     public static void keepDroneLoaded(Entity entity, int radius) {
         keepLoaded(entity, DRONE, radius);
+        DRONES.add(entity);
     }
 
     /**

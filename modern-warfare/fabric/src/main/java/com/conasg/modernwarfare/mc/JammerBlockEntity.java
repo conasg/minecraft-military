@@ -99,6 +99,7 @@ public class JammerBlockEntity extends WireTerminalBlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, JammerBlockEntity be) {
         if (level instanceof ServerLevel server) {
+            com.conasg.modernwarfare.mc.radar.SiteMemory.note(server, pos, RANGE);
             be.tickServer(server);
         }
     }

@@ -23,7 +23,7 @@ public final class RadarMemory extends SavedData {
      * @param facing    which way it looks, as an angle from south toward east, in radians
      * @param halfWidth π for one that turns
      */
-    record Known(BlockPos pos, Vec3 dish, double range, double facing, double halfWidth, String code) {
+    public record Known(BlockPos pos, Vec3 dish, double range, double facing, double halfWidth, String code) {
 
         private static final Codec<Known> CODEC = RecordCodecBuilder.create(in -> in.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Known::pos),
@@ -75,6 +75,15 @@ public final class RadarMemory extends SavedData {
         if (radars.remove(pos) != null) {
             setDirty();
         }
+    }
+
+    public List<Known> all() {
+        return List.copyOf(radars.values());
+    }
+
+    /** Those that could see something here or not much further on, if it is not behind a hill. */
+    public List<Known> within(Vec3 place, double margin) {
+        return radars.values().stream().filter(one -> one.dish.horizontalDistance(place) <= one.range + margin).toList();
     }
 
     /** Those whose land is not loaded; the loaded ones speak for themselves. */

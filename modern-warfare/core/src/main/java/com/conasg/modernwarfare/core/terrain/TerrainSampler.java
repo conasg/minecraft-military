@@ -13,4 +13,9 @@ public interface TerrainSampler {
 
     /** Surface height (y) of the ground at world column {@code (x, z)}. */
     double groundHeight(double x, double z);
+
+    /** The same for planning ahead: where nobody knows yet, it is a careful guess, which nothing can crash into. */
+    default double groundAhead(double x, double z) {
+        return groundHeight(x, z);
+    }
 }

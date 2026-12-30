@@ -5,6 +5,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import com.conasg.modernwarfare.core.terrain.TerrainSampler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -13,7 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * asks "how high is the ground at (x, z)?" and this answers with a cheap heightmap read
  * ({@code MOTION_BLOCKING_NO_LEAVES}) — not a raycast — exactly as the spec prescribes.
  */
-public final class LevelTerrainSampler implements TerrainSampler {
+public class LevelTerrainSampler implements TerrainSampler {
 
     private final Level level;
 
@@ -25,6 +26,10 @@ public final class LevelTerrainSampler implements TerrainSampler {
     public double groundHeight(double x, double z) {
         int blockX = Mth.floor(x);
         int blockZ = Mth.floor(z);
+        // The game counts land as there once somebody has asked for it, and reading it then makes the whole server wait for it
+        if (level instanceof ServerLevel server && server.getChunkSource().getChunkNow(blockX >> 4, blockZ >> 4) == null) {
+            return level.getMinY();
+        }
         int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ);
         if (height <= level.getMinY()) {
             return height; // nothing here, or not loaded

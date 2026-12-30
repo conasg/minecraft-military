@@ -203,6 +203,7 @@ public class BatteryBlockEntity extends WireTerminalBlockEntity
     public static void serverTick(Level level, BlockPos pos, BlockState state, BatteryBlockEntity be) {
         if (level instanceof ServerLevel server) {
             be.tickTube(server);
+            com.conasg.modernwarfare.mc.radar.SiteMemory.note(server, pos, 0);
             be.tickServer(server);
         }
     }

@@ -478,6 +478,31 @@ public final class FlightController implements Flight {
         return currentPhaseName;
     }
 
+    /** Whether it is on its way and nothing is happening: not starting, not turning onto its course and not attacking. */
+    public boolean isCruising() {
+        return fuze == null && rail == null && gentleTurn == null && !inShaft && phases.size() >= 3 && phaseIndex == phases.size() - 3
+                && !status.isTerminal();
+    }
+
+    /** Where it is after so many seconds at this speed, as far as its target. */
+    public Vec3 whereabouts(double seconds) {
+        double far = state.speed() * seconds;
+        if (route != null) {
+            return route.further(far);
+        }
+        Vec3 from = state.position();
+        double left = from.horizontalDistance(ctx.targetPos());
+        return from.add(ctx.horizontalBearingTo(from).scale(Math.min(far, left)));
+    }
+
+    /** Puts it at least this high, flying level or climbing. Only for when nobody can see it. */
+    public void lift(double height) {
+        if (state.position().y() < height) {
+            Vec3 v = state.velocity();
+            state = new MissileState(state.position().withY(height), v.withY(Math.max(0, v.y())));
+        }
+    }
+
     public Vec3 target() {
         return ctx.targetPos();
     }

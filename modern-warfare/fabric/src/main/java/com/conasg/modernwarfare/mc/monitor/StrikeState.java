@@ -270,7 +270,8 @@ public final class StrikeState {
 
     public boolean tickShots(ServerLevel server) {
         return shotTracker.tick(id -> server.getEntity(id) != null
-                || com.conasg.modernwarfare.mc.BallisticFlightManager.get(server).isLive(id));
+                || com.conasg.modernwarfare.mc.BallisticFlightManager.get(server).isLive(id)
+                || com.conasg.modernwarfare.mc.QuietFlights.isAway(server, id));
     }
 
     public void save(ValueOutput out) {

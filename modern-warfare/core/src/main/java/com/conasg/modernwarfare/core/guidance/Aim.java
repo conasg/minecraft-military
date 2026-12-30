@@ -77,9 +77,9 @@ final class Aim {
         double invTwoRTrail = 1.0 / (2.0 * Math.max(1.0, lookAhead * TRAIL_CURVATURE_MULT));
         double step = Math.min(SAMPLE_STEP_BLOCKS, Math.max(0.75, lookAhead / 16.0));
 
-        double envelope = ctx.terrain().groundHeight(cx, cz);
+        double envelope = ctx.terrain().groundAhead(cx, cz);
         for (double d = step; d <= maxLead + 1e-6; d += step) {
-            double h = ctx.terrain().groundHeight(cx + heading.x() * d, cz + heading.z() * d);
+            double h = ctx.terrain().groundAhead(cx + heading.x() * d, cz + heading.z() * d);
             double drop = 0.0;
             if (d > coreLead) {
                 double u = d - coreLead;
@@ -88,7 +88,7 @@ final class Aim {
             envelope = Math.max(envelope, h - drop);
         }
         for (double d = step; d <= maxTrail + 1e-6; d += step) {
-            double h = ctx.terrain().groundHeight(cx - heading.x() * d, cz - heading.z() * d);
+            double h = ctx.terrain().groundAhead(cx - heading.x() * d, cz - heading.z() * d);
             double drop = d * d * invTwoRTrail;
             envelope = Math.max(envelope, h - drop);
         }
@@ -100,9 +100,9 @@ final class Aim {
                                   Vec3 heading, double lookAhead) {
         double coreLead = lookAhead * CORE_LEAD_FRACTION;
         double step = Math.min(SAMPLE_STEP_BLOCKS, Math.max(0.75, lookAhead / 16.0));
-        double max = ctx.terrain().groundHeight(cx, cz);
+        double max = ctx.terrain().groundAhead(cx, cz);
         for (double d = step; d <= coreLead + 1e-6; d += step) {
-            max = Math.max(max, ctx.terrain().groundHeight(cx + heading.x() * d, cz + heading.z() * d));
+            max = Math.max(max, ctx.terrain().groundAhead(cx + heading.x() * d, cz + heading.z() * d));
         }
         return max;
     }

@@ -1880,6 +1880,18 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     // --- Things in the way ---------------------------------------------------------------------
 
+    /** Whether all the land under it has been made. The game would wait for the rest, and everybody with it. */
+    private static boolean isLandReady(ServerLevel level, AABB box) {
+        for (int x = net.minecraft.util.Mth.floor(box.minX) >> 4; x <= net.minecraft.util.Mth.floor(box.maxX) >> 4; x++) {
+            for (int z = net.minecraft.util.Mth.floor(box.minZ) >> 4; z <= net.minecraft.util.Mth.floor(box.maxZ) >> 4; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** Breaks fences, flattens branches and tall grass, and shoves whoever is standing there. */
     private void sweep(ServerLevel level, @Nullable ServerPlayer driving) {
         VehicleState s = body.state();
@@ -1887,6 +1899,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         boolean felling = VehicleGround.isFelling(spec, s);
         if (speed > TEARING_SPEED || felling) {
             AABB box = getBoundingBox();
+            if (!isLandReady(level, box)) {
+                return;
+            }
             BlockPos broken = null;
             boolean wall = false;
             for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()),

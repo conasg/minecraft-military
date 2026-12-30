@@ -236,6 +236,11 @@ public final class FeedSessions {
         return viewer != null && viewer.level == player.level() ? viewer : null;
     }
 
+    /** Where the cameras are that somebody is looking through. */
+    public static List<Vec3> camerasOf(ServerPlayer player) {
+        return cameraPositions(player);
+    }
+
     private static List<Vec3> cameraPositions(ServerPlayer player) {
         Viewer viewer = viewer(player);
         return viewer == null ? List.of() : viewer.feeds.values().stream()

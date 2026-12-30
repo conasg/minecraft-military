@@ -152,6 +152,7 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CiwsBlockEntity be) {
         if (level instanceof ServerLevel server) {
+            com.conasg.modernwarfare.mc.radar.SiteMemory.note(server, pos, RANGE);
             be.tickServer(server);
         }
     }

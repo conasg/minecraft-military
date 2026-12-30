@@ -302,6 +302,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The game has no `textures/misc/white.png`. For plain coloured shapes use `PanelCanvas.SHINING`.
 - `Headlights` lays the light over the finished picture, for the player's view and for camera feeds. It follows every beam through the blocks each tick, so its cost does not depend on the shader pack. It asks `BlastPostEffect` for the solid depth, or the light would land on the windscreen.
 - All smoke grenades fired together make one cloud (`SmokeGrenadeEntity.Volley`, `PlumeSpec.mouths`), because only two clouds can be drawn at once.
+- A cruise missile or attack drone that nobody can see or shoot at is not in the world: `QuietFlights` works it out without loading any land. `Onlooker` (`:core`) is whoever it must really be there for: players, cameras, drones, radars, guns, its target. Give anything new that sees or shoots missiles an `Onlooker` in `QuietFlights.find`, and look for a missile by its number with `QuietFlights.isAway` too. `SiteMemory` and `RadarMemory` wake a base whose land is not loaded before a missile gets there.
+- `hasChunk` is true for land that is still being made, and `getChunk`, `getBlockState` and `getHeight` then stop the whole server until it is done. In anything that flies or looks far, ask `getChunkSource().getChunkNow` first.
 - `FlightChunkTickets` keeps asking for land for a missile that has reached the edge of what is loaded. Without that it stops in mid-air for good.
 - Block tags `vehicle_breaks`, `vehicle_flattens` and `vehicle_soft_ground` decide what a vehicle drives through and slips on.
 
