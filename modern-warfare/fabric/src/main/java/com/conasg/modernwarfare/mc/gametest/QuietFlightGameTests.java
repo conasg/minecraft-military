@@ -5,6 +5,7 @@ import com.conasg.modernengineering.core.CableType;
 import com.conasg.modernwarfare.core.FlightStatus;
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.sensing.FarShape;
+import com.conasg.modernwarfare.core.sensing.GroundLight;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
@@ -12,23 +13,29 @@ import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileItem;
+import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.QuietFlights;
+import com.conasg.modernwarfare.mc.airfield.RunwayLightBlock;
 import com.conasg.modernwarfare.mc.cctv.FeedSessions;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FarFlights;
 import com.conasg.modernwarfare.mc.flight.FarFlightsPayload;
+import com.conasg.modernwarfare.mc.flight.FarLights;
+import com.conasg.modernwarfare.mc.flight.FarLightsPayload;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.mc.network.ChangedLandPayload;
 import com.conasg.overpressure.mc.world.LandNews;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -286,6 +293,37 @@ final class QuietFlightGameTests {
             check(seesVehicle(level, player, away, truck) == FarShape.WRECK, "the camera above it should show the fire");
             truck.discard();
         }).thenSucceed();
+    }
+
+    /** From steeply above, as the walls of the arena hide it from the side. */
+    public void runwayIsSeenFromAfar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos lamp = helper.absolutePos(new BlockPos(6, 1, 6));
+        BlockPos power = lamp.east();
+        ServerPlayer player = connectedPlayer(helper);
+        Vec3 plane = Vec3.atCenterOf(lamp).add(0, 1500, 60);
+        Block light = BuiltInRegistries.BLOCK.getValue(ModernWarfare.id("runway_light"));
+        level.setBlockAndUpdate(lamp, light.defaultBlockState().setValue(RunwayLightBlock.COLOUR, RunwayLightBlock.Colour.GREEN));
+        helper.startSequence().thenExecuteAfter(25, () -> {
+            check(seesLamp(level, player, plane, lamp) == GroundLight.RUNWAY_GREEN, "a pilot should see it green, not " + seesLamp(level, player, plane, lamp));
+            check(seesLamp(level, player, plane.add(9000, 0, 0), lamp) == null, "but not from nine thousand blocks away");
+            level.setBlockAndUpdate(power, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        }).thenExecuteAfter(25, () -> {
+            check(seesLamp(level, player, plane, lamp) == null, "it is switched off");
+            level.setBlockAndUpdate(power, Blocks.AIR.defaultBlockState());
+        }).thenExecuteAfter(25, () -> {
+            check(seesLamp(level, player, plane, lamp) != null, "it is on again");
+            level.setBlockAndUpdate(lamp, Blocks.AIR.defaultBlockState());
+        }).thenExecuteAfter(25, () -> check(seesLamp(level, player, plane, lamp) == null, "it is gone")).thenSucceed();
+    }
+
+    @Nullable
+    private static GroundLight seesLamp(ServerLevel level, ServerPlayer player, Vec3 from, BlockPos lamp) {
+        Vec3 before = player.position();
+        player.setPos(from);
+        GroundLight seen = FarLights.seenBy(level, player).stream().filter(one -> one.pos().equals(lamp)).map(FarLightsPayload.Light::kind).findFirst().orElse(null);
+        player.setPos(before);
+        return seen;
     }
 
     /** What the game's own explosions leave behind reaches those who are too far away to see it. */

@@ -15,6 +15,7 @@ layout(std140) uniform Air {
 layout(location = 0) in vec3 place;
 layout(location = 1) in vec2 at;
 layout(location = 2) in vec4 paint;
+layout(location = 3) flat in vec4 lamp;
 layout(location = 0) out vec4 fragColor;
 
 // As in blast.fsh of Overpressure
@@ -52,14 +53,23 @@ float noise(vec2 p) {
 
 void main() {
     float dist = length(place);
-    float land = landAt(gl_FragCoord.xy / vec2(textureSize(SolidDepthSampler, 0)));
+    vec2 dots = vec2(textureSize(SolidDepthSampler, 0));
 #ifdef GLOW
-    if (land < dist - 3.0) discard; // what it shines from may stand right behind it
+    if (lamp.w > 0.5) {
+        // The ground before it is nearer than the lamp, and must not hide the lower half of its glow. So only what is before
+        // the lamp itself counts, and distant land is so coarse that it may stand a little too high.
+        float nearest = lamp.z * 0.994 - 3.0;
+        float shows = step(nearest, landAt(lamp.xy)) + step(nearest, landAt(lamp.xy + vec2(0.0, 1.5) / dots));
+        if (shows < 0.5) discard;
+    } else if (landAt(gl_FragCoord.xy / dots) < dist - 3.0) {
+        discard; // what it shines from may stand right behind it
+    }
     float r = dot(at, at);
     float core = exp(-r * 9.0);
     float halo = max(0.0, exp(-sqrt(r) * 3.6) - exp(-3.6)) * 0.5;
-    fragColor = vec4((mix(paint.rgb, vec3(1.0), 0.65) * core + paint.rgb * halo) * paint.a * sqrt(throughHaze(dist)), 1.0);
+    fragColor = vec4((mix(paint.rgb, vec3(1.0), lamp.w > 0.5 ? 0.25 : 0.65) * core + paint.rgb * halo) * paint.a * sqrt(throughHaze(dist)), 1.0);
 #else
+    float land = landAt(gl_FragCoord.xy / dots);
     float shows = smoothstep(dist - 1.0, dist + 3.0, land);
     if (shows <= 0.0) discard;
     if (at.x < -5.0) { // a ball of smoke; the rest of the number tells one from another

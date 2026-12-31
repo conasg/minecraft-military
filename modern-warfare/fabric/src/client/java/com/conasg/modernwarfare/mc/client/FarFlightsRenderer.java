@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.sensing.FarShape;
 import com.conasg.modernwarfare.core.sensing.FarTrack;
 import com.conasg.modernwarfare.core.sensing.FarTrail;
+import com.conasg.modernwarfare.core.sensing.GroundLight;
 import com.conasg.modernwarfare.core.vehicle.Beacon;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -11,6 +12,7 @@ import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FarFlights;
 import com.conasg.modernwarfare.mc.flight.FarFlightsPayload;
+import com.conasg.modernwarfare.mc.flight.FarLightsPayload;
 import com.conasg.modernwarfare.mc.flight.FarSparksPayload;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.mc.client.FarThings;
@@ -45,6 +47,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -68,6 +71,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.OptionalDouble;
 
 /**
@@ -238,8 +242,17 @@ final class FarFlightsRenderer implements FarThings.Painter {
                 renderer.smoke.hear(payload, now(level, 0));
             }
         }));
+        ClientPlayNetworking.registerGlobalReceiver(FarLightsPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            renderer.lights = payload.all();
+            renderer.lit = Minecraft.getInstance().level;
+        }));
         ClientPlayNetworking.registerGlobalReceiver(FarFlightsPayload.TYPE, (payload, context) -> context.client().execute(() -> renderer.hear(payload)));
     }
+
+    private List<FarLightsPayload.Light> lights = List.of();
+    /** The world they are in. News of a new one may come before its first picture. */
+    @Nullable
+    private ClientLevel lit;
 
     private static Quat quat(Quaternionf q) {
         return new Quat(q.x, q.y, q.z, q.w);
@@ -314,6 +327,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
         all.sort(Comparator.comparingDouble(one -> -one.distance));
         placed = all.size() > MOST ? all.subList(all.size() - MOST, all.size()) : all;
         contrails(level, eye, now, partialTick);
+        groundLights(level, eye);
         boolean anySmoke = smoke.gather(eye, now, view.dot(), view.dayLight(), view.sunX(), view.sunY(), view.sunZ(), level.getRainLevel(partialTick));
         smoky = anySmoke && !blind;
         return !placed.isEmpty() || smoky;
@@ -366,6 +380,22 @@ final class FarFlightsRenderer implements FarThings.Painter {
             case TB2 -> Vehicles.TB2.fittings().beacons();
             default -> List.of();
         };
+    }
+
+    /** Runways, and the lamps of a base. */
+    private void groundLights(ClientLevel level, Vec3 eye) {
+        Set<BlockPos> near = AirfieldLights.takeDrawn();
+        if (lit != level) {
+            return;
+        }
+        for (FarLightsPayload.Light light : lights) {
+            Vec3 at = Vec3.atBottomCenterOf(light.pos()).add(0, light.kind().isRunway() ? AirfieldLights.LAMP : 0.5, 0);
+            double distance = at.distanceTo(eye);
+            double strength = light.kind().strength(distance, near.contains(light.pos()) ? GroundLight.near(distance) : 0);
+            if (strength > 0) {
+                smoke.groundLamp(at, light.kind().colour(), light.kind().size(distance), strength);
+            }
+        }
     }
 
     /** Ice behind the engines of every plane high up, near or far. */

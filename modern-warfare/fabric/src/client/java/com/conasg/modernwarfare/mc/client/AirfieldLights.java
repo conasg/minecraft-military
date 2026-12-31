@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.core.sensing.GroundLight;
 import com.conasg.modernwarfare.core.vehicle.Beacon;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlock;
 import com.conasg.modernwarfare.mc.airfield.RunwayLightBlockEntity;
@@ -15,9 +16,13 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * The glow of small lamps that are meant to be seen from far away: along a runway, and on the wings and tail of an aircraft. A
@@ -26,14 +31,24 @@ import org.jetbrains.annotations.Nullable;
 final class AirfieldLights {
 
     /** How high a runway light's glass is, as in {@code build_runway_light.py}. */
-    private static final double LAMP = 0.27;
+    static final double LAMP = 0.27;
     private static final double SEEN_FROM = 500;
     private static final double FLASH = 0.09;
 
     private record Glow(Vec3 at, int colour, float strength) {
     }
 
+    /** Runway lights whose glow is in the picture being made. The others shine as seen from afar, also while their land is loading. */
+    private static final Set<BlockPos> DRAWN = new HashSet<>();
+
     private AirfieldLights() {
+    }
+
+    /** Empties the list, for the next picture. */
+    static Set<BlockPos> takeDrawn() {
+        Set<BlockPos> drawn = Set.copyOf(DRAWN);
+        DRAWN.clear();
+        return drawn;
     }
 
     private static void draw(SubmitNodeCollector collector, Glow g, Vec3 camera, float sunlight) {
@@ -100,16 +115,20 @@ final class AirfieldLights {
             BlockEntityRenderState.extractBase(light, state, crumbling);
             var block = light.getBlockState();
             state.lit = block.getValue(RunwayLightBlock.LIT);
-            state.colour = block.getValue(RunwayLightBlock.COLOUR).shines();
+            state.colour = block.getValue(RunwayLightBlock.COLOUR).light().colour();
             state.lamp = Vec3.atBottomCenterOf(light.getBlockPos()).add(0, LAMP, 0);
             state.camera = camera;
+            state.near = (float) GroundLight.near(state.lamp.distanceTo(camera));
+            if (state.lit) {
+                DRAWN.add(light.getBlockPos());
+            }
             state.sunlight = light.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel level ? AirframeEffectsRenderer.sunlight(level, partialTick) : 0;
         }
 
         @Override
         public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-            if (state.lit) {
-                draw(collector, new Glow(state.lamp, state.colour, 0.9f), state.camera, state.sunlight);
+            if (state.lit && state.near > 0) {
+                draw(collector, new Glow(state.lamp, state.colour, 0.9f * state.near), state.camera, state.sunlight);
             }
         }
 
@@ -122,6 +141,8 @@ final class AirfieldLights {
             private boolean lit;
             private int colour;
             private float sunlight;
+            /** Farther off, {@link FarFlightsRenderer} draws it. */
+            private float near;
             private Vec3 lamp = Vec3.ZERO;
             private Vec3 camera = Vec3.ZERO;
         }

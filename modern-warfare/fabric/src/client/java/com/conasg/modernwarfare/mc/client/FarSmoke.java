@@ -54,6 +54,8 @@ final class FarSmoke {
     /** No ribbon is drawn thinner than this many dots. It gets fainter instead. */
     private static final double THINNEST = 1.3;
     private static final double FAINT = 0.012;
+    /** As in far_smoke.vsh. */
+    private static final double GROUND = 10;
     private static final int MOST = 9000;
     private static final int MOST_SPARKS = 700;
     private static final double SMOULDERS_AFTER = 9;
@@ -165,7 +167,8 @@ final class FarSmoke {
         }
     }
 
-    private record Lamp(Vec3 at, int colour, double size, double strength) {
+    /** @param ground stands on something, so land just before it does not hide half of it */
+    private record Lamp(Vec3 at, int colour, double size, double strength, boolean ground) {
     }
 
     private static final class Spark {
@@ -243,7 +246,12 @@ final class FarSmoke {
 
     /** Something shines here in this frame. */
     void lamp(Vec3 at, int colour, double size, double strength) {
-        lamps.add(new Lamp(at, colour, size, strength));
+        lamps.add(new Lamp(at, colour, size, strength, false));
+    }
+
+    /** As {@link #lamp}, for one on the ground. */
+    void groundLamp(Vec3 at, int colour, double size, double strength) {
+        lamps.add(new Lamp(at, colour, size, strength, true));
     }
 
     /** Large explosions leave smoke rising long after their cloud has gone. */
@@ -291,7 +299,8 @@ final class FarSmoke {
         }
         double dark = (1 - 0.55 * Math.clamp((day - 0.24) / 0.76, 0.0, 1.0)) * (1 - 0.6 * rain);
         for (Lamp lamp : lamps) {
-            shine(lamp.at.subtract(eye), lamp.colour, lamp.size, lamp.strength * dark, dot, 1.7);
+            // By day a lamp on the ground hardly shows
+            shine(lamp.at.subtract(eye), lamp.colour, lamp.size, lamp.strength * (lamp.ground ? dark * dark * dark : dark), dot, lamp.ground ? 1.25 : 1.7, lamp.ground);
         }
         lamps.clear();
         sparks.removeIf(spark -> now - spark.born > spark.kind.seconds() || now < spark.born - 5);
@@ -446,6 +455,10 @@ final class FarSmoke {
 
     /** A round light that faces the eye. It never gets smaller than some dots, but fainter. */
     private void shine(Vec3 at, int colour, double size, double strength, double dot, double dots) {
+        shine(at, colour, size, strength, dot, dots, false);
+    }
+
+    private void shine(Vec3 at, int colour, double size, double strength, double dot, double dots, boolean ground) {
         double distance = at.length();
         double least = dots * 2.2 * dot * distance;
         double half = Math.max(size, least);
@@ -457,8 +470,9 @@ final class FarSmoke {
         Vec3 right = ahead.cross(Math.abs(ahead.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize().scale(half);
         Vec3 up = right.cross(ahead);
         int paint = part(shows) << 24 | colour;
-        glow.quads.add(new Quad(corner(at.subtract(right).subtract(up), -1, -1, paint), corner(at.add(right).subtract(up), 1, -1, paint),
-                corner(at.add(right).add(up), 1, 1, paint), corner(at.subtract(right).add(up), -1, 1, paint), distance));
+        double one = ground ? GROUND + half : 1; // tells the shader where the middle is
+        glow.quads.add(new Quad(corner(at.subtract(right).subtract(up), -one, -one, paint), corner(at.add(right).subtract(up), one, -one, paint),
+                corner(at.add(right).add(up), one, one, paint), corner(at.subtract(right).add(up), -one, one, paint), distance));
     }
 
     private void streak(Vec3 at, Vec3 velocity, int colour, double size, double strength, double dot) {

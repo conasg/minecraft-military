@@ -23,6 +23,7 @@ public final class ModernWarfareGameTests {
         reg("quiet_missile_is_seen_from_afar", quiet::isSeenFromAfar);
         reg("quiet_fire_is_seen_from_afar", quiet::fireIsSeenFromAfar);
         reg("quiet_camera_sees_fire_from_afar", quiet::cameraSeesFireFromAfar);
+        reg("quiet_runway_is_seen_from_afar", quiet::runwayIsSeenFromAfar);
         reg("quiet_crater_is_news_far_away", quiet::craterIsNewsFarAway);
         AirDefenseGameTests airDefenseGameTests = new AirDefenseGameTests();
         reg("radar_acquires_and_glows_a_target", airDefenseGameTests::radarAcquiresAndGlowsATarget);

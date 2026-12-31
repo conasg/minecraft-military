@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.airfield;
 
+import com.conasg.modernwarfare.core.sensing.GroundLight;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
@@ -38,17 +39,17 @@ public class RunwayLightBlock extends Block implements EntityBlock {
 
     /** White along the sides, green where the runway begins, red where it ends, blue for the way to it. */
     public enum Colour implements StringRepresentable {
-        WHITE(0xFFF2D0), GREEN(0x3CFF78), RED(0xFF3A28), BLUE(0x4C80FF);
+        WHITE(GroundLight.RUNWAY_WHITE), GREEN(GroundLight.RUNWAY_GREEN), RED(GroundLight.RUNWAY_RED), BLUE(GroundLight.RUNWAY_BLUE);
 
-        private final int shines;
+        private final GroundLight light;
 
-        Colour(int shines) {
-            this.shines = shines;
+        Colour(GroundLight light) {
+            this.light = light;
         }
 
-        /** Red, green and blue, a byte each. */
-        public int shines() {
-            return shines;
+        /** How it looks, also from far away. */
+        public GroundLight light() {
+            return light;
         }
 
         Colour next() {

@@ -48,6 +48,7 @@ public final class ModernWarfare implements ModInitializer {
         QuietFlights.register();
         com.conasg.modernwarfare.mc.flight.FarFlights.register();
         com.conasg.modernwarfare.mc.flight.FarSparks.register();
+        com.conasg.modernwarfare.mc.flight.FarLights.register();
         com.conasg.modernwarfare.mc.munition.ChaffDecoyManager.registerEvents();
         DelayedEffects.registerEvents();
         ControlSessions.registerEvents();
