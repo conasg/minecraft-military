@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.burn;
 
+import com.conasg.overpressure.mc.world.LandNews;
 import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.sim.TreeBurnSolver;
@@ -355,6 +356,7 @@ public final class BurningTreeManager {
 
     /** Replace a burned-through log with a flame if one can stand there, otherwise air. */
     private static void burnAway(ServerLevel level, BlockPos pos) {
+        LandNews.note(level, pos);
         LoadedLand.clear(level, pos);
         if (level.getRandom().nextInt(2) != 0 || !LoadedLand.hasAround(level, pos)) {
             return;

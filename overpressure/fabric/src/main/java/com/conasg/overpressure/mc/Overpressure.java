@@ -9,6 +9,7 @@ import com.conasg.overpressure.mc.radiation.OverpressureEffects;
 import com.conasg.overpressure.mc.radiation.OverpressureItems;
 import com.conasg.overpressure.mc.radiation.OverpressureSounds;
 import com.conasg.overpressure.mc.radiation.RadiationManager;
+import com.conasg.overpressure.mc.world.LandNews;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -36,6 +37,7 @@ public final class Overpressure implements ModInitializer {
         OverpressureItems.register();
         OverpressureNetwork.registerPayloads();
         RadiationManager.registerHooks();
+        LandNews.register();
         OverpressureCommand.register();
         OverpressureGameTests.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {

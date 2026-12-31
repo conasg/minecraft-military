@@ -18,11 +18,14 @@ import com.conasg.modernwarfare.mc.flight.FarFlightsPayload;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.munition.WarheadKind;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.conasg.overpressure.mc.network.ChangedLandPayload;
+import com.conasg.overpressure.mc.world.LandNews;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -262,6 +265,37 @@ final class QuietFlightGameTests {
         FarShape seen = FarFlights.seenBy(level, player).stream().filter(one -> one.id() == vehicle.getId()).map(FarFlightsPayload.Far::shape).findFirst().orElse(null);
         player.setPos(before);
         return seen;
+    }
+
+    /** What the game's own explosions leave behind reaches those who are too far away to see it. */
+    public void craterIsNewsFarAway(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = new BlockPos(40_008, 200, 180_008);
+        ChunkPos chunk = ChunkPos.containing(middle);
+        level.getChunk(middle);
+        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-5, -4, -5), middle.offset(5, 0, 5))) {
+            level.setBlock(pos, Blocks.DIRT.defaultBlockState(), 2);
+        }
+        ServerPlayer player = connectedPlayer(helper);
+        Vec3 home = player.position();
+        Vec3 hill = Vec3.atCenterOf(middle).add(0, 0, 900);
+        level.explode(null, middle.getX() + 0.5, middle.getY() + 1, middle.getZ() + 0.5, 4, Level.ExplosionInteraction.TNT);
+        check(level.getBlockState(middle).isAir(), "there should be a hole");
+        helper.succeedWhen(() -> {
+            level.getChunk(middle);
+            player.setPos(hill);
+            boolean near = LandNews.isNews(level, player, chunk);
+            player.setPos(hill.add(0, 0, 9000));
+            boolean far = LandNews.isNews(level, player, chunk);
+            player.setPos(home);
+            check(near, "waiting for the crater to settle");
+            check(!far, "nobody makes out a crater from there");
+            ChangedLandPayload told = ChangedLandPayload.of(level, level.getChunk(chunk.x(), chunk.z()), middle.getY() >> 4, middle.getY() >> 4);
+            ChangedLandPayload.Section section = told.read(level.palettedContainerFactory()).getFirst();
+            check(section.blocks().getBlockState(8, 200 & 15, 8).isAir(), "the hole should be in what they are told");
+            check(section.blocks().getBlockState(4, 200 & 15, 4).is(Blocks.DIRT), "and the ground beside it");
+            check(section.skyLight().get(8, 200 & 15, 8) > 10, "with daylight in the hole, not " + section.skyLight().get(8, 200 & 15, 8));
+        });
     }
 
     public void survivesClosing(GameTestHelper helper) {

@@ -25,6 +25,7 @@ public final class OverpressureClient implements ClientModInitializer {
     public void onInitializeClient() {
         BlastPostEffect.register();
         DistantLand.register();
+        DistantCraters.register();
         CloudPictures.register();
         BlastTextures.prewarmNoise();
         ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);

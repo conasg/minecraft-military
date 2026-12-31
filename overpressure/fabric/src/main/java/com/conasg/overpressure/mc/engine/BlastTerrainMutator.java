@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.engine;
 
+import com.conasg.overpressure.mc.world.LandNews;
 import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.sim.CraterGeologyPlanner;
@@ -60,6 +61,12 @@ final class BlastTerrainMutator {
         this.spec = spec;
     }
 
+    /** Every change goes through here, so that players far away hear of it. */
+    private void change(BlockPos pos, BlockState state, int flags) {
+        LandNews.note(level, pos);
+        level.setBlock(pos, state, flags);
+    }
+
     boolean canModify(BlockPos pos, BlastModificationKind kind) {
         return OverpressureEvents.canModifyBlock(level, pos, spec, kind);
     }
@@ -73,7 +80,7 @@ final class BlastTerrainMutator {
         BlockState st = level.getBlockState(pos);
         if (st.is(Blocks.WATER)) {
             boolean touchesFluid = hasAdjacentFluid(pos);
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid ? Block.UPDATE_ALL : BULK_SET_FLAGS);
+            change(pos, Blocks.AIR.defaultBlockState(), touchesFluid ? Block.UPDATE_ALL : BULK_SET_FLAGS);
             if (touchesFluid) {
                 wakeAdjacentFluids(pos);
             }
@@ -89,14 +96,14 @@ final class BlastTerrainMutator {
         BlockState st = level.getBlockState(pos);
         if (st.is(Blocks.ICE) || st.is(Blocks.FROSTED_ICE)) {
             if (isLiveWaterLevelIce(pos)) {
-                level.setBlock(pos, Blocks.WATER.defaultBlockState(), BULK_SET_FLAGS);
+                change(pos, Blocks.WATER.defaultBlockState(), BULK_SET_FLAGS);
                 BlockPos abovePos = pos.above();
                 BlockState above = level.getBlockState(abovePos);
                 if (above.is(Blocks.SNOW)) {
-                    level.setBlock(abovePos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                    change(abovePos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
                 }
             } else {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                change(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             }
         }
     }
@@ -111,7 +118,7 @@ final class BlastTerrainMutator {
         if (!state.isAir() && !BlockMaterialMapper.classify(state).isIndestructible()) {
             boolean wasFallout = state.is(OverpressureItems.FALLOUT_ASH);
             boolean touchesFluid = hasAdjacentFluid(pos);
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid || setFlags == Block.UPDATE_ALL ? LoadedLand.updateFlags(level, pos) : setFlags);
+            change(pos, Blocks.AIR.defaultBlockState(), touchesFluid || setFlags == Block.UPDATE_ALL ? LoadedLand.updateFlags(level, pos) : setFlags);
             cookOff(pos, state);
             if (wasFallout) {
                 RadiationSavedData.get(level).clearBlock(pos);
@@ -147,24 +154,25 @@ final class BlastTerrainMutator {
                     : Math.max(1, (int) Math.ceil((hit.pressureKPa() - 4.0f) * 0.5f));
             int remaining = curLayers - stripped;
             if (remaining <= 0) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                change(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
                 if (wasFallout) {
                     RadiationSavedData.get(level).clearBlock(pos);
                 }
             } else {
-                level.setBlock(pos, state.setValue(AshLayerBlock.LAYERS, remaining), BULK_SET_FLAGS);
+                change(pos, state.setValue(AshLayerBlock.LAYERS, remaining), BULK_SET_FLAGS);
             }
         } else if (BlockMaterialMapper.classify(state).breaksUnderPressure()
                 // Rubble the crater made of part of a wall goes down with the rest of it
                 || state.getBlock() instanceof FallingBlock) {
             if (hugeFragile || !LoadedLand.hasAround(level, pos)) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                change(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             } else {
+                LandNews.note(level, pos);
                 level.destroyBlock(pos, false);
             }
             cookOff(pos, state);
             for (BlockPos up = pos.above(); heaped.remove(up); up = up.above()) {
-                level.setBlock(up, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                change(up, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             }
         }
     }
@@ -195,7 +203,7 @@ final class BlastTerrainMutator {
                     : (h < 85 ? Blocks.PODZOL.defaultBlockState() : Blocks.ROOTED_DIRT.defaultBlockState());
         };
         int flags = alt.kind() == CraterGeologyPlanner.FloorKind.MOLTEN_LAVA ? LoadedLand.updateFlags(level, pos) : BULK_SET_FLAGS;
-        level.setBlock(pos, next, flags);
+        change(pos, next, flags);
     }
 
     void applyRimPlacement(CraterGeologyPlanner.RimPlacement rim) {
@@ -245,7 +253,7 @@ final class BlastTerrainMutator {
             case SCORCHED_RUBBLE -> h < 40 ? Blocks.BASALT.defaultBlockState()
                     : (h < 75 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState());
         };
-        level.setBlock(pos, placed, BULK_SET_FLAGS);
+        change(pos, placed, BULK_SET_FLAGS);
         heaped.add(pos);
     }
 
@@ -263,23 +271,23 @@ final class BlastTerrainMutator {
         switch (sc.kind()) {
             case MELT_SNOW -> {
                 if (cur.is(Blocks.SNOW) || cur.is(Blocks.SNOW_BLOCK)) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                    change(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
                     BlockPos belowPos = pos.below();
                     BlockState below = level.getBlockState(belowPos);
                     if (below.hasProperty(BlockStateProperties.SNOWY) && below.getValue(BlockStateProperties.SNOWY)) {
-                        level.setBlock(belowPos, below.setValue(BlockStateProperties.SNOWY, false), BULK_SET_FLAGS);
+                        change(belowPos, below.setValue(BlockStateProperties.SNOWY, false), BULK_SET_FLAGS);
                     }
                 } else if (cur.is(Blocks.ICE) || cur.is(Blocks.FROSTED_ICE)) {
                     if (isLiveWaterLevelIce(pos)) {
-                        level.setBlock(pos, Blocks.WATER.defaultBlockState(), BULK_SET_FLAGS);
+                        change(pos, Blocks.WATER.defaultBlockState(), BULK_SET_FLAGS);
                     } else {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                        change(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
                     }
                 }
             }
             case VITRIFY_SAND -> {
                 if (cur.is(Blocks.SAND) || cur.is(Blocks.RED_SAND)) {
-                    level.setBlock(pos, h < 65 ? Blocks.TINTED_GLASS.defaultBlockState()
+                    change(pos, h < 65 ? Blocks.TINTED_GLASS.defaultBlockState()
                             : Blocks.GLASS.defaultBlockState(), BULK_SET_FLAGS);
                 }
             }
@@ -287,16 +295,16 @@ final class BlastTerrainMutator {
                 if (cur.is(Blocks.GRASS_BLOCK) || cur.is(Blocks.MOSS_BLOCK) || cur.is(Blocks.MYCELIUM)) {
                     BlockState dead = h < 55 ? Blocks.COARSE_DIRT.defaultBlockState()
                             : (h < 85 ? Blocks.PODZOL.defaultBlockState() : Blocks.DIRT.defaultBlockState());
-                    level.setBlock(pos, dead, BULK_SET_FLAGS);
+                    change(pos, dead, BULK_SET_FLAGS);
                 } else if (cur.is(Blocks.DIRT)) {
-                    level.setBlock(pos, Blocks.COARSE_DIRT.defaultBlockState(), BULK_SET_FLAGS);
+                    change(pos, Blocks.COARSE_DIRT.defaultBlockState(), BULK_SET_FLAGS);
                 }
             }
             case DEAD_GRASS -> {
                 if (cur.is(Blocks.GRASS_BLOCK) || cur.is(Blocks.MOSS_BLOCK) || cur.is(Blocks.MYCELIUM)) {
                     BlockState dead = h < 55 ? Blocks.DIRT.defaultBlockState()
                             : (h < 90 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.PODZOL.defaultBlockState());
-                    level.setBlock(pos, dead, BULK_SET_FLAGS);
+                    change(pos, dead, BULK_SET_FLAGS);
                 }
             }
         }
@@ -344,7 +352,7 @@ final class BlastTerrainMutator {
             BlockState cur = level.getBlockState(pos);
             String matId = BlockMaterialMapper.classify(cur).id();
             if ("wood_log".equals(matId) || "leaves".equals(matId)) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                change(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
                 clearTreeAttachments(pos);
             }
         }
@@ -364,7 +372,7 @@ final class BlastTerrainMutator {
                     continue;
                 }
                 if (!rootGrounded) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                    change(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
                     clearTreeAttachments(pos);
                     continue;
                 }
@@ -373,7 +381,7 @@ final class BlastTerrainMutator {
                 if (cur.hasProperty(RotatedPillarBlock.AXIS)) {
                     charred = charred.setValue(RotatedPillarBlock.AXIS, cur.getValue(RotatedPillarBlock.AXIS));
                 }
-                level.setBlock(pos, charred, BULK_SET_FLAGS);
+                change(pos, charred, BULK_SET_FLAGS);
                 clearTreeAttachments(pos);
                 extinguishAdjacentFire(pos);
             }
@@ -389,7 +397,7 @@ final class BlastTerrainMutator {
             if ("wood_log".equals(BlockMaterialMapper.classify(cur).id())) {
                 BlockState stripped = stripBarkIfAvailable(cur);
                 if (stripped != cur) {
-                    level.setBlock(pos, stripped, BULK_SET_FLAGS);
+                    change(pos, stripped, BULK_SET_FLAGS);
                 }
                 clearTreeAttachments(pos);
                 extinguishAdjacentFire(pos);
@@ -427,9 +435,9 @@ final class BlastTerrainMutator {
                     continue;
                 }
                 if (below.hasProperty(BlockStateProperties.SNOWY) && below.getValue(BlockStateProperties.SNOWY)) {
-                    level.setBlock(belowPos, below.setValue(BlockStateProperties.SNOWY, false), BULK_SET_FLAGS);
+                    change(belowPos, below.setValue(BlockStateProperties.SNOWY, false), BULK_SET_FLAGS);
                 }
-                level.setBlock(target, sampledFelledStates.get(i), BULK_SET_FLAGS);
+                change(target, sampledFelledStates.get(i), BULK_SET_FLAGS);
                 extinguishAdjacentFire(target);
             }
         }
@@ -446,7 +454,7 @@ final class BlastTerrainMutator {
         }
         BlockState fire = BaseFireBlock.getState(level, pos);
         if (fire.canSurvive(level, pos)) {
-            level.setBlock(pos, fire, Block.UPDATE_ALL);
+            change(pos, fire, Block.UPDATE_ALL);
         }
     }
 
@@ -462,7 +470,7 @@ final class BlastTerrainMutator {
         }
         BlockState fire = BaseFireBlock.getState(level, pos);
         if (fire.canSurvive(level, pos)) {
-            level.setBlock(pos, fire, Block.UPDATE_ALL);
+            change(pos, fire, Block.UPDATE_ALL);
         }
     }
 
@@ -562,7 +570,7 @@ final class BlastTerrainMutator {
                     || s.is(Blocks.RED_MUSHROOM)
                     || (dir.getAxis().isHorizontal() && s.getCollisionShape(level, adj).isEmpty()
                             && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES))) {
-                level.setBlock(adj, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                change(adj, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             }
         }
     }
@@ -578,7 +586,7 @@ final class BlastTerrainMutator {
             }
             BlockState st = level.getBlockState(n);
             if (st.is(Blocks.FIRE) || st.is(Blocks.SOUL_FIRE)) {
-                level.setBlock(n, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
+                change(n, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             }
         }
     }

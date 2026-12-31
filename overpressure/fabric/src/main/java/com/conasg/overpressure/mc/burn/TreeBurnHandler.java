@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.burn;
 
+import com.conasg.overpressure.mc.world.LandNews;
 import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.sim.TreeBurnSolver;
 import com.conasg.overpressure.core.sim.TreeBurnSolver.AshRelease;
@@ -105,6 +106,7 @@ public final class TreeBurnHandler {
                 BlockPos p = BlockPos.of(tree.nodeKeys[node]);
                 AshRelease ash = TreeBurnSolver.ashForBurnedLog(t, node, random.nextLong());
                 if (decision.action() == BurnoutAction.CONSUME_FALLEN) {
+                    LandNews.note(level, p);
                     LoadedLand.clear(level, p);
                 } else {
                     burnAway.accept(p);
@@ -139,6 +141,7 @@ public final class TreeBurnHandler {
         if (oldState.hasProperty(RotatedPillarBlock.AXIS)) {
             charred = charred.setValue(RotatedPillarBlock.AXIS, oldState.getValue(RotatedPillarBlock.AXIS));
         }
+        LandNews.note(level, pos);
         level.setBlock(pos, charred, LoadedLand.updateFlags(level, pos));
         clearTreeAttachments(level, pos);
         level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5,

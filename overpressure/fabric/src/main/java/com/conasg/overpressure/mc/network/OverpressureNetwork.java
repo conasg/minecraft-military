@@ -20,6 +20,7 @@ public final class OverpressureNetwork {
         PayloadTypeRegistry.clientboundPlay().register(RadiationDebugPayload.TYPE, RadiationDebugPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(GasVolumePayload.TYPE, GasVolumePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FuelMistPayload.TYPE, FuelMistPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ChangedLandPayload.TYPE, ChangedLandPayload.CODEC);
     }
 
     /** Sends one compact detonation packet to every player in {@code level} who could see the cloud. */
