@@ -66,6 +66,8 @@ public final class TacticalTabletPane implements TacticalPane {
     private Runnable latestHeaderAction;
     @Nullable
     private Runnable latestCloseRequest;
+    @Nullable
+    private ConfirmDialog dialog;
     private boolean dirty = true;
     private int lastStateHash = 0;
     private long lastUploadMs = 0L;
@@ -96,6 +98,7 @@ public final class TacticalTabletPane implements TacticalPane {
         for (TabletApp app : apps) {
             if (app.id().equalsIgnoreCase(appId)) {
                 activeApp = app;
+                dialog = null;
                 activeApp.onActivate();
                 dirty = true;
                 return;
@@ -118,6 +121,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public void dispose() {
+        dialog = null;
         pressedId = null;
         dirty = true;
         if (texture != null) {
@@ -157,7 +161,8 @@ public final class TacticalTabletPane implements TacticalPane {
                 teamId, team, dimId, gameTick, gameTick + partialTick, ov,
                 hoverX, hoverY, hoveredId,
                 this::playClick,
-                this::selectApp);
+                this::selectApp,
+                question -> dialog = question);
     }
 
     @Override
@@ -195,6 +200,7 @@ public final class TacticalTabletPane implements TacticalPane {
                 activeApp.id(),
                 hoveredId,
                 pressedId,
+                dialog,
                 focused,
                 headerActionLabel,
                 onHeaderAction != null,
@@ -203,6 +209,7 @@ public final class TacticalTabletPane implements TacticalPane {
                 TabletFireApp.revision(),
                 ClientTeamState.team(),
                 ClientTeamState.invites().size(),
+                ClientTeamState.candidates(),
                 ClientTeamState.statusMessage(),
                 RadioChannelBridge.activeChannelLabel(),
                 dimScrambled,
@@ -309,6 +316,10 @@ public final class TacticalTabletPane implements TacticalPane {
         } else {
             activeApp.render(c, sx + 1, sy + 34, sw - 2, sh - 35, ctx);
         }
+        ConfirmDialog question = dialog;
+        if (question != null) {
+            question.draw(c, sx + 1, sy + 1, sw - 2, sh - 2, hoveredId);
+        }
         c.applyScanlines(sx, sy, sw, sh);
     }
 
@@ -367,6 +378,14 @@ public final class TacticalTabletPane implements TacticalPane {
                 headerAction.run();
                 return true;
             }
+            ConfirmDialog question = dialog;
+            if (question != null) {
+                if (question.click(hit)) {
+                    dialog = null;
+                    playClick();
+                }
+                return true;
+            }
             if (hit.startsWith(PREFIX_APP)) {
                 String id = hit.substring(PREFIX_APP.length());
                 selectApp(id);
@@ -381,7 +400,7 @@ public final class TacticalTabletPane implements TacticalPane {
                 return true;
             }
         }
-        if (isActiveAppScrambled()) {
+        if (isActiveAppScrambled() || dialog != null) {
             return true;
         }
         activeApp.onBodyClick(ecx, ecy, event.button(), ctx);
@@ -390,7 +409,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (canvas == null || dispW <= 0 || dispH <= 0 || isActiveAppScrambled()) {
+        if (canvas == null || dispW <= 0 || dispH <= 0 || isActiveAppScrambled() || dialog != null) {
             return false;
         }
         double ecx = toCanvasExactX(event.x());
@@ -413,7 +432,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (canvas == null || isActiveAppScrambled()) {
+        if (canvas == null || isActiveAppScrambled() || dialog != null) {
             return false;
         }
         double ecx = toCanvasExactX(mouseX);
@@ -428,9 +447,17 @@ public final class TacticalTabletPane implements TacticalPane {
         return handled;
     }
 
+    /** Closes the question that is open, without doing what it asks about. */
+    public boolean cancelDialog() {
+        boolean open = dialog != null;
+        dialog = null;
+        dirty |= open;
+        return open;
+    }
+
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (isActiveAppScrambled()) {
+        if (isActiveAppScrambled() || dialog != null) {
             return false;
         }
         boolean handled = canvas != null && activeApp.keyPressed(event, buildContext(0f));
@@ -442,7 +469,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (isActiveAppScrambled()) {
+        if (isActiveAppScrambled() || dialog != null) {
             return false;
         }
         boolean handled = canvas != null && activeApp.charTyped(event, buildContext(0f));
@@ -454,7 +481,7 @@ public final class TacticalTabletPane implements TacticalPane {
 
     @Override
     public boolean isCapturingTextInput() {
-        if (isActiveAppScrambled()) {
+        if (isActiveAppScrambled() || dialog != null) {
             return false;
         }
         return activeApp.isCapturingTextInput();

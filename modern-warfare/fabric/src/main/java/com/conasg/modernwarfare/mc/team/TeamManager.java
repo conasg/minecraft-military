@@ -4,7 +4,7 @@ import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.core.team.TeamDirectory;
 import com.conasg.modernwarfare.core.team.TeamInvite;
 import com.conasg.modernwarfare.core.team.TeamRecord;
-import com.conasg.modernwarfare.core.team.TeamRole;
+import com.conasg.modernwarfare.core.team.TeamRank;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -153,7 +153,7 @@ public final class TeamManager {
             case TeamActionPayload.ACTION_LEAVE -> {
                 var res = dir.leaveTeam(actor.getUUID(), actor.getName().getString(), tick);
                 finishMutation(server, data, actor, res.ok(),
-                        res.ok() ? "Left team (returned to solo mode)" : res.error());
+                        res.ok() ? "Left the team" : res.error());
             }
 
             case TeamActionPayload.ACTION_KICK -> {
@@ -173,16 +173,13 @@ public final class TeamManager {
                         res.ok() ? "Removed member" : res.error());
             }
 
-            case TeamActionPayload.ACTION_SET_ROLE -> {
+            case TeamActionPayload.ACTION_SET_RANK -> {
                 UUID targetId = parseUuid(payload.textA());
                 if (targetId == null) {
                     syncPlayer(server, actor, "Invalid member", true);
                     return;
                 }
-                TeamRole role = TeamRole.byName(payload.textB());
-                var res = dir.setRole(actor.getUUID(), targetId, role);
-                finishMutation(server, data, actor, res.ok(),
-                        res.ok() ? "Updated rank to " + role.name() : res.error());
+                setRank(actor, targetId, TeamRank.byName(payload.textB()));
             }
 
             case TeamActionPayload.ACTION_UPDATE_SETTINGS -> {
@@ -194,6 +191,26 @@ public final class TeamManager {
             }
 
             default -> syncPlayer(server, actor, "", false);
+        }
+    }
+
+    /** Gives a team member another rank and tells them. */
+    public static TeamDirectory.OpResult<TeamRecord> setRank(ServerPlayer actor, UUID member, TeamRank rank) {
+        var data = TeamSavedData.get(actor.level());
+        var res = data.directory().setRank(actor.getUUID(), member, rank);
+        finishMutation(actor.level().getServer(), data, actor, res.ok(),
+                res.ok() ? res.value().nameOf(member) + " is now " + rank.title() : res.error());
+        if (res.ok()) {
+            tell(actor, member, "[MW TEAM] Your rank is now " + rank.title()
+                    + (rank == TeamRank.GENERAL ? ". You command the team." : "."));
+        }
+        return res;
+    }
+
+    private static void tell(ServerPlayer actor, UUID member, String text) {
+        ServerPlayer player = member.equals(actor.getUUID()) ? null : actor.level().getServer().getPlayerList().getPlayer(member);
+        if (player != null) {
+            player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.AQUA));
         }
     }
 

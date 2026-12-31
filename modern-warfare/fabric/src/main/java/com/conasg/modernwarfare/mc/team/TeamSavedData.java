@@ -4,7 +4,7 @@ import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.core.team.TeamDirectory;
 import com.conasg.modernwarfare.core.team.TeamInvite;
 import com.conasg.modernwarfare.core.team.TeamRecord;
-import com.conasg.modernwarfare.core.team.TeamRole;
+import com.conasg.modernwarfare.core.team.TeamRank;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -32,7 +32,7 @@ import java.util.UUID;
 public final class TeamSavedData extends SavedData {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TeamSavedData.class);
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     private static final Codec<TeamSavedData> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
@@ -82,14 +82,14 @@ public final class TeamSavedData extends SavedData {
             if (id.isEmpty()) {
                 continue;
             }
-            String name = tag.getStringOr("Name", "TASK FORCE");
+            String name = tag.getStringOr("Name", "TEAM");
             String callsign = tag.getStringOr("Callsign", "UNIT");
             TeamColor color = TeamColor.byId(tag.getStringOr("Color", "cyan"));
             boolean solo = tag.getBooleanOr("Solo", false);
             boolean ff = tag.getBooleanOr("FriendlyFire", true);
             long created = tag.getLongOr("Created", 0L);
 
-            Map<UUID, TeamRole> members = new LinkedHashMap<>();
+            Map<UUID, TeamRank> members = new LinkedHashMap<>();
             Map<UUID, String> names = new LinkedHashMap<>();
             ListTag memberList = tag.getListOrEmpty("Members");
             for (int i = 0; i < memberList.size(); i++) {
@@ -97,9 +97,9 @@ public final class TeamSavedData extends SavedData {
                 if (raw instanceof CompoundTag mt) {
                     try {
                         UUID pid = UUID.fromString(mt.getStringOr("Uuid", ""));
-                        TeamRole role = TeamRole.byName(mt.getStringOr("Role", "MEMBER"));
+                        TeamRank rank = TeamRank.byName(mt.getStringOr("Rank", mt.getStringOr("Role", "")));
                         String pname = mt.getStringOr("Name", pid.toString().substring(0, 8));
-                        members.put(pid, role);
+                        members.put(pid, rank);
                         names.put(pid, pname);
                     } catch (IllegalArgumentException ignored) {
                         // Skip malformed member UUID entry
@@ -145,10 +145,10 @@ public final class TeamSavedData extends SavedData {
             tag.putBoolean("FriendlyFire", rec.friendlyFire());
             tag.putLong("Created", rec.createdTick());
             ListTag members = new ListTag();
-            for (Map.Entry<UUID, TeamRole> entry : rec.members().entrySet()) {
+            for (Map.Entry<UUID, TeamRank> entry : rec.members().entrySet()) {
                 CompoundTag mt = new CompoundTag();
                 mt.putString("Uuid", entry.getKey().toString());
-                mt.putString("Role", entry.getValue().name());
+                mt.putString("Rank", entry.getValue().name());
                 mt.putString("Name", rec.nameOf(entry.getKey()));
                 members.add(mt);
             }

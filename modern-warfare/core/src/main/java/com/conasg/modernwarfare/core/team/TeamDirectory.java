@@ -3,7 +3,6 @@ package com.conasg.modernwarfare.core.team;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -12,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Pure-Java authoritative directory for persistent teams, roles, invitations, and solo fallbacks.
+ * Pure-Java authoritative directory for persistent teams, ranks, invitations, and solo fallbacks.
  * Zero Minecraft dependencies so all membership, authority, and lifecycle rules are unit-tested
  * directly in {@code :modern-warfare:core}.
  */
@@ -123,7 +122,7 @@ public final class TeamDirectory {
                 true,
                 true,
                 gameTick);
-        solo.members.put(playerId, TeamRole.LEADER);
+        solo.members.put(playerId, TeamRank.GENERAL);
         solo.memberNames.put(playerId, safeName);
         teamsById.put(id, solo);
         playerToTeam.put(playerId, id);
@@ -184,7 +183,7 @@ public final class TeamDirectory {
         String callsign = TeamRecord.sanitizeCallsign(rawCallsign, cleanName);
         MutableTeam created = new MutableTeam(
                 id, cleanName, callsign, color == null ? TeamColor.CYAN : color, false, true, gameTick);
-        created.members.put(creatorId, TeamRole.LEADER);
+        created.members.put(creatorId, TeamRank.GENERAL);
         created.memberNames.put(creatorId,
                 (creatorName == null || creatorName.isBlank()) ? creatorId.toString().substring(0, 8) : creatorName);
         teamsById.put(id, created);
@@ -205,9 +204,8 @@ public final class TeamDirectory {
         if (team == null || team.solo) {
             return OpResult.failure("Create a team first before inviting players");
         }
-        TeamRole role = team.members.get(inviterId);
-        if (role == null || !role.canInvite()) {
-            return OpResult.failure("Only officers and leaders can invite players");
+        if (!team.snapshot().mayInvite(inviterId)) {
+            return OpResult.failure("Only officers can invite players");
         }
         if (team.members.containsKey(targetId)) {
             return OpResult.failure("That player is already on your team");
@@ -274,7 +272,7 @@ public final class TeamDirectory {
         }
 
         invites.removeIf(i -> i.targetPlayer().equals(playerId) && i.teamId().equals(targetTeam.id));
-        targetTeam.members.put(playerId, TeamRole.MEMBER);
+        targetTeam.members.put(playerId, TeamRank.PRIVATE);
         targetTeam.memberNames.put(playerId,
                 (playerName == null || playerName.isBlank()) ? playerId.toString().substring(0, 8) : playerName);
         playerToTeam.put(playerId, targetTeam.id);
@@ -317,13 +315,11 @@ public final class TeamDirectory {
         if (team == null || team.solo) {
             return OpResult.failure("You are not in a team");
         }
-        TeamRole actorRole = team.members.get(actorId);
-        TeamRole targetRole = team.members.get(targetId);
-        if (targetRole == null) {
+        if (!team.members.containsKey(targetId)) {
             return OpResult.failure("Player is not on your team");
         }
-        if (actorRole == null || !actorRole.canKick(targetRole)) {
-            return OpResult.failure("Insufficient rank to kick that member");
+        if (!team.snapshot().mayRemove(actorId, targetId)) {
+            return OpResult.failure("Your rank is too low to remove that player");
         }
         String cachedName = targetName != null && !targetName.isBlank() ? targetName : team.nameOf(targetId);
         removeMemberInternal(team, targetId);
@@ -331,31 +327,27 @@ public final class TeamDirectory {
         return OpResult.success(team.snapshot());
     }
 
-    public OpResult<TeamRecord> setRole(UUID actorId, UUID targetId, TeamRole newRole) {
-        if (actorId == null || targetId == null || newRole == null) {
-            return OpResult.failure("Invalid arguments");
-        }
-        String tid = playerToTeam.get(actorId);
-        MutableTeam team = tid == null ? null : teamsById.get(tid);
-        if (team == null || team.solo) {
+    /** Gives somebody another rank. Making them the general hands the team over, and the old one becomes a captain. */
+    public OpResult<TeamRecord> setRank(UUID actorId, UUID targetId, TeamRank rank) {
+        String id = playerToTeam.get(actorId);
+        MutableTeam team = id == null ? null : teamsById.get(id);
+        if (team == null || team.solo || rank == null) {
             return OpResult.failure("You are not in a team");
         }
-        TeamRole actorRole = team.members.get(actorId);
-        if (actorRole == null || !actorRole.canChangeRoles()) {
-            return OpResult.failure("Only the team leader can change roles");
+        TeamRecord now = team.snapshot();
+        if (!now.isCommander(actorId)) {
+            return OpResult.failure("Only the general can change ranks");
         }
-        if (!team.members.containsKey(targetId)) {
+        if (!now.hasMember(targetId)) {
             return OpResult.failure("Player is not on your team");
         }
-        if (actorId.equals(targetId)) {
-            return OpResult.failure("Cannot change your own role");
+        if (!now.mayRank(actorId, targetId)) {
+            return OpResult.failure("Make somebody else the general first");
         }
-        if (newRole == TeamRole.LEADER) {
-            team.members.put(actorId, TeamRole.OFFICER);
-            team.members.put(targetId, TeamRole.LEADER);
-        } else {
-            team.members.put(targetId, newRole);
+        if (rank == TeamRank.GENERAL) {
+            team.members.put(actorId, TeamRank.CAPTAIN);
         }
+        team.members.put(targetId, rank);
         return OpResult.success(team.snapshot());
     }
 
@@ -366,9 +358,8 @@ public final class TeamDirectory {
         if (team == null) {
             return OpResult.failure("You are not in a team");
         }
-        TeamRole role = team.members.get(actorId);
-        if (role == null || !role.canManageSettings()) {
-            return OpResult.failure("Only the team leader can edit team settings");
+        if (team.members.get(actorId) != TeamRank.GENERAL) {
+            return OpResult.failure("Only the general can change the team's settings");
         }
         if (name != null && !name.isBlank()) {
             String cleanName = TeamRecord.sanitizeName(name);
@@ -401,6 +392,7 @@ public final class TeamDirectory {
                         rec.solo(), rec.friendlyFire(), rec.createdTick());
                 mt.members.putAll(rec.members());
                 mt.memberNames.putAll(rec.memberNames());
+                mt.findGeneral();
                 teamsById.put(mt.id, mt);
                 for (UUID member : mt.members.keySet()) {
                     playerToTeam.put(member, mt.id);
@@ -446,7 +438,7 @@ public final class TeamDirectory {
     }
 
     private void removeMemberInternal(MutableTeam team, UUID memberId) {
-        TeamRole removedRole = team.members.remove(memberId);
+        team.members.remove(memberId);
         team.memberNames.remove(memberId);
         playerToTeam.remove(memberId);
         if (team.members.isEmpty()) {
@@ -454,16 +446,7 @@ public final class TeamDirectory {
             invites.removeIf(inv -> inv.teamId().equals(team.id));
             return;
         }
-        if (removedRole == TeamRole.LEADER) {
-            // Auto-promote highest-ranking remaining member (OFFICER before MEMBER).
-            UUID successor = team.members.entrySet().stream()
-                    .max(Comparator.comparingInt(e -> e.getValue().rank()))
-                    .map(Map.Entry::getKey)
-                    .orElse(null);
-            if (successor != null) {
-                team.members.put(successor, TeamRole.LEADER);
-            }
-        }
+        team.findGeneral();
     }
 
     private static String newTeamId() {
@@ -478,7 +461,7 @@ public final class TeamDirectory {
         final boolean solo;
         boolean friendlyFire;
         final long createdTick;
-        final Map<UUID, TeamRole> members = new LinkedHashMap<>();
+        final Map<UUID, TeamRank> members = new LinkedHashMap<>();
         final Map<UUID, String> memberNames = new LinkedHashMap<>();
 
         MutableTeam(String id, String name, String callsign, TeamColor color,
@@ -490,6 +473,14 @@ public final class TeamDirectory {
             this.solo = solo;
             this.friendlyFire = friendlyFire;
             this.createdTick = createdTick;
+        }
+
+        /** There is always exactly one: the highest rank takes over, and among equals whoever has been here longest. */
+        void findGeneral() {
+            UUID highest = members.entrySet().stream()
+                    .reduce((a, b) -> b.getValue().outranks(a.getValue()) ? b : a).map(Map.Entry::getKey).orElse(null);
+            members.replaceAll((id, rank) -> id.equals(highest) ? TeamRank.GENERAL
+                    : rank == TeamRank.GENERAL ? TeamRank.CAPTAIN : rank);
         }
 
         String nameOf(UUID pid) {

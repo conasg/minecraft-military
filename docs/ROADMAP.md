@@ -108,3 +108,10 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 
 ## 12. TODO: Seeing Battles from Far Away
 - Jets, missiles and mushroom clouds over far land drawn by Voxy or Distant Horizons. See [DISTANT_VIEW.md](DISTANT_VIEW.md).
+
+## 13. TODO: Base Station for Tablets
+- Tablets of a team share their map, marks and positions only while they have a link. Near a base that comes from an Air Defence Monitor or a radar, 180 blocks around it, which nobody would guess.
+- **Instead:** a base station block that does this job, with an antenna wired to it. The antenna decides how far it reaches, as it does for field cameras.
+- Field Relays and Modern Engineering's better antennas already carry the link today, so much of this exists. See `evaluatePlayerCommsLink` in `ReconServerManager` and `CommsWorldRegistry.evaluateToMesh`.
+- The monitor and radar then no longer give a link. The tablet should say what is missing when there is none.
+- **To settle first:** whether a Field Relay alone stays enough, how the base station is powered, and what happens to bases built before.

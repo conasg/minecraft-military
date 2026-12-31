@@ -4,22 +4,29 @@ import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.core.team.TeamDirectory;
 import com.conasg.modernwarfare.core.team.TeamInvite;
 import com.conasg.modernwarfare.core.team.TeamRecord;
-import com.conasg.modernwarfare.core.team.TeamRole;
+import com.conasg.modernwarfare.core.team.TeamRank;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
+import java.util.function.UnaryOperator;
 
 /**
  * Player-accessible team commands: {@code /mw team <info|create|invite|accept|decline|leave|kick|promote|demote|list>}.
@@ -70,11 +77,23 @@ public final class TeamCommand {
                         .then(Commands.argument("player", StringArgumentType.word())
                                 .executes(TeamCommand::kick)))
                 .then(Commands.literal("promote")
-                        .then(Commands.argument("player", StringArgumentType.word())
-                                .executes(ctx -> changeRole(ctx, TeamRole.OFFICER))))
+                        .then(member().executes(ctx -> changeRank(ctx, TeamRank::above))))
                 .then(Commands.literal("demote")
-                        .then(Commands.argument("player", StringArgumentType.word())
-                                .executes(ctx -> changeRole(ctx, TeamRole.MEMBER))));
+                        .then(member().executes(ctx -> changeRank(ctx, TeamRank::below))))
+                .then(Commands.literal("rank")
+                        .then(member().then(Commands.argument("rank", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                        Arrays.stream(TeamRank.values()).map(r -> r.name().toLowerCase(Locale.ROOT)), builder))
+                                .executes(TeamCommand::giveRank))));
+    }
+
+    /** Anybody in the team, also those who are offline. */
+    private static RequiredArgumentBuilder<CommandSourceStack, String> member() {
+        return Commands.argument("player", StringArgumentType.word()).suggests((ctx, builder) -> {
+            ServerPlayer player = ctx.getSource().getPlayer();
+            return player == null ? builder.buildFuture()
+                    : SharedSuggestionProvider.suggest(TeamManager.ensurePlayerTeam(player).memberNames().values(), builder);
+        });
     }
 
     private static int info(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -91,7 +110,7 @@ public final class TeamCommand {
                         + " (" + team.memberCount() + " member" + (team.memberCount() == 1 ? "" : "s")
                         + ", FF: " + (team.friendlyFire() ? "ON" : "OFF") + ")").withStyle(col), false);
         for (var entry : team.members().entrySet()) {
-            String line = "  - " + team.nameOf(entry.getKey()) + " (" + entry.getValue().name() + ")";
+            String line = "  - " + entry.getValue().title() + " " + team.nameOf(entry.getKey());
             ctx.getSource().sendSuccess(() -> Component.literal(line).withStyle(ChatFormatting.GRAY), false);
         }
         List<TeamInvite> pending = dir.pendingInvitesFor(player.getUUID(), tick);
@@ -210,7 +229,7 @@ public final class TeamCommand {
             ctx.getSource().sendFailure(Component.literal(res.error()));
             return 0;
         }
-        ctx.getSource().sendSuccess(() -> Component.literal("Left team (returned to solo mode)."), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("Left the team."), false);
         return 1;
     }
 
@@ -236,25 +255,50 @@ public final class TeamCommand {
         return 1;
     }
 
-    private static int changeRole(CommandContext<CommandSourceStack> ctx, TeamRole role) throws CommandSyntaxException {
+    private static int changeRank(CommandContext<CommandSourceStack> ctx, UnaryOperator<TeamRank> change)
+            throws CommandSyntaxException {
         ServerPlayer actor = ctx.getSource().getPlayerOrException();
-        String targetName = StringArgumentType.getString(ctx, "player");
-        MinecraftServer server = actor.level().getServer();
-        TeamSavedData data = TeamSavedData.get(server);
-        TeamRecord team = TeamManager.ensurePlayerTeam(actor);
-        UUID targetId = resolveMemberByName(team, targetName);
-        if (targetId == null) {
-            ctx.getSource().sendFailure(Component.literal("No teammate named '" + targetName + "'"));
+        return withMember(ctx, id -> {
+            TeamRank before = TeamManager.ensurePlayerTeam(actor).rankOf(id);
+            TeamRank rank = change.apply(before);
+            if (rank == before || rank == TeamRank.GENERAL) { // Nobody should give the team away with a "promote"
+                ctx.getSource().sendFailure(Component.literal(rank == before ? "Already a " + rank.title()
+                        : "To hand over command, use /mw team rank <player> general"));
+                return 0;
+            }
+            return report(ctx, TeamManager.setRank(actor, id, rank), team -> team.nameOf(id) + " is now " + rank.title() + ".");
+        });
+    }
+
+    private static int giveRank(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer actor = ctx.getSource().getPlayerOrException();
+        String name = StringArgumentType.getString(ctx, "rank");
+        TeamRank rank = TeamRank.byName(name);
+        if (!rank.name().equalsIgnoreCase(name) && !rank.abbreviation().equalsIgnoreCase(name)) {
+            ctx.getSource().sendFailure(Component.literal("There is no rank '" + name + "'"));
             return 0;
         }
-        var res = data.directory().setRole(actor.getUUID(), targetId, role);
-        TeamManager.finishMutation(server, data, actor, res.ok(),
-                res.ok() ? "Set " + targetName + " to " + role.name() : res.error());
+        return withMember(ctx, id -> report(ctx, TeamManager.setRank(actor, id, rank),
+                team -> team.nameOf(id) + " is now " + rank.title() + "."));
+    }
+
+    private static int withMember(CommandContext<CommandSourceStack> ctx, ToIntFunction<UUID> what) throws CommandSyntaxException {
+        String name = StringArgumentType.getString(ctx, "player");
+        UUID id = resolveMemberByName(TeamManager.ensurePlayerTeam(ctx.getSource().getPlayerOrException()), name);
+        if (id == null) {
+            ctx.getSource().sendFailure(Component.literal("No teammate named '" + name + "'"));
+            return 0;
+        }
+        return what.applyAsInt(id);
+    }
+
+    private static int report(CommandContext<CommandSourceStack> ctx, TeamDirectory.OpResult<TeamRecord> res,
+                              Function<TeamRecord, String> done) {
         if (!res.ok()) {
             ctx.getSource().sendFailure(Component.literal(res.error()));
             return 0;
         }
-        ctx.getSource().sendSuccess(() -> Component.literal("Set " + targetName + " to " + role.name() + "."), false);
+        ctx.getSource().sendSuccess(() -> Component.literal(done.apply(res.value())), false);
         return 1;
     }
 

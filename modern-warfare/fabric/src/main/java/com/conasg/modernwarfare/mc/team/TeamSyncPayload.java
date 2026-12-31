@@ -3,7 +3,7 @@ package com.conasg.modernwarfare.mc.team;
 import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.core.team.TeamInvite;
 import com.conasg.modernwarfare.core.team.TeamRecord;
-import com.conasg.modernwarfare.core.team.TeamRole;
+import com.conasg.modernwarfare.core.team.TeamRank;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -93,13 +93,13 @@ public record TeamSyncPayload(
         boolean ff = buf.readBoolean();
         long created = buf.readVarLong();
         int count = Math.min(256, Math.max(0, buf.readVarInt()));
-        Map<UUID, TeamRole> members = new LinkedHashMap<>();
+        Map<UUID, TeamRank> members = new LinkedHashMap<>();
         Map<UUID, String> names = new LinkedHashMap<>();
         for (int i = 0; i < count; i++) {
             UUID pid = buf.readUUID();
-            TeamRole role = TeamRole.byName(buf.readUtf());
+            TeamRank rank = buf.readEnum(TeamRank.class);
             String pname = buf.readUtf();
-            members.put(pid, role);
+            members.put(pid, rank);
             names.put(pid, pname);
         }
         return new TeamRecord(id, name, callsign, color, solo, ff, members, names, created);
@@ -114,9 +114,9 @@ public record TeamSyncPayload(
         buf.writeBoolean(team.friendlyFire());
         buf.writeVarLong(team.createdTick());
         buf.writeVarInt(team.members().size());
-        for (Map.Entry<UUID, TeamRole> entry : team.members().entrySet()) {
+        for (Map.Entry<UUID, TeamRank> entry : team.members().entrySet()) {
             buf.writeUUID(entry.getKey());
-            buf.writeUtf(entry.getValue().name());
+            buf.writeEnum(entry.getValue());
             buf.writeUtf(team.nameOf(entry.getKey()));
         }
     }

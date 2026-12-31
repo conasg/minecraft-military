@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.ui.tablet;
 
+import com.conasg.modernwarfare.mc.client.ui.ConfirmDialog;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.mc.map.MapOverlayPayload;
@@ -27,7 +28,9 @@ public interface TabletApp {
             int hoverY,
             @Nullable String hoveredId,
             Runnable playClick,
-            Consumer<String> switchApp
+            Consumer<String> switchApp,
+            // Asks the player before something that is hard to take back
+            Consumer<ConfirmDialog> ask
     ) {
         public boolean isHovered(String hitId) {
             return hitId != null && hitId.equals(hoveredId);

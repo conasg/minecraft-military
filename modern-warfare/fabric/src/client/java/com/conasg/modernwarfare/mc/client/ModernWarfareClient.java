@@ -160,7 +160,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             if (!comms.isEmpty()) {
                 return "IFF ONLY";
             }
-            return "DARK";
+            return "NO RADIO";
         });
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(RADIO_PTT_KEY);
         net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(TACTICAL_WORKSPACE_KEY);

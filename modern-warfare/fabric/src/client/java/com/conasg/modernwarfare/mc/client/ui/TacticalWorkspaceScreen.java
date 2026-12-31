@@ -345,6 +345,9 @@ public final class TacticalWorkspaceScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (event.key() == InputConstants.KEY_ESCAPE && tabletPane.cancelDialog()) {
+            return true;
+        }
         // Give active text-capturing pane first shot at Escape / Backspace / Enter / letters
         if (focusedPane == FocusTarget.RADIO && radioPane.isCapturingTextInput()) {
             if (radioPane.keyPressed(event)) {

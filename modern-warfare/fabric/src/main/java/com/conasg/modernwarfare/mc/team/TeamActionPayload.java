@@ -23,7 +23,7 @@ public record TeamActionPayload(
     public static final int ACTION_DECLINE = 4;      // textA=teamId
     public static final int ACTION_LEAVE = 5;
     public static final int ACTION_KICK = 6;         // textA=targetUuid
-    public static final int ACTION_SET_ROLE = 7;     // textA=targetUuid, textB=roleName
+    public static final int ACTION_SET_RANK = 7;     // textA=targetUuid, textB=rank
     public static final int ACTION_UPDATE_SETTINGS = 8; // textA=name, textB=callsign, textC=colorId, flag=friendlyFire
 
     public static final Type<TeamActionPayload> TYPE = new Type<>(ModernWarfare.id("team_action"));

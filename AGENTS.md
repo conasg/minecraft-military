@@ -35,7 +35,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare vehicle <utility_truck|lars|himars|bradley|leopard|pzh|gepard|apache|chinook|a400m|gripen|rib|vbat|tb2>` — park a vehicle in front of you (hit it in creative mode to remove it).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
-  - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
+  - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote|rank>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
   - `/r <message>` — transmit digital SMS over your equipped Tactical Radio's active channel.
   - `/blast <preset|custom|info|kit|smoke|gas|tear_gas|radiation|reload> ...` — Overpressure blast presets, non-explosive plumes, CBRN test kit, radiation debug/inspection tools, and `config/overpressure.json` reload.
   - `/acoustics emit <pos> [energyMJ]` / `/acoustics reload` — emit an energetic acoustic impulse at any coordinates (including `1,000+` blocks away in unloaded chunks) with zero chunk loading, or reload `config/acoustics.json`.
@@ -344,6 +344,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - A drone's camera is a feed whose position is `SurveyPayloads.cameraOf(entity)`, below any real camera. `CameraFeed.flies()` then draws it larger and more often, glides between ticks and builds the land in the picture first. Its status must be sent every tick (`TerminalSessions`).
 - The mod Entity Culling neither draws nor moves what the player cannot see. `HiddenThings` exempts all our entities and block entities by their namespace, and lifts it for everything while a camera screen is live. Draw blocks for a camera inside `HiddenThings.drawAll`.
 - Anything new that is sent to players by distance needs the same treatment as `PlayerListMixin` or `RemoteViews`.
+
+## Teams
+- `docs/TEAMS.md` holds what was agreed. `core/team` holds the rules: `TeamRank` the ranks and their symbols, `TeamRecord` who may do what (`mayInvite`, `mayRemove`, `mayRank`), for the server and the tablet alike.
+- Every team has exactly one General, who commands it: `TeamDirectory.findGeneral` sees to that whenever members change. Ask `isCommander`.
+- Whatever is hard to take back on the tablet asks first, through `Context.ask` with a `ConfirmDialog`. It can lie over any `PixelSurface`, so use it on other screens too.
+- `RankPatch` draws a rank's symbol. Friendly fire never stops an explosion, on purpose.
 
 ## Text for Players
 - Say the state or the next step, as an instrument or a game message would: "Drone ready", "Stopped pushing", "No signal". Name the thing. Never narrate ("You let go of it", "It stands on its pad"), and never give a machine feelings or senses ("It cannot hear you", "Waiting for you").

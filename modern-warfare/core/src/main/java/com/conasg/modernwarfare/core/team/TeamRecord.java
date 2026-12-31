@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.core.team;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -15,7 +16,7 @@ public record TeamRecord(
         TeamColor color,
         boolean solo,
         boolean friendlyFire,
-        Map<UUID, TeamRole> members,
+        Map<UUID, TeamRank> members,
         Map<UUID, String> memberNames,
         long createdTick
 ) {
@@ -41,8 +42,33 @@ public record TeamRecord(
         return playerId != null && members.containsKey(playerId);
     }
 
-    public TeamRole roleOf(UUID playerId) {
+    /** Null for somebody who is not in the team. */
+    public TeamRank rankOf(UUID playerId) {
         return members.get(playerId);
+    }
+
+    /** The one general of the team. */
+    public boolean isCommander(UUID playerId) {
+        return playerId != null && rankOf(playerId) == TeamRank.GENERAL;
+    }
+
+    /** Who takes over if the general leaves: the highest rank, and among equals whoever has been here longest. */
+    public Optional<UUID> nextGeneral() {
+        return members.entrySet().stream().filter(e -> e.getValue() != TeamRank.GENERAL)
+                .reduce((a, b) -> b.getValue().outranks(a.getValue()) ? b : a).map(Map.Entry::getKey);
+    }
+
+    public boolean mayInvite(UUID playerId) {
+        return !solo && hasMember(playerId) && rankOf(playerId).isOfficer();
+    }
+
+    public boolean mayRemove(UUID playerId, UUID other) {
+        return hasMember(playerId) && hasMember(other) && rankOf(playerId).isOfficer() && rankOf(playerId).outranks(rankOf(other));
+    }
+
+    /** Only the commander gives ranks, and only to others. Making somebody else the general hands the team over to them. */
+    public boolean mayRank(UUID playerId, UUID other) {
+        return isCommander(playerId) && hasMember(other) && !playerId.equals(other);
     }
 
     public String nameOf(UUID playerId) {
@@ -65,7 +91,7 @@ public record TeamRecord(
         if (cleaned.length() > MAX_NAME_LEN) {
             cleaned = cleaned.substring(0, MAX_NAME_LEN).trim();
         }
-        return cleaned.isEmpty() ? "TASK FORCE" : cleaned;
+        return cleaned.isEmpty() ? "TEAM" : cleaned;
     }
 
     public static String sanitizeCallsign(String raw, String fallbackName) {
