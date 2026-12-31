@@ -19,7 +19,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 from aircraft_kit import armchair, bars, beam, skin, smooth_wheel, tube  # noqa: E402
 from cockpit_kit import cable, handle, inside_sheet, moving_parts, panel_mesh, place_moving, read_layout  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import FLAT, Hide, Livery, buckle, burn, icon, one_colour, quad, rim, span, window_panes, write_png  # noqa: E402
+from vehicle_kit import finishes, FLAT, Hide, Livery, buckle, burn, icon, one_colour, quad, rim, span, window_panes, write_png  # noqa: E402
 
 DRAB, DARK, STEEL = "4b4f3c", "3a3e30", "3a3d3e"
 SEED = 6464
@@ -468,6 +468,7 @@ def main() -> None:
     for part in [hull, *spinning, *guns, *stores, yoke, cabin, tyre, bare, ruin, disc(), *glass]:
         part.export(entity / f"{part.name}.obj")
     painted = s.save(textures / "apache.png")
+    finishes("apache", paint, swap={DRAB: 1.0, DARK: 0.75}, broad=1.25)
     inner = lined.save(textures / "apache_inside.png")
     black = ruin.sheet.save(textures / "apache_wreck.png")
     blur()

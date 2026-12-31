@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.PodCrane;
 import com.conasg.modernwarfare.core.vehicle.TrackSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.WheelSpec;
@@ -135,6 +136,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         super.extractRenderState(vehicle, state, partialTick);
         VehicleState now = vehicle.state(partialTick);
         state.spec = vehicle.spec();
+        state.paint = vehicle.paint();
         state.rotation = joml(now.rotation());
         state.steer = (float) now.steer();
         state.speed = (float) (Math.abs(now.forwardSpeed()) / state.spec.engine().topSpeed());
@@ -239,7 +241,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             super.submit(state, poseStack, collector, camera);
             return;
         }
-        meshes.body.submit(poseStack, collector, meshes.paint, state.lightCoords);
+        meshes.paint.wear(state.paint);
+        meshes.body.submit(poseStack, collector, meshes.paint.coat(), state.lightCoords);
         if (meshes.turret != null) {
             meshes.turret.submit(poseStack, collector, state.lightCoords, state.turret);
         }
@@ -282,11 +285,11 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             ObjEntityMesh wheel = (state.flat & 1 << i) != 0 ? rim : meshes.wheel;
             if (meshes.turboprop != null && i == 0) {
                 poseStack.translate(TurbopropMeshes.TWIN, 0, 0);
-                wheel.submit(poseStack, collector, meshes.paint, state.lightCoords);
+                wheel.submit(poseStack, collector, meshes.paint.coat(), state.lightCoords);
                 poseStack.translate(-2 * TurbopropMeshes.TWIN, 0, 0);
                 poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
             }
-            wheel.submit(poseStack, collector, meshes.paint, state.lightCoords);
+            wheel.submit(poseStack, collector, meshes.paint.coat(), state.lightCoords);
             poseStack.popPose();
         }
 
@@ -335,7 +338,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
                 if (meshes.turret != null && state.spec.turret().orElseThrow().carries(window.seats().getFirst())) {
                     meshes.turret.swing(poseStack, state.turret);
                 }
-                submitFlattened(shutter, meshes.paint, 1 - state.open[i], top, state.lightCoords, poseStack, collector);
+                submitFlattened(shutter, meshes.paint.coat(), 1 - state.open[i], top, state.lightCoords, poseStack, collector);
                 poseStack.popPose();
             }
         }
@@ -443,6 +446,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     /** What one frame needs to know. */
     public static final class State extends EntityRenderState {
         private VehicleSpec spec;
+        VehiclePaint paint = VehiclePaint.FACTORY;
         private Quaternionf rotation = new Quaternionf();
         private float steer;
         private float speed;

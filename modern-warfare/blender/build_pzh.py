@@ -23,7 +23,7 @@ from build_leopard import DRIVER_SEES, DRIVERS, STEERING, STEERING_TILT, drivers
 from cockpit_kit import (NOTES, cable, export_moving, extinguisher, handle, handwheel, headset, inside_sheet, lamp, note, panel_mesh,  # noqa: E402
                          periscope, place_moving, plate, read_layout)
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import (FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, quad, seat, span,  # noqa: E402
+from vehicle_kit import (finishes, FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, quad, seat, span,  # noqa: E402
                          sprocket, track_loop, turned, wall, window_panes, yoke)
 
 TRACK, WHEELS, WHEEL = 1.39, (2.40, 1.58, 0.76, -0.06, -0.88, -1.70, -2.52), 0.35
@@ -738,6 +738,7 @@ def main() -> None:
         new_scene()
     save_pictures()
     image = sheet.save(ASSETS / "textures" / "entity" / "pzh.png")
+    finishes("pzh", paint)
     scorched = burnt.save(ASSETS / "textures" / "entity" / "pzh_wreck.png")
     lining = lined.save(ASSETS / "textures" / "entity" / "pzh_inside.png")
     fitted, moving = export_moving()

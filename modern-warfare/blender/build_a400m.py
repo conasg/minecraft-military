@@ -19,12 +19,12 @@ from mathutils import Matrix, Vector  # noqa: E402
 from aircraft_kit import armchair, bars, beam, smooth_wheel, tube  # noqa: E402
 from cockpit_kit import extinguisher, inside_sheet, lamp, moving_parts, note, panel_mesh, place_moving, read_layout  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import add, buckle, burn, Hide, Livery, one_colour, quad, rim, span, window_panes  # noqa: E402
+from vehicle_kit import finishes, add, buckle, burn, Hide, Livery, one_colour, quad, rim, span, window_panes  # noqa: E402
 
 GREY, DARK, STEEL = "747b7f", "5d6468", "3a3d3e"
 SEED = 400
 Y = 1000
-LIVERY = Livery((-19.0, 18.0), (0.4, 11.8), 2.4, {"side": (0, 0), "top": (0, 380), "front": (1200, 0), "rear": (1200, 380)}, 32)
+LIVERY = Livery((-19.0, 18.0), (0.4, 11.8), 2.4, {"side": (0, 0), "top": (0, 380), "front": (1200, 0), "rear": (1200, 380), "belly": (0, 540, 1184, 154)}, 32)
 
 # Shared with Vehicles.A400M
 SPAN = 17.0
@@ -113,6 +113,7 @@ def details(s: Sheet) -> None:
     outline("side", 2.2, 1.0, 1.4, 0.7)
     outline("side", -3.6, 1.0, 1.4, 0.7)
     outline("top", 5.0, -0.5, 1.0, 1.0)
+    LIVERY.underside()
 
 
 def hull_ring(z: float, half: float, low: float, high: float):
@@ -559,6 +560,7 @@ def main() -> None:
     for part in [hull, left, right, fan, door, tyre, bare, nose_leg, main_leg, seat, yoke, cabin, ruin, strap(s), *glass]:
         part.export(entity / f"{part.name}.obj")
     s.save(textures / "a400m.png")
+    finishes("a400m", paint, swap={}, patterned={"wing": (GREY, 28), "grey": (GREY, 20)}, broad=2.6)
     lined.save(textures / "a400m_inside.png")
     ruin.sheet.save(textures / "a400m_wreck.png")
     if "preview" not in sys.argv:

@@ -23,7 +23,7 @@ from build_leopard import drivers_fittings, drivers_place  # noqa: E402
 from cockpit_kit import (cable, export_moving, extinguisher, handle, headset, inside_sheet, lamp, note, panel_mesh, periscope,  # noqa: E402
                          place_moving, plate, read_layout)
 from mesh_kit import ASSETS, Part, Sheet, face_normal, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import (FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, quad, seat, span, sprocket,  # noqa: E402
+from vehicle_kit import (finishes, FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, quad, seat, span, sprocket,  # noqa: E402
                          track_loop, turned, wall, window_panes, yoke)
 
 TRACK, WHEELS, WHEEL = 1.35, (2.02, 1.32, 0.62, -0.16, -0.86, -1.56, -2.26), 0.33
@@ -703,6 +703,7 @@ def main() -> None:
         new_scene()
     save_pictures()
     image = sheet.save(ASSETS / "textures" / "entity" / "gepard.png")
+    finishes("gepard", paint)
     scorched = burnt.save(ASSETS / "textures" / "entity" / "gepard_wreck.png")
     lining = lined.save(ASSETS / "textures" / "entity" / "gepard_inside.png")
     if "preview" not in sys.argv:

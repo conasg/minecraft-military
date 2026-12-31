@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mathutils import Matrix, Vector  # noqa: E402
 
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import buckle, burn, icon  # noqa: E402
+from vehicle_kit import finishes, buckle, burn, icon  # noqa: E402
 
 FAN_Y = 0.24
 RING, BORE, TALL = 0.50, 0.44, 0.40
@@ -233,6 +233,7 @@ def main() -> None:
                             ".foogooooooowok.", ".fooogoooooogok.", ".foooogggoogook.", ".fooooooogggook.", ".fooooooooooook.", ".fkGkkkkkkkkkkk.", "................", "................"],
          {"f": "4e5854", "o": "0a140f", "k": "222826", "g": "2f9a5a", "G": "5ff08a", "w": "e8eee8"})
     image = sheet.save(ASSETS / "textures" / "entity" / "vbat.png")
+    finishes("vbat", paint, swap={}, patterned={"skin": ("4b5054", 44), "nose": ("40454a", 44), "ring": ("44494d", 44), "wing": ("4d5256", 44), "tip": ("3d4246", 44), "vane": ("383c40", 44)})
     sheet.save(ASSETS / "textures" / "block" / "landing_pad.png")
     scorched = burnt.save(ASSETS / "textures" / "entity" / "vbat_wreck.png")
     if "preview" in sys.argv:

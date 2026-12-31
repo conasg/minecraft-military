@@ -9,7 +9,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.LightCoordsUtil;
@@ -78,14 +77,14 @@ final class PlaneMeshes {
         }
     }
 
-    private final RenderType paint;
+    private final Paintwork paint;
     private final ObjEntityMesh[] wings;
     private final ObjEntityMesh[] canards;
     private final ObjEntityMesh[] elevons;
     private final ObjEntityMesh[] brakes;
     private final ObjEntityMesh[] legs;
 
-    PlaneMeshes(ResourceManager resources, VehicleSpec spec, RenderType paint) {
+    PlaneMeshes(ResourceManager resources, VehicleSpec spec, Paintwork paint) {
         this.paint = paint;
         wings = pair(resources, spec, "wing");
         canards = pair(resources, spec, "canard");
@@ -115,7 +114,7 @@ final class PlaneMeshes {
         for (int side = 0; side < 2; side++) {
             int way = side == 0 ? 1 : -1;
             if (side == 0 ? pose.leftWing : pose.rightWing) {
-                wings[side].submit(poseStack, collector, paint, light);
+                wings[side].submit(poseStack, collector, paint.coat(), light);
                 turned(poseStack, collector, light, elevons[side], ELEVON, 1, Axis.XP, side == 0 ? pose.elevonLeft : pose.elevonRight);
             }
             turned(poseStack, collector, light, canards[side], CANARD, way, Axis.XP, pose.canard);
@@ -127,7 +126,7 @@ final class PlaneMeshes {
                 poseStack.pushPose();
                 fold(poseStack, i, pose);
                 poseStack.translate(LEGS[i].x(), LEGS[i].y(), LEGS[i].z());
-                legs[i].submit(poseStack, collector, paint, light);
+                legs[i].submit(poseStack, collector, paint.coat(), light);
                 poseStack.popPose();
             }
         }
@@ -140,18 +139,18 @@ final class PlaneMeshes {
         poseStack.pushPose();
         poseStack.translate(side * at.x(), at.y(), at.z());
         poseStack.rotate(axis.rotation(by));
-        mesh.submit(poseStack, collector, paint, light);
+        mesh.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, float height) {
         for (ObjEntityMesh wing : wings) {
-            wing.submitBelow(poseStack, collector, paint, light, height);
+            wing.submitBelow(poseStack, collector, paint.coat(), light, height);
         }
         for (int i = 0; i < legs.length; i++) {
             poseStack.pushPose();
             poseStack.translate(LEGS[i].x(), LEGS[i].y(), LEGS[i].z());
-            legs[i].submitBelow(poseStack, collector, paint, light, (float) (height - LEGS[i].y()));
+            legs[i].submitBelow(poseStack, collector, paint.coat(), light, (float) (height - LEGS[i].y()));
             poseStack.popPose();
         }
         if (height > CANARD.y() + 0.1) {

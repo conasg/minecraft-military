@@ -1,7 +1,9 @@
 package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernwarfare.core.uniform.CamoPattern;
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.mc.uniform.CamoKitItem;
+import com.conasg.modernwarfare.mc.vehicle.VehiclePaintKitItem;
 import com.conasg.modernwarfare.mc.uniform.UniformItem;
 import net.minecraft.world.item.equipment.ArmorType;
 import com.conasg.modernwarfare.core.gun.GunKind;
@@ -476,6 +478,10 @@ public final class ModernWarfareRegistries {
     public static final CamoKitItem WOODLAND_CAMO_KIT = registerItem("woodland_camo_kit", props -> new CamoKitItem(props, CamoPattern.WOODLAND));
     public static final CamoKitItem DESERT_CAMO_KIT = registerItem("desert_camo_kit", props -> new CamoKitItem(props, CamoPattern.DESERT));
     public static final CamoKitItem ARCTIC_CAMO_KIT = registerItem("arctic_camo_kit", props -> new CamoKitItem(props, CamoPattern.ARCTIC));
+    public static final VehiclePaintKitItem FACTORY_PAINT_KIT = registerItem("factory_paint_kit", props -> new VehiclePaintKitItem(props, VehiclePaint.FACTORY));
+    public static final VehiclePaintKitItem WOODLAND_PAINT_KIT = registerItem("woodland_paint_kit", props -> new VehiclePaintKitItem(props, VehiclePaint.WOODLAND));
+    public static final VehiclePaintKitItem DESERT_PAINT_KIT = registerItem("desert_paint_kit", props -> new VehiclePaintKitItem(props, VehiclePaint.DESERT));
+    public static final VehiclePaintKitItem ARCTIC_PAINT_KIT = registerItem("arctic_paint_kit", props -> new VehiclePaintKitItem(props, VehiclePaint.ARCTIC));
 
     // Legacy pre-baked variants (kept registered for existing world save & test compatibility; hidden from Creative Tab)
     public static final BallisticMissileItem BALLISTIC_HE =

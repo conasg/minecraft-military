@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.sensing.FarTrack;
 import com.conasg.modernwarfare.core.sensing.FarTrail;
 import com.conasg.modernwarfare.core.sensing.GroundLight;
 import com.conasg.modernwarfare.core.vehicle.Beacon;
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
@@ -66,7 +67,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -146,6 +146,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
     private static final class Flight {
         private final FarTrack track;
         private FarShape shape;
+        private VehiclePaint paint;
         private boolean burning;
         private boolean lit;
         private boolean falling;
@@ -163,6 +164,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
         private Flight(FarFlightsPayload.Far far, double now) {
             track = new FarTrack(place(far), Conv.core(far.velocity()), quat(far.turn()), now);
             shape = far.shape();
+            paint = far.paint();
             drawnAt = now;
             shown = Conv.mc(track.at(now));
             turn = track.turn(now);
@@ -171,6 +173,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
         private void hear(FarFlightsPayload.Far far, double now) {
             track.report(place(far), Conv.core(far.velocity()), quat(far.turn()), now);
             shape = far.shape();
+            paint = far.paint();
             burning = far.burning();
             lit = far.lit();
             falling = far.falling();
@@ -214,6 +217,10 @@ final class FarFlightsRenderer implements FarThings.Painter {
         }
     }
 
+    /** A shape and its paint, which is part of its mesh. */
+    private record Look(FarShape shape, VehiclePaint paint) {
+    }
+
     /** @param flame where that comes out, in its own space */
     private record Mesh(GpuBuffer vertices, int count, Vector3f flame) {
     }
@@ -223,7 +230,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
     }
 
     private final Map<Integer, Flight> flights = new HashMap<>();
-    private final Map<FarShape, Optional<Mesh>> meshes = new EnumMap<>(FarShape.class);
+    private final Map<Look, Optional<Mesh>> meshes = new HashMap<>();
     private final ByteBuffer staging = ByteBuffer.allocateDirect(SLOT * MOST).order(ByteOrder.nativeOrder());
     private List<Seen> seen = List.of();
     private boolean written;
@@ -458,7 +465,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
         List<Seen> all = new ArrayList<>();
         staging.clear();
         for (Placed one : placed) {
-            Mesh mesh = meshes.computeIfAbsent(one.flight.shape, FarFlightsRenderer::build).orElse(null);
+            Mesh mesh = meshes.computeIfAbsent(new Look(one.flight.shape, one.flight.paint), FarFlightsRenderer::build).orElse(null);
             if (mesh == null) {
                 continue;
             }
@@ -605,9 +612,10 @@ final class FarFlightsRenderer implements FarThings.Painter {
         };
     }
 
-    private static Optional<Mesh> build(FarShape shape) {
+    private static Optional<Mesh> build(Look look) {
+        FarShape shape = look.shape;
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
-        Identifier paint = ModernWarfare.id("textures/entity/" + texture(shape) + ".png");
+        Identifier paint = ModernWarfare.id("textures/entity/" + look.paint.texture(texture(shape)) + ".png");
         try (InputStream in = resources.open(paint); NativeImage image = NativeImage.read(in);
              ByteBufferBuilder memory = new ByteBufferBuilder(1 << 18)) {
             BufferBuilder out = new BufferBuilder(memory, PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);

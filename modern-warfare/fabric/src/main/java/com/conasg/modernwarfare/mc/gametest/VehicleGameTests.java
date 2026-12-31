@@ -20,6 +20,7 @@ import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.TowLauncher;
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
@@ -115,6 +116,34 @@ public class VehicleGameTests {
         player.setYRot(0);
         truck.interact(player, InteractionHand.MAIN_HAND, truck.position());
         return player;
+    }
+
+    public void vehicleTakesPaint(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity truck = truck(helper, 0.0f);
+        helper.runAfterDelay(10, () -> {
+            check(truck.paint() == VehiclePaint.FACTORY, "it should come in the factory's finish");
+            Player painter = helper.makeMockPlayer(GameType.SURVIVAL);
+            painter.setPos(truck.position().add(2, 0, 0));
+            ItemStack kits = new ItemStack(ModernWarfareRegistries.DESERT_PAINT_KIT, 3);
+            painter.setItemInHand(InteractionHand.MAIN_HAND, kits);
+            truck.interact(painter, InteractionHand.MAIN_HAND, truck.position());
+            check(truck.paint() == VehiclePaint.DESERT && kits.getCount() == 2, "one kit should paint it");
+            check(!painter.isPassenger(), "nobody climbs in with a kit in hand");
+            truck.interact(painter, InteractionHand.MAIN_HAND, truck.position());
+            check(kits.getCount() == 2, "the same paint again should cost nothing");
+            truck.push(new Vec3(0, 0, 3 * truck.spec().mass()), truck.position().add(0, 0.8, 0));
+            painter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.FACTORY_PAINT_KIT));
+            truck.interact(painter, InteractionHand.MAIN_HAND, truck.position());
+            check(truck.paint() == VehiclePaint.DESERT, "a moving vehicle cannot be painted");
+        });
+        helper.runAfterDelay(90, () -> {
+            Player painter = helper.makeMockPlayer(GameType.SURVIVAL);
+            painter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.FACTORY_PAINT_KIT));
+            truck.interact(painter, InteractionHand.MAIN_HAND, truck.position());
+            check(truck.paint() == VehiclePaint.FACTORY, "the factory's finish should come back");
+            helper.succeed();
+        });
     }
 
     public void vehicleSeatsItsCrewAndLetsThemSwap(GameTestHelper helper) {

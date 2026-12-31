@@ -20,7 +20,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 from cockpit_kit import cable, export_moving, handle, inside_sheet, note, panel_mesh, place_moving, read_layout  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import FLAT, buckle, burn, quad, steering_wheel, window_panes, write_png  # noqa: E402
+from vehicle_kit import finishes, FLAT, buckle, burn, quad, steering_wheel, window_panes, write_png  # noqa: E402
 
 STEERING_HUB = (0.42, 1.18, 0.98)
 STEERING_TILT = 32.0
@@ -418,6 +418,7 @@ def main() -> None:
         new_scene()
     save_foam()
     image = sheet.save(ASSETS / "textures" / "entity" / "rib.png")
+    finishes("rib", paint, swap={}, patterned={"tube": ("3b4045", 40), "hull": ("6f777b", 40), "console": ("787f82", 40), "console_door": ("727a7d", 40), "cowl": ("24272a", 40), "cowl_top": ("2a2e31", 40), "patch": ("2c3034", 40), "cone": ("2f3337", 40)})
     scorched = burnt.save(ASSETS / "textures" / "entity" / "rib_wreck.png")
     lining = lined.save(ASSETS / "textures" / "entity" / "rib_inside.png")
     fitted, moving = export_moving()

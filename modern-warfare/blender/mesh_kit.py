@@ -119,8 +119,13 @@ class Patch:
         return self
 
 
+#: While a vehicle is painted another colour: what to use instead of its own. See ``finishes`` in vehicle_kit.
+SWAP: dict[str, str] = {}
+
+
 def rgb(colour) -> np.ndarray:
     if isinstance(colour, str):
+        colour = SWAP.get(colour, colour)
         colour = [int(colour[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
     return np.array(colour, dtype=np.float32)
 

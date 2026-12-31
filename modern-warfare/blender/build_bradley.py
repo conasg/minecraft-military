@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 from cockpit_kit import (cable, export_moving, extinguisher, handle, handwheel, inside_sheet, lamp, note, panel_mesh, periscope,  # noqa: E402
                          place_moving, plate, read_layout)
 from mesh_kit import ASSETS, Part, Sheet, face_normal, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import (FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, quad, room, seat, span,  # noqa: E402
+from vehicle_kit import (finishes, FLAT, Hide, Livery, add, around, buckle, burn, icon, link, materials, quad, room, seat, span,  # noqa: E402
                          sprocket, track_loop, turned, wall, window_panes, write_png, yoke)
 
 TRACK, WHEELS, WHEEL = 1.32, (1.9, 1.14, 0.38, -0.38, -1.14, -1.9), 0.30
@@ -873,6 +873,7 @@ def main() -> None:
         new_scene()
     save_pictures()
     image = sheet.save(ASSETS / "textures" / "entity" / "bradley.png")
+    finishes("bradley", paint)
     scorched = burnt.save(ASSETS / "textures" / "entity" / "bradley_wreck.png")
     lining = lined.save(ASSETS / "textures" / "entity" / "bradley_inside.png")
     fitted, moving = export_moving()

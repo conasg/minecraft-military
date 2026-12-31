@@ -27,7 +27,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 from cockpit_kit import (cable, chair, export_moving, extinguisher, handle, inside_sheet, lamp, note, panel_mesh, place_moving,  # noqa: E402
                          read_layout)
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import (CANVAS, DARK_OLIVE, FLAT, OLIVE, RUBBER, STEEL, Hide, Livery, buckle, burn,  # noqa: E402
+from vehicle_kit import (finishes, CANVAS, DARK_OLIVE, FLAT, OLIVE, RUBBER, STEEL, Hide, Livery, buckle, burn,  # noqa: E402
                          dashboard, quad, rim, steering_wheel, wheel, window_panes)
 
 TRACK, AXLE, TYRE = 1.08, 1.62, 0.56
@@ -541,6 +541,7 @@ def main() -> None:
         new_scene()
     save_glass()
     image = sheet.save(ASSETS / "textures" / "entity" / "utility_truck.png")
+    finishes("utility_truck", paint)
     scorched = burnt.save(ASSETS / "textures" / "entity" / "utility_truck_wreck.png")
     lining = lined.save(ASSETS / "textures" / "entity" / "utility_truck_inside.png")
     fitted, moving = export_moving()

@@ -24,6 +24,9 @@ WEBBING = {"woodland": "565b40", "desert": "a18b64", "arctic": "c6cbcb"}
 BOOTS = {"woodland": "4b3b2b", "desert": "97794f", "arctic": "a3a8a6"}
 SOLES = {"woodland": "25221e", "desert": "4f4230", "arctic": "565a5b"}
 
+# Vehicles wear broad strokes of paint instead: the coat, and the two colours sprayed over it
+STROKES = {"woodland": ("59633f", "57442f", "2a2b27"), "desert": ("b39d74", "86693f", "d0c09a"), "arctic": ("dfe4e5", "9ba6ab", "5f6b70")}
+
 
 def pattern(name: str, seed: int, size: float, stretch=(1.0, 1.0, 1.0)):
     """The colour at each place. ``stretch`` makes the blotches longer along an axis."""

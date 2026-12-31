@@ -18,7 +18,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 from aircraft_kit import beam, smooth_wheel  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import buckle, burn, icon  # noqa: E402
+from vehicle_kit import finishes, buckle, burn, icon  # noqa: E402
 
 PROP = (0.0, 1.15, -1.72)
 PROP_RADIUS = 0.72
@@ -235,6 +235,7 @@ def main() -> None:
                             ".fggorooorogggf.", ".fooorrrrroooof.", ".foooooooooooof.", ".foooooggooooof.", ".foooooggooooof.", ".fkGkkkkkkkkkkf.", "................", "................"],
          {"f": "4e5854", "o": "0a140f", "k": "222826", "g": "5ff08a", "G": "5ff08a", "r": "ff6a50"})
     image = sheet.save(ASSETS / "textures" / "entity" / "tb2.png")
+    finishes("tb2", paint, swap={}, patterned={"skin": ("8f979b", 34, 26, 102), "wing": ("959da1", 34), "tail": ("8b9397", 34), "boom": ("899195", 34)}, broad=1.2)
     scorched = burnt.save(ASSETS / "textures" / "entity" / "tb2_wreck.png")
     if "preview" in sys.argv:
         mat = material(image)

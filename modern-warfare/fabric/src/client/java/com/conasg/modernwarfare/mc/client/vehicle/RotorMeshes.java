@@ -22,14 +22,14 @@ final class RotorMeshes {
     private static final float DROOP = 2.2f;
 
     private final RotorSpec spec;
-    private final RenderType paint;
+    private final Paintwork paint;
     private final ObjEntityMesh hub;
     private final ObjEntityMesh blade;
     private final ObjEntityMesh stub;
     private final ObjEntityMesh tail;
     private final ObjEntityMesh disc;
 
-    RotorMeshes(ResourceManager resources, String vehicle, RotorSpec spec, RenderType paint) {
+    RotorMeshes(ResourceManager resources, String vehicle, RotorSpec spec, Paintwork paint) {
         this.spec = spec;
         this.paint = paint;
         hub = VehicleMeshes.load(resources, vehicle + "_rotor_hub");
@@ -60,13 +60,13 @@ final class RotorMeshes {
         poseStack.translate(at.x(), at.y(), at.z());
         poseStack.pushPose();
         poseStack.rotate(Axis.YP.rotation((float) turned));
-        hub.submit(poseStack, collector, paint, light);
+        hub.submit(poseStack, collector, paint.coat(), light);
         for (int i = 0; i < spec.blades(); i++) {
             poseStack.pushPose();
             poseStack.rotate(Axis.YP.rotationDegrees(360.0f / spec.blades() * i));
             // At rest they hang; turning, they fly out straight and then lift a little
             poseStack.rotate(Axis.ZP.rotationDegrees(DROOP * (1.6f * speed * speed - 1)));
-            (whole ? blade : stub).submit(poseStack, collector, paint, light);
+            (whole ? blade : stub).submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
         }
         poseStack.popPose();
@@ -86,7 +86,7 @@ final class RotorMeshes {
         poseStack.translate(spec.tail().x(), spec.tail().y(), spec.tail().z());
         poseStack.pushPose();
         poseStack.rotate(Axis.XP.rotation((float) (turned * TAIL_TURNS % (Math.PI * 2))));
-        tail.submit(poseStack, collector, paint, light);
+        tail.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
         if (speed > BLURS) {
             float size = (float) spec.tailRadius();

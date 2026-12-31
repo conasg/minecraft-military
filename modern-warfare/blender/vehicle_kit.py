@@ -12,31 +12,70 @@ import numpy as np  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from mesh_kit import ASSETS, Part, Sheet, face_normal, frame, rgb  # noqa: E402
+from camo_kit import STROKES  # noqa: E402
+from mesh_kit import ASSETS, SWAP, Part, Sheet, face_normal, frame, rgb  # noqa: E402
 
 OLIVE, DARK_OLIVE = "59633f", "424a31"
-BROWN, BLACK = "57442f", "2a2b27"
 STEEL, RUBBER, CANVAS = "3a3d3e", "242526", "4a4a38"
 GREEN, DARK, LIGHT = "59633f", "424a31", "6b7550"
 FLAT = Matrix.Identity(4)
 SQUASH = 0.58
 
 
-def camouflage(rng):
-    """Three-colour woodland pattern as a function of place, so that every view agrees with its neighbours."""
+def camouflage(rng, name: str = "woodland", broad_by: float = 1.0):
+    """Strokes of three colours as a function of place, so that every view agrees with its neighbours. Larger on a larger vehicle."""
+    coat, broad, fine_strokes = (rgb(c) for c in STROKES[name])
     waves = [(rng.normal(size=3) * (1.8, 2.6, 2.3), rng.uniform(0, math.tau), 1.0) for _ in range(7)]
     fine = [(rng.normal(size=3) * (4.0, 5.0, 3.2), rng.uniform(0, math.tau), 0.42) for _ in range(6)]
 
     def at(x, y, z):
         def field(terms, shift):
-            return sum(w * np.sin(k[0] * x + k[1] * y + k[2] * z + p + shift) for k, p, w in terms)
+            return sum(w * np.sin((k[0] * x + k[1] * y + k[2] * z) / broad_by + p + shift) for k, p, w in terms)
         a, b = field(waves, 0.0) + field(fine, 0.0), field(waves, 2.1) + field(fine, 1.3)
         out = np.empty(a.shape + (3,), np.float32)
-        out[:] = rgb(OLIVE)
-        out[a > 1.75] = rgb(BROWN)
-        out[b > 2.0] = rgb(BLACK)
+        out[:] = coat
+        out[a > 1.75] = broad
+        out[b > 2.0] = fine_strokes
         return out
     return at
+
+
+#: The camouflage that is being painted, or None for the factory's finish
+_finish: str | None = None
+_broad = 1.0
+
+
+def finishes(vehicle: str, paint, swap: dict | None = None, patterned: dict | None = None, broad: float = 1.0) -> None:
+    """
+    Paints a vehicle again in every camouflage, with the same seams, dust and lettering, as ``<vehicle>_<camouflage>.png``.
+
+    ``swap`` says which of its colours are paint, and how bright each is beside the coat. ``patterned`` are regions outside the
+    four views that get strokes too: their colour, how many dots make a block, and between
+    which columns if the rest stays as it is. ``broad`` makes the strokes larger.
+    """
+    global _finish, _broad
+    _broad = broad
+    for name in STROKES:
+        _finish = name
+        coat = rgb(STROKES[name][0])
+        for colour, bright in (swap or {OLIVE: 1.0, DARK_OLIVE: 0.72, "545d40": 0.93, "4c5536": 0.85, "5f6944": 1.05, "6b7550": 1.15}).items():
+            SWAP[colour] = "".join(f"{round(min(1, c * bright) * 255):02x}" for c in coat)
+        s = paint()
+        coats = {region: rgb(colour) for region, (colour, *_) in (patterned or {}).items()}
+        SWAP.clear()
+        strokes = camouflage(np.random.default_rng(len(vehicle)), name, broad)
+        for region, (_, dots, *columns) in (patterned or {}).items():
+            x, y, w, h = s.regions[region]
+            view = s.px[y:y + h, x:x + w]
+            ratio = view / coats[region]
+            # Seams and rivets are the same colour, only darker or lighter. Anything else is not paint
+            paintwork = (ratio.max(2) - ratio.min(2) < 0.14) & (ratio.mean(2) > 0.35) & (ratio.mean(2) < 1.5)
+            if columns:
+                paintwork[:, :columns[0]] = paintwork[:, columns[1]:] = False
+            u, v = np.meshgrid(np.arange(w) // 2 * 2 / dots, np.arange(h) // 2 * 2 / dots)
+            view[paintwork] = np.clip(strokes(v, np.full(u.shape, 0.4), u) * ratio.mean(2)[..., None], 0, 1)[paintwork]
+        s.save(ASSETS / "textures" / "entity" / f"{vehicle}_{name}.png")
+    _finish = None
 
 
 def one_colour(rng, colour: str):
@@ -53,7 +92,8 @@ class Livery:
     """
     Four painted views of a whole vehicle, so that camouflage and seams run across the edges between panels.
 
-    ``at`` says where on the sheet the side, top, front and rear views start.
+    ``at`` says where on the sheet the side, top, front and rear views start. A plane also has a ``belly``, with its size: it
+    is the top as the factory paints it, and stays so under any camouflage.
     """
 
     def __init__(self, z, y, half_width: float, at: dict, texels: int = 40):
@@ -62,7 +102,7 @@ class Livery:
 
     def paint(self, s: Sheet, seed: int, pattern=None) -> None:
         self.sheet = s
-        pattern = pattern or camouflage(np.random.default_rng(seed))
+        pattern = camouflage(np.random.default_rng(seed), _finish, _broad) if _finish else pattern or one_colour(np.random.default_rng(seed), GREEN)
         wide, tall, deep = (round((hi - lo) * self.texels) for lo, hi in (
             (self.z0, self.z1), (self.y0, self.y1), (-self.x1, self.x1)))
         for name, w, h in (("side", wide, tall), ("top", wide, deep), ("front", deep, tall), ("rear", deep, tall)):
@@ -85,6 +125,16 @@ class Livery:
                 px = px * (1 - low) + rgb("6d6350") * low
             x, y = self.at[name]
             s.px[y:y + h, x:x + w] = np.clip(px, 0, 1)
+
+    def underside(self) -> None:
+        """Paints the belly, once the top is done."""
+        x, y = self.at["top"]
+        w, h = round((self.z1 - self.z0) * self.texels), round(2 * self.x1 * self.texels)
+        if not _finish:
+            self.bare = self.sheet.px[y:y + h, x:x + w].copy()
+        bx, by, bw, bh = self.at["belly"]
+        self.sheet.region("belly", bx, by, bw, bh, GREEN)
+        self.sheet.px[by:by + bh, bx:bx + bw] = self.bare[np.arange(bh) * h // bh][:, np.arange(bw) * w // bw]
 
     def spot(self, name, u, v, w, h, factor=None, colour=None) -> None:
         """Marks a rectangle given in blocks on a view. ``u`` and ``v`` are its lowest corner."""
@@ -115,7 +165,7 @@ class Livery:
     def uv(self, view: str, p) -> tuple[float, float]:
         if view == "side":
             return (p.z - self.z0) / (self.z1 - self.z0), (self.y1 - p.y) / (self.y1 - self.y0)
-        if view == "top":
+        if view in ("top", "belly"):
             return (p.z - self.z0) / (self.z1 - self.z0), (self.x1 - p.x) / (2 * self.x1)
         return (p.x + self.x1) / (2 * self.x1), (self.y1 - p.y) / (self.y1 - self.y0)
 
@@ -158,6 +208,8 @@ class Hide:
             pts, n = pts[::-1], -n
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
         view = "top" if ay >= max(ax, az) else "side" if ax >= az else "front" if n.z > 0 else "rear"
+        if view == "top" and n.y < 0 and "belly" in self.livery.at:
+            view = "belly"
         uvs = [self.livery.uv(view, p) for p in pts]
         self.part.face(pts, uvs, view, Matrix.Identity(4))
 

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ABC",
+    "ABC",
+    "IHI"
+  ],
+  "key": {
+    "A": "minecraft:gray_dye",
+    "B": "minecraft:green_dye",
+    "C": "minecraft:light_gray_dye",
+    "I": "#c:ingots/iron",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "modern_warfare:factory_paint_kit",
+    "count": 2
+  }
+}

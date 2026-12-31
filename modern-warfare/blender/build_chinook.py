@@ -19,7 +19,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 from aircraft_kit import armchair, bars, beam, smooth_wheel, tube  # noqa: E402
 from cockpit_kit import cable, extinguisher, handle, inside_sheet, lamp, moving_parts, note, panel_mesh, place_moving, read_layout  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import FLAT, Hide, Livery, add, buckle, burn, one_colour, quad, rim, span, window_panes  # noqa: E402
+from vehicle_kit import finishes, FLAT, Hide, Livery, add, buckle, burn, one_colour, quad, rim, span, window_panes  # noqa: E402
 
 DRAB, DARK, STEEL = "4a4e3d", "3a3d31", "3a3d3e"
 SEED = 4747
@@ -647,6 +647,7 @@ def main() -> None:
     for part in [hull, *spinning, yoke, door, gun, seat, cabin, tyre, bare, ruin, *glass]:
         part.export(entity / f"{part.name}.obj")
     painted = s.save(textures / "chinook.png")
+    finishes("chinook", paint, swap={DRAB: 1.0, DARK: 0.75}, broad=1.5)
     inner = lined.save(textures / "chinook_inside.png")
     black = ruin.sheet.save(textures / "chinook_wreck.png")
     if "preview" not in sys.argv:

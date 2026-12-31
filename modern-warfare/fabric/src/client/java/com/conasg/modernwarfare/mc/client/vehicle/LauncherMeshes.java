@@ -8,7 +8,6 @@ import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,7 +38,7 @@ final class LauncherMeshes {
     }
 
     private final LauncherSpec spec;
-    private final RenderType paint;
+    private final Paintwork paint;
     private final ObjEntityMesh turntable;
     private final ObjEntityMesh packs;
     @Nullable
@@ -54,7 +53,7 @@ final class LauncherMeshes {
                          ObjEntityMesh tip, ObjEntityMesh hook, ObjEntityMesh cable) {
     }
 
-    LauncherMeshes(ResourceManager resources, String vehicle, LauncherSpec spec, RenderType paint) {
+    LauncherMeshes(ResourceManager resources, String vehicle, LauncherSpec spec, Paintwork paint) {
         this.spec = spec;
         this.paint = paint;
         turntable = VehicleMeshes.load(resources, vehicle + "_turntable");
@@ -77,25 +76,25 @@ final class LauncherMeshes {
             Vec3 at = spec.jacks().get(i);
             poseStack.pushPose();
             poseStack.translate(at.x(), at.y() - (i < pose.jacks.length ? pose.jacks[i] : 0), at.z());
-            jack.submit(poseStack, collector, paint, light);
+            jack.submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
         }
         poseStack.pushPose();
         poseStack.translate(spec.turntable().x(), spec.turntable().y(), spec.turntable().z());
         poseStack.rotate(Axis.YP.rotationDegrees((float) pose.turn));
-        turntable.submit(poseStack, collector, paint, light);
+        turntable.submit(poseStack, collector, paint.coat(), light);
         if (crane != null) {
             submitRams(poseStack, collector, light, crane, pose.raise);
         }
         poseStack.translate(spec.hinge().x(), spec.hinge().y(), spec.hinge().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.raise));
-        packs.submit(poseStack, collector, paint, light);
+        packs.submit(poseStack, collector, paint.coat(), light);
         for (int i = 0; rocket != null && i < pose.loaded.length; i++) {
             if (pose.loaded[i]) {
                 Vec3 mouth = spec.tubes().get(i);
                 poseStack.pushPose();
                 poseStack.translate(mouth.x(), mouth.y(), mouth.z());
-                rocket.submit(poseStack, collector, paint, light);
+                rocket.submit(poseStack, collector, paint.coat(), light);
                 poseStack.popPose();
             }
         }
@@ -115,9 +114,9 @@ final class LauncherMeshes {
             poseStack.pushPose();
             poseStack.translate(side * RAM_FOOT.x(), RAM_FOOT.y(), RAM_FOOT.z());
             poseStack.rotate(Axis.XP.rotation(lean));
-            crane.ram.submit(poseStack, collector, paint, light);
+            crane.ram.submit(poseStack, collector, paint.coat(), light);
             poseStack.translate(0, Math.hypot(y, z), 0);
-            crane.rod.submit(poseStack, collector, paint, light);
+            crane.rod.submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
         }
     }
@@ -126,9 +125,9 @@ final class LauncherMeshes {
     private void submitCrane(PoseStack poseStack, SubmitNodeCollector collector, int light, Crane crane, Pose pose) {
         poseStack.pushPose();
         poseStack.translate(0, 0, pose.out / 2);
-        crane.boom.submit(poseStack, collector, paint, light);
+        crane.boom.submit(poseStack, collector, paint.coat(), light);
         poseStack.translate(0, 0, pose.out / 2);
-        crane.tip.submit(poseStack, collector, paint, light);
+        crane.tip.submit(poseStack, collector, paint.coat(), light);
 
         // The cables lean a little if the pod does not lie right below
         double aside = pose.slack * pose.lowered;
@@ -138,7 +137,7 @@ final class LauncherMeshes {
             poseStack.translate(side * CABLE_X, BOOM_Y, crane.spec.seat().z());
             poseStack.rotate(Axis.XP.rotation((float) -Math.atan2(aside, drop)));
             poseStack.scale(1, (float) Math.hypot(aside, drop), 1);
-            crane.cable.submit(poseStack, collector, paint, light);
+            crane.cable.submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
         }
         poseStack.translate(crane.spec.seat().x(), crane.spec.seat().y() - pose.cable, crane.spec.seat().z() + aside);
@@ -147,7 +146,7 @@ final class LauncherMeshes {
             crane.pods.submit(poseStack, collector, light, pose.pod, pose.full);
         }
         poseStack.translate(0, PodKind.HALF_HEIGHT, 0);
-        crane.hook.submit(poseStack, collector, paint, light);
+        crane.hook.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 }

@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.flight;
 
 import com.conasg.modernwarfare.core.sensing.FarShape;
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -19,13 +20,14 @@ public record FarFlightsPayload(List<Far> all) implements CustomPacketPayload {
 
     /**
      * @param id       of the entity, so that the game can tell when it has the real one
+     * @param paint    of an aircraft
      * @param velocity in blocks a second
      * @param turn     from the model's own space to the world
      * @param burning  whether there is a flame behind it
      * @param lit      whether an aircraft's lamps are on
      * @param falling  whether it is burning on its way down
      */
-    public record Far(int id, FarShape shape, boolean burning, boolean lit, boolean falling, Vec3 at, Vec3 velocity, Quaternionf turn) {
+    public record Far(int id, FarShape shape, VehiclePaint paint, boolean burning, boolean lit, boolean falling, Vec3 at, Vec3 velocity, Quaternionf turn) {
     }
 
     private static final FarShape[] SHAPES = FarShape.values();
@@ -41,6 +43,7 @@ public record FarFlightsPayload(List<Far> all) implements CustomPacketPayload {
                 for (Far one : payload.all) {
                     buf.writeVarInt(one.id);
                     buf.writeByte(one.shape.ordinal() | (one.burning ? BURNS : 0) | (one.lit ? LIT : 0) | (one.falling ? FALLS : 0));
+                    buf.writeByte(one.paint.ordinal());
                     // Half a block is far less than a dot from out there, but it must not tremble
                     buf.writeFloat((float) one.at.x);
                     buf.writeFloat((float) one.at.y);
@@ -60,10 +63,11 @@ public record FarFlightsPayload(List<Far> all) implements CustomPacketPayload {
                 for (int i = 0; i < count; i++) {
                     int id = buf.readVarInt();
                     int kind = buf.readUnsignedByte();
+                    VehiclePaint paint = VehiclePaint.of(buf.readUnsignedByte());
                     Vec3 at = new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat());
                     Vec3 velocity = new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat());
                     Quaternionf turn = new Quaternionf(buf.readByte() / 127f, buf.readByte() / 127f, buf.readByte() / 127f, buf.readByte() / 127f).normalize();
-                    all.add(new Far(id, SHAPES[Math.min(SHAPES.length - 1, kind & KIND)], (kind & BURNS) != 0, (kind & LIT) != 0, (kind & FALLS) != 0, at, velocity, turn));
+                    all.add(new Far(id, SHAPES[Math.min(SHAPES.length - 1, kind & KIND)], paint, (kind & BURNS) != 0, (kind & LIT) != 0, (kind & FALLS) != 0, at, velocity, turn));
                 }
                 return new FarFlightsPayload(all);
             });

@@ -22,9 +22,9 @@ final class FanMeshes {
 
     private final ObjEntityMesh blades;
     private final ObjEntityMesh disc;
-    private final RenderType paint;
+    private final Paintwork paint;
 
-    FanMeshes(ResourceManager resources, String vehicle, RenderType paint) {
+    FanMeshes(ResourceManager resources, String vehicle, Paintwork paint) {
         this.blades = VehicleMeshes.load(resources, vehicle + "_fan");
         this.disc = VehicleMeshes.load(resources, "rotor_disc");
         this.paint = paint;
@@ -38,7 +38,7 @@ final class FanMeshes {
         poseStack.translate(0, FAN_Y, 0);
         poseStack.pushPose();
         poseStack.rotate(Axis.YP.rotation((float) (turned % (Math.PI * 2))));
-        blades.submit(poseStack, collector, paint, light);
+        blades.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
         if (speed > BLURS) {
             poseStack.scale(RADIUS, RADIUS, RADIUS);

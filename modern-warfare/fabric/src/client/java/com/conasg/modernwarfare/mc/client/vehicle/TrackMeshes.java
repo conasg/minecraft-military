@@ -7,7 +7,6 @@ import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.util.List;
@@ -17,12 +16,12 @@ final class TrackMeshes {
 
     private final VehicleSpec spec;
     private final TrackSpec tracks;
-    private final RenderType paint;
+    private final Paintwork paint;
     private final ObjEntityMesh sprocket;
     private final ObjEntityMesh idler;
     private final ObjEntityMesh link;
 
-    TrackMeshes(ResourceManager resources, VehicleSpec spec, TrackSpec tracks, RenderType paint) {
+    TrackMeshes(ResourceManager resources, VehicleSpec spec, TrackSpec tracks, Paintwork paint) {
         this.spec = spec;
         this.tracks = tracks;
         this.paint = paint;
@@ -50,7 +49,7 @@ final class TrackMeshes {
         }
         List<TrackPath.Link> links = new TrackPath(spec, tracks, side, springs).links(tracks.links(), rolled);
         float x = (float) (side * tracks.apart());
-        collector.submitCustomGeometry(poseStack, paint, (pose, vc) -> {
+        collector.submitCustomGeometry(poseStack, paint.coat(), (pose, vc) -> {
             for (TrackPath.Link at : links) {
                 PoseStack.Pose here = pose.copy();
                 here.translate(x, (float) at.y(), (float) at.z());
@@ -70,7 +69,7 @@ final class TrackMeshes {
             spin = -spin;
         }
         poseStack.rotate(Axis.XP.rotation(spin));
-        mesh.submit(poseStack, collector, paint, light);
+        mesh.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 }

@@ -14,7 +14,6 @@ import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
@@ -62,7 +61,7 @@ final class VehicleMeshes {
     /** From one end of a dial to the other, with the needle straight up in the middle. */
     private static final float DIAL_SWEEP = 240.0f;
 
-    final RenderType paint;
+    final Paintwork paint;
     final ObjEntityMesh body;
     final ObjEntityMesh wheel;
     private final Controls controls;
@@ -98,7 +97,7 @@ final class VehicleMeshes {
     final PropMeshes prop;
 
     VehicleMeshes(ResourceManager resources, VehicleSpec spec) {
-        paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + spec.id() + ".png"));
+        paint = new Paintwork(spec.id());
         body = load(resources, spec.id());
         boolean bare = spec.seats().isEmpty();
         boolean fanned = spec.fan().isPresent();
@@ -135,7 +134,7 @@ final class VehicleMeshes {
         poseStack.pushPose();
         poseStack.translate(at.hinge().x(), at.hinge().y(), at.hinge().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) -at.opens() * open));
-        ramp.submit(poseStack, collector, paint, light);
+        ramp.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 
@@ -149,7 +148,7 @@ final class VehicleMeshes {
         poseStack.rotate(Axis.XP.rotationDegrees(controls.tilt));
         poseStack.rotate(Axis.XP.rotation(pushed));
         poseStack.rotate(Axis.ZP.rotation(-steer * controls.lock));
-        steering.submit(poseStack, collector, paint, light);
+        steering.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 
@@ -166,7 +165,7 @@ final class VehicleMeshes {
         poseStack.pushPose();
         poseStack.translate(dial.x(), dial.y(), dial.z());
         poseStack.rotate(Axis.ZP.rotationDegrees((Math.clamp(reading, 0.0f, 1.0f) - 0.5f) * DIAL_SWEEP));
-        needle.submit(poseStack, collector, paint, light);
+        needle.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 
@@ -204,7 +203,7 @@ final class VehicleMeshes {
             poseStack.scale(0.2f, 1, 1);
             poseStack.translate(-WALL, 0, 0);
         }
-        bench.submit(poseStack, collector, paint, light);
+        bench.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 
@@ -225,7 +224,7 @@ final class VehicleMeshes {
 
     /** As much of it as has been built, from the ground up to {@code height}. */
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, VehicleSpec spec, double height) {
-        body.submitBelow(poseStack, collector, paint, light, (float) height);
+        body.submitBelow(poseStack, collector, paint.coat(), light, (float) height);
         if (cockpit != null) {
             cockpit.submitUnfinished(poseStack, collector, light, (float) height);
         }
@@ -252,7 +251,7 @@ final class VehicleMeshes {
                 if (w.hub().x() < 0) {
                     poseStack.rotate(Axis.YP.rotationDegrees(180.0f));
                 }
-                wheel.submit(poseStack, collector, paint, light);
+                wheel.submit(poseStack, collector, paint.coat(), light);
                 poseStack.popPose();
             }
         }

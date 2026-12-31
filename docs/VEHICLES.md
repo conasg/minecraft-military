@@ -57,6 +57,13 @@ Built, in Modern Engineering. It counts whole litres; there is no liquid block. 
   spreads and the bigger the explosion; jerrycans in the back add to it.
 - `vehiclesNeedFuel` in `config/modern_warfare.json` turns all this off.
 
+## Paint (built)
+
+- Every vehicle leaves the bay in its factory finish: plain green for the army's, grey for planes, drab for helicopters. A
+  Vehicle Paint Kit changes that to woodland, desert or arctic, or back. One kit paints one vehicle of any size.
+- Hold it and right-click a parked vehicle. Planes and the Combat Drone keep a pale belly, helicopters are painted all over.
+- The paint is saved with the vehicle and also shows from far away. Wrecks are black whatever they wore.
+
 ## Built so far
 
 The utility truck: four sprung wheels, driving over natural terrain, two seats in the cab and four on benches in the
@@ -64,7 +71,7 @@ bed, an interior with a working steering wheel, an engine that changes gear, fen
 people knocked aside, and turning it back over with a click. Built by a Vehicle Bay Controller, or placed by command. Vehicles bump into each other. Not
 yet: towing.
 
-It is modelled on the cargo Humvee, in woodland camouflage. The bed has four places, and each takes a person or a
+It is modelled on the cargo Humvee. The bed has four places, and each takes a person or a
 box: chest, barrel, copper chest, shulker box, lead chest or waste barrel. Click the bed with a box to load it, click
 a box to open it, sneak and click with an empty hand to lift it off. Only shulker boxes come off full. Boxes and
 contents are lost if the truck is destroyed. Uranium in the back irradiates people nearby unless it is in lead.

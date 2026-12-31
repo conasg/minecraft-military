@@ -34,6 +34,7 @@ import com.conasg.modernwarfare.core.vehicle.WindowSpec;
 import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
@@ -194,12 +195,16 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private static final EntityDataAccessor<Integer> DATA_CONTROLS =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     /** Whether a plane's wheels are down, or on their way. */
+    private static final EntityDataAccessor<Integer> DATA_PAINT =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_GEAR =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int LIGHTS = 0;
     private static final int WINDOWS = 1;
     /** What flies about inside when a shell just gets through armour. */
     private static final double SPALL = 16;
+    /** Slower than this it stands still, in blocks a second. */
+    private static final double PARKED = 0.3;
     /** What each piece of burning thermite on it does, twice a second, and how near it has to lie. */
     private static final double THERMITE = 1.0;
     private static final double THERMITE_REACH = 0.4;
@@ -731,6 +736,19 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     /** Whether it is an aircraft that is off the ground. */
+    public VehiclePaint paint() {
+        return VehiclePaint.of(entityData.get(DATA_PAINT));
+    }
+
+    public void setPaint(VehiclePaint paint) {
+        entityData.set(DATA_PAINT, paint.ordinal());
+    }
+
+    /** Standing still on the ground, so that somebody can work on it from outside. */
+    public boolean isParked() {
+        return !isFlying() && !isAway() && !falling && body.state().velocity().length() < PARKED;
+    }
+
     public boolean isFlying() {
         return spec.flies() && !onGroundNow();
     }
@@ -2858,6 +2876,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     private InteractionResult use(Player player, InteractionHand hand) {
         boolean jerrycan = player.getItemInHand(hand).is(ModernEngineeringRegistries.JERRYCAN) && !damage.isWreck();
         if (!(level() instanceof ServerLevel level)) {
+            if (player.getItemInHand(hand).getItem() instanceof VehiclePaintKitItem) {
+                return InteractionResult.SUCCESS;
+            }
             return player.getItemInHand(hand).is(ModernWarfareRegistries.DETONATOR) || (!jerrycan && player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()
                     && !VehicleCargo.carries(player.getItemInHand(hand))) ? InteractionResult.PASS : InteractionResult.SUCCESS;
         }
@@ -2868,6 +2889,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (player.getItemInHand(hand).is(ModernWarfareRegistries.DETONATOR)) {
             return InteractionResult.PASS;
+        }
+        if (player.getItemInHand(hand).getItem() instanceof VehiclePaintKitItem kit) {
+            return kit.paint(level, player, player.getItemInHand(hand), this) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
         if (player.getItemInHand(hand).is(ModernWarfareRegistries.C4)) {
             return ChargeItem.stick(level, player, player.getItemInHand(hand), this) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
@@ -3390,6 +3414,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_RAMP, false);
         builder.define(DATA_RADAR, false);
         builder.define(DATA_GEAR, true);
+        builder.define(DATA_PAINT, VehiclePaint.FACTORY.ordinal());
         builder.define(DATA_HOVERS, false);
         builder.define(DATA_CONTROLS, 0);
         builder.define(DATA_AWAY, false);
@@ -3411,6 +3436,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         out.putDouble("Fuel", fuel.litres());
         out.putBoolean("Ramp", isRampDown());
         out.putBoolean("Gear", wantsWheels());
+        out.putString("Paint", paint().id());
         if (remote != null) {
             remote.save(out);
         }
@@ -3456,6 +3482,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         entityData.set(DATA_RAMP, in.getBooleanOr("Ramp", false));
         entityData.set(DATA_GEAR, in.getBooleanOr("Gear", true));
         body.setGear(wantsWheels());
+        setPaint(VehiclePaint.byId(in.getStringOr("Paint", "")));
         in.getIntArray("Fittings").filter(saved -> saved.length == 3)
                 .ifPresent(saved -> fit(saved[LIGHTS], saved[WINDOWS], saved[SMOKE]));
         cargo.load(in);

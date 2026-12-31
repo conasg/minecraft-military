@@ -38,13 +38,13 @@ final class TurbopropMeshes {
     private final ObjEntityMesh disc;
     private final ObjEntityMesh noseLeg;
     private final ObjEntityMesh mainLeg;
-    private final RenderType paint;
+    private final Paintwork paint;
     private final List<WheelSpec> wheels;
     /** Which parts are engines, and how far to the left each of them is. */
     private final int[] engines;
     private final float[] across;
 
-    TurbopropMeshes(ResourceManager resources, VehicleSpec spec, RenderType paint) {
+    TurbopropMeshes(ResourceManager resources, VehicleSpec spec, Paintwork paint) {
         this.left = VehicleMeshes.load(resources, spec.id() + "_wing_left");
         this.right = VehicleMeshes.load(resources, spec.id() + "_wing_right");
         this.blades = VehicleMeshes.load(resources, spec.id() + "_fan");
@@ -64,10 +64,10 @@ final class TurbopropMeshes {
     /** @param broken for each part of the vehicle, 2 if it is gone */
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, double turned, float speed, float gear, int[] broken, boolean leftWing, boolean rightWing) {
         if (leftWing) {
-            left.submit(poseStack, collector, paint, light);
+            left.submit(poseStack, collector, paint.coat(), light);
         }
         if (rightWing) {
-            right.submit(poseStack, collector, paint, light);
+            right.submit(poseStack, collector, paint.coat(), light);
         }
         for (int i = 0; i < engines.length; i++) {
             if (across[i] > 0 ? !leftWing : !rightWing) {
@@ -79,7 +79,7 @@ final class TurbopropMeshes {
             poseStack.pushPose();
             // The two on each wing turn against each other, as on the real one
             poseStack.rotate(Axis.ZP.rotation(turns ? (float) ((i % 2 == 0 ? turned : -turned) % (Math.PI * 2)) + i : i * 0.7f));
-            blades.submit(poseStack, collector, paint, light);
+            blades.submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
             if (turns && speed > BLURS) {
                 poseStack.rotate(Axis.XP.rotationDegrees(90));
@@ -94,7 +94,7 @@ final class TurbopropMeshes {
                 poseStack.pushPose();
                 fold(poseStack, i, gear);
                 poseStack.translate(hub.x(), wheels.get(i).radius(), hub.z());
-                (i == 0 ? noseLeg : mainLeg).submit(poseStack, collector, paint, light);
+                (i == 0 ? noseLeg : mainLeg).submit(poseStack, collector, paint.coat(), light);
                 poseStack.popPose();
             }
         }
@@ -111,8 +111,8 @@ final class TurbopropMeshes {
     }
 
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, int parts, float height) {
-        left.submitBelow(poseStack, collector, paint, light, height);
-        right.submitBelow(poseStack, collector, paint, light, height);
+        left.submitBelow(poseStack, collector, paint.coat(), light, height);
+        right.submitBelow(poseStack, collector, paint.coat(), light, height);
         if (height > HUB_Y + RADIUS) {
             submit(poseStack, collector, light, 0, 0, 1, new int[parts], true, true);
         }

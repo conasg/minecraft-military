@@ -19,12 +19,12 @@ from mathutils import Matrix, Vector  # noqa: E402
 from aircraft_kit import armchair, bars, beam, skin, smooth_wheel  # noqa: E402
 from cockpit_kit import cable, inside_sheet, moving_parts, panel_mesh, place_moving, read_layout  # noqa: E402
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
-from vehicle_kit import Hide, Livery, buckle, burn, icon, one_colour, quad, rim, span, window_panes  # noqa: E402
+from vehicle_kit import finishes, Hide, Livery, buckle, burn, icon, one_colour, quad, rim, span, window_panes  # noqa: E402
 
 GREY, DARK, STEEL = "8b9298", "6d747a", "43474a"
 SEED = 3939
 Y = 504
-LIVERY = Livery((-6.8, 7.6), (0.9, 4.6), 4.4, {"side": (0, 0), "top": (0, 150), "front": (580, 0), "rear": (580, 150)})
+LIVERY = Livery((-6.8, 7.6), (0.9, 4.6), 4.4, {"side": (0, 0), "top": (0, 150), "front": (580, 0), "rear": (580, 150), "belly": (580, 302, 288, 176)})
 
 # Shared with Vehicles.GRIPEN
 MAIN_WHEEL, NOSE_WHEEL = (1.2, 0.33, -0.7), (0, 0.24, 4.5)
@@ -131,6 +131,7 @@ def details(s: Sheet) -> None:
         outline("top", -1.6, 0.50 if side > 0 else -0.92, 1.1, 0.42, 0.76)
         for i in range(5):
             spot("top", -2.9 + i * 0.10, 0.52 if side > 0 else -0.90, 0.05, 0.38, 0.6)
+    LIVERY.underside()
 
 
 # --- The outside --------------------------------------------------------------------------------
@@ -488,6 +489,7 @@ def main() -> None:
     for part in [hull, *stores, *wings, *(m for m, _ in moves), yoke, cabin, tyre, bare, ruin, *glass]:
         part.export(entity / f"{part.name}.obj")
     s.save(textures / "gripen.png")
+    finishes("gripen", paint, swap={}, broad=1.5)
     lined.save(textures / "gripen_inside.png")
     ruin.sheet.save(textures / "gripen_wreck.png")
     if "preview" not in sys.argv:

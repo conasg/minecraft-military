@@ -70,7 +70,7 @@ final class ArmsMeshes {
     }
 
     private final ArmsSpec spec;
-    private final RenderType paint;
+    private final Paintwork paint;
     /** Null without a gun. */
     @Nullable
     private final ObjEntityMesh mount;
@@ -86,7 +86,7 @@ final class ArmsMeshes {
     private final ObjEntityMesh rocket;
     private final Map<ShellKind, Store> stores = new EnumMap<>(ShellKind.class);
 
-    ArmsMeshes(ResourceManager resources, String vehicle, ArmsSpec spec, RenderType paint) {
+    ArmsMeshes(ResourceManager resources, String vehicle, ArmsSpec spec, Paintwork paint) {
         this.spec = spec;
         this.paint = paint;
         mount = spec.gun().filter(g -> !g.isFixed()).map(g -> VehicleMeshes.load(resources, vehicle + "_gun_mount")).orElse(null);
@@ -120,7 +120,7 @@ final class ArmsMeshes {
             poseStack.rotate(Axis.YP.rotationDegrees((float) (door.facing() + (known ? pose.doorTurns[i] : 0))));
             poseStack.rotate(Axis.XP.rotationDegrees((float) -(known ? pose.doorRaises[i] : 0)));
             poseStack.translate(0, 0, known ? -DOOR_KICK * pose.doorKicks[i] : 0);
-            doorGun.submit(poseStack, collector, paint, light);
+            doorGun.submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
         }
         spec.pods().ifPresent(built -> submitPods(poseStack, collector, light, pose, built));
@@ -144,10 +144,10 @@ final class ArmsMeshes {
     private void submitGun(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose, ArmsSpec.Gun built) {
         at(poseStack, built.pivot());
         poseStack.rotate(Axis.YP.rotationDegrees((float) pose.turn));
-        Objects.requireNonNull(mount).submit(poseStack, collector, paint, light);
+        Objects.requireNonNull(mount).submit(poseStack, collector, paint.coat(), light);
         poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.raise));
         poseStack.translate(0, 0, -KICK * pose.kicked);
-        Objects.requireNonNull(gun).submit(poseStack, collector, paint, light);
+        Objects.requireNonNull(gun).submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 
@@ -156,12 +156,12 @@ final class ArmsMeshes {
         for (int i = 0; i < pods; i++) {
             at(poseStack, built.pivots().get(i));
             poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.podRaise));
-            Objects.requireNonNull(pod).submit(poseStack, collector, paint, light);
+            Objects.requireNonNull(pod).submit(poseStack, collector, paint.coat(), light);
             int left = (pose.rockets + (pods - i) % pods) / pods;
             for (int tube = 0; tube < Math.min(left, TUBES.length); tube++) {
                 poseStack.pushPose();
                 poseStack.translate(TUBES[tube][0], TUBES[tube][1], built.length());
-                Objects.requireNonNull(rocket).submit(poseStack, collector, paint, light);
+                Objects.requireNonNull(rocket).submit(poseStack, collector, paint.coat(), light);
                 poseStack.popPose();
             }
             poseStack.popPose();

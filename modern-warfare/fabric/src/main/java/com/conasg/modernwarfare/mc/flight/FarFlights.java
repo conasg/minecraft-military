@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.flight;
 
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.sensing.FarShape;
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.mc.BallisticMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.GravityBombEntity;
@@ -130,7 +131,7 @@ public final class FarFlights {
             return null;
         }
         Quat turn = vehicle.state().rotation();
-        return new FarFlightsPayload.Far(vehicle.getId(), shape, vehicle.burner() > 0, vehicle.isLit(), falling, vehicle.position(), Conv.mc(vehicle.state().velocity()),
+        return new FarFlightsPayload.Far(vehicle.getId(), shape, shape == FarShape.WRECK ? VehiclePaint.FACTORY : vehicle.paint(), vehicle.burner() > 0, vehicle.isLit(), falling, vehicle.position(), Conv.mc(vehicle.state().velocity()),
                 new Quaternionf((float) turn.x(), (float) turn.y(), (float) turn.z(), (float) turn.w()));
     }
 
@@ -141,7 +142,7 @@ public final class FarFlights {
         }
         Quaternionf turn = missileTurn(missile.getYRot(), missile.getXRot());
         boolean rocket = shape.isRocket();
-        return new FarFlightsPayload.Far(missile.getId(), shape, rocket && missile.isMotorBurning(), false, false, missile.position(), missile.getDeltaMovement().scale(20), turn);
+        return new FarFlightsPayload.Far(missile.getId(), shape, VehiclePaint.FACTORY, rocket && missile.isMotorBurning(), false, false, missile.position(), missile.getDeltaMovement().scale(20), turn);
     }
 
     /** As CruiseMissileRenderer turns it. In degrees. */

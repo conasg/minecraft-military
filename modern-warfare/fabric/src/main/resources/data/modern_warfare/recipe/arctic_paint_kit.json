@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ABC",
+    "ABC",
+    "IHI"
+  ],
+  "key": {
+    "A": "minecraft:white_dye",
+    "B": "minecraft:light_gray_dye",
+    "C": "minecraft:gray_dye",
+    "I": "#c:ingots/iron",
+    "H": "minecraft:hopper"
+  },
+  "result": {
+    "id": "modern_warfare:arctic_paint_kit",
+    "count": 2
+  }
+}

@@ -23,9 +23,9 @@ final class PropMeshes {
     private final ObjEntityMesh right;
     private final ObjEntityMesh blades;
     private final ObjEntityMesh disc;
-    private final RenderType paint;
+    private final Paintwork paint;
 
-    PropMeshes(ResourceManager resources, String vehicle, RenderType paint) {
+    PropMeshes(ResourceManager resources, String vehicle, Paintwork paint) {
         this.left = VehicleMeshes.load(resources, vehicle + "_wing_left");
         this.right = VehicleMeshes.load(resources, vehicle + "_wing_right");
         this.blades = VehicleMeshes.load(resources, vehicle + "_fan");
@@ -35,16 +35,16 @@ final class PropMeshes {
 
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, double turned, float speed, boolean leftWing, boolean rightWing) {
         if (leftWing) {
-            left.submit(poseStack, collector, paint, light);
+            left.submit(poseStack, collector, paint.coat(), light);
         }
         if (rightWing) {
-            right.submit(poseStack, collector, paint, light);
+            right.submit(poseStack, collector, paint.coat(), light);
         }
         poseStack.pushPose();
         poseStack.translate(0, PROP_Y, PROP_Z);
         poseStack.pushPose();
         poseStack.rotate(Axis.ZP.rotation((float) (turned % (Math.PI * 2))));
-        blades.submit(poseStack, collector, paint, light);
+        blades.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
         if (speed > BLURS) {
             poseStack.rotate(Axis.XP.rotationDegrees(90));
@@ -55,8 +55,8 @@ final class PropMeshes {
     }
 
     void submitUnfinished(PoseStack poseStack, SubmitNodeCollector collector, int light, float height) {
-        left.submitBelow(poseStack, collector, paint, light, height);
-        right.submitBelow(poseStack, collector, paint, light, height);
+        left.submitBelow(poseStack, collector, paint.coat(), light, height);
+        right.submitBelow(poseStack, collector, paint.coat(), light, height);
         if (height > PROP_Y + RADIUS) {
             submit(poseStack, collector, light, 0, 0, false, false);
         }

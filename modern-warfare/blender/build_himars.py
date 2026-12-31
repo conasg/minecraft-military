@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 from cockpit_kit import (cable, chair, export_moving, extinguisher, handle, headset, inside_sheet, lamp, note, on_panel,  # noqa: E402
                          panel_mesh, place_moving, read_layout)
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render, rgb  # noqa: E402
-from vehicle_kit import (CANVAS, RUBBER, STEEL, Hide, Livery, buckle, burn, dashboard, one_colour,  # noqa: E402
+from vehicle_kit import (finishes, CANVAS, RUBBER, STEEL, Hide, Livery, buckle, burn, dashboard, one_colour,  # noqa: E402
                          rim, steering_wheel, wheel, window_panes)
 
 GREEN, DARK, LIGHT = "4d553e", "3a4130", "626a50"
@@ -899,6 +899,7 @@ def main() -> None:
         new_scene()
     icons()
     image = sheet.save(ASSETS / "textures" / "entity" / "himars.png")
+    finishes("himars", paint, swap={GREEN: 1.0, DARK: 0.72, LIGHT: 1.12, "464e38": 0.85}, patterned={"cage_side": (GREEN, 32), "cage_top": (GREEN, 32)})
     scorched = burnt.save(ASSETS / "textures" / "entity" / "himars_wreck.png")
     pod_image = podded.save(ASSETS / "textures" / "entity" / "rocket_pod.png")
     lining = lined.save(ASSETS / "textures" / "entity" / "himars_inside.png")

@@ -69,7 +69,7 @@ final class TurretGunMeshes {
     }
 
     private final TurretSpec spec;
-    private final RenderType paint;
+    private final Paintwork paint;
     private final RenderType burnt;
     private final ObjEntityMesh turret;
     private final ObjEntityMesh mount;
@@ -91,7 +91,7 @@ final class TurretGunMeshes {
     private final ObjEntityMesh mountWreck;
     private final ObjEntityMesh barrelWreck;
 
-    TurretGunMeshes(ResourceManager resources, String vehicle, TurretSpec spec, RenderType paint, RenderType burnt) {
+    TurretGunMeshes(ResourceManager resources, String vehicle, TurretSpec spec, Paintwork paint, RenderType burnt) {
         this.spec = spec;
         this.paint = paint;
         this.burnt = burnt;
@@ -114,7 +114,7 @@ final class TurretGunMeshes {
     }
 
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, Pose pose) {
-        submit(poseStack, collector, light, pose, pose.raise, paint, turret, mount, barrel);
+        submit(poseStack, collector, light, pose, pose.raise, paint.coat(), turret, mount, barrel);
         submitTow(poseStack, collector, light, pose);
         submitLoading(poseStack, collector, light, pose);
         submitRadar(poseStack, collector, light, pose);
@@ -131,10 +131,10 @@ final class TurretGunMeshes {
         toRing(poseStack, pose);
         poseStack.translate(at.foot().x(), at.foot().y(), at.foot().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) (-SearchRadar.FOLDED * (1 - smooth))));
-        arm.submit(poseStack, collector, paint, light);
+        arm.submit(poseStack, collector, paint.coat(), light);
         poseStack.translate(0, at.arm(), 0);
         poseStack.rotate(Axis.YP.rotationDegrees((float) pose.radarSpin));
-        antenna.submit(poseStack, collector, paint, light);
+        antenna.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
     }
 
@@ -153,12 +153,12 @@ final class TurretGunMeshes {
         poseStack.rotate(Axis.XP.rotationDegrees((float) (-at.tip(pose.raise) * smooth)));
         poseStack.translate(-at.pivot().x(), -at.pivot().y(), -at.pivot().z());
         poseStack.rotate(Axis.ZP.rotationDegrees((float) (90 * smooth)));
-        tow.submit(poseStack, collector, paint, light);
+        tow.submit(poseStack, collector, paint.coat(), light);
         for (int tube = 0; tube < pose.missiles; tube++) {
             Vec3 middle = at.folded(tube);
             poseStack.pushPose();
             poseStack.translate(middle.x(), middle.y(), middle.z());
-            towRound.submit(poseStack, collector, paint, light);
+            towRound.submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
         }
         poseStack.popPose();
@@ -188,7 +188,7 @@ final class TurretGunMeshes {
         poseStack.translate(spec.trunnion().x(), spec.trunnion().y(), spec.trunnion().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.raise));
         poseStack.translate(at.breech().x(), at.breech().y() - DROP * open, at.breech().z() - pose.kicked);
-        breech.submit(poseStack, collector, paint, light);
+        breech.submit(poseStack, collector, paint.coat(), light);
         poseStack.popPose();
         ObjEntityMesh round = rounds.get(pose.round);
         if (round != null && pose.any && pose.loaded > OPEN && pose.loaded < IN + 0.02) {
@@ -201,7 +201,7 @@ final class TurretGunMeshes {
             poseStack.translate(now.x(), now.y(), now.z());
             poseStack.rotate(Axis.YP.rotationDegrees((float) (-24 * Math.sin(Math.PI * carried))));
             poseStack.rotate(Axis.XP.rotationDegrees((float) (-pose.raise * carried)));
-            round.submit(poseStack, collector, paint, light);
+            round.submit(poseStack, collector, paint.coat(), light);
         }
         poseStack.popPose();
     }
@@ -242,11 +242,11 @@ final class TurretGunMeshes {
         double pivot = at.y() + spec.trunnion().y();
         poseStack.pushPose();
         poseStack.translate(at.x(), at.y(), at.z());
-        turret.submitBelow(poseStack, collector, paint, light, (float) (height - at.y()));
+        turret.submitBelow(poseStack, collector, paint.coat(), light, (float) (height - at.y()));
         if (height > pivot) {
             poseStack.translate(spec.trunnion().x(), spec.trunnion().y(), spec.trunnion().z());
-            mount.submit(poseStack, collector, paint, light);
-            submitBarrels(poseStack, collector, paint, light, barrel, new Pose());
+            mount.submit(poseStack, collector, paint.coat(), light);
+            submitBarrels(poseStack, collector, paint.coat(), light, barrel, new Pose());
         }
         poseStack.popPose();
         if (height > pivot) {

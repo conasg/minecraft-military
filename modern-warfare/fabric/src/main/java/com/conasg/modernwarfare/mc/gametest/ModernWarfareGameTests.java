@@ -195,6 +195,7 @@ public final class ModernWarfareGameTests {
         reg("vehicle_feels_a_blast", vehicleGameTests::vehicleFeelsABlast);
         reg("vehicle_wreck_is_mined_for_iron", vehicleGameTests::vehicleWreckIsMinedForIron);
         reg("vehicle_carries_cargo", vehicleGameTests::vehicleCarriesCargo);
+        reg("vehicle_takes_paint", vehicleGameTests::vehicleTakesPaint);
         reg("vehicle_bay_builds_a_truck", vehicleGameTests::vehicleBayBuildsATruck);
         reg("vehicle_boat_is_built_on_water_and_sinks", vehicleGameTests::boatIsBuiltOnWaterAndSinksAsAWreck);
         reg("vehicle_boat_is_pushed_off_the_beach", vehicleGameTests::boatIsPushedOffTheBeach);

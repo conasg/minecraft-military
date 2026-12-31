@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.server.packs.resources.ResourceManager;
 
@@ -24,9 +23,9 @@ final class BoatMeshes {
     private static final float RIM = 0.86f;
 
     private final ObjEntityMesh motor;
-    private final RenderType paint;
+    private final Paintwork paint;
 
-    BoatMeshes(ResourceManager resources, String id, RenderType paint) {
+    BoatMeshes(ResourceManager resources, String id, Paintwork paint) {
         this.motor = VehicleMeshes.load(resources, id + "_outboard");
         this.paint = paint;
     }
@@ -38,7 +37,7 @@ final class BoatMeshes {
             poseStack.translate(side * APART, POST_Y, POST_Z);
             // The screw swings to the side that the bow turns to, and pushes the stern the other way
             poseStack.rotate(Axis.YP.rotation(-turned));
-            motor.submit(poseStack, collector, paint, light);
+            motor.submit(poseStack, collector, paint.coat(), light);
             poseStack.popPose();
         }
     }
