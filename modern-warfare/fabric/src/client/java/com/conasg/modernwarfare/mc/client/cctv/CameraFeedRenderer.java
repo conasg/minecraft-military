@@ -175,6 +175,11 @@ final class CameraFeedRenderer {
         return drawing != null;
     }
 
+    /** How far the camera whose picture is being drawn shows creatures and vehicles, or -1 while none is. */
+    static double drawingRange() {
+        return drawing == null ? -1 : drawing.flies() ? drawing.viewNow().range() : drawing.view.range();
+    }
+
     static void draw(CameraFeed feed) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = feed.level;

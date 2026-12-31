@@ -249,7 +249,7 @@ public final class BlastPostEffect {
 
     /** Whether something needs {@link #keepSolidDepth}, such as clouds to draw. */
     public static boolean wantsSolidDepth() {
-        return solidDepthSupplier.getAsBoolean() || FarThings.isWanted() || !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
+        return solidDepthSupplier.getAsBoolean() || FarThings.isWantedAnywhere() || !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
     }
 
     /**
@@ -339,7 +339,7 @@ public final class BlastPostEffect {
         boolean hasGas = !ClientGasVolumeManager.isEmpty();
         List<HeatHaze.Jet> jets = HeatHaze.drain(camPos);
         Light light = light(partialTick);
-        boolean farThings = !remote && FarThings.prepare(new FarThings.View(camPos, partialTick,
+        boolean farThings = FarThings.prepare(remote, new FarThings.View(camPos, partialTick,
                 2.0 / (levelProj.m11() * Math.max(1, mainTarget.height)), light.x, light.y, light.z, light.day));
         if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty() && jets.isEmpty() && !farThings) {
             return false;

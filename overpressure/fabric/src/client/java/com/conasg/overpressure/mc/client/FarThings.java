@@ -27,7 +27,7 @@ public final class FarThings {
                         float sunX, float sunY, float sunZ, float dayLight, boolean thermal) {}
 
     /**
-     * Where the player looks from, and by which light.
+     * Where the player or a camera looks from, and by which light.
      *
      * @param dot how large a dot on the screen is, seen one block away
      */
@@ -47,6 +47,8 @@ public final class FarThings {
     @Nullable
     private static Painter painter;
     private static boolean wanted;
+    private static boolean wantedByPlayer;
+    private static boolean wantedByCamera;
 
     private FarThings() {}
 
@@ -54,15 +56,26 @@ public final class FarThings {
         painter = one;
     }
 
-    static boolean prepare(View view) {
+    /** @param remote for a camera's screen, not for the player's own eyes */
+    static boolean prepare(boolean remote, View view) {
         Painter one = painter;
         wanted = one != null && one.prepare(view);
+        if (remote) {
+            wantedByCamera = wanted;
+        } else {
+            wantedByPlayer = wanted;
+        }
         return wanted;
     }
 
-    /** Whether there was something in the last frame. */
+    /** Whether there is something in the picture that is being drawn. */
     static boolean isWanted() {
         return wanted;
+    }
+
+    /** Whether there was something in any of the last pictures. */
+    static boolean isWantedAnywhere() {
+        return wantedByPlayer || wantedByCamera;
     }
 
     static boolean isAnyBetween(double from, double to) {

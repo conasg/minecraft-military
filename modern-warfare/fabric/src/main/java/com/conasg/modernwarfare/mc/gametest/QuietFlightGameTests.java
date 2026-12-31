@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.gametest;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernengineering.core.CableType;
 import com.conasg.modernwarfare.core.FlightStatus;
+import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.sensing.FarShape;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
@@ -13,6 +14,8 @@ import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.CruiseMissileItem;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.QuietFlights;
+import com.conasg.modernwarfare.mc.cctv.FeedSessions;
+import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FarFlights;
 import com.conasg.modernwarfare.mc.flight.FarFlightsPayload;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
@@ -208,13 +211,14 @@ final class QuietFlightGameTests {
             FarShape seenFarther = sees(level, farther, Vec3.atCenterOf(stand).add(0, 0, 3000), missile);
             int sight = level.getServer().getPlayerList().getViewDistance() * 16;
             FarShape seenBeside = sees(level, beside, missile.position().add(0, 0, sight * 0.4), missile);
+            boolean loaded = isLoaded(level, missile.getX(), missile.getZ()); // before the wall, whose land may bring other land with it
             level.getChunk(stand);
             for (BlockPos wall : BlockPos.betweenClosed(stand.offset(-20, -10, -3), stand.offset(20, 25, -3))) {
                 level.setBlock(wall, Blocks.STONE.defaultBlockState(), 2);
             }
             FarShape hidden = sees(level, behindAWall, Vec3.atCenterOf(stand), missile);
             wrong[0] = seen != FarShape.CRUISE ? "from 900 blocks it should be seen, not " + seen
-                    : isLoaded(level, missile.getX(), missile.getZ()) ? "no land should be loaded for that"
+                    : loaded ? "no land should be loaded for that"
                     : seenFarther != null ? "nobody sees so small a thing from 3900 blocks"
                     : seenBeside != null ? "from this close the game shows the real one, which it does up to " + sight
                     : hidden != null ? "a wall should hide it" : "";
@@ -265,6 +269,23 @@ final class QuietFlightGameTests {
         FarShape seen = FarFlights.seenBy(level, player).stream().filter(one -> one.id() == vehicle.getId()).map(FarFlightsPayload.Far::shape).findFirst().orElse(null);
         player.setPos(before);
         return seen;
+    }
+
+    /** Somebody far away who watches a camera sees what the camera sees. */
+    public void cameraSeesFireFromAfar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VehicleEntity truck = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, level, Vehicles.UTILITY_TRUCK);
+        truck.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 1, 6))), 0.0f);
+        level.addFreshEntity(truck);
+        ServerPlayer player = connectedPlayer(helper);
+        Vec3 away = truck.position().add(20_000, 100, 0);
+        BlockPos camera = truck.blockPosition().above(300);
+        helper.startSequence().thenExecuteAfter(5, () -> truck.hurtServer(level, level.damageSources().lava(), 1000)).thenExecuteAfter(2, () -> {
+            check(seesVehicle(level, player, away, truck) == null, "nobody sees that far");
+            FeedSessions.watch(player, camera, new CameraView(Conv.core(Vec3.atCenterOf(camera)), 0, 80, 60, 1.78, 96));
+            check(seesVehicle(level, player, away, truck) == FarShape.WRECK, "the camera above it should show the fire");
+            truck.discard();
+        }).thenSucceed();
     }
 
     /** What the game's own explosions leave behind reaches those who are too far away to see it. */

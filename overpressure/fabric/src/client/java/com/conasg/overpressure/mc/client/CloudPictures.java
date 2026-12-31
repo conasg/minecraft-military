@@ -629,7 +629,7 @@ final class CloudPictures {
     private void draw(FarThings.Frame frame, GpuTextureView clean, int first, int end, double farthest, double nearest) {
         double last = farthest;
         int drawn = first;
-        boolean far = this == PLAYER && !frame.thermal(); // for thermal sights they come last
+        boolean far = !frame.thermal(); // for thermal sights they come last
         if (far && FarThings.isWanted()) {
             for (int i = first; i < end; i++) {
                 double here = distances.get(i);

@@ -276,7 +276,8 @@ final class FarSmoke {
      */
     boolean gather(Vec3 eye, double now, double dot, float day, float sunX, float sunY, float sunZ, float rain) {
         double dt = Double.isNaN(before) ? 0 : Math.clamp(now - before, 0.0, 0.25);
-        before = now;
+        before = Double.isNaN(before) ? now : Math.max(before, now); // cameras are drawn in the same frame
+        before = before - now > 1 ? now : before; // another world
         smoke.quads.clear();
         glow.quads.clear();
         smoulder(eye, now);

@@ -3,6 +3,7 @@ package com.conasg.overpressure.mc.network;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
@@ -25,12 +26,20 @@ public final class RemoteViews {
 
     /** Squared distance to a point from the nearest place the player is watching from. */
     public static double distanceSq(ServerPlayer player, double x, double y, double z) {
-        double best = player.distanceToSqr(x, y, z);
-        for (Function<ServerPlayer, List<Vec3>> source : SOURCES) {
-            for (Vec3 eye : source.apply(player)) {
-                best = Math.min(best, eye.distanceToSqr(x, y, z));
-            }
+        double best = Double.MAX_VALUE;
+        for (Vec3 eye : eyes(player)) {
+            best = Math.min(best, eye.distanceToSqr(x, y, z));
         }
         return best;
+    }
+
+    /** Everywhere the player is watching from. Their own eyes come first. */
+    public static List<Vec3> eyes(ServerPlayer player) {
+        List<Vec3> all = new ArrayList<>();
+        all.add(player.getEyePosition());
+        for (Function<ServerPlayer, List<Vec3>> source : SOURCES) {
+            all.addAll(source.apply(player));
+        }
+        return all;
     }
 }

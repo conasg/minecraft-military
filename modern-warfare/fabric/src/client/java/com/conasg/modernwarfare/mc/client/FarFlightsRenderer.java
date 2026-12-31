@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.sensing.FarTrail;
 import com.conasg.modernwarfare.core.vehicle.Beacon;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FarFlights;
 import com.conasg.modernwarfare.mc.flight.FarFlightsPayload;
@@ -94,6 +95,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
     private static final double SMALLEST_FLAME = 1.6;
     private static final int MOST = 256;
     private static final int SLOT = 256;
+    private static final int MOST_SIZES = 5;
 
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
             .withUniform("SolidDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -144,6 +146,8 @@ final class FarFlightsRenderer implements FarThings.Painter {
         private boolean lit;
         private boolean falling;
         private double strength;
+        /** Comes and goes with the news of it, whether the real one is there or not. */
+        private double fresh;
         private double drawnAt;
         private Vec3 shown;
         private Vec3 gap = Vec3.ZERO;
@@ -189,6 +193,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
             double wanted = one != null ? lostInFog(shown.distanceTo(Minecraft.getInstance().gameRenderer.mainCamera().position())) : isKnown(now) ? 1 : 0;
             double by = gone && one == null ? step / FADES * 4 : step / FADES;
             strength += Math.clamp(wanted - strength, -by, by);
+            fresh += Math.clamp((one != null || isKnown(now) ? 1 : 0) - fresh, -by, by);
         }
 
         private boolean isKnown(double now) {
@@ -220,8 +225,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
     private boolean written;
     @Nullable
     private GpuBuffer uniforms;
-    @Nullable
-    private TextureTarget depth;
+    private final Map<Long, TextureTarget> depths = new HashMap<>();
 
     private final FarSmoke smoke = new FarSmoke();
 
@@ -260,7 +264,8 @@ final class FarFlightsRenderer implements FarThings.Painter {
 
     // --- What there is to draw -----------------------------------------------------------------
 
-    private record Placed(Flight flight, Vec3 at, double distance) {
+    /** @param strength 0 to 1, as the real one may be there too */
+    private record Placed(Flight flight, Vec3 at, double distance, double strength) {
     }
 
     private List<Placed> placed = List.of();
@@ -286,8 +291,9 @@ final class FarFlightsRenderer implements FarThings.Painter {
             smoke.clear();
         }
         LocalPlayer player = Minecraft.getInstance().player;
-        boolean blind = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.fogType != FogType.NONE
-                || (player != null && (player.hasEffect(MobEffects.BLINDNESS) || player.hasEffect(MobEffects.DARKNESS)));
+        double range = CameraFeeds.drawingRange();
+        boolean blind = range < 0 && (Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.fogType != FogType.NONE
+                || (player != null && (player.hasEffect(MobEffects.BLINDNESS) || player.hasEffect(MobEffects.DARKNESS))));
         double now = now(level, partialTick);
         List<Placed> all = new ArrayList<>();
         flights.entrySet().removeIf(e -> {
@@ -297,9 +303,11 @@ final class FarFlightsRenderer implements FarThings.Painter {
             if (real == null && !flight.isKnown(now) && flight.strength <= 0) {
                 return true;
             }
-            smoke(e.getKey(), flight, level, eye, now, partialTick);
-            if (flight.strength > 0 && !blind && flight.shape.hasHull()) {
-                all.add(new Placed(flight, flight.shown, flight.shown.distanceTo(eye)));
+            double distance = flight.shown.distanceTo(eye);
+            double strength = range < 0 ? flight.strength : onScreen(flight, distance, range);
+            smoke(e.getKey(), flight, strength, level, eye, now, partialTick);
+            if (strength > 0 && !blind && flight.shape.hasHull()) {
+                all.add(new Placed(flight, flight.shown, distance, strength));
             }
             return false;
         });
@@ -313,8 +321,14 @@ final class FarFlightsRenderer implements FarThings.Painter {
 
     private boolean smoky;
 
+    /** A camera shows the real one only so far, and then all at once no more. So this one is there before that. */
+    private static double onScreen(Flight flight, double distance, double range) {
+        double beyond = flight.real ? Math.clamp((distance / range - 0.8) / 0.15, 0.0, 1.0) : 1;
+        return beyond * Math.min(1, flight.fresh);
+    }
+
     /** The smoke behind one of them, or over it, and what shines on it. */
-    private void smoke(int id, Flight flight, ClientLevel level, Vec3 eye, double now, float partialTick) {
+    private void smoke(int id, Flight flight, double strength, ClientLevel level, Vec3 eye, double now, float partialTick) {
         if (!flight.isKnown(now)) {
             return;
         }
@@ -322,22 +336,22 @@ final class FarFlightsRenderer implements FarThings.Painter {
         if (flight.shape == FarShape.WRECK) {
             smoke.trail(id, FarTrail.Kind.WRECK, at.add(0, 1.5, 0), 1, 1, eye, now);
             double flicker = 0.8 + 0.2 * Math.sin(now * 13 + id) * Math.sin(now * 7.3);
-            smoke.lamp(at.add(0, 1.8, 0), 0xFF6A1C, 5.5, flight.strength * flicker);
-            smoke.lamp(at.add(0, 5, 0), 0xC23C08, 26, 0.35 * flight.strength * flicker); // on the haze and smoke round it
+            smoke.lamp(at.add(0, 1.8, 0), 0xFF6A1C, 5.5, strength * flicker);
+            smoke.lamp(at.add(0, 5, 0), 0xC23C08, 26, 0.35 * strength * flicker); // on the haze and smoke round it
             return;
         }
         smoke.trail(id, FarTrail.Kind.FALLING, at, 1, flight.falling ? 1 : 0, eye, now);
         if (flight.falling) {
-            smoke.lamp(at, 0xFF7420, 5, flight.strength * (0.85 + 0.15 * Math.sin(now * 23 + id)));
+            smoke.lamp(at, 0xFF7420, 5, strength * (0.85 + 0.15 * Math.sin(now * 23 + id)));
         }
         if (flight.shape.isRocket()) {
             Vec3 way = Conv.mc(flight.turn.rotate(new com.conasg.modernwarfare.core.math.Vec3(0, 0, 1)));
             smoke.trail(id, FarTrail.Kind.ROCKET, at.add(way.scale(flight.shape.length() * 0.5)), Math.clamp(flight.shape.length() / 5, 0.7, 1.4), flight.burning ? 1 : 0, eye, now);
         }
-        if (flight.lit && flight.strength > 0) {
+        if (flight.lit && strength > 0) {
             for (Beacon lamp : lamps(flight.shape)) {
                 if (AirfieldLights.isOn(lamp, id, level.getGameTime() + partialTick)) {
-                    smoke.lamp(at.add(Conv.mc(flight.turn.rotate(lamp.at()))), lamp.colour(), lamp.every() > 0 ? 1.5 : 0.8, flight.strength * (lamp.every() > 0 ? 1 : 0.7));
+                    smoke.lamp(at.add(Conv.mc(flight.turn.rotate(lamp.at()))), lamp.colour(), lamp.every() > 0 ? 1.5 : 0.8, strength * (lamp.every() > 0 ? 1 : 0.7));
                 }
             }
         }
@@ -420,7 +434,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
             }
             double dots = one.flight.shape.length() / (one.distance * dot);
             double larger = Math.max(1, SMALLEST / dots);
-            double alpha = one.flight.strength * (1 - RAIN_HIDES * level.getRainLevel(frame.partialTick())) * Math.max(FAINTEST, 1 / larger);
+            double alpha = one.strength * (1 - RAIN_HIDES * level.getRainLevel(frame.partialTick())) * Math.max(FAINTEST, 1 / larger);
             Quat turn = one.flight.turn;
             Matrix4f model = new Matrix4f()
                     .translation((float) (one.at.x - frame.eye().x), (float) (one.at.y - frame.eye().y), (float) (one.at.z - frame.eye().z))
@@ -433,7 +447,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
             staging.position(start + 192);
             staging.putFloat(frame.sunX()).putFloat(frame.sunY()).putFloat(frame.sunZ()).putFloat(frame.dayLight());
             staging.putFloat((float) alpha).putFloat(frame.zeroToOne() ? 1 : 0)
-                    .putFloat((float) Math.max(FLAME, SMALLEST_FLAME * dot * one.distance)).putFloat((float) (one.flight.strength * glare(one, mesh, model)));
+                    .putFloat((float) Math.max(FLAME, SMALLEST_FLAME * dot * one.distance)).putFloat((float) (one.strength * glare(one, mesh, model)));
             staging.putFloat(mesh.flame.x).putFloat(mesh.flame.y).putFloat(mesh.flame.z).putFloat((float) (one.flight.real ? OWN_HULL : 0));
             all.add(new Seen(mesh, one.distance, all.size(), one.flight.burning));
         }
@@ -513,16 +527,18 @@ final class FarFlightsRenderer implements FarThings.Painter {
         }
     }
 
-    /** Which of their own faces is nearer. The game's own depth is too coarse out there. */
+    /** Which of their own faces is nearer. The game's own depth is too coarse out there. One for each size of picture. */
     @Nullable
     private GpuTextureView depthView(int width, int height) {
-        TextureTarget own = depth;
-        if (own == null || own.width != width || own.height != height) {
-            if (own != null) {
-                own.destroyBuffers();
+        long size = (long) width << 32 | height;
+        TextureTarget own = depths.get(size);
+        if (own == null) {
+            if (depths.size() >= MOST_SIZES) { // somebody has resized the window
+                depths.values().forEach(TextureTarget::destroyBuffers);
+                depths.clear();
             }
             own = new TextureTarget("Far Flights Depth", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
-            depth = own;
+            depths.put(size, own);
         }
         return own.getDepthTextureView();
     }

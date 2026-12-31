@@ -42,16 +42,8 @@ public final class FarFlights {
     private static final int LOOKS_EVERY = 20;
     /** From this part of the way to where the game's own entities end. Both are there for a while, so that one can fade into the other. */
     private static final double OVERLAP = 0.6;
-    /** Somebody walking up to a ridge must not wait for what appears over it. */
-    private static final double OVER_THE_EDGE = 8;
 
-    private record Pair(UUID player, int flight) {
-    }
-
-    private record Look(long time, boolean clear) {
-    }
-
-    private static final Map<Pair, Look> LOOKS = new HashMap<>();
+    private static final FarSight SIGHT = new FarSight(LOOKS_EVERY);
     /** Players who still see something. */
     private static final Set<UUID> TOLD = new HashSet<>();
 
@@ -62,7 +54,7 @@ public final class FarFlights {
         PayloadTypeRegistry.clientboundPlay().register(FarFlightsPayload.TYPE, FarFlightsPayload.CODEC);
         ServerTickEvents.END_LEVEL_TICK.register(FarFlights::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            LOOKS.clear();
+            SIGHT.clear();
             TOLD.clear();
         });
     }
@@ -73,7 +65,7 @@ public final class FarFlights {
             return;
         }
         if (now % 200 == 0) {
-            LOOKS.values().removeIf(look -> now - look.time > 2L * LOOKS_EVERY || now < look.time);
+            SIGHT.forgetOld(now);
         }
         List<FarFlightsPayload.Far> flying = flying(level);
         KnownLandSight sight = new KnownLandSight(level);
@@ -95,32 +87,19 @@ public final class FarFlights {
     }
 
     private static List<FarFlightsPayload.Far> seenBy(ServerLevel level, ServerPlayer player, List<FarFlightsPayload.Far> flying, KnownLandSight sight) {
-        double near = level.getServer().getPlayerList().getViewDistance() * 16 * OVERLAP;
+        double near = Math.max(FarSight.ALWAYS_NEAR, level.getServer().getPlayerList().getViewDistance() * 16 * OVERLAP);
         List<FarFlightsPayload.Far> seen = new ArrayList<>();
         Entity own = player.getRootVehicle();
         for (FarFlightsPayload.Far one : flying) {
-            double distance = Math.sqrt(RemoteViews.distanceSq(player, one.at().x, one.at().y, one.at().z));
-            if (one.id() != own.getId() && distance > near && distance < one.shape().reach(one.burning(), one.falling()) && isClear(level, player, one, sight)) {
+            if (one.id() != own.getId() && SIGHT.sees(player, one.at(), one.id(), near, one.shape().reach(one.burning(), one.falling()), sight, level.getGameTime())) {
                 seen.add(one);
             }
         }
         if (seen.size() > FarFlightsPayload.MOST) {
-            seen.sort(Comparator.comparingDouble(one -> one.at().distanceToSqr(player.position())));
+            seen.sort(Comparator.comparingDouble(one -> RemoteViews.distanceSq(player, one.at().x, one.at().y, one.at().z)));
             return seen.subList(0, FarFlightsPayload.MOST);
         }
         return seen;
-    }
-
-    private static boolean isClear(ServerLevel level, ServerPlayer player, FarFlightsPayload.Far one, KnownLandSight sight) {
-        long now = level.getGameTime();
-        Pair pair = new Pair(player.getUUID(), one.id());
-        Look last = LOOKS.get(pair);
-        if (last == null || now - last.time >= LOOKS_EVERY + one.id() % EVERY * EVERY || now < last.time) {
-            Vec3 eye = player.getEyePosition().add(0, OVER_THE_EDGE, 0);
-            last = new Look(now, sight.isClear(Conv.core(eye), Conv.core(one.at().add(0, OVER_THE_EDGE, 0))));
-            LOOKS.put(pair, last);
-        }
-        return last.clear;
     }
 
     /** Everything in the air that can be seen from afar, in the world or only worked out. */

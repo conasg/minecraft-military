@@ -28,21 +28,13 @@ public final class FarSparks {
     /** Enough for every gun of a large battle. */
     private static final int MOST_WAITING = 512;
     private static final int LOOKS_LAST = 40;
-    private static final double OVER_THE_EDGE = 8;
 
     /** @param nearBy players this close hear of it in another way */
     private record Waiting(FarSpark kind, Vec3 at, Vec3 velocity, double nearBy, long time) {
     }
 
-    /** From one player to one part of the land. */
-    private record Line(UUID player, long part) {
-    }
-
-    private record Look(long time, boolean clear) {
-    }
-
     private static final Map<ServerLevel, List<Waiting>> WAITING = new HashMap<>();
-    private static final Map<Line, Look> LOOKS = new HashMap<>();
+    private static final FarSight SIGHT = new FarSight(LOOKS_LAST);
 
     private FarSparks() {
     }
@@ -52,7 +44,7 @@ public final class FarSparks {
         ServerTickEvents.END_LEVEL_TICK.register(FarSparks::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             WAITING.clear();
-            LOOKS.clear();
+            SIGHT.clear();
         });
     }
 
@@ -70,7 +62,7 @@ public final class FarSparks {
             return;
         }
         if (now % 200 == 0) {
-            LOOKS.values().removeIf(look -> now - look.time > LOOKS_LAST || now < look.time);
+            SIGHT.forgetOld(now);
         }
         List<Waiting> all = WAITING.remove(level);
         if (all == null) {
@@ -83,8 +75,8 @@ public final class FarSparks {
             }
             List<FarSparksPayload.Spark> seen = new ArrayList<>();
             for (Waiting one : all) {
-                double distance = Math.sqrt(RemoteViews.distanceSq(player, one.at.x, one.at.y, one.at.z));
-                if (distance > one.nearBy && distance < one.kind.reach() && isClear(player, one.at, sight, now)) {
+                long part = BlockPos.containing(one.at.scale(1.0 / 16)).asLong();
+                if (SIGHT.sees(player, one.at, part, one.nearBy, one.kind.reach(), sight, now)) {
                     seen.add(new FarSparksPayload.Spark(one.kind, one.at, one.velocity, Math.clamp(now - one.time, 0, 255)));
                 }
             }
@@ -92,15 +84,5 @@ public final class FarSparks {
                 ServerPlayNetworking.send(player, new FarSparksPayload(List.copyOf(seen.subList(from, Math.min(seen.size(), from + FarSparksPayload.MOST)))));
             }
         }
-    }
-
-    private static boolean isClear(ServerPlayer player, Vec3 at, KnownLandSight sight, long now) {
-        Line line = new Line(player.getUUID(), BlockPos.containing(at.scale(1.0 / 16)).asLong());
-        Look last = LOOKS.get(line);
-        if (last == null || now - last.time > LOOKS_LAST || now < last.time) {
-            last = new Look(now, sight.isClear(Conv.core(player.getEyePosition().add(0, OVER_THE_EDGE, 0)), Conv.core(at.add(0, OVER_THE_EDGE, 0))));
-            LOOKS.put(line, last);
-        }
-        return last.clear;
     }
 }

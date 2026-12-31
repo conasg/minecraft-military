@@ -36,7 +36,8 @@ Also tried: a Linux machine in OrbStack 2.3.2. It only offers OpenGL 3.3; told t
 - **Haze:** done. A far cloud fades by letting through the land and sky behind it, but not a plane or trail behind it: those are drawn after a clean copy of the picture is kept (`CleanSampler`).
 - **Thermal view and cameras:** done. Both show many clouds, a camera up to 32 at a time.
 - **Craters in Voxy's land:** done. Voxy only knows land as the player's own game last had it loaded. About three seconds after an explosion the server sends the changed land to everybody with Voxy within 8,192 blocks who is too far away to have it loaded, and our mod hands it to Voxy. TNT and creepers count too. Who was away or offline is told when they come back; the last 4,096 changed chunks are kept.
-- **Not yet:** lights on the ground, and far aircraft on camera screens. Also land that players change by hand, such as a new base, only reaches Voxy when somebody goes there. The same way would work for it.
+- **Camera screens:** done. Aircraft, missiles, trails and lamps far away show on them, also in thermal. Before, a camera saw nothing in the air beyond its own range of 96 to 256 blocks.
+- **Not yet:** lights on the ground. Also land that players change by hand, such as a new base, only reaches Voxy when somebody goes there. The same way would work for it.
 
 ## How it will work
 1. **Far-off things have a list of their own.** The server keeps what is in the air and what is burning, and sends each player the ones too far away for the game: what it is, where, which way and how fast. A few times a second for aircraft, once for an explosion. Each game glides them between reports. This loads no land, as the server only needs positions, so quiet missiles can be on it too.

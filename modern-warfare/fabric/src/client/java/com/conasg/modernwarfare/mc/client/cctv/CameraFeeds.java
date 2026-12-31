@@ -204,4 +204,9 @@ public final class CameraFeeds {
             CameraFeedRenderer.draw(next);
         }
     }
+
+    /** How far the camera whose picture is being drawn right now shows creatures and vehicles, or -1 while none is. */
+    public static double drawingRange() {
+        return CameraFeedRenderer.drawingRange();
+    }
 }
