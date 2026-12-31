@@ -351,7 +351,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Whatever is hard to take back on the tablet asks first, through `Context.ask` with a `ConfirmDialog`. It can lie over any `PixelSurface`, so use it on other screens too.
 - `RankPatch` draws a rank's symbol.
 - Friendly fire never stops an explosion, on purpose. The game itself spares teammates everything, so `ServerPlayerMixin` lets explosions through. Whatever explodes and names a player as its cause needs a damage type in the tag `hurts_friends`, or a `FriendlyFire.Blast` as its source.
-- The game hides the names of other teams, as `VanillaTeamMirror` tells it to. `RankTag` is what teammates see. Its symbols are a font that `blender/build_rank_patches.py` paints from `TeamRank`: run it after changing one.
+- The game hides the names of other teams, as `VanillaTeamMirror` tells it to. `LivingEntityMixin` does the same for its locator bar. `RankTag` is what teammates see. Its symbols are a font that `blender/build_rank_patches.py` paints from `TeamRank`: run it after changing one.
 
 ## Text for Players
 - Say the state or the next step, as an instrument or a game message would: "Drone ready", "Stopped pushing", "No signal". Name the thing. Never narrate ("You let go of it", "It stands on its pad"), and never give a machine feelings or senses ("It cannot hear you", "Waiting for you").

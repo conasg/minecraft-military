@@ -7,6 +7,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerScoreboard;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Team;
 
@@ -31,6 +33,7 @@ public final class VanillaTeamMirror {
     public static void syncAll(MinecraftServer server, TeamDirectory directory) {
         ServerScoreboard scoreboard = server.getScoreboard();
         Set<String> activeVanillaNames = new HashSet<>();
+        boolean moved = false;
 
         for (TeamRecord rec : directory.allTeams()) {
             String vanillaName = rec.vanillaScoreboardName();
@@ -57,12 +60,14 @@ public final class VanillaTeamMirror {
                     desiredNames.add(playerName);
                     if (!pt.getPlayers().contains(playerName)) {
                         scoreboard.addPlayerToTeam(playerName, pt);
+                        moved = true;
                     }
                 }
             }
             for (String existing : Set.copyOf(pt.getPlayers())) {
                 if (!desiredNames.contains(existing)) {
                     scoreboard.removePlayerFromTeam(existing, pt);
+                    moved = true;
                 }
             }
         }
@@ -71,8 +76,20 @@ public final class VanillaTeamMirror {
         for (PlayerTeam pt : Set.copyOf(scoreboard.getPlayerTeams())) {
             if (pt.getName().startsWith(PREFIX) && !activeVanillaNames.contains(pt.getName())) {
                 scoreboard.removePlayerTeam(pt);
+                moved = true;
             }
         }
+        if (moved) {
+            // The game only renews who sees somebody that changed team, not whom they see themselves
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                player.level().getWaypointManager().remakeConnections(player);
+            }
+        }
+    }
+
+    public static boolean areTeammates(Player a, Player b) {
+        PlayerTeam team = a.getTeam();
+        return team != null && team == b.getTeam();
     }
 
     private static <T> void update(T now, T wanted, Consumer<T> set) {

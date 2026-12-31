@@ -56,6 +56,7 @@ public final class TeamGameTests {
         Vec3 there = helper.absoluteVec(at);
         player.teleportTo(there.x, there.y, there.z);
         player.setOnGround(true);
+        player.doTick(); // the locator bar leaves out whoever has not had one yet
         return player;
     }
 
@@ -117,6 +118,11 @@ public final class TeamGameTests {
         check(shooter.getTeam() == friend.getTeam() && shooter.getTeam() != enemy.getTeam(), "the game knows the teams");
         check(names(shooter) == Team.Visibility.HIDE_FOR_OTHER_TEAMS, "only teammates see names");
         check(names(enemy) == Team.Visibility.HIDE_FOR_OTHER_TEAMS, "nobody else sees the enemy's");
+
+        check(friend.makeWaypointConnectionWith(shooter).isPresent() && shooter.makeWaypointConnectionWith(friend).isPresent(),
+                "the locator bar points at teammates");
+        check(enemy.makeWaypointConnectionWith(shooter).isEmpty() && shooter.makeWaypointConnectionWith(enemy).isEmpty(),
+                "the locator bar gives away an enemy");
 
         DamageSource blow = level.damageSources().playerAttack(shooter);
         DamageSource blast = level.damageSources().explosion(null, shooter);

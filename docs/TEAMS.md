@@ -25,6 +25,7 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 - Turrets go by the friend-or-foe transponder and not by this setting.
 - **Explosions always hurt everybody.** Otherwise a team could call in a strike on its own position and walk away from it. That goes for rockets and shells that explode, too.
 - Nobody ever sees the name tag of an enemy.
+- Minecraft's locator bar only points at teammates.
 - Name tags of teammates are the General's choice, and show the rank symbol.
 
 ## Flag and air force symbol (next)
