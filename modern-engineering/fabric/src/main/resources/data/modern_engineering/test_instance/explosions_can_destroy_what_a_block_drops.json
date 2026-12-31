@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_engineering:explosions_can_destroy_what_a_block_drops",
+  "environment": "modern_engineering:default",
+  "structure": "modern_engineering:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

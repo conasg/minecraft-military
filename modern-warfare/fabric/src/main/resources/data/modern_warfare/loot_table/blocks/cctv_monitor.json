@@ -10,11 +10,9 @@
           "name": "modern_warfare:cctv_monitor"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ],
   "random_sequence": "modern_warfare:blocks/cctv_monitor"

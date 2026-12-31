@@ -95,6 +95,7 @@ public final class LongRangeAntennaBlock extends Block {
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide()) {
             BlockPos base = basePosOf(pos, state);
+            PartDrops.dropForOtherPart(level, base, pos, state, player);
             removeOtherParts(level, base, pos);
         }
         return super.playerWillDestroy(level, pos, state, player);

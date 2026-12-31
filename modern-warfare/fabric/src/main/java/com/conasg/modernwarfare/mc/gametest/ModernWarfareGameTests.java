@@ -104,6 +104,7 @@ public final class ModernWarfareGameTests {
         reg("jammer_turns_an_attack_drone_away", jammerGameTests::turnsAnAttackDroneAway);
         ObstacleGameTests obstacleGameTests = new ObstacleGameTests();
         reg("obstacle_wire_is_laid_in_a_row", obstacleGameTests::wireIsLaidInARow);
+        reg("obstacle_wire_drops_only_for_shears", obstacleGameTests::onlyShearsGiveWireBack);
         reg("obstacle_wire_cuts_whoever_moves", obstacleGameTests::wireCutsWhoeverMoves);
         reg("obstacle_wire_bursts_tyres", obstacleGameTests::wireBurstsTyres);
         reg("obstacle_tank_rolls_over_wire", obstacleGameTests::tankRollsOverWire);

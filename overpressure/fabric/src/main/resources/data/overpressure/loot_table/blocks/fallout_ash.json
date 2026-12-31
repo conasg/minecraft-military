@@ -3,106 +3,90 @@
   "pools": [
     {
       "bonus_rolls": 0.0,
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "overpressure:fallout_ash",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 2,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "overpressure:fallout_ash",
-                  "properties": {
-                    "layers": "2"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "overpressure:fallout_ash",
+                "state": {
+                  "layers": "2"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 3,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "overpressure:fallout_ash",
-                  "properties": {
-                    "layers": "3"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "overpressure:fallout_ash",
+                "state": {
+                  "layers": "3"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 4,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "overpressure:fallout_ash",
-                  "properties": {
-                    "layers": "4"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "overpressure:fallout_ash",
+                "state": {
+                  "layers": "4"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 5,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "overpressure:fallout_ash",
-                  "properties": {
-                    "layers": "5"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "overpressure:fallout_ash",
+                "state": {
+                  "layers": "5"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 6,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "overpressure:fallout_ash",
-                  "properties": {
-                    "layers": "6"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "overpressure:fallout_ash",
+                "state": {
+                  "layers": "6"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 7,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "overpressure:fallout_ash",
-                  "properties": {
-                    "layers": "7"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "overpressure:fallout_ash",
+                "state": {
+                  "layers": "7"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 8,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "overpressure:fallout_ash",
-                  "properties": {
-                    "layers": "8"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "overpressure:fallout_ash",
+                "state": {
+                  "layers": "8"
                 }
-              ]
+              }
             }
           ]
         }

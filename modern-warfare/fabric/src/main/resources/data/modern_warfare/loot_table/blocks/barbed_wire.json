@@ -10,14 +10,12 @@
           "name": "modern_warfare:barbed_wire"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:match_tool",
-          "predicate": {
-            "items": "minecraft:shears"
-          }
+      "condition": {
+        "type": "minecraft:match_tool",
+        "predicate": {
+          "items": "minecraft:shears"
         }
-      ]
+      }
     }
   ],
   "random_sequence": "modern_warfare:blocks/barbed_wire"

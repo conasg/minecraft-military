@@ -10,11 +10,9 @@
           "name": "modern_warfare:uav_monitor"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ],
   "random_sequence": "modern_warfare:blocks/uav_monitor"

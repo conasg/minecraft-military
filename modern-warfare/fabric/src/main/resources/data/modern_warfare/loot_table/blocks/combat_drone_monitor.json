@@ -10,11 +10,9 @@
           "name": "modern_warfare:combat_drone_monitor"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ],
   "random_sequence": "modern_warfare:blocks/combat_drone_monitor"

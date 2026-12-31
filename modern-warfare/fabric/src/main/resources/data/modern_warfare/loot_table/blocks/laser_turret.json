@@ -10,11 +10,9 @@
           "name": "modern_warfare:laser_turret"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ],
   "random_sequence": "modern_warfare:blocks/laser_turret"

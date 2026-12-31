@@ -356,6 +356,10 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Friendly fire never stops an explosion, on purpose. The game itself spares teammates everything, so `ServerPlayerMixin` lets explosions through. Whatever explodes and names a player as its cause needs a damage type in the tag `hurts_friends`, or a `FriendlyFire.Blast` as its source.
 - The game hides the names of other teams, as `VanillaTeamMirror` tells it to. `LivingEntityMixin` does the same for its locator bar. `RankTag` is what teammates see. Its symbols are a font that `blender/build_rank_patches.py` paints from `TeamRank`: run it after changing one.
 
+## Loot Tables
+- The game reads `condition` and `modifier`, each with a `type`, and ignores the older `conditions` and `functions` without a word, so the block drops too much. Several modifiers are a list; several conditions are the `terms` of a `minecraft:all_of`. `EcosystemInvariantsTest` checks.
+- Where the table lets only one part of a tall block drop the item, breaking any other part by hand must drop it from that one (`PartDrops`, called from `playerWillDestroy`).
+
 ## Text for Players
 - Say the state or the next step, as an instrument or a game message would: "Drone ready", "Stopped pushing", "No signal". Name the thing. Never narrate ("You let go of it", "It stands on its pad"), and never give a machine feelings or senses ("It cannot hear you", "Waiting for you").
 - The comments in this code are written as little stories. That tone belongs in comments only, so do not copy a comment's words into a message.

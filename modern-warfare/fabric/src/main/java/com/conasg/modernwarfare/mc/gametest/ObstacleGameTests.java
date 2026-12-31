@@ -26,6 +26,8 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 
 /** Barbed wire and tank traps in the world. */
@@ -89,6 +91,17 @@ public final class ObstacleGameTests {
         player.discard();
         helper.setBlock(new BlockPos(5, 0, 4), Blocks.AIR);
         helper.assertBlockPresent(Blocks.AIR, new BlockPos(5, 1, 4));
+        helper.succeed();
+    }
+
+    /** Shears give the wire back. Without them it is lost. */
+    public void onlyShearsGiveWireBack(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 1, 4));
+        for (ItemStack tool : List.of(new ItemStack(Items.SHEARS), ItemStack.EMPTY, new ItemStack(Items.IRON_PICKAXE))) {
+            int dropped = Block.getDrops(ModernWarfareRegistries.BARBED_WIRE.defaultBlockState(),
+                    helper.getLevel(), pos, null, null, tool).size();
+            check(dropped == (tool.is(Items.SHEARS) ? 1 : 0), tool + " should not give back " + dropped);
+        }
         helper.succeed();
     }
 

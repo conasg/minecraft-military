@@ -16,6 +16,7 @@ import com.conasg.modernengineering.mc.CableWorldManager;
 import com.conasg.modernengineering.mc.CoalGeneratorBlockEntity;
 import com.conasg.modernengineering.mc.DieselGeneratorBlockEntity;
 import com.conasg.modernengineering.mc.JerrycanItem;
+import com.conasg.modernengineering.mc.LongRangeAntennaBlock;
 import com.conasg.modernengineering.mc.ModernEngineering;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.industrial.CrusherBlockEntity;
@@ -30,11 +31,19 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -61,6 +70,9 @@ public final class ModernEngineeringGameTests {
                 ModernEngineeringGameTests::pinBlastDoorEnforcesPinAndAuthorizedSwitches);
         reg("emp_pulse_drains_battery_trips_breaker_and_disables_generator",
                 ModernEngineeringGameTests::empPulseDrainsBatteryTripsBreakerAndDisablesGenerator);
+        reg("long_antenna_drops_one_item", ModernEngineeringGameTests::longAntennaDropsOneItem);
+        reg("explosions_can_destroy_what_a_block_drops",
+                ModernEngineeringGameTests::explosionsCanDestroyWhatABlockDrops);
     }
 
     private static void reg(String name, Consumer<GameTestHelper> test) {
@@ -370,6 +382,80 @@ public final class ModernEngineeringGameTests {
             }
             helper.succeed();
         });
+    }
+
+    /** Whichever part a player breaks gives the antenna back once, and so do all three parts broken one by one. */
+    @SuppressWarnings("removal")
+    private static void longAntennaDropsOneItem(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 2, 2));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(base.getX() + 2.5, base.getY(), base.getZ() + 0.5);
+        for (LongRangeAntennaBlock.MastPart part : LongRangeAntennaBlock.MastPart.values()) {
+            for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+                player.setGameMode(mode);
+                raiseAntenna(level, base);
+                player.gameMode.destroyBlock(base.above(part.ordinal()));
+                int dropped = takeItems(level, base, ModernEngineeringRegistries.LONG_ANTENNA_ITEM);
+                int expected = mode == GameType.SURVIVAL ? 1 : 0;
+                if (dropped != expected) {
+                    throw fail("Breaking the " + part.getSerializedName() + " in " + mode.getName()
+                            + " mode should drop " + expected + ", not " + dropped);
+                }
+                for (int y = 0; y < 3; y++) {
+                    if (!level.getBlockState(base.above(y)).isAir()) {
+                        throw fail("Breaking the " + part.getSerializedName() + " should remove the whole antenna");
+                    }
+                }
+            }
+        }
+        player.discard();
+        raiseAntenna(level, base);
+        for (int y = 0; y < 3; y++) {
+            level.destroyBlock(base.above(y), true);
+        }
+        int dropped = takeItems(level, base, ModernEngineeringRegistries.LONG_ANTENNA_ITEM);
+        if (dropped != 1) {
+            throw fail("Three parts broken one by one should drop 1, not " + dropped);
+        }
+        helper.succeed();
+    }
+
+    private static void raiseAntenna(ServerLevel level, BlockPos base) {
+        for (LongRangeAntennaBlock.MastPart part : LongRangeAntennaBlock.MastPart.values()) {
+            level.setBlock(base.above(part.ordinal()), ModernEngineeringRegistries.LONG_ANTENNA.defaultBlockState()
+                    .setValue(LongRangeAntennaBlock.PART, part), 3);
+        }
+    }
+
+    /** Counts how many of an item lie about, and takes them away. */
+    private static int takeItems(ServerLevel level, BlockPos around, Item kind) {
+        int count = 0;
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(around).inflate(4))) {
+            if (item.getItem().is(kind)) {
+                count += item.getItem().getCount();
+                item.discard();
+            }
+        }
+        return count;
+    }
+
+    /** As with the game's own blocks: in an explosion of radius 4 about one in four is left. */
+    private static void explosionsCanDestroyWhatABlockDrops(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockState state = ModernEngineeringRegistries.STEEL_TRUSS.defaultBlockState();
+        Vec3 where = Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2)));
+        int left = 0;
+        for (int i = 0; i < 400; i++) {
+            left += state.getDrops(new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, where)
+                    .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
+                    .withParameter(LootContextParams.EXPLOSION_RADIUS, 4.0f)).size();
+        }
+        if (left < 40 || left > 200) {
+            throw fail("About 100 of 400 blocks should be left by an explosion, not " + left);
+        }
+        helper.succeed();
     }
 
     private static GameTestAssertException fail(String msg) {

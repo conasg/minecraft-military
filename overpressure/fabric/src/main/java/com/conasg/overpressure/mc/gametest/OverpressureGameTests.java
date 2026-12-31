@@ -11,6 +11,7 @@ import com.conasg.overpressure.mc.OverpressureConfig;
 import com.conasg.overpressure.mc.api.EmpPulse;
 import com.conasg.overpressure.mc.api.OverpressureEvents;
 import com.conasg.overpressure.mc.api.OverpressureRadiation;
+import com.conasg.overpressure.mc.burn.AshLayerBlock;
 import com.conasg.overpressure.mc.engine.BlastChunkTickets;
 import com.conasg.overpressure.mc.engine.BlastHandle;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
@@ -23,6 +24,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Block;
@@ -73,6 +75,7 @@ public final class OverpressureGameTests {
         reg("cruise_missile_levels_a_village_house", OverpressureGameTests::cruiseMissileLevelsAVillageHouse);
         reg("blast_treats_blocks_by_what_they_are", OverpressureGameTests::blastTreatsBlocksByWhatTheyAre);
         reg("tnt_cooks_off", OverpressureGameTests::tntCooksOff);
+        reg("ash_drops_as_many_as_its_layers", OverpressureGameTests::ashDropsAsManyAsItsLayers);
         reg("distant_blast_async_loads_chunks_and_completes", OverpressureGameTests::distantBlastAsyncLoadsChunksAndCompletes);
     }
 
@@ -651,6 +654,27 @@ public final class OverpressureGameTests {
                 throw fail("Waiting for distant blast job to finish after async chunk load");
             }
         });
+    }
+
+    private static void ashDropsAsManyAsItsLayers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        for (Block ash : List.of(OverpressureItems.ASH, OverpressureItems.FALLOUT_ASH)) {
+            for (int layers = 1; layers <= 8; layers++) {
+                int dropped = 0;
+                for (ItemStack stack : Block.getDrops(
+                        ash.defaultBlockState().setValue(AshLayerBlock.LAYERS, layers), level, pos, null)) {
+                    if (!stack.is(ash.asItem())) {
+                        throw fail(ash + " dropped " + stack);
+                    }
+                    dropped += stack.getCount();
+                }
+                if (dropped != layers) {
+                    throw fail(layers + " layers of " + ash + " dropped " + dropped);
+                }
+            }
+        }
+        helper.succeed();
     }
 
     private static GameTestAssertException fail(String msg) {

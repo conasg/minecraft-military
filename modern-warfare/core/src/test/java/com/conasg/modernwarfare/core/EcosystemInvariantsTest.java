@@ -226,6 +226,46 @@ class EcosystemInvariantsTest {
         assertTrue(failures.isEmpty(), "Invalid JSON resources:\n" + String.join("\n", failures));
     }
 
+    /** The game ignores these older keys without a word, and the block then drops too much. */
+    private static final Set<String> OLD_LOOT_KEYS = Set.of("conditions", "functions", "function");
+
+    @Test
+    void lootTablesUseTheKeysTheGameReads() throws IOException {
+        Path root = repoRoot();
+        List<String> failures = new ArrayList<>();
+        int checked = 0;
+        for (ModSpec mod : MODS) {
+            Path tables = root.resolve(mod.dir()).resolve("fabric/src/main/resources/data/" + mod.modId() + "/loot_table");
+            if (!Files.isDirectory(tables)) continue;
+            try (Stream<Path> walk = Files.walk(tables)) {
+                for (Path file : walk.filter(f -> f.toString().endsWith(".json")).toList()) {
+                    checked++;
+                    Set<String> old = new HashSet<>();
+                    findOldLootKeys(new StrictJsonParser(Files.readString(file, StandardCharsets.UTF_8), true).parseRoot(), old);
+                    if (!old.isEmpty()) {
+                        failures.add(root.relativize(file) + ": " + old);
+                    }
+                }
+            }
+        }
+        assertTrue(checked > 50, "Expected >50 loot tables across ecosystem, found " + checked);
+        assertTrue(failures.isEmpty(), "Loot tables with old keys; use \"condition\" and \"modifier\", each with a \"type\":\n"
+                + String.join("\n", failures));
+    }
+
+    private static void findOldLootKeys(Object json, Set<String> found) {
+        if (json instanceof Map<?, ?> object) {
+            object.forEach((key, value) -> {
+                if (key instanceof String name && OLD_LOOT_KEYS.contains(name)) {
+                    found.add(name);
+                }
+                findOldLootKeys(value, found);
+            });
+        } else if (json instanceof List<?> list) {
+            list.forEach(value -> findOldLootKeys(value, found));
+        }
+    }
+
     @Test
     void allTranslatableKeysExistAndMatchPlaceholderCounts() throws IOException {
         Path root = repoRoot();

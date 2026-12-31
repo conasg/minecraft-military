@@ -9,11 +9,9 @@
           "name": "modern_engineering:satellite_dish"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ],
   "random_sequence": "modern_engineering:blocks/satellite_dish"
