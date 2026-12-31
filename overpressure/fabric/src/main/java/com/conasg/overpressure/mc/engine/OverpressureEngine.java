@@ -174,6 +174,7 @@ public final class OverpressureEngine {
 
     /** Called every server tick via {@code ServerTickEvents.END_SERVER_TICK}. */
     public static void tickServer(MinecraftServer server) {
+        LandWaker.tick(server);
         ACTIVE_FUEL_AIR.removeIf(ActiveFuelAirJob::tick);
         if (!ACTIVE_JOBS.isEmpty()) {
             Iterator<ActiveBlastJob> it = ACTIVE_JOBS.iterator();
@@ -206,6 +207,7 @@ public final class OverpressureEngine {
         ACTIVE_JOBS.clear();
         ACTIVE_PLUMES.clear();
         ACTIVE_FUEL_AIR.clear();
+        LandWaker.clear();
         ExecutorService pool = workerPool;
         if (pool != null) {
             workerPool = null;

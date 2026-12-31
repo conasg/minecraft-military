@@ -37,6 +37,12 @@ public final class BlastChunkTickets {
             Overpressure.id("blast"),
             new TicketType(TICKET_TTL_TICKS, BLAST_FLAGS));
 
+    /** Loads land without starting it. {@link LandWaker} does that a little at a time. */
+    private static final TicketType LAND = Registry.register(
+            BuiltInRegistries.TICKET_TYPE,
+            Overpressure.id("blast_land"),
+            new TicketType(TICKET_TTL_TICKS, TicketType.FLAG_LOADING | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED));
+
     private BlastChunkTickets() {
     }
 
@@ -63,15 +69,17 @@ public final class BlastChunkTickets {
     }
 
     /**
-     * Posts or refreshes a self-expiring {@link #BLAST} ticket centered on {@code center} with
-     * radius clamped to {@link OverpressureConfig#maxBlastChunkLoadRadius()}.
+     * Loads the land around {@code center} at once and has it start to run from the middle outwards. The
+     * radius is clamped to {@link OverpressureConfig#maxBlastChunkLoadRadius()}. Lasts a few seconds, so ask
+     * again every {@link #REFRESH_INTERVAL_TICKS}.
      */
     public static void keepLoaded(ServerLevel level, ChunkPos center, int chunkRadius) {
         int clamped = Math.min(chunkRadius, OverpressureConfig.maxBlastChunkLoadRadius());
         if (clamped <= 0) {
             return;
         }
-        level.getChunkSource().addTicketWithRadius(BLAST, center, clamped);
+        level.getChunkSource().addTicketWithRadius(LAND, center, clamped);
+        LandWaker.ask(level, center, clamped);
     }
 
     /**
