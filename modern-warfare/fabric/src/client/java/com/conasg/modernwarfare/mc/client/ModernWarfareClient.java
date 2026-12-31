@@ -136,6 +136,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(ParachuteRider::tick);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(ParachuteRenderer::tick);
         CameraFeeds.register();
+        HiddenThings.register();
         com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge.setLabelSupplier(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) {

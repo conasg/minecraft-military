@@ -340,6 +340,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `FeedSessions` makes the server treat the land in a watched camera's view as if the viewer stood there, so blocks, creatures, particles and explosions arrive through the game's normal packets. `RemoteViews` (Overpressure) does the same for blast packets sent by distance.
 - `CameraFeedRenderer` draws our own land meshes, then hands the game's and every mod's renderers a stand-in camera. A new world effect shows up on feeds by itself if it draws in `LevelRenderEvents.COLLECT_SUBMITS` and takes its viewpoint from `gameRenderer.mainCamera()`.
 - A drone's camera is a feed whose position is `SurveyPayloads.cameraOf(entity)`, below any real camera. `CameraFeed.flies()` then draws it larger and more often, glides between ticks and builds the land in the picture first. Its status must be sent every tick (`TerminalSessions`).
+- The mod Entity Culling neither draws nor moves what the player cannot see. `HiddenThings` exempts all our entities and block entities by their namespace, and lifts it for everything while a camera screen is live. Draw blocks for a camera inside `HiddenThings.drawAll`.
 - Anything new that is sent to players by distance needs the same treatment as `PlayerListMixin` or `RemoteViews`.
 
 ## Text for Players

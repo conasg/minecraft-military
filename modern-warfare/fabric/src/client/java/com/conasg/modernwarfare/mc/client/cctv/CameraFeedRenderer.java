@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.cctv;
 
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.core.vision.VisionProfile;
+import com.conasg.modernwarfare.mc.client.HiddenThings;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
@@ -232,7 +233,7 @@ final class CameraFeedRenderer {
                 List<Map<ChunkSectionLayer, CameraFeed.Mesh>> meshes = feed.visibleMeshes(view);
                 drawLand(feed, meshes, land, ChunkSectionLayer.SOLID, SOLID);
                 drawLand(feed, meshes, land, ChunkSectionLayer.CUTOUT, CUTOUT);
-                drawScene(mc, feed, view, proj, rotation, eye, partialTick);
+                HiddenThings.drawAll(() -> drawScene(mc, feed, view, proj, rotation, eye, partialTick));
                 drawLand(feed, meshes.reversed(), land, ChunkSectionLayer.TRANSLUCENT, TRANSLUCENT);
                 drawWeather(level, feed, proj, rotation, eye, partialTick);
                 if (!thermal) {
