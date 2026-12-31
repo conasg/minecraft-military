@@ -17,7 +17,7 @@ Nobody seems to have published proper measurements of the two, so measure both o
 
 **Test on the Mac with GLA.** This mod gives a Mac with an Apple chip OpenGL 4.6. With GLA 1.3.0, Sodium 0.9.4 and Voxy 0.2.21, and none of our mods or shaders, Voxy drew land 900 blocks off while the game itself only drew 80, at 270 to 300 fps in a 1280x720 window (M2 Pro).
 
-**With shaders:** Voxy 0.2.20, Iris 1.11.7, Sodium 0.9.2, GLA and Complementary r5.10.1, which supports Voxy, work together: about 120 fps in the same scene. Voxy 0.2.20 comes without its libraries for the Mac (RocksDB, LMDB, zstd); the test game takes them from `java.library.path`.
+**With shaders:** Voxy 0.2.20, Iris 1.11.7, Sodium 0.9.2, GLA and Complementary r5.10.1, which supports Voxy, work together: about 120 fps in the same scene. Voxy 0.2.20 comes without its libraries for the Mac (RocksDB, LMDB, zstd); the test game takes them from `java.library.path`. Without them it crashes at start on a Mac with GLA, and switches itself off without GLA, so the auto-updating pack offers Voxy for Windows and Linux only (`docs/RELEASING.md`).
 
 **With our mods:** a nuke 600 blocks off shows above Voxy's land, at 60 to 90 fps with shaders. Tested with a wall in the distant land:
 - Voxy's land hides the cloud. Without shaders Voxy writes its depth into the game's. Complementary asks it not to (`excludeLodsFromVanillaDepth`), so `DistantLand` reads Voxy's own depth texture and adds it to the solid depth. It finds that by reflection; Voxy 0.2.20 and 0.2.21 both have it in the same place.

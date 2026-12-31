@@ -4,6 +4,7 @@
 Consumes the four staged release JARs (acoustics, overpressure, modern_engineering,
 modern_warfare) and emits:
   - mods/<mod_id>.pw.toml
+  - mods/<slug>.pw.toml for other people's mods that players may tick (OPTIONAL_MODS)
   - index.toml
   - pack.toml
   - .nojekyll
@@ -20,6 +21,7 @@ import argparse
 import hashlib
 import html
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
@@ -29,6 +31,73 @@ MODS: list[tuple[str, str]] = [
     ("modern_engineering", "Modern Engineering"),
     ("modern_warfare", "Modern Warfare"),
 ]
+
+
+@dataclass(frozen=True)
+class OptionalMod:
+    """Somebody else's mod. The pack only holds its address, so each player gets it from its author's page on Modrinth."""
+
+    slug: str
+    name: str
+    filename: str
+    url: str
+    sha512: str
+    ticked: bool
+    description: str
+
+
+# These three versions only work with each other: Voxy 0.2.20 refuses Iris 1.12 and newer, Sodium 0.9.3 and newer refuses the
+# Iris before that. Change them together, and see docs/DISTANT_VIEW.md first. GLA is left out on purpose: with it this Voxy
+# starts on a Mac, and then crashes, as it comes without its libraries for the Mac.
+OPTIONAL_MODS_MINECRAFT = "26.3"
+OPTIONAL_MODS: list[OptionalMod] = [
+    OptionalMod(
+        slug="sodium",
+        name="Sodium",
+        filename="sodium-fabric-0.9.2+mc26.3.jar",
+        url="https://cdn.modrinth.com/data/AANobbMI/versions/bAZQdGpg/sodium-fabric-0.9.2%2Bmc26.3.jar",
+        sha512="f3f260f204b8ce5e8777c2c73f537956755ec61f3817b0b78b5e5568e8aa40f14891f146475075109747665c7c88a45ca0ca9a8df3c68d79c58ecdaa8d8c4b93",
+        ticked=True,
+        description="Higher frame rate. Required by Iris and Voxy.",
+    ),
+    OptionalMod(
+        slug="iris",
+        name="Iris Shaders",
+        filename="iris-fabric-1.11.7+mc26.3.jar",
+        url="https://cdn.modrinth.com/data/YL57xq9U/versions/vTN4NRGW/iris-fabric-1.11.7%2Bmc26.3.jar",
+        sha512="d8d3312f77fc52a48e4a6cd836fda33669bdebcb4de0b8c0d30adc808b287330a533e0baef355cc1ce6336a26851d9775369a802a4666b7b7a6266af20088f42",
+        ticked=False,
+        description="Shader packs. Requires Sodium from this list.",
+    ),
+    OptionalMod(
+        slug="voxy",
+        name="Voxy",
+        filename="voxy-0.2.20-beta.jar",
+        url="https://cdn.modrinth.com/data/fxxUqruK/versions/iIrM8ZKQ/voxy-0.2.20-beta.jar",
+        sha512="ab502017b3241e1307717ca426ba564f1450ddb7d9d37e95759e57ee5edc7cb014aa48628f51f6010ffd2a410dadf1f4eea7ba86c0da6233059c0a6120157a01",
+        ticked=False,
+        description="Land, craters and explosions thousands of blocks away. Windows and Linux only. Requires Sodium from this list. "
+        "If you use Iris, tick Iris here too.",
+    ),
+]
+
+
+def optional_metafile(mod: OptionalMod) -> str:
+    return (
+        f"name = {toml_str(mod.name)}\n"
+        f"filename = {toml_str(mod.filename)}\n"
+        f'side = "client"\n'
+        f"\n"
+        f"[download]\n"
+        f"url = {toml_str(mod.url)}\n"
+        f'hash-format = "sha512"\n'
+        f"hash = {toml_str(mod.sha512)}\n"
+        f"\n"
+        f"[option]\n"
+        f"optional = true\n"
+        f"default = {str(mod.ticked).lower()}\n"
+        f"description = {toml_str(mod.description)}\n"
+    )
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -105,6 +174,14 @@ def render_index_html(
         </tr>"""
         for m in mod_entries
     )
+    optional_rows = "\n".join(
+        f"""        <tr>
+          <td><a href="https://modrinth.com/mod/{html.escape(m.slug)}"><strong>{html.escape(m.name)}</strong></a></td>
+          <td><code>{html.escape(m.filename)}</code></td>
+          <td>{html.escape(m.description)}</td>
+        </tr>"""
+        for m in OPTIONAL_MODS
+    )
 
     return f"""<!doctype html>
 <html lang="en">
@@ -160,7 +237,7 @@ def render_index_html(
 
   <h2>Prism Launcher Auto-Update Setup (One-Time)</h2>
   <ol>
-    <li>Create a Minecraft <strong>{html.escape(minecraft_version)}</strong> + <strong>Fabric {html.escape(fabric_loader)}+</strong> instance in Prism Launcher and install <strong>Fabric API</strong> (plus any optional mods you like, such as Sodium, Iris, or Sound Physics Remastered).</li>
+    <li>Create a Minecraft <strong>{html.escape(minecraft_version)}</strong> + <strong>Fabric {html.escape(fabric_loader)}+</strong> instance in Prism Launcher and install <strong>Fabric API</strong> (plus any other mods you like, such as Sound Physics Remastered).</li>
     <li>Download <a href="https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest"><code>packwiz-installer-bootstrap.jar</code></a> and place it in your instance's <code>.minecraft</code> folder.</li>
     <li>Open <strong>Edit Instance &rarr; Settings &rarr; Custom commands</strong>, check <strong>Custom commands</strong>, and set <strong>Pre-launch command</strong> to:</li>
   </ol>
@@ -174,6 +251,17 @@ def render_index_html(
     </thead>
     <tbody>
 {rows}
+    </tbody>
+  </table>
+
+  <h2>Optional Mods</h2>
+  <p>You choose these in the updater's window. They are downloaded from their authors' pages on Modrinth, and kept at versions that work together.</p>
+  <table>
+    <thead>
+      <tr><th>Mod</th><th>File</th><th>What it does</th></tr>
+    </thead>
+    <tbody>
+{optional_rows}
     </tbody>
   </table>
 
@@ -204,6 +292,11 @@ def main() -> None:
     url_group.add_argument("--assets-json", type=Path, help="JSON output from `gh release view --json assets`.")
     url_group.add_argument("--base-url", help="Fallback download base URL (for local dry-runs).")
     args = parser.parse_args()
+
+    if args.minecraft_version != OPTIONAL_MODS_MINECRAFT:
+        raise SystemExit(
+            f"OPTIONAL_MODS are for Minecraft {OPTIONAL_MODS_MINECRAFT}, not {args.minecraft_version}: choose new versions of them first."
+        )
 
     asset_urls = load_asset_urls(args.assets_json) if args.assets_json else {}
 
@@ -249,6 +342,11 @@ def main() -> None:
                 "sha256": jar_sha256,
             }
         )
+
+    for mod in OPTIONAL_MODS:
+        pw_rel = f"mods/{mod.slug}.pw.toml"
+        pw_bytes = write_utf8_lf(out_dir / pw_rel, optional_metafile(mod))
+        index_entries.append((pw_rel, sha256_bytes(pw_bytes)))
 
     index_lines = ['hash-format = "sha256"', ""]
     for rel_path, file_hash in index_entries:
@@ -299,6 +397,8 @@ def main() -> None:
     print(f"Generated Packwiz 1.1.0 manifest for {args.version} in {out_dir}")
     for m in mod_entries:
         print(f"  - {m['filename']} ({m['sha256'][:12]}...) -> {m['url']}")
+    for mod in OPTIONAL_MODS:
+        print(f"  - optional: {mod.filename} -> {mod.url}")
 
 
 if __name__ == "__main__":

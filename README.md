@@ -41,6 +41,8 @@ Pre-alpha builds are published on [GitHub Releases](https://github.com/conasg/mi
    "$INST_JAVA" -jar packwiz-installer-bootstrap.jar https://conasg.github.io/minecraft-military/pack.toml
    ```
 
+The updater also offers Sodium, Iris and Voxy (distant land) as optional mods, at versions that work together. Voxy needs Windows or Linux.
+
 See [docs/RELEASING.md](docs/RELEASING.md) for full release workflow instructions, sharing a pre-configured Prism `.zip`, and dedicated server auto-updating.
 
 ## Building & Testing
