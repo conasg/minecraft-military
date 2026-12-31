@@ -209,7 +209,7 @@ public abstract class CameraMixin {
             return;
         }
         int seat = Math.max(0, vehicle.seatOf(player));
-        float look = VehicleDriver.lookYaw(player) + (float) vehicle.seatTurned(seat) * (partialTick - 1.0f);
+        float look = VehicleDriver.lookYaw(player, partialTick) + (float) vehicle.seatTurned(seat) * (partialTick - 1.0f);
         if (detached) {
             boolean mirrored = minecraft.options.getCameraType().isMirrored();
             float yaw = (float) state.yawDegrees() + look;
@@ -234,7 +234,7 @@ public abstract class CameraMixin {
     @Unique
     private void modernWarfare$flyAlong(LocalPlayer player, VehicleEntity vehicle, VehicleState state, float partialTick) {
         boolean steady = PilotLook.isSteady(vehicle);
-        float yaw = steady ? player.getYRot(partialTick) : (float) state.yawDegrees() + VehicleDriver.lookYaw(player);
+        float yaw = steady ? player.getYRot(partialTick) : (float) state.yawDegrees() + VehicleDriver.lookYaw(player, partialTick);
         float pitch = player.getXRot(partialTick);
         if (detached) {
             boolean mirrored = minecraft.options.getCameraType().isMirrored();

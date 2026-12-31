@@ -29,6 +29,8 @@ public final class VehicleDriver implements VehicleEntity.Driver {
 
     /** The vehicle's heading when the player's own was last turned with it. */
     private float heading;
+    /** How far the vehicle turned beneath eyes that stayed on the world, in the last tick. */
+    private float slid;
     @Nullable
     private VehicleEntity riding;
     /** Whether they were on their feet in a vehicle a tick ago. */
@@ -177,9 +179,9 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         return INSTANCE.heading;
     }
 
-    /** Which way the player is looking, in degrees from straight ahead. */
-    public static float lookYaw(LocalPlayer player) {
-        return player.getYRot() - INSTANCE.heading;
+    /** Which way the player is looking, in degrees from straight ahead of the vehicle as it is drawn in this frame. */
+    public static float lookYaw(LocalPlayer player, float partialTick) {
+        return player.getYRot() - INSTANCE.heading + INSTANCE.slid * (1 - partialTick);
     }
 
     @Override
@@ -242,6 +244,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         // Each door gun looks another way, and so does whoever goes to it
         boolean turns = seat >= 0 && seat != sat && vehicle.spec().arms().filter(a -> !a.doors().isEmpty()).isPresent();
         sat = seat;
+        slid = 0;
         if (takesOver) {
             // A plane goes where its pilot looks, so they begin with where it is going
             riding = vehicle;
@@ -266,6 +269,7 @@ public final class VehicleDriver implements VehicleEntity.Driver {
         } else {
             heading += (float) turned;
             if (GunnerSight.isOn(vehicle) || AirSight.isSteady(vehicle) || PilotLook.isSteady(vehicle)) {
+                slid = (float) turned;
                 return; // the sight does not turn with the vehicle
             }
             float swung = (float) (turned + vehicle.seatTurned(Math.max(0, vehicle.seatOf(player))));
