@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.parachute;
 
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -82,8 +83,14 @@ public final class Parachutes {
         return ride != null && ride.seat;
     }
 
+    /** The one on somebody's back. The game only knows this of its own player: for others see {@code Insignia}. */
+    public static ItemStack worn(Player player) {
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST); // where it was worn before it had a place of its own
+        return chest.is(ModernWarfareRegistries.PARACHUTE) ? chest : CommsSlotContainer.getParachute(player);
+    }
+
     public static boolean isWorn(Player player) {
-        return player.getItemBySlot(EquipmentSlot.CHEST).is(ModernWarfareRegistries.PARACHUTE);
+        return !worn(player).isEmpty();
     }
 
     /** Whether somebody could open one here, whoever's it is. */
@@ -94,9 +101,11 @@ public final class Parachutes {
 
     /** They open the one on their back. */
     public static void open(ServerPlayer player) {
-        ItemStack pack = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (canOpen(player) && isWorn(player)) {
-            pack.hurtAndBreak(1, player, EquipmentSlot.CHEST);
+        ItemStack pack = worn(player);
+        if (canOpen(player) && !pack.isEmpty()) {
+            pack.hurtAndBreak(1, player.level(), player, item -> {
+            });
+            CommsSlotContainer.syncToClient(player);
             fill(player);
         }
     }

@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.team.TeamRank;
 import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.comms.TacticalRadioItem;
+import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.team.TeamManager;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -19,11 +20,12 @@ import org.jetbrains.annotations.Nullable;
  * What anybody can see on somebody's uniform. The server tells everybody near them, so nothing belongs in here that is not
  * worn on the outside.
  *
- * @param team   whose flag is on the shoulders, or empty for somebody who plays alone and shows only their radio
+ * @param team   whose flag is on the shoulders, or empty for somebody who plays alone and shows only their radio and parachute
  * @param colour of the tape
  * @param radio  whether they carry one
+ * @param parachute whether they have one on their back
  */
-public record Insignia(String team, int colour, TeamRank rank, boolean radio) {
+public record Insignia(String team, int colour, TeamRank rank, boolean radio, boolean parachute) {
     private static final int EVERY = 10;
 
     private static final StreamCodec<RegistryFriendlyByteBuf, Insignia> CODEC = StreamCodec.of(
@@ -32,8 +34,9 @@ public record Insignia(String team, int colour, TeamRank rank, boolean radio) {
                 buf.writeInt(value.colour);
                 buf.writeEnum(value.rank);
                 buf.writeBoolean(value.radio);
+                buf.writeBoolean(value.parachute);
             },
-            buf -> new Insignia(buf.readUtf(), buf.readInt(), buf.readEnum(TeamRank.class), buf.readBoolean()));
+            buf -> new Insignia(buf.readUtf(), buf.readInt(), buf.readEnum(TeamRank.class), buf.readBoolean(), buf.readBoolean()));
 
     private static final AttachmentType<Insignia> WORN = AttachmentRegistry.create(ModernWarfare.id("insignia"),
             b -> b.syncWith(CODEC, AttachmentSyncPredicate.all()));
@@ -61,8 +64,9 @@ public record Insignia(String team, int colour, TeamRank rank, boolean radio) {
         TeamRecord team = TeamManager.teamOf(player.level(), player.getUUID()).orElse(null);
         TeamRank rank = team == null ? null : team.rankOf(player.getUUID());
         boolean radio = !TacticalRadioItem.findAccessibleRadio(player).isEmpty();
-        Insignia now = team == null || team.solo() || rank == null ? new Insignia("", 0, TeamRank.PRIVATE, radio)
-                : new Insignia(team.id(), team.color().argb(), rank, radio);
+        boolean parachute = Parachutes.isWorn(player);
+        Insignia now = team == null || team.solo() || rank == null ? new Insignia("", 0, TeamRank.PRIVATE, radio, parachute)
+                : new Insignia(team.id(), team.color().argb(), rank, radio, parachute);
         if (!now.equals(of(player))) {
             player.setAttached(WORN, now);
         }

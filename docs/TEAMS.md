@@ -63,6 +63,5 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 - Aircraft may be painted too. Planes keep a pale belly, helicopters are painted all over.
 - The team's emblem and flag are drawn on afterwards, in places to be chosen for each vehicle.
 
-## Later: parachute and CBRN suit
-- A parachute gets a slot of its own beside radio and tablet, so that it can be worn over body armour.
+## Later: CBRN suit
 - The combat CBRN suit is slim and lined with charcoal, with a respirator. The bulky yellow one of Overpressure is the civilian kind and stays. It protects like the uniform, takes the same camouflage and patches, and has no night vision.

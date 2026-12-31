@@ -54,6 +54,7 @@
   "tooltip.modern_warfare.barbed_wire.1": "Lays up to 5 blocks ahead. Sneak to lay one.",
   "tooltip.modern_warfare.barbed_wire.2": "Cut it with shears to pick it up",
   "item.modern_warfare.parachute": "Parachute",
+  "tooltip.modern_warfare.parachute": "Use to put on. Press %s while falling to open it",
   "message.modern_warfare.parachute.pull": "Press %s to open your parachute",
   "message.modern_warfare.vehicle.land_first": "Land and stop before you get out",
   "message.modern_warfare.vehicle.stop_first": "Stop before you get out",

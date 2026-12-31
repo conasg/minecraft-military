@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Adds the self-contained Comms/IFF and EUD Tablet equipment bays directly onto {@link Player},
+ * Adds the self-contained Comms/IFF, EUD Tablet and Parachute equipment bays directly onto {@link Player},
  * with full world persistence and death-drop handling.
  */
 @Mixin(Player.class)
@@ -47,6 +47,19 @@ public abstract class PlayerCommsSlotMixin implements CommsSlotHolder {
         this.mw$tabletItem = (stack == null || stack.isEmpty()) ? ItemStack.EMPTY : stack;
     }
 
+    @Unique
+    private ItemStack mw$parachute = ItemStack.EMPTY;
+
+    @Override
+    public ItemStack mw$getParachute() {
+        return mw$parachute;
+    }
+
+    @Override
+    public void mw$setParachute(ItemStack stack) {
+        this.mw$parachute = (stack == null || stack.isEmpty()) ? ItemStack.EMPTY : stack;
+    }
+
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
     private void mw$saveCommsSlot(ValueOutput out, CallbackInfo ci) {
         if (!mw$commsItem.isEmpty()) {
@@ -55,12 +68,16 @@ public abstract class PlayerCommsSlotMixin implements CommsSlotHolder {
         if (!mw$tabletItem.isEmpty()) {
             out.store("MwTabletSlot", ItemStack.OPTIONAL_CODEC, mw$tabletItem);
         }
+        if (!mw$parachute.isEmpty()) {
+            out.store("MwParachuteSlot", ItemStack.OPTIONAL_CODEC, mw$parachute);
+        }
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void mw$loadCommsSlot(ValueInput in, CallbackInfo ci) {
         mw$commsItem = in.read("MwCommsSlot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         mw$tabletItem = in.read("MwTabletSlot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        mw$parachute = in.read("MwParachuteSlot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Inject(method = "dropEquipment", at = @At("TAIL"))
@@ -76,6 +93,10 @@ public abstract class PlayerCommsSlotMixin implements CommsSlotHolder {
         if (!mw$tabletItem.isEmpty()) {
             Containers.dropItemStack(level, self.getX(), self.getY(), self.getZ(), mw$tabletItem.copy());
             mw$tabletItem = ItemStack.EMPTY;
+        }
+        if (!mw$parachute.isEmpty()) {
+            Containers.dropItemStack(level, self.getX(), self.getY(), self.getZ(), mw$parachute.copy());
+            mw$parachute = ItemStack.EMPTY;
         }
     }
 }

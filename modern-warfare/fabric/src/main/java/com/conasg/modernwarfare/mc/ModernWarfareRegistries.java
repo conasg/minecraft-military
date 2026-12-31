@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernwarfare.core.uniform.CamoPattern;
 import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
+import com.conasg.modernwarfare.mc.parachute.ParachuteItem;
 import com.conasg.modernwarfare.mc.uniform.CamoKitItem;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePaintKitItem;
 import com.conasg.modernwarfare.mc.uniform.UniformItem;
@@ -586,9 +587,8 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(4), ShellKind.HARM));
     public static final Item GRAVITY_BOMB_ITEM = registerItem("gravity_bomb",
             props -> new GravityBombItem(props.stacksTo(16)));
-    public static final Item PARACHUTE = registerItem("parachute", props -> new Item(props.durability(40).repairable(net.minecraft.tags.ItemTags.WOOL)
-            .component(net.minecraft.core.component.DataComponents.EQUIPPABLE, net.minecraft.world.item.equipment.Equippable.builder(net.minecraft.world.entity.EquipmentSlot.CHEST)
-                    .setEquipSound(net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER).setDamageOnHurt(false).build())));
+    public static final Item PARACHUTE = registerItem("parachute",
+            props -> new ParachuteItem(props.durability(40).repairable(net.minecraft.tags.ItemTags.WOOL)));
     public static final Item ARTILLERY_ROCKET_ITEM = registerItem("artillery_rocket", Item::new);
     public static final Item GUIDED_ROCKET = registerItem("guided_rocket", props -> new Item(props.stacksTo(16)));
     public static final Item TACTICAL_MISSILE = registerItem("tactical_missile", props -> new Item(props.stacksTo(4)));

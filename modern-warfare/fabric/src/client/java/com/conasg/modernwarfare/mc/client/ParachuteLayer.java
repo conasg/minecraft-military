@@ -1,7 +1,9 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
+import com.conasg.modernwarfare.mc.uniform.Insignia;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -29,13 +31,22 @@ public final class ParachuteLayer extends RenderLayer<AvatarRenderState, PlayerM
     private static final RenderStateDataKey<Boolean> HANGS = RenderStateDataKey.create(() -> "modern_warfare hangs");
     /** The game itself only passes on what looks like armour. */
     private static final RenderStateDataKey<Boolean> WORN = RenderStateDataKey.create(() -> "modern_warfare parachute");
+    private static final String PACK = "pack";
+    private static final String STRAPS = "straps";
+    /** Over armour the pack sits further back, and the straps go round it. */
+    private static final float FURTHER_OUT = 1.5f / 16;
+    private static final float OVER_ARMOUR_WIDE = 1.1f;
+    private static final float OVER_ARMOUR_DEEP = 1.62f;
     private static final Identifier TEXTURE = ModernWarfare.id("textures/entity/parachute_pack.png");
 
     private final ModelPart pack;
+    private final ModelPart straps;
 
     private ParachuteLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, EntityModelSet models) {
         super(parent);
-        pack = models.bakeLayer(ModernWarfareModelLayers.PARACHUTE_PACK);
+        ModelPart all = models.bakeLayer(ModernWarfareModelLayers.PARACHUTE_PACK);
+        pack = all.getChild(PACK);
+        straps = all.getChild(STRAPS);
     }
 
     static void register() {
@@ -49,9 +60,10 @@ public final class ParachuteLayer extends RenderLayer<AvatarRenderState, PlayerM
     /** Built around the neck, as the body is. The back is towards +z. */
     static LayerDefinition createPack() {
         MeshDefinition mesh = new MeshDefinition();
-        mesh.getRoot().addOrReplaceChild("pack", CubeListBuilder.create()
+        mesh.getRoot().addOrReplaceChild(PACK, CubeListBuilder.create()
                 .texOffs(0, 0).addBox(-3.5f, 0.8f, 2.1f, 7.0f, 9.0f, 3.4f)
-                .texOffs(28, 0).addBox(-3.0f, 6.4f, 5.0f, 6.0f, 3.0f, 1.2f)
+                .texOffs(28, 0).addBox(-3.0f, 6.4f, 5.0f, 6.0f, 3.0f, 1.2f), PartPose.ZERO);
+        mesh.getRoot().addOrReplaceChild(STRAPS, CubeListBuilder.create()
                 .texOffs(0, 32).addBox(-3.6f, -0.35f, -2.35f, 1.3f, 9.0f, 4.7f)
                 .texOffs(0, 32).addBox(2.3f, -0.35f, -2.35f, 1.3f, 9.0f, 4.7f)
                 .texOffs(12, 32).addBox(-2.4f, 4.2f, -2.4f, 4.8f, 1.0f, 0.3f)
@@ -63,7 +75,8 @@ public final class ParachuteLayer extends RenderLayer<AvatarRenderState, PlayerM
     public static void mark(Player player, AvatarRenderState state) {
         Parachutes.Ride ride = Parachutes.of(player);
         state.setData(HANGS, ride != null && !ride.seat());
-        state.setData(WORN, Parachutes.isWorn(player));
+        Insignia insignia = Insignia.of(player);
+        state.setData(WORN, Parachutes.isWorn(player) || (insignia != null && insignia.parachute()));
         if (ride != null) {
             state.isPassenger |= ride.seat();
         }
@@ -94,7 +107,16 @@ public final class ParachuteLayer extends RenderLayer<AvatarRenderState, PlayerM
         }
         poseStack.pushPose();
         getParentModel().body.translateAndRotate(poseStack);
+        boolean over = !state.chestEquipment.isEmpty() && !state.chestEquipment.is(ModernWarfareRegistries.PARACHUTE);
+        // Drawn later, so nothing of the shared parts themselves may change from one player to the next
+        poseStack.pushPose();
+        poseStack.translate(0, 0, over ? FURTHER_OUT : 0);
         out.submitModelPart(pack, poseStack, RenderTypes.entityCutout(TEXTURE), light, OverlayTexture.NO_OVERLAY, null);
+        poseStack.popPose();
+        if (over) {
+            poseStack.scale(OVER_ARMOUR_WIDE, 1, OVER_ARMOUR_DEEP);
+        }
+        out.submitModelPart(straps, poseStack, RenderTypes.entityCutout(TEXTURE), light, OverlayTexture.NO_OVERLAY, null);
         poseStack.popPose();
     }
 }

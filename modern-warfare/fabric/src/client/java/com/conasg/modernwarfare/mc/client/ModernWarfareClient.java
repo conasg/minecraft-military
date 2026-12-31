@@ -384,6 +384,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     if (mc.player instanceof com.conasg.modernwarfare.mc.comms.CommsSlotHolder holder) {
                         holder.mw$setCommsItem(payload.commsStack());
                         holder.mw$setTabletItem(payload.tabletStack());
+                        holder.mw$setParachute(payload.parachute());
                     }
                 }));
 

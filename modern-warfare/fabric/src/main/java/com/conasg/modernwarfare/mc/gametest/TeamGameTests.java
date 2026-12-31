@@ -345,7 +345,7 @@ public final class TeamGameTests {
         check(teams.createTeam(player.getUUID(), "x", "Dress-" + player.getUUID().toString().substring(0, 6), "DRS", TeamColor.AMBER, 0).ok(), "a team");
         CommsSlotContainer.setCommsItem(player, new ItemStack(ModernWarfareRegistries.TACTICAL_RADIO));
         Insignia.update(player);
-        check(new Insignia(teams.teamOf(player.getUUID()).orElseThrow().id(), TeamColor.AMBER.argb(), TeamRank.GENERAL, true).equals(Insignia.of(player)),
+        check(new Insignia(teams.teamOf(player.getUUID()).orElseThrow().id(), TeamColor.AMBER.argb(), TeamRank.GENERAL, true, false).equals(Insignia.of(player)),
                 "all of it can be seen: " + Insignia.of(player));
 
         for (String name : List.of("combat_helmet", "thermal_helmet", "body_armour", "combat_trousers", "combat_boots", "woodland_camo_kit",

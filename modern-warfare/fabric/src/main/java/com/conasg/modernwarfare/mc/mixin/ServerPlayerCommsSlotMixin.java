@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Preserves the player's Comms &amp; Tablet slots across dimension portals and {@code keepInventory} respawns. */
+/** Preserves the player's Comms, Tablet &amp; Parachute slots across dimension portals and {@code keepInventory} respawns. */
 @Mixin(ServerPlayer.class)
 public abstract class ServerPlayerCommsSlotMixin {
 
@@ -20,6 +20,7 @@ public abstract class ServerPlayerCommsSlotMixin {
         if (keep && oldPlayer instanceof CommsSlotHolder oldHolder && self instanceof CommsSlotHolder newHolder) {
             newHolder.mw$setCommsItem(oldHolder.mw$getCommsItem().copy());
             newHolder.mw$setTabletItem(oldHolder.mw$getTabletItem().copy());
+            newHolder.mw$setParachute(oldHolder.mw$getParachute().copy());
         }
         CommsSlotContainer.syncToClient(self);
     }

@@ -70,7 +70,7 @@ public final class UniformRenderer implements ArmorRenderer {
                 if (rank != null) {
                     Patches.submitRank(pose, out, light, rank, pattern);
                 }
-                if (insignia != null && insignia.radio()) {
+                if (insignia != null && insignia.radio() && !insignia.parachute()) { // the pack is in its place
                     meshes.radio.submit(pose, out, paint, light);
                 }
                 pose.popPose();

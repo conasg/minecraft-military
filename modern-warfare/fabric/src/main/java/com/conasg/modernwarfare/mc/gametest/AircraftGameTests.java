@@ -613,14 +613,17 @@ public class AircraftGameTests {
         player.setOnGround(false);
         Parachutes.open(player);
         check(Parachutes.of(player) == null, "without one there is nothing to open");
-        player.setItemSlot(EquipmentSlot.CHEST, pack);
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModernWarfareRegistries.BODY_ARMOUR));
+        player.setItemInHand(InteractionHand.MAIN_HAND, pack);
+        pack.use(player.level(), player, InteractionHand.MAIN_HAND);
+        check(player.getMainHandItem().isEmpty() && Parachutes.isWorn(player), "using it puts it on, over the armour");
         player.setOnGround(true);
         Parachutes.open(player);
         check(Parachutes.of(player) == null, "it stays shut on the ground");
         player.setOnGround(false);
         player.fallDistance = 30;
         Parachutes.open(player);
-        check(Parachutes.of(player) != null && player.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() == 1, "it opens, and wears");
+        check(Parachutes.of(player) != null && Parachutes.worn(player).getDamageValue() == 1, "it opens, and wears");
         Parachutes.tick(player);
         check(player.fallDistance == 0, "falling no longer counts");
         helper.runAfterDelay(12, () -> {

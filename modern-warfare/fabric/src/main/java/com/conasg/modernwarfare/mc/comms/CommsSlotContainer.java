@@ -1,7 +1,6 @@
 package com.conasg.modernwarfare.mc.comms;
 
 import com.conasg.modernwarfare.mc.TransponderItem;
-import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -10,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Single-slot {@link Container} backing the player's dedicated Comms/IFF slot in {@code InventoryMenu}
- * (plus static accessors &amp; sync for both the Comms slot and the Tablet slot).
+ * (plus static accessors &amp; sync for the Comms slot, the Tablet slot and the Parachute slot).
  */
 public final class CommsSlotContainer implements Container {
 
@@ -56,94 +55,22 @@ public final class CommsSlotContainer implements Container {
         }
     }
 
-    public static void syncToClient(ServerPlayer player) {
-        ModernWarfareNetwork.sendToPlayer(player,
-                new CommsSlotSyncPayload(getCommsItem(player), getTabletItem(player)));
+    public static ItemStack getParachute(Player player) {
+        return player instanceof CommsSlotHolder holder ? holder.mw$getParachute() : ItemStack.EMPTY;
     }
 
-    /** Single-slot {@link Container} backing the player's dedicated EUD Tablet slot. */
-    public static final class TabletSlotContainer implements Container {
-
-        private final Player owner;
-
-        public TabletSlotContainer(Player owner) {
-            this.owner = owner;
-        }
-
-        @Override
-        public int getContainerSize() {
-            return 1;
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return getTabletItem(owner).isEmpty();
-        }
-
-        @Override
-        public ItemStack getItem(int slot) {
-            return slot == 0 ? getTabletItem(owner) : ItemStack.EMPTY;
-        }
-
-        @Override
-        public ItemStack removeItem(int slot, int amount) {
-            if (slot != 0 || amount <= 0) {
-                return ItemStack.EMPTY;
-            }
-            ItemStack cur = getTabletItem(owner);
-            if (cur.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            ItemStack split = cur.split(amount);
-            setTabletItem(owner, cur.isEmpty() ? ItemStack.EMPTY : cur);
-            return split;
-        }
-
-        @Override
-        public ItemStack removeItemNoUpdate(int slot) {
-            if (slot != 0) {
-                return ItemStack.EMPTY;
-            }
-            ItemStack cur = getTabletItem(owner);
-            if (owner instanceof CommsSlotHolder holder) {
-                holder.mw$setTabletItem(ItemStack.EMPTY);
-            }
-            return cur;
-        }
-
-        @Override
-        public void setItem(int slot, ItemStack stack) {
-            if (slot == 0) {
-                setTabletItem(owner, stack);
-            }
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
-
-        @Override
-        public boolean canPlaceItem(int slot, ItemStack stack) {
-            return slot == 0 && stack.getItem() instanceof TacticalTabletItem;
-        }
-
-        @Override
-        public void setChanged() {
-            if (owner instanceof ServerPlayer sp) {
+    public static void setParachute(Player player, ItemStack stack) {
+        if (player instanceof CommsSlotHolder holder) {
+            holder.mw$setParachute(stack);
+            if (player instanceof ServerPlayer sp) {
                 syncToClient(sp);
             }
         }
+    }
 
-        @Override
-        public boolean stillValid(Player player) {
-            return player == owner;
-        }
-
-        @Override
-        public void clearContent() {
-            setTabletItem(owner, ItemStack.EMPTY);
-        }
+    public static void syncToClient(ServerPlayer player) {
+        ModernWarfareNetwork.sendToPlayer(player,
+                new CommsSlotSyncPayload(getCommsItem(player), getTabletItem(player), getParachute(player)));
     }
 
     @Override

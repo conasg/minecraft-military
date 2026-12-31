@@ -9,6 +9,7 @@
     "CameraMixin",
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
+    "CreativeInventoryMixin",
     "FirstPersonHandsMixin",
     "GameRendererMixin",
     "GuiEntityRendererMixin",
@@ -22,6 +23,7 @@
     "MouseHandlerMixin",
     "PlayerModelMixin",
     "PreparedTextBuilderMixin",
+    "SlotAccessor",
     "SoundEngineMixin"
   ],
   "injectors": {

@@ -251,7 +251,8 @@ A vehicle is only drawn as far away as the server's view distance reaches; sight
 
 ### Parachute
 
-- Worn like an elytra, made of wool, string, leather and an iron ingot. Space opens it while falling. It sinks 3.4 blocks a
+- Has a slot of its own above those for tablet and radio, so it goes over any armour. Using it from the hand puts it on.
+  Everybody sees the pack, which hides a radio. Made of wool, string, leather and an iron ingot. Space opens it while falling. It sinks 3.4 blocks a
   second, goes where the movement keys say at up to 4.5, and lasts 40 jumps. Wool mends it.
 
 ### Lights of an airfield
