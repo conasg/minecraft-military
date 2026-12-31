@@ -551,7 +551,7 @@ public class VehicleGameTests {
     }
 
     private static void expect(VehicleBayBlockEntity bay, Snag wanted) {
-        bay.start();
+        bay.start(null);
         check(bay.snag() == wanted, "it should say " + wanted + ", not " + bay.snag());
     }
 
@@ -602,10 +602,10 @@ public class VehicleGameTests {
         expect(bay, Snag.OCCUPIED);
         husk.discard();
 
-        check(bay.start() && bay.store().isEmpty(), "now it should start, and use the materials");
+        check(bay.start(null) && bay.store().isEmpty(), "now it should start, and use the materials");
         bay.cancel();
         check(!bay.job().isRunning() && !bay.store().isEmpty(), "stopping should give them back");
-        check(bay.start(), "all of them");
+        check(bay.start(null), "all of them");
         run(helper, bay, 600);
         check(bay.job().done() == 600 && bay.snag() == Snag.NONE, "halfway, not " + bay.job().done());
 
@@ -660,7 +660,7 @@ public class VehicleGameTests {
         helper.setBlock(rock, Blocks.WATER);
         expect(bay, Snag.MATERIALS);
         fill(bay);
-        check(bay.start(), "it should start, not say " + bay.snag());
+        check(bay.start(null), "it should start, not say " + bay.snag());
         run(helper, bay, 1200);
         List<VehicleEntity> built = helper.getLevel().getEntitiesOfClass(VehicleEntity.class,
                 new AABB(helper.absolutePos(middle)).inflate(5));
@@ -1955,7 +1955,7 @@ public class VehicleGameTests {
         bay.mark(zone(helper, new BlockPos(6, 0, 4), new BlockPos(13, 0, 8)), 0);
         fill(bay);
         helper.succeedWhen(() -> {
-            bay.start();
+            bay.start(null);
             check(bay.job().isRunning() && bay.job().done() > 40, "it should be working by now: " + bay.snag()
                     + ", " + bay.powerStored() + " E");
             bay.cancel();

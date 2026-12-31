@@ -88,7 +88,7 @@ final class LauncherMeshes {
         }
         poseStack.translate(spec.hinge().x(), spec.hinge().y(), spec.hinge().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.raise));
-        packs.submit(poseStack, collector, paint.coat(), light);
+        paint.submit(packs, "_packs", poseStack, collector, light);
         for (int i = 0; rocket != null && i < pose.loaded.length; i++) {
             if (pose.loaded[i]) {
                 Vec3 mouth = spec.tubes().get(i);

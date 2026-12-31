@@ -358,6 +358,15 @@ public final class TeamGameTests {
         check(new Insignia(teams.teamOf(player.getUUID()).orElseThrow().id(), TeamColor.AMBER.argb(), TeamRank.GENERAL, true, false).equals(Insignia.of(player)),
                 "all of it can be seen: " + Insignia.of(player));
 
+        VehicleEntity tank = Objects.requireNonNull(VehicleEntity.create(helper.getLevel(), Vehicles.LEOPARD));
+        tank.park(helper.absoluteVec(new Vec3(3.5, 1, 6)), 0);
+        ItemStack paint = new ItemStack(ModernWarfareRegistries.FACTORY_PAINT_KIT, 3);
+        player.setItemInHand(InteractionHand.MAIN_HAND, paint);
+        tank.interact(player, InteractionHand.MAIN_HAND, tank.position());
+        check(tank.markedFor().equals(teams.teamOf(player.getUUID()).orElseThrow().id()) && paint.getCount() == 2, "whoever paints it puts their team's markings on it");
+        tank.interact(player, InteractionHand.MAIN_HAND, tank.position());
+        check(paint.getCount() == 2, "it has both already");
+
         for (String name : List.of("combat_helmet", "thermal_helmet", "body_armour", "combat_trousers", "combat_boots", "woodland_camo_kit",
                 "desert_camo_kit", "arctic_camo_kit")) {
             check(helper.getLevel().getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, ModernWarfare.id(name))).isPresent(),

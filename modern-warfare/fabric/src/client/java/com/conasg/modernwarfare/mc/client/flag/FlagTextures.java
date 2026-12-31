@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.flag;
 
+import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.core.emblem.BannerCloth;
 import com.conasg.modernwarfare.core.emblem.Emblem;
 import com.conasg.modernwarfare.core.emblem.EmblemKind;
@@ -21,7 +22,7 @@ public final class FlagTextures {
     public static final int SMALLEST = 3;
     private static final long UNUSED_MS = 60_000;
 
-    private record Key(Emblem emblem, boolean banner, int halved) {
+    private record Key(Emblem emblem, EmblemKind kind, boolean banner, VehiclePaint on, int halved) {
     }
 
     private static final class Entry {
@@ -42,16 +43,26 @@ public final class FlagTextures {
     /** Null while the picture is on its way. */
     @Nullable
     public static Identifier get(Emblem emblem, boolean banner, int halved) {
-        Key key = new Key(emblem, banner, halved);
+        return get(new Key(emblem, EmblemKind.FLAG, banner, VehiclePaint.FACTORY, halved));
+    }
+
+    /** As it is painted on a vehicle. Null while the picture is on its way. */
+    @Nullable
+    public static Identifier marking(Emblem emblem, EmblemKind kind, VehiclePaint on, int halved) {
+        return get(new Key(emblem, kind, false, on, halved));
+    }
+
+    @Nullable
+    private static Identifier get(Key key) {
         Entry entry = ENTRIES.get(key);
         long now = System.currentTimeMillis();
         if (entry == null) {
-            Picture picture = picture(emblem, banner);
+            Picture picture = key.kind == EmblemKind.FLAG ? picture(key.emblem, key.banner) : ClientEmblems.picture(key.kind, key.emblem);
             if (picture == null) {
                 return null;
             }
             forget(now - UNUSED_MS);
-            entry = new Entry(upload(halved == 0 ? picture : picture.scaled(picture.width() >> halved)));
+            entry = new Entry(upload(key.kind, key.on.dull(key.halved == 0 ? picture : picture.scaled(picture.width() >> key.halved))));
             ENTRIES.put(key, entry);
         }
         entry.lastUsed = now;
@@ -67,10 +78,10 @@ public final class FlagTextures {
         return flag == null || !banner ? flag : BannerCloth.of(flag);
     }
 
-    private static Identifier upload(Picture picture) {
+    private static Identifier upload(EmblemKind kind, Picture picture) {
         NativeImage image = new NativeImage(picture.width(), picture.height(), false);
         for (int i = 0; i < picture.dots().length; i++) {
-            image.setPixel(i % picture.width(), i / picture.width(), picture.dots()[i]);
+            image.setPixel(i % picture.width(), i / picture.width(), kind == EmblemKind.SYMBOL && picture.dots()[i] >>> 24 < 128 ? 0 : picture.dots()[i] | (kind == EmblemKind.SYMBOL ? 0xFF000000 : 0));
         }
         Identifier id = ModernWarfare.id("dynamic/flag_" + made++);
         Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));

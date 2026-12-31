@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.vehicle.Marking;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import net.minecraft.ChatFormatting;
@@ -32,12 +33,15 @@ public final class VehiclePaintKitItem extends Item {
     /** Whether it could be painted. Tells the player why not. */
     boolean paint(ServerLevel level, Player player, ItemStack kit, VehicleEntity vehicle) {
         Component name = Component.translatable("paint.modern_warfare." + paint.id());
-        String trouble = vehicle.damage().isWreck() ? "wreck" : !vehicle.isParked() ? "moving" : vehicle.paint() == paint ? "same" : null;
+        String team = VehicleEntity.markingsOf(level, player.getUUID());
+        boolean marked = Marking.of(vehicle.spec().id()).isEmpty() || vehicle.markedFor().equals(team);
+        String trouble = vehicle.damage().isWreck() ? "wreck" : !vehicle.isParked() ? "moving" : vehicle.paint() == paint && marked ? "same" : null;
         if (trouble != null) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.paint." + trouble, name));
             return false;
         }
         vehicle.setPaint(paint);
+        vehicle.markFor(team);
         kit.consume(1, player);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.DYE_USE, SoundSource.PLAYERS, 1.0f, 0.8f);
         Box hull = vehicle.spec().bounds();

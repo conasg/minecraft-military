@@ -92,6 +92,8 @@ public final class VehicleBayBlockEntity extends WireTerminalBlockEntity
     private final BuildJob job = new BuildJob(Blueprint.ALL.getFirst());
     @Nullable
     private BuildZone zone;
+    /** The team of whoever started the work, whose markings go on it. */
+    private String builders = "";
     /** Quarter turns clockwise from south. */
     private int turns;
     /** Whether the zone is on water. */
@@ -182,8 +184,12 @@ public final class VehicleBayBlockEntity extends WireTerminalBlockEntity
         }
     }
 
-    /** Takes the materials and starts, if nothing is in the way. */
-    public boolean start() {
+    /**
+     * Takes the materials and starts, if nothing is in the way.
+     *
+     * @param player whose team's markings go on it, or null for none
+     */
+    public boolean start(@Nullable Player player) {
         if (job.isRunning() || !(level instanceof ServerLevel server)) {
             return false;
         }
@@ -196,6 +202,7 @@ public final class VehicleBayBlockEntity extends WireTerminalBlockEntity
             store.removeItemType(item(material), material.count());
         }
         job.start();
+        builders = player == null ? "" : VehicleEntity.markingsOf(server, player.getUUID());
         setChangedAndSync();
         level.playSound(null, getBlockPos(), SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.6f, 0.7f);
         return true;
@@ -331,6 +338,7 @@ public final class VehicleBayBlockEntity extends WireTerminalBlockEntity
         VehicleEntity vehicle = where == null ? null : VehicleEntity.create(level, spec());
         if (vehicle != null) {
             vehicle.park(Conv.mc(where.middle()), turns * 90.0f);
+            vehicle.markFor(builders);
             level.addFreshEntity(vehicle);
             level.playSound(null, vehicle.getX(), vehicle.getY(), vehicle.getZ(), SoundEvents.IRON_DOOR_CLOSE,
                     SoundSource.BLOCKS, 1.0f, 0.6f);
@@ -458,6 +466,7 @@ public final class VehicleBayBlockEntity extends WireTerminalBlockEntity
         super.saveAdditional(out);
         write(out);
         out.putLong("Energy", energy.getAmount());
+        out.putString("Builders", builders);
         ContainerHelper.saveAllItems(out, store.getItems());
     }
 
@@ -482,6 +491,7 @@ public final class VehicleBayBlockEntity extends WireTerminalBlockEntity
         needsPower = in.getBooleanOr("NeedsPower", false);
         snag = Snag.of(in.getIntOr("Snag", 0));
         energy.setStored(in.getLongOr("Energy", 0));
+        builders = in.getStringOr("Builders", "");
         if (level == null || !level.isClientSide()) {
             store.getItems().clear();
             ContainerHelper.loadAllItems(in, store.getItems());

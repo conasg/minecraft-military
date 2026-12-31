@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.mc.team.TeamManager;
+import java.util.UUID;
+import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.core.charge.Tread;
 import com.conasg.modernwarfare.core.obstacle.BarbedWire;
 import com.conasg.modernwarfare.core.obstacle.Barrier;
@@ -197,6 +200,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     /** Whether a plane's wheels are down, or on their way. */
     private static final EntityDataAccessor<Integer> DATA_PAINT =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.INT);
+    /** The id of the team whose emblem and flag it shows, or nothing. */
+    private static final EntityDataAccessor<String> DATA_TEAM =
+            SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> DATA_GEAR =
             SynchedEntityData.defineId(VehicleEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int LIGHTS = 0;
@@ -742,6 +748,20 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     public void setPaint(VehiclePaint paint) {
         entityData.set(DATA_PAINT, paint.ordinal());
+    }
+
+    /** The id of the team whose emblem and flag are painted on it, or nothing. */
+    public String markedFor() {
+        return entityData.get(DATA_TEAM);
+    }
+
+    public void markFor(String team) {
+        entityData.set(DATA_TEAM, team);
+    }
+
+    /** The id of the team whose markings somebody would paint, or nothing. */
+    public static String markingsOf(ServerLevel level, UUID player) {
+        return TeamManager.teamOf(level, player).filter(team -> !team.solo()).map(TeamRecord::id).orElse("");
     }
 
     /** Standing still on the ground, so that somebody can work on it from outside. */
@@ -3415,6 +3435,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         builder.define(DATA_RADAR, false);
         builder.define(DATA_GEAR, true);
         builder.define(DATA_PAINT, VehiclePaint.FACTORY.ordinal());
+        builder.define(DATA_TEAM, "");
         builder.define(DATA_HOVERS, false);
         builder.define(DATA_CONTROLS, 0);
         builder.define(DATA_AWAY, false);
@@ -3437,6 +3458,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         out.putBoolean("Ramp", isRampDown());
         out.putBoolean("Gear", wantsWheels());
         out.putString("Paint", paint().id());
+        out.putString("MarkedFor", markedFor());
         if (remote != null) {
             remote.save(out);
         }
@@ -3483,6 +3505,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         entityData.set(DATA_GEAR, in.getBooleanOr("Gear", true));
         body.setGear(wantsWheels());
         setPaint(VehiclePaint.byId(in.getStringOr("Paint", "")));
+        markFor(in.getStringOr("MarkedFor", ""));
         in.getIntArray("Fittings").filter(saved -> saved.length == 3)
                 .ifPresent(saved -> fit(saved[LIGHTS], saved[WINDOWS], saved[SMOKE]));
         cargo.load(in);

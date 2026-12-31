@@ -137,6 +137,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         VehicleState now = vehicle.state(partialTick);
         state.spec = vehicle.spec();
         state.paint = vehicle.paint();
+        state.markedFor = vehicle.markedFor();
         state.rotation = joml(now.rotation());
         state.steer = (float) now.steer();
         state.speed = (float) (Math.abs(now.forwardSpeed()) / state.spec.engine().topSpeed());
@@ -241,8 +242,8 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
             super.submit(state, poseStack, collector, camera);
             return;
         }
-        meshes.paint.wear(state.paint);
-        meshes.body.submit(poseStack, collector, meshes.paint.coat(), state.lightCoords);
+        meshes.paint.wear(state.paint, state.markedFor);
+        meshes.paint.submit(meshes.body, "", poseStack, collector, state.lightCoords);
         if (meshes.turret != null) {
             meshes.turret.submit(poseStack, collector, state.lightCoords, state.turret);
         }
@@ -447,6 +448,7 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
     public static final class State extends EntityRenderState {
         private VehicleSpec spec;
         VehiclePaint paint = VehiclePaint.FACTORY;
+        String markedFor = "";
         private Quaternionf rotation = new Quaternionf();
         private float steer;
         private float speed;

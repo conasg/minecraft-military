@@ -62,6 +62,12 @@ Built, in Modern Engineering. It counts whole litres; there is no liquid block. 
 - Every vehicle leaves the bay in its factory finish: plain green for the army's, grey for planes, drab for helicopters. A
   Vehicle Paint Kit changes that to woodland, desert or arctic, or back. One kit paints one vehicle of any size.
 - Hold it and right-click a parked vehicle. Planes and the Combat Drone keep a pale belly, helicopters are painted all over.
+- A vehicle carries the emblem and flag of the team that built or last painted it (`Marking`). In camouflage they are in its
+  dull colours. Players who play alone have none.
+- Emblems: LARS on both sides of the launcher; HIMARS on both doors, though real ones have none; Leopard and howitzer on both sides of the turret, Gepard on its gun housings;
+  Chinook on both sides near the front and of the tail; Apache halfway down the tail; A400M on both sides at the rear; Gripen and
+  the two surveillance drones on top of the wings. Small flags on the fins of Gripen, Apache and A400M.
+- None on the truck, Bradley, boat and attack drones, as in real life.
 - The paint is saved with the vehicle and also shows from far away. Wrecks are black whatever they wore.
 
 ## Built so far

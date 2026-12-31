@@ -114,7 +114,7 @@ final class PlaneMeshes {
         for (int side = 0; side < 2; side++) {
             int way = side == 0 ? 1 : -1;
             if (side == 0 ? pose.leftWing : pose.rightWing) {
-                wings[side].submit(poseStack, collector, paint.coat(), light);
+                paint.submit(wings[side], side == 0 ? "_wing_left" : "_wing_right", poseStack, collector, light);
                 turned(poseStack, collector, light, elevons[side], ELEVON, 1, Axis.XP, side == 0 ? pose.elevonLeft : pose.elevonRight);
             }
             turned(poseStack, collector, light, canards[side], CANARD, way, Axis.XP, pose.canard);

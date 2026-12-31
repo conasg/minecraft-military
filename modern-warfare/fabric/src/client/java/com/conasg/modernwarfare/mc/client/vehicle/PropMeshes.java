@@ -35,10 +35,10 @@ final class PropMeshes {
 
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, double turned, float speed, boolean leftWing, boolean rightWing) {
         if (leftWing) {
-            left.submit(poseStack, collector, paint.coat(), light);
+            paint.submit(left, "_wing_left", poseStack, collector, light);
         }
         if (rightWing) {
-            right.submit(poseStack, collector, paint.coat(), light);
+            paint.submit(right, "_wing_right", poseStack, collector, light);
         }
         poseStack.pushPose();
         poseStack.translate(0, PROP_Y, PROP_Z);

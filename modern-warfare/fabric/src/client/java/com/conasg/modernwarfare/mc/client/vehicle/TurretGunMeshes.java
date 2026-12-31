@@ -219,10 +219,18 @@ final class TurretGunMeshes {
         poseStack.pushPose();
         poseStack.translate(spec.ring().x(), spec.ring().y(), spec.ring().z());
         poseStack.rotate(Axis.YP.rotationDegrees((float) pose.turn));
-        top.submit(poseStack, collector, type, light);
+        if (top == turret) {
+            paint.submit(turret, "_turret", poseStack, collector, light);
+        } else {
+            top.submit(poseStack, collector, type, light);
+        }
         poseStack.translate(spec.trunnion().x(), spec.trunnion().y(), spec.trunnion().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) -raise));
-        tipping.submit(poseStack, collector, type, light);
+        if (tipping == mount) {
+            paint.submit(mount, "_mount", poseStack, collector, light);
+        } else {
+            tipping.submit(poseStack, collector, type, light);
+        }
         submitBarrels(poseStack, collector, type, light, tube, pose);
         poseStack.popPose();
     }

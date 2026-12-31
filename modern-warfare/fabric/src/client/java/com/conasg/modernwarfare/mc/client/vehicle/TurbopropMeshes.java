@@ -64,10 +64,10 @@ final class TurbopropMeshes {
     /** @param broken for each part of the vehicle, 2 if it is gone */
     void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, double turned, float speed, float gear, int[] broken, boolean leftWing, boolean rightWing) {
         if (leftWing) {
-            left.submit(poseStack, collector, paint.coat(), light);
+            paint.submit(left, "_wing_left", poseStack, collector, light);
         }
         if (rightWing) {
-            right.submit(poseStack, collector, paint.coat(), light);
+            paint.submit(right, "_wing_right", poseStack, collector, light);
         }
         for (int i = 0; i < engines.length; i++) {
             if (across[i] > 0 ? !leftWing : !rightWing) {

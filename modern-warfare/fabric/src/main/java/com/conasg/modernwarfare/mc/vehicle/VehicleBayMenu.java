@@ -116,7 +116,7 @@ public final class VehicleBayMenu extends AbstractContainerMenu {
         switch (button) {
             case TURN_LEFT -> bay.turn(-1);
             case TURN_RIGHT -> bay.turn(1);
-            case BUILD -> bay.start();
+            case BUILD -> bay.start(player);
             case CANCEL -> bay.cancel();
             default -> {
                 if (button < CHOOSE || button >= CHOOSE + Blueprint.ALL.size()) {

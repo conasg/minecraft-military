@@ -184,6 +184,9 @@ public final class ModernWarfareCommand {
         }
         truck.fillUp();
         truck.park(src.getPosition().add(Vec3.directionFromRotation(0.0f, yaw).scale(4.5)).add(0.0, 0.3, 0.0), yaw - 90.0f);
+        if (src.getPlayer() != null) {
+            truck.markFor(VehicleEntity.markingsOf(level, src.getPlayer().getUUID()));
+        }
         level.addFreshEntity(truck);
         src.sendSuccess(() -> Component.translatable("command.modern_warfare.vehicle", truck.getDisplayName()), false);
         return 1;

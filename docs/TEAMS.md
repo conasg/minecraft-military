@@ -61,7 +61,7 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 - Four Vehicle Paint Kits, apart from those for uniforms: woodland, desert, arctic and factory finish. One kit paints one parked vehicle of any size.
 - Factory finish is one plain coat: green for army vehicles, grey for planes, drab for helicopters. Every new vehicle has it.
 - Aircraft may be painted too. Planes keep a pale belly, helicopters are painted all over.
-- The team's emblem and flag are drawn on afterwards, in places to be chosen for each vehicle.
+- The team's emblem and flag are painted on with it. `docs/VEHICLES.md` says where.
 
 ## CBRN Suit (built)
 - The combat suit: helmet with hood and respirator, smock under body armour with rubber gloves, trousers and overboots. Slim and lined with charcoal. The bulky yellow one of Overpressure is the civilian kind and stays as it is.
