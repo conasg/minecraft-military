@@ -3538,9 +3538,13 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         public void applyPredictedMovement(Vec3 movement) {
         }
 
+        /**
+         * Yes, always: otherwise the game puts the player in their seat anew with every movement packet, and forgets where they were a
+         * tick ago. They would jump ahead of the vehicle and glide back.
+         */
         @Override
         public boolean hasActiveInterpolation() {
-            return false;
+            return true;
         }
 
         @Override
