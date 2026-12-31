@@ -30,6 +30,8 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -313,7 +315,11 @@ final class BlastTerrainMutator {
         }
     }
 
-    void applyTreeAction(TreeBlastPlanner.TreeAction action) {
+    /** What is left to do for a tree that has lost its leaves: char or bark its trunk and lay down what fell. */
+    record BareTree(TreeBlastPlanner.TreeAction action, @Nullable List<BlockState> fallen) {}
+
+    /** Takes a tree's leaves off, and the wood that goes with them. Hand the answer to {@link #finishTree}. */
+    BareTree stripTree(TreeBlastPlanner.TreeAction action) {
         List<BlockState> sampledFelledStates = null;
         if (!action.felledLogs().isEmpty()) {
             sampledFelledStates = new ArrayList<>(action.felledLogs().size());
@@ -356,7 +362,13 @@ final class BlastTerrainMutator {
                 clearTreeAttachments(pos);
             }
         }
+        return new BareTree(action, sampledFelledStates);
+    }
 
+    /** Fallen trunks need the ground they come to lie on, so near a crater that has to be dug first. */
+    void finishTree(BareTree tree) {
+        TreeBlastPlanner.TreeAction action = tree.action();
+        List<BlockState> sampledFelledStates = tree.fallen();
         if (!action.logsToChar().isEmpty()) {
             BlockPos rootPos = new BlockPos(action.rootPos().x(), action.rootPos().y(), action.rootPos().z());
             boolean rootGrounded = LoadedLand.has(level, rootPos.getX() >> 4, rootPos.getZ() >> 4)

@@ -2,6 +2,7 @@ package com.conasg.overpressure.core;
 
 import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.math.Vec3;
+import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.sim.TreeBlastPlanner;
 import com.conasg.overpressure.core.sim.WavefrontSolver;
 import com.conasg.overpressure.core.spec.BlastSpec;
@@ -288,6 +289,28 @@ class TreeBlastPlannerTest {
                 "Shockwave must blow away pre-existing non-radioactive ash");
         assertTrue(fragile.stream().anyMatch(h -> h.pos().equals(new BlockCoord(22, 64, 0))),
                 "Shockwave must blow away pre-existing radioactive fallout ash");
+    }
+
+    @Test
+    void leavesGoFromTheMiddleOutwardsBehindTheShockWave() {
+        ArrayVoxelWorld world = new ArrayVoxelWorld(-10, 56, -10, 80, 32, 21);
+        world.fill(-10, 56, -10, 69, 63, 10, VoxelMaterial.STONE);
+        for (int x = 8; x <= 48; x += 8) {
+            placeBranchedTree(world, x, 64, 0);
+        }
+        BlastSpec bomb = BlastSpec.builder(0.5, 64.5, 0.5).tntEquivalentKg(450).seed(7L).build();
+        var actions = TreeBlastPlanner.plan(world, bomb, WavefrontSolver.solve(world, bomb), null).actions();
+
+        assertTrue(actions.size() >= 4, "too few trees were hit: " + actions.size());
+        for (int i = 0; i < actions.size(); i++) {
+            var tree = actions.get(i);
+            assertTrue(tree.delayTicks() >= BlastPhysics.shockwaveArrivalTicks(bomb, tree.rootPos().x() - 1), "before the shock wave got there");
+            if (i > 0) {
+                assertTrue(tree.rootPos().x() > actions.get(i - 1).rootPos().x(), "out of order");
+            }
+        }
+        // Far enough apart in time for somebody to see it run outwards
+        assertTrue(actions.getLast().delayTicks() - actions.getFirst().delayTicks() >= 4, "all at once");
     }
 
     /** Places a 6-block tall tree with 2 side branches and a full leaf crown rooted at (x, baseY, z). */

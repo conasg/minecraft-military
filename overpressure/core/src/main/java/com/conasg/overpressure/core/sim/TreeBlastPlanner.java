@@ -82,7 +82,15 @@ public final class TreeBlastPlanner {
     private static final int[] CARD_DY = {0, 0, 1, -1, 0, 0};
     private static final int[] CARD_DZ = {0, 0, 0, 0, 1, -1};
 
+    /** Blocks a tick at which the wind behind the shock wave strips one tree after another. */
+    private static final double WIND_STRIPS = 8.0;
+
     private TreeBlastPlanner() {}
+
+    /** Ticks until a tree that far away is bare: the shock wave has to get there, and then the wind behind it needs a moment. */
+    static int strippedAfter(BlastSpec spec, double distance) {
+        return BlastPhysics.shockwaveArrivalTicks(spec, distance) + (int) Math.round(distance / WIND_STRIPS);
+    }
 
     /**
      * Scans resident chunks within the blast's tree-effect radius, identifies natural trees, and
@@ -269,7 +277,7 @@ public final class TreeBlastPlanner {
                 continue;
             }
 
-            int delayTicks = BlastPhysics.shockwaveArrivalTicks(spec, dist3D);
+            int delayTicks = strippedAfter(spec, dist3D);
             List<BlockCoord> toRemove = new ArrayList<>();
             List<BlockCoord> logsToStrip = new ArrayList<>();
             List<BlockCoord> logsToChar = new ArrayList<>();

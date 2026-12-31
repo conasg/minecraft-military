@@ -89,6 +89,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `natural` materials (stone, soil) only collapse where they are thin with air on both sides, so hills stay and caves keep their roofs. Built stone uses `MASONRY`.
 - Large craters in soil must not mean open bunkers: `CraterRaytracer` makes blocks of `BUNKER_RESISTANCE` and up cost more for warheads that dig well.
 - Land that never ran before has a lot of work waiting, mostly leaves, so starting hundreds of chunks in one tick stops the server for a moment. `BlastChunkTickets` only loads the land round an explosion, and `LandWaker` starts it a dozen chunks a tick, nearest first (`Outward`, `:core`).
+- Leaves go outwards behind the shock wave (`TreeBlastPlanner.strippedAfter`). Trees have a plan of their own (`treeFuture`), counted from when it is ready: waiting for anything slower makes them all overdue, and they lose their leaves together. Trunks near the crater are laid down only after it is dug (`BlastTerrainMutator.finishTree`).
 - `StructuralCollapseTest` holds the balance on a village house: a cruise missile levels it, and TNT opens a hole.
 
 ## Explosion Smoke

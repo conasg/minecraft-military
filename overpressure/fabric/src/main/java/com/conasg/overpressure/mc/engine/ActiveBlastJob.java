@@ -57,6 +57,7 @@ import net.minecraft.world.phys.AABB;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -95,9 +96,13 @@ final class ActiveBlastJob {
             List<IncendiaryPlanner.ThermiteStreamer> thermiteStreamers) {}
 
     private record WavefrontEffectsResult(
-            List<TreeBlastPlanner.TreeAction> treeActions,
             List<WavefrontSolver.FragileHit> fragileHits,
             GasPlumeSolver gasSolver) {}
+
+    /** How much of a tick's work the leaves may take while a crater is still being dug. */
+    private static final double TREES_SHARE = 0.6;
+    /** How far a trunk can fall toward the crater. */
+    private static final double LONGEST_TRUNK = 24;
 
     private record PendingEntityHit(UUID entityId, int arrivalTick) {}
 
@@ -125,6 +130,7 @@ final class ActiveBlastJob {
     private final FuelAirField fuelAir;
     private CompletableFuture<PromptSolveResult> promptFuture;
     private CompletableFuture<WavefrontSolver> wavefrontOnlyFuture;
+    private CompletableFuture<TreeBlastPlanner.TreePlanResult> treeFuture;
     private CompletableFuture<WavefrontEffectsResult> wavefrontEffectsFuture;
 
     private int elapsedTicks = 0;
@@ -160,6 +166,11 @@ final class ActiveBlastJob {
 
     private List<TreeBlastPlanner.TreeAction> treeQueue = List.of();
     private int treeCursor = 0;
+    private boolean treesUnpacked = false;
+    /** How late the plan for the trees came. They go that much later, one after another all the same. */
+    private int treesLate = 0;
+    /** Trees by the crater, bare already, that wait for it to be dug. */
+    private final ArrayDeque<BlastTerrainMutator.BareTree> bareTrees = new ArrayDeque<>();
 
     private List<CraterRaytracer.ThermalIgnition> thermalQueue = List.of();
     private int thermalCursor = 0;
@@ -218,6 +229,7 @@ final class ActiveBlastJob {
                     level, blastId, spec, dustRgb, BlastDetonatePayload.FLAG_HIGH_ALT_EMP);
             this.promptFuture = CompletableFuture.completedFuture(null);
             this.wavefrontOnlyFuture = CompletableFuture.completedFuture(null);
+            this.treeFuture = CompletableFuture.completedFuture(null);
             this.wavefrontEffectsFuture = CompletableFuture.completedFuture(null);
             return;
         }
@@ -290,7 +302,9 @@ final class ActiveBlastJob {
         // Launch parallel async futures:
         // - promptFuture: crater + geology + water evaporation (starts immediately)
         // - wavefrontOnlyFuture: 3D pressure diffraction field (feeds entities & blast wind ASAP)
-        // - wavefrontEffectsFuture: tree felling + fragile glass + gas (chained after wavefront, never blocks entities)
+        // - treeFuture: what becomes of the trees (after the wavefront, but not after the slow collapse of buildings, or they
+        //   would all be overdue by then and lose their leaves together)
+        // - wavefrontEffectsFuture: fragile glass + collapsing buildings + gas (chained after all of those, never blocks entities)
         this.promptFuture = CompletableFuture.supplyAsync(this::solvePromptOffThread, workerPool)
                 .exceptionally(err -> {
                     if (!cancelled && !isShutdownInterruption(err)) {
@@ -305,8 +319,17 @@ final class ActiveBlastJob {
                     }
                     return null;
                 });
-        this.wavefrontEffectsFuture = this.wavefrontOnlyFuture.thenCombineAsync(this.promptFuture,
-                        (wf, prompt) -> (cancelled || wf == null) ? null : solveWavefrontEffectsOffThread(wf, prompt), workerPool)
+        this.treeFuture = this.wavefrontOnlyFuture.thenApplyAsync(
+                        wf -> (cancelled || wf == null) ? null : TreeBlastPlanner.plan(snapshot, spec, wf, null), workerPool)
+                .exceptionally(err -> {
+                    if (!cancelled && !isShutdownInterruption(err)) {
+                        Overpressure.LOGGER.error("Tree solver failed for blast {}", blastId, err);
+                    }
+                    return null;
+                });
+        this.wavefrontEffectsFuture = this.treeFuture.thenCombineAsync(this.promptFuture,
+                        (trees, prompt) -> (cancelled || trees == null) ? null
+                                : solveWavefrontEffectsOffThread(wavefrontOnlyFuture.join(), trees, prompt), workerPool)
                 .exceptionally(err -> {
                     if (!cancelled && !isShutdownInterruption(err)) {
                         Overpressure.LOGGER.error("Wavefront effects solver failed for blast {}", blastId, err);
@@ -391,11 +414,11 @@ final class ActiveBlastJob {
         return new PromptSolveResult(crater, geology, water, napalm, thermitePieces);
     }
 
-    private WavefrontEffectsResult solveWavefrontEffectsOffThread(WavefrontSolver wf, @Nullable PromptSolveResult prompt) {
+    private WavefrontEffectsResult solveWavefrontEffectsOffThread(WavefrontSolver wf, TreeBlastPlanner.TreePlanResult treePlan,
+                                                                  @Nullable PromptSolveResult prompt) {
         if (cancelled || Thread.currentThread().isInterrupted()) {
             return null;
         }
-        TreeBlastPlanner.TreePlanResult treePlan = TreeBlastPlanner.plan(snapshot, spec, wf, null);
         List<WavefrontSolver.FragileHit> fragile = StructuralCollapse.merge(
                 wf.findFragileBlocks(snapshot, treePlan.claimedBlocks()),
                 StructuralCollapse.plan(snapshot, spec, treePlan.claimedBlocks(),
@@ -406,7 +429,7 @@ final class ActiveBlastJob {
             BlockCoord oc = spec.origin().toBlockCoord();
             gas = new GasPlumeSolver(snapshot, oc.x(), oc.y(), oc.z(), gasR, 2, 1.0f);
         }
-        return new WavefrontEffectsResult(treePlan.actions(), fragile, gas);
+        return new WavefrontEffectsResult(fragile, gas);
     }
 
     /** Cancels any in-flight off-thread solver futures cleanly (called during server stop). */
@@ -417,6 +440,9 @@ final class ActiveBlastJob {
         }
         if (this.wavefrontOnlyFuture != null) {
             this.wavefrontOnlyFuture.cancel(true);
+        }
+        if (this.treeFuture != null) {
+            this.treeFuture.cancel(true);
         }
         if (this.wavefrontEffectsFuture != null) {
             this.wavefrontEffectsFuture.cancel(true);
@@ -435,7 +461,7 @@ final class ActiveBlastJob {
             return;
         }
         try {
-            CompletableFuture.allOf(promptFuture, wavefrontOnlyFuture, wavefrontEffectsFuture)
+            CompletableFuture.allOf(promptFuture, wavefrontOnlyFuture, treeFuture, wavefrontEffectsFuture)
                     .get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (Exception ignored) {
             // GameTest assertions will report any incomplete state cleanly
@@ -495,6 +521,14 @@ final class ActiveBlastJob {
             wavefrontSolved = true;
             this.solvedWavefront = wavefrontOnlyFuture.join();
         }
+        if (!treesUnpacked && treeFuture.isDone()) {
+            treesUnpacked = true;
+            TreeBlastPlanner.TreePlanResult trees = treeFuture.join();
+            if (trees != null && !trees.actions().isEmpty()) {
+                treeQueue = trees.actions();
+                treesLate = Math.max(0, elapsedTicks - treeQueue.getFirst().delayTicks());
+            }
+        }
         if (!wavefrontEffectsUnpacked && wavefrontEffectsFuture.isDone()) {
             wavefrontEffectsUnpacked = true;
             WavefrontEffectsResult res = wavefrontEffectsFuture.join();
@@ -508,7 +542,7 @@ final class ActiveBlastJob {
         deliverDueEntityShockwaves();
         boolean windStillActive = tickBlastWind();
 
-        if (!promptUnpacked && !wavefrontEffectsUnpacked) {
+        if (!promptUnpacked && !treesUnpacked && !wavefrontEffectsUnpacked) {
             return false;
         }
 
@@ -516,6 +550,9 @@ final class ActiveBlastJob {
                 ? OverpressureConfig.burstBudgetNanos()
                 : OverpressureConfig.tickBudgetNanos();
         long deadline = System.nanoTime() + budget;
+
+        // 0. Leaves go as the wind gets to them, whatever else there is to do
+        stripTrees(System.nanoTime() + (long) (budget * TREES_SHARE));
 
         // 1. Prompt thermal fire placement (highest priority right after flash)
         while (thermalCursor < thermalQueue.size() && System.nanoTime() < deadline) {
@@ -578,13 +615,9 @@ final class ActiveBlastJob {
         }
 
         // 2e. Whole-tree radial blast physics (vaporize, fell radially outward, strip branches, or defoliate)
-        while (treeCursor < treeQueue.size() && System.nanoTime() < deadline) {
-            TreeBlastPlanner.TreeAction action = treeQueue.get(treeCursor);
-            if (action.delayTicks() > elapsedTicks) {
-                break;
-            }
-            treeCursor++;
-            mutator.applyTreeAction(action);
+        stripTrees(deadline);
+        while (promptUnpacked && !bareTrees.isEmpty() && System.nanoTime() < deadline) {
+            mutator.finishTree(bareTrees.remove());
         }
 
         // 3. Fragile blocks shattering (glass, pottery, lanterns, tall grass) and walls coming down, synced to shockwave arrival
@@ -626,6 +659,7 @@ final class ActiveBlastJob {
                 && rimCursor >= rimQueue.size()
                 && scorchCursor >= scorchQueue.size()
                 && treeCursor >= treeQueue.size()
+                && bareTrees.isEmpty()
                 && fragileCursor >= fragileQueue.size();
 
         if (terrainFinished && !falloutDeposited) {
@@ -798,8 +832,24 @@ final class ActiveBlastJob {
         }
     }
 
+    private void stripTrees(long deadline) {
+        while (treeCursor < treeQueue.size() && System.nanoTime() < deadline) {
+            TreeBlastPlanner.TreeAction action = treeQueue.get(treeCursor);
+            if (action.delayTicks() + treesLate > elapsedTicks) {
+                return;
+            }
+            treeCursor++;
+            BlastTerrainMutator.BareTree tree = mutator.stripTree(action);
+            if (Math.hypot(action.rootPos().x() - spec.origin().x(), action.rootPos().z() - spec.origin().z())
+                    > radii.craterRadiusSoil() * CRATER_AND_RIM + LONGEST_TRUNK) {
+                mutator.finishTree(tree);
+            } else {
+                bareTrees.add(tree);
+            }
+        }
+    }
+
     private void unpackWavefrontEffectsResult(WavefrontEffectsResult result) {
-        this.treeQueue = result.treeActions();
         this.fragileQueue = result.fragileHits();
         this.gasSolver = result.gasSolver();
     }
