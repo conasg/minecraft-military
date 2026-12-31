@@ -7,7 +7,14 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "modern_engineering:blast_door"
+          "name": "modern_engineering:blast_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "modern_engineering:blast_door",
+            "state": {
+              "half": "lower"
+            }
+          }
         }
       ],
       "condition": {

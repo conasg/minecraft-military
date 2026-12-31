@@ -141,6 +141,7 @@ public final class HeavyBlastDoorBlock extends Block implements EntityBlock {
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide()) {
             BlockPos master = masterPos(pos, state);
+            PartDrops.dropForOtherPart(level, master, pos, state, player);
             Direction right = state.getValue(FACING).getClockWise();
             for (Part p : Part.values()) {
                 BlockPos tile = master.relative(right, p.dx).above(p.dy);

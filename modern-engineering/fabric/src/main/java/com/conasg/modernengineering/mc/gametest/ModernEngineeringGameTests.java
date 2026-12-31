@@ -32,19 +32,23 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -71,6 +75,7 @@ public final class ModernEngineeringGameTests {
         reg("emp_pulse_drains_battery_trips_breaker_and_disables_generator",
                 ModernEngineeringGameTests::empPulseDrainsBatteryTripsBreakerAndDisablesGenerator);
         reg("long_antenna_drops_one_item", ModernEngineeringGameTests::longAntennaDropsOneItem);
+        reg("blast_doors_drop_one_item", ModernEngineeringGameTests::blastDoorsDropOneItem);
         reg("explosions_can_destroy_what_a_block_drops",
                 ModernEngineeringGameTests::explosionsCanDestroyWhatABlockDrops);
     }
@@ -438,6 +443,73 @@ public final class ModernEngineeringGameTests {
             }
         }
         return count;
+    }
+
+    /** Whichever part a player breaks gives the door back once, and so do all its parts broken one by one. */
+    @SuppressWarnings("removal")
+    private static void blastDoorsDropOneItem(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos master = helper.absolutePos(new BlockPos(4, 2, 4));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(master.getX() + 2.5, master.getY(), master.getZ() + 2.5);
+        for (Block door : List.of(ModernEngineeringRegistries.BLAST_DOOR, ModernEngineeringRegistries.HEAVY_BLAST_DOOR)) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                int parts = hangDoor(level, master, door, facing).size();
+                for (int part = 0; part < parts; part++) {
+                    String which = "part " + part + " of " + door + " facing " + facing;
+                    expectDoors(level, master, door, facing, part, player, GameType.SURVIVAL,
+                            new ItemStack(Items.NETHERITE_PICKAXE), 1, which + " with a pickaxe");
+                    expectDoors(level, master, door, facing, part, player, GameType.SURVIVAL,
+                            ItemStack.EMPTY, 0, which + " by hand");
+                    expectDoors(level, master, door, facing, part, player, GameType.CREATIVE,
+                            new ItemStack(Items.NETHERITE_PICKAXE), 0, which + " in creative mode");
+                }
+                for (BlockPos pos : hangDoor(level, master, door, facing)) {
+                    level.destroyBlock(pos, true);
+                }
+                int dropped = takeItems(level, master, door.asItem());
+                if (dropped != 1) {
+                    throw fail("All parts of " + door + " broken one by one should drop 1, not " + dropped);
+                }
+            }
+        }
+        player.discard();
+        helper.succeed();
+    }
+
+    private static void expectDoors(ServerLevel level, BlockPos master, Block door, Direction facing, int part,
+                                    ServerPlayer player, GameType mode, ItemStack tool, int expected, String which) {
+        List<BlockPos> parts = hangDoor(level, master, door, facing);
+        player.setGameMode(mode);
+        player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        player.gameMode.destroyBlock(parts.get(part));
+        int dropped = takeItems(level, master, door.asItem());
+        if (dropped != expected) {
+            throw fail("Breaking " + which + " should drop " + expected + ", not " + dropped);
+        }
+        for (BlockPos pos : parts) {
+            if (!level.getBlockState(pos).isAir()) {
+                throw fail("Breaking " + which + " should remove the whole door");
+            }
+        }
+    }
+
+    /** Puts up a whole door and says where its parts are. */
+    private static List<BlockPos> hangDoor(ServerLevel level, BlockPos master, Block door, Direction facing) {
+        BlockState state = door.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
+        level.setBlock(master, state, 3);
+        door.setPlacedBy(level, master, state, null, new ItemStack(door));
+        List<BlockPos> parts = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(master.offset(-1, 0, -1), master.offset(1, 2, 1))) {
+            if (level.getBlockState(pos).is(door)) {
+                parts.add(pos.immutable());
+            }
+        }
+        int expected = door == ModernEngineeringRegistries.BLAST_DOOR ? 2 : 9;
+        if (parts.size() != expected) {
+            throw fail(door + " should have " + expected + " parts, not " + parts.size());
+        }
+        return parts;
     }
 
     /** As with the game's own blocks: in an explosion of radius 4 about one in four is left. */

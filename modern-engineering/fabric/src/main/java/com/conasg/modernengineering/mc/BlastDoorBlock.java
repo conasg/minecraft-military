@@ -89,6 +89,7 @@ public final class BlastDoorBlock extends Block implements EntityBlock {
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide()) {
+            PartDrops.dropForOtherPart(level, masterPos(pos, state), pos, state, player);
             BlockPos other = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
             BlockState otherState = level.getBlockState(other);
             if (otherState.getBlock() == this) {
