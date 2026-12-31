@@ -1559,7 +1559,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         return before;
     }
 
-    boolean isFalling() {
+    public boolean isFalling() {
         return falling;
     }
 

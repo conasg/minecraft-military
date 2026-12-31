@@ -46,6 +46,25 @@ public final class ClientBlastManager {
         ClientTraumaState.clear();
     }
 
+    /**
+     * A large explosion on the ground, for what others draw where it was.
+     *
+     * @param scale of its cloud; a cruise missile's is about 1
+     */
+    public record Strike(int id, double x, double y, double z, double scale, double ageSec) {
+    }
+
+    /** Those that leave something burning behind. */
+    public static List<Strike> strikes() {
+        List<Strike> all = new ArrayList<>();
+        for (ClientBlastInstance b : ACTIVE) {
+            if (b.volumetricStyle() == 1 && !b.maritimeSteam && b.hasSurfaceContact()) {
+                all.add(new Strike(b.blastId, b.spec.origin().x(), b.volumetricOriginY(), b.spec.origin().z(), b.plumeScale, b.ageTicks / 20.0));
+            }
+        }
+        return all;
+    }
+
     static List<ClientBlastInstance> active() {
         return ACTIVE;
     }

@@ -235,6 +235,35 @@ final class QuietFlightGameTests {
         return seen;
     }
 
+    /** A lorry is nothing to see from a thousand blocks away, until it burns. */
+    public void fireIsSeenFromAfar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VehicleEntity truck = new VehicleEntity(ModernWarfareRegistries.UTILITY_TRUCK, level, Vehicles.UTILITY_TRUCK);
+        truck.park(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 1, 6))), 0.0f);
+        level.addFreshEntity(truck);
+        ServerPlayer player = connectedPlayer(helper);
+        Vec3 hill = truck.position().add(0, 1000, 50); // steep, as the walls of the arena hide it from the side
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            check(seesVehicle(level, player, hill, truck) == null, "nobody makes out a parked lorry from there");
+            truck.hurtServer(level, level.damageSources().lava(), 1000);
+            check(truck.damage().isWreck() && truck.damage().isBurning(), "it should burn, not be at " + truck.damage().health());
+        }).thenExecuteAfter(2, () -> {
+            check(seesVehicle(level, player, hill, truck) == FarShape.WRECK, "the fire shows, not " + seesVehicle(level, player, hill, truck));
+            int sight = level.getServer().getPlayerList().getViewDistance() * 16;
+            check(seesVehicle(level, player, truck.position().add(0, 0, sight * 0.4), truck) == null, "from close by the game shows it");
+            truck.discard();
+        }).thenSucceed();
+    }
+
+    @Nullable
+    private static FarShape seesVehicle(ServerLevel level, ServerPlayer player, Vec3 from, VehicleEntity vehicle) {
+        Vec3 before = player.position();
+        player.setPos(from);
+        FarShape seen = FarFlights.seenBy(level, player).stream().filter(one -> one.id() == vehicle.getId()).map(FarFlightsPayload.Far::shape).findFirst().orElse(null);
+        player.setPos(before);
+        return seen;
+    }
+
     public void survivesClosing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         double x = 40_000;

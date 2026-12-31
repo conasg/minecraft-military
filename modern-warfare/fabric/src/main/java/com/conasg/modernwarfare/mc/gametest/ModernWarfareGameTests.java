@@ -21,6 +21,7 @@ public final class ModernWarfareGameTests {
         reg("quiet_missile_survives_closing_the_world", quiet::survivesClosing);
         reg("quiet_missile_meets_a_sleeping_base", quiet::sleepingBaseShoots);
         reg("quiet_missile_is_seen_from_afar", quiet::isSeenFromAfar);
+        reg("quiet_fire_is_seen_from_afar", quiet::fireIsSeenFromAfar);
         AirDefenseGameTests airDefenseGameTests = new AirDefenseGameTests();
         reg("radar_acquires_and_glows_a_target", airDefenseGameTests::radarAcquiresAndGlowsATarget);
         reg("radar_power_off_stops_tracking", airDefenseGameTests::radarPowerOffStopsTracking);

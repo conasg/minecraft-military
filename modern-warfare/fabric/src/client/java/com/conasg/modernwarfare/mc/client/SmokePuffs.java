@@ -29,7 +29,7 @@ final class SmokePuffs {
 
     private static final Identifier TEXTURE = ModernWarfare.id("dynamic/smoke_puff");
     private static final int CAPACITY = 6000;
-    private static final double VIEW_DISTANCE = 460.0;
+    private static final double VIEW_DISTANCE = FarSmoke.FADES_TO;
     private static final double WIND_X = 0.75;
     private static final double WIND_Z = 0.40;
     private static final double RISE = 0.35;
@@ -242,6 +242,7 @@ final class SmokePuffs {
         Vec3 centre = new Vec3(p.x - camera.x, p.y - camera.y, p.z - camera.z);
         double distance = centre.length();
         alpha *= Mth.clamp((float) (distance / (radius * 1.6)), 0f, 1f); // don't wall off the view inside it
+        alpha *= 1f - ramp((float) distance, (float) FarSmoke.FADES_FROM, (float) FarSmoke.FADES_TO); // farther away it is a ribbon
         Vec3 view = distance > 1.0e-3 ? centre.scale(-1.0 / distance) : new Vec3(0, 0, 1);
         Vec3 reference = Math.abs(view.y) < 0.95 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
         Vec3 right = reference.cross(view).normalize();

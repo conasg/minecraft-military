@@ -35,6 +35,7 @@ public record InterceptDebrisPayload(Vec3 pos, Vec3 velocity, float size) implem
 
     public static void send(ServerLevel level, Vec3 pos, Vec3 velocity, float size) {
         InterceptDebrisPayload payload = new InterceptDebrisPayload(pos, velocity, size);
+        com.conasg.modernwarfare.mc.flight.FarSparks.add(level, com.conasg.modernwarfare.core.sensing.FarSpark.HIT, pos, velocity.scale(0.3), RANGE);
         for (ServerPlayer player : level.players()) {
             if (RemoteViews.distanceSq(player, pos.x, pos.y, pos.z) <= RANGE * RANGE
                     && ServerPlayNetworking.canSend(player, TYPE)) {

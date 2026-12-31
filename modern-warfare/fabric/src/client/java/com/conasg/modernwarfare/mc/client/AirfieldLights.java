@@ -52,6 +52,13 @@ final class AirfieldLights {
         });
     }
 
+    /** Flashes at the same moment from near and far. */
+    static boolean isOn(Beacon lamp, int vehicle, double ticks) {
+        double every = lamp.every();
+        double clock = every == 0 ? 0 : (ticks / 20.0 + vehicle * 0.37) % every;
+        return clock < FLASH || (lamp.twice() && clock > 2 * FLASH && clock < 3 * FLASH);
+    }
+
     /** Those of every aircraft with its lights on. */
     static void submit(LevelRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
@@ -69,8 +76,7 @@ final class AirfieldLights {
             boolean inside = mc.player != null && mc.player.getVehicle() == vehicle && mc.options.getCameraType().isFirstPerson();
             var now = vehicle.state(partialTick);
             for (Beacon lamp : vehicle.spec().fittings().beacons()) {
-                double clock = (vehicle.tickCount + partialTick) / 20.0 + vehicle.getId() * 0.37;
-                boolean on = lamp.every() == 0 || clock % lamp.every() < FLASH || (lamp.twice() && clock % lamp.every() > 2 * FLASH && clock % lamp.every() < 3 * FLASH);
+                boolean on = isOn(lamp, vehicle.getId(), mc.level.getGameTime() + partialTick);
                 if (on && !(inside && lamp.every() > 0)) {
                     draw(ctx.submitNodeCollector(), new Glow(Conv.mc(now.toWorld(lamp.at())), lamp.colour(), lamp.every() > 0 ? 1.0f : 0.8f), camera, sunlight);
                 }

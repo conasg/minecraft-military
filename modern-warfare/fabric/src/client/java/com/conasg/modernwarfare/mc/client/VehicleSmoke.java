@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 /** Smoke from a hurt engine, and the flames once a vehicle catches fire. */
 final class VehicleSmoke {
 
-    private static final double SEEN_FROM = 300.0;
+    private static final double SEEN_FROM = FarSmoke.FADES_TO;
     /** Brighter than white, because the daylight and a shader pack both dim it. */
     private static final float WHITE = 1.5f;
 

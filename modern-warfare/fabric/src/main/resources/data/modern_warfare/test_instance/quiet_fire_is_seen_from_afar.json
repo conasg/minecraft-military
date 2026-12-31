@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:quiet_fire_is_seen_from_afar",
+  "environment": "modern_warfare:quiet_flights",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

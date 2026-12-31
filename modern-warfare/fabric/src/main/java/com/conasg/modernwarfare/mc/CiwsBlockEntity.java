@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.sensing.FarSpark;
+import com.conasg.modernwarfare.mc.flight.FarSparks;
 import com.conasg.modernwarfare.core.intercept.WeaponPriority;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
@@ -253,6 +255,8 @@ public class CiwsBlockEntity extends WireTerminalBlockEntity {
                     barrelAim.x + jitterX, barrelAim.y + jitterY, barrelAim.z + jitterZ,
                     2, 0.25, 0.25, 0.25, 0.01);
         }
+
+        FarSparks.add(level, FarSpark.STREAM, muzzle, barrelAim.subtract(muzzle).normalize().scale(PROJECTILE_SPEED), RANGE * 2);
 
         if (onTarget) {
             applyGunDamage(level, radars, target, lead);

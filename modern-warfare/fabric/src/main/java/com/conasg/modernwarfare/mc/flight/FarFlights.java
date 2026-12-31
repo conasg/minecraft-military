@@ -100,7 +100,7 @@ public final class FarFlights {
         Entity own = player.getRootVehicle();
         for (FarFlightsPayload.Far one : flying) {
             double distance = Math.sqrt(RemoteViews.distanceSq(player, one.at().x, one.at().y, one.at().z));
-            if (one.id() != own.getId() && distance > near && distance < one.shape().reach(one.burning()) && isClear(level, player, one, sight)) {
+            if (one.id() != own.getId() && distance > near && distance < one.shape().reach(one.burning(), one.falling()) && isClear(level, player, one, sight)) {
                 seen.add(one);
             }
         }
@@ -143,12 +143,15 @@ public final class FarFlights {
     }
 
     private static FarFlightsPayload.@Nullable Far aircraft(VehicleEntity vehicle) {
+        boolean falling = vehicle.isFalling();
         FarShape shape = FarShape.ofVehicle(vehicle.spec().id());
-        if (shape == null || (!vehicle.isAway() && !vehicle.isFlying())) {
+        if (vehicle.damage().isBurning() && !falling && !vehicle.isFlying()) {
+            shape = FarShape.WRECK;
+        } else if (shape == null || (!falling && !vehicle.isAway() && !vehicle.isFlying())) {
             return null;
         }
         Quat turn = vehicle.state().rotation();
-        return new FarFlightsPayload.Far(vehicle.getId(), shape, vehicle.burner() > 0, vehicle.position(), Conv.mc(vehicle.state().velocity()),
+        return new FarFlightsPayload.Far(vehicle.getId(), shape, vehicle.burner() > 0, vehicle.isLit(), falling, vehicle.position(), Conv.mc(vehicle.state().velocity()),
                 new Quaternionf((float) turn.x(), (float) turn.y(), (float) turn.z(), (float) turn.w()));
     }
 
@@ -158,8 +161,8 @@ public final class FarFlights {
             return null;
         }
         Quaternionf turn = missileTurn(missile.getYRot(), missile.getXRot());
-        boolean rocket = shape != FarShape.CRUISE && shape != FarShape.ATTACK_DRONE;
-        return new FarFlightsPayload.Far(missile.getId(), shape, rocket && missile.isMotorBurning(), missile.position(), missile.getDeltaMovement().scale(20), turn);
+        boolean rocket = shape.isRocket();
+        return new FarFlightsPayload.Far(missile.getId(), shape, rocket && missile.isMotorBurning(), false, false, missile.position(), missile.getDeltaMovement().scale(20), turn);
     }
 
     /** As CruiseMissileRenderer turns it. In degrees. */

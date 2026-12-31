@@ -22,12 +22,17 @@ public record FarFlightsPayload(List<Far> all) implements CustomPacketPayload {
      * @param velocity in blocks a second
      * @param turn     from the model's own space to the world
      * @param burning  whether there is a flame behind it
+     * @param lit      whether an aircraft's lamps are on
+     * @param falling  whether it is burning on its way down
      */
-    public record Far(int id, FarShape shape, boolean burning, Vec3 at, Vec3 velocity, Quaternionf turn) {
+    public record Far(int id, FarShape shape, boolean burning, boolean lit, boolean falling, Vec3 at, Vec3 velocity, Quaternionf turn) {
     }
 
     private static final FarShape[] SHAPES = FarShape.values();
     private static final int BURNS = 0x80;
+    private static final int LIT = 0x40;
+    private static final int FALLS = 0x20;
+    private static final int KIND = 0x1F;
 
     public static final Type<FarFlightsPayload> TYPE = new Type<>(ModernWarfare.id("far_flights"));
     public static final StreamCodec<RegistryFriendlyByteBuf, FarFlightsPayload> CODEC = StreamCodec.of(
@@ -35,7 +40,7 @@ public record FarFlightsPayload(List<Far> all) implements CustomPacketPayload {
                 buf.writeVarInt(payload.all.size());
                 for (Far one : payload.all) {
                     buf.writeVarInt(one.id);
-                    buf.writeByte(one.shape.ordinal() | (one.burning ? BURNS : 0));
+                    buf.writeByte(one.shape.ordinal() | (one.burning ? BURNS : 0) | (one.lit ? LIT : 0) | (one.falling ? FALLS : 0));
                     // Half a block is far less than a dot from out there, but it must not tremble
                     buf.writeFloat((float) one.at.x);
                     buf.writeFloat((float) one.at.y);
@@ -58,7 +63,7 @@ public record FarFlightsPayload(List<Far> all) implements CustomPacketPayload {
                     Vec3 at = new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat());
                     Vec3 velocity = new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat());
                     Quaternionf turn = new Quaternionf(buf.readByte() / 127f, buf.readByte() / 127f, buf.readByte() / 127f, buf.readByte() / 127f).normalize();
-                    all.add(new Far(id, SHAPES[Math.min(SHAPES.length - 1, kind & ~BURNS)], (kind & BURNS) != 0, at, velocity, turn));
+                    all.add(new Far(id, SHAPES[Math.min(SHAPES.length - 1, kind & KIND)], (kind & BURNS) != 0, (kind & LIT) != 0, (kind & FALLS) != 0, at, velocity, turn));
                 }
                 return new FarFlightsPayload(all);
             });

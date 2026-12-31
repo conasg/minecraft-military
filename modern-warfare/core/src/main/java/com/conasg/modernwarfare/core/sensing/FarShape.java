@@ -16,10 +16,14 @@ public enum FarShape {
     ABM("abm_interceptor", 6, 2000),
     ROCKET("artillery_rocket", 3, 1200),
     GUIDED_ROCKET("guided_rocket", 4, 1500),
-    TACTICAL_MISSILE("tactical_missile", 4, 2000);
+    TACTICAL_MISSILE("tactical_missile", 4, 2000),
+    /** Any vehicle that burns on the ground. Only its fire and smoke are seen. */
+    WRECK("", 6, 3500);
 
     /** A flame shows long after what it drives has shrunk to nothing. */
     private static final double FLAME = 5000;
+    /** So does the black smoke behind an aircraft that is falling. */
+    private static final double SMOKE = 4000;
 
     private final String model;
     private final double length;
@@ -42,14 +46,32 @@ public enum FarShape {
     }
 
     /** How far off somebody can still make it out, in blocks. */
-    public double reach(boolean burning) {
-        return burning ? Math.max(FLAME, reach) : reach;
+    public double reach(boolean burning, boolean falling) {
+        return burning ? Math.max(FLAME, reach) : falling ? Math.max(SMOKE, reach) : reach;
+    }
+
+    /** Whether it has a hull to draw. */
+    public boolean hasHull() {
+        return this != WRECK;
+    }
+
+    /** Whether a burning motor leaves a trail of smoke behind it. */
+    public boolean isRocket() {
+        return switch (this) {
+            case BALLISTIC, SAM, ABM, ROCKET, GUIDED_ROCKET, TACTICAL_MISSILE -> true;
+            default -> false;
+        };
+    }
+
+    /** Whether it leaves ice behind it high up. */
+    public boolean leavesContrails() {
+        return this == GRIPEN || this == A400M;
     }
 
     /** The aircraft with this id, or null if it has no far shape. */
     public static FarShape ofVehicle(String id) {
         for (FarShape shape : values()) {
-            if (shape.model.equals(id)) {
+            if (shape.hasHull() && shape.model.equals(id)) {
                 return shape;
             }
         }

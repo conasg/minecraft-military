@@ -3,10 +3,14 @@ package com.conasg.modernwarfare.mc.client;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.sensing.FarShape;
 import com.conasg.modernwarfare.core.sensing.FarTrack;
+import com.conasg.modernwarfare.core.sensing.FarTrail;
+import com.conasg.modernwarfare.core.vehicle.Beacon;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.flight.FarFlights;
 import com.conasg.modernwarfare.mc.flight.FarFlightsPayload;
+import com.conasg.modernwarfare.mc.flight.FarSparksPayload;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.mc.client.FarThings;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -137,6 +141,8 @@ final class FarFlightsRenderer implements FarThings.Painter {
         private final FarTrack track;
         private FarShape shape;
         private boolean burning;
+        private boolean lit;
+        private boolean falling;
         private double strength;
         private double drawnAt;
         private Vec3 shown;
@@ -158,6 +164,8 @@ final class FarFlightsRenderer implements FarThings.Painter {
             track.report(place(far), Conv.core(far.velocity()), quat(far.turn()), now);
             shape = far.shape();
             burning = far.burning();
+            lit = far.lit();
+            falling = far.falling();
             gone = false;
         }
 
@@ -215,9 +223,17 @@ final class FarFlightsRenderer implements FarThings.Painter {
     @Nullable
     private TextureTarget depth;
 
+    private final FarSmoke smoke = new FarSmoke();
+
     static void register() {
         FarFlightsRenderer renderer = new FarFlightsRenderer();
         FarThings.setPainter(renderer);
+        ClientPlayNetworking.registerGlobalReceiver(FarSparksPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level != null) {
+                renderer.smoke.hear(payload, now(level, 0));
+            }
+        }));
         ClientPlayNetworking.registerGlobalReceiver(FarFlightsPayload.TYPE, (payload, context) -> context.client().execute(() -> renderer.hear(payload)));
     }
 
@@ -248,6 +264,8 @@ final class FarFlightsRenderer implements FarThings.Painter {
     }
 
     private List<Placed> placed = List.of();
+    @Nullable
+    private ClientLevel known;
 
     @Override
     public boolean prepare(FarThings.View view) {
@@ -257,9 +275,15 @@ final class FarFlightsRenderer implements FarThings.Painter {
         written = false;
         seen = List.of();
         placed = List.of();
-        if (level == null || flights.isEmpty()) {
+        if (level == null) {
             flights.clear();
+            smoke.clear();
             return false;
+        }
+        if (level != known) { // smoke of another world
+            known = level;
+            flights.clear();
+            smoke.clear();
         }
         LocalPlayer player = Minecraft.getInstance().player;
         boolean blind = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.fogType != FogType.NONE
@@ -273,14 +297,92 @@ final class FarFlightsRenderer implements FarThings.Painter {
             if (real == null && !flight.isKnown(now) && flight.strength <= 0) {
                 return true;
             }
-            if (flight.strength > 0 && !blind) {
+            smoke(e.getKey(), flight, level, eye, now, partialTick);
+            if (flight.strength > 0 && !blind && flight.shape.hasHull()) {
                 all.add(new Placed(flight, flight.shown, flight.shown.distanceTo(eye)));
             }
             return false;
         });
         all.sort(Comparator.comparingDouble(one -> -one.distance));
         placed = all.size() > MOST ? all.subList(all.size() - MOST, all.size()) : all;
-        return !placed.isEmpty();
+        contrails(level, eye, now, partialTick);
+        boolean anySmoke = smoke.gather(eye, now, view.dot(), view.dayLight(), view.sunX(), view.sunY(), view.sunZ(), level.getRainLevel(partialTick));
+        smoky = anySmoke && !blind;
+        return !placed.isEmpty() || smoky;
+    }
+
+    private boolean smoky;
+
+    /** The smoke behind one of them, or over it, and what shines on it. */
+    private void smoke(int id, Flight flight, ClientLevel level, Vec3 eye, double now, float partialTick) {
+        if (!flight.isKnown(now)) {
+            return;
+        }
+        Vec3 at = flight.shown;
+        if (flight.shape == FarShape.WRECK) {
+            smoke.trail(id, FarTrail.Kind.WRECK, at.add(0, 1.5, 0), 1, 1, eye, now);
+            double flicker = 0.8 + 0.2 * Math.sin(now * 13 + id) * Math.sin(now * 7.3);
+            smoke.lamp(at.add(0, 1.8, 0), 0xFF6A1C, 5.5, flight.strength * flicker);
+            smoke.lamp(at.add(0, 5, 0), 0xC23C08, 26, 0.35 * flight.strength * flicker); // on the haze and smoke round it
+            return;
+        }
+        smoke.trail(id, FarTrail.Kind.FALLING, at, 1, flight.falling ? 1 : 0, eye, now);
+        if (flight.falling) {
+            smoke.lamp(at, 0xFF7420, 5, flight.strength * (0.85 + 0.15 * Math.sin(now * 23 + id)));
+        }
+        if (flight.shape.isRocket()) {
+            Vec3 way = Conv.mc(flight.turn.rotate(new com.conasg.modernwarfare.core.math.Vec3(0, 0, 1)));
+            smoke.trail(id, FarTrail.Kind.ROCKET, at.add(way.scale(flight.shape.length() * 0.5)), Math.clamp(flight.shape.length() / 5, 0.7, 1.4), flight.burning ? 1 : 0, eye, now);
+        }
+        if (flight.lit && flight.strength > 0) {
+            for (Beacon lamp : lamps(flight.shape)) {
+                if (AirfieldLights.isOn(lamp, id, level.getGameTime() + partialTick)) {
+                    smoke.lamp(at.add(Conv.mc(flight.turn.rotate(lamp.at()))), lamp.colour(), lamp.every() > 0 ? 1.5 : 0.8, flight.strength * (lamp.every() > 0 ? 1 : 0.7));
+                }
+            }
+        }
+    }
+
+    private static List<Beacon> lamps(FarShape shape) {
+        return switch (shape) {
+            case GRIPEN -> Vehicles.GRIPEN.fittings().beacons();
+            case A400M -> Vehicles.A400M.fittings().beacons();
+            case APACHE -> Vehicles.APACHE.fittings().beacons();
+            case CHINOOK -> Vehicles.CHINOOK.fittings().beacons();
+            case TB2 -> Vehicles.TB2.fittings().beacons();
+            default -> List.of();
+        };
+    }
+
+    /** Ice behind the engines of every plane high up, near or far. */
+    private void contrails(ClientLevel level, Vec3 eye, double now, float partialTick) {
+        for (Map.Entry<Integer, Flight> e : flights.entrySet()) {
+            Flight flight = e.getValue();
+            if (!flight.real && flight.isKnown(now) && !flight.falling) {
+                contrail(e.getKey(), flight.shape, flight.shown, flight.turn, eye, now);
+            }
+        }
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof VehicleEntity plane && plane.isFlying() && !plane.damage().isWreck()) {
+                FarShape shape = FarShape.ofVehicle(plane.spec().id());
+                if (shape != null) {
+                    var state = plane.state(partialTick);
+                    contrail(plane.getId(), shape, Conv.mc(state.position()), state.rotation(), eye, now);
+                }
+            }
+        }
+    }
+
+    private void contrail(int id, FarShape shape, Vec3 at, Quat turn, Vec3 eye, double now) {
+        if (!shape.leavesContrails()) {
+            return;
+        }
+        boolean large = shape == FarShape.A400M;
+        double strength = FarTrail.contrail(at.y);
+        for (int side = -1; side <= 1; side += 2) {
+            Vec3 from = at.add(Conv.mc(turn.rotate(new com.conasg.modernwarfare.core.math.Vec3(side * (large ? 7 : 0.7), large ? 5 : 1.8, large ? -4 : -8))));
+            smoke.trail(id * 2 + (side + 1) / 2, FarTrail.Kind.CONTRAIL, from, large ? 1.2 : 0.8, strength, eye, now);
+        }
     }
 
     /** How much of the real one the game hides in the fog at the edge of its land. There this one stays. */
@@ -291,7 +393,12 @@ final class FarFlightsRenderer implements FarThings.Painter {
 
     @Override
     public boolean isAnyBetween(double from, double to) {
-        return placed.stream().anyMatch(one -> one.distance > from && one.distance <= to);
+        for (Placed one : placed) {
+            if (one.distance > from && one.distance <= to) {
+                return true;
+            }
+        }
+        return smoky && smoke.isAnyBetween(from, to);
     }
 
     /** Puts all of them into the uniforms, once a frame. */
@@ -356,7 +463,20 @@ final class FarFlightsRenderer implements FarThings.Painter {
     public void draw(FarThings.Frame frame, double from, double to) {
         if (!written) {
             write(frame);
+            if (smoky) {
+                smoke.upload(frame);
+            }
         }
+        if (smoky) {
+            smoke.drawSmoke(frame, from, to);
+        }
+        drawHulls(frame, from, to);
+        if (smoky) {
+            smoke.drawGlow(frame, from, to);
+        }
+    }
+
+    private void drawHulls(FarThings.Frame frame, double from, double to) {
         List<Seen> some = seen.stream().filter(one -> one.distance > from && one.distance <= to).toList();
         GpuBuffer filled = uniforms;
         GpuTextureView near = depthView(frame.width(), frame.height());

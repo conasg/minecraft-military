@@ -31,9 +31,11 @@ Also tried: a Linux machine in OrbStack 2.3.2. It only offers OpenGL 3.3; told t
 ## What stops us today
 - **Aircraft and missiles:** done. The game itself knows them only within 512 blocks (the A400M 768), and never further than the server's view distance. `FarFlights` sends the rest: a Gripen as far as 5,000 blocks, an A400M 6,000, a missile with its motor burning 5,000 (`FarShape`).
 - **Explosions:** done. They are sent and drawn as far as 300 to 6,000 blocks, by size (`BlastPhysics.sightRangeBlocks`): a cruise missile about 1,000, a nuke 6,000. What is felt and heard ends where it did (`visualRange`). Up to 128 clouds show at once: the four that look largest are drawn whole, the others are small pictures that are renewed in turn (`CloudPictures`). So a mushroom cloud far away is never pushed out by small hits nearby.
-- **Hiding:** done for clouds, aircraft and missiles behind Voxy's land. Trails still know only the game's own land.
+- **Hiding:** done for clouds, aircraft and missiles behind Voxy's land. Trails, lamps, gunfire and fires too.
 - **Missiles nobody is near** are not in the world at all (`QuietFlights`). They are on the list of far flights all the same.
-- **Haze** makes a far cloud a little see-through, so a plane right behind it shows faintly.
+- **Haze:** done. A far cloud fades by letting through the land and sky behind it, but not a plane or trail behind it: those are drawn after a clean copy of the picture is kept (`CleanSampler`).
+- **Thermal view and cameras:** done. Both show many clouds, a camera up to 32 at a time.
+- **Not yet:** lights on the ground, craters in Voxy's land, and far aircraft on camera screens.
 
 ## How it will work
 1. **Far-off things have a list of their own.** The server keeps what is in the air and what is burning, and sends each player the ones too far away for the game: what it is, where, which way and how fast. A few times a second for aircraft, once for an explosion. Each game glides them between reports. This loads no land, as the server only needs positions, so quiet missiles can be on it too.
@@ -50,8 +52,15 @@ A far jet is only sent to players who could see it. Otherwise a changed game wou
 1. **Try it:** Voxy, with Iris as soon as the two work together, a mushroom cloud 2,000 blocks off behind a mountain, depth of both lands joined. This decides whether the rest is worth doing. Both ways of drawing must work: with a shader pack and without.
 2. **Explosions** to several thousand blocks. Done.
 3. **Aircraft and missiles:** the list, simple shapes, and the change to the real thing. Done.
-4. **Trails, lamps and fires** that show from afar.
-5. **Measure** picture and server with a big battle in view.
+4. **Trails, lamps and fires** that show from afar. Done, with gunfire, flares and hits in the air.
+5. **Measure** picture and server with a big battle in view. Done, on the Mac (M2 Pro, 1280x720, Voxy, shaders):
+
+| Moment | Before | After |
+|---|---|---|
+| 8 nukes on land still being made, worst frame | 8,221 ms | 69 to 87 ms (three runs) |
+| 36 cruise missile hits at once, average frame in the first 2 seconds after | 127 ms | 32 ms |
+
+The first was the server waiting for land (`LoadedLand`). The second was sounds being worked out between two frames; old and new were run one after the other, with other programs busy at the time. Such numbers differ a lot from run to run, so always compare that way.
 
 ## Still open
 - Do our own effects look right with Iris 1.11.7 and Sodium 0.9.2? Voxy with shaders needs that older set until it works with Iris 1.12.

@@ -84,6 +84,7 @@ public final class ChaffDecoyManager {
     /** One cloud thrown from an aircraft, with a burning flare in it. */
     public static void throwFlare(ServerLevel level, Vec3 at, Vec3 velocity) {
         bloom(level, at, velocity, true);
+        com.conasg.modernwarfare.mc.flight.FarSparks.add(level, com.conasg.modernwarfare.core.sensing.FarSpark.FLARE, at, velocity, 300);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.NEUTRAL, 0.9f, 1.5f);
     }
 

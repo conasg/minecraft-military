@@ -1,7 +1,9 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.sensing.FarSpark;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.flight.FarSparks;
 import com.conasg.overpressure.mc.network.RemoteViews;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -12,6 +14,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Optional;
 
 /** Working a turret, and what everyone nearby sees and hears of its shells. */
 public final class ShellPayloads {
@@ -95,6 +99,10 @@ public final class ShellPayloads {
     }
 
     public static void tell(ServerLevel level, Vec3 at, CustomPacketPayload what) {
+        if (what instanceof Shot shot) {
+            (shot.id == LOBBED ? Optional.of(FarSpark.MUZZLE) : FarSpark.of(shot.kind, shot.id))
+                    .ifPresent(spark -> FarSparks.add(level, spark, at, shot.velocity, HEARD));
+        }
         for (ServerPlayer player : level.players()) {
             if (RemoteViews.distanceSq(player, at.x, at.y, at.z) <= HEARD * HEARD
                     && ServerPlayNetworking.canSend(player, what.type())) {
