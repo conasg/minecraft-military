@@ -7,6 +7,7 @@ uniform sampler2D NowSampler;
 uniform sampler2D OldSampler;
 uniform sampler2D SolidDepthSampler;
 uniform sampler2D FarSampler;
+uniform sampler2D CleanSampler; // the scene before anything far away was drawn on it
 
 layout(std140) uniform Board {
     mat4 ViewProj;
@@ -40,28 +41,48 @@ float distanceAt(vec2 uv) {
 }
 
 // What a picture shows in this direction: light, and in a how much of the scene is left
+#ifdef HEAT
+const vec4 NOTHING = vec4(0.0);
+#else
+const vec4 NOTHING = vec4(0.0, 0.0, 0.0, 1.0);
+#endif
+
 vec4 look(sampler2D picture, vec3 rd, vec3 middle, vec3 right, vec3 up) {
     vec3 ahead = cross(right, up);
     float along = dot(rd, ahead);
-    if (abs(along) < 1e-6) return vec4(0.0, 0.0, 0.0, 1.0);
+    if (abs(along) < 1e-6) return NOTHING;
     vec3 off = rd * (dot(middle, ahead) / along) - middle;
     vec2 at = vec2(dot(off, right) / dot(right, right), dot(off, up) / dot(up, up));
     float edge = max(abs(at.x), abs(at.y));
-    if (edge >= 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
+    if (edge >= 1.0) return NOTHING;
     // Glare may reach the edge of the picture, and must not end there in a straight line
-    return mix(textureLod(picture, at * 0.5 + 0.5, 0.0), vec4(0.0, 0.0, 0.0, 1.0), smoothstep(0.9, 1.0, edge));
+    return mix(textureLod(picture, at * 0.5 + 0.5, 0.0), NOTHING, smoothstep(0.9, 1.0, edge));
+}
+
+// As in blast.fsh
+float throughHaze(float dist) {
+    return exp(-max(dist - 250.0, 0.0) / 1500.0);
 }
 
 void main() {
+    vec2 screen = gl_FragCoord.xy / vec2(textureSize(SolidDepthSampler, 0));
     vec3 rd = normalize(place);
     // Where this line of sight passes the upright line through the middle of the cloud
     float level = dot(rd.xz, rd.xz);
     float reach = Cloud.w;
     float middle = length(Cloud.xyz);
     float t = clamp(dot(Cloud.xz, rd.xz) / max(level, 1e-4), middle - reach, middle + reach);
-    float seen = smoothstep(t - reach * 0.55, t - reach * 0.10, distanceAt(gl_FragCoord.xy / vec2(textureSize(SolidDepthSampler, 0))));
+    float seen = smoothstep(t - reach * 0.55, t - reach * 0.10, distanceAt(screen));
     if (seen <= 0.0) discard;
     vec4 cloud = mix(look(OldSampler, rd, OldMiddle.xyz, OldRight.xyz, OldUp.xyz),
             look(NowSampler, rd, NowMiddle.xyz, NowRight.xyz, NowUp.xyz), Fade.x);
-    fragColor = vec4(cloud.rgb * seen, mix(1.0, cloud.a, seen));
+#ifdef HEAT
+    fragColor = vec4(cloud.r * seen);
+    return;
+#endif
+    float shows = mix(1.0, cloud.a, seen);
+    // Haze before the cloud lets the scene show through, but that stands for the haze: things behind the cloud do not
+    float clear = max(throughHaze(middle), 0.02);
+    float haze = min((1.0 - clear) / clear * (1.0 - shows), shows);
+    fragColor = vec4(cloud.rgb * seen + haze * textureLod(CleanSampler, screen, 0.0).rgb, shows - haze);
 }

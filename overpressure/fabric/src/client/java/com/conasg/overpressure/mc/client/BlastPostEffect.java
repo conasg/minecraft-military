@@ -76,8 +76,14 @@ public final class BlastPostEffect {
     private static final BindGroupLayout LAYOUT = sceneInputs()
             .withUniform("SmokeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("HeatSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("CleanSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("SolidDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .build();
+
+    private static final List<String> SCENE_SAMPLERS = List.of("InSampler", "DepthSampler", "FarSampler", "TerrainSampler",
+            "GasVolumeSampler", "NoiseSampler", "VoxelOccSampler");
+    private static final List<String> ALL_SAMPLERS = List.of("InSampler", "DepthSampler", "FarSampler", "TerrainSampler",
+            "GasVolumeSampler", "NoiseSampler", "VoxelOccSampler", "SmokeSampler", "HeatSampler", "CleanSampler", "SolidDepthSampler");
 
     private static BindGroupLayout.Builder sceneInputs() {
         return BindGroupLayout.builder()
@@ -98,7 +104,7 @@ public final class BlastPostEffect {
             pipeline("pipeline/blast_smoke", SMOKE_LAYOUT, writing(GpuFormat.RGBA16_FLOAT))
                     .withShaderDefine("SMOKE_PASS").build());
     /** The clouds as a thermal camera sees them. */
-    private static final RenderPipeline HEAT_PIPELINE = RenderPipelines.register(
+    static final RenderPipeline HEAT_PIPELINE = RenderPipelines.register(
             pipeline("pipeline/blast_heat", SMOKE_LAYOUT, writing(GpuFormat.RGBA8_UNORM))
                     .withShaderDefine("SMOKE_PASS").withShaderDefine("HEAT").build());
 
@@ -122,6 +128,9 @@ public final class BlastPostEffect {
     private static final class Canvases {
         @Nullable
         private TextureTarget scene;
+        /** The scene before anything far away was drawn on it. */
+        @Nullable
+        private TextureTarget clean;
         @Nullable
         private TextureTarget smoke;
         @Nullable
@@ -170,6 +179,49 @@ public final class BlastPostEffect {
 
     public static void register() {
         // Static initializer registers PIPELINE with RenderPipelines.
+    }
+
+    /**
+     * Draws a few dots with every shader for clouds. The graphics driver only builds a shader when it is first drawn with, and
+     * these are so long that the game would stand still for seconds at the first explosion. Call while it is loading.
+     */
+    static void warmUp() {
+        long began = System.nanoTime();
+        ensureAuxTextures();
+        DynamicTexture noise = noiseVolumeTex;
+        GpuTextureView any = noise == null ? null : noise.getTextureView();
+        if (any == null) {
+            return;
+        }
+        ByteBuffer nothing = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
+        new Matrix4f().get(0, nothing);
+        nothing.putFloat(64, 8).putFloat(68, 8);
+        TextureTarget screen = new TextureTarget("Overpressure Warm-up", 8, 8, GpuFormat.RGBA8_UNORM, null);
+        TextureTarget smoke = new TextureTarget("Overpressure Warm-up Smoke", 8, 8, GpuFormat.RGBA16_FLOAT, null);
+        try (GpuBuffer params = RenderSystem.getDevice().createBuffer(() -> "Overpressure Warm-up", GpuBuffer.USAGE_UNIFORM, nothing)) {
+            GpuTextureView onScreen = screen.getColorTextureView();
+            GpuTextureView onSmoke = smoke.getColorTextureView();
+            if (onScreen == null || onSmoke == null) {
+                return;
+            }
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            var exact = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            for (RenderPipeline pipeline : List.of(SMOKE_PIPELINE, HEAT_PIPELINE, PIPELINE)) {
+                GpuTextureView onto = pipeline == SMOKE_PIPELINE ? onSmoke : onScreen;
+                try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Warm-up", onto, Optional.empty())) {
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                    for (String name : pipeline == PIPELINE ? ALL_SAMPLERS : SCENE_SAMPLERS) {
+                        pass.setUniform(name, any, exact);
+                    }
+                    pass.setUniform("BlastParams", params.slice());
+                    pass.draw(3, 1, 0, 0);
+                }
+            }
+        } finally {
+            screen.destroyBuffers();
+            smoke.destroyBuffers();
+        }
+        Overpressure.LOGGER.info("Built the shaders for explosions in {} ms", (System.nanoTime() - began) / 1_000_000);
     }
 
     /** Optional hook for downstream thermal vision mods to receive exact volumetric blast heat in alpha. */
@@ -236,7 +288,7 @@ public final class BlastPostEffect {
             Matrix4f viewRot,
             Vec3 camPos,
             float partialTick) {
-        wroteThermalAlphaThisFrame = draw(mainTarget, levelProj, viewRot, camPos, partialTick, false,
+        wroteThermalAlphaThisFrame = draw(mainTarget, levelProj, viewRot, camPos, partialTick, false, 0,
                 thermalActiveSupplier.getAsBoolean());
     }
 
@@ -256,13 +308,14 @@ public final class BlastPostEffect {
     /**
      * Draws explosions onto a remote camera's picture. Call inside {@link #forRemoteCamera}.
      *
+     * @param camera  a number that stays the same for this camera
      * @param thermal whether to put how hot the explosions are in the picture's alpha
      * @return whether it did; not when there is nothing to draw
      */
     public static boolean applyRemote(
             RenderTarget target, Matrix4f projection, Matrix4f viewRot, Vec3 camPos, float partialTick,
-            boolean thermal) {
-        return draw(target, projection, viewRot, camPos, partialTick, true, thermal);
+            long camera, boolean thermal) {
+        return draw(target, projection, viewRot, camPos, partialTick, true, camera, thermal);
     }
 
     private static boolean draw(
@@ -272,6 +325,7 @@ public final class BlastPostEffect {
             Vec3 camPos,
             float partialTick,
             boolean remote,
+            long camera,
             boolean thermalMode) {
         Canvases canvases = remote ? REMOTE : PLAYER;
         TextureTarget solid = canvases.solidReady ? canvases.solid : null;
@@ -284,7 +338,9 @@ public final class BlastPostEffect {
         boolean hasRad = !remote && ClientRadiationState.hasActiveEffect();
         boolean hasGas = !ClientGasVolumeManager.isEmpty();
         List<HeatHaze.Jet> jets = HeatHaze.drain(camPos);
-        boolean farThings = !remote && FarThings.prepare(camPos, partialTick);
+        Light light = light(partialTick);
+        boolean farThings = !remote && FarThings.prepare(new FarThings.View(camPos, partialTick,
+                2.0 / (levelProj.m11() * Math.max(1, mainTarget.height)), light.x, light.y, light.z, light.day));
         if (!hasTrauma && !hasRad && !hasGas && activeBlasts.isEmpty() && jets.isEmpty() && !farThings) {
             return false;
         }
@@ -308,7 +364,6 @@ public final class BlastPostEffect {
         // Without it any depth picture will do: the shader takes nothing nearer than a block for distant land
         GpuTextureView distances = kept != null ? solid.getColorTextureView() : null;
         GpuTextureView farView = distances != null ? distances : depthView;
-        Light light = light(partialTick);
         boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
         FarThings.Frame frame = new FarThings.Frame(levelProj, viewRot, camPos, partialTick, zZeroToOne, width, height,
                 mainView, solidView, farView, light.x, light.y, light.z, light.day, thermalMode);
@@ -355,7 +410,7 @@ public final class BlastPostEffect {
         }
         // Only these can be drawn whole. The rest of the clouds are pictures; see CloudPictures.
         List<ClientBlastInstance> seen = visible;
-        boolean mayUsePictures = !remote && !thermalMode;
+        CloudPictures shelf = remote ? CloudPictures.ofFeed(camera) : CloudPictures.ofPlayer();
         visible = new ArrayList<>(seen);
         visible.sort(Comparator.comparingDouble(b -> -CloudPictures.apparentSize(b, camPos, partialTick)));
         if (visible.size() > MAX_VOLUMETRIC_BLASTS) {
@@ -391,11 +446,9 @@ public final class BlastPostEffect {
         float timeSec = (float) ((System.nanoTime() / 1_000_000L) % 1_000_000L) / 1000.0f;
 
 
-        Set<ClientBlastInstance> pictures = mayUsePictures
-                ? CloudPictures.update(seen, visible, camPos, levelProj, viewRot, partialTick, zZeroToOne,
+        Set<ClientBlastInstance> pictures = shelf.update(seen, visible, camPos, levelProj, viewRot, partialTick, zZeroToOne,
                         Math.max(1, height / shrinkFor(height)), new CloudPictures.Sky(light.x, light.y, light.z, light.day, timeSec),
-                        new CloudPictures.Tables(gasView, noiseView, voxelView))
-                : Set.of();
+                        new CloudPictures.Tables(gasView, noiseView, voxelView), thermalMode);
 
         STAGING.clear();
         // 1. InvViewProj (mat4)
@@ -486,9 +539,18 @@ public final class BlastPostEffect {
         STAGING.flip();
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        if (mayUsePictures) {
-            CloudPictures.drawBehind(frame);
+        GpuTextureView cleanView = scratchView; // the same picture as below: no difference
+        if (!seen.isEmpty()) {
+            TextureTarget clean = Canvases.fit(canvases.clean, "Overpressure Clean Scene", width, height, GpuFormat.RGBA8_UNORM);
+            canvases.clean = clean;
+            GpuTexture cleanTex = clean.getColorTexture();
+            GpuTextureView cleanTexView = clean.getColorTextureView();
+            if (cleanTex != null && cleanTexView != null) {
+                encoder.copyTextureToTexture(mainColor, cleanTex, 0, 0, 0, 0, 0, width, height);
+                cleanView = cleanTexView;
+            }
         }
+        shelf.drawBehind(frame, cleanView);
         encoder.copyTextureToTexture(mainColor, scratchTex, 0, 0, 0, 0, 0, width, height);
         encoder.writeToBuffer(localUniformBuffer.slice(), STAGING);
 
@@ -524,18 +586,22 @@ public final class BlastPostEffect {
             }
         }
 
+        GpuTextureView unlit = cleanView;
         try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Blast PostFX", mainView, Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
             sceneInputs.accept(pass);
+            pass.setUniform("CleanSampler", unlit, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("SmokeSampler", smokeView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("HeatSampler", heatView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("SolidDepthSampler", solidView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(3, 1, 0, 0);
         }
-        if (mayUsePictures) {
-            CloudPictures.drawBefore(frame);
-        } else if (farThings) { // the pass above has just laid out how warm everything is, and these add to it
-            FarThings.draw(frame, 0, Double.MAX_VALUE);
+        shelf.drawBefore(frame, cleanView);
+        if (thermalMode) { // the pass above has just laid out how warm everything is, and these add to it
+            shelf.drawHeat(frame, cleanView);
+            if (farThings) {
+                FarThings.draw(frame, 0, Double.MAX_VALUE);
+            }
         }
         return thermalMode;
     }

@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 /**
  * Draws any number of explosion clouds for about the price of a few.
@@ -62,27 +63,39 @@ final class CloudPictures {
     private static final double TOO_NEAR = 1.7;
     private static final int BOARD_BYTES = 256;
     private static final int MOST_BOARDS = 128;
+    /** A camera's screen is small, and there may be many. */
+    private static final int FEED_BUDGET = 24 * 1024;
+    private static final int FEED_LARGEST = 128;
+    private static final int FEED_BOARDS = 32;
+    private static final long FEED_FORGOTTEN = 5_000_000_000L;
     private static final Vector4f NOTHING = new Vector4f();
 
-    private static final RenderPipeline BOARD = RenderPipelines.register(RenderPipeline.builder()
-            .withLocation(Overpressure.id("pipeline/cloud_picture"))
-            .withVertexShader(Overpressure.id("post/cloud_picture"))
-            .withFragmentShader(Overpressure.id("post/cloud_picture"))
-            .withBindGroupLayout(BindGroupLayout.builder()
-                    .withUniform("NowSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-                    .withUniform("OldSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-                    .withUniform("SolidDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-                    .withUniform("FarSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-                    .withUniform("Board", UniformType.UNIFORM_BUFFER)
-                    .build())
-            .withCull(false)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            // The picture holds its own light, and in alpha how much of the scene shows through
-            .withColorTargetState(new ColorTargetState(
-                    Optional.of(new BlendFunction(BlendFactor.ONE, BlendFactor.SRC_ALPHA)),
-                    ColorTargetState.DEFAULT.format(), ColorTargetState.WRITE_COLOR))
-            .withDepthStencilState(Optional.empty())
-            .build());
+    private static final BindGroupLayout BOARD_LAYOUT = BindGroupLayout.builder()
+            .withUniform("NowSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("OldSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("SolidDepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("FarSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("CleanSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("Board", UniformType.UNIFORM_BUFFER)
+            .build();
+    /** The picture holds its own light, and in alpha how much of the scene shows through. */
+    private static final RenderPipeline BOARD = RenderPipelines.register(board("pipeline/cloud_picture",
+            new BlendFunction(BlendFactor.ONE, BlendFactor.SRC_ALPHA), ColorTargetState.WRITE_COLOR).build());
+    /** For thermal sights, how warm it is goes into the alpha of the scene. */
+    private static final RenderPipeline HEAT_BOARD = RenderPipelines.register(board("pipeline/cloud_heat",
+            new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA), ColorTargetState.WRITE_ALPHA).withShaderDefine("HEAT").build());
+
+    private static RenderPipeline.Builder board(String name, BlendFunction blend, int writes) {
+        return RenderPipeline.builder()
+                .withLocation(Overpressure.id(name))
+                .withVertexShader(Overpressure.id("post/cloud_picture"))
+                .withFragmentShader(Overpressure.id("post/cloud_picture"))
+                .withBindGroupLayout(BOARD_LAYOUT)
+                .withCull(false)
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withColorTargetState(new ColorTargetState(Optional.of(blend), ColorTargetState.DEFAULT.format(), writes))
+                .withDepthStencilState(Optional.empty());
+    }
 
     /** Where the light comes from. */
     record Sky(float sunX, float sunY, float sunZ, float dayLight, float time) {}
@@ -92,10 +105,23 @@ final class CloudPictures {
 
     /** One picture, and the board it stands on: its middle in the world, and half its width to the right and up. */
     private static final class Picture {
+        private void close() {
+            target.destroyBuffers();
+            TextureTarget own = heat;
+            if (own != null) {
+                own.destroyBuffers();
+            }
+        }
+
+
         private final TextureTarget target;
         private Vec3 middle = Vec3.ZERO;
         private final Vector3f right = new Vector3f();
         private final Vector3f up = new Vector3f();
+        /** How hot it looks to a thermal sight, if one has looked. */
+        @Nullable
+        private TextureTarget heat;
+        private boolean warm;
 
         private Picture(int size) {
             target = new TextureTarget("Overpressure Cloud Picture", size, size, GpuFormat.RGBA16_FLOAT, null);
@@ -119,7 +145,7 @@ final class CloudPictures {
         private void close() {
             for (Picture one : new Picture[] {now, old}) {
                 if (one != null) {
-                    one.target.destroyBuffers();
+                    one.close();
                 }
             }
             if (ground != null) {
@@ -137,33 +163,81 @@ final class CloudPictures {
 
     private record Wish(ClientBlastInstance blast, Entry entry, Ball ball, double urgency, int size) {}
 
-    private static final Map<ClientBlastInstance, Entry> ENTRIES = new HashMap<>();
+    /** What one picture needs to know is the same for all of them, and only one is made at a time. */
     private static final ByteBuffer PARAMS = ByteBuffer.allocateDirect(BlastPostEffect.UNIFORM_BYTES).order(ByteOrder.nativeOrder());
-    private static final ByteBuffer BOARDS = ByteBuffer.allocateDirect(BOARD_BYTES * MOST_BOARDS).order(ByteOrder.nativeOrder());
-
     @Nullable
     private static GpuBuffer params;
     @Nullable
-    private static GpuBuffer boards;
-    @Nullable
     private static TextureTarget openSky;
-    /** Boards of this frame, far to near. The first {@link #behind} are farther than every cloud that is drawn whole. */
-    private static final List<Entry> SHOWN = new ArrayList<>();
-    private static int behind;
-    private static final List<Double> DISTANCES = new ArrayList<>();
-    private static double nearestWhole;
 
-    private CloudPictures() {}
+    private static final CloudPictures PLAYER = new CloudPictures(BUDGET, LARGEST, MOST_BOARDS);
+    /** Camera feeds, by number. Each looks from somewhere else, so none can use the pictures of another. */
+    private static final Map<Long, CloudPictures> FEEDS = new HashMap<>();
+
+    private final int budget;
+    private final int largest;
+    private final int most;
+    private final Map<ClientBlastInstance, Entry> entries = new HashMap<>();
+    private final ByteBuffer boardBytes;
+    @Nullable
+    private GpuBuffer boards;
+    /** Boards of this frame, far to near. The first {@link #behind} are farther than every cloud that is drawn whole. */
+    private final List<Entry> shown = new ArrayList<>();
+    private int behind;
+    private final List<Double> distances = new ArrayList<>();
+    private double nearestWhole;
+    private long used;
+
+    private CloudPictures(int budget, int largest, int most) {
+        this.budget = budget;
+        this.largest = largest;
+        this.most = most;
+        boardBytes = ByteBuffer.allocateDirect(BOARD_BYTES * most).order(ByteOrder.nativeOrder());
+    }
 
     static void register() {
-        // Loading the class registers the pipeline
+        // Loading the class registers the pipelines
+    }
+
+    static CloudPictures ofPlayer() {
+        return PLAYER;
+    }
+
+    static CloudPictures ofFeed(long camera) {
+        long now = System.nanoTime();
+        FEEDS.values().removeIf(one -> {
+            boolean over = now - one.used > FEED_FORGOTTEN;
+            if (over) {
+                one.close();
+            }
+            return over;
+        });
+        CloudPictures one = FEEDS.computeIfAbsent(camera, id -> new CloudPictures(FEED_BUDGET, FEED_LARGEST, FEED_BOARDS));
+        one.used = now;
+        return one;
     }
 
     /** Frees all pictures. */
     static void clear() {
-        ENTRIES.values().forEach(Entry::close);
-        ENTRIES.clear();
-        SHOWN.clear();
+        PLAYER.free();
+        FEEDS.values().forEach(CloudPictures::close);
+        FEEDS.clear();
+    }
+
+    private void free() {
+        entries.values().forEach(Entry::close);
+        entries.clear();
+        shown.clear();
+        behind = 0;
+    }
+
+    private void close() {
+        free();
+        GpuBuffer own = boards;
+        if (own != null) {
+            own.close();
+            boards = null;
+        }
     }
 
     private static Ball ball(ClientBlastInstance b, float partialTick) {
@@ -236,14 +310,14 @@ final class CloudPictures {
      * @param dotsHigh  how tall the picture is in which whole clouds are drawn
      * @return those that need not be drawn whole
      */
-    static Set<ClientBlastInstance> update(
+    Set<ClientBlastInstance> update(
             List<ClientBlastInstance> seen, List<ClientBlastInstance> whole, Vec3 eye, Matrix4f projection, Matrix4f viewRot,
-            float partialTick, boolean zeroToOne, int dotsHigh, Sky sky, Tables tables) {
-        SHOWN.clear();
-        DISTANCES.clear();
+            float partialTick, boolean zeroToOne, int dotsHigh, Sky sky, Tables tables, boolean thermal) {
+        shown.clear();
+        distances.clear();
         behind = 0;
         Set<ClientBlastInstance> active = new HashSet<>(ClientBlastManager.active());
-        ENTRIES.entrySet().removeIf(e -> {
+        entries.entrySet().removeIf(e -> {
             boolean over = !active.contains(e.getKey());
             if (over) {
                 e.getValue().close();
@@ -259,11 +333,11 @@ final class CloudPictures {
         for (ClientBlastInstance b : seen) {
             Ball ball = ball(b, partialTick);
             balls.put(b, ball);
-            Entry entry = ENTRIES.computeIfAbsent(b, one -> new Entry());
+            Entry entry = entries.computeIfAbsent(b, one -> new Entry());
             double distance = ball.distance(eye);
             double across = distance > ball.radius * 1.2 ? dots * ball.radius / distance : Double.MAX_VALUE;
             double reluctance = entry.flat ? RELUCTANCE : 1.0;
-            boolean fits = across < LARGEST * reluctance && distance > ball.radius * TOO_NEAR / reluctance;
+            boolean fits = across < largest * reluctance && distance > ball.radius * TOO_NEAR / reluctance;
             // One that is too large for a picture but not among those drawn whole is better coarse than missing
             entry.flat = b.volumetricStyle() != 4 && distance > ball.radius * 1.2 && (fits || !whole.contains(b));
             if (!entry.flat) {
@@ -271,7 +345,7 @@ final class CloudPictures {
             }
             flat.add(b);
             if (isInView(ball, eye, projection, viewRot)) {
-                double urgency = urgency(b, entry, ball, eye, partialTick, time);
+                double urgency = urgency(b, entry, ball, eye, partialTick, time, thermal);
                 if (urgency >= 1.0) {
                     wishes.add(new Wish(b, entry, ball, urgency, sizeFor(across)));
                 }
@@ -279,38 +353,41 @@ final class CloudPictures {
         }
 
         wishes.sort(Comparator.comparingDouble(w -> -w.urgency));
-        int left = BUDGET;
+        int left = budget;
         long firsts = wishes.stream().filter(w -> w.entry.now == null).count();
         for (Wish wish : wishes) {
             // When a whole salvo lands at once, every hit shows at once, if only coarsely at first
             int size = wish.entry.now == null && firsts > 2 ? Math.min(wish.size, 64) : wish.size;
-            if (left < BUDGET && size * size > left) {
+            if (left < budget && size * size > left) {
                 continue;
             }
             left -= size * size;
-            take(wish, size, eye, partialTick, zeroToOne, sky, tables, time);
+            take(wish, size, eye, partialTick, zeroToOne, sky, tables, time, thermal);
         }
 
         flat.removeIf(b -> {
-            Entry entry = ENTRIES.get(b);
+            Entry entry = entries.get(b);
             return entry == null || entry.now == null;
         });
         layOut(flat, seen, whole, balls, eye, projection, viewRot, zeroToOne, time);
         return flat;
     }
 
-    private static int sizeFor(double across) {
+    private int sizeFor(double across) {
         int size = SMALLEST;
-        while (size < across && size < LARGEST) {
+        while (size < across && size < largest) {
             size *= 2;
         }
         return size;
     }
 
     /** At 1 it is time for a new picture. */
-    private static double urgency(ClientBlastInstance b, Entry entry, Ball ball, Vec3 eye, float partialTick, long time) {
+    private static double urgency(ClientBlastInstance b, Entry entry, Ball ball, Vec3 eye, float partialTick, long time, boolean thermal) {
         if (entry.now == null) {
             return 1e6;
+        }
+        if (thermal && !entry.now.warm) { // the sight has just been switched to thermal
+            return 1e5;
         }
         double age = (b.ageTicks + partialTick) / 20.0;
         double every = age < 1.0 ? 0.015 : age < 4.0 ? 0.06 : age < 15.0 ? 0.15 : 0.3;
@@ -336,13 +413,13 @@ final class CloudPictures {
 
     // --- Making a picture ----------------------------------------------------------------------
 
-    private static void take(Wish wish, int size, Vec3 eye, float partialTick, boolean zeroToOne, Sky sky, Tables tables, long time) {
+    private void take(Wish wish, int size, Vec3 eye, float partialTick, boolean zeroToOne, Sky sky, Tables tables, long time, boolean thermal) {
         Entry entry = wish.entry;
         // The older of the two is painted over
         Picture canvas = entry.old;
         if (canvas == null || canvas.target.width != size) {
             if (canvas != null) {
-                canvas.target.destroyBuffers();
+                canvas.close();
             }
             canvas = new Picture(size);
         }
@@ -350,7 +427,7 @@ final class CloudPictures {
         GpuTextureView none = openSky();
         GpuTextureView ground = groundOf(wish.blast, entry);
         if (view == null || none == null || ground == null) {
-            canvas.target.destroyBuffers();
+            canvas.close();
             entry.old = null;
             return;
         }
@@ -373,7 +450,7 @@ final class CloudPictures {
         PARAMS.position(64);
         put(PARAMS, size, size, sky.time, zeroToOne ? 1 : 0);
         put(PARAMS, 0, 0, 0, 0);
-        put(PARAMS, 0, 0, 1, sky.dayLight);
+        put(PARAMS, 0, 0, 1, thermal ? sky.dayLight + 2 : sky.dayLight);
         put(PARAMS, sky.sunX, sky.sunY, sky.sunZ, 0);
         put(PARAMS, wish.blast.terrainHalfSpan, 32, 32, 32);
         put(PARAMS, wish.blast.minTerrainDrop, 0, 0, 0);
@@ -394,17 +471,34 @@ final class CloudPictures {
         encoder.writeToBuffer(filled.slice(), PARAMS);
         GpuSampler smooth = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         GpuSampler exact = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-        try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Cloud Picture", view, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(BlastPostEffect.SMOKE_PIPELINE));
-            pass.setUniform("InSampler", none, exact);
-            pass.setUniform("DepthSampler", none, exact);
-            pass.setUniform("FarSampler", none, exact);
-            pass.setUniform("TerrainSampler", ground, smooth);
-            pass.setUniform("GasVolumeSampler", tables.gas, smooth);
-            pass.setUniform("NoiseSampler", tables.noise, smooth);
-            pass.setUniform("VoxelOccSampler", tables.shelter, exact);
-            pass.setUniform("BlastParams", filled.slice());
-            pass.draw(3, 1, 0, 0);
+        GpuBuffer inputs = filled;
+        BiConsumer<GpuTextureView, RenderPipeline> paint = (onto, pipeline) -> {
+            try (RenderPass pass = encoder.createRenderPass(() -> "Overpressure Cloud Picture", onto, Optional.empty())) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                pass.setUniform("InSampler", none, exact);
+                pass.setUniform("DepthSampler", none, exact);
+                pass.setUniform("FarSampler", none, exact);
+                pass.setUniform("TerrainSampler", ground, smooth);
+                pass.setUniform("GasVolumeSampler", tables.gas, smooth);
+                pass.setUniform("NoiseSampler", tables.noise, smooth);
+                pass.setUniform("VoxelOccSampler", tables.shelter, exact);
+                pass.setUniform("BlastParams", inputs.slice());
+                pass.draw(3, 1, 0, 0);
+            }
+        };
+        paint.accept(view, BlastPostEffect.SMOKE_PIPELINE);
+        canvas.warm = false;
+        if (thermal) {
+            TextureTarget heat = canvas.heat;
+            if (heat == null) {
+                heat = new TextureTarget("Overpressure Cloud Heat", size, size, GpuFormat.RGBA8_UNORM, null);
+                canvas.heat = heat;
+            }
+            GpuTextureView heatView = heat.getColorTextureView();
+            if (heatView != null) {
+                paint.accept(heatView, BlastPostEffect.HEAT_PIPELINE);
+                canvas.warm = true;
+            }
         }
 
         canvas.middle = wish.ball.middle;
@@ -458,94 +552,102 @@ final class CloudPictures {
 
     // --- Showing the pictures ------------------------------------------------------------------
 
-    private static void layOut(Set<ClientBlastInstance> flat, List<ClientBlastInstance> seen, List<ClientBlastInstance> whole,
+    private void layOut(Set<ClientBlastInstance> flat, List<ClientBlastInstance> seen, List<ClientBlastInstance> whole,
                                Map<ClientBlastInstance, Ball> balls, Vec3 eye, Matrix4f projection, Matrix4f viewRot,
                                boolean zeroToOne, long time) {
         nearestWhole = whole.stream().filter(b -> !flat.contains(b)).map(balls::get)
                 .mapToDouble(ball -> ball.distance(eye)).min().orElse(0.0);
         Matrix4f viewProj = new Matrix4f(projection).mul(viewRot);
         Matrix4f inverse = new Matrix4f(viewProj).invert();
-        BOARDS.clear();
+        boardBytes.clear();
         List<ClientBlastInstance> order = new ArrayList<>(seen);
         order.removeIf(b -> !flat.contains(b) || !isInView(balls.get(b), eye, projection, viewRot));
         order.sort(Comparator.comparingDouble(b -> -balls.get(b).distance(eye)));
-        if (order.size() > MOST_BOARDS) {
-            order = order.subList(order.size() - MOST_BOARDS, order.size());
+        if (order.size() > most) {
+            order = order.subList(order.size() - most, order.size());
         }
         for (ClientBlastInstance b : order) {
-            Entry entry = ENTRIES.get(b);
+            Entry entry = entries.get(b);
             Picture now = entry.now;
             if (now == null) {
                 continue;
             }
             Picture old = entry.old == null ? now : entry.old;
             Ball ball = balls.get(b);
-            int start = SHOWN.size() * BOARD_BYTES;
-            viewProj.get(start, BOARDS);
-            inverse.get(start + 64, BOARDS);
-            BOARDS.position(start + 128);
+            int start = shown.size() * BOARD_BYTES;
+            viewProj.get(start, boardBytes);
+            inverse.get(start + 64, boardBytes);
+            boardBytes.position(start + 128);
             Vector3f middle = relative(ball.middle, eye);
-            put(BOARDS, middle.x, middle.y, middle.z, (float) ball.radius);
+            put(boardBytes, middle.x, middle.y, middle.z, (float) ball.radius);
             putBoard(now, eye);
             putBoard(old, eye);
             double fade = entry.fadeSeconds <= 0 ? 1.0 : Math.min(1.0, (time - entry.taken) / 1e9 / entry.fadeSeconds);
-            put(BOARDS, (float) fade, zeroToOne ? 1 : 0, 0, 0);
-            SHOWN.add(entry);
-            DISTANCES.add(ball.distance(eye));
+            put(boardBytes, (float) fade, zeroToOne ? 1 : 0, 0, 0);
+            shown.add(entry);
+            distances.add(ball.distance(eye));
             if (ball.distance(eye) >= nearestWhole) {
-                behind = SHOWN.size();
+                behind = shown.size();
             }
         }
-        if (SHOWN.isEmpty()) {
+        if (shown.isEmpty()) {
             return;
         }
         GpuBuffer filled = boards;
         if (filled == null) {
             filled = RenderSystem.getDevice().createBuffer(() -> "Overpressure Cloud Boards",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BOARD_BYTES * MOST_BOARDS);
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, boardBytes.capacity());
             boards = filled;
         }
-        BOARDS.position(0).limit(SHOWN.size() * BOARD_BYTES);
-        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(filled.slice(0, BOARDS.limit()), BOARDS);
+        boardBytes.position(0).limit(shown.size() * BOARD_BYTES);
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(filled.slice(0, boardBytes.limit()), boardBytes);
     }
 
-    private static void putBoard(Picture picture, Vec3 eye) {
+    private void putBoard(Picture picture, Vec3 eye) {
         Vector3f middle = relative(picture.middle, eye);
-        put(BOARDS, middle.x, middle.y, middle.z, 0);
-        put(BOARDS, picture.right.x, picture.right.y, picture.right.z, 0);
-        put(BOARDS, picture.up.x, picture.up.y, picture.up.z, 0);
+        put(boardBytes, middle.x, middle.y, middle.z, 0);
+        put(boardBytes, picture.right.x, picture.right.y, picture.right.z, 0);
+        put(boardBytes, picture.up.x, picture.up.y, picture.up.z, 0);
     }
 
     /** Those farther away than some cloud that is drawn whole. Call before drawing that. */
-    static void drawBehind(FarThings.Frame frame) {
-        draw(frame, 0, behind, Double.MAX_VALUE, nearestWhole);
+    void drawBehind(FarThings.Frame frame, GpuTextureView clean) {
+        draw(frame, clean, 0, behind, Double.MAX_VALUE, nearestWhole);
     }
 
     /** Those nearer than every cloud that is drawn whole. Call after drawing those. */
-    static void drawBefore(FarThings.Frame frame) {
-        draw(frame, behind, SHOWN.size(), nearestWhole, 0);
+    void drawBefore(FarThings.Frame frame, GpuTextureView clean) {
+        draw(frame, clean, behind, shown.size(), nearestWhole, 0);
+    }
+
+    /** Adds how warm all of them are to a thermal picture. Call last. */
+    void drawHeat(FarThings.Frame frame, GpuTextureView clean) {
+        drawBoards(frame, clean, 0, shown.size(), HEAT_BOARD);
     }
 
     /** Draws some of the boards, and between them the {@link FarThings} from one distance to a nearer one. */
-    private static void draw(FarThings.Frame frame, int first, int end, double farthest, double nearest) {
+    private void draw(FarThings.Frame frame, GpuTextureView clean, int first, int end, double farthest, double nearest) {
         double last = farthest;
         int drawn = first;
-        if (FarThings.isWanted()) {
+        boolean far = this == PLAYER && !frame.thermal(); // for thermal sights they come last
+        if (far && FarThings.isWanted()) {
             for (int i = first; i < end; i++) {
-                double here = DISTANCES.get(i);
+                double here = distances.get(i);
                 if (FarThings.isAnyBetween(here, last)) {
-                    drawBoards(frame.screen(), frame.solid(), frame.far(), drawn, i);
+                    drawBoards(frame, clean, drawn, i, BOARD);
                     drawn = i;
                     FarThings.draw(frame, here, last);
                 }
                 last = here;
             }
         }
-        drawBoards(frame.screen(), frame.solid(), frame.far(), drawn, end);
-        FarThings.draw(frame, nearest, last);
+        drawBoards(frame, clean, drawn, end, BOARD);
+        if (far) {
+            FarThings.draw(frame, nearest, last);
+        }
     }
 
-    private static void drawBoards(GpuTextureView screen, GpuTextureView solid, GpuTextureView far, int first, int end) {
+    private void drawBoards(FarThings.Frame frame, GpuTextureView clean, int first, int end, RenderPipeline pipeline) {
         GpuBuffer filled = boards;
         if (first >= end || filled == null) {
             return;
@@ -553,16 +655,18 @@ final class CloudPictures {
         GpuSampler smooth = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         GpuSampler exact = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "Overpressure Cloud Boards", screen, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(BOARD));
-            pass.setUniform("SolidDepthSampler", solid, exact);
-            pass.setUniform("FarSampler", far, exact);
+                .createRenderPass(() -> "Overpressure Cloud Boards", frame.screen(), Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            pass.setUniform("SolidDepthSampler", frame.solid(), exact);
+            pass.setUniform("FarSampler", frame.far(), exact);
+            pass.setUniform("CleanSampler", clean, exact);
             for (int i = first; i < end; i++) {
-                Entry entry = SHOWN.get(i);
+                Entry entry = shown.get(i);
                 Picture now = entry.now;
-                GpuTextureView nowView = now == null ? null : now.target.getColorTextureView();
                 Picture old = entry.old;
-                GpuTextureView oldView = old == null ? nowView : old.target.getColorTextureView();
+                GpuTextureView nowView = viewOf(now, pipeline == HEAT_BOARD);
+                GpuTextureView last = viewOf(old, pipeline == HEAT_BOARD);
+                GpuTextureView oldView = last == null ? nowView : last;
                 if (nowView == null || oldView == null) {
                     continue;
                 }
@@ -572,5 +676,14 @@ final class CloudPictures {
                 pass.draw(6, 1, 0, 0);
             }
         }
+    }
+
+    @Nullable
+    private static GpuTextureView viewOf(@Nullable Picture picture, boolean heat) {
+        if (picture == null || (heat && !picture.warm)) {
+            return null;
+        }
+        TextureTarget target = heat ? picture.heat : picture.target;
+        return target == null ? null : target.getColorTextureView();
     }
 }

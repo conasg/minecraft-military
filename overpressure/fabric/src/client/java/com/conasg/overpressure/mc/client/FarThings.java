@@ -26,10 +26,17 @@ public final class FarThings {
                         GpuTextureView screen, GpuTextureView solid, GpuTextureView far,
                         float sunX, float sunY, float sunZ, float dayLight, boolean thermal) {}
 
+    /**
+     * Where the player looks from, and by which light.
+     *
+     * @param dot how large a dot on the screen is, seen one block away
+     */
+    public record View(Vec3 eye, float partialTick, double dot, float sunX, float sunY, float sunZ, float dayLight) {}
+
     /** Whoever draws them. */
     public interface Painter {
         /** @return whether there is anything to draw in this frame */
-        boolean prepare(Vec3 eye, float partialTick);
+        boolean prepare(View view);
 
         boolean isAnyBetween(double from, double to);
 
@@ -47,9 +54,9 @@ public final class FarThings {
         painter = one;
     }
 
-    static boolean prepare(Vec3 eye, float partialTick) {
+    static boolean prepare(View view) {
         Painter one = painter;
-        wanted = one != null && one.prepare(eye, partialTick);
+        wanted = one != null && one.prepare(view);
         return wanted;
     }
 

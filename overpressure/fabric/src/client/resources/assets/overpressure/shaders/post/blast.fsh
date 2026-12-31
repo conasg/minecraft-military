@@ -15,6 +15,7 @@ uniform sampler2D VoxelOccSampler;
 #ifndef SMOKE_PASS
 uniform sampler2D SmokeSampler;
 uniform sampler2D HeatSampler;
+uniform sampler2D CleanSampler; // the scene before anything far away was drawn on it
 // Depth without glass, water, particles or puffs of smoke. The passes that draw clouds get this as DepthSampler:
 // a cloud that stopped at such things would have holes in their shape.
 uniform sampler2D SolidDepthSampler;
@@ -1555,7 +1556,15 @@ void main() {
         vec2 corner;
         vec4 w = smokeWeights(uv, distanceAt(uv), vec2(textureSize(SmokeSampler, 0)), corner);
         vec4 smoke = blendTexels(SmokeSampler, corner, w);
-        col = col * smoke.a + smoke.rgb;
+        // Haze before a cloud lets the scene show through, but that stands for the haze: things behind the cloud do not
+        float nearest = SKY;
+        for (int i = 0; i < blastCount; i++) {
+            if ((int(Blasts[i * 7].w + 0.5) & 256) == 0) nearest = min(nearest, length(Blasts[i * 7].xyz));
+        }
+        float clear = max(throughHaze(nearest), 0.02);
+        float haze = min((1.0 - clear) / clear * (1.0 - smoke.a), smoke.a);
+        vec3 without = textureLod(CleanSampler, uv, 0.0).rgb - textureLod(InSampler, uv, 0.0).rgb;
+        col = col * smoke.a + smoke.rgb + without * haze;
         if (writeThermalAlpha) {
             blastThermalHeat = max(blastThermalHeat, blendTexels(HeatSampler, corner, w).r);
         }
@@ -1742,8 +1751,10 @@ void main() {
 
         float cosSun = dot(rd, sunDir);
         float phaseFn = clamp(0.5 + 0.5 * mix(hg4pi(cosSun, 0.55), hg4pi(cosSun, -0.25), 0.35), 0.6, 2.4);
-        vec3 sunCol = vec3(1.05, 0.98, 0.90) * dayLight;
-        vec3 ambSky = vec3(0.30, 0.34, 0.42) * dayLight;
+        // A low sun is orange under a purple sky. By night sunDir is the way to the moon
+        float sunset = (1.0 - smoothstep(0.08, 0.42, sunDir.y)) * smoothstep(0.40, 0.60, dayLight);
+        vec3 sunCol = mix(vec3(1.05, 0.98, 0.90), vec3(1.42, 0.70, 0.32), sunset) * dayLight;
+        vec3 ambSky = mix(vec3(0.30, 0.34, 0.42), vec3(0.36, 0.29, 0.38), sunset) * dayLight;
         float topY = (style == 1) ? capY + minorR : max(2.2, capY * 1.15);
 
         for (int s = 0; s < MAX_STEPS; s++) {

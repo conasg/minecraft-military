@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.client;
 
+import com.conasg.overpressure.mc.Overpressure;
 import com.conasg.overpressure.mc.network.BlastDetonatePayload;
 import com.conasg.overpressure.mc.network.BlastTraumaPayload;
 import com.conasg.overpressure.mc.network.FuelMistPayload;
@@ -11,6 +12,11 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 /** Client-side entrypoint for Overpressure on Fabric 26.3. */
 public final class OverpressureClient implements ClientModInitializer {
@@ -21,6 +27,10 @@ public final class OverpressureClient implements ClientModInitializer {
         DistantLand.register();
         CloudPictures.register();
         BlastTextures.prewarmNoise();
+        ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);
+        Identifier warmUp = Overpressure.id("explosion_shaders");
+        loader.registerReloadListener(warmUp, (ResourceManagerReloadListener) resources -> BlastPostEffect.warmUp());
+        loader.addListenerOrdering(ResourceReloaderKeys.Client.SHADERS, warmUp);
 
         ClientPlayNetworking.registerGlobalReceiver(BlastDetonatePayload.TYPE, (payload, ctx) ->
                 ctx.client().execute(() -> ClientBlastManager.spawn(payload)));

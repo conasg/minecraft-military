@@ -250,7 +250,9 @@ final class FarFlightsRenderer implements FarThings.Painter {
     private List<Placed> placed = List.of();
 
     @Override
-    public boolean prepare(Vec3 eye, float partialTick) {
+    public boolean prepare(FarThings.View view) {
+        Vec3 eye = view.eye();
+        float partialTick = view.partialTick();
         ClientLevel level = Minecraft.getInstance().level;
         written = false;
         seen = List.of();

@@ -233,7 +233,7 @@ final class CameraFeedRenderer {
                 if (!thermal) {
                     com.conasg.modernwarfare.mc.client.vehicle.Headlights.applyRemote(feed.picture, proj, rotation, eye, partialTick);
                 }
-                boolean blastHeat = BlastPostEffect.applyRemote(feed.picture, proj, rotation, eye, partialTick, thermal);
+                boolean blastHeat = BlastPostEffect.applyRemote(feed.picture, proj, rotation, eye, partialTick, feed.id, thermal);
                 if (thermal) {
                     ThermalPostEffect.apply(feed.thermal, WHITE_HOT, feed.picture, cameraState(mc, view, proj, rotation, eye),
                             proj, rotation, eye, partialTick, blastHeat);
