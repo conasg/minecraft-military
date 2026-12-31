@@ -12,10 +12,12 @@ import com.conasg.modernwarfare.core.emblem.Picture;
 import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
 import com.conasg.modernwarfare.mc.client.emblem.ClientEmblems;
+import com.conasg.modernwarfare.mc.client.ui.PictureChooser;
 import com.conasg.modernwarfare.mc.emblem.EmblemPayloads;
 import com.conasg.modernwarfare.mc.emblem.PictureFiles;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +32,7 @@ import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /**
  * Where the General chooses the team's flag and emblem: a design in three colours, a picture the server offers, or
- * one of their own, dropped onto the game's window and then moved and zoomed.
+ * one of their own, dropped onto the game's window or chosen, and then moved and zoomed.
  */
 final class EmblemPage {
     private static final String BACK = "em:back";
@@ -40,6 +42,7 @@ final class EmblemPage {
     private static final String SLOT = "em:slot:";
     private static final String PAINT = "em:paint:";
     private static final String USE = "em:use";
+    private static final String CHOOSE = "em:choose";
     private static final int COLUMNS = 4;
     private static final int THUMB = 32;
     private static final int RIGHT_W = 210;
@@ -205,15 +208,20 @@ final class EmblemPage {
         if (draft == null && framed == null) {
             c.drawCenteredText(x + w / 2, previewY + tall / 2 - 12, "DROP A PICTURE", WHITE, 1);
             c.drawCenteredText(x + w / 2, previewY + tall / 2, "ONTO THE GAME", WHITE, 1);
-            c.drawCenteredText(x + w / 2, previewY + tall / 2 + 14, "PNG OR JPG", MUTED, 1);
+            c.drawCenteredText(x + w / 2, previewY + tall / 2 + 14, "PNG, JPG OR BMP", MUTED, 1);
         } else if (framing != null) {
             c.drawCenteredText(x + w / 2, below + 4, "DRAG TO MOVE", MUTED, 1);
             c.drawCenteredText(x + w / 2, below + 16, "SCROLL TO ZOOM", MUTED, 1);
         } else if (draft instanceof Emblem.Design design) {
             renderColours(c, x, below, w, design, ctx);
         } else if (draft instanceof Emblem.Own own && !ClientEmblems.isOffered(own.fingerprint())) {
-            c.drawCenteredText(x + w / 2, below + 4, "DROP A PICTURE ONTO", MUTED, 1);
-            c.drawCenteredText(x + w / 2, below + 16, "THE GAME TO CHANGE IT", MUTED, 1);
+            c.drawCenteredText(x + w / 2, below + 4, "DROP OR CHOOSE A PICTURE", MUTED, 1);
+            c.drawCenteredText(x + w / 2, below + 16, "TO CHANGE IT", MUTED, 1);
+        }
+        boolean own = draft == null || (draft instanceof Emblem.Own mine && !ClientEmblems.isOffered(mine.fingerprint()));
+        if (own && ClientEmblems.isOwnAllowed()) {
+            c.button(CHOOSE, x + (w - 110) / 2, below + 30, 110, 14, "CHOOSE PICTURE", CYAN, false, ctx.isHovered(CHOOSE), 1);
+            actions.put(CHOOSE, EmblemPage::choosePicture);
         }
         Emblem chosen = chosen();
         boolean used = chosen != null && chosen.equals(current());
@@ -262,6 +270,17 @@ final class EmblemPage {
         } else if (draft != null) {
             ClientPlayNetworking.send(new EmblemPayloads.Choose(kind, draft.toText()));
         }
+    }
+
+    /** A chosen file goes the way of a dropped one, if they still have the tablet open. */
+    private static void choosePicture() {
+        Minecraft mc = Minecraft.getInstance();
+        Screen screen = mc.gui.screen();
+        PictureChooser.open(file -> {
+            if (screen != null && mc.gui.screen() == screen) {
+                screen.onFilesDrop(List.of(file));
+            }
+        }, () -> ClientTeamState.say("No file window here. Drop a picture onto the game", true));
     }
 
     /** Draws a flag or symbol as wide as asked, and as high as its shape makes it. */
@@ -314,7 +333,7 @@ final class EmblemPage {
         framed = to.picture();
     }
 
-    /** A file was dropped onto the window. It is read here and never leaves this computer: only the small flag is sent. */
+    /** A file was dropped onto the window, or chosen. It is read here and never leaves this computer: only the small flag is sent. */
     void drop(List<Path> files, Runnable changed) {
         if (files.isEmpty()) {
             return;

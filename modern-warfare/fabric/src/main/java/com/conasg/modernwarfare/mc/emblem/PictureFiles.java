@@ -10,10 +10,15 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.Iterator;
+import java.util.Locale;
+import java.util.Set;
 
-/** Reads PNG, JPG, GIF and BMP files: what a player drops onto the tablet, or the server's owner puts in its folder. */
+/** Reads PNG, JPG and BMP files: what a player drops onto the tablet, or the server's owner puts in its folder. */
 public final class PictureFiles {
+    /** As Java names them. It goes by what is in the file, not by the name of it. */
+    private static final Set<String> KINDS = Set.of("png", "jpeg", "bmp");
     private static final long LARGEST_FILE = 32L << 20;
     private static final int LARGEST_SIDE = 16_384;
     /** Anything much larger only takes memory, as it ends up small. */
@@ -31,11 +36,15 @@ public final class PictureFiles {
             throw new IOException("That file is too large");
         }
         try (ImageInputStream in = ImageIO.createImageInputStream(file.toFile())) {
-            Iterator<ImageReader> readers = in == null ? null : ImageIO.getImageReaders(in);
-            if (readers == null || !readers.hasNext()) {
-                throw new IOException("Use a PNG or JPG picture");
+            Iterator<ImageReader> readers = in == null ? Collections.emptyIterator() : ImageIO.getImageReaders(in);
+            while (readers.hasNext()) {
+                ImageReader reader = readers.next();
+                if (KINDS.contains(reader.getFormatName().toLowerCase(Locale.ROOT))) {
+                    return read(reader, in);
+                }
+                reader.dispose();
             }
-            return read(readers.next(), in);
+            throw new IOException("Use a PNG, JPG or BMP picture");
         }
     }
 

@@ -32,7 +32,8 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 - Each team has a flag (96×64) and an emblem (64×64, may be see-through). The General picks them on the tablet. Until then a team has a plain one in its own colour.
 - **Presets:** invented designs, in colours the team picks. Never the flag or air force symbol of a real country. Eight of each are there; the user will come up with more.
 - **Own pictures:** drop one onto the tablet. The player's game cuts and shrinks it and sends only the pixels, never the file.
-- **The server decides:** it can switch off players' own pictures (`playersOwnPictures` in `config/modern_warfare.json`), and offer pictures of its own to every team, such as real flags on a roleplay server: PNG or JPG files in `config/modern_warfare/flags` and `emblems`. `/modern_warfare reload` reads both again. Its operators can take the flag and emblem away from a team with `/modern_warfare flag remove <team>`, and pictures its players sent are then banned for good.
+- **Their own picture:** a PNG, JPG or BMP file, dropped onto the game or chosen in the file window of their computer (`PictureChooser`).
+- **The server decides:** it can switch off players' own pictures (`playersOwnPictures` in `config/modern_warfare.json`), and offer pictures of its own to every team, such as real flags on a roleplay server: PNG, JPG or BMP files in `config/modern_warfare/flags` and `emblems`. `/modern_warfare reload` reads both again. Its operators can take the flag and emblem away from a team with `/modern_warfare flag remove <team>`, and pictures its players sent are then banned for good.
 - Whatever shows a flag or emblem remembers the team, not the picture, so a new design appears everywhere.
 
 ## Later
