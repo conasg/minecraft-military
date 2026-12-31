@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 import com.conasg.modernwarfare.core.charge.Tread;
 import com.conasg.modernwarfare.core.obstacle.BarbedWire;
 import com.conasg.modernwarfare.core.obstacle.Barrier;
+import com.conasg.modernwarfare.mc.team.FriendlyFire;
 import com.conasg.modernwarfare.mc.charge.ChargeItem;
 import com.conasg.modernwarfare.mc.obstacle.BarbedWireBlock;
 import com.conasg.modernwarfare.core.math.Quat;
@@ -2432,6 +2433,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
      * @return what it did, with the way the surface faces in the world
      */
     VehicleDamage.Strike takeShell(ServerLevel level, ShellKind kind, Vec3 at, Vec3 way, DamageSource source) {
+        if (FriendlyFire.spares(level, this, source)) {
+            return new VehicleDamage.Strike(-1, 0, Conv.core(way.scale(-1)));
+        }
         com.conasg.modernwarfare.core.math.Vec3 along = localWay(way);
         com.conasg.modernwarfare.core.math.Vec3 start = body.state().toLocal(Conv.core(at)).sub(along.scale(0.1));
         boolean armoured = spec.fittings().armoured();
@@ -3313,6 +3317,9 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 scrap(level, miner, miner.getMainHandItem());
                 return true;
             }
+            return false;
+        }
+        if (FriendlyFire.spares(level, this, source)) {
             return false;
         }
         if (source.is(DamageTypeTags.IS_FIRE)) {

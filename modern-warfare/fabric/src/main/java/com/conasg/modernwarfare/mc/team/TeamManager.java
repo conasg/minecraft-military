@@ -185,7 +185,7 @@ public final class TeamManager {
             case TeamActionPayload.ACTION_UPDATE_SETTINGS -> {
                 var res = dir.updateSettings(
                         actor.getUUID(), payload.textA(), payload.textB(),
-                        TeamColor.byId(payload.textC()), payload.flag());
+                        TeamColor.byId(payload.textC()), payload.flag(), payload.flagB());
                 finishMutation(server, data, actor, res.ok(),
                         res.ok() ? "Updated team settings" : res.error());
             }

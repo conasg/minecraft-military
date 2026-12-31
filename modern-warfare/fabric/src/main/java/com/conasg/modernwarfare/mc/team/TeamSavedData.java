@@ -87,6 +87,7 @@ public final class TeamSavedData extends SavedData {
             TeamColor color = TeamColor.byId(tag.getStringOr("Color", "cyan"));
             boolean solo = tag.getBooleanOr("Solo", false);
             boolean ff = tag.getBooleanOr("FriendlyFire", true);
+            boolean nameTags = tag.getBooleanOr("NameTags", true);
             long created = tag.getLongOr("Created", 0L);
 
             Map<UUID, TeamRank> members = new LinkedHashMap<>();
@@ -107,7 +108,7 @@ public final class TeamSavedData extends SavedData {
                 }
             }
             if (!members.isEmpty()) {
-                records.add(new TeamRecord(id, name, callsign, color, solo, ff, members, names, created));
+                records.add(new TeamRecord(id, name, callsign, color, solo, ff, nameTags, members, names, created));
             }
         }
 
@@ -143,6 +144,7 @@ public final class TeamSavedData extends SavedData {
             tag.putString("Color", rec.color().id());
             tag.putBoolean("Solo", rec.solo());
             tag.putBoolean("FriendlyFire", rec.friendlyFire());
+            tag.putBoolean("NameTags", rec.nameTags());
             tag.putLong("Created", rec.createdTick());
             ListTag members = new ListTag();
             for (Map.Entry<UUID, TeamRank> entry : rec.members().entrySet()) {

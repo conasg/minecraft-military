@@ -9,6 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
+import com.conasg.modernwarfare.mc.client.RankTag;
+import net.minecraft.network.chat.Component;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.vehicle.OnFoot;
@@ -54,6 +56,9 @@ public abstract class AvatarRendererMixin {
         MortarStance.mark(avatar, state);
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);
+        }
+        if (state.nameTag != null && avatar instanceof Player player && RankTag.of(player) instanceof Component tag) {
+            state.nameTag = tag;
         }
         LocalPlayer me = Minecraft.getInstance().player;
         if (me != null && avatar.getVehicle() instanceof VehicleEntity vehicle && me.getVehicle() == vehicle) {

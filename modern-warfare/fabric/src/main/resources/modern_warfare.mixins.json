@@ -15,7 +15,8 @@
     "PlayerMixin",
     "ServerGamePacketListenerMixin",
     "ServerLevelMixin",
-    "ServerPlayerCommsSlotMixin"
+    "ServerPlayerCommsSlotMixin",
+    "ServerPlayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

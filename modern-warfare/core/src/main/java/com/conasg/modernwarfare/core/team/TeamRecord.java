@@ -16,6 +16,7 @@ public record TeamRecord(
         TeamColor color,
         boolean solo,
         boolean friendlyFire,
+        boolean nameTags,
         Map<UUID, TeamRank> members,
         Map<UUID, String> memberNames,
         long createdTick

@@ -19,14 +19,16 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 - Making somebody else the General hands the team over, and the old one becomes a Captain.
 - When the General leaves, whoever has the highest rank takes over, and among equals whoever has been in the team longest.
 
-## Friendly fire and name tags (next)
-- Friendly fire is the commander's choice. Off, it stops direct shots and blows between teammates.
-- **Explosions always hurt everybody.** Otherwise a team could call in a strike on its own position and walk away from it.
+## Friendly fire and name tags (done)
+- Friendly fire is the General's choice. Off, it stops direct shots and blows between teammates, also at a vehicle with only teammates aboard. An empty one can always be shot up.
+- Being run over by a teammate counts as a blow. What comes out behind a launcher counts as an explosion.
+- Turrets go by the friend-or-foe transponder and not by this setting.
+- **Explosions always hurt everybody.** Otherwise a team could call in a strike on its own position and walk away from it. That goes for rockets and shells that explode, too.
 - Nobody ever sees the name tag of an enemy.
-- Name tags of teammates are the commander's choice, and show the rank symbol.
+- Name tags of teammates are the General's choice, and show the rank symbol.
 
-## Flag and air force symbol (after that)
-- Each team has a flag (96×64) and an air force symbol (64×64, may be see-through). The commander picks them on the tablet.
+## Flag and air force symbol (next)
+- Each team has a flag (96×64) and an air force symbol (64×64, may be see-through). The General picks them on the tablet.
 - **Presets:** invented designs, in colours the team picks. Never the flag or symbol of a real country. The user will come up with some.
 - **Own pictures:** drop one onto the tablet. The player's game cuts and shrinks it and sends only the pixels, never the file.
 - **The server decides:** it can switch off players' own pictures, and offer pictures of its own to every team, such as real flags on a roleplay server. Its operators can take a picture away from a team.

@@ -38,6 +38,7 @@ public final class TabletTeamApp implements TabletApp {
     private static final String BTN_CREATE = "tm:create";
     private static final String BTN_LEAVE = "tm:leave";
     private static final String BTN_FF = "tm:ff";
+    private static final String BTN_TAGS = "tm:tags";
     private static final String BTN_SETTINGS = "tm:settings";
     private static final String BTN_SAVE = "tm:save";
     private static final String PREFIX_COLOR = "tm:col:";
@@ -55,6 +56,7 @@ public final class TabletTeamApp implements TabletApp {
     private final Map<String, Runnable> dynamicActions = new HashMap<>();
     private boolean settingsOpen;
     private boolean friendlyFire;
+    private boolean nameTags;
     private int scrolled;
 
     @Override
@@ -300,6 +302,7 @@ public final class TabletTeamApp implements TabletApp {
         callsignInput = settingsOpen ? team.callsign() : "";
         selectedColor = team.color();
         friendlyFire = team.friendlyFire();
+        nameTags = team.nameTags();
     }
 
     private void renderSettings(CrtCanvas c, int x, int y, int w, int h, boolean blink, Context ctx) {
@@ -311,9 +314,14 @@ public final class TabletTeamApp implements TabletApp {
         c.drawText(x + 6, y + 75, "COLOR", MUTED, 1);
         swatches(c, x + 7, y + 85, ctx);
         c.button(BTN_FF, x + 6, y + 106, w - 12, 15, "FRIENDLY FIRE: " + (friendlyFire ? "ON" : "OFF"),
-                AMBER, friendlyFire, ctx.isHovered(BTN_FF), 1);
+                AMBER, friendlyFire, ctx.isHovered(BTN_FF), 1,
+                "Whether shots and blows hurt teammates\nExplosions always do");
         dynamicActions.put(BTN_FF, () -> friendlyFire = !friendlyFire);
-        c.button(BTN_SAVE, x + 6, y + 127, w - 12, 16, "SAVE", GREEN, true, ctx.isHovered(BTN_SAVE), 1);
+        c.button(BTN_TAGS, x + 6, y + 126, w - 12, 15, "NAME TAGS: " + (nameTags ? "ON" : "OFF"),
+                CYAN, nameTags, ctx.isHovered(BTN_TAGS), 1,
+                "Whether teammates see each other's names\nOther teams never do");
+        dynamicActions.put(BTN_TAGS, () -> nameTags = !nameTags);
+        c.button(BTN_SAVE, x + 6, y + 147, w - 12, 16, "SAVE", GREEN, true, ctx.isHovered(BTN_SAVE), 1);
         dynamicActions.put(BTN_SAVE, this::submit);
     }
 
@@ -387,7 +395,8 @@ public final class TabletTeamApp implements TabletApp {
             return;
         }
         if (settingsOpen) {
-            send(TeamActionPayload.ACTION_UPDATE_SETTINGS, nameInput.trim(), callsignInput.trim(), selectedColor.id(), friendlyFire);
+            ClientPlayNetworking.send(new TeamActionPayload(TeamActionPayload.ACTION_UPDATE_SETTINGS,
+                    nameInput.trim(), callsignInput.trim(), selectedColor.id(), friendlyFire, nameTags));
         } else {
             send(TeamActionPayload.ACTION_CREATE, nameInput.trim(), callsignInput.trim(), selectedColor.id(), false);
         }

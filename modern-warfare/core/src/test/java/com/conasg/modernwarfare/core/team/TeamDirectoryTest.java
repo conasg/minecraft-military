@@ -105,7 +105,7 @@ class TeamDirectoryTest {
         assertTrue(dir.setRank(ALICE, BOB, TeamRank.CAPTAIN).ok());
         assertFalse(dir.setRank(BOB, CHARLIE, TeamRank.SERGEANT).ok());
         assertFalse(dir.setRank(BOB, BOB, TeamRank.GENERAL).ok());
-        assertFalse(dir.updateSettings(BOB, "Bravo", "BRV", TeamColor.RED, true).ok());
+        assertFalse(dir.updateSettings(BOB, "Bravo", "BRV", TeamColor.RED, true, true).ok());
         assertFalse(dir.kickMember(BOB, ALICE, "Alice", 0L).ok());
         assertTrue(dir.setRank(ALICE, CHARLIE, TeamRank.CAPTAIN).ok());
         assertFalse(dir.kickMember(BOB, CHARLIE, "Charlie", 0L).ok(), "they have the same rank");
@@ -147,9 +147,9 @@ class TeamDirectoryTest {
         assertEquals(TeamRank.PRIVATE, TeamRank.byName("MEMBER"));
         // Whatever a world holds, there is one general afterwards
         TeamDirectory dir = new TeamDirectory();
-        dir.loadAll(List.of(new TeamRecord("t_1", "Alpha", "ALP", TeamColor.CYAN, false, true,
+        dir.loadAll(List.of(new TeamRecord("t_1", "Alpha", "ALP", TeamColor.CYAN, false, true, true,
                 Map.of(ALICE, TeamRank.LIEUTENANT, BOB, TeamRank.CAPTAIN), Map.of(), 0L),
-                new TeamRecord("t_2", "Bravo", "BRV", TeamColor.CYAN, false, true,
+                new TeamRecord("t_2", "Bravo", "BRV", TeamColor.CYAN, false, true, true,
                         Map.of(CHARLIE, TeamRank.GENERAL, new UUID(0, 9), TeamRank.GENERAL), Map.of(), 0L)), List.of());
         assertEquals(List.of(BOB), generals(dir.teamOf(ALICE).orElseThrow()));
         assertEquals(1, generals(dir.teamOf(CHARLIE).orElseThrow()).size());
@@ -185,7 +185,7 @@ class TeamDirectoryTest {
         TeamDirectory dir = new TeamDirectory();
         dir.createTeam(ALICE, "Alice", "Task Force 1", "TF1", TeamColor.RED, 50L);
         dir.invitePlayer(ALICE, "Alice", BOB, 60L);
-        dir.updateSettings(ALICE, "Task Force 1", "TF1", TeamColor.PURPLE, false);
+        dir.updateSettings(ALICE, "Task Force 1", "TF1", TeamColor.PURPLE, false, false);
 
         TeamDirectory restored = new TeamDirectory();
         restored.loadAll(dir.allTeams(), dir.allInvites());
@@ -195,6 +195,7 @@ class TeamDirectoryTest {
         assertEquals("TF1", rec.callsign());
         assertEquals(TeamColor.PURPLE, rec.color());
         assertFalse(rec.friendlyFire());
+        assertFalse(rec.nameTags());
         assertEquals(List.of(dir.allInvites().getFirst()), restored.pendingInvitesFor(BOB, 70L));
     }
 }

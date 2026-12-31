@@ -1,0 +1,20 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\ue010": -1,
+        "\ue011": 1
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "modern_warfare:font/ranks.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue000\ue001\ue002\ue003\ue004"
+      ]
+    }
+  ]
+}

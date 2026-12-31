@@ -336,13 +336,13 @@ public final class TeamDirectory {
         }
         TeamRecord now = team.snapshot();
         if (!now.isCommander(actorId)) {
-            return OpResult.failure("Only the general can change ranks");
+            return OpResult.failure("Only the General can change ranks");
         }
         if (!now.hasMember(targetId)) {
             return OpResult.failure("Player is not on your team");
         }
         if (!now.mayRank(actorId, targetId)) {
-            return OpResult.failure("Make somebody else the general first");
+            return OpResult.failure("Make somebody else the General first");
         }
         if (rank == TeamRank.GENERAL) {
             team.members.put(actorId, TeamRank.CAPTAIN);
@@ -352,14 +352,14 @@ public final class TeamDirectory {
     }
 
     public OpResult<TeamRecord> updateSettings(UUID actorId, String name, String callsign,
-                                               TeamColor color, boolean friendlyFire) {
+                                               TeamColor color, boolean friendlyFire, boolean nameTags) {
         String tid = playerToTeam.get(actorId);
         MutableTeam team = tid == null ? null : teamsById.get(tid);
         if (team == null) {
             return OpResult.failure("You are not in a team");
         }
         if (team.members.get(actorId) != TeamRank.GENERAL) {
-            return OpResult.failure("Only the general can change the team's settings");
+            return OpResult.failure("Only the General can change the team's settings");
         }
         if (name != null && !name.isBlank()) {
             String cleanName = TeamRecord.sanitizeName(name);
@@ -377,6 +377,7 @@ public final class TeamDirectory {
             team.color = color;
         }
         team.friendlyFire = friendlyFire;
+        team.nameTags = nameTags;
         return OpResult.success(team.snapshot());
     }
 
@@ -390,6 +391,7 @@ public final class TeamDirectory {
                 MutableTeam mt = new MutableTeam(
                         rec.id(), rec.name(), rec.callsign(), rec.color(),
                         rec.solo(), rec.friendlyFire(), rec.createdTick());
+                mt.nameTags = rec.nameTags();
                 mt.members.putAll(rec.members());
                 mt.memberNames.putAll(rec.memberNames());
                 mt.findGeneral();
@@ -460,6 +462,7 @@ public final class TeamDirectory {
         TeamColor color;
         final boolean solo;
         boolean friendlyFire;
+        boolean nameTags = true;
         final long createdTick;
         final Map<UUID, TeamRank> members = new LinkedHashMap<>();
         final Map<UUID, String> memberNames = new LinkedHashMap<>();
@@ -488,7 +491,7 @@ public final class TeamDirectory {
         }
 
         TeamRecord snapshot() {
-            return new TeamRecord(id, name, callsign, color, solo, friendlyFire, members, memberNames, createdTick);
+            return new TeamRecord(id, name, callsign, color, solo, friendlyFire, nameTags, members, memberNames, createdTick);
         }
     }
 }

@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerScoreboard;
 import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Team;
 
 import java.util.HashSet;
 import java.util.Optional;
@@ -42,6 +43,9 @@ public final class VanillaTeamMirror {
             update(pt.getDisplayName(), Component.literal(rec.name()), pt::setDisplayName);
             update(pt.getColor(), Optional.of(vanillaTeamColor(rec.color())), pt::setColor);
             update(pt.isAllowFriendlyFire(), rec.friendlyFire(), pt::setAllowFriendlyFire);
+            // Nobody ever sees the name of somebody who is not in their team
+            update(pt.getNameTagVisibility(), rec.nameTags() ? Team.Visibility.HIDE_FOR_OTHER_TEAMS : Team.Visibility.NEVER,
+                    pt::setNameTagVisibility);
             update(pt.getPlayerPrefix(), rec.solo()
                     ? Component.empty()
                     : Component.literal("[" + rec.callsign() + "] ").withStyle(chatColor(rec.color())), pt::setPlayerPrefix);

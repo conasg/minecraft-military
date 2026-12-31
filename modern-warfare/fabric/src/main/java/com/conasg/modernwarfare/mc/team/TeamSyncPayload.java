@@ -91,6 +91,7 @@ public record TeamSyncPayload(
         TeamColor color = TeamColor.byId(buf.readUtf());
         boolean solo = buf.readBoolean();
         boolean ff = buf.readBoolean();
+        boolean nameTags = buf.readBoolean();
         long created = buf.readVarLong();
         int count = Math.min(256, Math.max(0, buf.readVarInt()));
         Map<UUID, TeamRank> members = new LinkedHashMap<>();
@@ -102,7 +103,7 @@ public record TeamSyncPayload(
             members.put(pid, rank);
             names.put(pid, pname);
         }
-        return new TeamRecord(id, name, callsign, color, solo, ff, members, names, created);
+        return new TeamRecord(id, name, callsign, color, solo, ff, nameTags, members, names, created);
     }
 
     private static void writeTeam(RegistryFriendlyByteBuf buf, TeamRecord team) {
@@ -112,6 +113,7 @@ public record TeamSyncPayload(
         buf.writeUtf(team.color().id());
         buf.writeBoolean(team.solo());
         buf.writeBoolean(team.friendlyFire());
+        buf.writeBoolean(team.nameTags());
         buf.writeVarLong(team.createdTick());
         buf.writeVarInt(team.members().size());
         for (Map.Entry<UUID, TeamRank> entry : team.members().entrySet()) {

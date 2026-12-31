@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Wall;
+import com.conasg.modernwarfare.mc.team.FriendlyFire;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
@@ -117,12 +118,20 @@ public final class Shells {
     }
 
     /** Knows where it came from without there being anything left to point at. */
-    private static final class ShellDamage extends DamageSource {
+    private static final class ShellDamage extends DamageSource implements FriendlyFire.Blast {
         private final Vec3 from;
+        private final boolean blast;
 
-        ShellDamage(Holder<DamageType> type, Entity gunner, Vec3 from) {
+        ShellDamage(Holder<DamageType> type, Entity gunner, Vec3 from, boolean blast) {
             super(type, null, gunner);
             this.from = from;
+            this.blast = blast;
+        }
+
+        /** What a round that explodes does is an explosion, also the jet that goes on through the armour. */
+        @Override
+        public boolean isBlast() {
+            return blast;
         }
 
         @Override
@@ -372,7 +381,7 @@ public final class Shells {
 
     private static ShellDamage damage(Flight shell, ResourceKey<DamageType> type, Vec3 from) {
         return new ShellDamage(shell.level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type),
-                shell.gunner, from);
+                shell.gunner, from, shell.kind.blasts());
     }
 
     private static void tellBurst(Flight shell, Obstacle o, Vec3 where, boolean stopped,

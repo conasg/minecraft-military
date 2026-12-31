@@ -13,8 +13,13 @@ public record TeamActionPayload(
         String textA,
         String textB,
         String textC,
-        boolean flag
+        boolean flag,
+        boolean flagB
 ) implements CustomPacketPayload {
+
+    public TeamActionPayload(int action, String textA, String textB, String textC, boolean flag) {
+        this(action, textA, textB, textC, flag, false);
+    }
 
     public static final int ACTION_REQUEST_SYNC = 0;
     public static final int ACTION_CREATE = 1;       // textA=name, textB=callsign, textC=colorId
@@ -24,7 +29,7 @@ public record TeamActionPayload(
     public static final int ACTION_LEAVE = 5;
     public static final int ACTION_KICK = 6;         // textA=targetUuid
     public static final int ACTION_SET_RANK = 7;     // textA=targetUuid, textB=rank
-    public static final int ACTION_UPDATE_SETTINGS = 8; // textA=name, textB=callsign, textC=colorId, flag=friendlyFire
+    public static final int ACTION_UPDATE_SETTINGS = 8; // textA=name, textB=callsign, textC=colorId, flag=friendlyFire, flagB=nameTags
 
     public static final Type<TeamActionPayload> TYPE = new Type<>(ModernWarfare.id("team_action"));
 
@@ -37,6 +42,7 @@ public record TeamActionPayload(
                             buf.readUtf(64),
                             buf.readUtf(64),
                             buf.readUtf(32),
+                            buf.readBoolean(),
                             buf.readBoolean());
                 }
 
@@ -47,6 +53,7 @@ public record TeamActionPayload(
                     buf.writeUtf(p.textB == null ? "" : p.textB, 64);
                     buf.writeUtf(p.textC == null ? "" : p.textC, 32);
                     buf.writeBoolean(p.flag);
+                    buf.writeBoolean(p.flagB);
                 }
             };
 
