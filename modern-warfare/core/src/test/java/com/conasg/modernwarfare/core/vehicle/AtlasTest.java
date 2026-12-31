@@ -64,6 +64,38 @@ class AtlasTest {
         assertTrue(body.state().position().z() > 40 && body.state().position().z() < 100, "takeoff run: " + say(body));
     }
 
+    /** However far up the pilot looks, it climbs only as steeply as it can without getting slow. */
+    @Test
+    void doesNotStallWhenPulledUp() {
+        for (double up : new double[]{10, 25, 60}) {
+            VehicleBody body = new VehicleBody(Vehicles.A400M, VehicleState.parked(new Vec3(0, 0.05, 0), VehicleState.facing(0)));
+            run(body, DriverInput.PARKED, 2);
+            for (int i = 0; i < 30 * 20; i++) {
+                run(body, fly(1, 0, up), 0.05);
+                assertTrue(body.state().position().y() < 5 || body.state().velocity().length() > Vehicles.A400M.wing().orElseThrow().warnsAt(),
+                        "slow, looking up " + up + ": " + say(body));
+            }
+            assertTrue(body.state().position().y() > 60, "climbs, looking up " + up + ": " + say(body));
+        }
+    }
+
+    /** It comes out of a turn where the pilot looks, without swinging past and back. */
+    @Test
+    void doesNotWallow() {
+        for (double side : new double[]{20, 60, -90}) {
+            VehicleBody body = flying(36);
+            double past = 0;
+            for (int i = 0; i < 12 * 20; i++) {
+                run(body, fly(0, side, 10), 0.05);
+                Vec3 v = body.state().velocity();
+                double gone = Math.toDegrees(Math.atan2(-v.x(), v.z()));
+                past = Math.max(past, (gone - side) * Math.signum(side));
+                assertTrue(Math.toDegrees(Math.asin(v.normalize().y())) < 13, "climbs past it: " + say(body));
+            }
+            assertTrue(past < 6, "swings " + past + " past " + side);
+        }
+    }
+
     @Test
     void landsOnAShortStrip() {
         VehicleBody body = flying(24);

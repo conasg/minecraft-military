@@ -55,6 +55,17 @@ final class Wing {
     /** That is at low speed. The faster it flies, the more the fin does about it. */
     private static final double FIN_HELPS = 1.7;
 
+    /** It starts to roll out of a turn early enough to be level when it gets there. The rest is for getting the roll going. */
+    private static final double ROLLS_OUT = 0.35;
+    /** A guarded plane keeps this much more than its slowest speed, and gives up climbing to get back to it, per second. */
+    private static final double KEEPS = 1.45;
+    private static final double SAVES = 0.7;
+    /** How hard it pulls up at most, beyond holding itself up. The rest is for turning. */
+    private static final double CLIMBS_AT = 0.4;
+    /** But the pilot can still flare with the wheels down, or glide without engines. */
+    private static final double MOST_DOWN = Math.toRadians(9);
+    private static final double FLARES = Math.toRadians(1);
+
     private final WingSpec spec;
     private double lever;
     private int atStop;
@@ -227,7 +238,8 @@ final class Wing {
             twist = twist.add(ahead.scale((leftLost ? -1 : 1) * ROLL_OFF * Math.min(3, Math.abs(load) + 0.5)));
         }
         if (wings > 0) {
-            Vec3 steers = grounded ? raise(input, now, way, bears) : steer(input, now, way, speed, bears, lifts, drag(power, bears));
+            double spare = push(power) - slows;
+            Vec3 steers = grounded ? raise(input, now, way, bears) : steer(input, now, way, speed, bears, lifts, drag(power, bears), spare);
             twist = twist.add(steers.scale(bite));
         }
         return new Rotor.Moment(push.scale(dt), twist.scale(dt));
@@ -249,11 +261,11 @@ final class Wing {
     }
 
     /** In the air it banks toward where the pilot looks, and pulls. */
-    private Vec3 steer(DriverInput input, VehicleState now, Vec3 way, double speed, double bears, Vec3 lifts, double drag) {
+    private Vec3 steer(DriverInput input, VehicleState now, Vec3 way, double speed, double bears, Vec3 lifts, double drag, double spare) {
         Vec3 ahead = now.forward();
         Vec3 up = now.up();
         double g = VehicleBody.GRAVITY;
-        Vec3 aim = input.aim().lengthSq() == 0 ? glide(way) : input.aim().normalize();
+        Vec3 aim = input.aim().lengthSq() == 0 ? glide(way) : guard(input.aim().normalize(), speed, spare);
         // Which way is up for the bank: the sky, or in a climb straight up, whatever is overhead now
         Vec3 high = Vec3.UP.sub(way.scale(way.y()));
         double flat = Vec3.clamp((high.length() - 0.12) / 0.2, 0, 1);
@@ -265,9 +277,22 @@ final class Wing {
         double off = Math.acos(Vec3.clamp(aim.dot(way), -1, 1));
         toward = toward.length() < 1e-6 ? Vec3.ZERO : toward.normalize().scale(off);
         double most = Math.min(spec.pull(), bears) * g;
-        double climb = Vec3.clamp(toward.dot(high) * EAGER * speed + g * high.y(), -PUSHES * g, most);
-        double across = toward.dot(aside) * EAGER * speed;
+        double rises = toward.dot(high);
+        double comesRound = toward.dot(aside);
+        double hardest = most;
+        if (spec.guarded() && aim.horizontalLength() > 0.05 && way.horizontalLength() > 0.05) {
+            // By the compass and the horizon. The short way over the sky would have it climb first and turn only then
+            rises = Math.asin(Vec3.clamp(aim.y(), -1, 1)) - Math.asin(Vec3.clamp(way.y(), -1, 1));
+            Vec3 level = way.horizontalUnit();
+            Vec3 there = aim.horizontalUnit();
+            comesRound = Math.atan2(there.dot(Vec3.UP.cross(level)), there.dot(level)) * way.horizontalLength();
+            hardest = Math.min(most, g * (high.y() + CLIMBS_AT));
+        }
+        double climb = Vec3.clamp(rises * EAGER * speed + g * high.y(), -PUSHES * g, hardest);
+        double across = comesRound * EAGER * speed;
         double left = Math.sqrt(Math.max(0, most * most - climb * climb));
+        double turns = Math.sqrt(2 * ROLLS_OUT * spec.roll() * speed * Math.abs(comesRound) / g);
+        left = Math.min(left, Math.tan(Math.min(turns, 1.5)) * Math.max(climb, LEAST_UP * g));
         across = Vec3.clamp(across, -left, left);
 
         double bank = Math.atan2(across, Math.max(climb, LEAST_UP * g));
@@ -287,6 +312,23 @@ final class Wing {
         Vec3 turning = way.cross(bends).scale(1 / Math.max(speed, spec.slowest() / 2));
         Vec3 spin = ahead.cross(points).scale(POINTS).add(turning).add(ahead.scale(rolling));
         return spin.sub(now.spin()).scale(STEADY);
+    }
+
+    /**
+     * Where a guarded plane goes when its pilot looks up too steeply: as far up as it can go and keep its speed.
+     *
+     * @param spare what the engines push beyond what the air takes now
+     */
+    private Vec3 guard(Vec3 aim, double speed, double spare) {
+        if (!spec.guarded() || aim.horizontalLength() < 1e-6) {
+            return aim;
+        }
+        double climbs = (spare + (speed - spec.slowest() * KEEPS) * SAVES) / VehicleBody.GRAVITY;
+        double steepest = Math.max(standsOnWheels() ? -FLARES : -MOST_DOWN, Math.asin(Vec3.clamp(climbs, -1, 1)));
+        if (Math.asin(Vec3.clamp(aim.y(), -1, 1)) <= steepest) {
+            return aim;
+        }
+        return aim.horizontalUnit().scale(Math.cos(steepest)).add(0, Math.sin(steepest), 0);
     }
 
     /** With nobody flying it goes on the way it was, coming down gently. */

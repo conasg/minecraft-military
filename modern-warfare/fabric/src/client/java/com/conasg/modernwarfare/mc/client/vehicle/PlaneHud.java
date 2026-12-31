@@ -29,8 +29,6 @@ final class PlaneHud {
     private static final int AMBER = 0xFFFFB428;
     private static final int RED = 0xFFFF5A46;
     private static final int COLUMN = 92;
-    /** Below this much above its slowest speed the pilot is warned. */
-    private static final double SLOW = 1.2;
     /** Coming down below this height and speed it looks as if the pilot wants to land. */
     private static final double LANDING_HEIGHT = 30;
     private static final double LANDING_SPEED = 36;
@@ -214,7 +212,7 @@ final class PlaneHud {
     }
 
     static boolean isSlow(VehicleEntity plane, VehicleState now, double height) {
-        return now.velocity().length() < plane.spec().wing().orElseThrow().slowest() * SLOW && height > 5;
+        return now.velocity().length() < plane.spec().wing().orElseThrow().warnsAt() && height > 5;
     }
 
     static GroundAhead ground(VehicleEntity plane, VehicleState now, double height) {

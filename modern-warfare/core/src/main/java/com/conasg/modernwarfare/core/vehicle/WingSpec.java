@@ -12,9 +12,15 @@ package com.conasg.modernwarfare.core.vehicle;
  * @param roll     how fast it rolls, radians per second
  * @param start    seconds to start the engine
  * @param gear     seconds for the wheels to fold away
+ * @param guarded  its computer lets it climb only as steeply as it can without getting slow
  */
 public record WingSpec(double slowest, double steepest, double pull, double dry, double wet, double drag, double roll,
-                       double start, double gear) {
+                       double start, double gear, boolean guarded) {
+
+    /** Below this speed the crew are warned. A guarded one gets there only by mistake, so it may wait longer. */
+    public double warnsAt() {
+        return slowest * (guarded ? 1.1 : 1.2);
+    }
 
     /** Whether a jet pushes it, and not a propeller. */
     public boolean isJet() {

@@ -323,7 +323,7 @@ public final class Vehicles {
                     Optional.empty(), gripenStores(), new Vec3(0, 1.28, 5.75), -1,
                     Map.of(ShellKind.SEEKER, 4, ShellKind.HARM, 2, ShellKind.CRUISE, 2, ShellKind.BOMB, 4, ShellKind.FIGHTER_GUN, 120), 8,
                     Optional.of(new NoseRadar.Spec(600, 60)))),
-            Optional.of(new WingSpec(20, Math.toRadians(24), 4.0, 7.5, 13.0, 0.00212, 3.2, 5.0, 2.2)));
+            Optional.of(new WingSpec(20, Math.toRadians(24), 4.0, 7.5, 13.0, 0.00212, 3.2, 5.0, 2.2, false)));
 
     /**
      * The CH-47F Chinook, which Britain and Germany fly: a helicopter that carries twenty soldiers or their stores. The pilot
@@ -393,7 +393,7 @@ public final class Vehicles {
                     List.of(Beacon.left(new Vec3(ATLAS_SPAN + 0.05, 5.4, 0.3)), Beacon.right(new Vec3(-ATLAS_SPAN - 0.05, 5.4, 0.3)),
                             Beacon.tail(new Vec3(0, 4.6, -18.1)), Beacon.strobe(new Vec3(0, 11.85, -17.0)), Beacon.flashing(new Vec3(0, 0.82, 1.0)))),
             Optional.empty(), Optional.empty(),
-            Optional.of(new WingSpec(17, Math.toRadians(16), 1.5, 7.0, 7.0, 0.0029, 0.45, 6.0, 3.0)));
+            Optional.of(new WingSpec(15, Math.toRadians(16), 1.5, 7.0, 7.0, 0.0029, 0.65, 6.0, 3.0, true)));
 
     /** The two pilots, then twelve seats along each wall of the hold, left and right in turn. */
     private static List<SeatSpec> atlasSeats() {
@@ -906,7 +906,7 @@ public final class Vehicles {
             Optional.empty(), Optional.of(new ArmsSpec(Optional.empty(), Optional.empty(),
                     Map.of(ShellKind.GUIDED_BOMB, new ArmsSpec.Rails(pairs(new Vec3(1.62, 1.12, -0.05), new Vec3(2.40, 1.12, -0.05)), 30)),
                     new Vec3(0, 0.60, 2.42), -1, Map.of(ShellKind.GUIDED_BOMB, 4), 0, Optional.empty())),
-            Optional.of(new WingSpec(14, Math.toRadians(16), 1.6, 7.5, 7.5, 0.0016, 1.3, 1.5, 2.0)));
+            Optional.of(new WingSpec(14, Math.toRadians(16), 1.6, 7.5, 7.5, 0.0016, 1.3, 1.5, 2.0, false)));
 
     private static List<SeatSpec> ribSeats() {
         List<SeatSpec> seats = new ArrayList<>();
