@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.team.TeamDirectory;
 import com.conasg.modernwarfare.core.team.TeamInvite;
 import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.core.team.TeamRank;
+import com.conasg.modernwarfare.mc.emblem.Emblems;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -252,6 +253,7 @@ public final class TeamManager {
         }
         ModernWarfareNetwork.sendToPlayer(player,
                 new TeamSyncPayload(team, invites, candidates, statusMessage, statusError));
+        Emblems.tell(server, player);
     }
 
     private static ServerPlayer findOnlinePlayer(MinecraftServer server, String uuidOrName) {

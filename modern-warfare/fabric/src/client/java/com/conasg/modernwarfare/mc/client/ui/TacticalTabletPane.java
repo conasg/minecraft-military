@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
+import com.conasg.modernwarfare.mc.client.emblem.ClientEmblems;
 import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletCommsApp;
@@ -29,6 +30,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
@@ -207,6 +209,7 @@ public final class TacticalTabletPane implements TacticalPane {
                 onCloseRequest != null,
                 ClientMapStore.revision(),
                 TabletFireApp.revision(),
+                ClientEmblems.revision(),
                 ClientTeamState.team(),
                 ClientTeamState.invites().size(),
                 ClientTeamState.candidates(),
@@ -445,6 +448,13 @@ public final class TacticalTabletPane implements TacticalPane {
             dirty = true;
         }
         return handled;
+    }
+
+    public void filesDropped(List<Path> files) {
+        if (!isActiveAppScrambled() && dialog == null) {
+            activeApp.onFilesDropped(files, () -> dirty = true);
+            dirty = true;
+        }
     }
 
     /** Closes the question that is open, without doing what it asks about. */

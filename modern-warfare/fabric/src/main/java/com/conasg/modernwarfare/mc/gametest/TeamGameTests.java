@@ -1,5 +1,15 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import java.util.List;
+import net.minecraft.nbt.NbtOps;
+import com.conasg.modernwarfare.mc.emblem.Emblems;
+import com.conasg.modernwarfare.mc.emblem.EmblemSavedData;
+import com.conasg.modernwarfare.core.team.TeamRecord;
+import com.conasg.modernwarfare.core.team.TeamDirectory;
+import com.conasg.modernwarfare.core.emblem.Picture;
+import com.conasg.modernwarfare.core.emblem.EmblemKind;
+import com.conasg.modernwarfare.core.emblem.EmblemDesign;
+import com.conasg.modernwarfare.core.emblem.Emblem;
 import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -58,6 +68,61 @@ public final class TeamGameTests {
         player.setOnGround(true);
         player.doTick(); // the locator bar leaves out whoever has not had one yet
         return player;
+    }
+
+    private static Picture stripes(EmblemKind kind, int colour) {
+        int[] dots = new int[kind.dots()];
+        for (int i = 0; i < dots.length; i++) {
+            dots[i] = i / kind.width() / 8 % 2 == 0 ? 0xFF000000 | colour : 0xFFFFFFFF;
+        }
+        return new Picture(kind.width(), kind.height(), dots);
+    }
+
+    /** Only the General changes what the team shows, all of it is saved, and the operators have the last word. */
+    public void flags(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer general = join(helper, "General", new Vec3(1.5, 1, 1.5));
+        ServerPlayer soldier = join(helper, "Soldier", new Vec3(3.5, 1, 1.5));
+        TeamDirectory teams = TeamSavedData.get(server).directory();
+        String name = "Flags-" + general.getUUID().toString().substring(0, 6);
+        check(teams.createTeam(general.getUUID(), "x", name, "FLG", TeamColor.RED, 0).ok(), "a team");
+        check(teams.invitePlayer(general.getUUID(), "x", soldier.getUUID(), 0).ok()
+                && teams.acceptInvite(soldier.getUUID(), "y", "FLG", 0).ok(), "a soldier in it");
+        TeamRecord team = teams.teamOf(general.getUUID()).orElseThrow();
+        Emblem standard = Emblem.standard(EmblemKind.FLAG, TeamColor.RED.argb());
+        check(Emblems.of(server, team, EmblemKind.FLAG).equals(standard), "a new team has a flag in its colour");
+
+        Emblem peaks = new Emblem.Design(EmblemDesign.PEAKS, List.of(1, 2, 3));
+        // Another one each time: the world is kept between runs, and this one ends up banned
+        Picture own = stripes(EmblemKind.SYMBOL, general.getUUID().hashCode() & 0xFFFFFF);
+        Emblems.choose(soldier, EmblemKind.FLAG, peaks);
+        Emblems.send(soldier, EmblemKind.FLAG, stripes(EmblemKind.FLAG, 5).toBytes());
+        check(Emblems.of(server, team, EmblemKind.FLAG).equals(standard), "a private changed the flag");
+        Emblems.choose(general, EmblemKind.FLAG, peaks);
+        Emblems.send(general, EmblemKind.SYMBOL, own.toBytes());
+        check(Emblems.of(server, team, EmblemKind.FLAG).equals(peaks), "the General's flag");
+        check(Emblems.of(server, team, EmblemKind.SYMBOL).equals(new Emblem.Own(own.fingerprint())), "the General's own symbol");
+        Emblems.send(general, EmblemKind.FLAG, new byte[7]);
+        Emblems.choose(general, EmblemKind.FLAG, null);
+        check(Emblems.of(server, team, EmblemKind.FLAG).equals(peaks), "nonsense changed the flag");
+
+        EmblemSavedData data = EmblemSavedData.get(server);
+        EmblemSavedData loaded = EmblemSavedData.CODEC.parse(NbtOps.INSTANCE,
+                EmblemSavedData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow()).getOrThrow();
+        check(loaded.book().chosen().equals(data.book().chosen()), "flags are saved");
+        Picture back = loaded.book().picture(EmblemKind.SYMBOL, own.fingerprint());
+        check(back != null && back.fingerprint().equals(own.fingerprint()), "pictures are saved");
+
+        check(Emblems.takeAway(server, team.id()), "an operator takes them away");
+        Emblems.send(general, EmblemKind.SYMBOL, own.toBytes());
+        check(Emblems.of(server, team, EmblemKind.SYMBOL) instanceof Emblem.Design, "a banned picture came back");
+        for (ServerPlayer one : new ServerPlayer[] {soldier, general}) {
+            teams.leaveTeam(one.getUUID(), "z", 0);
+            server.getPlayerList().remove(one);
+        }
+        Emblems.tellAll(server);
+        check(!data.book().chosen().containsKey(team.id()), "a team that is gone is forgotten");
+        helper.succeed();
     }
 
     private static boolean hurts(ServerPlayer player, DamageSource source) {

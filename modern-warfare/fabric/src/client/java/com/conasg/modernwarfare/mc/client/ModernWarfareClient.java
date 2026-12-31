@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.mc.client.emblem.ClientEmblems;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.client.gun.GunTubeLayer;
@@ -354,6 +355,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 context.client().execute(() -> MonitorPresenceTracker.update(
                         payload.pos(), payload.nx(), payload.ny(), payload.active(), payload.operatorName())));
 
+        ClientEmblems.register();
         ClientPlayNetworking.registerGlobalReceiver(
                 com.conasg.modernwarfare.mc.team.TeamSyncPayload.TYPE,
                 (payload, context) -> context.client().execute(() -> ClientTeamState.apply(payload)));
@@ -401,6 +403,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     MonitorAppRenderer.CACHE.clearAll();
                     MonitorPresenceTracker.clear();
                     ClientTeamState.clear();
+                    ClientEmblems.clear();
                     ClientRadioInbox.clear();
                     com.conasg.modernwarfare.mc.client.map.ClientMapStore.clear();
                     com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.clear();

@@ -41,6 +41,7 @@ public final class ModernWarfare implements ModInitializer {
         ModernWarfareCommand.register();
         com.conasg.modernwarfare.mc.team.TeamCommand.register();
         com.conasg.modernwarfare.mc.team.TeamManager.registerEvents();
+        com.conasg.modernwarfare.mc.emblem.Emblems.register();
         com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.registerEvents();
         com.conasg.modernwarfare.mc.comms.RadioVoiceRouter.register();
         com.conasg.modernwarfare.mc.map.ReconServerManager.registerEvents();

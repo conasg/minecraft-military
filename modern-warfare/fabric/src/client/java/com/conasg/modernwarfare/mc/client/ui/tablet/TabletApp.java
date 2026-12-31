@@ -8,6 +8,8 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -72,6 +74,10 @@ public interface TabletApp {
 
     default boolean onMouseScrolled(double exactCanvasX, double exactCanvasY, double scrollY, Context ctx) {
         return false;
+    }
+
+    /** Files were dropped onto the game's window. {@code changed} has the page drawn again, for whatever comes later. */
+    default void onFilesDropped(List<Path> files, Runnable changed) {
     }
 
     default boolean keyPressed(KeyEvent event, Context ctx) {

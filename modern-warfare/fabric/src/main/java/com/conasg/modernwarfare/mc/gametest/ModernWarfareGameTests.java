@@ -78,6 +78,7 @@ public final class ModernWarfareGameTests {
         reg("c4_sticks_to_a_vehicle", chargeGameTests::c4SticksToAVehicle);
         TeamGameTests teamGameTests = new TeamGameTests();
         reg("team_friendly_fire", teamGameTests::friendlyFire);
+        reg("team_flags", teamGameTests::flags);
         GunGameTests gunGameTests = new GunGameTests();
         reg("gun_rifle_hits", gunGameTests::rifleHits);
         reg("gun_rifle_keeps_its_rate", gunGameTests::rifleKeepsItsRate);

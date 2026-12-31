@@ -17,6 +17,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
+import java.util.List;
+
 /**
  * Unified {@code [Tab]} Tactical Workspace hosting the handheld VHF Radio pane (left) and
  * multi-level EUD Tablet pane (right) side-by-side, with 3-state sliding minimise-to-dominate
@@ -320,6 +323,13 @@ public final class TacticalWorkspaceScreen extends Screen {
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        if (currentLayout != null && currentLayout.effectiveMode().showsTablet()) {
+            tabletPane.filesDropped(files);
+        }
     }
 
     @Override

@@ -1,5 +1,14 @@
 package com.conasg.modernwarfare.mc;
 
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.commands.SharedSuggestionProvider;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.conasg.modernwarfare.mc.team.TeamSavedData;
+import com.conasg.modernwarfare.mc.emblem.Emblems;
+import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -69,6 +78,10 @@ public final class ModernWarfareCommand {
                                 .then(inspectBranch())
                                 .then(vehicleBranch())
                                 .then(Commands.literal("radar").executes(ModernWarfareCommand::reportRadar))
+                                .then(Commands.literal("emblem").then(Commands.literal("remove")
+                                        .then(Commands.argument("team", StringArgumentType.greedyString())
+                                                .suggests(ModernWarfareCommand::suggestTeams)
+                                                .executes(ModernWarfareCommand::removeEmblems))))
                                 .then(Commands.literal("reload").executes(ModernWarfareCommand::reloadConfig))));
     }
 
@@ -205,8 +218,27 @@ public final class ModernWarfareCommand {
         return 1;
     }
 
+    private static CompletableFuture<Suggestions> suggestTeams(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+        return SharedSuggestionProvider.suggest(TeamSavedData.get(ctx.getSource().getServer()).directory().allTeams().stream()
+                .filter(team -> !team.solo()).map(TeamRecord::name), builder);
+    }
+
+    /** Takes the flag and symbol from a team, and keeps pictures its players sent from coming back. */
+    private static int removeEmblems(CommandContext<CommandSourceStack> ctx) {
+        MinecraftServer server = ctx.getSource().getServer();
+        TeamRecord team = TeamSavedData.get(server).directory()
+                .findByNameOrCallsign(StringArgumentType.getString(ctx, "team")).orElse(null);
+        if (team == null || !Emblems.takeAway(server, team.id())) {
+            ctx.getSource().sendFailure(Component.literal(team == null ? "There is no such team" : "That team has not chosen a flag or symbol"));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Removed the flag and symbol of " + team.name()), true);
+        return 1;
+    }
+
     private static int reloadConfig(CommandContext<CommandSourceStack> ctx) {
         ModernWarfareConfig.load();
+        Emblems.reload(ctx.getSource().getServer());
         ctx.getSource().sendSuccess(() -> Component.literal("Reloaded Modern Warfare config."), true);
         return 1;
     }

@@ -2,11 +2,14 @@ package com.conasg.modernwarfare.mc.client.ui.tablet;
 
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
+import com.conasg.modernwarfare.core.emblem.EmblemKind;
+import com.conasg.modernwarfare.core.emblem.Picture;
 import com.conasg.modernwarfare.core.team.TeamColor;
 import com.conasg.modernwarfare.core.team.TeamInvite;
 import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.core.team.TeamRank;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
+import com.conasg.modernwarfare.mc.client.emblem.ClientEmblems;
 import com.conasg.modernwarfare.mc.client.ui.ConfirmDialog;
 import com.conasg.modernwarfare.mc.client.ui.RankPatch;
 import com.conasg.modernwarfare.mc.team.TeamActionPayload;
@@ -17,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -39,6 +43,8 @@ public final class TabletTeamApp implements TabletApp {
     private static final String BTN_LEAVE = "tm:leave";
     private static final String BTN_FF = "tm:ff";
     private static final String BTN_TAGS = "tm:tags";
+    private static final String BTN_FLAG = "tm:flag";
+    private static final String BTN_EMBLEMS = "tm:emblems";
     private static final String BTN_SETTINGS = "tm:settings";
     private static final String BTN_SAVE = "tm:save";
     private static final String PREFIX_COLOR = "tm:col:";
@@ -58,6 +64,7 @@ public final class TabletTeamApp implements TabletApp {
     private boolean friendlyFire;
     private boolean nameTags;
     private int scrolled;
+    private final EmblemPage emblems = new EmblemPage();
 
     @Override
     public String id() {
@@ -82,6 +89,7 @@ public final class TabletTeamApp implements TabletApp {
     @Override
     public void onActivate() {
         settingsOpen = false;
+        emblems.close();
         scrolled = 0;
         ClientPlayNetworking.send(new TeamActionPayload(TeamActionPayload.ACTION_REQUEST_SYNC, "", "", "", false));
     }
@@ -191,6 +199,11 @@ public final class TabletTeamApp implements TabletApp {
         UUID selfId = mc.player != null ? mc.player.getUUID() : null;
         boolean commander = team.isCommander(selfId);
         settingsOpen &= commander;
+        if (emblems.isOpen() && commander) {
+            emblems.render(c, px, py, pw, availH, ctx);
+            return;
+        }
+        emblems.close();
 
         // Team banner, with the player's own rank
         c.fillRect(px, py, pw, 34, BG_PANEL);
@@ -203,8 +216,16 @@ public final class TabletTeamApp implements TabletApp {
             c.drawText(textX, py + 20, mine.title().toUpperCase(Locale.ROOT), GREEN_MID, 1);
         }
         int buttons = commander ? 124 : 58;
+        int flagX = px + pw - buttons - 42;
+        Picture flag = ClientEmblems.picture(EmblemKind.FLAG, ClientEmblems.of(team.id(), EmblemKind.FLAG));
+        EmblemPage.draw(c, flag, flagX, py + 5, 36);
+        c.drawRect(flagX - 1, py + 4, 38, 26, commander && ctx.isHovered(BTN_FLAG) ? WHITE : BORDER_DIM);
+        c.registerHit(BTN_FLAG, flagX - 1, py + 4, 38, 26, commander ? "Change the team's flag" : "The team's flag");
+        if (commander) {
+            dynamicActions.put(BTN_FLAG, () -> emblems.open(team));
+        }
         c.drawText(textX, py + 8, CrtPixelFont.truncate("[" + team.callsign() + "] " + team.name(),
-                px + pw - buttons - textX, 1), team.color().argb(), 1);
+                flagX - 6 - textX, 1), team.color().argb(), 1);
         if (commander) {
             c.button(BTN_SETTINGS, px + pw - 120, py + 9, 62, 16, "SETTINGS", CYAN, settingsOpen, ctx.isHovered(BTN_SETTINGS), 1);
             dynamicActions.put(BTN_SETTINGS, () -> openSettings(team));
@@ -219,7 +240,7 @@ public final class TabletTeamApp implements TabletApp {
         int rightW = pw - leftW - 6;
         renderRoster(c, px, py, leftW, panelH, team, selfId, ctx);
         if (settingsOpen) {
-            renderSettings(c, rightX, py, rightW, panelH, blink, ctx);
+            renderSettings(c, rightX, py, rightW, panelH, team, blink, ctx);
         } else {
             renderInvites(c, rightX, py, rightW, panelH, team.mayInvite(selfId), ctx);
         }
@@ -305,7 +326,7 @@ public final class TabletTeamApp implements TabletApp {
         nameTags = team.nameTags();
     }
 
-    private void renderSettings(CrtCanvas c, int x, int y, int w, int h, boolean blink, Context ctx) {
+    private void renderSettings(CrtCanvas c, int x, int y, int w, int h, TeamRecord team, boolean blink, Context ctx) {
         c.fillRect(x, y, w, h, BG_PANEL);
         c.drawRect(x, y, w, h, BORDER_DIM);
         c.drawText(x + 6, y + 5, "SETTINGS", CYAN, 1);
@@ -323,6 +344,8 @@ public final class TabletTeamApp implements TabletApp {
         dynamicActions.put(BTN_TAGS, () -> nameTags = !nameTags);
         c.button(BTN_SAVE, x + 6, y + 147, w - 12, 16, "SAVE", GREEN, true, ctx.isHovered(BTN_SAVE), 1);
         dynamicActions.put(BTN_SAVE, this::submit);
+        c.button(BTN_EMBLEMS, x + 6, y + 176, w - 12, 16, "FLAG & SYMBOL", CYAN, false, ctx.isHovered(BTN_EMBLEMS), 1);
+        dynamicActions.put(BTN_EMBLEMS, () -> emblems.open(team));
     }
 
     private void renderInvites(CrtCanvas c, int x, int y, int w, int h, boolean mayInvite, Context ctx) {
@@ -356,13 +379,31 @@ public final class TabletTeamApp implements TabletApp {
 
     @Override
     public boolean onMouseScrolled(double exactCanvasX, double exactCanvasY, double scrollY, Context ctx) {
+        if (emblems.isOpen()) {
+            return emblems.scroll(exactCanvasX, exactCanvasY, scrollY);
+        }
         scrolled -= (int) Math.signum(scrollY);
         return true;
     }
 
     @Override
+    public boolean onMouseDragged(double exactCanvasX, double exactCanvasY, double dCanvasX, double dCanvasY, Context ctx) {
+        return emblems.isOpen() && emblems.drag(exactCanvasX, exactCanvasY, dCanvasX, dCanvasY);
+    }
+
+    @Override
+    public void onFilesDropped(List<Path> files, Runnable changed) {
+        if (emblems.isOpen()) {
+            emblems.drop(files, changed);
+        }
+    }
+
+    @Override
     public boolean handleHit(String hitId, double exactCanvasX, double exactCanvasY, Context ctx) {
         activeField = -1;
+        if (emblems.isOpen()) {
+            return emblems.click(hitId);
+        }
         if (FIELD_NAME.equals(hitId)) {
             activeField = 0;
             return true;

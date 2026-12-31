@@ -36,6 +36,13 @@ public final class ClientTeamState {
         }
     }
 
+    /** Shows a message on the team page that this game has thought of itself. */
+    public static void say(String message, boolean error) {
+        statusMessage = message;
+        statusError = error;
+        statusTimestampMs = System.currentTimeMillis();
+    }
+
     /** Records teamId observed on incoming map/overlay packets so rendering never stalls before TeamSync arrives. */
     public static void observeTeamId(String observedTeamId) {
         if (observedTeamId != null && !observedTeamId.isEmpty() && team == null) {
