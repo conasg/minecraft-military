@@ -24,10 +24,15 @@ Each module keeps all hard simulation logic in a pure-Java **`:core`** library w
 | Fabric API | `0.166.2+26.3+` |
 | Java | `25` |
 
-**Optional enhancements & compatibility (tested & supported):**
+**Recommended mods (we develop with these in mind; none is required):**
 - [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered) — pairs cleanly with `:acoustics` for near-field raytraced reverb and wall/canyon occlusion.
 - [Sodium](https://modrinth.com/mod/sodium) + [Iris Shaders](https://modrinth.com/mod/iris) (e.g. [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined)) — `:overpressure`'s volumetric fireballs/mushroom clouds and `:modern-warfare`'s hypersonic reentry trails are built to composite cleanly in Iris shader pipelines.
 - [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) — powers live channel-modulated VHF voice transmission on `:modern-warfare`'s Tactical Radio (`[V]` PTT).
+- [Voxy](https://modrinth.com/mod/voxy) — distant land, with our aircraft, explosions, smoke and craters visible far beyond the normal view distance. Needs Windows or Linux, and with shaders exact versions of Sodium and Iris (see [Releasing](docs/RELEASING.md)).
+
+**Also supported:**
+- Lithium, C2ME, ScalableLux and FerriteCore, on servers and clients.
+- ImmediatelyFast, BadOptimizations, Entity Culling and Sodium Extra, on clients. Each version of Sodium Extra needs one exact version of Sodium: take `0.9.5` for the Sodium `0.9.2` that the updater offers, `0.9.7` for Sodium `0.9.4`.
 - [Create](https://modrinth.com/mod/create) — optional datapack recipe compatibility for ore crushing, plate pressing, and mixing.
 
 ## Installing & Auto-Updating (Prism Launcher)

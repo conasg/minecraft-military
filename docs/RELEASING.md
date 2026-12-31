@@ -56,6 +56,7 @@ The updater offers these, at the versions that work together:
 
 - The list opens by itself the first time, and again when a release adds a new mod to it. To change the choice later, press **Optional mods...** in the updater's window, which waits 10 seconds at each launch.
 - Anybody with a newer Sodium or Iris of their own can leave it in place: Fabric then loads whichever versions fit together. Whoever uses Iris and wants Voxy must tick Iris here too, as Voxy refuses Iris 1.12 and newer.
+- Sodium Extra is not in the pack. The one that fits this Sodium is `0.9.5`; when Sodium changes here, change that in `README.md` too.
 - Voxy without Sodium does not start. Fabric says so in a window.
 - Servers never get these mods.
 - The manifest only holds the addresses of the files on Modrinth. Voxy and GLA are all rights reserved, so never upload them to a release or put them into a shared instance.
