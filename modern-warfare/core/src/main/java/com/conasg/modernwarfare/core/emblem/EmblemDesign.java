@@ -111,15 +111,20 @@ public enum EmblemDesign {
 
     /** @param colours three, each {@code 0xRRGGBB} */
     public Picture paint(int[] colours) {
-        int[] dots = new int[kind.dots()];
-        double half = kind.height() / 2.0;
-        for (int row = 0; row < kind.height(); row++) {
-            for (int col = 0; col < kind.width(); col++) {
-                int colour = shape.at((col + 0.5 - kind.width() / 2.0) / half, (row + 0.5) / half - 1);
-                dots[row * kind.width() + col] = colour == 0 ? 0 : 0xFF000000 | colours[colour - 1];
+        return paint(colours, kind.width(), kind.height(), (double) kind.width() / kind.height());
+    }
+
+    /** In another shape, that shows so much of it to each side of the middle. */
+    Picture paint(int[] colours, int width, int height, double halfWide) {
+        int[] dots = new int[width * height];
+        double scale = halfWide * 2 / width;
+        for (int row = 0; row < height; row++) {
+            for (int col = 0; col < width; col++) {
+                int colour = shape.at((col + 0.5 - width / 2.0) * scale, (row + 0.5 - height / 2.0) * scale);
+                dots[row * width + col] = colour == 0 ? 0 : 0xFF000000 | colours[colour - 1];
             }
         }
-        return new Picture(kind.width(), kind.height(), dots);
+        return new Picture(width, height, dots);
     }
 
     public static List<EmblemDesign> of(EmblemKind kind) {

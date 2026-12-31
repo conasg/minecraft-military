@@ -79,6 +79,7 @@ public final class ModernWarfareGameTests {
         TeamGameTests teamGameTests = new TeamGameTests();
         reg("team_friendly_fire", teamGameTests::friendlyFire);
         reg("team_flags", teamGameTests::flags);
+        reg("team_raise_flags", teamGameTests::raiseFlags);
         GunGameTests gunGameTests = new GunGameTests();
         reg("gun_rifle_hits", gunGameTests::rifleHits);
         reg("gun_rifle_keeps_its_rate", gunGameTests::rifleKeepsItsRate);

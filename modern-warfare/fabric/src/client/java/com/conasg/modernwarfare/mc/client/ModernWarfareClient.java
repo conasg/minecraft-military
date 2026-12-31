@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.mc.flag.Flags;
+import com.conasg.modernwarfare.mc.client.flag.FlagTextures;
+import com.conasg.modernwarfare.mc.client.flag.FlagRenderer;
 import com.conasg.modernwarfare.mc.client.emblem.ClientEmblems;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.core.vehicle.WingSpec;
@@ -136,6 +139,11 @@ public final class ModernWarfareClient implements ClientModInitializer {
         GunTubeLayer.register();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(ParachuteRider::tick);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(ParachuteRenderer::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (mc.level != null && !mc.isPaused()) {
+                FlagRenderer.tick(mc.level);
+            }
+        });
         CameraFeeds.register();
         HiddenThings.register();
         com.conasg.modernwarfare.mc.client.ui.RadioChannelBridge.setLabelSupplier(() -> {
@@ -316,6 +324,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModernWarfareRegistries.CIWS_BE, CiwsRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.JAMMER_BE, JammerRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.DRONE_RAIL_BE, DroneRailRenderer::new);
+        BlockEntityRenderers.register(Flags.BLOCK_ENTITY, FlagRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.VEHICLE_BAY_BE, VehicleBayRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.SILO_HATCH_BE, SiloHatchRenderer::new);
         BlockEntityRenderers.register(ModernWarfareRegistries.RUNWAY_LIGHT_BE, AirfieldLights.RunwayLight::new);
@@ -404,6 +413,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     MonitorPresenceTracker.clear();
                     ClientTeamState.clear();
                     ClientEmblems.clear();
+                    FlagTextures.clear();
                     ClientRadioInbox.clear();
                     com.conasg.modernwarfare.mc.client.map.ClientMapStore.clear();
                     com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.clear();

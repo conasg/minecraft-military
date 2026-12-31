@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "IW",
+    "I ",
+    "I "
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "W": "#minecraft:wool"
+  },
+  "result": {
+    "id": "modern_warfare:small_flag",
+    "count": 1
+  }
+}

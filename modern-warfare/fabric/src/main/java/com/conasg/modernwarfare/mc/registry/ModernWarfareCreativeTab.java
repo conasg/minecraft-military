@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.registry;
 
+import com.conasg.modernwarfare.mc.flag.Flags;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
@@ -87,6 +88,9 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.CLAYMORE,
                 ModernWarfareRegistries.C4,
                 ModernWarfareRegistries.DETONATOR,
+                Flags.SMALL_ITEM,
+                Flags.LARGE_ITEM,
+                Flags.BANNER_ITEM,
                 ModernWarfareRegistries.BARBED_WIRE_ITEM,
                 ModernWarfareRegistries.STEEL_HEDGEHOG_ITEM,
                 ModernWarfareRegistries.DRAGONS_TOOTH_ITEM,

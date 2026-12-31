@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "IWW",
+    "IWW",
+    "S  "
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "W": "#minecraft:wool",
+    "S": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:large_flag",
+    "count": 1
+  }
+}

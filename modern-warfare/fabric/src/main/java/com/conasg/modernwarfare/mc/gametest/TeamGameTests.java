@@ -1,5 +1,12 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.core.Direction;
+import com.conasg.modernwarfare.mc.flag.Flags;
+import com.conasg.modernwarfare.mc.flag.FlagPoleBlock;
+import com.conasg.modernwarfare.mc.flag.FlagBlockEntity;
 import java.util.List;
 import net.minecraft.nbt.NbtOps;
 import com.conasg.modernwarfare.mc.emblem.Emblems;
@@ -123,6 +130,70 @@ public final class TeamGameTests {
         Emblems.tellAll(server);
         check(!data.book().chosen().containsKey(team.id()), "a team that is gone is forgotten");
         helper.succeed();
+    }
+
+    private static InteractionResult place(ServerPlayer player, Item flag, BlockPos on, Direction side) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(flag));
+        return player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(on).relative(side, 0.5), side, on, false));
+    }
+
+    private static int poles(GameTestHelper helper, Block block, BlockPos foot) {
+        int found = 0;
+        for (int y = 0; y < FlagPoleBlock.Large.HEIGHT; y++) {
+            found += helper.getBlockState(foot.above(y)).is(block) ? 1 : 0;
+        }
+        return found;
+    }
+
+    /** A flag belongs to the team of whoever puts it up, needs room above, and comes down whole. */
+    public void raiseFlags(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int x = 0; x < 9; x++) {
+            helper.setBlock(new BlockPos(x, 0, 2), Blocks.STONE);
+        }
+        ServerPlayer player = join(helper, "Flagman", new Vec3(3.5, 1, 4.5));
+        BlockPos small = new BlockPos(1, 1, 2);
+        check(place(player, Flags.SMALL_ITEM, helper.absolutePos(small.below()), Direction.UP).consumesAction(), "a small flag");
+        check(poles(helper, Flags.SMALL, small) == FlagPoleBlock.Small.HEIGHT, "all of its pole");
+        check(!helper.getBlockEntity(small, FlagBlockEntity.class).isTaken(player),
+                "somebody who plays alone has no team's flag");
+
+        TeamDirectory teams = TeamSavedData.get(level).directory();
+        check(teams.createTeam(player.getUUID(), "x", "Poles-" + player.getUUID().toString().substring(0, 6), "POL", TeamColor.RED, 0).ok(), "a team");
+        String team = teams.teamOf(player.getUUID()).orElseThrow().id();
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        BlockPos middle = helper.absolutePos(small.above());
+        player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(middle), Direction.SOUTH, middle, false));
+        check(helper.getBlockEntity(small, FlagBlockEntity.class).team().equals(team), "a click makes it the team's");
+
+        BlockPos large = new BlockPos(4, 1, 2);
+        helper.setBlock(large.above(5), Blocks.STONE);
+        place(player, Flags.LARGE_ITEM, helper.absolutePos(large.below()), Direction.UP);
+        check(poles(helper, Flags.LARGE, large) == 0, "a large flag went up under a roof");
+        helper.setBlock(large.above(5), Blocks.AIR);
+        place(player, Flags.LARGE_ITEM, helper.absolutePos(large.below()), Direction.UP);
+        check(poles(helper, Flags.LARGE, large) == FlagPoleBlock.Large.HEIGHT, "a large flag");
+        BlockPos post = new BlockPos(7, 1, 2);
+        helper.setBlock(post, Blocks.STONE);
+        place(player, Flags.BANNER_ITEM, helper.absolutePos(post), Direction.SOUTH);
+        helper.assertBlockPresent(Flags.WALL_BANNER, post.south());
+        check(helper.getBlockEntity(post.south(), FlagBlockEntity.class).team().equals(team), "the banner's team");
+
+        level.destroyBlock(helper.absolutePos(large.above(6)), true);
+        level.destroyBlock(helper.absolutePos(small), true);
+        helper.setBlock(post, Blocks.AIR);
+        helper.runAfterDelay(5, () -> {
+            check(poles(helper, Flags.LARGE, large) == 0 && poles(helper, Flags.SMALL, small) == 0, "part of a pole was left standing");
+            helper.assertBlockPresent(Blocks.AIR, post.south());
+            helper.assertItemEntityCountIs(Flags.LARGE_ITEM, large, 12, 1);
+            helper.assertItemEntityCountIs(Flags.SMALL_ITEM, small, 12, 1);
+            helper.assertItemEntityCountIs(Flags.BANNER_ITEM, post, 12, 1);
+            teams.leaveTeam(player.getUUID(), "z", 0);
+            level.getServer().getPlayerList().remove(player);
+            helper.succeed();
+        });
     }
 
     private static boolean hurts(ServerPlayer player, DamageSource source) {

@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.mc.emblem.EmblemPayloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,7 @@ public final class ClientEmblems {
     /** The server leaves questions unanswered when there are too many at once. */
     private static final long ASK_AGAIN_MS = 3000;
 
-    private static final Map<String, EmblemPayloads.Look> LOOKS = new HashMap<>();
+    private static final Map<String, Map<EmblemKind, Emblem>> LOOKS = new HashMap<>();
     private static final Map<String, Picture> PICTURES = new HashMap<>();
     private static final Map<String, Long> ASKED = new HashMap<>();
     private static List<EmblemBook.Offer> offers = List.of();
@@ -30,7 +31,15 @@ public final class ClientEmblems {
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(EmblemPayloads.Looks.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
             LOOKS.clear();
-            payload.teams().forEach(look -> LOOKS.put(look.team(), look));
+            for (EmblemPayloads.Look look : payload.teams()) {
+                Map<EmblemKind, Emblem> emblems = LOOKS.computeIfAbsent(look.team(), t -> new EnumMap<>(EmblemKind.class));
+                for (EmblemKind kind : EmblemKind.values()) {
+                    Emblem emblem = Emblem.parse(kind, look.of(kind));
+                    if (emblem != null) {
+                        emblems.put(kind, emblem);
+                    }
+                }
+            }
             offers = List.copyOf(payload.offers());
             ownAllowed = payload.ownAllowed();
             revision++;
@@ -80,8 +89,7 @@ public final class ClientEmblems {
     /** Null as long as the server has not told. */
     @Nullable
     public static Emblem of(String team, EmblemKind kind) {
-        EmblemPayloads.Look look = LOOKS.get(team);
-        return look == null ? null : Emblem.parse(kind, look.of(kind));
+        return LOOKS.getOrDefault(team, Map.of()).get(kind);
     }
 
     /** Null while a picture is on its way. */

@@ -1,5 +1,7 @@
 {
   "values": [
-    "modern_warfare:barbed_wire"
+    "modern_warfare:barbed_wire",
+    "modern_warfare:small_flag",
+    "modern_warfare:large_flag"
   ]
 }

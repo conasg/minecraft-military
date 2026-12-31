@@ -7,6 +7,10 @@
     "minecraft:cactus",
     "minecraft:pumpkin",
     "minecraft:melon",
-    "minecraft:hay_block"
+    "minecraft:hay_block",
+    "modern_warfare:small_flag",
+    "modern_warfare:large_flag",
+    "modern_warfare:team_banner",
+    "modern_warfare:team_wall_banner"
   ]
 }

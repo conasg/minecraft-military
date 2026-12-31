@@ -36,7 +36,27 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 - **The server decides:** it can switch off players' own pictures (`playersOwnPictures` in `config/modern_warfare.json`), and offer pictures of its own to every team, such as real flags on a roleplay server: PNG, JPG or BMP files in `config/modern_warfare/flags` and `emblems`. `/modern_warfare reload` reads both again. Its operators can take the flag and emblem away from a team with `/modern_warfare flag remove <team>`, and pictures its players sent are then banned for good.
 - Whatever shows a flag or emblem remembers the team, not the picture, so a new design appears everywhere.
 
-## Later
-- A small and a big flag, and a banner of our own that looks like Minecraft's, whose own ones cannot show such pictures. For decorating a base or claiming land.
-- The emblem on aircraft, at a place chosen for each one.
-- Uniforms in the team's style: the rank on an upright rectangle on the chest, the flag on the shoulders.
+## Flags and banner (done)
+- A small flag 1 block high on a pole of 3, a large one 2 blocks high on a pole of 8, and a banner of our own with the size and shape of Minecraft's, standing or on a wall. Minecraft's own banners cannot show such pictures.
+- On the banner the flag is turned a quarter, as one hung up by its side. It is longer than a flag, so the designs are painted on to that length, and a picture goes on at both ends.
+- All cloth is as thick as that of Minecraft's banner. It waves gently in fair weather, more in rain, and wildly in a thunderstorm.
+- Under a roof the cloth hangs down.
+- Somebody without a team raises a plain flag. Once they have a team, a click on it makes it the team's.
+- Each shows the flag of the team that placed it, and changes when the General changes the flag.
+- All flags of an area blow the same way.
+- Claiming land is only symbolic. Anybody can break a flag and put up their own.
+
+## Later: emblems on aircraft
+- Jets and other aircraft carry the team's emblem, at a place chosen for each one.
+
+## Later: body armour and uniforms
+- Body armour in a modern European NATO style, half realistic: a helmet and a chest piece.
+- **Open:** what goes in the slots for legs and feet. Diamond or netherite there would look strange. One idea of the user's: armour for these slots that is not drawn itself, but changes the player's skin on legs and feet to the uniform.
+- Woodland, desert and arctic patterns, for the armour and the uniform alike.
+- The rank shows on an upright rectangle on the chest, and the flag on the shoulders.
+- The team's colour is a band of tape round the upper arm and round the helmet.
+- An equipped radio shows on the armour.
+- A helmet with night vision and one without. Night vision normally needs the first. Turning it on makes the player reach up and pull the goggles down, and turning it off makes them push them up again.
+
+## Later: vehicle camouflage
+- Every vehicle can be painted woodland, desert or arctic. Some have a camouflage already, so look first at how their paint is made.

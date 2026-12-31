@@ -112,6 +112,24 @@ class EmblemTest {
     }
 
     @Test
+    void bannersAreFlagsHungUpByTheirSide() {
+        for (EmblemDesign design : EmblemDesign.of(FLAG)) {
+            Picture banner = BannerCloth.of(new Emblem.Design(design, List.of(1, 2, 3)));
+            assertEquals(48, banner.width());
+            assertEquals(96, banner.height());
+            assertTrue(Arrays.stream(banner.dots()).allMatch(dot -> dot >>> 24 == 255), design + " has holes");
+        }
+        Picture photo = BannerCloth.of(halves(96, 64));
+        assertEquals(RED, photo.dots()[0]);
+        assertEquals(BLUE, photo.dots()[48 * 96 - 1]);
+        int[] corner = halves(96, 64).dots().clone();
+        Arrays.fill(corner, 0, 96 * 32, 0xFF00FF00);
+        Picture upperHalf = BannerCloth.of(new Picture(96, 64, corner));
+        assertEquals(0xFF00FF00, upperHalf.dots()[47], "what was on top is at the right");
+        assertEquals(RED, upperHalf.dots()[0]);
+    }
+
+    @Test
     void textSaysWhichEmblem() {
         for (EmblemKind kind : EmblemKind.values()) {
             for (Emblem emblem : List.of(Emblem.standard(kind, 0x33DDFF), new Emblem.Own("0123456789abcdef0123456789abcdef"))) {

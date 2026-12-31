@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "part=0": {
+      "model": "modern_warfare:block/large_flag_foot"
+    },
+    "part=1": {
+      "model": "modern_warfare:block/large_flag_pole"
+    },
+    "part=2": {
+      "model": "modern_warfare:block/large_flag_pole"
+    },
+    "part=3": {
+      "model": "modern_warfare:block/large_flag_pole"
+    },
+    "part=4": {
+      "model": "modern_warfare:block/large_flag_pole"
+    },
+    "part=5": {
+      "model": "modern_warfare:block/large_flag_pole"
+    },
+    "part=6": {
+      "model": "modern_warfare:block/large_flag_pole"
+    },
+    "part=7": {
+      "model": "modern_warfare:block/large_flag_top"
+    }
+  }
+}

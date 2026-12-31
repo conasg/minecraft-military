@@ -29,6 +29,7 @@ public final class ModernWarfare implements ModInitializer {
         ModernWarfareConfig.load();
         ModernWarfareSounds.register();
         ModernWarfareRegistries.register();
+        com.conasg.modernwarfare.mc.flag.Flags.register();
         IndustrialMaterials.register();
         IndustrialMachines.register();
         FlightChunkTickets.register();

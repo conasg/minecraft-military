@@ -30,6 +30,8 @@
     "modern_warfare:landing_pad",
     "modern_warfare:drone_terminal",
     "modern_warfare:combat_drone_monitor",
-    "modern_warfare:drone_rail"
+    "modern_warfare:drone_rail",
+    "modern_warfare:small_flag",
+    "modern_warfare:large_flag"
   ]
 }

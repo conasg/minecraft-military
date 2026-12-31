@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "modern_warfare:small_flag",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "modern_warfare:small_flag",
+            "state": {
+              "part": "0"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "modern_warfare:blocks/small_flag"
+}

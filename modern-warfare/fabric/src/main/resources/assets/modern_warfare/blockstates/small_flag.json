@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "part=0": {
+      "model": "modern_warfare:block/small_flag_foot"
+    },
+    "part=1": {
+      "model": "modern_warfare:block/small_flag_pole"
+    },
+    "part=2": {
+      "model": "modern_warfare:block/small_flag_top"
+    }
+  }
+}

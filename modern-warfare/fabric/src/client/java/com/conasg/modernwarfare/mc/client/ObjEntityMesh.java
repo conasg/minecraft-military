@@ -241,7 +241,7 @@ public final class ObjEntityMesh {
     }
 
     /** The height of one dot on the screen, seen from one block away. Smaller when a sight magnifies. */
-    private static float dot() {
+    public static float dot() {
         Minecraft mc = Minecraft.getInstance();
         return 2 * (float) Math.tan(Math.toRadians(mc.gameRenderer.mainCamera().getFov()) / 2) / Math.max(1, mc.getWindow().getHeight());
     }

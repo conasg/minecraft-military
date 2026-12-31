@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "WWW",
+    " I "
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "modern_warfare:team_banner",
+    "count": 1
+  }
+}
