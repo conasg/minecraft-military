@@ -8,31 +8,19 @@ import com.conasg.modernengineering.mc.industrial.IndustrialMachineBlock;
 import com.conasg.modernengineering.mc.industrial.ShieldedContainerBlock;
 import com.conasg.modernengineering.mc.industrial.ShieldedContainerBlockEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.uniform.CbrnItem;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.registry.IndustrialMaterials;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
-import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
-import net.minecraft.world.item.equipment.EquipmentAsset;
-import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
-import java.util.EnumMap;
-import java.util.Map;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -61,25 +49,11 @@ public final class IndustrialMachines {
     public static final BlockEntityType<ShieldedContainerBlockEntity> WASTE_BARREL_BE =
             ModernEngineeringRegistries.WASTE_BARREL_BE;
 
-    // --- Military Camo CBRN Armor Set (#overpressure:radiation_protective) ---
-    public static final ResourceKey<EquipmentAsset> CAMO_CBRN_ASSET =
-            ResourceKey.create(EquipmentAssets.ROOT_ID, ModernWarfare.id("camo_cbrn"));
-
-    public static final ArmorMaterial CAMO_CBRN_MATERIAL = new ArmorMaterial(
-            26,
-            createCamoCbrnDefense(),
-            12,
-            SoundEvents.ARMOR_EQUIP_IRON,
-            1.0f,
-            0.0f,
-            ItemTags.REPAIRS_IRON_ARMOR,
-            CAMO_CBRN_ASSET
-    );
-
-    public static final Item CAMO_CBRN_HELMET = registerCbrnArmor("camo_cbrn_helmet", ArmorType.HELMET);
-    public static final Item CAMO_CBRN_CHESTPLATE = registerCbrnArmor("camo_cbrn_chestplate", ArmorType.CHESTPLATE);
-    public static final Item CAMO_CBRN_LEGGINGS = registerCbrnArmor("camo_cbrn_leggings", ArmorType.LEGGINGS);
-    public static final Item CAMO_CBRN_BOOTS = registerCbrnArmor("camo_cbrn_boots", ArmorType.BOOTS);
+    // --- Combat CBRN Suit (#overpressure:radiation_protective) ---
+    public static final CbrnItem CAMO_CBRN_HELMET = registerItem("camo_cbrn_helmet", props -> new CbrnItem(props, ArmorType.HELMET));
+    public static final CbrnItem CAMO_CBRN_CHESTPLATE = registerItem("camo_cbrn_chestplate", props -> new CbrnItem(props, ArmorType.CHESTPLATE));
+    public static final CbrnItem CAMO_CBRN_LEGGINGS = registerItem("camo_cbrn_leggings", props -> new CbrnItem(props, ArmorType.LEGGINGS));
+    public static final CbrnItem CAMO_CBRN_BOOTS = registerItem("camo_cbrn_boots", props -> new CbrnItem(props, ArmorType.BOOTS));
 
     private IndustrialMachines() {
     }
@@ -103,29 +77,6 @@ public final class IndustrialMachines {
                 ModernWarfareConfig::centrifugeCycleTicks,
                 GasCentrifugeBlockEntity.ACTIVE_RADIATION_USV_H,
                 "HEU");
-    }
-
-    private static Map<ArmorType, Integer> createCamoCbrnDefense() {
-        Map<ArmorType, Integer> m = new EnumMap<>(ArmorType.class);
-        m.put(ArmorType.BOOTS, 3);
-        m.put(ArmorType.LEGGINGS, 5);
-        m.put(ArmorType.CHESTPLATE, 6);
-        m.put(ArmorType.HELMET, 3);
-        m.put(ArmorType.BODY, 5);
-        return m;
-    }
-
-    private static Item registerCbrnArmor(String name, ArmorType armorType) {
-        return registerItem(name, props -> new Item(props.humanoidArmor(CAMO_CBRN_MATERIAL, armorType)) {
-            @Override
-            public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                                        Consumer<Component> tooltip, TooltipFlag flag) {
-                tooltip.accept(Component.literal("CBRN Protective (21% per piece · 84% full suit)")
-                        .withStyle(ChatFormatting.GREEN));
-                tooltip.accept(Component.literal("Shields against radiation exposure and toxic chemical plumes")
-                        .withStyle(ChatFormatting.GRAY));
-            }
-        });
     }
 
     private static <I extends Item> I registerItem(String name, Function<Item.Properties, I> factory) {

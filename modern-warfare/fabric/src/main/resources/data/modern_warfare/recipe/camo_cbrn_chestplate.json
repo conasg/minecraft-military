@@ -8,7 +8,7 @@
   ],
   "key": {
     "F": "modern_warfare:cbrn_fabric",
-    "D": "minecraft:green_dye"
+    "D": "#c:plates/steel"
   },
   "result": {
     "id": "modern_warfare:camo_cbrn_chestplate",

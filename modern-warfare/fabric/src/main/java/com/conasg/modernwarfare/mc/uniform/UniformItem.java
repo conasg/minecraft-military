@@ -4,7 +4,9 @@ import com.conasg.modernwarfare.core.uniform.CamoPattern;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.ItemTags;
@@ -15,6 +17,8 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.equipment.Equippable;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.function.Consumer;
@@ -33,7 +37,17 @@ public class UniformItem extends Item {
             ResourceKey.create(EquipmentAssets.ROOT_ID, ModernWarfare.id("uniform")));
 
     public UniformItem(Properties properties, ArmorType type) {
-        super(properties.humanoidArmor(MATERIAL, type).component(ModernWarfareRegistries.CAMO, CamoPattern.WOODLAND));
+        this(properties, type, null);
+    }
+
+    /** @param view what somebody wearing it sees round the edge of the screen, or null */
+    protected UniformItem(Properties properties, ArmorType type, @Nullable Identifier view) {
+        super(looking(properties.humanoidArmor(MATERIAL, type).component(ModernWarfareRegistries.CAMO, CamoPattern.WOODLAND), type, view));
+    }
+
+    private static Properties looking(Properties properties, ArmorType type, @Nullable Identifier view) {
+        return view == null ? properties : properties.component(DataComponents.EQUIPPABLE, Equippable.builder(type.getSlot())
+                .setEquipSound(MATERIAL.equipSound()).setAsset(MATERIAL.assetId()).setCameraOverlay(view).build());
     }
 
     public static boolean isUniform(ItemStack stack) {

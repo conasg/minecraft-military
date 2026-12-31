@@ -363,6 +363,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `core/uniform` holds `CamoPattern` and `GoggleFlip`, how the hand and the goggles move. `mc/uniform` has the items, `client/uniform` draws them. `docs/TEAMS.md` says what was agreed.
 - `blender/camo_kit.py` is the only place where the three patterns are defined, for uniforms and vehicles alike. A pattern is a function of place.
 - Models come from `build_uniform.py`, one mesh for each limb, in sixteenths of a block with +Y up. `UniformRenderer.on` turns that into the game's space, where models hang upside down. The hinge of the goggles and the places in `Patches` must match the script.
+- The CBRN suit is a `CbrnItem`, which is a `UniformItem` too: the same meshes plus hood, respirator, hem, gloves and overboots (`suit` in the script). `MaskBreath` (`:core`) says when its wearer breathes; the sounds come from `build_mask_sounds.py`, and the view through the mask is painted by `mask_view`.
+- A corner cut off too far on a mesh lets the skin below show through. Skin is 4 wide to each side of the head, 2 on limbs.
 - `Insignia` is what everybody is told about somebody's team, rank and radio, as a game otherwise only knows its own team. Put nothing in it that is not worn on the outside.
 - Ask `UniformLook.isNightVisionOn` whether somebody sees through their goggles, not the helmet: the item changes at once, the goggles take half a second.
 - `RenderStateDataKey`s that are set to null give null, not the default, and crash when unboxed.

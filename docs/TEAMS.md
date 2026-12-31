@@ -63,5 +63,8 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 - Aircraft may be painted too. Planes keep a pale belly, helicopters are painted all over.
 - The team's emblem and flag are drawn on afterwards, in places to be chosen for each vehicle.
 
-## Later: CBRN suit
-- The combat CBRN suit is slim and lined with charcoal, with a respirator. The bulky yellow one of Overpressure is the civilian kind and stays. It protects like the uniform, takes the same camouflage and patches, and has no night vision.
+## CBRN Suit (built)
+- The combat suit: helmet with hood and respirator, smock under body armour with rubber gloves, trousers and overboots. Slim and lined with charcoal. The bulky yellow one of Overpressure is the civilian kind and stays as it is.
+- It protects from blows like the ordinary uniform and takes the same camouflage kits, patches and tape. The rubber stays black. There is no version with night vision, as the goggles would not fit over the mask.
+- The mask alone stops tear gas. Toxic gas needs the full suit, which also keeps off 84% of radiation, 21% for each piece.
+- Its wearer sees the edge of the mask and hears their own breath, quicker after a run. Nobody else hears it.

@@ -22,6 +22,11 @@ final class UniformMeshes {
     final ObjEntityMesh goggles = load("goggles");
     final ObjEntityMesh vest = load("vest");
     final ObjEntityMesh radio = load("radio");
+    final ObjEntityMesh hood = load("hood");
+    final ObjEntityMesh respirator = load("respirator");
+    final ObjEntityMesh hem = load("hem");
+    final Pair gloves = new Pair("glove");
+    final Pair overboots = new Pair("overboot");
     final Pair sleeves = new Pair("sleeve");
     final Pair sleeveTapes = new Pair("sleeve_tape");
     final Pair legs = new Pair("leg");

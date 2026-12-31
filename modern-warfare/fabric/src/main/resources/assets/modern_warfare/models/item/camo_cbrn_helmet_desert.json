@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "modern_warfare:item/camo_cbrn_boots"
+    "layer0": "modern_warfare:item/camo_cbrn_helmet_desert"
   }
 }

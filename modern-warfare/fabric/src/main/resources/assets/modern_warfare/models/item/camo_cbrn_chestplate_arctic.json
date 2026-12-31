@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "modern_warfare:item/camo_cbrn_chestplate"
+    "layer0": "modern_warfare:item/camo_cbrn_chestplate_arctic"
   }
 }

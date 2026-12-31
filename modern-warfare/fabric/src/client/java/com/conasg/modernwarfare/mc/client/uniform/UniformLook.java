@@ -4,7 +4,7 @@ import com.conasg.modernwarfare.core.uniform.CamoPattern;
 import com.conasg.modernwarfare.core.uniform.GoggleFlip;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.client.gun.GunView;
-import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
+import com.conasg.modernwarfare.mc.uniform.CbrnItem;
 import com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem;
 import com.conasg.modernwarfare.mc.uniform.Insignia;
 import com.conasg.modernwarfare.mc.uniform.UniformItem;
@@ -72,6 +72,7 @@ public final class UniformLook {
 
     public static void register() {
         UniformRenderer.register();
+        MaskSound.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.level != null && !mc.isPaused()) {
                 mc.level.players().forEach(UniformLook::tick);
@@ -110,16 +111,24 @@ public final class UniformLook {
         if (UniformItem.isUniform(state.headEquipment)) {
             state.showHat = false; // hair would stick out through it
         }
-        if (state.chestEquipment.is(ModernWarfareRegistries.BODY_ARMOUR)) {
+        if (UniformItem.isUniform(state.chestEquipment)) {
             // Diamond trousers protect as ever, but under the uniform
             CamoPattern pattern = UniformItem.camoOf(state.chestEquipment);
             state.legsEquipment = covered(state.legsEquipment, ModernWarfareRegistries.COMBAT_TROUSERS, pattern);
             state.feetEquipment = covered(state.feetEquipment, ModernWarfareRegistries.COMBAT_BOOTS, pattern);
+            // The outer layer of the skin would stick out at the corners
+            state.showJacket = false;
+            state.showLeftSleeve = false;
+            state.showRightSleeve = false;
+        }
+        if (UniformItem.isUniform(state.legsEquipment)) {
+            state.showLeftPants = false;
+            state.showRightPants = false;
         }
     }
 
     private static ItemStack covered(ItemStack worn, UniformItem by, CamoPattern pattern) {
-        if (worn.isEmpty() || UniformItem.isUniform(worn) || worn.is(IndustrialMachines.CAMO_CBRN_LEGGINGS) || worn.is(IndustrialMachines.CAMO_CBRN_BOOTS)) {
+        if (worn.isEmpty() || UniformItem.isUniform(worn)) {
             return worn;
         }
         ItemStack cover = new ItemStack(by);
@@ -183,15 +192,21 @@ public final class UniformLook {
         }
     }
 
+    public static boolean isOwnArmCovered() {
+        Player player = Minecraft.getInstance().player;
+        return player != null && UniformItem.isUniform(player.getItemBySlot(EquipmentSlot.CHEST));
+    }
+
     /** The sleeve on the player's own arm, as they see it. */
     public static void submitOwnSleeve(PoseStack pose, SubmitNodeCollector out, int light, ModelPart arm, boolean right) {
         Player player = Minecraft.getInstance().player;
-        if (player == null || !player.getItemBySlot(EquipmentSlot.CHEST).is(ModernWarfareRegistries.BODY_ARMOUR)) {
+        ItemStack worn = player == null ? ItemStack.EMPTY : player.getItemBySlot(EquipmentSlot.CHEST);
+        if (player == null || !UniformItem.isUniform(worn)) {
             return;
         }
         UniformRenderer.on(arm, pose);
-        UniformRenderer.sleeve(pose, out, light, UniformItem.camoOf(player.getItemBySlot(EquipmentSlot.CHEST)), Insignia.of(player), right,
-                Minecraft.getInstance().player.getSkin().model() == PlayerModelType.SLIM, 0, true);
+        UniformRenderer.sleeve(pose, out, light, UniformItem.camoOf(worn), Insignia.of(player), right,
+                Minecraft.getInstance().player.getSkin().model() == PlayerModelType.SLIM, worn.getItem() instanceof CbrnItem, 0, true);
         pose.popPose();
     }
 }

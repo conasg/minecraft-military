@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import net.minecraft.core.component.DataComponents;
+import com.conasg.modernwarfare.mc.uniform.CbrnItem;
+import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
 import com.conasg.modernwarfare.core.team.TeamRank;
 import com.conasg.modernwarfare.core.uniform.CamoPattern;
 import com.conasg.modernwarfare.mc.ModernWarfare;
@@ -322,6 +325,13 @@ public final class TeamGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, kit);
         kit.use(player.level(), player, InteractionHand.MAIN_HAND);
         check(kit.getDamageValue() == 0, "a kit was used up on nothing");
+
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(IndustrialMachines.CAMO_CBRN_HELMET));
+        check(CbrnItem.isRespirator(player.getItemBySlot(EquipmentSlot.HEAD)) && !ThermalHelmetItem.isWearingThermalHelmet(player), "a mask leaves no room for goggles");
+        kit.use(player.level(), player, InteractionHand.MAIN_HAND);
+        check(UniformItem.camoOf(player.getItemBySlot(EquipmentSlot.HEAD)) == CamoPattern.ARCTIC, "a kit works on the CBRN suit too");
+        check(player.getItemBySlot(EquipmentSlot.HEAD).get(DataComponents.EQUIPPABLE).cameraOverlay().isPresent(), "its wearer sees the edge of the mask");
+        kit.setDamageValue(0);
 
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModernWarfareRegistries.THERMAL_HELMET));
         player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModernWarfareRegistries.BODY_ARMOUR));

@@ -874,6 +874,20 @@
       }
     ]
   },
+  "mask_in": {
+    "sounds": [
+      "modern_warfare:mask_in_1",
+      "modern_warfare:mask_in_2",
+      "modern_warfare:mask_in_3"
+    ]
+  },
+  "mask_out": {
+    "sounds": [
+      "modern_warfare:mask_out_1",
+      "modern_warfare:mask_out_2",
+      "modern_warfare:mask_out_3"
+    ]
+  },
   "truck_horn": {
     "subtitle": "subtitles.modern_warfare.truck_horn",
     "sounds": [

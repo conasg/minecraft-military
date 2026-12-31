@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
@@ -101,6 +102,25 @@ def paint(name: str) -> Sheet:
     pad = s.region("pad", 0, 156, 32, 28, web, 0.05)
     pad.panel(0, 0, 32, 28, 1.0, 0.70).panel(5, 5, 22, 18, 0.92, 0.75)
     s.region("cup", 32, 156, 24, 24, web, 0.03).radial([(1.0, rgb(web) * 0.62), (0.80, rgb(web) * 0.95), (0.42, rgb(web) * 0.75)])
+
+    # The CBRN suit: its hood and hem of the same cloth, everything else rubber
+    hood = cloth("hood", 0, 184, 144, 36, 5.6)
+    hood.tint(0, 30, 144, 1, 0.74).tint(0, 31, 144, 5, 0.90).cols((36, 108), 0.84)
+    hem = cloth("hem", 0, 220, 128, 14, 6.3)
+    hem.tint(0, 10, 128, 1, 0.72).cols(range(8, 128, 16), 0.86)
+    glove = s.region("glove", 144, 184, 86, 16, "202223", 0.05)
+    glove.rows((1,), 1.7).rows((8,), 0.7)
+    over = s.region("overboot", 144, 200, 88, 18, "242524", 0.05)
+    over.rows((1,), 1.6).rows((12,), 0.65)
+    mask = s.region("mask", 128, 220, 32, 28, "2a2c2d", 0.04)
+    mask.panel(1, 1, 30, 26, 1.0, 0.72).tint(15, 2, 2, 12, 1.25)
+    s.region("eyepiece", 160, 220, 24, 24, "101214", 0.0).radial([(1.0, "3a3d3e"), (0.86, "23303a"), (0.66, "37505f"), (0.30, "6d8c9c")])
+    can = s.region("filter", 184, 220, 40, 10, "4d5347", 0.04)
+    can.rows((0, 9), 0.6).rows((3,), 1.25).rect(4, 5, 10, 2, "c9c4a8").rect(24, 5, 10, 2, "c9c4a8")
+    s.region("filter_face", 184, 230, 20, 20, "4d5347", 0.03).radial([(1.0, "383d34"), (0.86, "5a6154"), (0.52, "2b2f29"), (0.44, "555b4f"), (0.12, "30342e")])
+    s.region("valve", 204, 230, 16, 16, "2a2c2d", 0.02).radial([(1.0, "3b3e40"), (0.75, "1a1b1c"), (0.45, "4a4d4f"), (0.2, "1a1b1c")])
+    # Paper on the sleeve that shows spots when drops of an agent land on it
+    s.region("detector", 224, 220, 16, 10, "b8a77a", 0.04).panel(0, 0, 16, 10, 1.0, 0.8)
     return s
 
 
@@ -326,6 +346,70 @@ def boot(s: Sheet, side: int) -> Part:
     return p
 
 
+def hood(s: Sheet) -> Part:
+    """Round the head, below the helmet. The mask covers its front."""
+    p = Part("uniform_hood", s)
+    ring = lambda o, c: rounded(-4.25 - o, 4.25 + o, -4.25 - o, 4.35 + o, c)  # noqa: E731
+    shell(p, "hood", [(7.6, ring(0, 0.9)), (5.0, ring(0.12, 0.55)), (0.9, ring(0.12, 0.55)), (-0.35, ring(0.32, 0.9)), (-0.95, ring(0.05, 0.9))],
+          top="crown", bottom="black")
+    return p
+
+
+def respirator(s: Sheet) -> Part:
+    """Two eyepieces and the filter on the left, out of the way of a rifle's stock."""
+    p = Part("uniform_respirator", s)
+    slab(p, [(-2.5, 5.2), (2.5, 5.2), (3.6, 3.9), (3.5, 1.7), (1.9, -0.6), (-1.9, -0.6), (-3.5, 1.7), (-3.6, 3.9)], -4.3, -5.1, "mask", "rubber", 0.86)
+    for x in (-1, 1):
+        # They look a little to each side
+        eye = (Matrix.Translation(Vector((x * 1.62 * PX, 3.3 * PX, -4.85 * PX))) @ Matrix.Rotation(-x * math.radians(12), 4, "Y")
+               @ Matrix.Rotation(-math.pi / 2, 4, "X"))
+        p.lathe([("black", [(1.48 * PX, 0.0), (1.48 * PX, 0.48 * PX), (1.18 * PX, 0.62 * PX), (1.18 * PX, 0.44 * PX)])], eye, 10)
+        p.disc("eyepiece", 1.18 * PX, 0.44 * PX, eye, 10)
+    slab(p, [(-0.7, 2.5), (0.7, 2.5), (1.65, 1.2), (1.2, -0.35), (-1.2, -0.35), (-1.65, 1.2)], -5.0, -6.0, "black", "rubber", 0.78)
+    out = Matrix.Translation(Vector((0, 0.65 * PX, -5.95 * PX))) @ Matrix.Rotation(-math.pi / 2, 4, "X")
+    p.lathe([("black", [(0.82 * PX, 0.0), (0.82 * PX, 0.38 * PX), (0.70 * PX, 0.46 * PX)])], out, 8)
+    p.disc("valve", 0.70 * PX, 0.46 * PX, out, 8)
+    way = Vector((-0.80, -0.16, -0.58)).normalized()
+    can = Matrix.Translation(Vector((-2.35 * PX, 0.95 * PX, -4.75 * PX))) @ Vector((0, 1, 0)).rotation_difference(way).to_matrix().to_4x4()
+    p.lathe([("black", [(0.75 * PX, 0.0), (0.75 * PX, 0.6 * PX), (1.42 * PX, 0.7 * PX)]), ("filter", [(1.42 * PX, 0.7 * PX), (1.42 * PX, 2.15 * PX), (1.26 * PX, 2.3 * PX)])], can, 10)
+    p.disc("filter_face", 1.26 * PX, 2.3 * PX, can, 10)
+    return p
+
+
+def hem(s: Sheet) -> Part:
+    """The smock hangs over the trousers."""
+    p = Part("uniform_hem", s)
+    shell(p, "hem", [(-10.3, rounded(-4.40, 4.40, -2.44, 2.44, 0.4)), (-11.6, rounded(-4.62, 4.62, -2.72, 2.72, 0.4)), (-13.1, rounded(-4.78, 4.78, -2.95, 2.95, 0.4))], bottom="black")
+    return p
+
+
+def glove(s: Sheet, side: int) -> Part:
+    p = Part("uniform_glove_" + ("right" if side > 0 else "left"), s)
+    lo, hi = sorted((side * -1.16, side * 3.18))
+    ring = lambda o: rounded(lo - o, hi + o, -2.18 - o, 2.18 + o, 0.22)  # noqa: E731
+    shell(p, "glove", [(-6.9, ring(0.40)), (-8.95, ring(0.32)), (-9.15, ring(0.02)), (-10.2, ring(0.0))], top="black", bottom="black")
+    a, b = sorted((side * 3.24, side * 3.50))
+    box(p, (a, -6.5, -1.3), (b, -5.2, 1.3), "detector", "detector")
+    return p
+
+
+def overboot(s: Sheet, side: int) -> Part:
+    """Pulled over the boots and strapped."""
+    p = Part("uniform_overboot_" + ("right" if side > 0 else "left"), s)
+    lo, hi = sorted((side * -1.9, side * 2.72))
+    shaft = [(side * -1.9 if x * side < -1.4 else x, z) for x, z in rounded(lo, hi, -2.76, 2.76, 0.5)]
+    shell(p, "overboot", [(-7.7, shaft), (-11.4, shaft)], top="black")
+    toe = [(lo + 0.05, -2.6), (hi - 0.05, -2.6), (hi - 0.05, -3.3), (hi - 0.7, -3.95), (lo + 0.7, -3.95), (lo + 0.05, -3.3)]
+    p.prism([(a * PX, b * PX) for a, b in toe], -11.4 * PX, -9.6 * PX, "rubber", "rubber", shrink=0.84)
+    for y in (-9.35, -8.35):
+        box(p, (lo + 0.12, y - 0.24, -3.0), (hi - 0.12, y + 0.24, -2.7), "black", "black")
+        x = side * 1.5
+        box(p, (x - 0.35, y - 0.36, -3.15), (x + 0.35, y + 0.36, -2.95), "metal", "metal")
+    ground = [(lo, 2.85), (hi, 2.85), (hi, -3.3), (hi - 0.7, -4.08), (lo + 0.7, -4.08), (lo, -3.3)]
+    p.prism([(a * PX, b * PX) for a, b in ground], -12.16 * PX, -11.3 * PX, "rubber", "rubber")
+    return p
+
+
 # --- All of it ----------------------------------------------------------------------------------
 
 BODY, HEAD = Matrix.Translation((0, 24 * PX, 0)), Matrix.Translation((0, 24 * PX, 0))
@@ -345,6 +429,33 @@ def outfit(s: Sheet) -> dict:
     return parts
 
 
+def suit(s: Sheet) -> dict:
+    """What of the CBRN suit is not part of the ordinary uniform."""
+    return {p.name: (p, at) for p, at in (
+        (hood(s), HEAD), (respirator(s), HEAD), (hem(s), BODY),
+        *((make(s, side), limb(side, which)) for side in (1, -1) for make, which in ((glove, "arm"), (overboot, "leg"))))}
+
+
+def mask_view() -> None:
+    """What the wearer sees of the mask: its edge, and where it bulges over the nose. The game stretches it over the screen."""
+    w, h = 256, 144
+    v, u = np.mgrid[0:h, 0:w]
+    x, y = (u + 0.5) / w * 2 - 1, 1 - (v + 0.5) / h * 2
+    edge = (np.abs(x / 1.03) ** 5 + np.abs(y / 1.04) ** 5) ** 0.2
+    nose = 1.12 - np.hypot(x / 0.34, (y + 1.16) / 0.40) * 0.12
+    near = np.maximum(edge, np.where(y < -0.5, nose, 0))
+    alpha = np.clip((near - 0.955) / 0.075, 0, 1)
+    alpha = np.round(alpha * alpha * (3 - 2 * alpha) * 6) / 6 * 0.96
+    px = np.zeros((h, w, 4), np.float32)
+    px[..., :3] = np.where(alpha[..., None] > 0.9, 0.055, 0.03)
+    px[..., 3] = alpha
+    image = bpy.data.images.new("mask_view", w, h, alpha=True)
+    image.pixels = px[::-1].ravel()
+    image.filepath_raw = str(ASSETS / "textures" / "misc" / "respirator_view.png")
+    image.file_format = "PNG"
+    image.save()
+
+
 def dummy() -> Part:
     """Somebody to wear it."""
     s = Sheet(1)
@@ -356,7 +467,7 @@ def dummy() -> Part:
 
 
 def icons(name: str, s: Sheet) -> None:
-    parts = outfit(s)
+    parts = outfit(s) | suit(s)
 
     def together(*names):
         whole = Part("picture", s)
@@ -368,7 +479,10 @@ def icons(name: str, s: Sheet) -> None:
     look = Matrix.Rotation(math.radians(16), 4, "X") @ Matrix.Rotation(math.radians(180 - 28), 4, "Y")
     for item, names in (("combat_helmet", ["uniform_helmet"]), ("thermal_helmet", ["uniform_helmet", "uniform_nvg_mount", "uniform_goggles"]),
                         ("body_armour", ["uniform_vest"]),
-                        ("combat_trousers", ["uniform_leg_right", "uniform_leg_left"]), ("combat_boots", ["uniform_boot_right", "uniform_boot_left"])):
+                        ("combat_trousers", ["uniform_leg_right", "uniform_leg_left"]), ("combat_boots", ["uniform_boot_right", "uniform_boot_left"]),
+                        ("camo_cbrn_helmet", ["uniform_helmet", "uniform_hood", "uniform_respirator"]),
+                        ("camo_cbrn_chestplate", ["uniform_vest", "uniform_hem", "uniform_sleeve_right", "uniform_sleeve_left", "uniform_glove_right", "uniform_glove_left"]),
+                        ("camo_cbrn_leggings", ["uniform_leg_right", "uniform_leg_left"]), ("camo_cbrn_boots", ["uniform_overboot_right", "uniform_overboot_left"])):
         picture(f"{item}_{name}", together(*names), size=32, turn=look)
     # The kit: a tin of paint with the pattern round it, and a brush across
     tin = Part("kit", s)
@@ -385,7 +499,8 @@ def main() -> None:
     new_scene()
     sheets = {name: paint(name) for name in PATTERNS}
     skins = {name: material(s.save(ASSETS / "textures" / "entity" / f"uniform_{name}.png")) for name, s in sheets.items()}
-    for p, _ in outfit(sheets["woodland"]).values():
+    mask_view()
+    for p, _ in (outfit(sheets["woodland"]) | suit(sheets["woodland"])).values():
         p.export(ASSETS / "models" / "entity" / f"{p.name}.obj")
     for name, s in sheets.items():
         icons(name, s)
@@ -402,6 +517,14 @@ def main() -> None:
                 elif i != 1 or p.name not in ("uniform_goggles", "uniform_nvg_mount"):
                     up = Matrix.Rotation(math.radians(98 if i == 2 else 0), 4, "X") if p.name == "uniform_goggles" else Matrix.Identity(4)
                     place(p, skins[name], at @ where @ up)
+        for i, (name, s) in enumerate(sheets.items()):
+            at = Matrix.Translation((1.5 * (i - 1), 0, 6))
+            place(somebody, skin, at)
+            for p, where in (outfit(s) | suit(s)).values():
+                if not any(n in p.name for n in ("goggles", "nvg", "radio", "_boot")):
+                    place(p, skins[name], at @ where)
+        render("suit", [((0.6, 1.7, 0.8), (0, 1.0, 6), 45), ((-0.6, 1.9, 11.2), (0, 1.0, 6), 45), ((-2.2, 1.8, 4.3), (-1.5, 1.45, 6), 45), ((0.9, 1.7, 4.4), (0, 1.45, 6), 45),
+                        ((1.0, 0.9, 4.2), (0, 0.45, 6), 45), ((-0.9, 1.2, 4.6), (0, 0.9, 6), 45)])
         render("uniform", [((0.6, 1.7, -5.2), (0, 1.0, 0), 45), ((-0.6, 1.9, 5.2), (0, 1.0, 0), 45),
                            ((-0.7, 1.9, -1.9), (-1.5, 1.45, 0), 45), ((-3.1, 1.6, 1.4), (-1.5, 1.35, 0), 45),
                            ((3.6, 1.7, -2.0), (1.5, 1.0, 0), 45), ((-1.1, 0.9, -1.9), (-1.5, 0.45, 0), 45)])

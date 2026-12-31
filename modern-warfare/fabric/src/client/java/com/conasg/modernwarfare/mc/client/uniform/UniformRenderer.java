@@ -4,7 +4,9 @@ import com.conasg.modernwarfare.core.team.TeamRank;
 import com.conasg.modernwarfare.core.uniform.CamoPattern;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
+import com.conasg.modernwarfare.mc.industrial.IndustrialMachines;
 import com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem;
+import com.conasg.modernwarfare.mc.uniform.CbrnItem;
 import com.conasg.modernwarfare.mc.uniform.Insignia;
 import com.conasg.modernwarfare.mc.uniform.UniformItem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -37,7 +39,8 @@ public final class UniformRenderer implements ArmorRenderer {
 
     public static void register() {
         ArmorRenderer.register(new UniformRenderer(), ModernWarfareRegistries.COMBAT_HELMET, ModernWarfareRegistries.THERMAL_HELMET,
-                ModernWarfareRegistries.BODY_ARMOUR, ModernWarfareRegistries.COMBAT_TROUSERS, ModernWarfareRegistries.COMBAT_BOOTS);
+                ModernWarfareRegistries.BODY_ARMOUR, ModernWarfareRegistries.COMBAT_TROUSERS, ModernWarfareRegistries.COMBAT_BOOTS,
+                IndustrialMachines.CAMO_CBRN_HELMET, IndustrialMachines.CAMO_CBRN_CHESTPLATE, IndustrialMachines.CAMO_CBRN_LEGGINGS, IndustrialMachines.CAMO_CBRN_BOOTS);
     }
 
     @Override
@@ -47,12 +50,17 @@ public final class UniformRenderer implements ArmorRenderer {
         CamoPattern pattern = UniformItem.camoOf(stack);
         RenderType paint = meshes.paint(pattern);
         Insignia insignia = state.getData(INSIGNIA);
+        boolean suit = stack.getItem() instanceof CbrnItem;
         switch (slot) {
             case HEAD -> {
                 on(body.head, pose);
                 meshes.helmet.submit(pose, out, paint, light);
                 if (insignia != null && insignia.isInTeam()) {
                     meshes.helmetTape.submitTinted(pose, out, paint, light, insignia.colour());
+                }
+                if (suit) {
+                    meshes.hood.submit(pose, out, paint, light);
+                    meshes.respirator.submit(pose, out, paint, light);
                 }
                 if (stack.getItem() instanceof ThermalHelmetItem) {
                     meshes.mount.submit(pose, out, paint, light);
@@ -66,6 +74,9 @@ public final class UniformRenderer implements ArmorRenderer {
             case CHEST -> {
                 on(body.body, pose);
                 meshes.vest.submit(pose, out, paint, light);
+                if (suit) {
+                    meshes.hem.submit(pose, out, paint, light);
+                }
                 TeamRank rank = insignia == null || !insignia.isInTeam() ? null : insignia.rank();
                 if (rank != null) {
                     Patches.submitRank(pose, out, light, rank, pattern);
@@ -78,12 +89,12 @@ public final class UniformRenderer implements ArmorRenderer {
                 double distance = Math.sqrt(state.distanceToCameraSq);
                 for (boolean right : new boolean[]{true, false}) {
                     on(right ? body.rightArm : body.leftArm, pose);
-                    sleeve(pose, out, light, pattern, insignia, right, slim, distance, false);
+                    sleeve(pose, out, light, pattern, insignia, right, slim, suit, distance, false);
                     pose.popPose();
                 }
             }
             case LEGS -> pair(meshes.legs, pose, out, light, paint, body);
-            case FEET -> pair(meshes.boots, pose, out, light, paint, body);
+            case FEET -> pair(suit ? meshes.overboots : meshes.boots, pose, out, light, paint, body);
             default -> {
             }
         }
@@ -91,7 +102,7 @@ public final class UniformRenderer implements ArmorRenderer {
 
     /** One sleeve with its tape and flag, on an arm that the pose is already at. */
     static void sleeve(PoseStack pose, SubmitNodeCollector out, int light, CamoPattern pattern, @Nullable Insignia insignia, boolean right, boolean slim,
-                       double distance, boolean ownEyes) {
+                       boolean gloved, double distance, boolean ownEyes) {
         UniformMeshes meshes = UniformMeshes.get();
         RenderType paint = meshes.paint(pattern);
         if (slim) {
@@ -103,8 +114,14 @@ public final class UniformRenderer implements ArmorRenderer {
         }
         if (ownEyes) {
             meshes.sleeves.of(right).submitWhole(pose, out, paint, light);
+            if (gloved) {
+                meshes.gloves.of(right).submitWhole(pose, out, paint, light);
+            }
         } else {
             meshes.sleeves.of(right).submit(pose, out, paint, light);
+            if (gloved) {
+                meshes.gloves.of(right).submit(pose, out, paint, light);
+            }
         }
         if (insignia != null && insignia.isInTeam()) {
             meshes.sleeveTapes.of(right).submitTinted(pose, out, paint, light, insignia.colour());

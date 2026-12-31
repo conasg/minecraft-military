@@ -31,6 +31,7 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Marks players who are flying a drone, and empties their hands for the controller drawn there. */
@@ -94,6 +95,12 @@ public abstract class AvatarRendererMixin {
         if (tilt != null) {
             poseStack.rotate(tilt);
         }
+    }
+
+    /** The sleeve of the player's skin would stick out at the corners of that of a uniform. */
+    @ModifyVariable(method = "renderHand", at = @At("HEAD"), argsOnly = true)
+    private boolean modernWarfare$underSleeve(boolean showSleeve) {
+        return showSleeve && !UniformLook.isOwnArmCovered();
     }
 
     /** The player's own arms wear the sleeves too. */

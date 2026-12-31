@@ -9,7 +9,7 @@
   "key": {
     "F": "modern_warfare:cbrn_fabric",
     "G": "minecraft:tinted_glass",
-    "D": "minecraft:green_dye"
+    "D": "#c:plates/steel"
   },
   "result": {
     "id": "modern_warfare:camo_cbrn_helmet",
