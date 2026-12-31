@@ -344,7 +344,7 @@ public final class TabletTeamApp implements TabletApp {
         dynamicActions.put(BTN_TAGS, () -> nameTags = !nameTags);
         c.button(BTN_SAVE, x + 6, y + 147, w - 12, 16, "SAVE", GREEN, true, ctx.isHovered(BTN_SAVE), 1);
         dynamicActions.put(BTN_SAVE, this::submit);
-        c.button(BTN_EMBLEMS, x + 6, y + 176, w - 12, 16, "FLAG & SYMBOL", CYAN, false, ctx.isHovered(BTN_EMBLEMS), 1);
+        c.button(BTN_EMBLEMS, x + 6, y + 176, w - 12, 16, "FLAG & EMBLEM", CYAN, false, ctx.isHovered(BTN_EMBLEMS), 1);
         dynamicActions.put(BTN_EMBLEMS, () -> emblems.open(team));
     }
 

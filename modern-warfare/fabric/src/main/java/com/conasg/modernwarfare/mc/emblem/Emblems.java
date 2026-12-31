@@ -81,7 +81,7 @@ public final class Emblems {
         Path folder = FabricLoader.getInstance().getConfigDir().resolve(ModernWarfare.MOD_ID);
         Map<EmblemBook.Offer, Picture> offers = new LinkedHashMap<>();
         readFolder(folder.resolve("flags"), EmblemKind.FLAG, offers);
-        readFolder(folder.resolve("symbols"), EmblemKind.SYMBOL, offers);
+        readFolder(folder.resolve("emblems"), EmblemKind.SYMBOL, offers);
         book.offer(offers);
         tellAll(server);
     }
@@ -138,7 +138,7 @@ public final class Emblems {
         if (!team.solo() && team.isCommander(player.getUUID())) {
             return team;
         }
-        TeamManager.syncPlayer(player.level().getServer(), player, "Only the General can change the flag and symbol", true);
+        TeamManager.syncPlayer(player.level().getServer(), player, "Only the General can change the flag and emblem", true);
         return null;
     }
 
@@ -148,7 +148,7 @@ public final class Emblems {
             EmblemSavedData.get(server).setDirty();
             tellAll(server);
         }
-        TeamManager.syncPlayer(server, player, wrong != null ? wrong : kind == EmblemKind.FLAG ? "New flag" : "New air force symbol",
+        TeamManager.syncPlayer(server, player, wrong != null ? wrong : kind == EmblemKind.FLAG ? "New flag" : "New emblem",
                 wrong != null);
     }
 

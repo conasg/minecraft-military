@@ -29,7 +29,7 @@ import java.util.Map;
 import static com.conasg.modernengineering.mc.client.display.CrtCanvas.*;
 
 /**
- * Where the General chooses the team's flag and air force symbol: a design in three colours, a picture the server offers, or
+ * Where the General chooses the team's flag and emblem: a design in three colours, a picture the server offers, or
  * one of their own, dropped onto the game's window and then moved and zoomed.
  */
 final class EmblemPage {
@@ -117,8 +117,8 @@ final class EmblemPage {
         int tab = x + 50;
         for (EmblemKind one : EmblemKind.values()) {
             String id = KIND + one.id();
-            int wide = one == EmblemKind.FLAG ? 50 : 116;
-            c.button(id, tab, y, wide, 14, one == EmblemKind.FLAG ? "FLAG" : "AIR FORCE SYMBOL", CYAN, one == kind, ctx.isHovered(id), 1);
+            int wide = one == EmblemKind.FLAG ? 50 : 62;
+            c.button(id, tab, y, wide, 14, one == EmblemKind.FLAG ? "FLAG" : "EMBLEM", CYAN, one == kind, ctx.isHovered(id), 1);
             actions.put(id, () -> show(one));
             tab += wide + 4;
         }
@@ -218,7 +218,7 @@ final class EmblemPage {
         Emblem chosen = chosen();
         boolean used = chosen != null && chosen.equals(current());
         if (chosen != null) {
-            c.button(USE, x + 9, y + h - 23, w - 18, 16, used ? "IN USE" : kind == EmblemKind.FLAG ? "USE THIS FLAG" : "USE THIS SYMBOL",
+            c.button(USE, x + 9, y + h - 23, w - 18, 16, used ? "IN USE" : kind == EmblemKind.FLAG ? "USE THIS FLAG" : "USE THIS EMBLEM",
                     used ? GREEN_DIM : GREEN, !used, !used && ctx.isHovered(USE), 1);
             if (!used) {
                 actions.put(USE, this::use);

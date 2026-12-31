@@ -35,7 +35,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare vehicle <utility_truck|lars|himars|bradley|leopard|pzh|gepard|apache|chinook|a400m|gripen|rib|vbat|tb2>` — park a vehicle in front of you (hit it in creative mode to remove it).
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
-  - `/modern_warfare emblem remove <team>` — take a team's flag and air force symbol away, and ban pictures its players sent.
+  - `/modern_warfare flag remove <team>` — take a team's flag and emblem away, and ban pictures its players sent.
   - `/mw team <info|list|create|invite|accept|decline|leave|kick|promote|demote|rank>` — player-accessible team management (also available in the EUD Tablet's **TEAM** tab).
   - `/r <message>` — transmit digital SMS over your equipped Tactical Radio's active channel.
   - `/blast <preset|custom|info|kit|smoke|gas|tear_gas|radiation|reload> ...` — Overpressure blast presets, non-explosive plumes, CBRN test kit, radiation debug/inspection tools, and `config/overpressure.json` reload.
@@ -350,7 +350,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `docs/TEAMS.md` holds what was agreed. `core/team` holds the rules: `TeamRank` the ranks and their symbols, `TeamRecord` who may do what (`mayInvite`, `mayRemove`, `mayRank`), for the server and the tablet alike.
 - Every team has exactly one General, who commands it: `TeamDirectory.findGeneral` sees to that whenever members change. Ask `isCommander`.
 - Whatever is hard to take back on the tablet asks first, through `Context.ask` with a `ConfirmDialog`. It can lie over any `PixelSurface`, so use it on other screens too.
-- `core/emblem` holds flags and air force symbols: `EmblemDesign` the designs, `Emblem` what a team has chosen, `Picture` and `Framing` how a player's own picture becomes one, `EmblemBook` who may have what. `Emblems` (`mc/emblem`) is the server's side. Never add a design that is a real country's or alliance's.
+- `core/emblem` holds flags and emblems (`EmblemKind.SYMBOL`; players only see the word emblem): `EmblemDesign` the designs, `Emblem` what a team has chosen, `Picture` and `Framing` how a player's own picture becomes one, `EmblemBook` who may have what. `Emblems` (`mc/emblem`) is the server's side. Never add a design that is a real country's or alliance's.
 - To show a team's flag ask `ClientEmblems.of` and `picture` each time; the picture is null while it is on its way. Remember the team, never the picture. A player's file must never leave their computer, only its dots.
 - `RankPatch` draws a rank's symbol.
 - Friendly fire never stops an explosion, on purpose. The game itself spares teammates everything, so `ServerPlayerMixin` lets explosions through. Whatever explodes and names a player as its cause needs a damage type in the tag `hurts_friends`, or a `FriendlyFire.Blast` as its source.

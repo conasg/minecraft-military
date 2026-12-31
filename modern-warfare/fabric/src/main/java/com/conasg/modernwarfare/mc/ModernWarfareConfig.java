@@ -30,7 +30,7 @@ public final class ModernWarfareConfig {
         boolean requirePower = false;
         /** Whether vehicles burn diesel. If not, their tanks stay full. */
         boolean vehiclesNeedFuel = true;
-        /** Whether a team may use a picture of its own as its flag or air force symbol. */
+        /** Whether a team may use a picture of its own as its flag or emblem. */
         boolean playersOwnPictures = true;
         List<String> trackedAircraftTypes = DEFAULT_AIRCRAFT;
         double samTumbleChance = 0.20;

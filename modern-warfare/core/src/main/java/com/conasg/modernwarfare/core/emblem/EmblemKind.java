@@ -6,7 +6,7 @@ import java.util.Locale;
 public enum EmblemKind {
     /** For flags, banners and the shoulders of a uniform. Always solid. */
     FLAG(96, 64),
-    /** For the sides of aircraft. May be see-through. */
+    /** What players know as the emblem, for the sides of aircraft. May be see-through. */
     SYMBOL(64, 64);
 
     private final int width;
