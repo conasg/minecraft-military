@@ -26,6 +26,8 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -256,7 +258,11 @@ public final class CableWorldManager extends SavedData {
             topologyChanged = true;
         }
         // If a Conduit Gland, Breaker Panel, or Light Switch changed, refresh LEDs and invalidate power cache
-        var block = level.getBlockState(pos).getBlock();
+        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) {
+            return;
+        }
+        var block = chunk.getBlockState(pos).getBlock();
         if (block instanceof ConduitGlandBlock) {
             manager.dirtyGlands.add(packed);
             topologyChanged = true;
@@ -267,7 +273,13 @@ public final class CableWorldManager extends SavedData {
             BlockPos.MutableBlockPos adj = new BlockPos.MutableBlockPos();
             for (Direction dir : Direction.values()) {
                 adj.setWithOffset(pos, dir);
-                if (level.hasChunkAt(adj) && level.getBlockState(adj).getBlock() instanceof ConduitGlandBlock) {
+                LevelChunk beside;
+                if (!chunk.getPos().equals(ChunkPos.containing(adj))) {
+                    beside = level.getChunkSource().getChunkNow(adj.getX() >> 4, adj.getZ() >> 4);
+                } else {
+                    beside = chunk;
+                }
+                if (beside != null && beside.getBlockState(adj).getBlock() instanceof ConduitGlandBlock) {
                     manager.dirtyGlands.add(adj.asLong());
                     topologyChanged = true;
                 }

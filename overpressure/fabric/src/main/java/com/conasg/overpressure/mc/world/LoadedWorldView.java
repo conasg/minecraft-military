@@ -17,7 +17,7 @@ public record LoadedWorldView(ServerLevel level) implements VoxelWorldView {
 
     @Override
     public boolean isLoaded(int x, int y, int z) {
-        return y >= minY() && y <= maxY() && level.hasChunk(x >> 4, z >> 4);
+        return y >= minY() && y <= maxY() && LoadedLand.has(level, x >> 4, z >> 4);
     }
 
     @Override

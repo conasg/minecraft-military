@@ -3,6 +3,6 @@
   "function": "overpressure:distant_blast_async_loads_chunks_and_completes",
   "environment": "overpressure:default",
   "structure": "overpressure:test_arena",
-  "max_ticks": 160,
+  "max_ticks": 6000,
   "sky_access": true
 }

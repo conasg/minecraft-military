@@ -107,7 +107,7 @@ public final class BlockMaterialMapper {
             for (int dz = -3; dz <= 3; dz += 2) {
                 for (int dy = 1; dy >= -3; dy--) {
                     BlockPos p = center.offset(dx, dy, dz);
-                    if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) {
+                    if (!LoadedLand.has(level, p.getX() >> 4, p.getZ() >> 4)) {
                         continue;
                     }
                     BlockState state = level.getBlockState(p);

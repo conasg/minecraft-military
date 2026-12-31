@@ -16,7 +16,7 @@ public record ThermiteSurroundings(Level level) implements ThermitePiece.Surroun
 
     @Override
     public Optional<ThermitePiece.Hit> hit(Vec3 from, Vec3 to) {
-        if (!level.hasChunkAt(BlockPos.containing(to.x(), to.y(), to.z()))) {
+        if (!LoadedLand.hasBlock(level, BlockPos.containing(to.x(), to.y(), to.z()))) {
             return Optional.of(new ThermitePiece.Hit(from, true));
         }
         var hit = level.clip(new ClipContext(new net.minecraft.world.phys.Vec3(from.x(), from.y(), from.z()),

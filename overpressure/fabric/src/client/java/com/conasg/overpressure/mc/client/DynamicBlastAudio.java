@@ -1,5 +1,11 @@
 package com.conasg.overpressure.mc.client;
 
+import java.util.function.Supplier;
+import java.util.function.Consumer;
+import java.util.concurrent.CompletableFuture;
+import com.conasg.overpressure.mc.Overpressure;
+import net.minecraft.util.Util;
+import net.minecraft.client.Minecraft;
 import com.conasg.acoustics.core.AcousticEventSpec;
 import com.conasg.acoustics.mc.client.AcousticPropagationManager;
 import com.conasg.overpressure.core.audio.BlastAudioSynthesizer;
@@ -74,7 +80,6 @@ public final class DynamicBlastAudio {
             return;
         }
 
-        short[] pcm = BlastAudioSynthesizer.synthesizeMono16(spec, distBlocks, containedUnderground, highAltEmp, 0.20);
         AcousticEventSpec acousticSpec = AcousticEventSpec.explosion(
                 spec.origin().x(),
                 spec.origin().y(),
@@ -83,7 +88,8 @@ public final class DynamicBlastAudio {
                 spec.seed());
         boolean allowReflections = !containedUnderground && !highAltEmp;
         SoundSource source = highAltEmp ? SoundSource.WEATHER : SoundSource.BLOCKS;
-        AcousticPropagationManager.playCustomImpulse(acousticSpec, pcm, allowReflections, source);
+        whenMade(() -> BlastAudioSynthesizer.synthesizeMono16(spec, distBlocks, containedUnderground, highAltEmp, 0.20),
+                pcm -> AcousticPropagationManager.playCustomImpulse(acousticSpec, pcm, allowReflections, source));
     }
 
     /** Share of a thermobaric warhead's energy heard as its casing bursts and the mist rushes out. */
@@ -95,20 +101,31 @@ public final class DynamicBlastAudio {
         AcousticEventSpec acousticSpec = AcousticEventSpec.explosion(
                 mist.x(), mist.y() + 2.0, mist.z(),
                 Math.max(1.0, mist.energyMJ() * FUEL_RELEASE_ENERGY), mist.seed());
-        AcousticPropagationManager.playCustomImpulse(
-                acousticSpec, BlastAudioSynthesizer.synthesizeFuelRelease(distBlocks, mist.seed()), true, SoundSource.BLOCKS);
+        whenMade(() -> BlastAudioSynthesizer.synthesizeFuelRelease(distBlocks, mist.seed()),
+                pcm -> AcousticPropagationManager.playCustomImpulse(acousticSpec, pcm, true, SoundSource.BLOCKS));
     }
 
     /** Plays the deep rumble a sheltering listener hears through the rock, scaled by felt strength. */
     public static void playGroundRumble(BlastSpec spec, double distBlocks, double strength) {
-        short[] pcm = BlastAudioSynthesizer.synthesizeMono16(spec, distBlocks, true, false, 0.0);
-        for (int i = 0; i < pcm.length; i++) {
-            pcm[i] = (short) Math.round(pcm[i] * strength);
-        }
         AcousticEventSpec acousticSpec = AcousticEventSpec.explosion(
                 spec.origin().x(), spec.origin().y(), spec.origin().z(),
                 Math.max(1.0, spec.energyMJ()), spec.seed());
-        AcousticPropagationManager.playGroundBorne(acousticSpec, pcm, SoundSource.BLOCKS);
+        whenMade(() -> {
+            short[] pcm = BlastAudioSynthesizer.synthesizeMono16(spec, distBlocks, true, false, 0.0);
+            for (int i = 0; i < pcm.length; i++) {
+                pcm[i] = (short) Math.round(pcm[i] * strength);
+            }
+            return pcm;
+        }, pcm -> AcousticPropagationManager.playGroundBorne(acousticSpec, pcm, SoundSource.BLOCKS));
+    }
+
+    /** Working out a few seconds of sound takes longer than a frame may, so another thread does it. */
+    private static void whenMade(Supplier<short[]> make, Consumer<short[]> play) {
+        CompletableFuture.supplyAsync(make, Util.backgroundExecutor()).thenAcceptAsync(play, Minecraft.getInstance())
+                .exceptionally(e -> {
+                    Overpressure.LOGGER.warn("Could not make the sound of an explosion", e);
+                    return null;
+                });
     }
 
     /** Clears bridged arrival listeners on world disconnect (Acoustics clears its own buffers). */

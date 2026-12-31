@@ -181,7 +181,7 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
             for (int cz = minCZ; cz <= maxCZ; cz++) {
                 double dz = closestAxisDist(originZ, cz << 4, (cz << 4) + 15);
                 double horizSq = dxSq + dz * dz;
-                if (horizSq > cullRSq || !level.hasChunk(cx, cz)) {
+                if (horizSq > cullRSq || !LoadedLand.has(level, cx, cz)) {
                     continue;
                 }
                 LevelChunk chunk = level.getChunk(cx, cz);
@@ -189,14 +189,14 @@ public final class SubChunkSnapshotView implements VoxelWorldView {
                 int xOff = (cx - minCX) * sizeZ + (cz - minCZ);
 
                 int mask = 0;
-                if (!level.hasChunk(cx - 1, cz)) mask |= 1;
-                if (!level.hasChunk(cx + 1, cz)) mask |= 2;
-                if (!level.hasChunk(cx, cz - 1)) mask |= 4;
-                if (!level.hasChunk(cx, cz + 1)) mask |= 8;
-                if (!level.hasChunk(cx - 2, cz)) mask |= 16;
-                if (!level.hasChunk(cx + 2, cz)) mask |= 32;
-                if (!level.hasChunk(cx, cz - 2)) mask |= 64;
-                if (!level.hasChunk(cx, cz + 2)) mask |= 128;
+                if (!LoadedLand.has(level, cx - 1, cz)) mask |= 1;
+                if (!LoadedLand.has(level, cx + 1, cz)) mask |= 2;
+                if (!LoadedLand.has(level, cx, cz - 1)) mask |= 4;
+                if (!LoadedLand.has(level, cx, cz + 1)) mask |= 8;
+                if (!LoadedLand.has(level, cx - 2, cz)) mask |= 16;
+                if (!LoadedLand.has(level, cx + 2, cz)) mask |= 32;
+                if (!LoadedLand.has(level, cx, cz - 2)) mask |= 64;
+                if (!LoadedLand.has(level, cx, cz + 2)) mask |= 128;
                 edgeMask[xOff] = (byte) mask;
 
                 for (int sy = minSecY; sy <= maxSecY; sy++) {

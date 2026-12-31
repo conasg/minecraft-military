@@ -119,7 +119,8 @@ final class QuietFlightGameTests {
             check(away[0], "it should have been out of the world for a while");
             check(missile.flightStatus() == FlightStatus.HIT, "it should hit, not " + missile.flightStatus());
             check(missing[0] == 0, missing[0] + " chunks within " + reach + " blocks were missing");
-            check(level.getBlockState(wall).isAir(), "waiting for the blast");
+            // Not whether there is air: ash may have settled in its place
+            check(!level.getBlockState(wall).is(Blocks.STONE), "waiting for the blast");
         });
     }
 

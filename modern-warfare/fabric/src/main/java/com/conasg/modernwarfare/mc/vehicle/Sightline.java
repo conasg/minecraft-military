@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -25,7 +26,7 @@ public final class Sightline {
             double at = i * STRETCH;
             Vec3 start = end;
             end = eye.add(look.scale(at + STRETCH));
-            if (!level.hasChunk(SectionPos.blockToSectionCoord(end.x), SectionPos.blockToSectionCoord(end.z))) { // it may end below the world
+            if (!LoadedLand.has(level, SectionPos.blockToSectionCoord(end.x), SectionPos.blockToSectionCoord(end.z))) { // it may end below the world
                 return FURTHEST;
             }
             double nearest = Double.POSITIVE_INFINITY;

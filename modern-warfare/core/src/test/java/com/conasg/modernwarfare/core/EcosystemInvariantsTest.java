@@ -113,6 +113,24 @@ class EcosystemInvariantsTest {
                         + String.join("\n", violations));
     }
 
+    /** It says yes to land that is still being made, and the next look at a block there stops the server for seconds. */
+    @Test
+    void explosionsNeverTrustHasChunk() throws IOException {
+        Path root = repoRoot();
+        List<String> found = new ArrayList<>();
+        Pattern trusting = Pattern.compile("\\.hasChunk(At)?\\(");
+        try (Stream<Path> walk = Files.walk(root.resolve("overpressure/fabric/src/main/java"))) {
+            for (Path file : walk.filter(f -> f.toString().endsWith(".java")).toList()) {
+                String name = file.toString();
+                if (!name.contains("gametest") && !name.endsWith("LoadedLand.java")
+                        && trusting.matcher(stripComments(Files.readString(file, StandardCharsets.UTF_8))).find()) {
+                    found.add(root.relativize(file).toString());
+                }
+            }
+        }
+        assertTrue(found.isEmpty(), "Ask LoadedLand instead: " + found);
+    }
+
     @Test
     void fabricMainSourcesHaveZeroClientOnlyImports() throws IOException {
         Path root = repoRoot();

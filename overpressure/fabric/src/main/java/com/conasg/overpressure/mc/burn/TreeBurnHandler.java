@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.burn;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.sim.TreeBurnSolver;
 import com.conasg.overpressure.core.sim.TreeBurnSolver.AshRelease;
 import com.conasg.overpressure.core.sim.TreeBurnSolver.BurnBlockKind;
@@ -104,7 +105,7 @@ public final class TreeBurnHandler {
                 BlockPos p = BlockPos.of(tree.nodeKeys[node]);
                 AshRelease ash = TreeBurnSolver.ashForBurnedLog(t, node, random.nextLong());
                 if (decision.action() == BurnoutAction.CONSUME_FALLEN) {
-                    level.removeBlock(p, false);
+                    LoadedLand.clear(level, p);
                 } else {
                     burnAway.accept(p);
                 }
@@ -138,7 +139,7 @@ public final class TreeBurnHandler {
         if (oldState.hasProperty(RotatedPillarBlock.AXIS)) {
             charred = charred.setValue(RotatedPillarBlock.AXIS, oldState.getValue(RotatedPillarBlock.AXIS));
         }
-        level.setBlockAndUpdate(pos, charred);
+        level.setBlock(pos, charred, LoadedLand.updateFlags(level, pos));
         clearTreeAttachments(level, pos);
         level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5,
                 4, 0.28, 0.28, 0.28, 0.02);
@@ -147,6 +148,9 @@ public final class TreeBurnHandler {
     private static void clearTreeAttachments(ServerLevel level, BlockPos logPos) {
         for (Direction dir : Direction.values()) {
             BlockPos adj = logPos.relative(dir);
+            if (!LoadedLand.hasAround(level, adj)) {
+                continue;
+            }
             BlockState s = level.getBlockState(adj);
             if (s.isAir() || !s.getFluidState().isEmpty()
                     || s.is(Blocks.FIRE) || s.is(Blocks.SOUL_FIRE)
@@ -164,7 +168,7 @@ public final class TreeBurnHandler {
                     || s.is(Blocks.RED_MUSHROOM)
                     || (dir.getAxis().isHorizontal() && s.getCollisionShape(level, adj).isEmpty()
                             && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES))) {
-                level.removeBlock(adj, false);
+                LoadedLand.clear(level, adj);
             }
         }
     }
@@ -173,9 +177,9 @@ public final class TreeBurnHandler {
             ServerLevel level, BlockPos pos, RandomSource random, int fireAge, IntFunction<BlockState> fireStateForAge) {
         if (random.nextInt(fireAge + 10) < 5 && !level.isRainingAt(pos)) {
             int newAge = Math.min(fireAge + random.nextInt(5) / 4, 15);
-            level.setBlockAndUpdate(pos, fireStateForAge.apply(newAge));
+            level.setBlock(pos, fireStateForAge.apply(newAge), LoadedLand.updateFlags(level, pos));
         } else {
-            level.removeBlock(pos, false);
+            LoadedLand.clear(level, pos);
         }
     }
 
@@ -308,7 +312,7 @@ public final class TreeBurnHandler {
 
         @Override
         public boolean isLoaded(int x, int y, int z) {
-            return level.hasChunk(x >> 4, z >> 4);
+            return LoadedLand.has(level, x >> 4, z >> 4);
         }
 
         @Override

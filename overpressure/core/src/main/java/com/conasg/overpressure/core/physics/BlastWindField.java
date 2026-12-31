@@ -126,7 +126,7 @@ public final class BlastWindField {
             return Vec3.ZERO;
         }
 
-        double rHoriz = Math.hypot(rel.x(), rel.z());
+        double rHoriz = Math.sqrt(rel.x() * rel.x() + rel.z() * rel.z());
         double dirX = rHoriz > 1e-3 ? rel.x() / rHoriz : 0.0;
         double dirZ = rHoriz > 1e-3 ? rel.z() / rHoriz : 0.0;
         double hAbove = rel.y();

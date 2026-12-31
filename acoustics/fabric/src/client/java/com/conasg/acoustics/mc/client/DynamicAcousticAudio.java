@@ -13,6 +13,7 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Util;
 import net.minecraft.util.valueproviders.ConstantFloat;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,7 +23,9 @@ import java.nio.ByteOrder;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 /**
  * Bridges {@link ExplosionAudioSynthesizer}'s pure-Java mono 44.1 kHz PCM waveforms (and optional
@@ -52,6 +55,7 @@ public final class DynamicAcousticAudio {
      */
     public static double playDirect(
             AcousticEventSpec spec,
+            Supplier<short[]> waveform,
             double distBlocks,
             double receivedSplDb,
             OpenAlEfxManager.EfxParams efxParams) {
@@ -98,9 +102,7 @@ public final class DynamicAcousticAudio {
             }
         }
 
-        short[] pcm = spec.isKineticSlam()
-                ? ExplosionAudioSynthesizer.synthesizeKineticSlam(spec.energyMJ(), distBlocks, spec.seed())
-                : ExplosionAudioSynthesizer.synthesizeDirect(spec.energyMJ(), distBlocks, spec.seed());
+        short[] pcm = waveform.get();
         double durSec = (double) pcm.length / ExplosionAudioSynthesizer.SAMPLE_RATE;
 
         playProceduralBuffer(
@@ -162,6 +164,7 @@ public final class DynamicAcousticAudio {
      */
     public static double playReflection(
             AcousticEventSpec spec,
+            short[] pcm,
             ReflectionTap tap,
             double directReceivedSplDb,
             double listenerToReflectorDist,
@@ -179,9 +182,6 @@ public final class DynamicAcousticAudio {
             return 0.0;
         }
 
-        long reflSeed = spec.seed() ^ Double.doubleToLongBits(tap.bearingDeg()) ^ 0x517C_C1B7_2722_0A95L;
-        short[] pcm = ExplosionAudioSynthesizer.synthesizeReflection(
-                spec.energyMJ(), tap.totalPathBlocks(), tap.lowPassCutoffHz(), reflSeed);
         double durSec = (double) pcm.length / ExplosionAudioSynthesizer.SAMPLE_RATE;
 
         int attenDist = Math.max(256, (int) Math.ceil(listenerToReflectorDist * 6.0));
@@ -196,6 +196,23 @@ public final class DynamicAcousticAudio {
                 tap.reflectionX(), tap.reflectionY(), tap.reflectionZ(),
                 efxParams);
         return durSec;
+    }
+
+    /** Works out the sound of an explosion on another thread, as that takes longer than a frame may. */
+    static CompletableFuture<short[]> prepareDirect(AcousticEventSpec spec, double distBlocks) {
+        return CompletableFuture.supplyAsync(() -> synthesize(spec, distBlocks), Util.backgroundExecutor());
+    }
+
+    static short[] synthesize(AcousticEventSpec spec, double distBlocks) {
+        return spec.isKineticSlam()
+                ? ExplosionAudioSynthesizer.synthesizeKineticSlam(spec.energyMJ(), distBlocks, spec.seed())
+                : ExplosionAudioSynthesizer.synthesizeDirect(spec.energyMJ(), distBlocks, spec.seed());
+    }
+
+    static CompletableFuture<short[]> prepareReflection(AcousticEventSpec spec, ReflectionTap tap) {
+        long reflSeed = spec.seed() ^ Double.doubleToLongBits(tap.bearingDeg()) ^ 0x517C_C1B7_2722_0A95L;
+        return CompletableFuture.supplyAsync(() -> ExplosionAudioSynthesizer.synthesizeReflection(
+                spec.energyMJ(), tap.totalPathBlocks(), tap.lowPassCutoffHz(), reflSeed), Util.backgroundExecutor());
     }
 
     private static void playProceduralBuffer(

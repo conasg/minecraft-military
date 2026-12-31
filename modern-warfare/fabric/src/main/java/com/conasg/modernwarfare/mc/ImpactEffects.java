@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.modernwarfare.core.vehicle.CrashSite;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
 import com.conasg.modernwarfare.core.warhead.NuclearSubtype;
@@ -259,7 +260,7 @@ public final class ImpactEffects {
                 }
                 int x = baseX + dx;
                 int z = baseZ + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) {
+                if (!LoadedLand.has(level, x >> 4, z >> 4)) {
                     continue;
                 }
                 double keepChance = 0.85 - 0.55 * (horizDist / Math.max(0.5, radius));

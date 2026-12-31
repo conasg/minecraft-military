@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.effects;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.modernwarfare.mc.DelayedEffects;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.overpressure.core.physics.BlastPhysics;
@@ -109,7 +110,7 @@ public final class BlastEffects {
                 centre.getX() + r, maxY, centre.getZ() + r)) {
             double distance = Math.sqrt(pos.distToCenterSqr(blast.x, blast.y, blast.z));
             if (distance > radius * (1 - WINDOW_EDGE_JITTER * random.nextDouble())
-                    || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+                    || !LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)) {
                 continue;
             }
             BlockState state = level.getBlockState(pos);

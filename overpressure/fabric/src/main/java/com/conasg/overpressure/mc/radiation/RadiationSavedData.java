@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.radiation;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.mc.Overpressure;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -151,7 +152,7 @@ public final class RadiationSavedData extends SavedData {
             cursor.set(e.posLong());
 
             // Auto-clean if the block was destroyed by an explosion, piston, fire, or player
-            if (level.hasChunk(cursor.getX() >> 4, cursor.getZ() >> 4) && level.isEmptyBlock(cursor)) {
+            if (LoadedLand.has(level, cursor.getX() >> 4, cursor.getZ() >> 4) && level.isEmptyBlock(cursor)) {
                 it.remove();
                 changed = true;
                 continue;

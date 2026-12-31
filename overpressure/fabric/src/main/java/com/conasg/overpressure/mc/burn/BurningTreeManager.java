@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.burn;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.sim.TreeBurnSolver;
 import com.conasg.overpressure.core.sim.TreeBurnSolver.BurnBlockKind;
@@ -100,7 +101,7 @@ public final class BurningTreeManager {
 
         int state(ServerLevel level, int node, BlockPos.MutableBlockPos scratch) {
             scratch.set(nodeKeys[node]);
-            if (!level.hasChunk(scratch.getX() >> 4, scratch.getZ() >> 4)) {
+            if (!LoadedLand.has(level, scratch.getX() >> 4, scratch.getZ() >> 4)) {
                 return LiveQuery.GONE;
             }
             BlockState state = level.getBlockState(scratch);
@@ -266,7 +267,7 @@ public final class BurningTreeManager {
         int leaves = 0;
         for (BlockCoord c : tree.analysis.ownedCanopyLeaves) {
             scratch.set(c.x(), c.y(), c.z());
-            if (level.hasChunk(c.x() >> 4, c.z() >> 4) && level.getBlockState(scratch).is(BlockTags.LEAVES)) {
+            if (LoadedLand.has(level, c.x() >> 4, c.z() >> 4) && level.getBlockState(scratch).is(BlockTags.LEAVES)) {
                 leaves++;
             }
         }
@@ -354,9 +355,12 @@ public final class BurningTreeManager {
 
     /** Replace a burned-through log with a flame if one can stand there, otherwise air. */
     private static void burnAway(ServerLevel level, BlockPos pos) {
-        level.removeBlock(pos, false);
+        LoadedLand.clear(level, pos);
+        if (level.getRandom().nextInt(2) != 0 || !LoadedLand.hasAround(level, pos)) {
+            return;
+        }
         BlockState fire = BaseFireBlock.getState(level, pos);
-        if (level.getRandom().nextInt(2) == 0 && fire.canSurvive(level, pos)) {
+        if (fire.canSurvive(level, pos)) {
             level.setBlock(pos, fire, Block.UPDATE_ALL);
         }
     }
@@ -408,7 +412,7 @@ public final class BurningTreeManager {
      * keeps burning top-down. Purely local: the dependent is always adjacent to the blocked log.
      */
     static void climbFireToward(ServerLevel level, BlockPos dependentPos) {
-        if (!level.hasChunk(dependentPos.getX() >> 4, dependentPos.getZ() >> 4)
+        if (!LoadedLand.hasAround(level, dependentPos)
                 || level.isRainingAt(dependentPos.above())) {
             return;
         }
@@ -460,7 +464,7 @@ public final class BurningTreeManager {
                 int removed = 0;
                 while (task.cursor < task.leaves.length && removed < LEAVES_PER_TREE_BURST && budget > 0) {
                     scratch.set(task.leaves[task.cursor++]);
-                    if (!level.hasChunk(scratch.getX() >> 4, scratch.getZ() >> 4)) {
+                    if (!LoadedLand.has(level, scratch.getX() >> 4, scratch.getZ() >> 4)) {
                         continue;
                     }
                     BlockState state = level.getBlockState(scratch);
@@ -521,15 +525,19 @@ public final class BurningTreeManager {
     }
 
     private static void witherLeaf(ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!LoadedLand.hasAround(level, pos)) {
+            LoadedLand.clear(level, pos);
+            return;
+        }
         if (random.nextInt(7) == 0 && !level.isRainingAt(pos)) {
             BlockState fire = BaseFireBlock.getState(level, pos);
             if (fire.canSurvive(level, pos)) {
-                level.setBlockAndUpdate(pos, fire);
+                level.setBlock(pos, fire, LoadedLand.updateFlags(level, pos));
             } else {
-                level.removeBlock(pos, false);
+                LoadedLand.clear(level, pos);
             }
         } else {
-            level.removeBlock(pos, false);
+            LoadedLand.clear(level, pos);
         }
         if (random.nextInt(2) == 0) {
             level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,

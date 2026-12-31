@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.radiation;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.sim.CraterRaytracer;
 import com.conasg.overpressure.mc.OverpressureConfig;
@@ -193,7 +194,7 @@ public final class RadiationManager {
                 }
                 int x = ox + dx;
                 int z = oz + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) {
+                if (!LoadedLand.has(level, x >> 4, z >> 4)) {
                     continue;
                 }
                 int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
@@ -264,15 +265,15 @@ public final class RadiationManager {
                 int z = oz + dz;
                 int cx = x >> 4;
                 int cz = z >> 4;
-                if (!level.hasChunk(cx, cz)) {
+                if (!LoadedLand.has(level, cx, cz)) {
                     continue;
                 }
                 // Feather fallout ash smoothly over the last 16 blocks before any unloaded chunk edge
                 int edgeDist = 16;
-                if (!level.hasChunk(cx - 1, cz)) edgeDist = Math.min(edgeDist, x & 15);
-                if (!level.hasChunk(cx + 1, cz)) edgeDist = Math.min(edgeDist, 15 - (x & 15));
-                if (!level.hasChunk(cx, cz - 1)) edgeDist = Math.min(edgeDist, z & 15);
-                if (!level.hasChunk(cx, cz + 1)) edgeDist = Math.min(edgeDist, 15 - (z & 15));
+                if (!LoadedLand.has(level, cx - 1, cz)) edgeDist = Math.min(edgeDist, x & 15);
+                if (!LoadedLand.has(level, cx + 1, cz)) edgeDist = Math.min(edgeDist, 15 - (x & 15));
+                if (!LoadedLand.has(level, cx, cz - 1)) edgeDist = Math.min(edgeDist, z & 15);
+                if (!LoadedLand.has(level, cx, cz + 1)) edgeDist = Math.min(edgeDist, 15 - (z & 15));
                 double edgeFeather = edgeDist >= 16 ? 1.0 : (edgeDist / 16.0);
 
                 // Distance-amplified angular & spatial noise + downwind plume stretch
@@ -389,7 +390,7 @@ public final class RadiationManager {
                         continue;
                     }
                     p.set(ox + dx, oy + dy, oz + dz);
-                    if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) {
+                    if (!LoadedLand.has(level, p.getX() >> 4, p.getZ() >> 4)) {
                         continue;
                     }
                     BlockState st = level.getBlockState(p);
@@ -573,7 +574,7 @@ public final class RadiationManager {
                             continue;
                         }
                         bp.set(ox + dx, oy + dy, oz + dz);
-                        if (!level.hasChunk(bp.getX() >> 4, bp.getZ() >> 4)) {
+                        if (!LoadedLand.has(level, bp.getX() >> 4, bp.getZ() >> 4)) {
                             continue;
                         }
                         float inh = getInherentBlockRate(level.getBlockState(bp));
@@ -632,7 +633,7 @@ public final class RadiationManager {
             int maxRSq = EXPOSURE_RADIUS * EXPOSURE_RADIUS;
             for (int cx = pcx - 1; cx <= pcx + 1; cx++) {
                 for (int cz = pcz - 1; cz <= pcz + 1; cz++) {
-                    if (!level.hasChunk(cx, cz)) {
+                    if (!LoadedLand.has(level, cx, cz)) {
                         continue;
                     }
                     LevelChunk chunk = level.getChunk(cx, cz);
@@ -769,7 +770,7 @@ public final class RadiationManager {
             int pcz = player.blockPosition().getZ() >> 4;
             for (int cx = pcx - 2; cx <= pcx + 2; cx++) {
                 for (int cz = pcz - 2; cz <= pcz + 2; cz++) {
-                    if (!level.hasChunk(cx, cz)) {
+                    if (!LoadedLand.has(level, cx, cz)) {
                         continue;
                     }
                     for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
@@ -826,7 +827,7 @@ public final class RadiationManager {
                 continue;
             }
             cursor.set(bx, by, bz);
-            if (!level.hasChunk(bx >> 4, bz >> 4)) {
+            if (!LoadedLand.has(level, bx >> 4, bz >> 4)) {
                 continue;
             }
             BlockState st = level.getBlockState(cursor);

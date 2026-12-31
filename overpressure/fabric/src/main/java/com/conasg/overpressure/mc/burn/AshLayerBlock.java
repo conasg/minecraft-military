@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.burn;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -50,7 +51,7 @@ public class AshLayerBlock extends SnowLayerBlock {
             return;
         }
         int layers = state.getValue(LAYERS);
-        level.removeBlock(pos, false);
+        LoadedLand.clear(level, pos);
         BlockPos landed = AshSettling.settle(level, pos, this, layers, random);
         onSettled(level, pos, landed);
     }
@@ -65,7 +66,7 @@ public class AshLayerBlock extends SnowLayerBlock {
         if (layers > 1) {
             level.setBlock(pos, state.setValue(LAYERS, layers - 1), Block.UPDATE_CLIENTS);
         } else {
-            level.removeBlock(pos, false);
+            LoadedLand.clear(level, pos);
             onFullyWeathered(level, pos);
         }
     }

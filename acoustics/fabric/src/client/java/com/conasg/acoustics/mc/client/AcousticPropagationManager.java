@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
+import org.jetbrains.annotations.Nullable;
+import java.util.concurrent.CompletableFuture;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
@@ -51,6 +53,14 @@ public final class AcousticPropagationManager {
         public double currentDistBlocks;
         public double remainingEtaSeconds;
         public double estimatedSplDb;
+        /** The sound itself, worked out while it is still on its way. */
+        @Nullable
+        private CompletableFuture<short[]> waveform;
+
+        private short[] soundAt(double dist) {
+            CompletableFuture<short[]> made = waveform;
+            return made == null || made.isCompletedExceptionally() ? DynamicAcousticAudio.synthesize(spec, dist) : made.join();
+        }
 
         InFlightWavefront(int eventId, AcousticEventSpec spec, AcousticLod lod, long startTick,
                           double dist, double etaSec, double estDb) {
@@ -72,6 +82,8 @@ public final class AcousticPropagationManager {
         final double directReceivedSplDb;
         final double triggerTick;
         final double priority;
+        @Nullable
+        private CompletableFuture<short[]> waveform;
 
         PendingReflection(int eventId, AcousticEventSpec spec, ReflectionTap tap,
                           double directReceivedSplDb, double triggerTick) {
@@ -128,6 +140,10 @@ public final class AcousticPropagationManager {
 
     private static final List<InFlightWavefront> IN_FLIGHT = new ArrayList<>();
     private static final List<PendingReflection> PENDING_REFLECTIONS = new ArrayList<>();
+    /** Echoes that are due, but still being worked out. */
+    private static final List<PendingReflection> MAKING_REFLECTIONS = new ArrayList<>();
+    private static final double PREPARE_SECONDS = 1.5;
+    private static final double LATEST_SECONDS = 0.1;
     private static final List<ActiveReflectionVoice> ACTIVE_REFLECTION_VOICES = new ArrayList<>();
     private static final List<VoiceTelemetry> RECENT_VOICES = new ArrayList<>();
     private static final List<DebugBounceRay> DEBUG_BOUNCE_RAYS = new ArrayList<>();
@@ -319,11 +335,19 @@ public final class AcousticPropagationManager {
             wf.remainingEtaSeconds = Math.max(0.0, remainingSec);
             wf.estimatedSplDb = AcousticPhysics.receivedSplDb(wf.spec, dist);
 
-            if (remainingSec <= 0.0) {
+            if (wf.waveform == null && remainingSec <= PREPARE_SECONDS && wf.spec.usesProceduralSynthesis()
+                    && wf.estimatedSplDb >= AcousticPhysics.AUDIBILITY_THRESHOLD_DB) {
+                wf.waveform = DynamicAcousticAudio.prepareDirect(wf.spec, dist);
+            }
+            // For something very close there may be no time to prepare. A moment late is better than a frozen picture
+            boolean ready = wf.waveform == null || wf.waveform.isDone() || remainingSec < -LATEST_SECONDS;
+            if (remainingSec <= 0.0 && ready) {
                 wfIt.remove();
                 onWavefrontArrived(level, listener, wf);
             }
         }
+
+        playFinishedReflections(listener);
 
         // 4. Trigger due directional slap-back reflections under the global 14-voice cap
         if (!PENDING_REFLECTIONS.isEmpty()) {
@@ -339,10 +363,26 @@ public final class AcousticPropagationManager {
             if (!due.isEmpty()) {
                 due.sort(Comparator.comparingDouble((PendingReflection p) -> p.priority).reversed());
                 for (PendingReflection pr : due) {
-                    if (ACTIVE_REFLECTION_VOICES.size() >= MAX_CONCURRENT_REFLECTION_VOICES) {
+                    if (ACTIVE_REFLECTION_VOICES.size() + MAKING_REFLECTIONS.size() >= MAX_CONCURRENT_REFLECTION_VOICES) {
                         break;
                     }
-                    spawnReflectionVoice(listener, pr);
+                    pr.waveform = DynamicAcousticAudio.prepareReflection(pr.spec, pr.tap);
+                    MAKING_REFLECTIONS.add(pr);
+                }
+            }
+        }
+    }
+
+    /** Plays the echoes whose sound is worked out by now, a tick or so after they were due. */
+    private static void playFinishedReflections(Vec3 listener) {
+        Iterator<PendingReflection> it = MAKING_REFLECTIONS.iterator();
+        while (it.hasNext()) {
+            PendingReflection pr = it.next();
+            CompletableFuture<short[]> waveform = pr.waveform;
+            if (waveform != null && waveform.isDone()) {
+                it.remove();
+                if (!waveform.isCompletedExceptionally()) {
+                    spawnReflectionVoice(listener, pr, waveform.join());
                 }
             }
         }
@@ -369,7 +409,7 @@ public final class AcousticPropagationManager {
         OpenAlEfxManager.EfxParams efxParams = new OpenAlEfxManager.EfxParams(
                 lpGain, lpGainHf, (float) cutoffHz, occlusion, cachedIndoorEnclosure);
 
-        double durSec = DynamicAcousticAudio.playDirect(wf.spec, dist, rxDb, efxParams);
+        double durSec = DynamicAcousticAudio.playDirect(wf.spec, () -> wf.soundAt(dist), dist, rxDb, efxParams);
         if (durSec <= 0.0) {
             return;
         }
@@ -401,7 +441,7 @@ public final class AcousticPropagationManager {
         }
     }
 
-    private static void spawnReflectionVoice(Vec3 listener, PendingReflection pr) {
+    private static void spawnReflectionVoice(Vec3 listener, PendingReflection pr, short[] waveform) {
         ReflectionTap tap = pr.tap;
         double listenerToBounce = Math.sqrt(
                 (tap.reflectionX() - listener.x) * (tap.reflectionX() - listener.x)
@@ -413,7 +453,7 @@ public final class AcousticPropagationManager {
                 1.0f, lpGainHf, (float) tap.lowPassCutoffHz(), 0.0f, cachedIndoorEnclosure * 0.4f);
 
         double durSec = DynamicAcousticAudio.playReflection(
-                pr.spec, tap, pr.directReceivedSplDb, listenerToBounce, efxParams);
+                pr.spec, waveform, tap, pr.directReceivedSplDb, listenerToBounce, efxParams);
         if (durSec <= 0.0) {
             return;
         }
@@ -571,6 +611,7 @@ public final class AcousticPropagationManager {
     public static void clearTelemetryAndActive() {
         IN_FLIGHT.clear();
         PENDING_REFLECTIONS.clear();
+        MAKING_REFLECTIONS.clear();
         ACTIVE_REFLECTION_VOICES.clear();
         RECENT_VOICES.clear();
         DEBUG_BOUNCE_RAYS.clear();

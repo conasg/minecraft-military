@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.engine;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.math.Vec3;
 import com.conasg.overpressure.core.sim.FuelAirField;
 import com.conasg.overpressure.core.spec.BlastProfile;
@@ -104,7 +105,7 @@ public final class OverpressureEngine {
         Vec3 o = spec.origin();
         net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos(
                 net.minecraft.util.Mth.floor(o.x()), net.minecraft.util.Mth.floor(o.y()), net.minecraft.util.Mth.floor(o.z()));
-        if (!level.hasChunkAt(pos)) {
+        if (!LoadedLand.hasBlock(level, pos)) {
             return spec;
         }
         int startY = pos.getY();

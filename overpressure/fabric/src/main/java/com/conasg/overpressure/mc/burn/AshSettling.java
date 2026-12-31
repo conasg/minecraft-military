@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.burn;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.mc.radiation.OverpressureItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -71,7 +72,7 @@ public final class AshSettling {
             int offset = random.nextInt(4);
             for (int k = 0; k < 4; k++) {
                 BlockPos side = start.relative(HORIZONTAL[(offset + k) & 3]);
-                if (level.hasChunk(side.getX() >> 4, side.getZ() >> 4) && fallsThrough(level.getBlockState(side))) {
+                if (LoadedLand.has(level, side.getX() >> 4, side.getZ() >> 4) && fallsThrough(level.getBlockState(side))) {
                     from = side;
                     break;
                 }
@@ -91,7 +92,7 @@ public final class AshSettling {
     private static BlockPos fall(
             ServerLevel level, BlockPos start, Block ashBlock, int layers,
             RandomSource random, int spillsLeft, boolean probabilistic) {
-        if (layers <= 0 || !level.hasChunk(start.getX() >> 4, start.getZ() >> 4)) {
+        if (layers <= 0 || !LoadedLand.has(level, start.getX() >> 4, start.getZ() >> 4)) {
             return null;
         }
         BlockPos.MutableBlockPos cur = start.mutable();
@@ -139,7 +140,7 @@ public final class AshSettling {
             }
         }
         if (added > 0) {
-            level.setBlock(pos, existing.setValue(AshLayerBlock.LAYERS, height + added), Block.UPDATE_ALL);
+            level.setBlock(pos, existing.setValue(AshLayerBlock.LAYERS, height + added), LoadedLand.updateFlags(level, pos));
         }
         if (rejected > 0 && probabilistic) {
             spill(level, pos, existing.getBlock(), rejected, random, spillsLeft);
@@ -173,7 +174,7 @@ public final class AshSettling {
         if (!ash.canSurvive(level, pos)) {
             return null;
         }
-        level.setBlock(pos, ash, Block.UPDATE_ALL);
+        level.setBlock(pos, ash, LoadedLand.updateFlags(level, pos));
         if (rejected > 0 && probabilistic) {
             spill(level, pos, ashBlock, rejected, random, spillsLeft);
         }

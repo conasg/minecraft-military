@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.engine;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.acoustics.mc.AcousticsServer;
 import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.math.Vec3;
@@ -79,6 +80,12 @@ final class ActiveBlastJob {
     private static final int GAS_MAX_STEPS = 85; // ~25 seconds of lingering gas cloud
     /** Max server ticks (2.0s) to wait for async BLAST chunk-ticket loading on un-prewarmed distant detonations. */
     private static final int MAX_CHUNK_WAIT_TICKS = 40;
+    /**
+     * The land of the crater itself is worth a longer wait, or it would end in a straight wall. In real time, as making land
+     * takes as long however fast the game's own clock runs.
+     */
+    private static final long MAX_CRATER_WAIT_NANOS = 10_000_000_000L;
+    private static final double CRATER_AND_RIM = 1.5;
 
     private record PromptSolveResult(
             CraterRaytracer.TraceResult crater,
@@ -111,6 +118,7 @@ final class ActiveBlastJob {
     private final int readyCheckRadiusBlocks;
     private boolean awaitingChunks = false;
     private int chunkWaitTicks = 0;
+    private long waitingSince;
     private SubChunkSnapshotView snapshot;
     /** Spread of the ignited fuel mist; only thermobaric warheads have one. */
     @Nullable
@@ -228,11 +236,10 @@ final class ActiveBlastJob {
 
         if (chunkTicketRadius > 0) {
             BlastChunkTickets.keepLoaded(level, originChunk, chunkTicketRadius);
-            boolean originLoaded = level.getChunkSource().getChunkNow(originChunk.x(), originChunk.z()) != null;
-            if (!originLoaded) {
-                // Un-prewarmed distant detonation: background async chunk load is now in flight via
-                // the BLAST ticket. Defer snapshot & solvers until the blast footprint loads (or
-                // MAX_CHUNK_WAIT_TICKS elapses), keeping the main server thread stall-free.
+            if (!isCraterLoaded()) {
+                // Land that is not ready: it is being loaded or made by now, thanks to the BLAST ticket. Looking at it before
+                // that is done would stop the whole server.
+                this.waitingSince = System.nanoTime();
                 this.awaitingChunks = true;
                 return;
             }
@@ -417,6 +424,12 @@ final class ActiveBlastJob {
     }
 
     /** Blocks up to {@code timeoutMs} for off-thread solvers to finish (intended for headless GameTests). */
+    private boolean isCraterLoaded() {
+        int reach = (int) Math.ceil(Math.max(16.0, radii.craterRadiusSoil() * CRATER_AND_RIM));
+        return BlastChunkTickets.areBlastChunksLoaded(level, (int) Math.floor(spec.origin().x()),
+                (int) Math.floor(spec.origin().z()), Math.min(readyCheckRadiusBlocks, reach));
+    }
+
     void awaitSolvers(long timeoutMs) {
         if (awaitingChunks || promptFuture == null || wavefrontOnlyFuture == null || wavefrontEffectsFuture == null) {
             return;
@@ -458,8 +471,9 @@ final class ActiveBlastJob {
             }
             int ox = (int) Math.floor(spec.origin().x());
             int oz = (int) Math.floor(spec.origin().z());
-            if (chunkWaitTicks >= MAX_CHUNK_WAIT_TICKS
-                    || BlastChunkTickets.areBlastChunksLoaded(level, ox, oz, readyCheckRadiusBlocks)) {
+            if (BlastChunkTickets.areBlastChunksLoaded(level, ox, oz, readyCheckRadiusBlocks)
+                    || (chunkWaitTicks >= MAX_CHUNK_WAIT_TICKS && isCraterLoaded())
+                    || System.nanoTime() - waitingSince > MAX_CRATER_WAIT_NANOS) {
                 awaitingChunks = false;
                 beginDetonation();
             }
@@ -1108,7 +1122,7 @@ final class ActiveBlastJob {
         for (ThermitePiece piece : thermite) {
             boolean lay = piece.isLying();
             piece.tick(around);
-            if (!piece.isBurning() || !level.hasChunkAt(BlockPos.containing(piece.at().x(), piece.at().y(), piece.at().z()))) {
+            if (!piece.isBurning() || !LoadedLand.hasBlock(level, BlockPos.containing(piece.at().x(), piece.at().y(), piece.at().z()))) {
                 continue;
             }
             if (piece.isLying() && (!lay || piece.age() % RELIGHTS == 0)) {

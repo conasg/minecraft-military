@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.modernwarfare.core.obstacle.TankTrap;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.Ground;
@@ -66,7 +67,7 @@ public final class VehicleGround {
         Box hull = VehicleBody.worldBounds(state.rotation(), state.position(), spec.bounds()).grow(4 + state.velocity().length() * 0.05);
         for (int x = (int) Math.floor(hull.minX()) >> 4; x <= (int) Math.floor(hull.maxX()) >> 4; x++) {
             for (int z = (int) Math.floor(hull.minZ()) >> 4; z <= (int) Math.floor(hull.maxZ()) >> 4; z++) {
-                if (!level.hasChunk(x, z)) {
+                if (!LoadedLand.has(level, x, z)) {
                     continue;
                 }
                 var chunk = level.getChunk(x, z);

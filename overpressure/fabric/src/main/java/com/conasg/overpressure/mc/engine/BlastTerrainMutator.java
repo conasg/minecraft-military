@@ -1,5 +1,6 @@
 package com.conasg.overpressure.mc.engine;
 
+import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.overpressure.core.math.BlockCoord;
 import com.conasg.overpressure.core.sim.CraterGeologyPlanner;
 import com.conasg.overpressure.core.sim.TreeBlastPlanner;
@@ -65,7 +66,7 @@ final class BlastTerrainMutator {
 
     void evaporateWater(BlockCoord wc) {
         BlockPos pos = new BlockPos(wc.x(), wc.y(), wc.z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                 || !canModify(pos, BlastModificationKind.WATER_EVAPORATE)) {
             return;
         }
@@ -81,7 +82,7 @@ final class BlastTerrainMutator {
 
     void thawLakeIce(BlockCoord ic) {
         BlockPos pos = new BlockPos(ic.x(), ic.y(), ic.z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                 || !canModify(pos, BlastModificationKind.WATER_EVAPORATE)) {
             return;
         }
@@ -102,7 +103,7 @@ final class BlastTerrainMutator {
 
     void excavateCraterBlock(BlockCoord coord, int setFlags) {
         BlockPos pos = new BlockPos(coord.x(), coord.y(), coord.z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                 || !canModify(pos, BlastModificationKind.CRATER_EXCAVATE)) {
             return;
         }
@@ -110,7 +111,7 @@ final class BlastTerrainMutator {
         if (!state.isAir() && !BlockMaterialMapper.classify(state).isIndestructible()) {
             boolean wasFallout = state.is(OverpressureItems.FALLOUT_ASH);
             boolean touchesFluid = hasAdjacentFluid(pos);
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid ? Block.UPDATE_ALL : setFlags);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), touchesFluid || setFlags == Block.UPDATE_ALL ? LoadedLand.updateFlags(level, pos) : setFlags);
             cookOff(pos, state);
             if (wasFallout) {
                 RadiationSavedData.get(level).clearBlock(pos);
@@ -133,7 +134,7 @@ final class BlastTerrainMutator {
 
     void shatterFragileBlock(WavefrontSolver.FragileHit hit, boolean hugeFragile) {
         BlockPos pos = new BlockPos(hit.pos().x(), hit.pos().y(), hit.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                 || !canModify(pos, BlastModificationKind.FRAGILE_SHATTER)) {
             return;
         }
@@ -156,7 +157,7 @@ final class BlastTerrainMutator {
         } else if (BlockMaterialMapper.classify(state).breaksUnderPressure()
                 // Rubble the crater made of part of a wall goes down with the rest of it
                 || state.getBlock() instanceof FallingBlock) {
-            if (hugeFragile) {
+            if (hugeFragile || !LoadedLand.hasAround(level, pos)) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), BULK_SET_FLAGS);
             } else {
                 level.destroyBlock(pos, false);
@@ -170,7 +171,7 @@ final class BlastTerrainMutator {
 
     void applyFloorAlteration(CraterGeologyPlanner.FloorAlteration alt) {
         BlockPos pos = new BlockPos(alt.pos().x(), alt.pos().y(), alt.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                 || !canModify(pos, BlastModificationKind.CRATER_FLOOR_ALTER)) {
             return;
         }
@@ -193,13 +194,13 @@ final class BlastTerrainMutator {
             case SCORCHED_SOIL -> h < 55 ? Blocks.COARSE_DIRT.defaultBlockState()
                     : (h < 85 ? Blocks.PODZOL.defaultBlockState() : Blocks.ROOTED_DIRT.defaultBlockState());
         };
-        int flags = alt.kind() == CraterGeologyPlanner.FloorKind.MOLTEN_LAVA ? Block.UPDATE_ALL : BULK_SET_FLAGS;
+        int flags = alt.kind() == CraterGeologyPlanner.FloorKind.MOLTEN_LAVA ? LoadedLand.updateFlags(level, pos) : BULK_SET_FLAGS;
         level.setBlock(pos, next, flags);
     }
 
     void applyRimPlacement(CraterGeologyPlanner.RimPlacement rim) {
         BlockPos pos = new BlockPos(rim.pos().x(), rim.pos().y(), rim.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)) {
             return;
         }
         for (int drop = 0; drop < 6; drop++) {
@@ -250,7 +251,7 @@ final class BlastTerrainMutator {
 
     void applySurfaceScorch(CraterGeologyPlanner.SurfaceScorch sc) {
         BlockPos pos = new BlockPos(sc.pos().x(), sc.pos().y(), sc.pos().z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                 || !canModify(pos, BlastModificationKind.SURFACE_SCORCH)) {
             return;
         }
@@ -319,7 +320,7 @@ final class BlastTerrainMutator {
                             .setValue(RotatedPillarBlock.AXIS, axis);
                 } else {
                     BlockPos srcPos = new BlockPos(fell.sourceLogPos().x(), fell.sourceLogPos().y(), fell.sourceLogPos().z());
-                    BlockState srcState = level.hasChunk(srcPos.getX() >> 4, srcPos.getZ() >> 4)
+                    BlockState srcState = LoadedLand.has(level, srcPos.getX() >> 4, srcPos.getZ() >> 4)
                             ? level.getBlockState(srcPos)
                             : Blocks.OAK_LOG.defaultBlockState();
                     if (!"wood_log".equals(BlockMaterialMapper.classify(srcState).id())) {
@@ -336,7 +337,7 @@ final class BlastTerrainMutator {
 
         for (BlockCoord c : action.blocksToRemove()) {
             BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+            if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                     || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
                 continue;
             }
@@ -350,11 +351,11 @@ final class BlastTerrainMutator {
 
         if (!action.logsToChar().isEmpty()) {
             BlockPos rootPos = new BlockPos(action.rootPos().x(), action.rootPos().y(), action.rootPos().z());
-            boolean rootGrounded = level.hasChunk(rootPos.getX() >> 4, rootPos.getZ() >> 4)
+            boolean rootGrounded = LoadedLand.has(level, rootPos.getX() >> 4, rootPos.getZ() >> 4)
                     && level.getBlockState(rootPos.below()).isSolid();
             for (BlockCoord c : action.logsToChar()) {
                 BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-                if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                         || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
                     continue;
                 }
@@ -380,7 +381,7 @@ final class BlastTerrainMutator {
 
         for (BlockCoord c : action.logsToStrip()) {
             BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
-            if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+            if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                     || !canModify(pos, BlastModificationKind.TREE_DAMAGE)) {
                 continue;
             }
@@ -399,7 +400,7 @@ final class BlastTerrainMutator {
             for (int i = 0; i < action.felledLogs().size(); i++) {
                 TreeBlastPlanner.FelledLogPlacement fell = action.felledLogs().get(i);
                 BlockPos target = new BlockPos(fell.targetPos().x(), fell.targetPos().y(), fell.targetPos().z());
-                if (!level.hasChunk(target.getX() >> 4, target.getZ() >> 4)
+                if (!LoadedLand.has(level, target.getX() >> 4, target.getZ() >> 4)
                         || !canModify(target, BlastModificationKind.TREE_DAMAGE)) {
                     continue;
                 }
@@ -436,11 +437,11 @@ final class BlastTerrainMutator {
 
     void tryPlaceFire(BlockCoord coord) {
         BlockPos pos = new BlockPos(coord.x(), coord.y(), coord.z());
-        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+        if (!LoadedLand.has(level, pos.getX() >> 4, pos.getZ() >> 4)
                 || !canModify(pos, BlastModificationKind.FIRE_IGNITE)) {
             return;
         }
-        if (!level.isEmptyBlock(pos)) {
+        if (!level.isEmptyBlock(pos) || !LoadedLand.hasAround(level, pos)) {
             return;
         }
         BlockState fire = BaseFireBlock.getState(level, pos);
@@ -451,6 +452,9 @@ final class BlastTerrainMutator {
 
     /** Like {@link #tryPlaceFire}, but hot enough to burn away the grass or snow that lies there. */
     void kindle(BlockPos pos) {
+        if (!LoadedLand.hasAround(level, pos)) {
+            return;
+        }
         BlockState there = level.getBlockState(pos);
         if (there.getBlock() instanceof BaseFireBlock || !there.getFluidState().isEmpty() || !(there.isAir() || there.canBeReplaced())
                 || !canModify(pos, BlastModificationKind.FIRE_IGNITE)) {
@@ -473,7 +477,7 @@ final class BlastTerrainMutator {
         }
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             BlockPos nPos = pos.relative(dir);
-            if (!level.hasChunk(nPos.getX() >> 4, nPos.getZ() >> 4)) {
+            if (!LoadedLand.has(level, nPos.getX() >> 4, nPos.getZ() >> 4)) {
                 continue;
             }
             BlockState nState = level.getBlockState(nPos);
@@ -489,6 +493,9 @@ final class BlastTerrainMutator {
     }
 
     private boolean hasAdjacentFluid(BlockPos pos) {
+        if (!LoadedLand.hasAround(level, pos)) {
+            return false; // the edge of the land that is there
+        }
         if (!level.getFluidState(pos.above()).isEmpty()) {
             return true;
         }
@@ -535,7 +542,7 @@ final class BlastTerrainMutator {
     private void clearTreeAttachments(BlockPos logPos) {
         for (Direction dir : Direction.values()) {
             BlockPos adj = logPos.relative(dir);
-            if (!level.hasChunk(adj.getX() >> 4, adj.getZ() >> 4)) {
+            if (!LoadedLand.hasAround(level, adj)) {
                 continue;
             }
             BlockState s = level.getBlockState(adj);
@@ -561,12 +568,12 @@ final class BlastTerrainMutator {
     }
 
     private void extinguishAdjacentFire(BlockPos center) {
-        if (!level.hasChunk(center.getX() >> 4, center.getZ() >> 4)) {
+        if (!LoadedLand.has(level, center.getX() >> 4, center.getZ() >> 4)) {
             return;
         }
         for (Direction dir : Direction.values()) {
             BlockPos n = center.relative(dir);
-            if (!level.hasChunk(n.getX() >> 4, n.getZ() >> 4)) {
+            if (!LoadedLand.has(level, n.getX() >> 4, n.getZ() >> 4)) {
                 continue;
             }
             BlockState st = level.getBlockState(n);

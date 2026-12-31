@@ -14,6 +14,8 @@ import com.conasg.modernengineering.mc.CableWorldManager;
 import com.conasg.modernengineering.mc.LevelTopologyContext;
 import com.conasg.modernengineering.mc.WirelessLinkRegistry;
 import com.conasg.modernengineering.mc.WirelessTransceiverBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -383,10 +385,12 @@ public final class EngineeringNetworkApi {
 
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
-                if (!level.hasChunk(cx, cz)) {
+                // Not hasChunk: that says yes to land still being made, and asking for it would stop the server
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
                     continue;
                 }
-                for (BlockEntity be : new ArrayList<>(level.getChunk(cx, cz).getBlockEntities().values())) {
+                for (BlockEntity be : new ArrayList<>(chunk.getBlockEntities().values())) {
                     if (be.isRemoved()) {
                         continue;
                     }
@@ -450,20 +454,32 @@ public final class EngineeringNetworkApi {
         int localR = (int) Math.min(40.0, Math.ceil(clampedR));
         int minY = Math.max(level.getMinY(), center.getY() - localR);
         int maxY = Math.min(level.getMaxY(), center.getY() + localR);
-        for (BlockPos p : BlockPos.betweenClosed(
-                center.getX() - localR, minY, center.getZ() - localR,
-                center.getX() + localR, maxY, center.getZ() + localR)) {
-            if (p.distSqr(center) > rSq || !level.hasChunkAt(p)) {
-                continue;
-            }
-            if (level.getBlockState(p).getBlock() instanceof com.conasg.modernengineering.mc.BreakerPanelBlock) {
-                BlockPos imm = p.immutable();
-                if (trippedBreakers.add(imm) && tryTripBreaker(level, imm)) {
-                    affected++;
+        for (int cx = (center.getX() - localR) >> 4; cx <= (center.getX() + localR) >> 4; cx++) {
+            for (int cz = (center.getZ() - localR) >> 4; cz <= (center.getZ() + localR) >> 4; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                for (int cy = minY >> 4; chunk != null && cy <= maxY >> 4; cy++) {
+                    // Nearly no part of the world has one, and each part knows which blocks it is made of
+                    if (!chunk.getSection(level.getSectionIndexFromSectionY(cy)).maybeHas(EngineeringNetworkApi::isBreaker)) {
+                        continue;
+                    }
+                    for (BlockPos p : BlockPos.betweenClosed(cx << 4, Math.max(minY, cy << 4), cz << 4,
+                            (cx << 4) + 15, Math.min(maxY, (cy << 4) + 15), (cz << 4) + 15)) {
+                        if (p.distSqr(center) <= Math.min(rSq, 3.0 * localR * localR) && isBreaker(chunk.getBlockState(p))) {
+                            BlockPos imm = p.immutable();
+                            if (Math.abs(p.getX() - center.getX()) <= localR && Math.abs(p.getZ() - center.getZ()) <= localR
+                                    && trippedBreakers.add(imm) && tryTripBreaker(level, imm)) {
+                                affected++;
+                            }
+                        }
+                    }
                 }
             }
         }
         return affected;
+    }
+
+    private static boolean isBreaker(BlockState state) {
+        return state.getBlock() instanceof com.conasg.modernengineering.mc.BreakerPanelBlock;
     }
 
     private static boolean tryTripBreaker(ServerLevel level, BlockPos pos) {
