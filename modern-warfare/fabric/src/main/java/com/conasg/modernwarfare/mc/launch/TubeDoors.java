@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
@@ -86,6 +87,29 @@ public final class TubeDoors {
     private boolean isClear(ServerLevel level) {
         BlockPos pos = tube.getBlockPos();
         return new LevelTerrainSampler(level).groundHeight(pos) <= pos.getY() + 1 && shutAbove(level).isEmpty();
+    }
+
+    /** How likely a round gets out if this tube is chosen now. */
+    public LaunchGate.Outlook outlook(ServerLevel level) {
+        return gate.outlook(isCovered(level));
+    }
+
+    /** Whether anything is above that this tube cannot open. */
+    private boolean isCovered(ServerLevel level) {
+        BlockPos pos = tube.getBlockPos();
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        BlockPos.MutableBlockPos at = pos.mutable();
+        for (int y = pos.getY() + 1; y < top; y++) {
+            BlockState state = level.getBlockState(at.setY(y));
+            if (state.getBlock() instanceof TrapDoorBlock) {
+                if (y > pos.getY() + REACH && !state.getValue(TrapDoorBlock.OPEN)) {
+                    return true;
+                }
+            } else if (Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(state)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The shut doors in the column above. */

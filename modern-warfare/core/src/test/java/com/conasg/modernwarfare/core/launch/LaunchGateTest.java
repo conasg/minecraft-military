@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.conasg.modernwarfare.core.launch.LaunchGate.Answer;
+import com.conasg.modernwarfare.core.launch.LaunchGate.Outlook;
 import org.junit.jupiter.api.Test;
 
 class LaunchGateTest {
@@ -65,5 +66,21 @@ class LaunchGateTest {
         }
         gate.tick(true);
         assertFalse(gate.isStuck());
+    }
+
+    @Test
+    void aTubeThatFailedComesLastUntilItIsClear() {
+        assertEquals(Outlook.FREE, gate.outlook(false));
+        assertEquals(Outlook.COVERED, gate.outlook(true), "a piston may still move it");
+        for (int i = 0; i < LaunchGate.GIVE_UP_TICKS + LaunchGate.RETRY_TICKS; i++) {
+            gate.ask(false);
+            gate.tick(false);
+        }
+        assertFalse(gate.isStuck(), "it may try again by now");
+        assertEquals(Outlook.FAILED, gate.outlook(true), "but others go first");
+        assertEquals(Outlook.FREE, gate.outlook(false), "as soon as the cover is gone it is as good as any");
+        gate.ask(true);
+        assertEquals(Outlook.COVERED, gate.outlook(true));
+        assertTrue(Outlook.FREE.compareTo(Outlook.COVERED) < 0 && Outlook.COVERED.compareTo(Outlook.FAILED) < 0);
     }
 }

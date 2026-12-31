@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.launch.LaunchGate;
 import com.conasg.modernwarfare.mc.airdefense.GunCover;
 import com.conasg.modernwarfare.mc.radar.ScopeBlip;
 import net.minecraft.core.BlockPos;
@@ -263,6 +264,7 @@ final class PanelAirDefenseCoordinator {
     private static BatteryBlockEntity pickBestBattery(ServerLevel server, List<RadarBlockEntity> radars,
                                                       List<BatteryBlockEntity> batteries, int trackId) {
         BatteryBlockEntity best = null;
+        LaunchGate.Outlook bestOutlook = LaunchGate.Outlook.FAILED;
         double bestScore = Double.POSITIVE_INFINITY;
         for (BatteryBlockEntity battery : batteries) {
             double t = battery.manualInterceptTime(server, radars, trackId, false);
@@ -270,7 +272,10 @@ final class PanelAirDefenseCoordinator {
                 continue;
             }
             double score = t + (battery.readyToEngage() ? 0.0 : 12.0);
-            if (score < bestScore) {
+            LaunchGate.Outlook outlook = battery.doors().outlook(server);
+            int behind = outlook.compareTo(bestOutlook);
+            if (behind < 0 || (behind == 0 && score < bestScore)) {
+                bestOutlook = outlook;
                 bestScore = score;
                 best = battery;
             }

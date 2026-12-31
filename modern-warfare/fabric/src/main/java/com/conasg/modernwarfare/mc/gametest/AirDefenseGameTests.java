@@ -16,6 +16,10 @@ import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.PanelBlockEntity;
+import java.util.List;
+import net.minecraft.world.level.block.Blocks;
+import com.conasg.modernwarfare.mc.airdefense.LayerMode;
+import com.conasg.modernwarfare.mc.airdefense.FireDoctrine;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.radar.TargetCategory;
 import net.minecraft.core.BlockPos;
@@ -433,6 +437,62 @@ public class AirDefenseGameTests {
                 throw assertFail("the closer battery should take the shot (near="
                         + near.launchCount() + ", far=" + far.launchCount() + ")");
             }
+        });
+    }
+
+    /** With a block over the nearer battery, the other one fires at once, and does not leave the shot to one that cannot fire. */
+    public void coveredBatteryLeavesTheShot(GameTestHelper helper) {
+        coveredBatteryLeavesTheShot(helper, false);
+    }
+
+    /** The same when an operator picks a target and leaves the choice of battery to the monitor. */
+    public void operatorIsGivenAFreeBattery(GameTestHelper helper) {
+        coveredBatteryLeavesTheShot(helper, true);
+    }
+
+    private static void coveredBatteryLeavesTheShot(GameTestHelper helper, boolean byHand) {
+        BlockPos panelRel = new BlockPos(4, 1, 5);
+        BlockPos radarRel = new BlockPos(4, 1, 6);
+        BlockPos farRel = new BlockPos(4, 1, 8);
+        BlockPos nearRel = new BlockPos(14, 1, 8);
+        helper.setBlock(panelRel, ModernWarfareRegistries.PANEL);
+        helper.setBlock(radarRel, ModernWarfareRegistries.RADAR);
+        helper.setBlock(farRel, ModernWarfareRegistries.BATTERY);
+        helper.setBlock(nearRel, ModernWarfareRegistries.BATTERY);
+        helper.setBlock(nearRel.above(4), Blocks.STONE);
+        connectData(helper, radarRel, farRel);
+        connectData(helper, farRel, nearRel);
+        PanelBlockEntity panel = (PanelBlockEntity) blockEntity(helper, panelRel);
+        RadarBlockEntity radar = (RadarBlockEntity) blockEntity(helper, radarRel);
+        BatteryBlockEntity far = (BatteryBlockEntity) blockEntity(helper, farRel);
+        BatteryBlockEntity near = (BatteryBlockEntity) blockEntity(helper, nearRel);
+        for (BatteryBlockEntity battery : List.of(far, near)) {
+            battery.setInterceptorTerrainForTesting(new FlatTerrain(helper.absolutePos(new BlockPos(0, 2, 0)).getY()));
+            loadRockets(battery, BatteryBlockEntity.CAPACITY);
+        }
+        panel.relinkRadar();
+        if (byHand) {
+            panel.applyDoctrineToAll(FireDoctrine.TIGHT, LayerMode.AUTO, LayerMode.AUTO);
+        }
+        CruiseMissileEntity threat = spawnHoverTarget(helper, new BlockPos(30, 5, 8));
+        long[] seen = {-1};
+        helper.onEachTick(() -> {
+            if (seen[0] < 0 && far.linkedRadar() != null && near.linkedRadar() != null
+                    && radar.tracks().stream().anyMatch(track -> track.id() == threat.getId())) {
+                seen[0] = helper.getTick();
+                if (byHand) {
+                    panel.engageTrack(helper.getLevel(), threat.getId(), null);
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            if (far.launchCount() == 0) {
+                throw assertFail(seen[0] >= 0 && helper.getTick() - seen[0] > 20 ? "the battery with nothing over it should have fired by now" : "waiting for the radar");
+            }
+            if (near.launchCount() != 0 || helper.getTick() - seen[0] > 20) {
+                throw assertFail("the free battery should fire at once, not after " + (helper.getTick() - seen[0]) + " ticks");
+            }
+            threat.discard();
         });
     }
 

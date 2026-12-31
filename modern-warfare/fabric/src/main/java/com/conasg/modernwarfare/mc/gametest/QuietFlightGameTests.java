@@ -41,7 +41,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.connectedPlayer;
@@ -62,6 +64,29 @@ final class QuietFlightGameTests {
         BlockPos at = BlockPos.containing(x, 0, z);
         level.getChunk(at);
         return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+    }
+
+    /**
+     * Tests run minutes of the game in a second, but land takes as long to make as ever. Without this a missile on its way over
+     * land that nobody has been to stands still until the test is over. A real server finishes land in what is left of each
+     * tick, so this does too.
+     */
+    private static void leaveTimeForLand(ServerLevel level, CruiseMissileEntity missile, int milliseconds) {
+        long until = System.nanoTime() + milliseconds * 1_000_000L;
+        while (!missileIsOver(missile) && System.nanoTime() < until) {
+            if (!level.getChunkSource().pollTask()) {
+                LockSupport.parkNanos(100_000);
+            }
+        }
+    }
+
+    /** The world is kept from one run to the next, so what a failed one built still stands. */
+    private static void removeLeftovers(ServerLevel level, double x, double z) {
+        BlockPos top = BlockPos.containing(x, ground(level, x, z) - 1, z);
+        while (level.getBlockEntity(top) != null) {
+            level.setBlockAndUpdate(top, Blocks.AIR.defaultBlockState());
+            top = top.below();
+        }
     }
 
     /** One that flies to the east. */
@@ -105,7 +130,11 @@ final class QuietFlightGameTests {
     public void nukeFindsItsLand(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         double x = 40_000;
-        double z = 120_000;
+        double clean = 120_000;
+        while (ground(level, x + FAR, clean) != ground(level, x, clean)) { // the crater of the last run
+            clean += 1000;
+        }
+        double z = clean;
         Warhead warhead = WarheadKind.NUCLEAR.createWarhead(WarheadKind.AirframeKind.CRUISE);
         CruiseMissileEntity missile = launch(level, x, z, warhead);
         // The world is kept from one run to the next, crater and all, so look for something put there anew
@@ -115,6 +144,7 @@ final class QuietFlightGameTests {
         boolean[] away = new boolean[1];
         int[] missing = {-1};
         helper.onEachTick(() -> {
+            leaveTimeForLand(level, missile, 25); // half of what a real tick lasts
             away[0] |= QuietFlights.isAway(level, missile.getId());
             if (missing[0] < 0 && missileIsOver(missile)) {
                 missing[0] = 0;
@@ -373,6 +403,7 @@ final class QuietFlightGameTests {
                 List<CruiseMissileEntity> there = level.getEntitiesOfClass(CruiseMissileEntity.class, new net.minecraft.world.phys.AABB(x, -64, z - 50, x + FAR + 50, 320, z + 50));
                 back[0] = there.isEmpty() ? null : there.getFirst();
             }
+            leaveTimeForLand(level, back[0] == null ? missile : back[0], 10);
         });
         helper.succeedWhen(() -> {
             check(back[0] != null, "waiting for it to come back, closed: " + closed[0]);
@@ -387,6 +418,8 @@ final class QuietFlightGameTests {
         double x = 40_000;
         double z = 100_000;
         int bx = (int) (x + FAR / 2);
+        removeLeftovers(level, bx, z + 30);
+        removeLeftovers(level, bx, z + 33);
         BlockPos radar = new BlockPos(bx, ground(level, bx, z + 30), (int) z + 30);
         BlockPos battery = new BlockPos(bx, ground(level, bx, z + 33), (int) z + 33);
         level.setBlockAndUpdate(radar, ModernWarfareRegistries.RADAR_MEDIUM.defaultBlockState());
@@ -395,23 +428,32 @@ final class QuietFlightGameTests {
         if (level.getBlockEntity(battery) instanceof BatteryBlockEntity one) {
             loadRockets(one, BatteryBlockEntity.CAPACITY);
         }
-        CruiseMissileEntity[] missile = new CruiseMissileEntity[1];
+        // Its radar turns once in 120 ticks, and a missile is through the stretch where a battery can meet it in about 38. So a
+        // single one often gets by, at a base that never slept too. Of these at least one is there when the beam comes round.
+        List<CruiseMissileEntity> missiles = new ArrayList<>();
+        long[] next = {100};
+        boolean[] fired = new boolean[1];
         helper.onEachTick(() -> {
             long time = helper.getTick();
             if (time < 100) { // long enough for it to be remembered
                 FlightChunkTickets.prewarmReentry(level, ChunkPos.containing(radar), 4);
-            } else if (missile[0] == null && !isLoaded(level, bx, z)) {
-                missile[0] = launch(level, x, z);
+            } else if (missiles.size() < 4 && time >= next[0] && (!missiles.isEmpty() || !isLoaded(level, bx, z))) {
+                missiles.add(launch(level, x, z));
+                next[0] = time + 30;
             }
+            fired[0] |= isLoaded(level, bx, z + 33) && level.getBlockEntity(battery) instanceof BatteryBlockEntity one && one.launchCount() > 0;
+            missiles.stream().filter(one -> !missileIsOver(one)).findFirst().ifPresent(one -> leaveTimeForLand(level, one, 10));
         });
         helper.succeedWhen(() -> {
-            check(missile[0] != null, "the base is still loaded");
-            check((missile[0].isRemoved() && !QuietFlights.isAway(level, missile[0].getId())) || missile[0].isCrippled(), "still flying");
-            boolean hit = missile[0].flightStatus() == FlightStatus.HIT;
+            check(missiles.size() == 4, "the base is still loaded");
+            boolean shotDown = missiles.stream().anyMatch(one -> one.isCrippled() || (one.isRemoved() && !QuietFlights.isAway(level, one.getId()) && one.flightStatus() != FlightStatus.HIT));
+            check(shotDown || missiles.stream().allMatch(QuietFlightGameTests::missileIsOver), "still flying");
             level.getChunk(radar);
             level.setBlockAndUpdate(radar, Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(battery, Blocks.AIR.defaultBlockState());
-            check(!hit, "nobody shot at it");
+            missiles.forEach(CruiseMissileEntity::discard);
+            check(fired[0], "nobody shot at them");
+            check(shotDown, "all of them got through");
         });
     }
 }

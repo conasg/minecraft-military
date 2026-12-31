@@ -2,8 +2,10 @@ package com.conasg.modernwarfare.mc.airdefense;
 
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.intercept.InterceptSolver;
+import com.conasg.modernwarfare.core.launch.LaunchGate;
 import com.conasg.modernwarfare.mc.BatteryBlockEntity;
 import com.conasg.modernwarfare.mc.wiring.RadarLinks;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
 import java.util.ArrayList;
@@ -56,8 +58,12 @@ public final class BatteryInstallation {
         return engaged;
     }
 
-    /** Whether another ready battery has a shorter (or tie-break-winning) shot on this threat. */
-    public boolean hasBetterShot(Entity threat, double ownerTime, MissileConfig config) {
+    /**
+     * Whether another ready battery has a shorter (or tie-break-winning) shot on this threat. One whose tube is covered comes
+     * after all that are free, however short its shot: it may never get a round out, and the threat would be past.
+     */
+    public boolean hasBetterShot(ServerLevel level, Entity threat, double ownerTime, MissileConfig config) {
+        LaunchGate.Outlook ownOutlook = owner.doors().outlook(level);
         for (BatteryInstallation installation : ACTIVE) {
             if (installation == this
                     || installation.owner.getClass() != owner.getClass()
@@ -68,6 +74,13 @@ public final class BatteryInstallation {
             }
             Optional<InterceptSolver.Solution> solution = installation.owner.solveIntercept(threat, config);
             if (solution.isEmpty()) {
+                continue;
+            }
+            int behind = installation.owner.doors().outlook(level).compareTo(ownOutlook);
+            if (behind != 0) {
+                if (behind < 0) {
+                    return true;
+                }
                 continue;
             }
             double siblingTime = solution.get().time();

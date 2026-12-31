@@ -62,7 +62,7 @@ public final class SamTargeting {
         GunCover guns = new GunCover(level, radars);
         for (Engagement option : options) {
             if (!isLeftToGuns(level, guns, option.threat)
-                    && !installation.hasBetterShot(option.threat, option.solution.time(), config)) {
+                    && !installation.hasBetterShot(level, option.threat, option.solution.time(), config)) {
                 return Optional.of(option);
             }
         }

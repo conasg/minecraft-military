@@ -42,6 +42,8 @@ public final class ModernWarfareGameTests {
         reg("networked_batteries_fire_one_rocket_per_threat", airDefenseGameTests::networkedBatteriesFireOneRocketPerThreat);
         reg("configured_aircraft_type_is_tracked", airDefenseGameTests::configuredAircraftTypeIsTracked);
         reg("best_positioned_battery_takes_the_shot", airDefenseGameTests::bestPositionedBatteryTakesTheShot);
+        reg("covered_battery_leaves_the_shot", airDefenseGameTests::coveredBatteryLeavesTheShot);
+        reg("operator_is_given_a_free_battery", airDefenseGameTests::operatorIsGivenAFreeBattery);
         reg("array_radar_sees_only_its_sector", airDefenseGameTests::arrayRadarSeesOnlyItsSector);
         reg("fused_radars_extend_the_batterys_eyes", airDefenseGameTests::fusedRadarsExtendTheBatterysEyes);
         reg("iff_friendly_is_tracked_but_not_engaged", airDefenseGameTests::iffFriendlyIsTrackedButNotEngaged);
