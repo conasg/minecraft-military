@@ -312,11 +312,11 @@ def plate(p: Part, region: str, lo, hi, out: str, deep: float) -> None:
     p.face([(face_x + d, y0, a), (face_x + d, y0, b), (face_x + d, y1, b), (face_x + d, y1, a)], [(0, 1), (1, 1), (1, 0), (0, 0)], region, FLAT)
 
 
-def chair(p: Part, x: float) -> None:
-    """A lorry's seat: a tube frame with cushions, and a belt lying across it. The floor is at 0.8, and its front at 0.2."""
+def chair(p: Part, x: float, floor: float = 0.80) -> None:
+    """A lorry's seat: a tube frame with cushions, and a belt lying across it. Its front is at 0.2."""
     for dx in (-0.22, 0.22):
         for z in (-0.38, 0.12):
-            cable(p, [(x + dx, 0.80, z), (x + dx, 0.93, z)], 0.016, "chassis", 6)
+            cable(p, [(x + dx, floor, z), (x + dx, 0.93, z)], 0.016, "chassis", 6)
         cable(p, [(x + dx, 0.92, 0.14), (x + dx, 0.92, -0.42), (x + dx, 1.06, -0.52), (x + dx, 1.70, -0.62)], 0.016, "chassis", 6)
     p.box((x - 0.27, 0.90, -0.44), (x + 0.27, 0.93, 0.18), "chassis", "chassis")
     p.box((x - 0.21, 0.93, -0.42), (x + 0.21, 1.035, 0.20), "seat", "seat", 0.03)

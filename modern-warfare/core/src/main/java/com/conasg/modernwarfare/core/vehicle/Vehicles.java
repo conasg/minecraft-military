@@ -88,15 +88,15 @@ public final class Vehicles {
     public static final VehicleSpec HIMARS = new VehicleSpec("himars", 16250,
             new Vec3(0, 1.2, 0),
             List.of(new Box(-1.2, 0.8, -3.45, 1.2, 1.3, 3.45), new Box(-1.2, 1.3, 1.3, 1.2, 2.95, 3.42),
-                    new Box(-1.12, 1.3, 0.84, 1.12, 2.55, 1.3)),
+                    new Box(-1.12, 1.3, 0.9, 1.16, 2.35, 1.3)),
             axles(HIMARS_TRACK, HIMARS_TYRE, 0.45, HIMARS_AXLES),
             new VehicleSpec.Suspension(1.5, 0.55, 0.45, 1.1, 1.7),
             new VehicleSpec.Engine(4.2, 9.0, 23.0, 5.0, 10.5, 6),
             HEAVY_DIESEL,
             new VehicleSpec.Steering(0.66, 9.5, 2.1), 1.25, 1.3,
             new VehicleSpec.Fuel(200, 0.02, 0.24, 2.0),
-            List.of(himarsSeat(0.72, new Vec3(1.8, 0, 2.2), true), himarsSeat(0, new Vec3(-1.8, 0, 1.2), false),
-                    himarsSeat(-0.72, new Vec3(-1.8, 0, 2.2), false)),
+            List.of(himarsSeat(0.56, 0, new Vec3(1.8, 0, 2.2), true), himarsSeat(0, 0.26, new Vec3(-1.8, 0, 1.2), false),
+                    himarsSeat(-0.56, 0, new Vec3(-1.8, 0, 2.2), false)),
             260, himarsParts(), List.of(),
             Optional.of(new LauncherSpec(new Vec3(0, 1.3, -1.75), new Vec3(0, 0.72, -1.15),
                     PodKind.ROCKETS.tubes().stream().map(POD_SEAT::add).toList(), 2 * PodKind.HALF_LENGTH, 0, 60,
@@ -963,25 +963,28 @@ public final class Vehicles {
         return parts;
     }
 
-    private static SeatSpec himarsSeat(double x, Vec3 exit, boolean drives) {
-        return new SeatSpec(new Vec3(x, 1.61, 2.2), new Vec3(x, 2.5, 2.32), exit, 0, drives);
+    /**
+     * The cab leans in above the crease, so the crew sit low and close together, and the one in the middle further back.
+     */
+    private static SeatSpec himarsSeat(double x, double back, Vec3 exit, boolean drives) {
+        return new SeatSpec(new Vec3(x, 1.41, 2.2 - back), new Vec3(x * 1.1, 2.45, 2.32 - back / 2), exit, 0, drives);
     }
 
     private static List<PartSpec> himarsParts() {
         List<PartSpec> parts = new ArrayList<>(List.of(
                 new PartSpec("engine", PartSpec.Kind.ENGINE, new Box(-0.5, 0.7, 1.5, 0.5, 1.3, 2.9), 45),
                 new PartSpec("fuel_tank", PartSpec.Kind.FUEL_TANK, new Box(0.66, 0.5, -0.1, 1.19, 1.06, 1.02), 30),
-                new PartSpec("launcher", PartSpec.Kind.LAUNCHER, new Box(-0.75, 1.45, -3.3, 0.75, 2.7, 0.75), 70)));
+                new PartSpec("launcher", PartSpec.Kind.LAUNCHER, new Box(-1.2, 1.5, -3.4, 1.2, 2.55, 0.75), 70)));
         for (int i = 0; i < 6; i++) {
             double x = (i % 2 == 0 ? 1 : -1) * HIMARS_TRACK;
             double z = HIMARS_AXLES[i / 2];
             parts.add(new PartSpec("wheel_" + LARS_WHEELS[i / 2] + (i % 2 == 0 ? "_left" : "_right"), PartSpec.Kind.WHEEL,
                     new Box(x - 0.2, 0, z - HIMARS_TYRE, x + 0.2, 2 * HIMARS_TYRE, z + HIMARS_TYRE), 22, i));
         }
-        parts.add(window("windscreen_left", 0.05, 1.06, 2.06, 2.7, 3.2, 3.39, BULLETPROOF));
-        parts.add(window("windscreen_right", -1.06, -0.05, 2.06, 2.7, 3.2, 3.39, BULLETPROOF));
-        parts.add(window("window_left", 1.17, 1.17, 2.06, 2.66, 1.94, 2.74, BULLETPROOF));
-        parts.add(window("window_right", -1.17, -1.17, 2.06, 2.66, 1.94, 2.74, BULLETPROOF));
+        parts.add(window("windscreen_left", 0.12, 0.98, 2.18, 2.7, 2.95, 3.40, BULLETPROOF));
+        parts.add(window("windscreen_right", -0.98, -0.12, 2.18, 2.7, 2.95, 3.40, BULLETPROOF));
+        parts.add(window("window_left", 1.12, 1.12, 2.18, 2.64, 2.0, 2.62, BULLETPROOF));
+        parts.add(window("window_right", -1.12, -1.12, 2.18, 2.64, 2.0, 2.62, BULLETPROOF));
         return parts;
     }
 
