@@ -60,6 +60,9 @@ loom {
             displayName = "Fabric Client"
             generateRunConfig = true
             runDirectory = project.layout.projectDirectory.dir("run")
+            // Without a name the game picks a new one at each start, and with it a new player, who is in no team.
+            // For a second player in another game: -PplayerName=Second
+            programArgs("--username", providers.gradleProperty("playerName").getOrElse("Player"))
         }
         named("server") {
             server()
