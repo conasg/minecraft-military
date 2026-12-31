@@ -1,0 +1,51 @@
+package com.conasg.modernwarfare.mc.uniform;
+
+import com.conasg.modernwarfare.core.uniform.CamoPattern;
+import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+
+import java.util.Map;
+import java.util.function.Consumer;
+
+/** A helmet, body armour, trousers or boots. Each piece keeps its own camouflage. */
+public class UniformItem extends Item {
+
+    private static final ArmorMaterial MATERIAL = new ArmorMaterial(
+            30,
+            Map.of(ArmorType.HELMET, 3, ArmorType.CHESTPLATE, 8, ArmorType.LEGGINGS, 5, ArmorType.BOOTS, 3, ArmorType.BODY, 8),
+            12,
+            SoundEvents.ARMOR_EQUIP_LEATHER,
+            2.0f,
+            0.0f,
+            ItemTags.REPAIRS_IRON_ARMOR,
+            ResourceKey.create(EquipmentAssets.ROOT_ID, ModernWarfare.id("uniform")));
+
+    public UniformItem(Properties properties, ArmorType type) {
+        super(properties.humanoidArmor(MATERIAL, type).component(ModernWarfareRegistries.CAMO, CamoPattern.WOODLAND));
+    }
+
+    public static boolean isUniform(ItemStack stack) {
+        return stack.getItem() instanceof UniformItem;
+    }
+
+    public static CamoPattern camoOf(ItemStack stack) {
+        return stack.getOrDefault(ModernWarfareRegistries.CAMO, CamoPattern.WOODLAND);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("camo.modern_warfare." + camoOf(stack).id()).withStyle(ChatFormatting.GRAY));
+    }
+}

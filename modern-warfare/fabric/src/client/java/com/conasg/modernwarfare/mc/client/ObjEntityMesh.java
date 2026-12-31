@@ -113,6 +113,13 @@ public final class ObjEntityMesh {
         }
     }
 
+    /** Queues every face with its paint coloured, as {@code 0xAARRGGBB}. For small things only. */
+    public void submitTinted(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType renderType, int packedLight, int colour) {
+        if (!isEmpty()) {
+            collector.submitCustomGeometry(poseStack, renderType, (pose, vc) -> renderAll(pose, vc, packedLight, colour));
+        }
+    }
+
     /** Queues only the faces larger than a square with this side. */
     public void submitLarge(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType renderType, int packedLight, float side) {
         if (!isEmpty()) {
@@ -219,18 +226,22 @@ public final class ObjEntityMesh {
 
     /** Emits every face. */
     private void renderAll(PoseStack.Pose pose, VertexConsumer vc, int light) {
+        renderAll(pose, vc, light, 0xFFFFFFFF);
+    }
+
+    private void renderAll(PoseStack.Pose pose, VertexConsumer vc, int light, int colour) {
         for (int f = 0; f < faces.length; f += STRIDE) {
-            emit(f, pose, vc, light);
+            emit(f, pose, vc, light, colour);
         }
     }
 
-    private void emit(int f, PoseStack.Pose pose, VertexConsumer vc, int light) {
+    private void emit(int f, PoseStack.Pose pose, VertexConsumer vc, int light, int colour) {
         Vector3f place = new Vector3f();
         Vector3f normal = new Vector3f();
         for (int c = f; c < f + PLANE; c += CORNER) {
             pose.transformNormal(faces[c + 5], faces[c + 6], faces[c + 7], normal);
             pose.pose().transformPosition(faces[c], faces[c + 1], faces[c + 2], place);
-            vc.addVertex(place.x, place.y, place.z, 0xFFFFFFFF, faces[c + 3], faces[c + 4], OverlayTexture.NO_OVERLAY,
+            vc.addVertex(place.x, place.y, place.z, colour, faces[c + 3], faces[c + 4], OverlayTexture.NO_OVERLAY,
                     light, normal.x, normal.y, normal.z);
         }
     }

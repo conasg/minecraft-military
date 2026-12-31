@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PPP",
+    "PWP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "W": "#minecraft:wool"
+  },
+  "result": {
+    "id": "modern_warfare:combat_helmet",
+    "count": 1
+  }
+}

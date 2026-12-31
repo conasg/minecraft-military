@@ -49,14 +49,20 @@ What was agreed, and what is done. Teams are made and run on the tablet's TEAM p
 ## Later: emblems on aircraft
 - Jets and other aircraft carry the team's emblem, at a place chosen for each one.
 
-## Later: body armour and uniforms
-- Body armour in a modern European NATO style, half realistic: a helmet and a chest piece.
-- **Open:** what goes in the slots for legs and feet. Diamond or netherite there would look strange. One idea of the user's: armour for these slots that is not drawn itself, but changes the player's skin on legs and feet to the uniform.
-- Woodland, desert and arctic patterns, for the armour and the uniform alike.
-- The rank shows on an upright rectangle on the chest, and the flag on the shoulders.
-- The team's colour is a band of tape round the upper arm and round the helmet.
-- An equipped radio shows on the armour.
-- A helmet with night vision and one without. Night vision normally needs the first. Turning it on makes the player reach up and pull the goggles down, and turning it off makes them push them up again.
+## Uniforms
+- Combat Helmet, with or without night vision, Body Armour, Combat Trousers and Combat Boots, in a modern European style. The body armour comes with the shirt and its sleeves, which the player sees on their own arms too.
+- Woodland, desert and arctic. Each piece keeps its own pattern, and new ones are woodland. A **Camouflage Kit** changes everything of a uniform that is being worn, with one use.
+- The rank is on an upright rectangle on the chest, the flag on both shoulders, and the team's colour is tape round the upper arms and the helmet. All change with the team at once. Somebody who plays alone wears none of them.
+- An equipped radio is on the back of the left shoulder, with its button on the strap in front.
+- Other trousers and boots, such as diamond ones, protect as ever but are covered by the uniform while the body armour is on. Without the body armour they show.
+- Night vision needs the helmet that has it. The left hand goes up and pulls the goggles down, and the picture changes when they reach the eyes. It pushes them up again the same way.
 
-## Later: vehicle camouflage
-- Every vehicle can be painted woodland, desert or arctic. Some have a camouflage already, so look first at how their paint is made.
+## Vehicle Paint
+- Four Vehicle Paint Kits, apart from those for uniforms: woodland, desert, arctic and factory finish. One kit paints one parked vehicle of any size.
+- Factory finish is one plain coat: green for army vehicles, grey for planes, drab for helicopters. Every new vehicle has it.
+- Aircraft may be painted too. Planes keep a pale belly, helicopters are painted all over.
+- The team's emblem and flag are drawn on afterwards, in places to be chosen for each vehicle.
+
+## Later: parachute and CBRN suit
+- A parachute gets a slot of its own beside radio and tablet, so that it can be worn over body armour.
+- The combat CBRN suit is slim and lined with charcoal, with a respirator. The bulky yellow one of Overpressure is the civilian kind and stays. It protects like the uniform, takes the same camouflage and patches, and has no night vision.

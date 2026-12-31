@@ -1,6 +1,27 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "modern_warfare:item/thermal_helmet"
+    "type": "minecraft:select",
+    "property": "minecraft:component",
+    "component": "modern_warfare:camo",
+    "cases": [
+      {
+        "when": "desert",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/thermal_helmet_desert"
+        }
+      },
+      {
+        "when": "arctic",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/thermal_helmet_arctic"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "modern_warfare:item/thermal_helmet_woodland"
+    }
   }
 }

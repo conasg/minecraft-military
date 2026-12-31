@@ -17,7 +17,6 @@ public final class ModernWarfareModelLayers {
     public static final ModelLayerLocation FPV_GOGGLES = layer("fpv_goggles");
     public static final ModelLayerLocation FPV_CONTROLLER = layer("fpv_controller");
     public static final ModelLayerLocation PARACHUTE_PACK = layer("parachute_pack");
-    public static final ModelLayerLocation THERMAL_HELMET = layer("thermal_helmet");
 
     private ModernWarfareModelLayers() {
     }
@@ -36,7 +35,5 @@ public final class ModernWarfareModelLayers {
         ModelLayerRegistry.registerModelLayer(FPV_GOGGLES, FpvPilotLayer::createGoggles);
         ModelLayerRegistry.registerModelLayer(FPV_CONTROLLER, FpvPilotLayer::createController);
         ModelLayerRegistry.registerModelLayer(PARACHUTE_PACK, ParachuteLayer::createPack);
-        ModelLayerRegistry.registerModelLayer(THERMAL_HELMET,
-                com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetModel::createLayer);
     }
 }

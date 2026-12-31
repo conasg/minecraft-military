@@ -164,10 +164,6 @@ public final class ModernWarfareNetwork {
                     player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
             if (com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.isThermalHelmet(head)) {
                 boolean down = com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem.toggleFlippedDown(head);
-                player.level().playSound(null, player.blockPosition(),
-                        net.minecraft.sounds.SoundEvents.LEVER_CLICK,
-                        net.minecraft.sounds.SoundSource.PLAYERS,
-                        0.45f, down ? 1.40f : 1.75f);
                 player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
                         down ? "message.modern_warfare.thermal.goggles_down"
                                 : "message.modern_warfare.thermal.goggles_up"));

@@ -12,6 +12,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Shadow;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
+import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
 import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleDriver;
@@ -33,6 +34,14 @@ public abstract class FirstPersonHandsMixin {
         } else {
             GunView.remember(pose);
         }
+    }
+
+    /** The left hand at the night vision goggles, in front of whatever the other one holds. */
+    @Inject(method = "submitHandsWithItems", at = @At("TAIL"))
+    private void modernWarfare$handAtTheGoggles(float partialTick, PoseStack pose, SubmitNodeCollector out, PlayerRenderState player,
+                                                FirstPersonHandsAndItemsRenderState hands, CallbackInfo ci) {
+        int light = player.avatarRenderState.lightCoords;
+        UniformLook.submitOwn(pose, out, light, partialTick, (at, arm) -> renderPlayerHand(at, out, light, arm, player));
     }
 
     @Shadow

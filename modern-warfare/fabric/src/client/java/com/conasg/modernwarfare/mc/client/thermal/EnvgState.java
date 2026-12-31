@@ -3,7 +3,7 @@ package com.conasg.modernwarfare.mc.client.thermal;
 import com.conasg.modernwarfare.core.vision.VisionProfile;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.client.vision.ClientVision;
-import com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem;
+import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
@@ -65,7 +65,7 @@ public final class EnvgState {
 
     /** True while the player looks through their own flipped-down goggles, not a drone or other camera. */
     public static boolean isActive(Minecraft mc) {
-        return ClientVision.throughOwnEyes(mc) && ThermalHelmetItem.isThermalGogglesActive(mc.player);
+        return ClientVision.throughOwnEyes(mc) && UniformLook.isNightVisionOn(mc.player);
     }
 
     /** The goggles as a {@link ClientVision.Source}. */

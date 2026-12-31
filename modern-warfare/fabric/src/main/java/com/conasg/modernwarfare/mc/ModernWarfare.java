@@ -55,6 +55,7 @@ public final class ModernWarfare implements ModInitializer {
         DelayedEffects.registerEvents();
         ControlSessions.registerEvents();
         FpvSessions.registerEvents();
+        com.conasg.modernwarfare.mc.uniform.Insignia.register();
         EngineeringIntegration.register();
         OverpressureEmpIntegration.register();
         ModernWarfareGameTests.register();

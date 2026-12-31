@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.GunMotion;
 import com.conasg.modernwarfare.core.gun.GunSway;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -160,9 +161,11 @@ public final class GunView {
         }
         // The elbow goes out to the side while there is something to see behind it
         float busy = reload < 0 ? looks * hip : Mth.smoothstep(Math.clamp(Math.min(reload / 0.14f, (1 - reload) / 0.14f), 0, 1));
-        arm(pose, arms, HumanoidArm.RIGHT, vector(motion.grip(share, reload >= 0 && empty)), new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy));
+        reach(pose, arms, HumanoidArm.RIGHT, vector(motion.grip(share, reload >= 0 && empty)), new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy));
         // Reaching over the gun it comes from the side, or it would hide what it does
-        arm(pose, arms, HumanoidArm.LEFT, left, new Vector3f(LEFT_ELBOW).lerp(LEFT_ELBOW_OUT, Mth.smoothstep(Math.clamp(left.y / 0.09f, 0, 1))));
+        if (!UniformLook.isHandBusy()) {
+            reach(pose, arms, HumanoidArm.LEFT, left, new Vector3f(LEFT_ELBOW).lerp(LEFT_ELBOW_OUT, Mth.smoothstep(Math.clamp(left.y / 0.09f, 0, 1))));
+        }
         pose.popPose();
     }
 
@@ -226,7 +229,7 @@ public final class GunView {
     }
 
     /** Puts an arm so that the hand is at one place on the gun and the elbow off toward another. */
-    private static void arm(PoseStack pose, Arms arms, HumanoidArm which, Vector3f hand, Vector3f elbow) {
+    public static void reach(PoseStack pose, Arms arms, HumanoidArm which, Vector3f hand, Vector3f elbow) {
         pose.pushPose();
         pose.translate(hand.x, hand.y, hand.z);
         // The model hangs down its +Y, from the shoulder at 2 to the fingers at 12 sixteenths, 6 sixteenths off its middle

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ABC",
+    " I "
+  ],
+  "key": {
+    "A": "minecraft:green_dye",
+    "B": "minecraft:brown_dye",
+    "C": "minecraft:black_dye",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "modern_warfare:woodland_camo_kit",
+    "count": 1
+  }
+}

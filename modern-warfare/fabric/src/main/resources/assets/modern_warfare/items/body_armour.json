@@ -1,0 +1,27 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:component",
+    "component": "modern_warfare:camo",
+    "cases": [
+      {
+        "when": "desert",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/body_armour_desert"
+        }
+      },
+      {
+        "when": "arctic",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/body_armour_arctic"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "modern_warfare:item/body_armour_woodland"
+    }
+  }
+}

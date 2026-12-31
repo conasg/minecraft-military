@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "L L",
+    "LPL"
+  ],
+  "key": {
+    "L": "minecraft:leather",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:combat_boots",
+    "count": 1
+  }
+}

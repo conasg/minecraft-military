@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.uniform.CamoPattern;
+import com.conasg.modernwarfare.mc.uniform.CamoKitItem;
+import com.conasg.modernwarfare.mc.uniform.UniformItem;
+import net.minecraft.world.item.equipment.ArmorType;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
@@ -148,6 +152,11 @@ public final class ModernWarfareRegistries {
                             net.minecraft.network.codec.ByteBufCodecs.VAR_INT,
                             com.conasg.modernwarfare.core.comms.RadioChannel::volumePercent,
                             com.conasg.modernwarfare.core.comms.RadioChannel::new));
+
+    /** The camouflage of a piece of uniform. */
+    public static final DataComponentType<CamoPattern> CAMO = registerDataComponent("camo",
+            Codec.STRING.xmap(CamoPattern::byId, CamoPattern::id),
+            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.map(CamoPattern::byId, CamoPattern::id).cast());
 
     public static final DataComponentType<Boolean> THERMAL_ACTIVE =
             registerDataComponent("thermal_active", Codec.BOOL, net.minecraft.network.codec.ByteBufCodecs.BOOL);
@@ -460,6 +469,13 @@ public final class ModernWarfareRegistries {
     // Tactical Optics & Headgear
     public static final com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem THERMAL_HELMET =
             registerItem("thermal_helmet", com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem::new);
+    public static final UniformItem COMBAT_HELMET = registerItem("combat_helmet", props -> new UniformItem(props, ArmorType.HELMET));
+    public static final UniformItem BODY_ARMOUR = registerItem("body_armour", props -> new UniformItem(props, ArmorType.CHESTPLATE));
+    public static final UniformItem COMBAT_TROUSERS = registerItem("combat_trousers", props -> new UniformItem(props, ArmorType.LEGGINGS));
+    public static final UniformItem COMBAT_BOOTS = registerItem("combat_boots", props -> new UniformItem(props, ArmorType.BOOTS));
+    public static final CamoKitItem WOODLAND_CAMO_KIT = registerItem("woodland_camo_kit", props -> new CamoKitItem(props, CamoPattern.WOODLAND));
+    public static final CamoKitItem DESERT_CAMO_KIT = registerItem("desert_camo_kit", props -> new CamoKitItem(props, CamoPattern.DESERT));
+    public static final CamoKitItem ARCTIC_CAMO_KIT = registerItem("arctic_camo_kit", props -> new CamoKitItem(props, CamoPattern.ARCTIC));
 
     // Legacy pre-baked variants (kept registered for existing world save & test compatibility; hidden from Creative Tab)
     public static final BallisticMissileItem BALLISTIC_HE =

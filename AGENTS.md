@@ -357,6 +357,14 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - Friendly fire never stops an explosion, on purpose. The game itself spares teammates everything, so `ServerPlayerMixin` lets explosions through. Whatever explodes and names a player as its cause needs a damage type in the tag `hurts_friends`, or a `FriendlyFire.Blast` as its source.
 - The game hides the names of other teams, as `VanillaTeamMirror` tells it to. `LivingEntityMixin` does the same for its locator bar. `RankTag` is what teammates see. Its symbols are a font that `blender/build_rank_patches.py` paints from `TeamRank`: run it after changing one.
 
+## Uniforms & Camouflage
+- `core/uniform` holds `CamoPattern` and `GoggleFlip`, how the hand and the goggles move. `mc/uniform` has the items, `client/uniform` draws them. `docs/TEAMS.md` says what was agreed.
+- `blender/camo_kit.py` is the only place where the three patterns are defined, for uniforms and vehicles alike. A pattern is a function of place.
+- Models come from `build_uniform.py`, one mesh for each limb, in sixteenths of a block with +Y up. `UniformRenderer.on` turns that into the game's space, where models hang upside down. The hinge of the goggles and the places in `Patches` must match the script.
+- `Insignia` is what everybody is told about somebody's team, rank and radio, as a game otherwise only knows its own team. Put nothing in it that is not worn on the outside.
+- Ask `UniformLook.isNightVisionOn` whether somebody sees through their goggles, not the helmet: the item changes at once, the goggles take half a second.
+- `RenderStateDataKey`s that are set to null give null, not the default, and crash when unboxed.
+
 ## Loot Tables
 - The game reads `condition` and `modifier`, each with a `type`, and ignores the older `conditions` and `functions` without a word, so the block drops too much. Several modifiers are a list; several conditions are the `terms` of a `minecraft:all_of`. `EcosystemInvariantsTest` checks.
 - Where the table lets only one part of a tall block drop the item, breaking any other part by hand must drop it from that one (`PartDrops`, called from `playerWillDestroy`).

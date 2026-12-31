@@ -10,6 +10,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.RankTag;
+import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
@@ -56,6 +60,7 @@ public abstract class AvatarRendererMixin {
         MortarStance.mark(avatar, state);
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);
+            UniformLook.mark(player, state, partialTick);
         }
         if (state.nameTag != null && avatar instanceof Player player && RankTag.of(player) instanceof Component tag) {
             state.nameTag = tag;
@@ -89,6 +94,12 @@ public abstract class AvatarRendererMixin {
         if (tilt != null) {
             poseStack.rotate(tilt);
         }
+    }
+
+    /** The player's own arms wear the sleeves too. */
+    @Inject(method = "renderHand", at = @At("TAIL"))
+    private void modernWarfare$sleeve(PoseStack pose, SubmitNodeCollector out, int light, Identifier skin, ModelPart arm, boolean showSleeve, CallbackInfo ci) {
+        UniformLook.submitOwnSleeve(pose, out, light, arm, arm == ((AvatarRenderer<?>) (Object) this).getModel().rightArm);
     }
 
     /** Keeps the game from swinging the arms of somebody with a gun. {@link GunStance} then puts them on it. */

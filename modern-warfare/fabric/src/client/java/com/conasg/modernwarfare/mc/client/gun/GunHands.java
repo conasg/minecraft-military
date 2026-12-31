@@ -113,7 +113,7 @@ public final class GunHands {
 
     /** The gun in the player's hands, or null if there is none or they are busy with something else. */
     @Nullable
-    static GunKind held() {
+    public static GunKind held() {
         LocalPlayer player = Minecraft.getInstance().player;
         return player != null && !FpvController.active() && GunItem.isReadyIn(player)
                 && player.getMainHandItem().getItem() instanceof GunItem gun ? gun.kind() : null;

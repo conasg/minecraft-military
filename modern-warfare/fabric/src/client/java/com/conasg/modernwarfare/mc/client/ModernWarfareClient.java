@@ -130,9 +130,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         ClientVision.register(EnvgState::vision);
         com.conasg.overpressure.mc.client.BlastPostEffect.setThermalActiveSupplier(ClientVision::isActive);
         ModernWarfareModelLayers.register();
-        net.fabricmc.fabric.api.client.rendering.v1.ArmorRenderer.register(
-                new com.conasg.modernwarfare.mc.client.thermal.ThermalHelmetArmorRenderer(),
-                ModernWarfareRegistries.THERMAL_HELMET);
+        com.conasg.modernwarfare.mc.client.uniform.UniformLook.register();
         FpvController.register();
         FpvPilotLayer.register();
         ParachuteLayer.register();

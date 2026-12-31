@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.thermal;
 
+import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,7 +25,8 @@ public final class ThermalHud {
             return;
         }
         int w = g.guiWidth();
-        int h = g.guiHeight();
+        // Above the rounds of a gun, which are in the same corner
+        int h = g.guiHeight() - (GunHands.held() == null ? 0 : 26);
         String stowKey = ModernWarfareClient.THERMAL_TOGGLE_KEY.getTranslatedKeyMessage().getString();
         String modeKey = ModernWarfareClient.ENVG_THERMAL_MODE_KEY.getTranslatedKeyMessage().getString();
         String gainDownKey = ModernWarfareClient.ENVG_GAIN_DOWN_KEY.getTranslatedKeyMessage().getString();

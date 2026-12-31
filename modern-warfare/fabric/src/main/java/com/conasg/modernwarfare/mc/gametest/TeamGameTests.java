@@ -1,5 +1,17 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.core.team.TeamRank;
+import com.conasg.modernwarfare.core.uniform.CamoPattern;
+import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
+import com.conasg.modernwarfare.mc.team.TeamManager;
+import com.conasg.modernwarfare.mc.thermal.ThermalHelmetItem;
+import com.conasg.modernwarfare.mc.uniform.Insignia;
+import com.conasg.modernwarfare.mc.uniform.UniformItem;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.InteractionResult;
@@ -301,5 +313,47 @@ public final class TeamGameTests {
                         level.getServer().getPlayerList().remove(one);
                     }
                 }).thenSucceed();
+    }
+
+    /** A kit changes all that is worn and nothing else, and everybody can see team, rank and radio. */
+    public void uniforms(GameTestHelper helper) {
+        ServerPlayer player = join(helper, "Dressed", new Vec3(3.5, 1, 3.5));
+        ItemStack kit = new ItemStack(ModernWarfareRegistries.ARCTIC_CAMO_KIT);
+        player.setItemInHand(InteractionHand.MAIN_HAND, kit);
+        kit.use(player.level(), player, InteractionHand.MAIN_HAND);
+        check(kit.getDamageValue() == 0, "a kit was used up on nothing");
+
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModernWarfareRegistries.THERMAL_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModernWarfareRegistries.BODY_ARMOUR));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(ModernWarfareRegistries.COMBAT_BOOTS));
+        ThermalHelmetItem.toggleFlippedDown(player.getItemBySlot(EquipmentSlot.HEAD));
+        kit.use(player.level(), player, InteractionHand.MAIN_HAND);
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.FEET)) {
+            check(UniformItem.camoOf(player.getItemBySlot(slot)) == CamoPattern.ARCTIC, slot + " kept its old camouflage");
+        }
+        check(!player.getItemBySlot(EquipmentSlot.LEGS).has(ModernWarfareRegistries.CAMO), "diamond has no camouflage");
+        check(ThermalHelmetItem.isThermalGogglesActive(player), "the goggles stay down");
+        check(kit.getDamageValue() == 1, "one use for the whole uniform");
+        kit.use(player.level(), player, InteractionHand.MAIN_HAND);
+        check(kit.getDamageValue() == 1, "a kit was used up on a uniform that has its pattern already");
+
+        TeamManager.ensurePlayerTeam(player);
+        Insignia.update(player);
+        check(!Objects.requireNonNull(Insignia.of(player)).isInTeam(), "somebody who plays alone wears no rank");
+        TeamDirectory teams = TeamSavedData.get(helper.getLevel()).directory();
+        check(teams.createTeam(player.getUUID(), "x", "Dress-" + player.getUUID().toString().substring(0, 6), "DRS", TeamColor.AMBER, 0).ok(), "a team");
+        CommsSlotContainer.setCommsItem(player, new ItemStack(ModernWarfareRegistries.TACTICAL_RADIO));
+        Insignia.update(player);
+        check(new Insignia(teams.teamOf(player.getUUID()).orElseThrow().id(), TeamColor.AMBER.argb(), TeamRank.GENERAL, true).equals(Insignia.of(player)),
+                "all of it can be seen: " + Insignia.of(player));
+
+        for (String name : List.of("combat_helmet", "thermal_helmet", "body_armour", "combat_trousers", "combat_boots", "woodland_camo_kit",
+                "desert_camo_kit", "arctic_camo_kit")) {
+            check(helper.getLevel().getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, ModernWarfare.id(name))).isPresent(),
+                    "no recipe for " + name);
+        }
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
     }
 }

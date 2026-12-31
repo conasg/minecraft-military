@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
 import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
+import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,5 +24,6 @@ public abstract class PlayerModelMixin {
         if (state.getDataOrDefault(FpvPilotLayer.PILOTING, false)) {
             FpvPilotLayer.poseArms((PlayerModel) (Object) this, state);
         }
+        UniformLook.pose((PlayerModel) (Object) this, state);
     }
 }

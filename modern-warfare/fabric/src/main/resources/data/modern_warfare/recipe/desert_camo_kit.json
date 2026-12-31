@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ABC",
+    " I "
+  ],
+  "key": {
+    "A": "minecraft:yellow_dye",
+    "B": "minecraft:brown_dye",
+    "C": "minecraft:white_dye",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "modern_warfare:desert_camo_kit",
+    "count": 1
+  }
+}

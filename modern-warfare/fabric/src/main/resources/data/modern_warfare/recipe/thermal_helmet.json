@@ -2,13 +2,11 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "PPP",
-    "PHP",
-    "TBT"
+    "THT",
+    " B "
   ],
   "key": {
-    "P": "modern_engineering:steel_plate",
-    "H": "minecraft:iron_helmet",
+    "H": "modern_warfare:combat_helmet",
     "T": "modern_warfare:mod_thermal_optics",
     "B": "modern_engineering:circuit_board"
   },
