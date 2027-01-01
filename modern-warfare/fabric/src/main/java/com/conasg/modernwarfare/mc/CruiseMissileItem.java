@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.mc.mortar.MortarEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleHowitzer;
@@ -79,6 +80,10 @@ public class CruiseMissileItem extends Item {
             return new HighExplosiveWarhead(PodKind.ROCKETS.power(), PodKind.ROCKETS.radius(), true);
         } else if (stack.is(ModernWarfareRegistries.TACTICAL_MISSILE)) {
             return new HighExplosiveWarhead(PodKind.MISSILE.power(), PodKind.MISSILE.radius(), true);
+        } else if (stack.is(ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET)) {
+            return Filling.INCENDIARY.rocket();
+        } else if (stack.is(ModernWarfareRegistries.ARTILLERY_MINE_ROCKET)) {
+            return Filling.MINES.rocket();
         } else if (stack.is(ModernWarfareRegistries.HOWITZER_SHELL)) {
             return VehicleHowitzer.warhead(ShellKind.HOWITZER);
         } else if (stack.is(ModernWarfareRegistries.MORTAR_ROUND)) {

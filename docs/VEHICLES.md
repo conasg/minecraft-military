@@ -185,6 +185,12 @@ How ours works.
   that the load stays balanced. Sneak with an empty hand to take one out.
 - **Tablet:** sitting in the truck, or clicking it with the tablet, pairs them. The FIRE page works from 128 blocks. Click
   the map or a marker and it gives range, flight time and spread, warns of hills, and turns the launcher.
+- **Three kinds of rocket:** explosive, incendiary and with mines, each with a nose of its own colour. Any tube takes any of them, and only the
+  chosen kind fires. Change over with `R` or the ROUND switch in the gunner's seat, or with the button on the FIRE page; the launcher
+  then goes to the new aim by itself. On the panel the tubes with the chosen kind are green, the others amber.
+- **Incendiary and mines** open above the target (26 and 30 blocks up). On the flat path of the explosive ones they would never get high
+  enough, so they leave steeply and their motors burn only as long as they need. All 36 drop 180 mines or some 1,800 burning pieces over the same
+  patch the explosive ones spread over: about 24 blocks to each side at 450 blocks, and more from further away. What they do is in `INFANTRY.md`.
 - **Gunner's seat:** movement keys turn and raise the launcher, jump fires. The panel says how far is left to go,
   and its buttons aim, stow, work the jacks and fire.
 - **Jacks:** G, from any seat. It fires only with them down, and drives only with them up.

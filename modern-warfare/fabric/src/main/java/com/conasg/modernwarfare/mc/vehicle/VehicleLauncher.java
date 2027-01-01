@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.warhead.Warhead;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticSolver;
 import com.conasg.modernwarfare.core.vehicle.CraneSpec;
@@ -41,8 +43,6 @@ import java.util.Random;
 /** The rocket launcher on the back of a vehicle: what its crew and tablets tell it to do, and what comes out of it. */
 public final class VehicleLauncher extends FireControl {
 
-    private static final double ROCKET_POWER = 3.0;
-    private static final double ROCKET_RADIUS = 4.5;
     /** A shove for each rocket, as a change of the whole vehicle's speed. It rocks on its springs. */
     private static final double KICK = 0.14;
     /** How far the flames reach behind the tubes. */
@@ -56,6 +56,8 @@ public final class VehicleLauncher extends FireControl {
     /** Where to put a used pod down: degrees to the left of the nose, best first. */
     private static final int[] SPOTS = {90, -90, 180, 115, -115, 145, -145, 65, -65};
     private static final double STEP = 0.0625;
+    /** The launcher points at its target if it is no further off than this, in degrees. */
+    private static final double ON_AIM = 0.3;
 
     private final RocketLauncher rack;
     private final Random random = new Random();
@@ -316,6 +318,7 @@ public final class VehicleLauncher extends FireControl {
             case CRANE -> FirePayloads.workCrane(gunner, this);
             case JACKS -> FirePayloads.workJacks(gunner, this);
             case STOW -> stow();
+            case SHELLS -> changeRound();
             case LAY -> {
                 Snag snag = snag();
                 if (snag == Snag.BROKEN || snag == Snag.CRANE || target == null) {
@@ -371,10 +374,12 @@ public final class VehicleLauncher extends FireControl {
         if (target == null) {
             return;
         }
-        plan = FireMission.plan(state, rack.spec(), Conv.core(target), rocket).orElse(null);
+        var aim = Conv.core(target).add(0, rack.chosen().rocket().fuzeHeight(), 0);
+        plan = (opensAbove(rack.chosen()) ? FireMission.planSteep(state, rack.spec(), aim, rocket, nearest) : FireMission.plan(state, rack.spec(), aim, rocket)).orElse(null);
         if (plan != null) {
             var from = state.toWorld(FireMission.middle(rack.spec(), plan.turn(), plan.raise()));
-            hill = hill(state, plan, from, rocket);
+            var way = state.rotation().rotate(LauncherSpec.direction(plan.turn(), plan.raise()));
+            hill = hill(state, plan, from, opensAbove(rack.chosen()) ? FireMission.burn(from, way, aim, rocket) : rocket);
         }
     }
 
@@ -429,7 +434,34 @@ public final class VehicleLauncher extends FireControl {
 
     @Override
     public void fireAll() {
-        fire(rack.rockets());
+        fire(rack.crane() != null ? rack.rockets() : rack.rockets(rack.chosen()));
+    }
+
+    /** Goes on to the next kind of rocket, and stays on the target: some burst above it, which needs another aim. */
+    @Override
+    public void changeRound() {
+        if (rack.crane() != null) {
+            return;
+        }
+        boolean aimed = rack.isLaying() || isOnAim();
+        rack.change();
+        newAim(aimed);
+    }
+
+    private static boolean opensAbove(Filling kind) {
+        return kind.rocket().fuzeHeight() > 0;
+    }
+
+    private void newAim(boolean aimed) {
+        if (aimed) {
+            lay();
+        } else {
+            replan();
+        }
+    }
+
+    private boolean isOnAim() {
+        return plan != null && Math.abs(rack.turnLeftTo(plan.turn())) < ON_AIM && Math.abs(plan.raise() - rack.raise()) < ON_AIM;
     }
 
     @Override
@@ -477,7 +509,7 @@ public final class VehicleLauncher extends FireControl {
             if (target != null) {
                 leave(level, state, mouth, way, FireMission.shoot(mouth, way, Conv.core(target), pod, random),
                         pod == PodKind.MISSILE ? ModernWarfareRegistries.TACTICAL_MISSILE : ModernWarfareRegistries.GUIDED_ROCKET,
-                        pod.power(), pod.radius(), pod.kick());
+                        new HighExplosiveWarhead(pod.power(), pod.radius(), true), pod.kick());
             }
             return;
         }
@@ -492,20 +524,24 @@ public final class VehicleLauncher extends FireControl {
                 floor = ground((int) Math.floor(at.x()), (int) Math.floor(at.z()), (int) floor);
             }
         }
-        FireMission.Shot shot = FireMission.shoot(mouth, way, floor, rocket, random);
-        leave(level, state, mouth, way, shot, ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM, ROCKET_POWER, ROCKET_RADIUS, KICK);
+        Filling kind = rack.filling(tube);
+        if (opensAbove(kind) && target != null && isOnAim()) {
+            rocket = FireMission.burn(mouth, way, Conv.core(target).add(0, kind.rocket().fuzeHeight(), 0), rocket);
+        }
+        FireMission.Shot shot = FireMission.shoot(mouth, way, floor + kind.rocket().fuzeHeight(), rocket, random);
+        leave(level, state, mouth, way, shot, item(kind), kind.rocket(), KICK);
     }
 
     private void leave(ServerLevel level, VehicleState state, com.conasg.modernwarfare.core.math.Vec3 mouth,
-                       com.conasg.modernwarfare.core.math.Vec3 way, FireMission.Shot shot, Item round, double power,
-                       double radius, double kick) {
+                       com.conasg.modernwarfare.core.math.Vec3 way, FireMission.Shot shot, Item round, Warhead warhead,
+                       double kick) {
         LauncherSpec spec = rack.spec();
         // It starts inside its tube, so that it is seen to come out of it
         Vec3 start = Conv.mc(mouth.sub(way.scale(spec.tubeLength() * 0.45)));
         var missile = BallisticLaunches.spawn(level, start,
                 new BallisticSolver.Solution(shot.loft(), shot.bearing(), shot.seconds(), mouth.y(), shot.aim()),
                 shot.aim(), shot.rocket(), round,
-                new HighExplosiveWarhead(power, radius, true), new LevelTerrainSampler(level), team);
+                warhead, new LevelTerrainSampler(level), team);
         RocketTracks.follow(missile.missionId(), vehicle);
 
         double mass = vehicle.spec().mass();
@@ -528,8 +564,27 @@ public final class VehicleLauncher extends FireControl {
 
     // --- Loading -------------------------------------------------------------------------------
 
+    static Item item(Filling kind) {
+        return switch (kind) {
+            case EXPLOSIVE -> ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM;
+            case INCENDIARY -> ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET;
+            case MINES -> ModernWarfareRegistries.ARTILLERY_MINE_ROCKET;
+        };
+    }
+
+    /** What is in this rocket, or null if it is none that is loaded by hand. */
+    @Nullable
+    public static Filling filling(ItemStack held) {
+        for (Filling kind : Filling.values()) {
+            if (held.is(item(kind))) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
     /** Puts a rocket in the tube being looked at, or the nearest empty one. */
-    void load(ServerLevel level, Player player, ItemStack held) {
+    void load(ServerLevel level, Player player, ItemStack held, Filling kind) {
         if (rack.isFiring()) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.firing"));
             return;
@@ -542,7 +597,12 @@ public final class VehicleLauncher extends FireControl {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.full"));
             return;
         }
-        rack.setLoaded(tube, true);
+        Filling before = rack.chosen();
+        boolean aimed = rack.isLaying() || isOnAim();
+        rack.load(tube, kind);
+        if (rack.chosen() != before) {
+            newAim(aimed);
+        }
         held.consume(1, player);
         moved(level, player, tube, 0.8f);
     }
@@ -554,7 +614,7 @@ public final class VehicleLauncher extends FireControl {
             return false;
         }
         rack.setLoaded(tube, false);
-        player.getInventory().placeItemBackInInventory(new ItemStack(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM),
+        player.getInventory().placeItemBackInInventory(new ItemStack(item(rack.filling(tube))),
                 Prediction.SERVER_ONLY);
         moved(level, player, tube, 1.1f);
         return true;
@@ -600,16 +660,14 @@ public final class VehicleLauncher extends FireControl {
                 : !rack.canReach(plan.raise()) ? FirePayloads.Problem.TILTED
                 : !rack.wouldClear(plan.turn(), plan.raise()) ? FirePayloads.Problem.CAB
                 : hill != null ? FirePayloads.Problem.HILL : FirePayloads.Problem.NONE;
-        boolean onAim = plan != null && Math.abs(rack.turnLeftTo(plan.turn())) < 0.3
-                && Math.abs(plan.raise() - rack.raise()) < 0.3;
         return new FirePayloads.Status(FirePayloads.Link.OK, vehicle.getName().getString(), s.position().x(),
-                s.position().z(), Math.atan2(way.x(), way.z()), rack.rockets(), rack.tubes(), rack.pod(), !rack.spec().jacks().isEmpty(),
+                s.position().z(), Math.atan2(way.x(), way.z()), rack.crane() != null ? rack.rockets() : rack.rockets(rack.chosen()), rack.tubes(), rack.pod(), !rack.spec().jacks().isEmpty(),
                 rack.crane() != null, craneUse(), snag(),
-                rack.isFiring(), rack.isLaying(), onAim, rack.jacksWanted(), rack.jacks(), problem,
+                rack.isFiring(), rack.isLaying(), isOnAim(), rack.jacksWanted(), rack.jacks(), problem,
                 target == null ? BlockPos.ZERO : BlockPos.containing(target),
                 hill == null ? BlockPos.ZERO : BlockPos.containing(hill), nearest, furthest,
                 plan == null ? 0 : plan.range(), plan == null ? 0 : plan.seconds(), plan == null ? 0 : plan.scatter(),
-                hits(), false, 0, false);
+                hits(), false, 0, false, null, List.of(), rack.crane() != null ? null : rack.chosen());
     }
 
     // --- Client --------------------------------------------------------------------------------

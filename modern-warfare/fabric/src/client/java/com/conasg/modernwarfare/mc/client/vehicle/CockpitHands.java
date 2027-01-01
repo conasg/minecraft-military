@@ -148,7 +148,8 @@ public final class CockpitHands {
             case HEADLIGHTS -> Component.translatable(key + (mine.isLit() ? ".on" : ".off"));
             case WINDOW -> Component.translatable(key + (hasShutter(mine) ? "" : ".glass") + (isOpen(mine, at.panel().seats().getFirst()) ? ".on" : ".off"));
             case SMOKE -> Component.translatable(key, mine.smokeGrenades());
-            case SHELLS -> Component.translatable(key, Component.translatable("gui.modern_warfare.sight.round_"
+            case SHELLS -> Component.translatable(key, launcher != null
+                    ? Component.translatable("gui.modern_warfare.filling." + launcher.rack().chosen().name().toLowerCase(Locale.ROOT)) : Component.translatable("gui.modern_warfare.sight.round_"
                     + (turret == null ? ShellKind.HEAT : turret.gun().chosen()).name().toLowerCase(Locale.ROOT)));
             case STOW -> Component.translatable(key + (launcher == null ? "" : ".launcher"));
             case JACKS -> Component.translatable(key + (launcher != null && launcher.rack().jacksWanted() ? ".on" : ".off"));

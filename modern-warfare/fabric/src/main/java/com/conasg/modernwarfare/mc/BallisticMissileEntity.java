@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.mc.flight.BallisticFlightSnapshot;
 import com.conasg.modernwarfare.mc.flight.LevelTerrainSampler;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
@@ -179,6 +180,8 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
             flags |= FLAG_SHELL | FLAG_TACTICAL_MISSILE;
         } else if (round == ModernWarfareRegistries.HOWITZER_MINE_SHELL) {
             flags |= FLAG_SHELL | FLAG_MARV;
+        } else if (round == ModernWarfareRegistries.ARTILLERY_MINE_ROCKET) {
+            flags |= FLAG_MARV; // no rocket this small swerves
         } else if (round == ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND) {
             flags |= FLAG_SHELL | FLAG_GUIDED_ROCKET | FLAG_TACTICAL_MISSILE;
         } else if (round == ModernWarfareRegistries.MORTAR_ROUND) {
@@ -204,6 +207,12 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
     /** Client-synced flags: a shell or mortar round with magnesium thermite in it. */
     public boolean isClientThermite() {
         return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0 && isClientShell();
+    }
+
+    /** Client-synced flags: what is in an artillery rocket, which is none of the others. */
+    public Filling clientRocket() {
+        byte flags = entityData.get(DATA_BALLISTIC_FLAGS);
+        return (flags & FLAG_MARV) != 0 ? Filling.MINES : (flags & FLAG_AIRBURST) != 0 ? Filling.INCENDIARY : Filling.EXPLOSIVE;
     }
 
     /** Client-synced flags: a howitzer shell with mines in it. */
@@ -286,7 +295,8 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
 
     /** True for full ballistic missiles & MIRV RVs (excludes lightweight rail-launched MLRS rockets). */
     public boolean isHeavyBallistic() {
-        if (round == ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM) {
+        if (round == ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM || round == ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET
+                || round == ModernWarfareRegistries.ARTILLERY_MINE_ROCKET) {
             return false;
         }
         return ballistic == null || !ballistic.config().railLaunch();

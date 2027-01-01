@@ -77,7 +77,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 | MIRV | Nuclear, dummy | |
 | Gravity bomb | Explosive, shrapnel airburst, cluster, both bunker busters, napalm, thermobaric, gas, nuclear | Incendiary |
 | Kamikaze drone | Explosive, shrapnel airburst, cluster, light thermobaric | |
-| LARS-2 | Explosive | Incendiary (first), smoke, anti-tank mines, cluster |
+| LARS-2 | Explosive, incendiary, mines | Smoke, cluster |
 | HIMARS | Explosive | Rockets: a tungsten airburst, far more brutal than ordinary shrapnel. ATACMS: cluster |
 | Howitzer | Explosive, incendiary, mines | White phosphorus smoke, illumination |
 | Mortar | Explosive, incendiary | Smoke, illumination |
@@ -99,7 +99,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - Using something on a mine buries it a little at a time, until only a small part sticks out (done, with a shovel).
 
 **Once grenades, the AT4 and mines exist**
-- **Done for the howitzer:** artillery shells that scatter mines over an area, see `INFANTRY.md`. LARS-2 is still to come.
+- **Done for the howitzer:** artillery shells that scatter mines over an area, see `INFANTRY.md`, and for the LARS-2.
 - **Done:** the bomber drone drops every kind of grenade, an anti-tank warhead and both mines, see `INFANTRY.md`.
 
 **Armour-piercing rounds for the marksman rifle:** done, see `INFANTRY.md`.

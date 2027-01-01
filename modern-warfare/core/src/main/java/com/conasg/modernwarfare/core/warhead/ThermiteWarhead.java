@@ -12,6 +12,7 @@ public record ThermiteWarhead(double megajoules, double fuzeHeight) implements W
 
     public static final ThermiteWarhead HOWITZER = new ThermiteWarhead(30, 42);
     public static final ThermiteWarhead MORTAR = new ThermiteWarhead(2, 24);
+    public static final ThermiteWarhead ROCKET = new ThermiteWarhead(1, 26);
 
     @Override
     public String id() {

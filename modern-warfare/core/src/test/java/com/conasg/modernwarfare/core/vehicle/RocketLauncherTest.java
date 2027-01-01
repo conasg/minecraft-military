@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.core.vehicle;
 
+import com.conasg.modernwarfare.core.FlightStatus;
+import com.conasg.modernwarfare.core.ballistic.BallisticMissile;
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.core.ballistic.BallisticSolver;
 import com.conasg.modernwarfare.core.math.Quat;
@@ -187,6 +189,61 @@ class RocketLauncherTest {
                 sum += off / 60;
             }
             assertTrue(sum > plan.scatter() * 0.45, "too neat at " + range + ": " + sum);
+        }
+    }
+
+    /** Each kind goes by itself, and a launcher that only has one kind is set to that. */
+    @Test
+    void firesOnlyTheChosenKind() {
+        RocketLauncher l = ready(0, 0, 30);
+        l.load(3, Filling.MINES);
+        assertEquals(Filling.MINES, l.chosen(), "nothing else is loaded");
+        l.load(0, Filling.INCENDIARY);
+        l.load(5, Filling.MINES);
+        assertEquals(Filling.MINES, l.chosen());
+        assertEquals(2, l.rockets(Filling.MINES));
+        assertEquals(3, l.nextTube());
+        RocketLauncher copy = launcher(0);
+        copy.unpack(l.packed());
+        assertEquals(l.packed(), copy.packed());
+        assertEquals(Filling.INCENDIARY, copy.filling(0));
+        l.fire(36);
+        run(l, 60);
+        assertEquals(1, l.rockets(), "the incendiary one stays");
+        assertEquals(RocketLauncher.Snag.EMPTY, l.snag(false));
+        l.change();
+        assertEquals(Filling.EXPLOSIVE, l.chosen());
+        l.change();
+        assertEquals(Filling.INCENDIARY, l.chosen());
+        assertEquals(RocketLauncher.Snag.NONE, l.snag(false));
+        // A world from before there were others
+        copy.unpack(l.packed().subList(0, 7));
+        assertEquals(1, copy.rockets());
+    }
+
+    /** They are aimed at a point above the target, and go off there. */
+    @Test
+    void rocketsThatOpenInTheAirOpenOverTheTarget() {
+        VehicleState truck = VehicleState.parked(new Vec3(0, 64, 0), Quat.IDENTITY);
+        for (Filling kind : new Filling[] {Filling.INCENDIARY, Filling.MINES}) {
+            double high = kind.rocket().fuzeHeight();
+            for (double range : new double[] {280, 450, 1000, 2100}) {
+                Vec3 target = new Vec3(range, 64, 0);
+                FireMission plan = FireMission.planSteep(truck, SPEC, target.add(0, high, 0), ROCKET, 265).orElseThrow();
+                Vec3 way = LauncherSpec.direction(plan.turn(), plan.raise());
+                Vec3 from = FireMission.middle(SPEC, plan.turn(), plan.raise()).add(truck.position());
+                Random random = new Random(9);
+                for (int i = 0; i < 20; i++) {
+                    FireMission.Shot shot = FireMission.shoot(from, way, 64 + high, FireMission.burn(from, way, target.add(0, high, 0), ROCKET), random);
+                    BallisticMissile rocket = new BallisticMissile(shot.rocket(), kind.rocket(), (x, z) -> 64, shot.aim(), shot.loft(), shot.bearing(), from);
+                    while (rocket.status() == FlightStatus.FLYING) {
+                        rocket.step(BallisticSolver.DT);
+                    }
+                    Vec3 burst = rocket.impactPoint();
+                    assertEquals(high, burst.y() - 64, 8, kind + " height at " + range);
+                    assertTrue(burst.horizontalDistance(target) < plan.scatter() * 1.35 + 8, kind + " off by " + burst.horizontalDistance(target) + " at " + range);
+                }
+            }
         }
     }
 }

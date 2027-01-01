@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mathutils import Matrix  # noqa: E402
 
 from mesh_kit import ASSETS, Part, Sheet, frame, material, new_scene, place, render  # noqa: E402
+from vehicle_kit import icon  # noqa: E402
 
 FORWARD = frame(axis="-z")  # lathe heights then run towards the nose, so height = -z
 AFT = frame(axis="z")
@@ -180,13 +181,31 @@ def abm():
     return s, "abm_interceptor", [m]
 
 
-def artillery():
+ROCKET_PICTURE = ["................",
+                       "................",
+                       "............t...",
+                       "..........b.tt..",
+                       ".........bbtttt.",
+                       "........bbbtb...",
+                       ".......bbbbb....",
+                       "......bbbbb.....",
+                       ".....bbbbb......",
+                       "....bcbbb.......",
+                       "....cccb........",
+                       "...cccb.........",
+                       "..nnn...........",
+                       "..nnn...........",
+                       "..nnn...........",
+                       "................"]
+
+
+def artillery(name="artillery_rocket", painted="7b7458", nose="6a644b"):
     s = Sheet(4404)
-    body = s.region("body", 0, 0, 48, 72, "7b7458", 0.05)
+    body = s.region("body", 0, 0, 48, 72, painted, 0.05)
     body.rows((0, 20, 22, 48, 71), 0.66).rect(0, 12, 48, 3, "b99a34").rect(0, 60, 48, 2, "55503c")
     for x in (4, 28):
         body.rect(x, 27, 2, 12, "35331f").rect(x + 3, 27, 2, 8, "35331f").panel(x + 8, 50, 8, 6)
-    s.region("nose", 48, 0, 32, 28, "6a644b", 0.05).rows((27, 14), 0.7)
+    s.region("nose", 48, 0, 32, 28, nose, 0.05).rows((27, 14), 0.7)
     s.region("tip", 80, 0, 12, 10, "8d8f8c").rows((8,), 0.7)
     s.region("collar", 48, 28, 32, 8, "3f3d33").cols(range(0, 32, 4), 0.7)
     s.region("fin", 48, 36, 24, 14, "4a4838").cols((7, 17), 0.8)
@@ -200,12 +219,21 @@ def artillery():
         ("tip", [ogive(0.098, 0.72, 1.34, 6, power=0.70)[-2], (0.018, 1.30), (0.0, 1.31)]),
     ], FORWARD, sides=14)
     m.fin((0.92, 1.16), (1.02, 1.20), 0.09, 0.25, 0.009, 0.005, "fin", CROSS)
-    return s, "artillery_rocket", [m]
+    return s, name, [m]
+
+
+def icons() -> None:
+    same = {"t": "28282c", "c": "785a32", "n": "5a5e54"}
+    icon("artillery_incendiary_rocket", ROCKET_PICTURE, same | {"b": "b8675a"})
+    icon("artillery_mine_rocket", ROCKET_PICTURE, same | {"b": "a08c5c"})
 
 
 def main() -> None:
     new_scene()
+    icons()
     models = [build() for build in (ballistic, sam, abm, artillery)]
+    # The same shape in the colours of what is in it
+    models += [artillery("artillery_incendiary_rocket", "b8675a", "a35a4e"), artillery("artillery_mine_rocket", "a08c5c", "8c7a4e")]
     row = 0
     for sheet, name, parts in models:
         image = material(sheet.save(ASSETS / "textures" / "entity" / f"{name}.png"))

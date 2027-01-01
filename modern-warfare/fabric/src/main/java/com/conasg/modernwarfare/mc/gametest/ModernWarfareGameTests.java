@@ -212,6 +212,7 @@ public final class ModernWarfareGameTests {
         reg("vehicle_is_wrecked_by_a_long_fall", vehicleGameTests::vehicleIsWreckedByALongFall);
         reg("vehicle_runs_dry_and_is_refilled", vehicleGameTests::vehicleRunsDryAndIsRefilled);
         reg("vehicle_launcher_is_loaded_aimed_and_fired", vehicleGameTests::vehicleLauncherIsLoadedAimedAndFired);
+        reg("vehicle_launcher_changes_rockets", vehicleGameTests::vehicleLauncherChangesRockets);
         reg("vehicle_launcher_burns_whoever_stands_behind", vehicleGameTests::vehicleLauncherBurnsWhoeverStandsBehind);
         reg("vehicle_hits_what_it_aims_at", vehicleGameTests::vehicleHitsWhatItAimsAt);
         reg("vehicle_carries_troops", vehicleGameTests::vehicleCarriesTroops);

@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import java.util.Locale;
+import java.util.List;
+import java.util.Arrays;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.CraneSpec;
 import com.conasg.modernwarfare.core.vehicle.LauncherSpec;
@@ -26,7 +30,8 @@ final class LauncherMeshes {
         double turn;
         double raise;
         double[] jacks = new double[0];
-        boolean[] loaded = new boolean[0];
+        /** What is in the rocket in each tube, or null where there is none. */
+        Filling[] loaded = new Filling[0];
         @Nullable
         PodKind pod;
         int full;
@@ -41,8 +46,8 @@ final class LauncherMeshes {
     private final Paintwork paint;
     private final ObjEntityMesh turntable;
     private final ObjEntityMesh packs;
-    @Nullable
-    private final ObjEntityMesh rocket;
+    /** One for each {@link Filling}, or none. */
+    private final List<ObjEntityMesh> rockets;
     @Nullable
     private final ObjEntityMesh jack;
     @Nullable
@@ -62,7 +67,8 @@ final class LauncherMeshes {
                 VehicleMeshes.load(resources, vehicle + "_rod"), VehicleMeshes.load(resources, vehicle + "_boom"),
                 VehicleMeshes.load(resources, vehicle + "_boom_tip"), VehicleMeshes.load(resources, vehicle + "_hook"),
                 VehicleMeshes.load(resources, vehicle + "_cable"))).orElse(null);
-        rocket = crane != null ? null : VehicleMeshes.load(resources, vehicle + "_rocket");
+        rockets = crane != null ? List.of() : Arrays.stream(Filling.values())
+                .map(kind -> VehicleMeshes.load(resources, vehicle + "_rocket_" + kind.name().toLowerCase(Locale.ROOT))).toList();
         jack = spec.jacks().isEmpty() ? null : VehicleMeshes.load(resources, vehicle + "_jack");
     }
 
@@ -89,12 +95,12 @@ final class LauncherMeshes {
         poseStack.translate(spec.hinge().x(), spec.hinge().y(), spec.hinge().z());
         poseStack.rotate(Axis.XP.rotationDegrees((float) -pose.raise));
         paint.submit(packs, "_packs", poseStack, collector, light);
-        for (int i = 0; rocket != null && i < pose.loaded.length; i++) {
-            if (pose.loaded[i]) {
+        for (int i = 0; !rockets.isEmpty() && i < pose.loaded.length; i++) {
+            if (pose.loaded[i] != null) {
                 Vec3 mouth = spec.tubes().get(i);
                 poseStack.pushPose();
                 poseStack.translate(mouth.x(), mouth.y(), mouth.z());
-                rocket.submit(poseStack, collector, paint.coat(), light);
+                rockets.get(pose.loaded[i].ordinal()).submit(poseStack, collector, paint.coat(), light);
                 poseStack.popPose();
             }
         }

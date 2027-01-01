@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import com.conasg.modernwarfare.mc.vehicle.VehiclePayloads;
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.core.math.Vec3;
@@ -213,6 +214,9 @@ public final class GunnerSight {
         boolean change = VehicleKeys.pressed(VehicleKeys.CHANGE_WEAPON);
         boolean hot = VehicleKeys.pressed(VehicleKeys.THERMAL);
         AirSight.tick(mc, change, hot);
+        if (change && player != null && player.getVehicle() instanceof VehicleEntity ridden && VehicleKeys.choosesRockets(ridden, player)) {
+            ClientPlayNetworking.send(new VehiclePayloads.Work(VehiclePayloads.Control.SHELLS));
+        }
         VehicleTurret mine = turret;
         if (mine == null) {
             return;

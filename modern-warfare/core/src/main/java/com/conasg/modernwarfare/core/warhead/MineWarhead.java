@@ -11,6 +11,7 @@ package com.conasg.modernwarfare.core.warhead;
 public record MineWarhead(int mines, double spread, double fuzeHeight) implements Warhead {
 
     public static final MineWarhead HOWITZER = new MineWarhead(9, 10, 40);
+    public static final MineWarhead ROCKET = new MineWarhead(5, 8, 30);
     /** Ticks until the mines clear themselves away: one day of the game. */
     public static final int LASTS = 24000;
 

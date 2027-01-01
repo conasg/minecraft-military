@@ -76,6 +76,11 @@ def paint() -> Sheet:
     s.region("pipe", 464, Y + 24, 32, 32, "3b4030", 0.05).rows([0, 31], 0.6)
     # Rocket
     s.region("nose", 128, Y + 48, 32, 24, "7a6f4f", 0.04).rows([20], 0.65).rect(0, 14, 32, 3, "b99a34")
+    s.region("nose_red", 384, Y + 64, 32, 24, "b8675a", 0.04).rows([20], 0.65).rect(0, 14, 32, 3, "b99a34")
+    sand = s.region("nose_sand", 416, Y + 64, 32, 24, "a08c5c", 0.04).rows([20], 0.65)
+    for x in range(1, 32, 8):
+        for row in range(4):
+            sand.rect(x + 3 - row, 12 + row, 1 + 2 * row, 1, "d9bd3c")
     s.region("nozzle", 160, Y + 48, 24, 24, "77756c", 0.03).radial(
         [(1.0, "4a473b"), (0.86, "77756c"), (0.62, "2a2723"), (0.4, "0e0d0c")])
     # The gunner's panel: a screen, with switches below
@@ -568,10 +573,10 @@ def band(p: Part, ring, x: float, z0: float, z1: float) -> None:
                Matrix.Identity(4))
 
 
-def rocket(s: Sheet) -> Part:
+def rocket(s: Sheet, kind: str, nose: str) -> Part:
     """What shows of a loaded rocket at both ends of its tube. Starts at the mouth."""
-    p = Part("lars_rocket", s)
-    p.lathe([("nose", [(0.062, -0.50), (0.062, -0.26), (0.050, -0.14), (0.028, -0.05), (0.0, -0.02)])], frame((0, 0, 0), "z"), 10)
+    p = Part(f"lars_rocket_{kind}", s)
+    p.lathe([(nose, [(0.062, -0.50), (0.062, -0.26), (0.050, -0.14), (0.028, -0.05), (0.0, -0.02)])], frame((0, 0, 0), "z"), 10)
     p.lathe([("chassis", [(0.062, -0.40), (0.062, -0.10), (0.048, -0.10)])], frame((0, 0, -LENGTH), "-z"), 10)
     p.disc("nozzle", 0.062, -0.10, frame((0, 0, -LENGTH), "-z"), 10)
     return p
@@ -619,12 +624,13 @@ def windows() -> list[Part]:
 def main() -> None:
     sheet = paint()
     burnt = burn(sheet)
-    lorry, table, rack, shot, leg = body(sheet), turntable(sheet), packs(sheet), rocket(sheet), jack(sheet)
+    lorry, table, rack, shot, leg = body(sheet), turntable(sheet), packs(sheet), rocket(sheet, "explosive", "nose"), jack(sheet)
+    others = [rocket(sheet, "incendiary", "nose_red"), rocket(sheet, "mines", "nose_sand")]
     tyre, wheelless, wrecked = wheel(sheet, "lars_wheel", TYRE, 0.2), rim(sheet, "lars_rim", TYRE), wreck(burnt)
     steer = steering_wheel(sheet, "lars_steering")
     panels, levers = read_layout("lars")
     lined, cabin, place_up = inside([q for q in panels if q["id"] != "wheel"])
-    for part in [lorry, table, rack, shot, leg, tyre, wheelless, wrecked, steer, cabin, place_up] + windows():
+    for part in [lorry, table, rack, shot, *others, leg, tyre, wheelless, wrecked, steer, cabin, place_up] + windows():
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     print("faces", {q.name: len(q.faces) for q in (lorry, table, rack, shot, wrecked, cabin, place_up)})
     if "preview" in sys.argv:

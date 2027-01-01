@@ -72,6 +72,8 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.CIWS_AMMO_ITEM,
                 ModernWarfareRegistries.JAMMER_ITEM,
                 ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM,
+                ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET,
+                ModernWarfareRegistries.ARTILLERY_MINE_ROCKET,
                 ModernWarfareRegistries.ASSAULT_RIFLE,
                 ModernWarfareRegistries.LIGHT_MACHINE_GUN,
                 ModernWarfareRegistries.MARKSMAN_RIFLE,

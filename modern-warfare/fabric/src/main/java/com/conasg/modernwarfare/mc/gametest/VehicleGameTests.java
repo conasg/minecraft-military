@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.connectedPlayer;
 import static com.conasg.modernwarfare.mc.gametest.GameTestFixtures.assertFail;
 
@@ -792,6 +793,50 @@ public class VehicleGameTests {
                     lars.discard();
                 })
                 .thenSucceed();
+    }
+
+    /** Each tube takes its own kind, and one person changes over and fires from the tablet and the panel. */
+    public void vehicleLauncherChangesRockets(GameTestHelper helper) {
+        floor(helper);
+        VehicleEntity lars = lars(helper);
+        VehicleLauncher launcher = launcher(lars);
+        ServerPlayer crew = GameTestFixtures.connectedPlayer(helper);
+        crew.setPos(lars.position().add(0, 0, -6));
+        BlockPos target = lars.blockPosition().offset(500, 0, 300);
+        helper.startSequence().thenIdle(10).thenExecute(() -> {
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.ARTILLERY_MINE_ROCKET, 2));
+            lars.interact(crew, InteractionHand.MAIN_HAND, lars.position());
+            check(launcher.rack().rockets(Filling.MINES) == 1 && launcher.rack().chosen() == Filling.MINES, "the only kind there is");
+        }).thenIdle(10).thenExecute(() -> {
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET, 2));
+            lars.interact(crew, InteractionHand.MAIN_HAND, lars.position());
+            check(launcher.rack().rockets(Filling.INCENDIARY) == 1 && launcher.rack().rockets() == 2, "beside the other");
+            crew.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.TACTICAL_TABLET));
+            lars.interact(crew, InteractionHand.MAIN_HAND, lars.position());
+            CommsSlotContainer.setTabletItem(crew, crew.getMainHandItem().copy());
+            crew.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            FirePayloads.answer(crew, ask(Order.TARGET, target));
+            FirePayloads.answer(crew, ask(Order.JACKS_DOWN, target));
+            FirePayloads.answer(crew, ask(Order.LAY, target));
+        }).thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE, "still not ready"))
+                .thenExecute(() -> {
+                    FirePayloads.Status none = FirePayloads.answer(crew, ask(Order.CHANGE_ROUND, target));
+                    check(none.round() == Filling.EXPLOSIVE && none.rockets() == 0 && none.snag() != RocketLauncher.Snag.NONE, "none of those, not " + none);
+                    sit(crew, lars, 2);
+                    lars.work(crew, VehiclePayloads.Control.SHELLS);
+                    check(launcher.rack().chosen() == Filling.INCENDIARY, "the switch on the panel does the same");
+                }).thenWaitUntil(() -> {
+                    FirePayloads.Status now = FirePayloads.answer(crew, ask(Order.ASK, target));
+                    check(now.onAim() && now.snag() == RocketLauncher.Snag.NONE, "it follows the other aim by itself");
+                }).thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ALL, target))).thenIdle(2).thenExecute(() -> {
+                    List<BallisticMissileEntity> flying = helper.getLevel().getEntitiesOfClass(BallisticMissileEntity.class, lars.getBoundingBox().inflate(20));
+                    check(flying.size() == 1 && flying.getFirst().clientRocket() == Filling.INCENDIARY && !flying.getFirst().isClientHeavyBallistic(), "one that looks like what it is");
+                    flying.forEach(Entity::discard);
+                }).thenIdle(15).thenExecute(() -> {
+                    check(launcher.rack().rockets() == 1 && launcher.rack().rockets(Filling.MINES) == 1, "the mines stay in their tube");
+                    crew.discard();
+                    lars.discard();
+                }).thenSucceed();
     }
 
     /** Soldiers get in over the ramp, the crew from the sides, and it may lose a track. */
@@ -1613,9 +1658,9 @@ public class VehicleGameTests {
             crew.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             sit(crew, gun, 1);
             FirePayloads.Status first = FirePayloads.answer(crew, ask(Order.TARGET, target));
-            check(first.round() == ShellKind.HOWITZER && first.rockets() == 0 && first.snag() == RocketLauncher.Snag.EMPTY, "explosive shells are chosen first, and there are none");
+            check(first.round() == Filling.EXPLOSIVE && first.rockets() == 0 && first.snag() == RocketLauncher.Snag.EMPTY, "explosive shells are chosen first, and there are none");
             FirePayloads.Status changed = FirePayloads.answer(crew, ask(Order.CHANGE_ROUND, target));
-            check(changed.round() == ShellKind.THERMITE && changed.rockets() == 3 && changed.tubes() == 12, "now the other kind, not " + changed);
+            check(changed.round() == Filling.INCENDIARY && changed.rockets() == 3 && changed.tubes() == 12, "now the other kind, not " + changed);
             FirePayloads.answer(crew, ask(Order.LAY, target));
         }).thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE, "still not ready"))
                 .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ONE, target)))

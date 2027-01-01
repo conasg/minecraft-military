@@ -175,6 +175,11 @@ public enum ShellKind {
         return this == THERMITE;
     }
 
+    /** What is in a howitzer's shell. */
+    public Filling filling() {
+        return mines() ? Filling.MINES : burns() ? Filling.INCENDIARY : Filling.EXPLOSIVE;
+    }
+
     /** Whether it scatters mines. */
     public boolean mines() {
         return this == MINES;

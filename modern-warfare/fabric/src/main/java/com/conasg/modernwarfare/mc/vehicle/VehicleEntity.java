@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
 import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
@@ -2785,14 +2786,15 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (launcher == null) {
             return false;
         }
+        Filling rocket = VehicleLauncher.filling(held);
         if (launcher.rack().crane() != null && (held.getItem() instanceof RocketPodItem
-                || held.is(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM))) {
+                || rocket != null)) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.crane.how"));
             return true;
         }
-        if (held.is(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM)) {
+        if (rocket != null) {
             if (launcher.isInReach(player)) {
-                launcher.load(level, player, held);
+                launcher.load(level, player, held, rocket);
                 stillTicks = 0;
             } else {
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.launcher.closer"));
@@ -3359,9 +3361,12 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             PodKind pod = launcher == null ? null : launcher.rack().pod();
             if (pod != null) {
                 drop(level, position().add(0, 1, 0), RocketPodItem.of(pod, launcher.rack().fullTubes()));
-            } else if (launcher != null && launcher.rack().rockets() > 0) {
-                drop(level, position().add(0, 1, 0),
-                        new ItemStack(ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM, launcher.rack().rockets()));
+            } else if (launcher != null) {
+                for (Filling kind : Filling.values()) {
+                    if (launcher.rack().rockets(kind) > 0) {
+                        drop(level, position().add(0, 1, 0), new ItemStack(VehicleLauncher.item(kind), launcher.rack().rockets(kind)));
+                    }
+                }
             }
             discard();
             return true;

@@ -31,6 +31,10 @@ public final class RocketLauncher {
     private final LauncherSpec spec;
     private final List<Box> hull;
     private final boolean[] loaded;
+    /** What is in the rocket in each tube, where there is one. */
+    private final Filling[] fillings;
+    /** Which of them go when it fires. */
+    private Filling chosen = Filling.EXPLOSIVE;
     /** Null without a crane. */
     private final PodCrane crane;
     /** The pod aboard, or null. */
@@ -51,6 +55,8 @@ public final class RocketLauncher {
         this.spec = spec;
         this.hull = hull;
         this.loaded = new boolean[spec.tubes().size()];
+        this.fillings = new Filling[loaded.length];
+        java.util.Arrays.fill(fillings, Filling.EXPLOSIVE);
         this.raise = spec.lowest();
         this.crane = spec.crane().isPresent() ? new PodCrane() : null;
     }
@@ -172,13 +178,49 @@ public final class RocketLauncher {
         return n;
     }
 
+    /** How many of this kind are loaded. */
+    public int rockets(Filling kind) {
+        int n = 0;
+        for (int i = 0; i < loaded.length; i++) {
+            n += loaded[i] && fillings[i] == kind ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** What is in this tube's rocket. Only means anything if there is one. */
+    public Filling filling(int tube) {
+        return fillings[tube];
+    }
+
+    public Filling chosen() {
+        return chosen;
+    }
+
+    /** Goes on to the next kind. */
+    public void change() {
+        toFire = 0;
+        chosen = chosen.next();
+    }
+
+    /** Puts a rocket in a tube. If none of the chosen kind are left, this is the chosen kind from now on. */
+    public void load(int tube, Filling kind) {
+        if (rockets(chosen) == 0) {
+            chosen = kind;
+        }
+        loaded[tube] = true;
+        fillings[tube] = kind;
+    }
+
     /**
-     * Puts a rocket in a tube, or takes it out.
+     * Puts an explosive rocket in a tube, or takes out whatever is in it.
      *
      * @return whether anything changed
      */
     public boolean setLoaded(int tube, boolean full) {
         boolean changes = loaded[tube] != full;
+        if (changes && full) {
+            load(tube, Filling.EXPLOSIVE);
+        }
         loaded[tube] = full;
         return changes;
     }
@@ -210,10 +252,10 @@ public final class RocketLauncher {
         return to.sub(way.scale(Math.max(0, to.dot(way)))).length();
     }
 
-    /** The next to go, or -1. */
+    /** The next of the chosen kind to go, or -1. */
     public int nextTube() {
         for (int i = 0; i < loaded.length; i++) {
-            if (loaded[i]) {
+            if (loaded[i] && fillings[i] == chosen) {
                 return i;
             }
         }
@@ -395,6 +437,8 @@ public final class RocketLauncher {
     // --- Saving and sending --------------------------------------------------------------------
 
     private static final int BITS = 30;
+    /** Tubes whose kind of rocket goes into one number. */
+    private static final int KINDS = BITS / 2;
 
     /** Where everything is, in hundredths of a degree, and which tubes are full. */
     public List<Integer> packed() {
@@ -412,6 +456,15 @@ public final class RocketLauncher {
         if (crane != null) {
             all.add(pod == null ? 0 : pod.ordinal() + 1);
             all.addAll(crane.packed());
+            return List.copyOf(all);
+        }
+        all.add(chosen.ordinal());
+        for (int i = 0; i < loaded.length; i += KINDS) {
+            int kinds = 0;
+            for (int j = 0; j < Math.min(KINDS, loaded.length - i); j++) {
+                kinds |= (loaded[i + j] ? fillings[i + j].ordinal() : 0) << (2 * j);
+            }
+            all.add(kinds);
         }
         return List.copyOf(all);
     }
@@ -432,6 +485,11 @@ public final class RocketLauncher {
             int kind = in.get(next);
             pod = kind > 0 && kind <= PodKind.values().length ? PodKind.values()[kind - 1] : null;
             crane.unpack(in.subList(next + 1, in.size()));
+        } else if (crane == null && in.size() >= next + 1 + (loaded.length + KINDS - 1) / KINDS) { // older worlds have only explosive ones
+            chosen = Filling.of(in.get(next));
+            for (int i = 0; i < loaded.length; i++) {
+                fillings[i] = Filling.of((in.get(next + 1 + i / KINDS) >> (2 * (i % KINDS))) & 3);
+            }
         }
     }
 }

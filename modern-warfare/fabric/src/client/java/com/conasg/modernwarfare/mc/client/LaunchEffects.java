@@ -83,7 +83,7 @@ final class LaunchEffects {
             return switch (CruiseMissileRenderer.Airframe.of(missile)) {
                 case SAM -> SAM;
                 case ABM -> ABM;
-                case ARTILLERY -> ARTILLERY;
+                case ARTILLERY, INCENDIARY_ROCKET, MINE_ROCKET -> ARTILLERY;
                 case GUIDED_ROCKET -> GUIDED_ROCKET;
                 case TACTICAL_MISSILE -> TACTICAL_MISSILE;
                 case BALLISTIC -> BALLISTIC;

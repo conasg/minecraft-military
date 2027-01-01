@@ -5,6 +5,7 @@ import com.conasg.modernwarfare.core.ballistic.BallisticSolver;
 import com.conasg.modernwarfare.core.math.Vec3;
 
 import java.util.Optional;
+import java.util.function.DoubleUnaryOperator;
 import java.util.random.RandomGenerator;
 
 /**
@@ -18,6 +19,8 @@ import java.util.random.RandomGenerator;
  */
 public record FireMission(double turn, double raise, double range, double seconds, double scatter) {
 
+    /** How steeply rockets leave that open above the target, in degrees. */
+    private static final double STEEP = 45;
     private static final double SCATTER = 6;
     private static final double SCATTER_PER_BLOCK = 0.04;
     /** The mouth of the tubes moves as they do, so the aim is worked out again from where they end up. */
@@ -54,12 +57,39 @@ public record FireMission(double turn, double raise, double range, double second
      */
     public static Optional<FireMission> plan(VehicleState vehicle, LauncherSpec launcher, Vec3 target, PodKind pod) {
         Vec3 middle = launcher.crane().orElseThrow().seat().add(new Vec3(0, 0, PodKind.HALF_LENGTH));
-        double loft = Math.toRadians(PodKind.LOFT);
+        return steep(vehicle, (turn, raise) -> launcher.tipped(middle, turn, raise), target, PodKind.LOFT, pod.flight(), pod.nearest(), range -> pod.scatter());
+    }
+
+    /**
+     * For rockets that open above the target. On the flat path of the others they would never get high enough, so they leave
+     * steeply and burn for as long as they need: see {@link #burn}.
+     *
+     * @param target  where they open
+     * @param nearest they cannot be fired at anything closer
+     * @return nothing if it is too near or too far
+     */
+    public static Optional<FireMission> planSteep(VehicleState vehicle, LauncherSpec launcher, Vec3 target, BallisticConfig rocket, double nearest) {
+        return steep(vehicle, (turn, raise) -> middle(launcher, turn, raise), target, STEEP, rocket, nearest, FireMission::scatterAt);
+    }
+
+    /** The motor for a rocket that leaves this way and has to come down there, or the full one if it cannot. */
+    public static BallisticConfig burn(Vec3 from, Vec3 way, Vec3 target, BallisticConfig rocket) {
+        return BallisticSolver.solveBurn(from, target, Math.asin(Vec3.clamp(way.y(), -1, 1)), rocket).orElse(rocket);
+    }
+
+    /** Where the rockets start with the launcher turned and raised like this, in the vehicle's space. */
+    private interface Mouth {
+        Vec3 at(double turn, double raise);
+    }
+
+    private static Optional<FireMission> steep(VehicleState vehicle, Mouth mouth, Vec3 target, double degrees, BallisticConfig flight, double nearest,
+                                               DoubleUnaryOperator scatter) {
+        double loft = Math.toRadians(degrees);
         double turn = 0;
-        double raise = PodKind.LOFT;
+        double raise = degrees;
         Vec3 from = vehicle.position();
         for (int i = 0; i < PASSES; i++) {
-            from = vehicle.toWorld(launcher.tipped(middle, turn, raise));
+            from = vehicle.toWorld(mouth.at(turn, raise));
             double bearing = Math.atan2(target.x() - from.x(), target.z() - from.z());
             Vec3 way = new Vec3(Math.sin(bearing) * Math.cos(loft), Math.sin(loft), Math.cos(bearing) * Math.cos(loft));
             Vec3 local = vehicle.rotation().inverse().rotate(way);
@@ -67,15 +97,15 @@ public record FireMission(double turn, double raise, double range, double second
             raise = Math.toDegrees(Math.asin(Vec3.clamp(local.y(), -1, 1)));
         }
         double range = from.horizontalDistance(target);
-        if (range < pod.nearest()) {
+        if (range < nearest) {
             return Optional.empty();
         }
         Vec3 start = from;
         double toTurn = turn;
         double toRaise = raise;
-        return BallisticSolver.solveBurn(start, target, loft, pod.flight())
+        return BallisticSolver.solveBurn(start, target, loft, flight)
                 .flatMap(rocket -> BallisticSolver.fly(start, loft, 0, target.y(), rocket))
-                .map(s -> new FireMission(toTurn, toRaise, range, s.flightTime(), pod.scatter()));
+                .map(s -> new FireMission(toTurn, toRaise, range, s.flightTime(), scatter.applyAsDouble(range)));
     }
 
     /** How far a pod's rockets can go to a target as high as they start. */

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Box;
@@ -203,9 +204,9 @@ public final class VehicleRenderer extends EntityRenderer<VehicleEntity, Vehicle
         if (launcher != null) {
             state.launcher.turn = launcher.turn(partialTick);
             state.launcher.raise = launcher.raise(partialTick);
-            state.launcher.loaded = new boolean[launcher.rack().spec().tubes().size()];
+            state.launcher.loaded = new Filling[launcher.rack().spec().tubes().size()];
             for (int i = 0; i < state.launcher.loaded.length; i++) {
-                state.launcher.loaded[i] = launcher.rack().isLoaded(i);
+                state.launcher.loaded[i] = launcher.rack().isLoaded(i) ? launcher.rack().filling(i) : null;
             }
             state.launcher.jacks = new double[launcher.rack().spec().jacks().size()];
             for (int i = 0; i < state.launcher.jacks.length; i++) {

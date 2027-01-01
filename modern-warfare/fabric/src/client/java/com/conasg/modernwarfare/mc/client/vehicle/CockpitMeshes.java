@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import java.util.Optional;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.Cockpit;
 import com.conasg.modernwarfare.core.vehicle.FlakControl;
@@ -88,21 +90,22 @@ final class CockpitMeshes {
      * @param up       and how far up
      * @param range    how far off the target is, or -1
      * @param mouths   where the mouth of each tube is
-     * @param full     which of them have a rocket in them
+     * @param full     what is in the rocket in each of them, if there is one
+     * @param chosen   which of those go when it fires
      * @param health   how whole the launcher is
      */
     private record Rack(double turn, double raise, double left, double up, int range, @Nullable PodKind pod, List<Vec3> mouths,
-                        List<Boolean> full, int rockets, int tubes, Snag snag, double health) {
+                        List<Optional<Filling>> full, Filling chosen, int rockets, int tubes, Snag snag, double health) {
 
         static Rack of(VehicleLauncher launcher, List<Integer> aim, double health, float partialTick) {
             RocketLauncher rack = launcher.rack();
             boolean aimed = aim.size() > 3;
             List<Vec3> mouths = rack.pod() != null ? rack.pod().tubes() : rack.crane() == null ? rack.spec().tubes() : List.of();
-            List<Boolean> full = java.util.stream.IntStream.range(0, mouths.size()).mapToObj(rack::isLoaded).toList();
+            List<Optional<Filling>> full = java.util.stream.IntStream.range(0, mouths.size()).mapToObj(i -> rack.isLoaded(i) ? Optional.of(rack.filling(i)) : Optional.<Filling>empty()).toList();
             double raise = launcher.raise(partialTick);
             return new Rack(launcher.turn(partialTick), raise, aimed ? rack.turnLeftTo(aim.get(1) / 100.0 - 180) : 0,
-                    aimed ? (aim.get(2) - 9000) / 100.0 - raise : 0, aimed ? aim.get(3) : -1, rack.pod(), mouths, full,
-                    rack.rockets(), rack.tubes(), Snag.values()[aim.isEmpty() ? 0 : aim.getFirst()], health);
+                    aimed ? (aim.get(2) - 9000) / 100.0 - raise : 0, aimed ? aim.get(3) : -1, rack.pod(), mouths, full, rack.chosen(),
+                    rack.crane() != null ? rack.rockets() : rack.rockets(rack.chosen()), rack.tubes(), Snag.values()[aim.isEmpty() ? 0 : aim.getFirst()], health);
         }
 
         boolean hasTarget() {
@@ -959,7 +962,7 @@ final class CockpitMeshes {
         }
         for (int i = 0; i < rack.mouths.size(); i++) {
             Vec3 tube = rack.mouths.get(i);
-            boolean full = rack.full.get(i);
+            boolean full = rack.full.get(i).isPresent();
             double size = rack.tubes == 1 ? 0.044 : 0.020;
             double cx = x + 0.034 - tube.x() / 0.34 * 0.024;
             double cy = y + 0.024 + tube.y() / 0.2 * 0.012;
@@ -978,11 +981,11 @@ final class CockpitMeshes {
             Vec3 tube = rack.mouths.get(i);
             double cx = x + 0.088 - tube.x() * TUBES;
             double cy = y + 0.026 + tube.y() * TUBES;
-            boolean full = rack.full.get(i);
+            boolean full = rack.full.get(i).isPresent();
             double size = full ? 0.0095 : 0.004;
-            c.rect(cx - size / 2, cy - size / 2, size, size, full ? GREEN : FAINT);
+            c.rect(cx - size / 2, cy - size / 2, size, size, !full ? FAINT : rack.full.get(i).filter(kind -> kind == rack.chosen).isPresent() ? GREEN : AMBER);
         }
-        c.text("ROCKETS " + rack.rockets + "/" + rack.tubes, x, y - 0.022, 0.012, 0.176, -1, rack.rockets > 0 ? GREEN : RED);
+        c.text(rack.chosen + " " + rack.rockets, x, y - 0.022, 0.012, 0.176, -1, rack.rockets > 0 ? GREEN : RED);
     }
 
     /** The gun from above and from the side, where it has to go, the shells, and what keeps it from firing. */

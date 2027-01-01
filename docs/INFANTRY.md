@@ -59,6 +59,8 @@ For the Panzerhaubitze. Two are made from one anti-tank mine, steel, copper and 
 - Roofs and vehicles stop them on their way down. One that lies on a vehicle does nothing to it.
 - **On the ground:** a shell that the howitzer fires straight drops its mines where it strikes.
 
+The LARS-2 fires both kinds too, see `VEHICLES.md`.
+
 ## Barbed wire and tank traps
 | Block | On foot | Vehicles |
 | :--- | :--- | :--- |

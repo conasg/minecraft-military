@@ -1,6 +1,6 @@
 package com.conasg.modernwarfare.mc.client.ui.tablet;
 
-import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernwarfare.core.MissileConfig;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
@@ -327,11 +327,12 @@ public final class TabletFireApp implements TabletApp {
             drawMortar(c, s, s.wheels(), px, py, pw, y + mapH, ctx);
             return;
         }
-        if (s.howitzer()) {
-            c.button(ROUND, px, py - 3, 84, 13, s.round() == ShellKind.MINES ? "MINES" : s.round() == ShellKind.THERMITE ? "INCENDIARY" : "EXPLOSIVE", s.round() == ShellKind.HOWITZER ? GREEN : AMBER, false, ctx.isHovered(ROUND), 1,
-                    "Click to change between explosive,\nincendiary and mine shells");
+        Filling round = s.round();
+        if (round != null) {
+            c.button(ROUND, px, py - 3, 84, 13, round.name(), round == Filling.EXPLOSIVE ? GREEN : AMBER, false, ctx.isHovered(ROUND), 1,
+                    "Click to change between explosive,\nincendiary and mine " + (s.howitzer() ? "shells" : "rockets"));
         }
-        c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : s.howitzer() ? "" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
+        c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : round != null ? "" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
         c.drawRightText(px + pw, py, s.rockets() + "/" + s.tubes(), s.rockets() > 0 ? WHITE : RED, 1);
         py += 11;
         c.drawBar(px, py, pw, 5, s.tubes() == 0 ? 0 : (float) s.rockets() / s.tubes(), AMBER, BG_DARK, BORDER_DIM);

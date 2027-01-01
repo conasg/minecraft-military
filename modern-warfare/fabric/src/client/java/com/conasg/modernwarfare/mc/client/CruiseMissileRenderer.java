@@ -38,6 +38,8 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         BALLISTIC("ballistic_missile", "ballistic_missile", 0f, 2.92f),
         REENTRY("reentry_vehicle", "ballistic_missile", 0f, 0f),
         ARTILLERY("artillery_rocket", "artillery_rocket", 0f, 0f),
+        INCENDIARY_ROCKET("artillery_rocket", "artillery_incendiary_rocket", 0f, 0f),
+        MINE_ROCKET("artillery_rocket", "artillery_mine_rocket", 0f, 0f),
         GUIDED_ROCKET("guided_rocket", "rocket_pod", 0f, 0f),
         TACTICAL_MISSILE("tactical_missile", "rocket_pod", 0f, 0f),
         SHELL("howitzer_shell", "pzh", 0f, 0f),
@@ -74,7 +76,11 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
                     }
                     return ballistic.isClientMortarRound() ? MORTAR_ROUND : SHELL;
                 } else if (!ballistic.isClientHeavyBallistic()) {
-                    return ARTILLERY;
+                    return switch (ballistic.clientRocket()) {
+                        case EXPLOSIVE -> ARTILLERY;
+                        case INCENDIARY -> INCENDIARY_ROCKET;
+                        case MINES -> MINE_ROCKET;
+                    };
                 }
                 return ballistic.isClientReentry() ? REENTRY : BALLISTIC;
             }

@@ -3,7 +3,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 import com.conasg.modernwarfare.core.mortar.MortarArc;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
-import com.conasg.modernwarfare.core.vehicle.ShellKind;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
@@ -129,14 +129,14 @@ public final class FirePayloads {
      * @param plane    whether it is a plane with cruise missiles
      * @param wheels   for a mortar, how to turn its wheels, else null
      * @param route    where a plane's cruise missiles go round by
-     * @param round    which shells a howitzer has chosen, or null
+     * @param round    which kind of shell or rocket is chosen, or null if there is no choice
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                          @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
                          double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
-                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels, List<BlockPos> route, @Nullable ShellKind round)
+                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels, List<BlockPos> route, @Nullable Filling round)
             implements CustomPacketPayload {
         public static final Type<Status> TYPE = new Type<>(ModernWarfare.id("launcher_status"));
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
@@ -214,9 +214,9 @@ public final class FirePayloads {
         }
 
         @Nullable
-        private static ShellKind readRound(RegistryFriendlyByteBuf buf) {
+        private static Filling readRound(RegistryFriendlyByteBuf buf) {
             int kind = buf.readVarInt();
-            return kind > 0 && kind <= ShellKind.values().length ? ShellKind.values()[kind - 1] : null;
+            return kind > 0 && kind <= Filling.values().length ? Filling.values()[kind - 1] : null;
         }
 
         @Nullable

@@ -254,6 +254,9 @@ public final class VehicleKeys {
         LocalPlayer player = Minecraft.getInstance().player;
         if (vehicle.launcher() != null && !drives && player != null && vehicle.isGunner(player)) {
             keys.addAll(List.of(AIM_UP, AIM_DOWN, AIM_LEFT, AIM_RIGHT, SECOND_TRIGGER));
+            if (choosesRockets(vehicle, player)) {
+                keys.add(CHANGE_WEAPON);
+            }
         }
         if (vehicle.launcher() != null || (spec.ramp().isPresent() && !(upFront && spec.wing().isPresent()))) {
             keys.add(JACKS);
@@ -290,6 +293,12 @@ public final class VehicleKeys {
         }
     }
 
+    /** Whether they work a launcher whose tubes may hold different rockets. */
+    static boolean choosesRockets(VehicleEntity vehicle, LocalPlayer player) {
+        var launcher = vehicle.launcher();
+        return launcher != null && launcher.rack().crane() == null && vehicle.isGunner(player);
+    }
+
     private static List<Line> all(Minecraft mc) {
         List<Line> lines = new ArrayList<>();
         for (KeyMapping key : active) {
@@ -303,7 +312,7 @@ public final class VehicleKeys {
         if (ridden != null && ridden.spec().arms().filter(a -> a.doorOf(ridden.seatOf(mc.player)) >= 0).isPresent()) {
             lines.addAll(0, List.of(new Line(button(mc.options.keyAttack), Component.translatable("gui.modern_warfare.keys.fire")),
                     new Line(button(mc.options.keyUse), Component.translatable("gui.modern_warfare.keys.lean_in"))));
-        } else if (active.contains(CHANGE_WEAPON)) {
+        } else if (active.contains(CHANGE_WEAPON) && (ridden == null || ridden.launcher() == null)) {
             // With a weapon in hand, the mouse belongs to it
             lines.addAll(0, List.of(new Line(button(mc.options.keyAttack), Component.translatable("gui.modern_warfare.keys.fire")),
                     new Line(button(mc.options.keyUse), Component.translatable("gui.modern_warfare.keys.sight")),
