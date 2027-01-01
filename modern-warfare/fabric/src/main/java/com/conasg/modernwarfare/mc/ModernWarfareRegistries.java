@@ -2,6 +2,8 @@ package com.conasg.modernwarfare.mc;
 
 import com.conasg.modernwarfare.core.uniform.CamoPattern;
 import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
+import com.conasg.modernwarfare.mc.comms.BaseStationBlock;
+import com.conasg.modernwarfare.mc.comms.BaseStationBlockEntity;
 import com.conasg.modernwarfare.mc.parachute.ParachuteItem;
 import com.conasg.modernwarfare.mc.uniform.CamoKitItem;
 import com.conasg.modernwarfare.mc.vehicle.VehiclePaintKitItem;
@@ -401,6 +403,14 @@ public final class ModernWarfareRegistries {
     public static final BlockEntityType<com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity> FIELD_RELAY_BE =
             FIELD_RELAY_REG.blockEntity();
     public static final BlockItem FIELD_RELAY_ITEM = FIELD_RELAY_REG.item();
+
+    private static final BlockEntityRegistration<BaseStationBlock, BaseStationBlockEntity> BASE_STATION_REG =
+            registerBlockEntity("base_station",
+                    props -> new BaseStationBlock(props.lightLevel(state -> state.getValue(BaseStationBlock.LIT) ? 3 : 0)),
+                    2.5f, 3.0f, true, BaseStationBlockEntity::new);
+    public static final BaseStationBlock BASE_STATION = BASE_STATION_REG.block();
+    public static final BlockEntityType<BaseStationBlockEntity> BASE_STATION_BE = BASE_STATION_REG.blockEntity();
+    public static final BlockItem BASE_STATION_ITEM = BASE_STATION_REG.item();
 
     // --- Obstacles ---
 

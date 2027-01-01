@@ -125,6 +125,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.RUNWAY_LIGHT_ITEM,
                 ModernWarfareRegistries.LANDING_PAD_ITEM,
                 ModernWarfareRegistries.PARACHUTE,
+                ModernWarfareRegistries.BASE_STATION_ITEM,
                 ModernWarfareRegistries.FIELD_RELAY_ITEM,
                 ModernWarfareRegistries.TACTICAL_TABLET,
                 ModernWarfareRegistries.DESIGNATOR,

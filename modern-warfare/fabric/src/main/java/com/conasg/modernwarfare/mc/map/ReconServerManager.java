@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.map;
 
 import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernwarfare.core.comms.BaseLink;
 import com.conasg.modernwarfare.core.comms.CommsMesh;
 import com.conasg.modernwarfare.core.comms.CommsNode;
 import com.conasg.modernwarfare.core.comms.RfAttenuation;
@@ -14,6 +15,7 @@ import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.comms.CommsWorldRegistry;
 import com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity;
+import com.conasg.modernwarfare.mc.comms.RadioRegistry;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
 import com.conasg.modernwarfare.mc.radar.ActiveRadars;
 import com.conasg.modernwarfare.mc.team.PlayerCommsAccess;
@@ -52,7 +54,6 @@ public final class ReconServerManager {
     private static final int FLUSH_DISK_INTERVAL_TICKS = 600;
     private static final long CHUNK_RESAMPLE_COOLDOWN_TICKS = 100L;
     private static final int MAX_VIEWPORT_BATCH = 64;
-    private static final double LOCAL_BASE_LINK_RANGE = 180.0;
 
     private static final TeamMapStorage STORAGE = new TeamMapStorage();
     private static final Map<PlayerDimKey, ReconBuffer> PLAYER_BUFFERS = new ConcurrentHashMap<>();
@@ -61,6 +62,7 @@ public final class ReconServerManager {
     private static final Map<UUID, TrackedPlayer> PLAYER_TRACKS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> RADIO_TX_UNTIL = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> LAST_SIGNAL_PCT = new ConcurrentHashMap<>();
+    private static final Map<UUID, BaseLink.State> LAST_LINK = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> LAST_JAM_DOM = new ConcurrentHashMap<>();
 
     private static int tickCounter;
@@ -100,6 +102,7 @@ public final class ReconServerManager {
             PLAYER_TRACKS.clear();
             RADIO_TX_UNTIL.clear();
             LAST_SIGNAL_PCT.clear();
+            LAST_LINK.clear();
             LAST_JAM_DOM.clear();
         });
 
@@ -161,6 +164,7 @@ public final class ReconServerManager {
             PLAYER_RECENT_CHUNKS.remove(pid);
             RADIO_TX_UNTIL.remove(pid);
             LAST_SIGNAL_PCT.remove(pid);
+            LAST_LINK.remove(pid);
             LAST_JAM_DOM.remove(pid);
             TrackedPlayer existing = PLAYER_TRACKS.get(pid);
             if (existing != null) {
@@ -285,8 +289,9 @@ public final class ReconServerManager {
             boolean hasTransponder = PlayerCommsAccess.hasActiveTransponder(player);
             boolean hasTablet = TacticalTabletItem.hasEquippedTablet(player);
 
-            // Evaluate comms link to team relay mesh OR nearby base infrastructure.
-            CommsMesh.MeshLink link = evaluatePlayerCommsLink(level, player, teamId);
+            BaseLink.Result found = CommsWorldRegistry.linkToBase(level, teamId, player.position());
+            CommsMesh.MeshLink link = found.link();
+            LAST_LINK.put(player.getUUID(), found.state());
             int sigPct = link.signal().percent();
             LAST_SIGNAL_PCT.put(player.getUUID(), sigPct);
             LAST_JAM_DOM.put(player.getUUID(), link.signal().jamDominated());
@@ -368,52 +373,6 @@ public final class ReconServerManager {
                 }
             }
         }
-    }
-
-    private static CommsMesh.MeshLink evaluatePlayerCommsLink(ServerLevel level, ServerPlayer player, String teamId) {
-        CommsMesh.MeshLink mesh = CommsWorldRegistry.evaluateToMesh(
-                level, teamId, player.position(), CommsMesh.HANDHELD_DIRECT_RANGE, 0.0);
-        if (mesh.connected()) {
-            return mesh;
-        }
-        // Check proximity to any operational friendly radar or wall monitor (local TOC coverage)
-        BlockPos pPos = player.blockPosition();
-        double ob = CommsWorldRegistry.sampleOverburden(level, pPos);
-        double jam = CommsWorldRegistry.sampleJamming(level, pPos, teamId);
-        double bestLocalSnr = 0.0;
-        boolean jamDom = false;
-
-        for (RadarBlockEntity radar : ActiveRadars.allIn(level)) {
-            if (!radar.isRemoved() && teamId.equals(radar.teamId()) && radar.operational()) {
-                var sig = RfAttenuation.evaluate(
-                        com.conasg.modernwarfare.mc.flight.Conv.core(player.position()),
-                        com.conasg.modernwarfare.mc.flight.Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(radar.getBlockPos())),
-                        LOCAL_BASE_LINK_RANGE, ob, jam, 0.0);
-                if (sig.snr() > bestLocalSnr) {
-                    bestLocalSnr = sig.snr();
-                    jamDom = sig.jamDominated();
-                }
-            }
-        }
-        for (PanelBlockEntity panel : PanelBlockEntity.activePanels()) {
-            if (!panel.isRemoved() && panel.getLevel() == level && panel.isMaster()
-                    && teamId.equals(panel.teamId())) {
-                var sig = RfAttenuation.evaluate(
-                        com.conasg.modernwarfare.mc.flight.Conv.core(player.position()),
-                        com.conasg.modernwarfare.mc.flight.Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(panel.getBlockPos())),
-                        LOCAL_BASE_LINK_RANGE, ob, jam, 0.0);
-                if (sig.snr() > bestLocalSnr) {
-                    bestLocalSnr = sig.snr();
-                    jamDom = sig.jamDominated();
-                }
-            }
-        }
-        if (bestLocalSnr >= RfAttenuation.SQUELCH_CUTOFF) {
-            return new CommsMesh.MeshLink(
-                    new RfAttenuation.RfSignal(bestLocalSnr, bestLocalSnr, 1.0, jam, jamDom),
-                    true, 1, "toc:local");
-        }
-        return mesh;
     }
 
     private static void tickDroneRecon(MinecraftServer server, long gameTick) {
@@ -711,7 +670,7 @@ public final class ReconServerManager {
         String dimId = level.dimension().identifier().toString();
         if (DimensionInterference.isScrambled(level)) {
             ModernWarfareNetwork.sendToPlayer(player, new MapOverlayPayload(
-                    teamId, dimId, gameTick, 0, true, 0, List.of(), List.of(), List.of()));
+                    teamId, dimId, gameTick, 0, BaseLink.State.JAMMED, true, 0, List.of(), List.of(), List.of()));
             return;
         }
         TeamMapIndex index = STORAGE.getOrLoad(level, teamId);
@@ -734,7 +693,12 @@ public final class ReconServerManager {
                     rp.getZ(),
                     (int) Math.round(FieldRelayBlockEntity.RELAY_RANGE),
                     relay.isOperational(),
-                    relay.batteryPercent()));
+                    relay.batteryPercent(), false));
+        }
+        for (RadioRegistry.Base base : RadioRegistry.get(level).bases(level, teamId)) {
+            double range = base.range();
+            relays.add(new MapOverlayPayload.RelayMarker(base.pos().getX(), base.pos().getZ(),
+                    range <= 0 || Double.isInfinite(range) ? 0 : (int) Math.round(BaseLink.reach(range)), base.running() && range > 0, base.charge(), true));
         }
 
         ReconBuffer buf = getOrLoadBuffer(level.getServer(), player.getUUID(), dimId);
@@ -743,7 +707,7 @@ public final class ReconServerManager {
         boolean jamDom = LAST_JAM_DOM.getOrDefault(player.getUUID(), false);
 
         ModernWarfareNetwork.sendToPlayer(player, new MapOverlayPayload(
-                teamId, dimId, gameTick, sigPct, jamDom, bufCount, pois, markers, relays));
+                teamId, dimId, gameTick, sigPct, LAST_LINK.getOrDefault(player.getUUID(), BaseLink.State.NO_BASE), jamDom, bufCount, pois, markers, relays));
     }
 
     private static void pushTilesToTeam(MinecraftServer server, ServerLevel level, String teamId,

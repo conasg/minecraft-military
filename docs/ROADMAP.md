@@ -109,9 +109,36 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 ## 12. TODO: Seeing Battles from Far Away
 - Jets, missiles and mushroom clouds over far land drawn by Voxy or Distant Horizons. See [DISTANT_VIEW.md](DISTANT_VIEW.md).
 
-## 13. TODO: Base Station for Tablets
-- Tablets of a team share their map, marks and positions only while they have a link. Near a base that comes from an Air Defence Monitor or a radar, 180 blocks around it, which nobody would guess.
-- **Instead:** a base station block that does this job, with an antenna wired to it. The antenna decides how far it reaches, as it does for field cameras.
-- Field Relays and Modern Engineering's better antennas already carry the link today, so much of this exists. See `evaluatePlayerCommsLink` in `ReconServerManager` and `CommsWorldRegistry.evaluateToMesh`.
-- The monitor and radar then no longer give a link. The tablet should say what is missing when there is none.
-- **To settle first:** whether a Field Relay alone stays enough, how the base station is powered, and what happens to bases built before.
+## 13. Base Station for Tablets (built)
+- A tablet reports where its owner is, and what land they have seen, only while it has a link to one of its team's Base Stations. What the team knows still reaches every tablet.
+- The antenna wired to the station with a data cable decides how far it reaches: a short one 250 blocks, a long one 770, a satellite dish everywhere, and best through jamming. Within 32 blocks of the station the link also works under rock.
+- Field Relays carry it further, but do not replace a station. Monitors and radars no longer give a link, so older bases need a station.
+- It runs on a power cable where the server asks for power, and for five minutes on its battery.
+- Without a link the tablet says what is missing.
+
+## 14. TODO: Wounded, Ragdolls & Bodies
+**Asked for:**
+- **Shot down:** whoever would die falls as a ragdoll where they stood. A countdown runs while everything slowly goes black. A teammate can revive them with a defibrillator, as in Battlefield. Until then they cannot use the radio, tablet or anything else, but can skip straight to death to respawn.
+- **Explosions:** a deadly one throws the ragdoll away from it. A weaker shock wave may knock somebody over, who then gets up again.
+- **Vehicles:** whoever is in a plane or vehicle that blows up dies and is thrown out as a ragdoll. Whoever is hit by one is knocked down and run over, and gets up again if still alive.
+- **Bodies:** the body stays exactly where and how it came to lie, and holds everything its owner carried, for anybody to take. Gravestone and body mods show how that should work for the player.
+- **Seen from a drone:** the bodies round a strike show on its camera, so that kills can be confirmed.
+
+**Proposed, not agreed yet:**
+- The countdown takes 30 seconds. Skipping means holding a button for a second, as somebody who dies shooting would otherwise skip at once.
+- No revival after a direct hit from a shell or missile, in a vehicle that blew up, in lava or in the void. Everything else can be revived.
+- A body stays for 30 minutes, also when it is empty, and longer while it still holds things. Servers can change that. `keepInventory` still counts, and the body is then empty.
+- What is taken from a body is gone from it: no helmet, no rifle.
+- On a thermal camera a body cools down over some minutes. Drones do not mark or count bodies by themselves.
+
+**How:**
+- Our own small ragdoll in `:core`: points joined by rods, which meet blocks and vehicles. The server decides where and how a body ends up, so it lies the same for everybody. Uniforms are already one mesh for each limb.
+- Getting up glides from however somebody lies into one of two movements, from the back or from the belly, so it need not be animated for every pose.
+- To learn from, for techniques only: [Sable: Ragdolls](https://modrinth.com/mod/sable-ragdolls), [Ragdoll Reactions](https://modrinth.com/mod/ragdoll-reactions) and [Sable: Ragdoll Corpse](https://modrinth.com/mod/sable-ragdoll-corpse). They stand on the physics engine Sable, for NeoForge 1.21.1. The third is all rights reserved: go only by how it plays.
+- **Order:** lying down (15) first, as getting up needs it; then ragdolls for vehicles and blasts; then the countdown and defibrillator; then bodies.
+
+## 15. TODO: Lying Down
+- A key to lie down and crawl, also with a gun in hand: aiming, shooting and reloading from the ground. Lying steadies the gun as a rest does (`Support`), and makes a smaller target for bullets and splinters.
+- Others must see it, with the gun raised (`GunStance`). The game's own pose for crawling is the start, but its box is only 0.6 long, so bullets need a shape that covers the legs too.
+- Launchers with a back blast and the mortar need a rule of their own.
+- Look at how other mods do it, for techniques only.

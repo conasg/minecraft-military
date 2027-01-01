@@ -1773,11 +1773,8 @@ public class InfrastructureGameTests {
         helper.setBlock(relayRel, ModernWarfareRegistries.FIELD_RELAY);
         var relay = helper.getBlockEntity(relayRel, com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity.class);
         relay.setTeamId(teamId);
-        var meshLink = com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.evaluateToMesh(
-                level, teamId, net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(10, 2, 4))),
-                280.0, 0.0);
-        if (!meshLink.connected() || meshLink.snr() < 0.85) {
-            throw assertFail("Field Relay must provide strong CommsMesh link, got snr=" + meshLink.snr());
+        if (com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.teamRelays(level, teamId).isEmpty()) {
+            throw assertFail("Field Relay must join its team's CommsMesh");
         }
 
         // 4. Surface recon chunk sampling + TeamMapIndex + NATO POI + 2D surface-Y target lookup
@@ -1862,8 +1859,8 @@ public class InfrastructureGameTests {
             if (p2p.connected() || !p2p.signal().jamDominated()) {
                 throw assertFail("Radio point-to-point comms must be scrambled in " + dimName);
             }
-            var mesh = com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.evaluateToMesh(
-                    dim, "t_test", net.minecraft.world.phys.Vec3.atCenterOf(testPos), 280.0, 0.0);
+            var mesh = com.conasg.modernwarfare.mc.comms.CommsWorldRegistry.linkToBase(
+                    dim, "t_test", net.minecraft.world.phys.Vec3.atCenterOf(testPos)).link();
             if (mesh.connected() || !mesh.signal().jamDominated()) {
                 throw assertFail("Radio mesh link must be scrambled in " + dimName);
             }

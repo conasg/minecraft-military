@@ -10,6 +10,7 @@ import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.client.ClientTeamState;
 import com.conasg.modernwarfare.mc.client.emblem.ClientEmblems;
 import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
+import com.conasg.modernwarfare.mc.client.map.LinkText;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletCommsApp;
 import com.conasg.modernwarfare.mc.client.ui.tablet.TabletConfigApp;
@@ -291,7 +292,7 @@ public final class TacticalTabletPane implements TacticalPane {
         int sigW = TacticalChrome.signalIconWidth(5);
         String sigTip = dimScrambled
                 ? "Signal Scrambled (" + DimensionInterference.detailWarning(mcCheck.level) + ")"
-                : (jam ? "RF Link Jammed" : sig >= 8 ? ("RF Link Active (" + sig + "%)") : "RF Link Offline (Local Cache)");
+                : LinkText.of(ov);
         c.registerHit("eud:sig_icon", sigRightX - sigW - 1, sy + 2, sigW + 2, 12, sigTip);
 
         String chLabel = RadioChannelBridge.activeChannelLabel();

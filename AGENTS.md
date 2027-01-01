@@ -9,7 +9,7 @@ Working guide for agents and developers on this repository.
   - `:acoustics` (`:core` + `:fabric`) — standalone opt-in long-range (`1,000–3,500+` blocks) speed-of-sound propagation, OpenAL Soft EFX atmospheric absorption, directional terrain slap-back reflections, retarded-time moving-source tracking, and SPR-aware coexistence (`acoustics.jar`).
   - `:overpressure` (`:core` + `:fabric`) — standalone blast, shockwave, volumetric plume, kinetic impact, tree damage/felling, EMP, radiation, and decaying fallout engine (Iris-shader compatible; `overpressure.jar`).
   - `:modern-engineering` (`:core` + `:fabric`) — power/data cables, concealed wiring tool, generators/battery banks, industrial machines (Crusher, Mixer, Induction Smelter, Fuel Refinery, Gas Centrifuge), Lead/Uranium ores, wireless links & SATCOM dish, PIN-locked blast doors, reinforced concrete, lighting, monitors, and structural blocks (e.g. Blender OBJ `steel_truss`; `modern_engineering.jar`).
-  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), one-way attack drones, ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, security cameras + CCTV monitors, solar-powered radio field cameras, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
+  - `:modern-warfare` (`:core` + `:fabric`) — guided cruise missiles (Storm Shadow/SCALP-EG), one-way attack drones, ballistic/MIRV/MaRV missiles, FPV drones, radars, SAM/ABM/CIWS/laser air defence, EW jammers, security cameras + CCTV monitors, solar-powered radio field cameras, Tactical EUD Tablet, Teams, multi-channel VHF Radio + Field Relays, Base Station for tablets (optional Simple Voice Chat), Assembly Bench, Camo CBRN gear, and modular warheads (`modern_warfare.jar`).
 
 ## Cardinal Architecture Rule
 All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, sensing, interception, acoustic propagation, energy/cable graphs) lives in each module's pure-Java **`:core`** project with **zero `net.minecraft.*` imports**, unit-tested via JUnit 5 without launching the game. The `:fabric` modules are thin Minecraft integration layers.
@@ -350,6 +350,10 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - A drone's camera is a feed whose position is `SurveyPayloads.cameraOf(entity)`, below any real camera. `CameraFeed.flies()` then draws it larger and more often, glides between ticks and builds the land in the picture first. Its status must be sent every tick (`TerminalSessions`).
 - The mod Entity Culling neither draws nor moves what the player cannot see. `HiddenThings` exempts all our entities and block entities by their namespace, and lifts it for everything while a camera screen is live. Draw blocks for a camera inside `HiddenThings.drawAll`.
 - Anything new that is sent to players by distance needs the same treatment as `PlayerListMixin` or `RemoteViews`.
+
+## Base Station
+- `BaseLink` (`:core`) is the only thing that decides whether a tablet has a link, and `State` what is missing if not. Ask it through `CommsWorldRegistry.linkToBase`. Nothing else may give a link: no relay, radar or monitor alone.
+- `BaseStationBlockEntity` finds its antennas and tells `RadioRegistry` once a second how it stands, so links work with its land unloaded. `LinkText` is what the tablet says. The model comes from `build_base_station.py`.
 
 ## Teams
 - `docs/TEAMS.md` holds what was agreed. `core/team` holds the rules: `TeamRank` the ranks and their symbols, `TeamRecord` who may do what (`mayInvite`, `mayRemove`, `mayRank`), for the server and the tablet alike.

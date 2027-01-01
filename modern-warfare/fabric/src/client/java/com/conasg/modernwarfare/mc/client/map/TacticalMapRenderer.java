@@ -324,6 +324,10 @@ public final class TacticalMapRenderer {
                     c.drawDashedCircle(rx, ry, radPx, relay.operational() ? 0xFF164A58 : 0xFF3A1D1D);
                 }
                 c.fillRect(rx - 1, ry - 1, 3, 3, relay.operational() ? CYAN : RED_DIM);
+                if (relay.base()) { // a mast on a house
+                    c.drawRect(rx - 3, ry - 3, 7, 7, relay.operational() ? CYAN : RED_DIM);
+                    c.drawVLine(rx, ry - 8, 5, relay.operational() ? CYAN : RED_DIM);
+                }
             }
         }
 

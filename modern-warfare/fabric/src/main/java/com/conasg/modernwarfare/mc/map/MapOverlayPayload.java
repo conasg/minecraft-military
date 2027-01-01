@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.map;
 
+import com.conasg.modernwarfare.core.comms.BaseLink;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,6 +20,7 @@ public record MapOverlayPayload(
         String dimensionId,
         long serverGameTick,
         int selfSignalPercent,
+        BaseLink.State selfLink,
         boolean selfJamDominated,
         int selfBufferedTiles,
         List<TacticalPoi> pois,
@@ -38,7 +40,13 @@ public record MapOverlayPayload(
     ) {
     }
 
-    public record RelayMarker(int x, int z, int rangeBlocks, boolean operational, int batteryPercent) {
+    /**
+     * A field relay or base station.
+     *
+     * @param rangeBlocks    0 for one that has no antenna, or reaches everywhere
+     * @param batteryPercent -1 if it needs none
+     */
+    public record RelayMarker(int x, int z, int rangeBlocks, boolean operational, int batteryPercent, boolean base) {
     }
 
     public static final Type<MapOverlayPayload> TYPE = new Type<>(ModernWarfare.id("map_overlay"));
@@ -51,6 +59,7 @@ public record MapOverlayPayload(
                     String dim = buf.readUtf();
                     long tick = buf.readVarLong();
                     int sig = buf.readVarInt();
+                    BaseLink.State link = BaseLink.State.of(buf.readVarInt());
                     boolean jam = buf.readBoolean();
                     int bufCount = buf.readVarInt();
 
@@ -91,10 +100,11 @@ public record MapOverlayPayload(
                                 buf.readVarInt(),
                                 buf.readVarInt(),
                                 buf.readBoolean(),
-                                buf.readVarInt()));
+                                buf.readVarInt(),
+                                buf.readBoolean()));
                     }
 
-                    return new MapOverlayPayload(team, dim, tick, sig, jam, bufCount, pois, players, relays);
+                    return new MapOverlayPayload(team, dim, tick, sig, link, jam, bufCount, pois, players, relays);
                 }
 
                 @Override
@@ -103,6 +113,7 @@ public record MapOverlayPayload(
                     buf.writeUtf(p.dimensionId == null ? "" : p.dimensionId);
                     buf.writeVarLong(p.serverGameTick);
                     buf.writeVarInt(p.selfSignalPercent);
+                    buf.writeVarInt(p.selfLink.ordinal());
                     buf.writeBoolean(p.selfJamDominated);
                     buf.writeVarInt(p.selfBufferedTiles);
 
@@ -138,6 +149,7 @@ public record MapOverlayPayload(
                         buf.writeVarInt(r.rangeBlocks());
                         buf.writeBoolean(r.operational());
                         buf.writeVarInt(r.batteryPercent());
+                        buf.writeBoolean(r.base());
                     }
                 }
             };

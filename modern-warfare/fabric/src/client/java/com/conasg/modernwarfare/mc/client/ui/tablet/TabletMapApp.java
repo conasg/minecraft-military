@@ -5,6 +5,7 @@ import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
 import com.conasg.modernwarfare.core.map.ChunkTile;
 import com.conasg.modernwarfare.core.map.TacticalPoi;
 import com.conasg.modernwarfare.mc.client.map.ClientMapStore;
+import com.conasg.modernwarfare.mc.client.map.LinkText;
 import com.conasg.modernwarfare.mc.client.map.TacticalMapRenderer;
 import com.conasg.modernwarfare.mc.map.PoiActionPayload;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -186,6 +187,15 @@ public final class TabletMapApp implements TabletApp {
         if (dropPoiMode) {
             c.fillRect(mapX + 4, mapY + 4, 124, 11, 0xCC1A2810);
             c.drawText(mapX + 6, mapY + 6, "CLICK MAP TO DROP POI", AMBER, 1);
+        }
+
+        // What is missing for a link: without one, the team sees neither where this player is nor what they survey
+        if (LinkText.isMissing(ctx.overlay())) {
+            String missing = LinkText.of(ctx.overlay());
+            int wide = CrtPixelFont.measure(missing, 1) + 8;
+            int left = mapX + (mapW - wide) / 2;
+            c.fillRect(left, mapY + 18, wide, 11, 0xCC2A1408);
+            c.drawText(left + 4, mapY + 20, missing, AMBER, 1);
         }
 
         // Compact floating coordinate & survey-age badge ONLY while hovering inside the map

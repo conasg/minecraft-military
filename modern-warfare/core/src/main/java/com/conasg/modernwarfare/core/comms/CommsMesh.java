@@ -54,27 +54,6 @@ public final class CommsMesh {
     }
 
     /**
-     * Evaluates whether an endpoint (scout tablet, transponder, drone) has live datalink connectivity
-     * to ANY operational relay node on its team's mesh.
-     */
-    public static MeshLink connectToMesh(Endpoint endpoint, List<CommsNode> teamRelays) {
-        if (endpoint == null || teamRelays == null || teamRelays.isEmpty()) {
-            return MeshLink.OFFLINE;
-        }
-        MeshLink best = MeshLink.OFFLINE;
-        for (CommsNode relay : teamRelays) {
-            if (!relay.operational()) {
-                continue;
-            }
-            RfAttenuation.RfSignal sig = linkToRelay(endpoint, relay);
-            if (sig.snr() > best.snr()) {
-                best = new MeshLink(sig, true, 1, relay.id());
-            }
-        }
-        return best;
-    }
-
-    /**
      * Evaluates the best connection between two endpoints (e.g. Player A &harr; Player B voice radio,
      * or Operator &harr; Drone FPV link), taking the stronger of:
      * <ol>

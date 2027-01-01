@@ -119,7 +119,8 @@ public class FieldRelayBlock extends WiredEntityBlock {
                     "FIELD RELAY [" + (teamLabel.isEmpty() ? "OPEN" : teamLabel) + "] · "
                             + relay.batteryPercent() + "% · " + mode + " · RNG "
                             + (int) FieldRelayBlockEntity.RELAY_RANGE + "m · BASE "
-                            + Math.round(CommsWorldRegistry.signalToBase(server, relay.teamId(), pos.above()) * 100.0) + "%").withStyle(col));
+                            + Math.round(Math.max(CommsWorldRegistry.signalToBase(server, relay.teamId(), pos.above()),
+                                    CommsWorldRegistry.linkToBase(server, relay.teamId(), net.minecraft.world.phys.Vec3.atCenterOf(pos.above())).link().snr()) * 100.0) + "%").withStyle(col));
         }
         return InteractionResult.SUCCESS;
     }

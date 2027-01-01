@@ -4,6 +4,7 @@ import com.conasg.modernengineering.mc.client.display.CrtCanvas;
 import com.conasg.modernengineering.mc.client.display.CrtPixelFont;
 import com.conasg.modernwarfare.core.comms.RadioChannel;
 import com.conasg.modernwarfare.mc.client.ClientRadioInbox;
+import com.conasg.modernwarfare.mc.client.map.LinkText;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
 import com.conasg.modernwarfare.mc.comms.TacticalRadioItem;
 import com.conasg.modernwarfare.mc.map.MapOverlayPayload;
@@ -58,10 +59,7 @@ public final class TabletCommsApp implements TabletApp {
         int buf = ov != null ? ov.selfBufferedTiles() : 0;
         int sigCol = jam ? RED : sig >= 45 ? GREEN : sig >= 8 ? AMBER : RED;
 
-        String linkStatus = jam ? ("ELECTRONIC JAMMING DETECTED (" + sig + "%)")
-                : sig >= 45 ? ("STRONG RELAY UPLINK (" + sig + "%)")
-                : sig >= 8 ? ("WEAK / FRINGE UPLINK (" + sig + "%)")
-                : "NO UPLINK - LOCAL CACHE ONLY";
+        String linkStatus = LinkText.of(ov);
         c.drawText(px + 8, py + 19, linkStatus, sigCol, 1);
 
         // Horizontal SNR bar
@@ -121,7 +119,7 @@ public final class TabletCommsApp implements TabletApp {
         c.drawHLine(px + 6, ly - 3, leftW - 12, BORDER_DIM);
         int relays = ov != null ? ov.relays().size() : 0;
         int players = ov != null ? ov.players().size() : 0;
-        c.drawText(px + 8, ly + 2, "TEAM RELAY NODES: " + relays, CYAN, 1);
+        c.drawText(px + 8, ly + 2, "BASES AND RELAYS: " + relays, CYAN, 1);
         ly += 11;
         c.drawText(px + 8, ly + 2, "IFF CONTACTS TRACKED: " + players, GREEN_MID, 1);
         ly += 13;
@@ -132,7 +130,7 @@ public final class TabletCommsApp implements TabletApp {
                     break;
                 }
                 c.drawText(px + 8, ly,
-                        "RLY " + r.x() + "," + r.z() + "  R=" + r.rangeBlocks() + "m"
+                        (r.base() ? "BASE " : "RLY ") + r.x() + "," + r.z() + (r.rangeBlocks() > 0 ? "  R=" + r.rangeBlocks() + "m" : "")
                                 + (r.batteryPercent() >= 0 ? (" " + r.batteryPercent() + "%") : ""),
                         r.operational() ? MUTED : RED, 1);
                 ly += 9;

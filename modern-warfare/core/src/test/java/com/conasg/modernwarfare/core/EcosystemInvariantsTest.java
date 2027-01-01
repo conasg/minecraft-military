@@ -405,6 +405,7 @@ class EcosystemInvariantsTest {
                 "modern_warfare:jammer",
                 "modern_warfare:siren",
                 "modern_warfare:console",
+                "modern_warfare:base_station",
                 "modern_warfare:field_relay",
                 "modern_engineering:cable_insulator",
                 "modern_engineering:crusher",

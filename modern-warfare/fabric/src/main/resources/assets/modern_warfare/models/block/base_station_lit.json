@@ -1,0 +1,7 @@
+{
+  "parent": "modern_warfare:block/base_station",
+  "textures": {
+    "particle": "modern_warfare:block/base_station_lit",
+    "all": "modern_warfare:block/base_station_lit"
+  }
+}

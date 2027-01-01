@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "BRB",
+    "PCP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "S": "modern_engineering:short_antenna",
+    "B": "modern_engineering:circuit_board",
+    "R": "modern_warfare:tactical_radio",
+    "C": "modern_engineering:steel_casing"
+  },
+  "result": {
+    "id": "modern_warfare:base_station",
+    "count": 1
+  }
+}

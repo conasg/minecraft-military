@@ -51,9 +51,30 @@ public final class RadioRegistry extends SavedData {
         ).apply(in, Receiver::new));
     }
 
+    /**
+     * A base station, as it was when it last ran.
+     *
+     * @param charge percent of its battery, or -1 where nothing needs power
+     */
+    public record Base(BlockPos pos, String team, boolean running, int charge, List<Receiver> antennas) {
+        private static final Codec<Base> CODEC = RecordCodecBuilder.create(in -> in.group(
+                BlockPos.CODEC.fieldOf("pos").forGetter(Base::pos),
+                Codec.STRING.optionalFieldOf("team", "").forGetter(Base::team),
+                Codec.BOOL.fieldOf("running").forGetter(Base::running),
+                Codec.INT.optionalFieldOf("charge", -1).forGetter(Base::charge),
+                Receiver.CODEC.listOf().fieldOf("antennas").forGetter(Base::antennas)
+        ).apply(in, Base::new));
+
+        /** Of its best antenna, 0 if it has none. */
+        public double range() {
+            return antennas.stream().mapToDouble(Receiver::range).max().orElse(0);
+        }
+    }
+
     private static final Codec<RadioRegistry> CODEC = RecordCodecBuilder.create(in -> in.group(
             Relay.CODEC.listOf().fieldOf("relays").forGetter(r -> List.copyOf(r.relays.values())),
-            Receiver.CODEC.listOf().fieldOf("receivers").forGetter(r -> List.copyOf(r.receivers.values()))
+            Receiver.CODEC.listOf().fieldOf("receivers").forGetter(r -> List.copyOf(r.receivers.values())),
+            Base.CODEC.listOf().optionalFieldOf("bases", List.of()).forGetter(r -> List.copyOf(r.bases.values()))
     ).apply(in, RadioRegistry::new));
 
     private static final SavedDataType<RadioRegistry> TYPE = new SavedDataType<>(
@@ -61,13 +82,15 @@ public final class RadioRegistry extends SavedData {
 
     private final Map<BlockPos, Relay> relays = new HashMap<>();
     private final Map<BlockPos, Receiver> receivers = new HashMap<>();
+    private final Map<BlockPos, Base> bases = new HashMap<>();
 
     private RadioRegistry() {
     }
 
-    private RadioRegistry(List<Relay> savedRelays, List<Receiver> savedReceivers) {
+    private RadioRegistry(List<Relay> savedRelays, List<Receiver> savedReceivers, List<Base> savedBases) {
         savedRelays.forEach(r -> relays.put(r.pos, r));
         savedReceivers.forEach(r -> receivers.put(r.pos, r));
+        savedBases.forEach(b -> bases.put(b.pos, b));
     }
 
     public static RadioRegistry get(ServerLevel level) {
@@ -109,6 +132,30 @@ public final class RadioRegistry extends SavedData {
             setDirty();
         }
         return receivers.values().stream().filter(r -> r.team.equals(team)).toList();
+    }
+
+    public void put(Base base) {
+        if (!base.equals(bases.put(base.pos, base))) {
+            setDirty();
+        }
+    }
+
+    public void removeBase(BlockPos pos) {
+        if (bases.remove(pos) != null) {
+            setDirty();
+        }
+    }
+
+    /** All base stations, whether their land is loaded or not. */
+    public List<Base> bases(ServerLevel level) {
+        if (bases.values().removeIf(b -> level.isLoaded(b.pos) && !(level.getBlockState(b.pos).getBlock() instanceof BaseStationBlock))) {
+            setDirty();
+        }
+        return List.copyOf(bases.values());
+    }
+
+    public List<Base> bases(ServerLevel level, String team) {
+        return bases(level).stream().filter(b -> b.team.equals(team)).toList();
     }
 
     public static boolean isAntenna(Block block) {

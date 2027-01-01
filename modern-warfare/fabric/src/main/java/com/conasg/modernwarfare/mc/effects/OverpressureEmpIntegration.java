@@ -11,6 +11,8 @@ import com.conasg.modernwarfare.mc.PanelBlockEntity;
 import com.conasg.modernwarfare.mc.RadarBlockEntity;
 import com.conasg.modernwarfare.mc.cctv.CameraRegistry;
 import com.conasg.modernwarfare.mc.cctv.SecurityCameraBlockEntity;
+import com.conasg.modernwarfare.mc.comms.BaseStationBlockEntity;
+import com.conasg.modernwarfare.mc.comms.RadioRegistry;
 import com.conasg.modernwarfare.mc.wiring.WallScreenBlockEntity;
 import com.conasg.modernwarfare.mc.radar.ActiveRadars;
 import com.conasg.overpressure.mc.api.EmpPulse;
@@ -125,6 +127,15 @@ public final class OverpressureEmpIntegration {
             if (disableTicks > 0 && level.isLoaded(pos)
                     && level.getBlockEntity(pos) instanceof SecurityCameraBlockEntity camera) {
                 camera.applyEmpDisable(disableTicks);
+                sparkBurst(level, pos);
+            }
+        }
+
+        for (RadioRegistry.Base base : RadioRegistry.get(level).bases(level)) {
+            BlockPos pos = base.pos();
+            int disableTicks = pulse.disableTicksAt(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            if (disableTicks > 0 && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof BaseStationBlockEntity station) {
+                station.applyEmpDisable(disableTicks);
                 sparkBurst(level, pos);
             }
         }

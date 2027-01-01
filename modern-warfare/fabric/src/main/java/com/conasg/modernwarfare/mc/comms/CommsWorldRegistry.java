@@ -1,8 +1,7 @@
 package com.conasg.modernwarfare.mc.comms;
 
 import com.conasg.modernengineering.api.DimensionInterference;
-import com.conasg.modernengineering.api.EngineeringNetworkApi;
-import com.conasg.modernengineering.core.RadioPropagation;
+import com.conasg.modernwarfare.core.comms.BaseLink;
 import com.conasg.modernwarfare.core.comms.CommsMesh;
 import com.conasg.modernwarfare.core.comms.CommsNode;
 import com.conasg.modernwarfare.core.comms.FieldPower;
@@ -151,38 +150,17 @@ public final class CommsWorldRegistry {
                 RadioRegistry.get(level).receivers(level, teamId), teamRelays(level, teamId));
     }
 
-    /**
-     * Evaluates an endpoint's live datalink to its team's comms mesh (including nearby
-     * {@code :modern-engineering} antennas/SATCOM uplinks).
-     */
-    public static CommsMesh.MeshLink evaluateToMesh(ServerLevel level, String teamId,
-                                                    net.minecraft.world.phys.Vec3 pos,
-                                                    double directRange, double jamResistance) {
+    /** Whether somebody's tablet reaches one of their team's base stations. None of the land between needs to be loaded. */
+    public static BaseLink.Result linkToBase(ServerLevel level, String teamId, net.minecraft.world.phys.Vec3 pos) {
         if (DimensionInterference.isScrambled(level)) {
-            return scrambledLink();
+            return new BaseLink.Result(BaseLink.State.JAMMED, scrambledLink());
         }
-        BlockPos bp = BlockPos.containing(pos);
-        double overburden = sampleOverburden(level, bp);
-        double jam = sampleJamming(level, bp, teamId);
-        CommsMesh.Endpoint ep = new CommsMesh.Endpoint(Conv.core(pos), directRange, overburden, jam, jamResistance);
-
-        List<CommsNode> relays = teamRelays(level, teamId);
-        CommsMesh.MeshLink best = CommsMesh.connectToMesh(ep, relays);
-
-        // Also check nearby powered ModernEngineering RF/SATCOM ground antennas as Tier-2 TOC relays.
-        EngineeringNetworkApi.UavLinkStatus engSat = EngineeringNetworkApi.evaluateUavLink(
-                level, bp, bp, RadioPropagation.AntennaTier.SATELLITE, true);
-        if (engSat.linked() && engSat.activeTier() != RadioPropagation.AntennaTier.SHORT) {
-            double engSnr = Math.max(0.0, (engSat.signalPercent() / 100.0)
-                    * (overburden > 18.0 ? 0.3 : 1.0)
-                    - jam * (1.0 - (engSat.activeTier() == RadioPropagation.AntennaTier.SATELLITE ? 0.70 : jamResistance)));
-            if (engSnr > best.snr()) {
-                var sig = new com.conasg.modernwarfare.core.comms.RfAttenuation.RfSignal(
-                        Math.max(0.0, Math.min(1.0, engSnr)), 1.0, 1.0, jam, jam >= 0.20);
-                best = new CommsMesh.MeshLink(sig, true, 1, "toc:" + engSat.activeTier().name());
-            }
-        }
-        return best;
+        BlockPos at = BlockPos.containing(pos);
+        List<BaseLink.Base> bases = RadioRegistry.get(level).bases(level, teamId).stream().map(b -> new BaseLink.Base(
+                Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(b.pos())), b.running(), b.antennas().stream().map(a -> new BaseLink.Antenna(
+                        Conv.core(net.minecraft.world.phys.Vec3.atCenterOf(a.pos())), a.range(), a.overburden(), sampleJamming(level, a.pos(), teamId))).toList())).toList();
+        return BaseLink.find(new CommsMesh.Endpoint(Conv.core(pos), CommsMesh.HANDHELD_DIRECT_RANGE, sampleOverburden(level, at),
+                sampleJamming(level, at, teamId), 0.0), bases, teamRelays(level, teamId));
     }
 
     /**
