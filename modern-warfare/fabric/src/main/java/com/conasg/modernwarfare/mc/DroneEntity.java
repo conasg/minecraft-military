@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc;
 import com.conasg.modernengineering.api.DimensionInterference;
 import com.conasg.modernwarfare.core.drone.DroneConfig;
 import com.conasg.modernwarfare.core.drone.DroneInputs;
+import com.conasg.modernwarfare.core.drone.DronePayload;
 import com.conasg.modernwarfare.core.drone.DroneState;
 import com.conasg.modernwarfare.core.drone.ImpactFuze;
 import com.conasg.modernwarfare.core.drone.Quadcopter;
@@ -61,8 +62,8 @@ public class DroneEntity extends Entity implements BlastReceiver {
     private static final EntityDataAccessor<Byte> DATA_TYPE =
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BYTE);
     /** Bomber: belly payload still aboard (HUD pylon lamp; also "is this thing explosive"). */
-    private static final EntityDataAccessor<Boolean> DATA_PAYLOAD =
-            SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_PAYLOAD =
+            SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
     /** Flight battery [0,1], synced for the HUD gauge. Zero = power cut, dead stick. */
     private static final EntityDataAccessor<Float> DATA_BATTERY =
             SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.FLOAT);
@@ -143,7 +144,7 @@ public class DroneEntity extends Entity implements BlastReceiver {
 
     public void setDroneType(DroneType type) {
         entityData.set(DATA_TYPE, (byte) type.ordinal());
-        // A bomber deploys empty; arm it on the ground with a bomblet.
+        // A bomber deploys empty; arm it on the ground.
         payload.reset();
     }
 
@@ -152,9 +153,15 @@ public class DroneEntity extends Entity implements BlastReceiver {
         return payload.hasPayload();
     }
 
-    /** Load a bomblet onto a parked bomber (right-click with the item). */
-    public boolean loadPayload() {
-        return payload.load();
+    /** What a bomber carries, or null. */
+    @Nullable
+    public DronePayload payload() {
+        return payload.payload();
+    }
+
+    /** Hangs something under a parked bomber (right-click with the item), instead of what it carried. */
+    public boolean loadPayload(DronePayload load) {
+        return payload.load(load);
     }
 
     /**
@@ -191,7 +198,7 @@ public class DroneEntity extends Entity implements BlastReceiver {
         return entityData.get(DATA_BURNING);
     }
 
-    /** Release the belly payload: one impact-fuzed bomblet, inheriting the drone's (damped) motion. */
+    /** Release the belly payload, inheriting the drone's (damped) motion. */
     public boolean dropPayload() {
         return payload.drop();
     }
@@ -597,7 +604,7 @@ public class DroneEntity extends Entity implements BlastReceiver {
         builder.define(DATA_SPOOL, 0.0f);
         builder.define(DATA_SIGNAL, 1.0f);
         builder.define(DATA_TYPE, (byte) 0);
-        builder.define(DATA_PAYLOAD, false);
+        builder.define(DATA_PAYLOAD, 0);
         builder.define(DATA_BATTERY, 1.0f);
         builder.define(DATA_VEL_X, 0f);
         builder.define(DATA_VEL_Y, 0f);

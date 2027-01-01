@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client;
 import com.conasg.modernwarfare.mc.BombletEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.DroneType;
+import com.conasg.modernwarfare.mc.drone.DronePayloadController;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
@@ -57,6 +58,6 @@ final class BomberSightRenderer {
     }
 
     private static Vec3 projectImpact(Minecraft mc, DroneEntity bomber, Vec3 velocity) {
-        return BombletEntity.projectImpact(mc.level, bomber.position().add(0, -0.4, 0), velocity);
+        return BombletEntity.projectImpact(mc.level, bomber.position().add(0, -DronePayloadController.BELOW, 0), velocity);
     }
 }

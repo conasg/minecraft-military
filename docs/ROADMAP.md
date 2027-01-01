@@ -100,7 +100,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 
 **Once grenades, the AT4 and mines exist**
 - Artillery shells that scatter mines over an area.
-- The bomber drone can drop every kind of grenade, an AT4 warhead and both mines that lie on the ground.
+- **Done:** the bomber drone drops every kind of grenade, an anti-tank warhead and both mines, see `INFANTRY.md`.
 
 **Armour-piercing rounds for the marksman rifle:** done, see `INFANTRY.md`.
 

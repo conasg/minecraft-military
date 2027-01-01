@@ -1,5 +1,10 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.core.drone.DronePayload;
+import com.conasg.modernwarfare.core.vehicle.Vehicles;
+import com.conasg.modernwarfare.mc.charge.ChargeEntity;
+import com.conasg.modernwarfare.mc.grenade.GrenadeEntity;
+import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -507,7 +512,7 @@ public class DroneGameTests {
     public void bomberDropFragmentsButSparesTerrain(GameTestHelper helper) {
         DroneEntity bomber = pilotedDrone(helper, new BlockPos(4, 10, 6),
                 com.conasg.modernwarfare.mc.DroneType.BOMBER);
-        bomber.loadPayload();
+        bomber.loadPayload(DronePayload.BOMBLET);
         helper.onEachTick(() -> bomber.acceptInputs(
                 new com.conasg.modernwarfare.core.drone.DroneInputs(0, 0, 0, 0), 0));
 
@@ -532,12 +537,111 @@ public class DroneGameTests {
         });
     }
 
+    private static DroneEntity hovering(GameTestHelper helper, DronePayload payload, BlockPos at) {
+        DroneEntity bomber = pilotedDrone(helper, at, com.conasg.modernwarfare.mc.DroneType.BOMBER);
+        bomber.loadPayload(payload);
+        helper.onEachTick(() -> bomber.acceptInputs(new com.conasg.modernwarfare.core.drone.DroneInputs(0, 0, 0, 0), 0));
+        helper.runAfterDelay(5, bomber::dropPayload);
+        return bomber;
+    }
+
+    /** From higher up than its fuse lasts when thrown, a grenade still goes off where it lands, and not before. */
+    public void bomberGrenadeGoesOffOnLanding(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(4, 1, 4), Blocks.STONE);
+        DroneEntity bomber = hovering(helper, DronePayload.INCENDIARY, new BlockPos(4, 16, 4));
+        helper.onEachTick(() -> {
+            for (GrenadeEntity grenade : helper.getLevel().getEntitiesOfClass(GrenadeEntity.class, bomber.getBoundingBox().inflate(3, 30, 3))) {
+                if (bomber.getY() - grenade.getY() < 8) {
+                    throw assertFail("it should fall all the way first");
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            var lit = helper.getLevel().getEntitiesOfClass(GrenadeEntity.class, bomber.getBoundingBox().inflate(3, 30, 3), GrenadeEntity::isWorking);
+            if (bomber.hasPayload() || lit.isEmpty()) {
+                throw assertFail("it should burn where it came down");
+            }
+            lit.forEach(net.minecraft.world.entity.Entity::discard);
+        });
+    }
+
+    /** A mine does not go off: it lies there, and takes its time to arm. */
+    public void bomberLaysAMine(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(4, 1, 4), Blocks.STONE);
+        DroneEntity bomber = hovering(helper, DronePayload.ANTI_TANK_MINE, new BlockPos(4, 10, 4));
+        helper.succeedWhen(() -> {
+            var mines = helper.getLevel().getEntitiesOfClass(ChargeEntity.class, bomber.getBoundingBox().inflate(2, 30, 2));
+            if (mines.size() != 1 || mines.getFirst().kind() != com.conasg.modernwarfare.core.charge.ChargeKind.ANTI_TANK_MINE || !mines.getFirst().onGround()) {
+                throw assertFail("there should be a mine on the ground");
+            }
+            mines.getFirst().discard();
+        });
+    }
+
+    /** From above the roof is thin. */
+    public void bomberWarheadGetsThroughARoof(GameTestHelper helper) {
+        VehicleEntity truck = VehicleEntity.create(helper.getLevel(), Vehicles.UTILITY_TRUCK);
+        if (truck == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        for (int x = 1; x < 8; x++) {
+            for (int z = 1; z < 8; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+            }
+        }
+        truck.park(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 2, 4.5)), 0.0f);
+        helper.getLevel().addFreshEntity(truck);
+        double whole = truck.damage().health();
+        DroneEntity bomber = hovering(helper, DronePayload.ANTI_TANK_WARHEAD, new BlockPos(4, 15, 4));
+        // Sinking along with it, the drone must not be what it hits
+        helper.runAfterDelay(6, () -> helper.getLevel().getEntitiesOfClass(com.conasg.modernwarfare.mc.drone.DroppedPayloadEntity.class, bomber.getBoundingBox().inflate(3, 6, 3))
+                .forEach(drop -> drop.setPos(bomber.position().add(0, 0.5, 0))));
+        helper.succeedWhen(() -> {
+            if (truck.damage().health() > 0.7 * whole) {
+                throw assertFail("the truck should be hit hard: " + truck.damage().health() + " of " + whole);
+            }
+            if (!bomber.isAlive()) {
+                throw assertFail("the drone should get away");
+            }
+            truck.discard();
+        });
+    }
+
+    /** Right click hangs it there, and a second one changes it for something else. */
+    public void bomberIsLoadedByHand(GameTestHelper helper) {
+        DroneEntity bomber = new DroneEntity(ModernWarfareRegistries.DRONE, helper.getLevel());
+        bomber.setDroneType(com.conasg.modernwarfare.mc.DroneType.BOMBER);
+        bomber.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 2, 4.5)));
+        helper.getLevel().addFreshEntity(bomber);
+        var player = GameTestFixtures.connectedPlayer(helper);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        net.minecraft.world.item.Item last = null;
+        for (DronePayload payload : DronePayload.values()) {
+            var item = com.conasg.modernwarfare.mc.drone.DroneDrops.item(payload);
+            player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(item, 2));
+            com.conasg.modernwarfare.mc.drone.DroneInteractionHandler.interact(bomber, player, hand);
+            com.conasg.modernwarfare.mc.drone.DroneInteractionHandler.interact(bomber, player, hand);
+            if (bomber.payload() != payload || player.getMainHandItem().getCount() != 1) {
+                throw assertFail(payload + " should go on once, not " + bomber.payload());
+            }
+            if (last != null && player.getInventory().countItem(last) != 1) {
+                throw assertFail(last + " should come back");
+            }
+            player.getInventory().clearContent();
+            last = item;
+        }
+        bomber.discard();
+        helper.succeed();
+    }
+
     /** Payload and endurance are durable airframe state, not transient FPV-session state. */
     public void dronePayloadAndBatterySurviveSaveAndReload(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         DroneEntity original = new DroneEntity(ModernWarfareRegistries.DRONE, level);
         original.setDroneType(com.conasg.modernwarfare.mc.DroneType.BOMBER);
-        original.loadPayload();
+        original.loadPayload(DronePayload.ANTI_TANK_MINE);
         original.setBatteryCharge(0.42f);
 
         CompoundTag tag = saveEntity(original);
@@ -547,7 +651,7 @@ public class DroneGameTests {
         if (reloaded.droneType() != com.conasg.modernwarfare.mc.DroneType.BOMBER) {
             throw assertFail("reloaded drone lost its airframe type");
         }
-        if (!reloaded.hasPayload()) {
+        if (reloaded.payload() != DronePayload.ANTI_TANK_MINE) {
             throw assertFail("reloaded bomber lost its payload");
         }
         if (Math.abs(reloaded.batteryCharge() - 0.42f) > 1.0e-4f) {

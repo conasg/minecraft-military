@@ -1,8 +1,8 @@
 package com.conasg.modernwarfare.mc.drone;
 
+import com.conasg.modernwarfare.core.drone.DronePayload;
 import com.conasg.modernwarfare.core.drone.ImpactFuze;
 import com.conasg.modernwarfare.core.math.Vec3;
-import com.conasg.modernwarfare.mc.BombletEntity;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.DroneType;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
@@ -122,10 +122,11 @@ public final class DroneCombatController {
         detonating = true;
         if (drone.level() instanceof ServerLevel server) {
             FpvSessions.onDroneDestroyed(drone);
+            DronePayload carried = drone.payload();
             if (drone.droneType() == DroneType.STRIKE) {
                 OverpressureBridge.detonateStrikeDrone(server, drone.getX(), drone.getY(), drone.getZ());
-            } else {
-                BombletEntity.scatter(server, drone.position(), net.minecraft.world.phys.Vec3.ZERO, 1);
+            } else if (carried != null) {
+                DroneDrops.cookOff(server, carried, drone);
             }
         }
         drone.discard();

@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.drone;
 
 import com.conasg.modernengineering.api.DimensionInterference;
+import com.conasg.modernwarfare.core.drone.DronePayload;
 import com.conasg.modernwarfare.mc.DroneControllerItem;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -41,19 +42,19 @@ public final class DroneInteractionHandler {
             }
             return InteractionResult.SUCCESS;
         }
-        if (held.is(ModernWarfareRegistries.BOMBLET_ITEM)
-                && drone.droneType() == com.conasg.modernwarfare.mc.DroneType.BOMBER
-                && drone.operator() == null) {
+        DronePayload load = DroneDrops.of(held);
+        if (load != null && drone.droneType() == com.conasg.modernwarfare.mc.DroneType.BOMBER && drone.operator() == null) {
             if (!drone.level().isClientSide()) {
-                if (drone.loadPayload()) {
-                    if (!player.getAbilities().instabuild) {
-                        held.shrink(1);
+                DronePayload before = drone.payload();
+                Component name = held.getHoverName();
+                if (drone.loadPayload(load)) {
+                    held.consume(1, player);
+                    if (before != null && !player.hasInfiniteMaterials()) {
+                        player.getInventory().placeItemBackInInventory(new ItemStack(DroneDrops.item(before)), Prediction.SERVER_ONLY);
                     }
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.modern_warfare.drone.payload_loaded"));
+                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.drone.payload_loaded", name));
                 } else {
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.modern_warfare.drone.pylon_armed"));
+                    player.sendOverlayMessage(Component.translatable("message.modern_warfare.drone.pylon_armed", name));
                 }
             }
             return InteractionResult.SUCCESS;
@@ -119,8 +120,9 @@ public final class DroneInteractionHandler {
                                     drone.commsLink(), drone.iffCode(), drone.hasThermalOptics()));
                 }
                 player.getInventory().placeItemBackInInventory(repacked, Prediction.SERVER_ONLY);
-                if (drone.hasPayload()) {
-                    player.getInventory().placeItemBackInInventory(new ItemStack(ModernWarfareRegistries.BOMBLET_ITEM), Prediction.SERVER_ONLY);
+                DronePayload carried = drone.payload();
+                if (carried != null) {
+                    player.getInventory().placeItemBackInInventory(new ItemStack(DroneDrops.item(carried)), Prediction.SERVER_ONLY);
                 }
                 drone.discard();
             }

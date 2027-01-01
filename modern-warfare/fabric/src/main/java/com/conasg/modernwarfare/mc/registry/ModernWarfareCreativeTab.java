@@ -152,6 +152,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.DRONE_STRIKE_ITEM,
                 ModernWarfareRegistries.DRONE_BOMBER_ITEM,
                 ModernWarfareRegistries.BOMBLET_ITEM,
+                ModernWarfareRegistries.ANTI_TANK_WARHEAD,
                 ModernWarfareRegistries.DRONE_CONTROLLER,
                 // Modular Warheads
                 ModernWarfareRegistries.WARHEAD_DUMMY,

@@ -38,6 +38,8 @@ def paint() -> Sheet:
         s.region(name + "_end", 64, y, 24, 24, body, 0.04).radial([(1.0, body), (0.82, "4a4f4c"), (0.74, body), (0.3, "3a3e3c")])
     s.region("bang", 0, 104, 64, 24, "2e3335", 0.05).rows((0, 23), 1.5).rect(0, 10, 64, 3, "5d8fc4")
     s.region("hole", 64, 104, 16, 16, "0c0d0e", 0.02).radial([(1.0, "3a4043"), (0.75, "0a0b0c")])
+    s.region("shell", 96, 16, 32, 16, "59643f", 0.04).rows((0, 15), 0.75).rect(0, 7, 32, 2, "c9b03a")
+    s.region("copper", 80, 104, 16, 16, "a8693f", 0.04)
     return s
 
 
@@ -83,7 +85,25 @@ def flashbang(s: Sheet) -> Part:
     return p
 
 
+def warhead(s: Sheet) -> Part:
+    """For a bomber drone: the front of an anti-tank rocket, its nose toward +Z, with printed fins at the back."""
+    p = Part("anti_tank_warhead", s)
+    line = frame(axis="z")
+    p.lathe([("shell", [(0.040, -0.085), (0.066, -0.040), (0.066, 0.075)]), ("copper", [(0.066, 0.075), (0.030, 0.150), (0.014, 0.165), (0.014, 0.200)])], line, sides=12)
+    p.disc("metal", 0.014, 0.200, line, sides=12)
+    p.lathe([("dark", [(0.018, -0.200), (0.018, -0.085)])], line, sides=8)
+    p.disc("dark", 0.040, 0.085, frame(axis="-z"), sides=12)
+    p.disc("dark", 0.018, 0.200, frame(axis="-z"), sides=8)
+    for i in range(4):
+        p.box((-0.004, 0.015, -0.200), (0.004, 0.066, -0.125), "yellow", at=Matrix.Rotation(math.radians(45 + 90 * i), 4, "Z"))
+    return p
+
+
 def pictures() -> None:
+    icon("anti_tank_warhead", ["................", "............mm..", "...........cmm..", ".........cccc...", "........cccck...", ".......acccck...", "......abbcck....",
+                               ".....abbbaak....", ".....ybbaad.....", "....ayybad......", "....aaaydd......", "...kdaad........", ".fkk.dd.........", "..fk............",
+                               "...ff...........", "................"],
+         {"m": "aab1b4", "c": "b57547", "k": "7c4a2b", "a": "59643f", "b": "76835a", "d": "3d452b", "y": "c9b03a", "f": "d8b13a"})
     icon("frag_grenade", ["................", "......lll.......", ".....lmmll......", "...r.lmm.ll.....", "..r.rmmm..l.....", "...r.mm...l.....",
                           "....yyyyy.l.....", "...aabbbaal.....", "..aabbccbaal....", "..abbccbbaad....", "..abbbbbbaad....", "..aabbbbaaad....",
                           "..daabbaaadd....", "...daaaaadd.....", "....ddddd.......", "................"],
@@ -128,7 +148,7 @@ def main() -> None:
     new_scene()
     s = paint()
     image = material(s.save(ASSETS / "textures" / "entity" / "grenades.png"))
-    for i, part in enumerate([frag(s), *(can(s, name) for name in CANS), flashbang(s)]):
+    for i, part in enumerate([frag(s), *(can(s, name) for name in CANS), flashbang(s), warhead(s)]):
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
         place(part, image, Matrix.Translation((i * 0.26 - 0.52, 0.125, 0)) @ Matrix.Rotation(0.6, 4, "Y"))
     pictures()

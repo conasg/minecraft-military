@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.mc.drone.DroneDrops;
+import net.minecraft.world.item.ItemStack;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.DroneType;
 import net.minecraft.client.Minecraft;
@@ -94,8 +96,8 @@ public final class FpvHud {
 
         switch (drone.droneType()) {
             case BOMBER -> g.text(mc.font,
-                    Component.translatable(drone.hasPayload()
-                            ? "gui.modern_warfare.fpv.payload_ready" : "gui.modern_warfare.fpv.payload_released"),
+                    drone.payload() == null ? Component.translatable("gui.modern_warfare.fpv.payload_released")
+                            : Component.translatable("gui.modern_warfare.fpv.payload_ready", new ItemStack(DroneDrops.item(drone.payload())).getHoverName()),
                     8, 44, drone.hasPayload() ? OSD_WHITE : OSD_DIM, true);
             case STRIKE -> g.text(mc.font, Component.translatable(drone.isArmed()
                             ? "gui.modern_warfare.fpv.armed" : "gui.modern_warfare.fpv.safe"), 8, 44,

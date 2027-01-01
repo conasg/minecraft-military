@@ -293,6 +293,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         EntityRenderers.register(ModernWarfareRegistries.BOMBLET, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.SMOKE_GRENADE, ThrownItemRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.GRENADE, GrenadeRenderer::new);
+        EntityRenderers.register(ModernWarfareRegistries.DROPPED_PAYLOAD, DroppedPayloadRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.CHARGE, ChargeRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.MORTAR_ENTITY, com.conasg.modernwarfare.mc.client.mortar.MortarRenderer::new);
         EntityRenderers.register(ModernWarfareRegistries.TOW_MISSILE_ENTITY, TowRenderer::new);

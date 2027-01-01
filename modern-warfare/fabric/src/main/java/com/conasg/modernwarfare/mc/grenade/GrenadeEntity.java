@@ -62,6 +62,11 @@ public final class GrenadeEntity extends Entity {
         return grenade;
     }
 
+    /** Its fuse has only so many ticks left. */
+    public void goOffIn(int ticks) {
+        age = kind().fuse() - ticks;
+    }
+
     public GrenadeKind kind() {
         GrenadeKind[] all = GrenadeKind.values();
         return all[Math.clamp(entityData.get(DATA_KIND), 0, all.length - 1)];

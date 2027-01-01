@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.core.drone.DronePayload;
 import com.conasg.modernwarfare.mc.DroneType;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
@@ -21,7 +22,13 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
     private final ModelPart[] rotors;
     private final ModelPart payloadSurveillance;
     private final ModelPart payloadStrike;
+    /** How high a bomber stands on its longer legs, in blocks, so that there is room under its belly. */
+    static final float LEGS = 0.2f;
+    /** Where the holder under a bomber ends, in blocks above the drone's own bottom. */
+    static final float HOLDER = 0.025f;
+
     private final ModelPart payloadBomber;
+    private final ModelPart bomberFrame;
 
     public DroneModel(ModelPart root) {
         super(root, RenderTypes::entityCutout);
@@ -35,6 +42,7 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
         this.payloadSurveillance = body.getChild("payload_surveillance");
         this.payloadStrike = body.getChild("payload_strike");
         this.payloadBomber = body.getChild("payload_bomber");
+        this.bomberFrame = body.getChild("bomber_frame");
     }
 
     public static LayerDefinition createLayer() {
@@ -101,9 +109,17 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
         addBedrockBox(strike, 0.4f, -0.15f, -7.6f, 0.3f, 0.3f, 1.6f, 32, 96);
         body.addOrReplaceChild("payload_strike", strike, PartPose.ZERO);
 
-        // 3. Bomber: underbelly release cradle + suspended orange-banded bomblet
+        // 3. Bomber: longer legs and a holder, and the orange-banded bomblet. PayloadMeshes draws whatever else it carries
+        CubeListBuilder frame = CubeListBuilder.create();
+        addBedrockBox(frame, -1.2f, 0.4f, -1.2f, 2.4f, 0.8f, 2.4f, 0, 0);
+        for (int side = -1; side <= 1; side += 2) {
+            for (int end = -1; end <= 1; end += 2) {
+                addBedrockBox(frame, side * 5.6f - 0.3f, -16 * LEGS, end * 5.6f - 0.3f, 0.6f, 16 * LEGS, 0.6f, 0, 0);
+            }
+            addBedrockBox(frame, side * 5.6f - 0.35f, -16 * LEGS, -6.6f, 0.7f, 0.5f, 13.2f, 0, 0);
+        }
+        body.addOrReplaceChild("bomber_frame", frame, PartPose.ZERO);
         CubeListBuilder bomber = CubeListBuilder.create();
-        addBedrockBox(bomber, -1.2f, 0.4f, -1.2f, 2.4f, 0.8f, 2.4f, 0, 0);
         addBedrockBox(bomber, -1.1f, -2.2f, -1.1f, 2.2f, 2.6f, 2.2f, 64, 64);
         addBedrockBox(bomber, -0.65f, -2.8f, -0.65f, 1.3f, 0.7f, 1.3f, 0, 96);
         body.addOrReplaceChild("payload_bomber", bomber, PartPose.ZERO);
@@ -133,7 +149,8 @@ public final class DroneModel extends Model<DroneRenderer.DroneRenderState> {
         super.setupAnim(state);
         payloadSurveillance.visible = state.droneType == DroneType.SURVEILLANCE;
         payloadStrike.visible = state.droneType == DroneType.STRIKE;
-        payloadBomber.visible = state.droneType == DroneType.BOMBER && state.hasPayload;
+        payloadBomber.visible = state.droneType == DroneType.BOMBER && state.payload == DronePayload.BOMBLET;
+        bomberFrame.visible = state.droneType == DroneType.BOMBER;
 
         if (state.spool <= 0.02f) {
             return;

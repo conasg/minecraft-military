@@ -289,6 +289,10 @@ public final class ModernWarfareGameTests {
         reg("off_switch_kills_airborne_drone", droneGameTests::offSwitchKillsAirborneDrone);
         reg("off_switch_detonates_a_strike_drone", droneGameTests::offSwitchDetonatesAStrikeDrone);
         reg("bomber_drop_fragments_but_spares_terrain", droneGameTests::bomberDropFragmentsButSparesTerrain);
+        reg("bomber_grenade_goes_off_on_landing", droneGameTests::bomberGrenadeGoesOffOnLanding);
+        reg("bomber_lays_a_mine", droneGameTests::bomberLaysAMine);
+        reg("bomber_warhead_gets_through_a_roof", droneGameTests::bomberWarheadGetsThroughARoof);
+        reg("bomber_is_loaded_by_hand", droneGameTests::bomberIsLoadedByHand);
         reg("drone_payload_and_battery_survive_save_and_reload", droneGameTests::dronePayloadAndBatterySurviveSaveAndReload);
         reg("dead_battery_drops_the_drone", droneGameTests::deadBatteryDropsTheDrone);
         reg("thermal_helmet_and_fpv_thermal_module_round_trip", droneGameTests::thermalHelmetAndFpvThermalModuleRoundTrip);

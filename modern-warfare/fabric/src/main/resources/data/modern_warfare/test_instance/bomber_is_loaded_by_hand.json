@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:bomber_is_loaded_by_hand",
+  "environment": "modern_warfare:bomber_is_loaded_by_hand",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 200,
+  "sky_access": true
+}

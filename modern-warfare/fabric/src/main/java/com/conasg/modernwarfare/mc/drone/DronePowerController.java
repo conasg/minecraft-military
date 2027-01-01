@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.drone;
 import com.conasg.modernwarfare.core.drone.DroneConfig;
 import com.conasg.modernwarfare.core.drone.DroneEndurance;
 import com.conasg.modernwarfare.core.drone.DroneInputs;
+import com.conasg.modernwarfare.core.drone.DronePayload;
 import com.conasg.modernwarfare.core.drone.MotorSpool;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
@@ -43,8 +44,10 @@ public final class DronePowerController {
 
     /** Consume one powered flight tick; false means the battery has just depleted. */
     public boolean drainBattery(DroneInputs inputs, DroneConfig config) {
+        DronePayload carried = drone.payload();
+        double burden = carried == null ? 1 : carried.drain();
         float charge = DroneEndurance.remainingAfterTick(
-                batteryCharge(), inputs, config.batterySeconds(), DT, MANOEUVRE_DRAIN_FACTOR);
+                batteryCharge(), inputs, config.batterySeconds(), DT * burden, MANOEUVRE_DRAIN_FACTOR);
         setBatteryCharge(charge);
         return charge > 0;
     }

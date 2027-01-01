@@ -127,6 +127,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `DroneCombatController.collide` handles two drones meeting: both feel the hit, so both charges go off. A drone also takes damage from explosions (`BlastReceiver`), and a loaded one goes off with it.
 - `isResting` means on something solid and nearly still. `onGround` alone is false for a drone hovering at ground level.
 - Sound stays with the player's body while flying (`PilotEars`). Sound code should take the listener from `getSoundManager().getListenerTransform()`, not the camera.
+- What a bomber carries is a `DronePayload` (`:core`). `DroneDrops` says which item it is, how it leaves the drone and how it goes off with it. On its way down it is a `DroppedPayloadEntity`, which becomes the real grenade or mine where it lands. Everything must fall like a bomblet (`Throw.fall`), or the bomb sight is wrong for it.
+- `PayloadMeshes` draws payloads, under the drone and falling. A bomber is drawn `DroneModel.LEGS` higher than other drones, so that there is room for them.
 
 ## Launches & Interception
 - Tube weapons launch cold: a gas charge throws them up, they slow, then the motor lights (`ColdEject`, `BallisticConfig.coastTime`). `isMotorBurning()` tells the client when. Anything that aims an interceptor must use `ColdLaunch.solve`, which allows for that delay; plain `InterceptSolver` aims too late.

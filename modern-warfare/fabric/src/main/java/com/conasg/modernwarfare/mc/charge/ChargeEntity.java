@@ -353,7 +353,7 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
 
     // --- What else sets it off ------------------------------------------------------------------
 
-    void goOffIn(int ticks) {
+    public void goOffIn(int ticks) {
         if (fuse < 0) {
             fuse = ticks;
         }

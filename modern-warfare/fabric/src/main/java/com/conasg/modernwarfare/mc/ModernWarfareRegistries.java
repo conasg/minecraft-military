@@ -195,6 +195,8 @@ public final class ModernWarfareRegistries {
     public static final EntityType<BombletEntity> BOMBLET =
             registerEntity("bomblet", BombletEntity::new, 0.25f, 0.25f, 8, 2);
     public static final EntityType<GrenadeEntity> GRENADE = registerEntity("grenade", GrenadeEntity::new, 0.2f, 0.2f, 8, 2);
+    public static final EntityType<com.conasg.modernwarfare.mc.drone.DroppedPayloadEntity> DROPPED_PAYLOAD =
+            registerEntity("dropped_payload", com.conasg.modernwarfare.mc.drone.DroppedPayloadEntity::new, 0.25f, 0.2f, 8, 2);
     public static final EntityType<MortarEntity> MORTAR_ENTITY = registerEntity("mortar", MortarEntity::new, 0.9f, 1.2f, 12, 1);
     public static final EntityType<com.conasg.modernwarfare.mc.body.BodyEntity> BODY = registerEntity("body", com.conasg.modernwarfare.mc.body.BodyEntity::new, 1.8f, 0.6f, 32, 1);
     public static final EntityType<ChargeEntity> CHARGE = registerEntity("charge", ChargeEntity::new, 0.5f, 0.2f, 8, 10);
@@ -469,6 +471,8 @@ public final class ModernWarfareRegistries {
     public static final com.conasg.modernwarfare.mc.comms.TacticalRadioItem TACTICAL_RADIO =
             registerItem("tactical_radio", props -> new com.conasg.modernwarfare.mc.comms.TacticalRadioItem(props.stacksTo(1)));
     public static final Item BOMBLET_ITEM = registerItem("bomblet", Item::new);
+    /** The front of an Anti-Tank Launcher's rocket, with fins, for a bomber drone. */
+    public static final Item ANTI_TANK_WARHEAD = registerItem("anti_tank_warhead", Item::new);
     public static final OwaDroneItem OWA_DRONE_ITEM =
             registerItem("owa_drone", props -> new OwaDroneItem(props, InertWarhead::new));
 

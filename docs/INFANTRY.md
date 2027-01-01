@@ -19,7 +19,9 @@ it leaves the hand. They cannot be thrown from a vehicle's seat.
 - Wardens, withers and ender dragons do not mind a flashbang (entity tag `flashbang_proof`).
 - Smoke or gas thrown into a cloud of its kind makes that thicker and last longer.
 
-Left for later: dropping them from the bomber drone, dispensers, and a white phosphorus grenade.
+A [bomber drone](#bomber-drone) can drop them too.
+
+Left for later: dispensers, and a white phosphorus grenade.
 
 ## Mines and charges
 Right click lays them. Three seconds later they are armed. Sneaking and using an empty hand takes one back.
@@ -39,7 +41,9 @@ Right click lays them. Three seconds later they are armed. Sneaking and using an
 - Mines close together set each other off one after another: anti-tank mines up to 2 blocks apart, anti-personnel mines on the
   next block. Laid 3 blocks apart, or 2 for the small ones, the rest of a minefield stays.
 
-Left for later: dropping mines from the bomber drone, shells that scatter them, and finding them with a detector.
+Both mines can also be dropped by a [bomber drone](#bomber-drone).
+
+Left for later: shells that scatter them, and finding them with a detector.
 
 ## Barbed wire and tank traps
 | Block | On foot | Vehicles |
@@ -193,6 +197,24 @@ The Thermal Optics Module, the one that drones and cameras take, goes in front o
 `C` turns the thermal view on and off. What is warm is bright: people and animals stand out at night and through smoke, and a body stays bright until it
 has cooled. In the daytime warm ground is nearly as bright as somebody standing on it. The marks are the same as in the scope, in orange. With the
 camera off the scope is as usual.
+
+## Bomber Drone
+
+The FPV Drone (Bomber) carries one thing at a time. Right-click a parked one with it in hand to hang it there. Something else takes its place, and
+what hung there comes back. Picking up the drone gives both back.
+
+| Payload | What happens where it lands | Battery runs down |
+|---|---|---|
+| Bomblet | Bursts at once | 5% faster |
+| Any hand grenade | Goes off at once, whatever its fuse is when thrown by hand | 5% faster |
+| Anti-Tank Warhead | A jet straight down through the thin roof of a vehicle. One knocks out a Bradley | 30% faster |
+| Anti-Tank Mine | Lies there, and is armed three seconds later | 80% faster |
+| Anti-Personnel Mine | The same | 5% faster |
+
+- Left click lets go. The belly camera (`C`) shows where it will land, the same for every payload, as they all fall alike.
+- A mine that is dropped lies on top of the ground. Only a shovel buries it.
+- Nothing is armed in the first fifth of a second. Let go lower than that, a grenade still goes off after its usual time, and a warhead just lies there to be picked up.
+- If the drone is shot down or crashes hard enough to go off, so does what it carries.
 
 ## Anti-Tank Launcher (AT4)
 
