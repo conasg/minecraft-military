@@ -24,6 +24,8 @@ public final class GunScope {
     private static final double WIDER = 2.4;
     private static final int BLACK = 0xFF000000;
     private static final int LINE = 0xE0101010;
+    /** Of the lines on a thermal picture, where both black and white would be lost. */
+    private static final int BRIGHT = 0xFFFF9A2E;
     private static final int RED = 0xFFE8382A;
     /** Where the heavy lines begin, as a share of the opening. */
     private static final double HEAVY_FROM = 0.4;
@@ -118,13 +120,17 @@ public final class GunScope {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(size, size);
-        g.text(mc.font, text, 0, 0, LINE, false);
+        g.text(mc.font, text, 0, 0, line(), false);
         g.pose().popMatrix();
+    }
+
+    private static int line() {
+        return GunHands.isThermal() ? BRIGHT : LINE;
     }
 
     /** A line, whichever end comes first. */
     private static void bar(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
-        g.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), LINE);
+        g.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), line());
     }
 
     /** @param wider how much larger than for a scope */

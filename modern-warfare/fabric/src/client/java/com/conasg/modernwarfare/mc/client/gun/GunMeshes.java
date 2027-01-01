@@ -52,6 +52,9 @@ public final class GunMeshes {
     /** Of a jammer only: what shines on it while it is on. */
     @Nullable
     private final ObjEntityMesh lamps;
+    /** Of a gun that takes one only: the thermal camera in front of its scope. */
+    @Nullable
+    private final ObjEntityMesh thermal;
     private final RenderType paint;
     private final RenderType glow;
 
@@ -62,6 +65,7 @@ public final class GunMeshes {
         cover = kind.isBeltFed() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_cover.obj")) : null;
         bipod = kind.isBeltFed() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_bipod.obj")) : null;
         lamps = kind.jams() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_lamps.obj")) : null;
+        thermal = kind.takesThermalOptics() ? ObjEntityMesh.load(files, ModernWarfare.id("models/entity/" + kind.id() + "_thermal.obj")) : null;
         glow = RenderTypes.eyes(ModernWarfare.id("textures/entity/" + kind.id() + ".png"));
         paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/" + kind.id() + ".png"));
     }
@@ -114,15 +118,22 @@ public final class GunMeshes {
         }
     }
 
+    void submitThermal(PoseStack pose, SubmitNodeCollector out, int light) {
+        if (thermal != null) {
+            thermal.submitWhole(pose, out, paint, light);
+        }
+    }
+
     void submitMagazine(PoseStack pose, SubmitNodeCollector out, int light) {
         magazine.submitWhole(pose, out, paint, light);
     }
 
     /** What an item's file asks for with the type {@code modern_warfare:gun}. */
-    record Unbaked(GunKind kind, boolean empty) implements NoDataSpecialModelRenderer.Unbaked {
+    record Unbaked(GunKind kind, boolean empty, boolean thermal) implements NoDataSpecialModelRenderer.Unbaked {
         static final MapCodec<Unbaked> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.STRING.xmap(id -> GunKind.valueOf(id.toUpperCase(java.util.Locale.ROOT)), GunKind::id).fieldOf("kind").forGetter(Unbaked::kind),
-                Codec.BOOL.optionalFieldOf("empty", false).forGetter(Unbaked::empty)).apply(i, Unbaked::new));
+                Codec.BOOL.optionalFieldOf("empty", false).forGetter(Unbaked::empty),
+                Codec.BOOL.optionalFieldOf("thermal", false).forGetter(Unbaked::thermal)).apply(i, Unbaked::new));
 
         @Override
         public MapCodec<Unbaked> type() {
@@ -132,18 +143,21 @@ public final class GunMeshes {
         @Override
         public SpecialModelRenderer<Void> bake(SpecialModelRenderer.BakingContext context) {
             ALL.clear(); // the files may have changed
-            return new Held(kind, empty);
+            return new Held(kind, empty, thermal);
         }
     }
 
     /** The whole gun, its grip in the middle of the item's box. */
-    private record Held(GunKind kind, boolean empty) implements NoDataSpecialModelRenderer {
+    private record Held(GunKind kind, boolean empty, boolean thermal) implements NoDataSpecialModelRenderer {
         @Override
         public void submit(PoseStack pose, SubmitNodeCollector out, int light, int overlay, boolean foil, int outline) {
             pose.pushPose();
             pose.translate(0.5f, 0.5f, 0.5f);
             pose.scale(SIZE, SIZE, SIZE);
             of(kind).submitGun(pose, out, light, 0, 0);
+            if (thermal) {
+                of(kind).submitThermal(pose, out, light);
+            }
             if (!empty) {
                 of(kind).submitMagazine(pose, out, light);
             }

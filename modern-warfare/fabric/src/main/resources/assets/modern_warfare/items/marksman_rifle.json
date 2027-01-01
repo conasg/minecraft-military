@@ -6,17 +6,40 @@
       {
         "when": "gui",
         "model": {
-          "type": "minecraft:model",
-          "model": "modern_warfare:item/marksman_rifle"
+          "type": "minecraft:condition",
+          "property": "minecraft:has_component",
+          "component": "modern_warfare:gun_thermal",
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "modern_warfare:item/marksman_rifle_thermal"
+          },
+          "on_false": {
+            "type": "minecraft:model",
+            "model": "modern_warfare:item/marksman_rifle"
+          }
         }
       }
     ],
     "fallback": {
-      "type": "minecraft:special",
-      "base": "modern_warfare:item/marksman_rifle_held",
-      "model": {
-        "type": "modern_warfare:gun",
-        "kind": "marksman_rifle"
+      "type": "minecraft:condition",
+      "property": "minecraft:has_component",
+      "component": "modern_warfare:gun_thermal",
+      "on_true": {
+        "type": "minecraft:special",
+        "base": "modern_warfare:item/marksman_rifle_held",
+        "model": {
+          "type": "modern_warfare:gun",
+          "kind": "marksman_rifle",
+          "thermal": true
+        }
+      },
+      "on_false": {
+        "type": "minecraft:special",
+        "base": "modern_warfare:item/marksman_rifle_held",
+        "model": {
+          "type": "modern_warfare:gun",
+          "kind": "marksman_rifle"
+        }
       }
     }
   }

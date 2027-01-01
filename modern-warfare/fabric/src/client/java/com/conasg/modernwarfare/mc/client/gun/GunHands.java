@@ -45,6 +45,7 @@ public final class GunHands {
     private static final KeyMapping RELOAD = key("gun_reload", InputConstants.KEY_R);
     private static final KeyMapping MODE = key("gun_mode", InputConstants.KEY_B);
     private static final KeyMapping INSPECT = key("gun_inspect", InputConstants.KEY_U);
+    private static final KeyMapping THERMAL = key("gun_thermal", InputConstants.KEY_C);
     /** Ticks in which the game itself puts away what was held before. */
     private static final int PUT_AWAY = 3;
     /** Ticks after a reload in which news of the full magazine may still be on its way. */
@@ -87,6 +88,8 @@ public final class GunHands {
     private static boolean transmitting;
     private static int tellAgain;
     private static final int TELLS_EVERY = 10;
+    /** Whether a thermal camera on the gun is on. It is, until somebody turns it off. */
+    private static boolean thermal = true;
     private static long lastFrame;
 
     private GunHands() {
@@ -100,6 +103,7 @@ public final class GunHands {
         KeyMappingHelper.registerKeyMapping(RELOAD);
         KeyMappingHelper.registerKeyMapping(MODE);
         KeyMappingHelper.registerKeyMapping(INSPECT);
+        KeyMappingHelper.registerKeyMapping(THERMAL);
         // Before the game looks at the buttons itself: with a gun in hand the left one is only its trigger
         ClientTickEvents.START_CLIENT_TICK.register(GunHands::tick);
     }
@@ -110,7 +114,7 @@ public final class GunHands {
     }
 
     private static boolean isOurs(KeyMapping key) {
-        return key == RELOAD || key == MODE || key == INSPECT;
+        return key == RELOAD || key == MODE || key == INSPECT || key == THERMAL;
     }
 
     /** The gun in the player's hands, or null if there is none or they are busy with something else. */
@@ -164,8 +168,19 @@ public final class GunHands {
     /** The thermal camera of a sight, as a {@link com.conasg.modernwarfare.mc.client.vision.ClientVision.Source}. */
     @Nullable
     public static VisionProfile vision(Minecraft mc) {
-        return held != null && held.hasThermalCamera() && atScope(1.0f) > 0.5f
+        return held != null && (held.hasThermalCamera() || isThermal()) && atScope(1.0f) > 0.5f
                 ? VisionProfile.of(VisionProfile.Sensor.THERMAL_WHITE_HOT, VisionProfile.Display.SCREEN) : null;
+    }
+
+    /** Whether a thermal camera is clipped on in front of the scope. */
+    static boolean hasThermal() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && GunItem.hasThermal(player.getMainHandItem());
+    }
+
+    /** Whether the scope shows its picture. */
+    static boolean isThermal() {
+        return thermal && hasThermal();
     }
 
     static boolean wasEmpty() {
@@ -283,6 +298,7 @@ public final class GunHands {
         boolean wantsReload = drain(RELOAD);
         boolean wantsMode = drain(MODE);
         boolean wantsLook = drain(INSPECT);
+        boolean wantsThermal = drain(THERMAL);
         aimBefore = aim;
         runBefore = run;
         restBefore = rest;
@@ -320,6 +336,10 @@ public final class GunHands {
         ItemStack stack = player.getMainHandItem();
         boolean choice = stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true);
         boolean automatic = GunItem.isAutomatic(stack);
+        if (wantsThermal && GunItem.hasThermal(stack)) {
+            thermal = !thermal;
+            player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.2f, 1.6f);
+        }
         if (wantsMode && kind.hasChoice()) {
             choice = !choice;
             stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, choice);

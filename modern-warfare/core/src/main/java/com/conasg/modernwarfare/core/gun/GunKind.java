@@ -107,6 +107,11 @@ public enum GunKind {
         return round;
     }
 
+    /** Whether a thermal camera can be clipped on in front of its scope. */
+    public boolean takesThermalOptics() {
+        return hasScope();
+    }
+
     /** The other kind of round there is for it, or null. */
     public ShellKind piercingRound() {
         return this == MARKSMAN_RIFLE ? ShellKind.PIERCING_ROUND : null;

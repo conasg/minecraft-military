@@ -137,6 +137,9 @@ public final class ModernWarfareRegistries {
     /** Whether a gun that takes two kinds of round is loaded with armour-piercing ones. */
     public static final DataComponentType<Boolean> GUN_PIERCING = registerDataComponent("gun_piercing", Codec.BOOL,
             net.minecraft.network.codec.ByteBufCodecs.BOOL);
+    /** There if a thermal camera sits in front of a gun's scope. */
+    public static final DataComponentType<Boolean> GUN_THERMAL = registerDataComponent("gun_thermal", Codec.BOOL,
+            net.minecraft.network.codec.ByteBufCodecs.BOOL);
     public static final DataComponentType<MunitionConfig> MUNITION_CONFIG =
             registerDataComponent("munition_config", MunitionConfig.CODEC, MunitionConfig.STREAM_CODEC);
     public static final DataComponentType<Double> FIELD_BATTERY_CHARGE =

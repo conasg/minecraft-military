@@ -24,6 +24,7 @@ import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -310,6 +311,32 @@ public final class GunGameTests {
                     check(!GunItem.isPiercing(player.getMainHandItem()) && GunItem.rounds(player.getMainHandItem()) == 20, "all twenty are back in");
                     check(GunItem.carried(player, kind, false) == 0 && GunItem.carried(player, kind, true) == 0, "and none are made of nothing");
                 }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** In the inventory one right click clips the thermal camera on and another takes it off, and nothing in the gun changes. */
+    public void marksmanTakesThermalOptics(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        ItemStack gun = new ItemStack(ModernWarfareRegistries.MARKSMAN_RIFLE);
+        gun.set(ModernWarfareRegistries.GUN_ROUNDS, 11);
+        gun.set(ModernWarfareRegistries.GUN_PIERCING, true);
+        player.getInventory().setItem(20, gun);
+        player.getInventory().setItem(21, new ItemStack(ModernWarfareRegistries.ASSAULT_RIFLE));
+        var menu = player.inventoryMenu;
+        menu.setCarried(new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS, 2));
+        menu.clicked(20, 1, ContainerInput.PICKUP, player);
+        check(GunItem.hasThermal(player.getInventory().getItem(20)) && menu.getCarried().getCount() == 1, "one of the two goes on");
+        check(GunItem.rounds(player.getInventory().getItem(20)) == 11 && GunItem.isPiercing(player.getInventory().getItem(20)), "its rounds stay in it");
+        ItemStack spare = menu.getCarried();
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(20, 1, ContainerInput.PICKUP, player);
+        check(!GunItem.hasThermal(player.getInventory().getItem(20)), "and comes off");
+        check(menu.getCarried().is(ModernWarfareRegistries.MOD_THERMAL_OPTICS) && menu.getCarried().getCount() == 1, "into the hand");
+        check(GunItem.rounds(player.getInventory().getItem(20)) == 11, "with the gun still there");
+        menu.setCarried(spare);
+        menu.clicked(21, 1, ContainerInput.PICKUP, player);
+        check(!GunItem.hasThermal(player.getInventory().getItem(21)), "a rifle without a scope takes none");
+        player.discard();
+        helper.succeed();
     }
 
     /** A plate is no help against them: two in the chest, or one through the helmet. */

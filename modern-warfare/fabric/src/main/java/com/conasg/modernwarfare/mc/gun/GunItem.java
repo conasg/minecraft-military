@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.gun;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.ChatFormatting;
@@ -12,7 +13,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -53,6 +57,11 @@ public final class GunItem extends Item {
     /** Whether the rounds in it are armour-piercing. */
     public static boolean isPiercing(ItemStack stack) {
         return stack.getItem() instanceof GunItem gun && gun.kind.hasTwoRounds() && stack.getOrDefault(ModernWarfareRegistries.GUN_PIERCING, false);
+    }
+
+    /** Whether a thermal camera sits in front of its scope. */
+    public static boolean hasThermal(ItemStack stack) {
+        return stack.getItem() instanceof GunItem gun && gun.kind.takesThermalOptics() && stack.getOrDefault(ModernWarfareRegistries.GUN_THERMAL, false);
     }
 
     /** What the next shot from it will be. */
@@ -96,6 +105,25 @@ public final class GunItem extends Item {
     public static boolean isReadyIn(Player player) {
         return player.getMainHandItem().getItem() instanceof GunItem && player.isAlive() && !player.isSpectator()
                 && !(player.getVehicle() instanceof VehicleEntity);
+    }
+
+    /** In an inventory a right click with a thermal module clips it on, and one with nothing on the mouse takes it off again. */
+    @Override
+    public boolean overrideOtherStackedOnMe(ItemStack gun, ItemStack held, Slot slot, ClickAction click, Player player, SlotAccess mouse) {
+        if (click != ClickAction.SECONDARY || !kind.takesThermalOptics() || !slot.allowModification(player)) {
+            return false;
+        }
+        if (held.is(ModernWarfareRegistries.MOD_THERMAL_OPTICS) && !hasThermal(gun)) {
+            held.shrink(1);
+            gun.set(ModernWarfareRegistries.GUN_THERMAL, true);
+        } else if (held.isEmpty() && hasThermal(gun)) {
+            gun.remove(ModernWarfareRegistries.GUN_THERMAL);
+            mouse.set(new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS));
+        } else {
+            return false;
+        }
+        player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.5f, 0.8f);
+        return true;
     }
 
     @Override
@@ -173,6 +201,14 @@ public final class GunItem extends Item {
         }
         if (kind.fillsTheEye()) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.scope").withStyle(ChatFormatting.GRAY));
+        }
+        if (kind.takesThermalOptics()) {
+            boolean fitted = hasThermal(stack);
+            if (fitted) {
+                tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.thermal", Component.keybind("key.modern_warfare.gun_thermal"))
+                        .withStyle(ChatFormatting.GRAY));
+            }
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun." + (fitted ? "thermal_off" : "thermal_fit")).withStyle(ChatFormatting.DARK_GRAY));
         }
         if (kind.isBeltFed() || kind.hasScope()) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.rest").withStyle(ChatFormatting.GRAY));

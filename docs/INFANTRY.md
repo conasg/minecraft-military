@@ -144,7 +144,14 @@ lower left tells how far away somebody is: whoever is as tall as the post with a
 The game does not show most creatures farther than 128 blocks away, however far one zooms. Players can be seen to the edge of
 the land that is shown.
 
-Still to come: a thermal scope, and armour-piercing rounds.
+### The thermal scope
+
+A Thermal Optics Module, the one that drones and cameras take, clips onto the marksman rifle in front of the scope. In the inventory, right-click
+the rifle with the module to fit it, and right-click it with nothing on the mouse to take it off again. Others can see it on the gun.
+
+`C` turns the thermal view on and off. What is warm is bright: people and animals stand out at night and through smoke, and a body stays bright until it
+has cooled. In the daytime warm ground is nearly as bright as somebody standing on it. The marks are the same as in the scope, in orange. With the
+camera off the scope is as usual.
 
 ## Anti-Tank Launcher (AT4)
 

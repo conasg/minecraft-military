@@ -147,6 +147,9 @@ public final class GunView {
 
         GunMeshes meshes = GunMeshes.of(kind);
         meshes.submitGun(pose, out, light, (float) motion.cover(share), GunHands.rested(partial));
+        if (GunHands.hasThermal()) {
+            meshes.submitThermal(pose, out, light);
+        }
         if (GunHands.isTransmitting()) {
             meshes.submitLamps(pose, out);
         }

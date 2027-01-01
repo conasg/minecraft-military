@@ -66,6 +66,11 @@ public final class GunHud {
             String zoom = (int) GunHands.zoom() + "×  ";
             g.text(mc.font, zoom, x, y + 10, GREY, true);
             x += mc.font.width(zoom);
+            if (GunHands.isThermal()) {
+                Component view = Component.translatable("gui.modern_warfare.sight.thermal");
+                g.text(mc.font, view, x, y + 10, AMBER, true);
+                x += mc.font.width(view) + 6;
+            }
         }
         g.text(mc.font, Component.translatable("gui.modern_warfare.gun." + (reloads ? "reloading" : kind.locksOn() ? rounds > 0 ? "tube_on" : "no_tube" : steady ? "steady" : GunItem.isAutomatic(stack) ? "automatic" : "single")),
                 x, y + 10, reloads ? AMBER : steady || (kind.locksOn() && rounds > 0) ? GREEN : GREY, true);

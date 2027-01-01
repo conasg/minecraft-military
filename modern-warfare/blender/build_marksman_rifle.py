@@ -43,6 +43,7 @@ def paint() -> Sheet:
     s.region("stock", 24, 76, 40, 24, SAND, 0.04).rows((0,), 1.25).rows((23,), 0.65).rect(6, 9, 22, 2, "574b36").rect(30, 6, 4, 12, "5f523b")
     s.region("scope", 0, 100, 64, 28, "2b2d2e", 0.03).rows((0, 27), 0.7).cols((14, 15, 48, 49), 1.35).cols((16, 47), 0.6)
     s.region("glass", 112, 96, 16, 16, "27405a", 0.02).radial([(1.0, "16202b"), (0.8, "2f5478"), (0.45, "4a7fa8"), (0.2, "8fc0da")])
+    s.region("germanium", 112, 112, 16, 16, "3a2a24", 0.02).radial([(1.0, "17110f"), (0.85, "4a3029"), (0.5, "7a4a3a"), (0.2, "b07a5e")])
     return s
 
 
@@ -99,6 +100,24 @@ def scope(p: Part) -> None:
         along(p, -0.0175, 0.0930, 0.0175, SIGHT + 0.0175, z + 0.007, z - 0.007, "optic", "optic", chamfer=0.007)
 
 
+def thermal(s: Sheet) -> Part:
+    """A thermal camera that clips onto the rail in front of the scope, which looks at the little screen in its back."""
+    p = Part("marksman_rifle_thermal", s)
+    along(p, -0.0150, 0.0790, 0.0150, 0.0960, -0.278, -0.372, "steel", "steel", chamfer=0.003)
+    along(p, -0.0310, 0.0940, 0.0310, 0.1620, -0.262, -0.385, "optic", "optic", chamfer=0.009)
+    line = Matrix.Translation((0, SIGHT, 0)) @ frame(axis="-z")
+    p.lathe([("knob", [(0.0270, 0.384), (0.0285, 0.388), (0.0285, 0.406), (0.0250, 0.406)]), ("dark", [(0.0250, 0.406), (0.0240, 0.394)])], line, 14)
+    p.disc("germanium", 0.0240, 0.394, line, 14)
+    back = Matrix.Translation((0, SIGHT, 0)) @ frame(axis="z")
+    p.lathe([("dark", [(0.0250, -0.263), (0.0250, -0.246), (0.0225, -0.246), (0.0225, -0.258)])], back, 14)
+    p.disc("glass", 0.0225, -0.258, back, 14)
+    # Its battery on the right, and three buttons on top
+    p.box((0.0300, 0.104, -0.356), (0.0400, 0.132, -0.290), "steel")
+    for z in (-0.300, -0.318, -0.336):
+        p.box((-0.0050, 0.1610, z - 0.005), (0.0050, 0.1650, z + 0.005), "knob")
+    return p
+
+
 def magazine(s: Sheet) -> Part:
     """Straight and deep, for twenty long rounds."""
     p = Part("marksman_rifle_magazine", s)
@@ -113,12 +132,13 @@ def main() -> None:
     new_scene()
     s = paint()
     image = material(s.save(ASSETS / "textures" / "entity" / "marksman_rifle.png"))
-    parts = [rifle(s), magazine(s)]
+    parts = [rifle(s), magazine(s), thermal(s)]
     for part in parts:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
         place(part, image, Matrix.Translation((0, 0.17, 0)))
         print(part.name, len(part.faces), "faces")
-    picture("marksman_rifle", parts)
+    picture("marksman_rifle", parts[:2])
+    picture("marksman_rifle_thermal", parts)
     box = ["...c....c.......", "..cC...cC.......", "..cCc..cCc......", "..cCc..cCc......", ".bBBd.bBBd......", ".bBBd.bBBd......", ".bBBd.bBBd......",
            ".bBBd.bBBd......", "gggggggggggggg..", "gGGGGGGGGGGGGh..", "gGwwwwwwwwwGGh..", "gGGGGGGGGGGGGh..", "gGGrrrrrrGGGGh..", "gGGGGGGGGGGGGh..",
            "hhhhhhhhhhhhhh..", "................"]
