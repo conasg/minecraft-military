@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.vehicle.ShellBoxItem;
 import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.mc.mortar.MortarEntity;
@@ -84,16 +85,12 @@ public class CruiseMissileItem extends Item {
             return Filling.INCENDIARY.rocket();
         } else if (stack.is(ModernWarfareRegistries.ARTILLERY_MINE_ROCKET)) {
             return Filling.MINES.rocket();
-        } else if (stack.is(ModernWarfareRegistries.HOWITZER_SHELL)) {
-            return VehicleHowitzer.warhead(ShellKind.HOWITZER);
-        } else if (stack.is(ModernWarfareRegistries.MORTAR_ROUND)) {
-            return MortarEntity.warhead(false);
-        } else if (stack.is(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND)) {
-            return MortarEntity.warhead(true);
-        } else if (stack.is(ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL)) {
-            return VehicleHowitzer.warhead(ShellKind.THERMITE);
-        } else if (stack.is(ModernWarfareRegistries.HOWITZER_MINE_SHELL)) {
-            return VehicleHowitzer.warhead(ShellKind.MINES);
+        } else if (stack.getItem() instanceof ShellBoxItem box && box.kind().isHowitzer()) {
+            return VehicleHowitzer.warhead(box.kind());
+        }
+        Filling inMortar = MortarEntity.fillingOf(stack);
+        if (inMortar != null) {
+            return MortarEntity.warhead(inMortar);
         }
         return stack.getItem() instanceof CruiseMissileItem missile ? missile.createWarhead() : new MarkerWarhead();
     }

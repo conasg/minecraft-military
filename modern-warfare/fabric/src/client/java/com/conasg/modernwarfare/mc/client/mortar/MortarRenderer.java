@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mortar;
 
 import com.conasg.modernwarfare.core.mortar.MortarArc;
 import com.conasg.modernwarfare.core.mortar.MortarRound;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.ObjEntityMesh;
 import com.conasg.modernwarfare.mc.mortar.MortarEntity;
@@ -16,6 +17,10 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
+
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
 
 /** Draws a mortar as it is set now, its legs sliding with it, and a round on its way in. Its sizes match {@code build_mortar.py}. */
 public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRenderer.State> {
@@ -33,8 +38,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
     private final ObjEntityMesh screw;
     private final ObjEntityMesh legs;
     private final ObjEntityMesh sight;
-    private final ObjEntityMesh round;
-    private final ObjEntityMesh thermite;
+    private final Map<Filling, ObjEntityMesh> rounds = new EnumMap<>(Filling.class);
     private final RenderType paint = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/mortar.png"));
 
     public MortarRenderer(EntityRendererProvider.Context context) {
@@ -44,8 +48,10 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
         screw = load(context, "screw");
         legs = load(context, "legs");
         sight = load(context, "sight");
-        round = load(context, "round");
-        thermite = load(context, "incendiary_round");
+        rounds.put(Filling.EXPLOSIVE, load(context, "round"));
+        for (Filling kind : new Filling[] {Filling.INCENDIARY, Filling.SMOKE, Filling.ILLUMINATION}) {
+            rounds.put(kind, load(context, kind.name().toLowerCase(Locale.ROOT) + "_round"));
+        }
     }
 
     private static ObjEntityMesh load(EntityRendererProvider.Context context, String part) {
@@ -69,7 +75,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
         state.heading = (float) mortar.heading(partialTick);
         state.loft = (float) MortarArc.loft(mortar.distance(partialTick));
         state.dropped = mortar.dropped(partialTick);
-        state.burns = mortar.burns();
+        state.filling = mortar.filling();
         MortarStance.works(mortar);
     }
 
@@ -94,7 +100,7 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
             pose.translate(0, MortarArc.TUBE + HALF_ROUND * (1 - 0.35 * Math.min(1, state.dropped / MortarRound.HELD))
                     - DEEP * MortarRound.depth(state.dropped), 0);
             pose.rotate(Axis.XP.rotation(Mth.HALF_PI)); // it is modelled nose along -Z
-            (state.burns ? thermite : round).submit(pose, out, paint, state.lightCoords);
+            rounds.getOrDefault(state.filling, ObjEntityMesh.EMPTY).submit(pose, out, paint, state.lightCoords);
         }
         pose.popPose();
 
@@ -119,6 +125,6 @@ public final class MortarRenderer extends EntityRenderer<MortarEntity, MortarRen
         private float heading;
         private float loft;
         private float dropped = -1;
-        private boolean burns;
+        private Filling filling = Filling.EXPLOSIVE;
     }
 }

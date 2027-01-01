@@ -92,11 +92,11 @@ final class ActivePlumeJob {
         return spec.origin();
     }
 
-    /** Another canister of the same kind near enough makes this cloud thicker and lasting, instead of one of its own. */
+    /** Another canister of the same kind near enough makes this cloud thicker and lasting, instead of one of its own. One that would fill more room than this cloud has does not. */
     boolean join(ServerLevel where, PlumeSpec other) {
         double reach = spec.radiusBlocks() * JOINS_WITHIN;
         if (where != level || other.kind() != spec.kind() || other.colorRgb() != spec.colorRgb() || elapsedTicks > spec.durationTicks()
-                || other.origin().distanceTo(spec.origin()) > reach) {
+                || other.radiusBlocks() > spec.radiusBlocks() || other.origin().distanceTo(spec.origin()) > reach) {
             return false;
         }
         joined.add(new Joined(other.origin(), elapsedTicks + other.emitterTicks()));

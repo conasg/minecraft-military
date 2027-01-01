@@ -374,7 +374,7 @@ How ours works:
 - Ranges, loading times and how much a shell destroys are the game's numbers, not the real ones.
 - **Shells.** It has room for 48 explosive shells, 12 incendiary ones and 12 with mines (see `INFANTRY.md`). Change over with the ROUND switch on the gunner's
   panel, the button on the tablet's FIRE page, or `R` at the sight.
-- Not done: other kinds of shell (smoke, light, guided), and filling the store through the rear door.
+- Not done: guided shells, and filling the store through the rear door.
 
 ## Flakpanzer Gepard (built)
 

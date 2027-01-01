@@ -335,6 +335,7 @@ final class FarFlightsRenderer implements FarThings.Painter {
         placed = all.size() > MOST ? all.subList(all.size() - MOST, all.size()) : all;
         contrails(level, eye, now, partialTick);
         groundLights(level, eye);
+        FlareSights.fromAfar(smoke, level, eye, now, partialTick);
         boolean anySmoke = smoke.gather(eye, now, view.dot(), view.dayLight(), view.sunX(), view.sunY(), view.sunZ(), level.getRainLevel(partialTick));
         smoky = anySmoke && !blind;
         return !placed.isEmpty() || smoky;

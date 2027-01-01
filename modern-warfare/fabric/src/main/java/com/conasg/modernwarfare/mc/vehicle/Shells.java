@@ -1,7 +1,11 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.warhead.IlluminationWarhead;
 import com.conasg.modernwarfare.core.warhead.MineWarhead;
+import com.conasg.modernwarfare.core.warhead.SmokeWarhead;
 import com.conasg.modernwarfare.mc.effects.MineEffects;
+import com.conasg.modernwarfare.mc.effects.SmokeEffects;
+import com.conasg.modernwarfare.mc.flare.Flares;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.Wound;
 import com.conasg.modernwarfare.core.ragdoll.BodyPart;
@@ -323,15 +327,13 @@ public final class Shells {
             }
         }
         Vec3 burst = where.subtract(way.scale(SHORT));
-        if (shell.kind.mines()) {
-            MineEffects.scatter(shell.level, burst.x, burst.y, burst.z, MineWarhead.HOWITZER.mines(), MineWarhead.HOWITZER.spread());
-            return;
+        switch (shell.kind.filling()) {
+            case EXPLOSIVE -> OverpressureBridge.detonateShaped(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
+            case INCENDIARY -> OverpressureBridge.detonateThermite(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
+            case MINES -> MineEffects.scatter(shell.level, burst.x, burst.y, burst.z, MineWarhead.HOWITZER.mines(), MineWarhead.HOWITZER.spread());
+            case SMOKE -> SmokeEffects.open(shell.level, burst.x, burst.y, burst.z, SmokeWarhead.HOWITZER.canisters(), SmokeWarhead.HOWITZER.spread());
+            case ILLUMINATION -> Flares.light(shell.level, IlluminationWarhead.HOWITZER.kind(), burst);
         }
-        if (shell.kind.burns()) {
-            OverpressureBridge.detonateThermite(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
-            return;
-        }
-        OverpressureBridge.detonateShaped(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
     }
 
     /** Everything along this stretch, nearest first. */

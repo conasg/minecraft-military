@@ -157,7 +157,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 ## Hand Grenades
 - `docs/INFANTRY.md` says what each grenade does. `core/grenade` holds the rules: `GrenadeKind` the fuses, `Throw` how they fly and bounce, `Dazzle` what a flashbang does. `mc/grenade` has the item, the entity and `GrenadeEffects`. `SmokeGrenadeEntity` is still what a vehicle's tubes fire.
 - A frag grenade's splinters are Overpressure's `BlastProfile.HAND_GRENADE`; `HandGrenadeTest` holds how far they kill.
-- Only the two nearest clouds can be drawn, so small canisters go through `OverpressureEngine.releaseOrJoin`, which feeds a cloud of the same kind close by.
+- Only the four nearest clouds can be drawn, so small canisters go through `OverpressureEngine.releaseOrJoin`, which feeds a cloud of the same kind close by.
 - `FlashbangStun` keeps creatures still through `isImmobile`. `Hearing` dulls every sound but its own ringing. Ordinary explosions never do that, on purpose.
 - Models, icons and sounds come from `blender/build_grenades.py`.
 
@@ -237,7 +237,13 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 ## Incendiary Shells
 - They hold magnesium and thermite, not white phosphorus: no smoke screen, and water does not put a piece out. `ThermitePiece` (`overpressure:core`) is one burning piece. The server and every game fly it for themselves from the seed, so both must tick it the same way. `IncendiaryPlanner.rains` tells a high burst from one on the ground, `ActiveBlastJob` lights the fires, and `ThermiteTest` holds how it falls and burns.
 - `ThermiteWarhead` says how high a shell bursts. Whatever fires one must aim at that height above the target (`GunMission.shootOver`, `MortarArc.over`), or it bursts on its way there. `ThermiteWarheadTest` flies whole shells.
-- The howitzer fires what `Cannon.chosen()` says. Ask `ShellKind.isHowitzer()`, `burns()` or `mines()`, not for one kind.
+- The howitzer fires what `Cannon.chosen()` says. What is in a shell is its `ShellKind.filling()`; ask that or `isHowitzer()`, not for one kind. In flight it is `BallisticMissileEntity.clientFilling()`. `Filling.rockets()` are those that also come as rockets for the LARS-2.
+
+## Smoke & Illumination Shells
+- `SmokeWarhead` (`:core`) holds how many canisters a shell drops and how long they smoke. A canister is a `GrenadeEntity` (`canister`), and `SmokeEffects` lets them out. Their cloud is an Overpressure plume joined by `releaseOrJoin`; a cloud only takes in what asks for no bigger one.
+- A cloud wider than about 50 blocks gets ragged edges and softer light in `blast.fsh` (`large`), small ones do not. `ClientGasVolumeManager.strength` fades a cloud out where the land ends, or it hangs in the sky.
+- `Flare` (`:core`) works out where a flare is and how bright, from when it was lit and a seed. `Flares` only tells players; every game flies it for itself. It is no entity and changes no light level. `FlareTest` holds that it never jumps and burns out before it lands.
+- `FlareLight` lays the light over the finished picture, from up to four flares. Shadows come from a map of heights round the player, so anything with air below it (a bridge) throws a solid one. Camera feeds get the light without shadows. `FlareSights` draws flare and parachute.
 
 ## Warheads
 - `WarheadKind` says which weapon takes which warhead, as agreed in "Who Carries What" in `docs/ROADMAP.md`; `cruiseRoundsCarryTheirWarhead` holds the list. What a warhead does depends on what carries it: `createWarhead(airframe)`. Old ids of merged warheads live on in `byId` and as item aliases.
@@ -371,7 +377,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The plain lining that goes with the hull must lie further out than the real one on every side, also at the ends of the room, or the two flicker (`tub` in `build_chinook.py`). Window posts and the edges round the glass need a face toward the crew too.
 - The game has no `textures/misc/white.png`. For plain coloured shapes use `PanelCanvas.SHINING`.
 - `Headlights` lays the light over the finished picture, for the player's view and for camera feeds. It follows every beam through the blocks each tick, so its cost does not depend on the shader pack. It asks `BlastPostEffect` for the solid depth, or the light would land on the windscreen.
-- All smoke grenades fired together make one cloud (`SmokeGrenadeEntity.Volley`, `PlumeSpec.mouths`), because only two clouds can be drawn at once.
+- All smoke grenades fired together make one cloud (`SmokeGrenadeEntity.Volley`, `PlumeSpec.mouths`), because only four clouds can be drawn at once.
 - A cruise missile or attack drone that nobody can see or shoot at is not in the world: `QuietFlights` works it out without loading any land. `Onlooker` (`:core`) is whoever it must really be there for: players, cameras, drones, radars, guns, its target. Give anything new that sees or shoots missiles an `Onlooker` in `QuietFlights.find`, and look for a missile by its number with `QuietFlights.isAway` too. `SiteMemory` and `RadarMemory` wake a base whose land is not loaded before a missile gets there.
 - `FarFlights` tells players what flies too far away for the game to know, without loading land; read `docs/DISTANT_VIEW.md`. A new aircraft or missile needs a `FarShape` (`:core`), and its parts in `FarFlightsRenderer.parts`, whose hinges must match its renderer. Never send what a player could not see, or a changed game would be a radar.
 - `FarSmoke` draws all smoke, lamps and gunfire far away, `FarTrail` (`:core`) says how each kind of smoke grows and fades. `FarSparks` tells players of gunfire, flares and hits. Near smoke (`SmokePuffs`, `VehicleSmoke`) fades out from 360 to 460 blocks and the far kind in, so change both together.

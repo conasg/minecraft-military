@@ -52,7 +52,7 @@ import java.util.function.Consumer;
 public final class BlastPostEffect {
 
     private static final int MAX_VOLUMETRIC_BLASTS = 4;
-    private static final int MAX_GAS_VOLUMES = 2;
+    private static final int MAX_GAS_VOLUMES = 4;
     // std140 layout:
     //   mat4 InvViewProj           =  64 bytes (4 vec4)
     //   vec4 ScreenAndTime         =  16 bytes
@@ -63,10 +63,10 @@ public final class BlastPostEffect {
     //   vec4 TerrainDrops          =  16 bytes
     //   vec4 VoxelOrigin           =  16 bytes (xyz = gridMinWorld - camPos, w = active)
     //   vec4 Blasts[28]            = 448 bytes (4 blasts x 7 vec4)
-    //   vec4 GasVolumes[6]         =  96 bytes (2 gas volumes x 3 vec4)
+    //   vec4 GasVolumes[12]        = 192 bytes (4 gas volumes x 3 vec4)
     //   vec4 HeatJets[8]           = 128 bytes (4 exhaust jets x 2 vec4)
-    // Total                        = 848 bytes
-    static final int UNIFORM_BYTES = 848;
+    // Total                        = 944 bytes
+    static final int UNIFORM_BYTES = 944;
     private static final int VEC4_PER_BLAST = 7;
 
     /** Clouds are soft, so they are drawn no taller than this and enlarged. It keeps their cost off the screen size. */
@@ -164,14 +164,14 @@ public final class BlastPostEffect {
     @Nullable
     private static DynamicTexture noiseVolumeTex;
     private static final int[] LAST_TERRAIN_IDS = {-1, -1, -1, -1};
-    private static final long[] LAST_GAS_REVS = {-1L, -1L};
+    private static final long[] LAST_GAS_REVS = {-1L, -1L, -1L, -1L};
 
     private static final ByteBuffer STAGING = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     private static final Matrix4f TMP_VIEW_PROJ = new Matrix4f();
     private static final Matrix4f TMP_INV_VIEW_PROJ = new Matrix4f();
     private static final float[] MAT_FLOATS = new float[16];
 
-    private static BooleanSupplier solidDepthSupplier = () -> false;
+    private static final List<BooleanSupplier> SOLID_DEPTH_USERS = new ArrayList<>();
     private static BooleanSupplier thermalActiveSupplier = () -> false;
     private static boolean wroteThermalAlphaThisFrame = false;
 
@@ -234,9 +234,9 @@ public final class BlastPostEffect {
         return wroteThermalAlphaThisFrame;
     }
 
-    /** Lets another mod's effect ask for the solid depth too. It reads it with {@link #solidDepth}. */
-    public static void setSolidDepthSupplier(BooleanSupplier wanted) {
-        solidDepthSupplier = wanted;
+    /** Lets another mod's effect ask for the solid depth too, while this is true. It reads it with {@link #solidDepth}. */
+    public static void addSolidDepthUser(BooleanSupplier wanted) {
+        SOLID_DEPTH_USERS.add(wanted);
     }
 
     /** How far away everything solid is, behind any glass, or null if it was not kept for this picture. */
@@ -249,7 +249,7 @@ public final class BlastPostEffect {
 
     /** Whether something needs {@link #keepSolidDepth}, such as clouds to draw. */
     public static boolean wantsSolidDepth() {
-        return solidDepthSupplier.getAsBoolean() || FarThings.isWantedAnywhere() || !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
+        return SOLID_DEPTH_USERS.stream().anyMatch(BooleanSupplier::getAsBoolean) || FarThings.isWantedAnywhere() || !ClientBlastManager.active().isEmpty() || !ClientGasVolumeManager.isEmpty();
     }
 
     /**
@@ -499,7 +499,7 @@ public final class BlastPostEffect {
                 }
             }
         }
-        // 9. GasVolumes[6] (2 active indoor door-seeping 3D voxel gas/smoke volumes x 3 vec4)
+        // 9. GasVolumes[12] (4 active indoor door-seeping 3D voxel gas/smoke volumes x 3 vec4)
         for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
             if (i < gasVolumes.size()) {
                 ClientGasVolumeManager.ClientGasVolume gv = gasVolumes.get(i);
@@ -507,7 +507,7 @@ public final class BlastPostEffect {
                 STAGING.putFloat((float) (gv.minX - camPos.x));
                 STAGING.putFloat((float) (gv.minY - camPos.y));
                 STAGING.putFloat((float) (gv.minZ - camPos.z));
-                STAGING.putFloat(gv.fade);
+                STAGING.putFloat(remote ? gv.fade : ClientGasVolumeManager.strength(gv, camPos));
                 // g1: worldSize.xyz, active (1.0)
                 STAGING.putFloat((float) gv.sizeX);
                 STAGING.putFloat((float) gv.sizeY);
@@ -727,6 +727,10 @@ public final class BlastPostEffect {
         }
     }
 
+    private static int in(byte @Nullable [] volume, int index) {
+        return volume == null ? 0 : volume[index] & 0xFF;
+    }
+
     private static void syncGasVolumeTexture(DynamicTexture tex, List<ClientGasVolumeManager.ClientGasVolume> gasVolumes) {
         boolean dirty = false;
         for (int i = 0; i < MAX_GAS_VOLUMES; i++) {
@@ -742,8 +746,11 @@ public final class BlastPostEffect {
         if (img == null) {
             return;
         }
-        byte[] v0 = gasVolumes.size() > 0 ? gasVolumes.get(0).voxels : null;
-        byte[] v1 = gasVolumes.size() > 1 ? gasVolumes.get(1).voxels : null;
+        // One in each channel
+        byte[][] volumes = new byte[MAX_GAS_VOLUMES][];
+        for (int i = 0; i < gasVolumes.size(); i++) {
+            volumes[i] = gasVolumes.get(i).voxels;
+        }
 
         int vx = GasVolumePayload.VOL_X;
         int vy = GasVolumePayload.VOL_Y;
@@ -755,9 +762,7 @@ public final class BlastPostEffect {
                 int rowBase = sliceBase + z * vx;
                 for (int x = 0; x < vx; x++) {
                     int idx = rowBase + x;
-                    int r = v0 != null ? (v0[idx] & 0xFF) : 0;
-                    int g = v1 != null ? (v1[idx] & 0xFF) : 0;
-                    img.setPixel(uOffset + x, z, (255 << 24) | (r << 16) | (g << 8));
+                    img.setPixel(uOffset + x, z, in(volumes[3], idx) << 24 | in(volumes[0], idx) << 16 | in(volumes[1], idx) << 8 | in(volumes[2], idx));
                 }
             }
         }

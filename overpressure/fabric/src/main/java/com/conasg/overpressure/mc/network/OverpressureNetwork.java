@@ -53,7 +53,7 @@ public final class OverpressureNetwork {
     }
 
     public static void broadcastGasVolume(ServerLevel level, Vec3 origin, GasVolumePayload payload) {
-        double maxDistSq = 180.0 * 180.0;
+        double maxDistSq = GasVolumePayload.SEEN_FROM * GasVolumePayload.SEEN_FROM;
         for (ServerPlayer player : level.players()) {
             if ((payload.remove() || RemoteViews.distanceSq(player, origin.x(), origin.y(), origin.z()) <= maxDistSq)
                     && player.connection != null

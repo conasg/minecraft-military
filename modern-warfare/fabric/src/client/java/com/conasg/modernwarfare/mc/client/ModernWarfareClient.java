@@ -137,6 +137,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         GunTubeLayer.register();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(ParachuteRider::tick);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(ParachuteRenderer::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(FlareSights::tick);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.level != null && !mc.isPaused()) {
                 FlagRenderer.tick(mc.level);
@@ -427,6 +428,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                     ShellEffects.clear();
                     com.conasg.modernwarfare.mc.client.mortar.MortarStance.clear();
                     ParachuteRenderer.clear();
+                    FlareSights.clear();
                     TowEffects.clear();
                     LaserTurretRenderer.clearSlewCache();
                     ConsoleBlockRenderer.clearAll();
@@ -435,6 +437,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 }));
 
         FarFlightsRenderer.register();
+        FlareSights.register();
         ClientPlayNetworking.registerGlobalReceiver(com.conasg.modernwarfare.mc.network.InterceptDebrisPayload.TYPE,
                 (payload, ctx) -> ctx.client().execute(() -> WreckageEffects.burst(payload)));
 
@@ -504,6 +507,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             BoatEffects.submit(ctx);
             AirfieldLights.submit(ctx);
             ParachuteRenderer.submit(ctx);
+            FlareSights.submit(ctx);
             LaunchEffects.submit(ctx);
             BomberSightRenderer.submit(ctx);
             VehicleBayMarker.submit(ctx);

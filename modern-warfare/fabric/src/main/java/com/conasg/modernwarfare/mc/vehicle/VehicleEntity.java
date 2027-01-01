@@ -3362,7 +3362,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             if (pod != null) {
                 drop(level, position().add(0, 1, 0), RocketPodItem.of(pod, launcher.rack().fullTubes()));
             } else if (launcher != null) {
-                for (Filling kind : Filling.values()) {
+                for (Filling kind : Filling.rockets()) {
                     if (launcher.rack().rockets(kind) > 0) {
                         drop(level, position().add(0, 1, 0), new ItemStack(VehicleLauncher.item(kind), launcher.rack().rockets(kind)));
                     }

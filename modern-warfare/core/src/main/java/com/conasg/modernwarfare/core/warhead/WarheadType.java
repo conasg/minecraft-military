@@ -29,5 +29,9 @@ public enum WarheadType {
     /** Bursts into burning pieces of magnesium and thermite. */
     THERMITE,
     /** Opens in the air and scatters {@code submunitions} small anti-tank mines, which lie there and wait. */
-    MINES
+    MINES,
+    /** Drops {@code submunitions} canisters that pour out smoke. */
+    SMOKE,
+    /** Lets out a flare under a parachute. */
+    ILLUMINATION
 }

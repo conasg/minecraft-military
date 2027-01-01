@@ -153,7 +153,7 @@ public final class Headlights {
 
     public static void register() {
         // Loading the class registers the pipeline. The light must land on what is behind a windscreen, not on the glass
-        BlastPostEffect.setSolidDepthSupplier(() -> !beams.isEmpty());
+        BlastPostEffect.addSolidDepthUser(() -> !beams.isEmpty());
     }
 
     /** Follows every beam again. */

@@ -23,6 +23,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import java.util.Map;
+
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -40,6 +42,26 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
 
     private static final EntityDataAccessor<Byte> DATA_BALLISTIC_FLAGS =
             SynchedEntityData.defineId(BallisticMissileEntity.class, EntityDataSerializers.BYTE);
+
+    private static final EntityDataAccessor<Byte> DATA_FILLING = SynchedEntityData.defineId(BallisticMissileEntity.class, EntityDataSerializers.BYTE);
+    private static final Map<Item, Filling> SHELLS = Map.of(
+            ModernWarfareRegistries.HOWITZER_SHELL, Filling.EXPLOSIVE,
+            ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL, Filling.INCENDIARY,
+            ModernWarfareRegistries.HOWITZER_MINE_SHELL, Filling.MINES,
+            ModernWarfareRegistries.HOWITZER_SMOKE_SHELL, Filling.SMOKE,
+            ModernWarfareRegistries.HOWITZER_ILLUMINATION_SHELL, Filling.ILLUMINATION);
+    private static final Map<Item, Filling> MORTAR_ROUNDS = Map.of(
+            ModernWarfareRegistries.MORTAR_ROUND, Filling.EXPLOSIVE,
+            ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND, Filling.INCENDIARY,
+            ModernWarfareRegistries.MORTAR_SMOKE_ROUND, Filling.SMOKE,
+            ModernWarfareRegistries.MORTAR_ILLUMINATION_ROUND, Filling.ILLUMINATION);
+    private static final Map<Item, Filling> ROCKETS = Map.of(
+            ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET, Filling.INCENDIARY,
+            ModernWarfareRegistries.ARTILLERY_MINE_ROCKET, Filling.MINES);
+
+    private static Filling filling(Item round) {
+        return SHELLS.getOrDefault(round, MORTAR_ROUNDS.getOrDefault(round, ROCKETS.getOrDefault(round, Filling.EXPLOSIVE)));
+    }
 
     private static final byte FLAG_HEAVY_BALLISTIC = 1;
     private static final byte FLAG_REENTRY = 2;
@@ -130,6 +152,7 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_BALLISTIC_FLAGS, (byte) 0);
+        builder.define(DATA_FILLING, (byte) 0);
     }
 
     @Override
@@ -174,19 +197,12 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
             flags |= FLAG_GUIDED_ROCKET;
         } else if (round == ModernWarfareRegistries.TACTICAL_MISSILE) {
             flags |= FLAG_TACTICAL_MISSILE;
-        } else if (round == ModernWarfareRegistries.HOWITZER_SHELL) {
+        } else if (SHELLS.containsKey(round)) {
             flags |= FLAG_SHELL;
-        } else if (round == ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL) {
-            flags |= FLAG_SHELL | FLAG_TACTICAL_MISSILE;
-        } else if (round == ModernWarfareRegistries.HOWITZER_MINE_SHELL) {
-            flags |= FLAG_SHELL | FLAG_MARV;
-        } else if (round == ModernWarfareRegistries.ARTILLERY_MINE_ROCKET) {
-            flags |= FLAG_MARV; // no rocket this small swerves
-        } else if (round == ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND) {
-            flags |= FLAG_SHELL | FLAG_GUIDED_ROCKET | FLAG_TACTICAL_MISSILE;
-        } else if (round == ModernWarfareRegistries.MORTAR_ROUND) {
+        } else if (MORTAR_ROUNDS.containsKey(round)) {
             flags |= FLAG_SHELL | FLAG_GUIDED_ROCKET; // all eight are taken, and no shell is a rocket
         }
+        entityData.set(DATA_FILLING, (byte) filling(round).ordinal());
         entityData.set(DATA_BALLISTIC_FLAGS, flags);
     }
 
@@ -204,20 +220,9 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
         return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0 && !isClientShell();
     }
 
-    /** Client-synced flags: a shell or mortar round with magnesium thermite in it. */
-    public boolean isClientThermite() {
-        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_TACTICAL_MISSILE) != 0 && isClientShell();
-    }
-
-    /** Client-synced flags: what is in an artillery rocket, which is none of the others. */
-    public Filling clientRocket() {
-        byte flags = entityData.get(DATA_BALLISTIC_FLAGS);
-        return (flags & FLAG_MARV) != 0 ? Filling.MINES : (flags & FLAG_AIRBURST) != 0 ? Filling.INCENDIARY : Filling.EXPLOSIVE;
-    }
-
-    /** Client-synced flags: a howitzer shell with mines in it. */
-    public boolean isClientMineShell() {
-        return (entityData.get(DATA_BALLISTIC_FLAGS) & FLAG_MARV) != 0 && isClientShell();
+    /** Client-synced: what is in a howitzer's shell, a mortar's round or an artillery rocket. */
+    public Filling clientFilling() {
+        return Filling.of(entityData.get(DATA_FILLING));
     }
 
     /** Client-synced flags: a round from a mortar, which {@link #isClientShell} is true for as well. */

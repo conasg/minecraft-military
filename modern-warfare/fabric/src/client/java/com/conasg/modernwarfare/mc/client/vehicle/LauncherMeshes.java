@@ -67,7 +67,7 @@ final class LauncherMeshes {
                 VehicleMeshes.load(resources, vehicle + "_rod"), VehicleMeshes.load(resources, vehicle + "_boom"),
                 VehicleMeshes.load(resources, vehicle + "_boom_tip"), VehicleMeshes.load(resources, vehicle + "_hook"),
                 VehicleMeshes.load(resources, vehicle + "_cable"))).orElse(null);
-        rockets = crane != null ? List.of() : Arrays.stream(Filling.values())
+        rockets = crane != null ? List.of() : Filling.rockets().stream()
                 .map(kind -> VehicleMeshes.load(resources, vehicle + "_rocket_" + kind.name().toLowerCase(Locale.ROOT))).toList();
         jack = spec.jacks().isEmpty() ? null : VehicleMeshes.load(resources, vehicle + "_jack");
     }

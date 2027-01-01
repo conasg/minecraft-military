@@ -569,13 +569,14 @@ public final class VehicleLauncher extends FireControl {
             case EXPLOSIVE -> ModernWarfareRegistries.ARTILLERY_ROCKET_ITEM;
             case INCENDIARY -> ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET;
             case MINES -> ModernWarfareRegistries.ARTILLERY_MINE_ROCKET;
+            case SMOKE, ILLUMINATION -> throw new IllegalArgumentException("No rocket has " + kind);
         };
     }
 
     /** What is in this rocket, or null if it is none that is loaded by hand. */
     @Nullable
     public static Filling filling(ItemStack held) {
-        for (Filling kind : Filling.values()) {
+        for (Filling kind : Filling.rockets()) {
             if (held.is(item(kind))) {
                 return kind;
             }

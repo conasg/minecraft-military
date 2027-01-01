@@ -7,6 +7,7 @@ import com.conasg.modernwarfare.mc.client.UavPostEffect;
 import com.conasg.modernwarfare.mc.client.cctv.CameraFeeds;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalPostEffect;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalView;
+import com.conasg.modernwarfare.mc.client.FlareLight;
 import com.conasg.modernwarfare.mc.client.vehicle.Headlights;
 import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import com.conasg.overpressure.mc.client.BlastPostEffect;
@@ -146,6 +147,8 @@ public abstract class GameRendererMixin {
         LevelRenderState levelState = gameRenderState().levelRenderState;
         CameraRenderState camState = levelState.cameraRenderState;
         Headlights.apply(mainRenderTarget(), this.modernWarfare$capturedLevelProj, camState.viewRotationMatrix,
+                camState.pos, levelState.worldPartialTicks);
+        FlareLight.apply(mainRenderTarget(), this.modernWarfare$capturedLevelProj, camState.viewRotationMatrix,
                 camState.pos, levelState.worldPartialTicks);
     }
 

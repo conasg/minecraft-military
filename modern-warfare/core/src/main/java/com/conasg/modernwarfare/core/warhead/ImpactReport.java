@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.core.warhead;
 
+import com.conasg.modernwarfare.core.flare.Flare;
 import com.conasg.modernwarfare.core.math.Vec3;
 
 /**
@@ -116,6 +117,15 @@ public record ImpactReport(
 
     public static ImpactReport mines(Vec3 center, double spreadRadius, int mines, Vec3 impactVelocity) {
         return new ImpactReport(WarheadType.MINES, center, spreadRadius, 0, false, impactVelocity, mines, 0, ChemicalAgent.NONE);
+    }
+
+    public static ImpactReport smoke(Vec3 center, double spreadRadius, int canisters, Vec3 impactVelocity) {
+        return new ImpactReport(WarheadType.SMOKE, center, spreadRadius, 0, false, impactVelocity, canisters, 0, ChemicalAgent.NONE);
+    }
+
+    /** {@code submunitions} carries the number of the {@link Flare.Kind}. */
+    public static ImpactReport illumination(Vec3 center, Flare.Kind kind, Vec3 impactVelocity) {
+        return new ImpactReport(WarheadType.ILLUMINATION, center, 0, 0, false, impactVelocity, kind.ordinal(), 0, ChemicalAgent.NONE);
     }
 
     public static ImpactReport nuclear(Vec3 center, NuclearSubtype subtype, double yieldTonsTnt,

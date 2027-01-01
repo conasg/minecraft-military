@@ -1,5 +1,15 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.overpressure.mc.api.OverpressureQueries;
+import com.conasg.modernwarfare.mc.grenade.GrenadeEntity;
+import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.flare.Flares;
+import com.conasg.modernwarfare.mc.effects.SmokeEffects;
+import com.conasg.modernwarfare.mc.ImpactEffects;
+import com.conasg.modernwarfare.core.warhead.IlluminationWarhead;
+import com.conasg.modernwarfare.core.warhead.ImpactReport;
+import com.conasg.modernwarfare.core.flare.Flare;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.mortar.MortarArc;
 import com.conasg.modernwarfare.core.mortar.MortarRound;
 import com.conasg.modernwarfare.core.warhead.ThermiteWarhead;
@@ -115,14 +125,68 @@ public final class MortarGameTests {
         ItemStack rounds = new ItemStack(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND, 2);
         helper.startSequence().thenIdle(5).thenExecute(() -> {
             use(player, rounds, mortar);
-            check(rounds.getCount() == 1 && mortar.burns(), "one goes in");
+            check(rounds.getCount() == 1 && mortar.filling() == Filling.INCENDIARY, "one goes in");
         }).thenWaitUntil(() -> check(!rounds(helper).isEmpty(), "it should fire")).thenExecute(() -> {
             BallisticMissileEntity shell = rounds(helper).getFirst();
-            check(shell.isClientMortarRound() && shell.isClientThermite() && !shell.isClientTacticalMissile(), "it should look like what it is");
+            check(shell.isClientMortarRound() && shell.clientFilling() == Filling.INCENDIARY && !shell.isClientTacticalMissile(), "it should look like what it is");
             shell.discard();
             player.discard();
             mortar.discard();
         }).thenSucceed();
+    }
+
+    /** Smoke and flares go down the same tube, and look like what they are. */
+    public void mortarFiresSmokeAndFlares(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        MortarEntity mortar = set(helper, player);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            use(player, new ItemStack(ModernWarfareRegistries.MORTAR_SMOKE_ROUND), mortar);
+            check(mortar.filling() == Filling.SMOKE && player.getMainHandItem().isEmpty(), "one goes in");
+        }).thenWaitUntil(() -> check(!rounds(helper).isEmpty(), "it should fire")).thenExecute(() -> {
+            BallisticMissileEntity shell = rounds(helper).getFirst();
+            check(shell.isClientMortarRound() && shell.clientFilling() == Filling.SMOKE, "smoke, not " + shell.clientFilling());
+            shell.discard();
+        }).thenIdle(MortarRound.PAUSE + 2).thenExecute(() -> use(player, new ItemStack(ModernWarfareRegistries.MORTAR_ILLUMINATION_ROUND), mortar))
+                .thenWaitUntil(() -> check(!rounds(helper).isEmpty(), "it should fire again")).thenExecute(() -> {
+            BallisticMissileEntity shell = rounds(helper).getFirst();
+            check(shell.clientFilling() == Filling.ILLUMINATION, "a flare, not " + shell.clientFilling());
+            shell.discard();
+            player.discard();
+            mortar.discard();
+        }).thenSucceed();
+    }
+
+    /** Its canisters fall, lie there and hide whoever is behind them. All of them feed the same cloud. */
+    public void shellLaysSmoke(GameTestHelper helper) {
+        pave(helper);
+        Vec3 middle = helper.absoluteVec(new Vec3(4.5, 1, 4.5));
+        var level = helper.getLevel();
+        helper.startSequence().thenExecute(() -> {
+            SmokeEffects.open(level, middle.x, middle.y + 8, middle.z, 5, 2);
+            check(canisters(helper).size() == 5, "five fall out, not " + canisters(helper).size());
+        }).thenWaitUntil(() -> check(canisters(helper).stream().allMatch(GrenadeEntity::onGround), "they land")).thenIdle(100).thenExecute(() -> {
+            check(OverpressureQueries.isSmokeOccluded(level, middle.add(-9, 1, 0), middle.add(9, 1, 0)), "nobody sees through it");
+            check(canisters(helper).size() == 5, "they go on smoking");
+            canisters(helper).forEach(GrenadeEntity::discard);
+        }).thenSucceed();
+    }
+
+    private static List<GrenadeEntity> canisters(GameTestHelper helper) {
+        return helper.getLevel().getEntitiesOfClass(GrenadeEntity.class, helper.getBounds().inflate(6, 12, 6));
+    }
+
+    /** An illumination shell leaves a flare in the sky and harms nothing below. */
+    public void shellLightsFlare(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(new Vec3(4.5, 40, 4.5));
+        helper.startSequence().thenExecute(() -> {
+            ImpactEffects.apply(level, ImpactReport.illumination(Conv.core(at), IlluminationWarhead.MORTAR.kind(), com.conasg.modernwarfare.core.math.Vec3.ZERO));
+            check(flares(level, at) == 1, "one flare");
+        }).thenIdle((int) (Flare.Kind.MORTAR.burns() * 20) + 5).thenExecute(() -> check(flares(level, at) == 0, "burnt out")).thenSucceed();
+    }
+
+    private static long flares(net.minecraft.server.level.ServerLevel level, Vec3 at) {
+        return Flares.in(level).stream().filter(one -> Conv.mc(one.from()).distanceTo(at) < 1).count();
     }
 
     private static List<BlockPos> fires(GameTestHelper helper, BlockPos middle, int reach) {

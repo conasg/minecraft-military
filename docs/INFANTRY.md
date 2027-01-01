@@ -61,6 +61,32 @@ For the Panzerhaubitze. Two are made from one anti-tank mine, steel, copper and 
 
 The LARS-2 fires both kinds too, see `VEHICLES.md`.
 
+## Smoke shells
+
+For the Panzerhaubitze and the mortar.
+
+- **From the howitzer:** the shell opens 26 blocks up and drops five canisters, which smoke on their way down. On the ground they pour out smoke
+  for 35 seconds. It spreads into one cloud about 50 blocks wide and hangs there for about another half minute.
+- **From the mortar:** the round smokes where it lands, one canister for each round.
+- **A long screen:** put shells about 45 blocks apart and their clouds touch. Shells that land closer together feed the same cloud. Up to four
+  clouds show at once.
+- **Who it hides:** people and vehicles, from players, creatures and everything that has to see its target.
+- It hurts nobody and breaks nothing.
+
+## Illumination shells
+
+For the Panzerhaubitze and the mortar. They light the land for everybody, on both sides.
+
+| | Howitzer | Mortar |
+| :--- | :--- | :--- |
+| Opens above the target | 75 blocks | 50 blocks |
+| Burns for | 45 seconds | 32 seconds |
+| Lights the land as far as | 115 blocks | 80 blocks |
+
+- The flare sinks on a small parachute, swings and goes out before it lands. Houses, trees and hills throw shadows that move with it.
+- It can be seen from far beyond the land it lights.
+- It is light for the eyes only: creatures still appear in the dark, and it does not show in a thermal view.
+
 ## Barbed wire and tank traps
 | Block | On foot | Vehicles |
 | :--- | :--- | :--- |

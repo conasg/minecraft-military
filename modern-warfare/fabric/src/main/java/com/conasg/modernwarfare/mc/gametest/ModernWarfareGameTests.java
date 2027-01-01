@@ -66,6 +66,9 @@ public final class ModernWarfareGameTests {
         reg("mortar_listens_to_the_tablet", mortarGameTests::mortarListensToTheTablet);
         reg("mortar_rounds_are_spotted", mortarGameTests::mortarRoundsAreSpotted);
         reg("mortar_fires_thermite", mortarGameTests::mortarFiresThermite);
+        reg("mortar_fires_smoke_and_flares", mortarGameTests::mortarFiresSmokeAndFlares);
+        reg("shell_lays_smoke", mortarGameTests::shellLaysSmoke);
+        reg("shell_lights_flare", mortarGameTests::shellLightsFlare);
         reg("thermite_lights_again", mortarGameTests::thermiteLightsAgain);
         reg("thermite_stays_out_of_shelter", mortarGameTests::thermiteStaysOutOfShelter);
         ChargeGameTests chargeGameTests = new ChargeGameTests();

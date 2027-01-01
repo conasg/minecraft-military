@@ -7,7 +7,10 @@ import com.conasg.modernwarfare.core.mortar.MortarLay;
 import com.conasg.modernwarfare.core.mortar.MortarRound;
 import com.conasg.modernwarfare.core.vehicle.ShellArc;
 import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.IlluminationWarhead;
+import com.conasg.modernwarfare.core.warhead.SmokeWarhead;
 import com.conasg.modernwarfare.core.warhead.ThermiteWarhead;
+import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
@@ -41,6 +44,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -95,8 +99,10 @@ public final class MortarEntity extends Entity implements BlastReceiver {
     /** Along, left, and 1 if there was a target. */
     private static final EntityDataAccessor<Vector3fc> DATA_LANDING = SynchedEntityData.defineId(MortarEntity.class, EntityDataSerializers.VECTOR3);
 
-    /** Whether the last round dropped in had magnesium thermite in it. */
-    private static final EntityDataAccessor<Boolean> DATA_BURNS = SynchedEntityData.defineId(MortarEntity.class, EntityDataSerializers.BOOLEAN);
+    /** What is in the last round that was dropped in: a {@link Filling}. */
+    private static final EntityDataAccessor<Integer> DATA_FILLING = SynchedEntityData.defineId(MortarEntity.class, EntityDataSerializers.INT);
+
+    private static final List<Filling> ROUNDS = List.of(Filling.EXPLOSIVE, Filling.INCENDIARY, Filling.SMOKE, Filling.ILLUMINATION);
 
     private final Random dice = new Random();
     private final MortarRound round = new MortarRound();
@@ -190,8 +196,9 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         return dropped < 0 ? -1 : dropped + partialTick;
     }
 
-    public boolean burns() {
-        return entityData.get(DATA_BURNS);
+    /** What is in the last round. */
+    public Filling filling() {
+        return Filling.of(entityData.get(DATA_FILLING));
     }
 
     private void share() {
@@ -300,7 +307,28 @@ public final class MortarEntity extends Entity implements BlastReceiver {
     }
 
     private static boolean isRound(ItemStack held) {
-        return held.is(ModernWarfareRegistries.MORTAR_ROUND) || held.is(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND);
+        return fillingOf(held) != null;
+    }
+
+    /** What is in this round, or null if it does not go into a mortar. */
+    @Nullable
+    public static Filling fillingOf(ItemStack held) {
+        for (Filling kind : ROUNDS) {
+            if (held.is(item(kind))) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    private static Item item(Filling kind) {
+        return switch (kind) {
+            case EXPLOSIVE -> ModernWarfareRegistries.MORTAR_ROUND;
+            case INCENDIARY -> ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND;
+            case SMOKE -> ModernWarfareRegistries.MORTAR_SMOKE_ROUND;
+            case ILLUMINATION -> ModernWarfareRegistries.MORTAR_ILLUMINATION_ROUND;
+            case MINES -> throw new IllegalArgumentException("No mortar round has " + kind);
+        };
     }
 
     private static void say(Player player, String what) {
@@ -309,7 +337,8 @@ public final class MortarEntity extends Entity implements BlastReceiver {
 
     /** @return whether it went in */
     public boolean load(ServerLevel level, Player player, ItemStack held) {
-        if (round.isBusy()) {
+        Filling kind = fillingOf(held);
+        if (kind == null || round.isBusy()) {
             return false;
         }
         if (!isOpen(level)) {
@@ -317,7 +346,7 @@ public final class MortarEntity extends Entity implements BlastReceiver {
             return false;
         }
         round.drop();
-        entityData.set(DATA_BURNS, held.is(ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND));
+        entityData.set(DATA_FILLING, kind.ordinal());
         held.consume(1, player);
         team = TeamManager.teamIdOf(player);
         level.broadcastEntityEvent(this, DROPPED);
@@ -373,12 +402,12 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         double sideways = Math.atan2(spread() * MortarArc.scatterAcross(lay.distance()), lay.distance());
         double heading = lay.heading() + sideways;
         double distance = lay.distance() + spread() * MortarArc.scatterAlong(lay.distance());
-        ShellArc arc = MortarArc.over(distance, warhead(burns()).fuzeHeight());
+        ShellArc arc = MortarArc.over(distance, warhead(filling()).fuzeHeight());
         Vec3 from = position().add(Conv.mc(MortarArc.muzzle(heading, distance)));
         Vec3 aim = position().add(Math.sin(heading) * distance, 0, Math.cos(heading) * distance);
         var shell = BallisticLaunches.spawn(level, from, new BallisticSolver.Solution(arc.loft(), heading, arc.seconds(), from.y, Conv.core(aim)),
                 Conv.core(aim), arc.flight(),
-                burns() ? ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND : ModernWarfareRegistries.MORTAR_ROUND, warhead(burns()), new LevelTerrainSampler(level), team);
+                item(filling()), warhead(filling()), new LevelTerrainSampler(level), team);
         RocketTracks.follow(shell.missionId(), this);
         Vec3 way = new Vec3(Math.sin(heading) * Math.cos(arc.loft()), Math.sin(arc.loft()), Math.cos(heading) * Math.cos(arc.loft()));
         ShellPayloads.tell(level, from, new MortarPayloads.Shot(from, way));
@@ -395,8 +424,14 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         return Math.clamp(dice.nextGaussian(), -2.5, 2.5);
     }
 
-    public static Warhead warhead(boolean burns) {
-        return burns ? ThermiteWarhead.MORTAR : new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+    public static Warhead warhead(Filling kind) {
+        return switch (kind) {
+            case EXPLOSIVE -> new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+            case INCENDIARY -> ThermiteWarhead.MORTAR;
+            case SMOKE -> SmokeWarhead.MORTAR;
+            case ILLUMINATION -> IlluminationWarhead.MORTAR;
+            case MINES -> throw new IllegalArgumentException("No mortar round has " + kind);
+        };
     }
 
     /** Whether the plate can dig into what is under it. */
@@ -528,7 +563,7 @@ public final class MortarEntity extends Entity implements BlastReceiver {
         builder.define(DATA_DIAL, Float.NaN);
         builder.define(DATA_REPORT, 0);
         builder.define(DATA_LANDING, new Vector3f());
-        builder.define(DATA_BURNS, false);
+        builder.define(DATA_FILLING, 0);
     }
 
     @Override

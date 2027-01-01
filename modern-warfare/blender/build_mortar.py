@@ -48,6 +48,11 @@ def paint() -> Sheet:
     # Incendiary: light red, with a yellow band
     s.region("pale", 80, 96, 48, 20, "b8675a", 0.03).rows((5, 6, 7), 1.0).rect(0, 5, 48, 3, "c9a62e")
     s.region("pale_rear", 80, 116, 48, 12, "a55b4f", 0.03).rows((3, 7), 0.72)
+    # Smoke: light green. Illumination: white, with a black band
+    s.region("smoke", 80, 60, 48, 20, "8fa878", 0.03).rect(0, 5, 48, 2, "3a3f36")
+    s.region("smoke_rear", 104, 80, 24, 12, "7f9769", 0.03).rows((3, 7), 0.72)
+    s.region("flare", 48, 112, 32, 11, "d3d4cb", 0.02).rect(0, 3, 32, 2, "2b2d2b")
+    s.region("flare_rear", 48, 123, 32, 5, "bfc0b6", 0.02)
     return s
 
 
@@ -146,7 +151,7 @@ def main() -> None:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
         print(part.name, len(part.faces), "faces")
     uprights = {}
-    for name, body in (("mortar_round", "shell"), ("mortar_incendiary_round", "pale")):
+    for name, body in (("mortar_round", "shell"), ("mortar_incendiary_round", "pale"), ("mortar_smoke_round", "smoke"), ("mortar_illumination_round", "flare")):
         flying, uprights[name] = Part(name, s), Part(f"{name}_upright", s)
         shell(s, flying, frame((0, 0, 0.22), "-z"), body)
         flying.export(ASSETS / "models" / "entity" / f"{name}.obj")

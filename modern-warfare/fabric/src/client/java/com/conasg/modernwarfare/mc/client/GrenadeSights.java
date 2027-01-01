@@ -44,7 +44,16 @@ final class GrenadeSights {
             }
             switch (grenade.kind()) {
                 case INCENDIARY -> burn(level, grenade);
-                case SMOKE -> jet(grenade, SmokePuffs.Look.grey(1.4f, 0.6f));
+                case SMOKE -> {
+                    jet(grenade, SmokePuffs.Look.grey(1.4f, 0.6f));
+                    if (!grenade.onGround()) { // out of a shell, still on its way down
+                        Vec3 half = grenade.getDeltaMovement().scale(-0.5);
+                        for (int i = 0; i < 2; i++) {
+                            SmokePuffs.add(grenade.position().add(half.scale(i)).add(SmokePuffs.jitter(0.08)), SmokePuffs.jitter(0.2), 0.8f, 0.35f, 1.5f,
+                                    2.6f + SmokePuffs.RNG.nextFloat(), SmokePuffs.Look.grey(1.3f, 0.55f), 0, 0);
+                        }
+                    }
+                }
                 case TEAR_GAS -> jet(grenade, new SmokePuffs.Look(1.15f, 1.22f, 1.08f, 0.5f, 0));
                 default -> {
                 }

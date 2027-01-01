@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.mc.effects.SmokeEffects;
+import com.conasg.modernwarfare.mc.flare.Flares;
+import com.conasg.modernwarfare.core.flare.Flare;
 import com.conasg.overpressure.mc.world.LoadedLand;
 import com.conasg.modernwarfare.core.vehicle.CrashSite;
 import com.conasg.modernwarfare.core.warhead.ImpactReport;
@@ -136,6 +139,13 @@ public final class ImpactEffects {
             case NAPALM -> NapalmEffects.apply(level, report);
             case THERMITE -> OverpressureBridge.detonateThermite(level, x, y, z, report.power());
             case MINES -> MineEffects.scatter(level, x, y, z, report.submunitions(), report.radius());
+            case SMOKE -> SmokeEffects.open(level, x, y, z, report.submunitions(), report.radius());
+            case ILLUMINATION -> {
+                Flares.light(level, Flare.Kind.values()[report.submunitions()], new Vec3(x, y, z));
+                OverpressureBridge.openShell(level, x, y, z);
+                BlastEffects.impactSound(level, x, y, z, ModernWarfareSounds.IMPACT_CLUSTER,
+                        ModernWarfareSounds.IMPACT_CLUSTER_VOLUME * 0.5f, ModernWarfareSounds.IMPACT_CLUSTER_PITCH * 1.25f);
+            }
             case THERMOBARIC -> OverpressureBridge.detonateThermobaric(level, report);
             case NUCLEAR -> OverpressureBridge.detonateNuclear(level, report);
         }

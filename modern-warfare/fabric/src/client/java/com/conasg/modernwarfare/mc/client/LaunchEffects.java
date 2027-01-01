@@ -88,7 +88,8 @@ final class LaunchEffects {
                 case TACTICAL_MISSILE -> TACTICAL_MISSILE;
                 case BALLISTIC -> BALLISTIC;
                 case CRUISE -> CRUISE;
-                case REENTRY, SHELL, MORTAR_ROUND, THERMITE_SHELL, MINE_SHELL, THERMITE_ROUND, BOMB -> null;
+                case REENTRY, SHELL, MORTAR_ROUND, THERMITE_SHELL, MINE_SHELL, SMOKE_SHELL, FLARE_SHELL, THERMITE_ROUND,
+                     SMOKE_ROUND, FLARE_ROUND, BOMB -> null;
             };
         }
     }

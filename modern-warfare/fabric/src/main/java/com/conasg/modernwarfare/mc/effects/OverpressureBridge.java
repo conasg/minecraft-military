@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.effects;
 
+import com.conasg.modernwarfare.core.warhead.SmokeWarhead;
 import com.conasg.acoustics.mc.AcousticsServer;
 import com.conasg.modernengineering.api.EngineeringNetworkApi;
 import com.conasg.modernwarfare.core.vehicle.CrashSite;
@@ -18,6 +19,7 @@ import com.conasg.overpressure.mc.engine.BlastHandle;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
 import com.conasg.overpressure.mc.network.BlastTraumaPayload;
 import com.conasg.overpressure.mc.network.OverpressureNetwork;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -216,6 +218,23 @@ public final class OverpressureBridge {
                 .radiusBlocks(10)
                 .durationTicks(700)
                 .emitterTicks(200)
+                .seed(level.getRandom().nextLong())
+                .build());
+    }
+
+    /** The small charge that throws smoke canisters or a flare out of a shell. */
+    public static void openShell(ServerLevel level, double x, double y, double z) {
+        level.sendParticles(ParticleTypes.CLOUD, true, true, x, y, z, 26, 0.5, 0.5, 0.5, 0.06);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, true, true, x, y, z, 10, 0.3, 0.3, 0.3, 0.03);
+    }
+
+    /** From an artillery or mortar shell: shells that come down near each other fill one large cloud between them. */
+    public static void releaseShellSmoke(ServerLevel level, double x, double y, double z) {
+        OverpressureEngine.releaseOrJoin(level, PlumeSpec.builder(x, y, z, PlumeSpec.Kind.SMOKE)
+                .radiusBlocks(SmokeWarhead.CLOUD)
+                .durationTicks(SmokeWarhead.LASTS)
+                .emitterTicks(SmokeWarhead.POURS)
+                .gravityBias(0.075f)
                 .seed(level.getRandom().nextLong())
                 .build());
     }

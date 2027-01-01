@@ -1,10 +1,13 @@
 package com.conasg.modernwarfare.mc.grenade;
 
+import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
+import com.conasg.modernwarfare.core.warhead.SmokeWarhead;
 import com.conasg.modernwarfare.core.grenade.GrenadeKind;
 import com.conasg.modernwarfare.core.grenade.Throw;
 import com.conasg.modernwarfare.core.vehicle.HullShape;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -37,7 +40,12 @@ public final class GrenadeEntity extends Entity {
     private static final double HARD = 0.25;
     private static final double HEARD = 0.12;
 
+    private static final int LONGEST_FALL = 200;
+
     private int age;
+    /** Whether it came out of a shell, and how old it was when it landed. */
+    private boolean canister;
+    private int lies;
     @Nullable
     private Entity thrower;
     /** The vehicle it touched in this tick. */
@@ -60,6 +68,13 @@ public final class GrenadeEntity extends Entity {
         grenade.thrower = thrower;
         level.addFreshEntity(grenade);
         return grenade;
+    }
+
+    /** Out of an artillery shell: it smokes on its way down, and pours out a large cloud where it lands. */
+    public static void canister(ServerLevel level, Vec3 from, Vec3 velocity) {
+        GrenadeEntity one = launch(level, GrenadeKind.SMOKE, from, velocity, null);
+        one.entityData.set(DATA_WORKING, true);
+        one.canister = true;
     }
 
     /** Its fuse has only so many ticks left. */
@@ -94,6 +109,10 @@ public final class GrenadeEntity extends Entity {
             return;
         }
         age++;
+        if (canister) {
+            pour(level);
+            return;
+        }
         GrenadeKind kind = kind();
         if (!isWorking()) {
             if (age >= kind.fuse()) {
@@ -103,6 +122,21 @@ public final class GrenadeEntity extends Entity {
             discard();
         } else {
             GrenadeEffects.goOn(level, this, age - kind.fuse());
+        }
+    }
+
+    private void pour(ServerLevel level) {
+        if (lies == 0 && age % 10 == 1) { // or it would hang in the air where nobody is near
+            FlightChunkTickets.prewarmReentry(level, chunkPosition(), 2);
+        }
+        if (lies == 0 && (onGround() || against != null || isInWater() || age > LONGEST_FALL)) {
+            lies = age;
+            if (!isInWater()) {
+                OverpressureBridge.releaseShellSmoke(level, getX(), getY() + 0.5, getZ());
+            }
+        }
+        if (lies > 0 && age > lies + SmokeWarhead.POURS) {
+            discard();
         }
     }
 
@@ -206,6 +240,8 @@ public final class GrenadeEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(ValueInput in) {
         age = in.getIntOr("Age", 0);
+        canister = in.getBooleanOr("Canister", false);
+        lies = in.getIntOr("Lies", 0);
         entityData.set(DATA_KIND, in.getIntOr("Kind", 0));
         entityData.set(DATA_WORKING, in.getBooleanOr("Working", false));
     }
@@ -213,6 +249,8 @@ public final class GrenadeEntity extends Entity {
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
         out.putInt("Age", age);
+        out.putBoolean("Canister", canister);
+        out.putInt("Lies", lies);
         out.putInt("Kind", kind().ordinal());
         out.putBoolean("Working", isWorking());
     }

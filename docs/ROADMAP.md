@@ -64,7 +64,7 @@ Done for the howitzer and the mortar (see `INFANTRY.md`).
 - Shells burst high above the target. Bright pieces of burning magnesium and thermite rain down slowly, trailing white smoke, and light up the land at night.
 - They set fire to where they land. What is put out catches fire again until the pieces have burnt away.
 - This is the glittering "rain" known from films of incendiary rockets, not white phosphorus.
-- Not done: rockets and bombs that carry it, and real white phosphorus, which is mostly a thick white smoke screen.
+- Not done: rockets and bombs that carry it, and real white phosphorus. Smoke shells (see `INFANTRY.md`) make the white screen instead.
 
 ## Who Carries What (agreed)
 Each weapon only takes what real ones of its kind have carried. Nuclear warheads go on ballistic missiles, cruise missiles and gravity bombs
@@ -79,8 +79,8 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 | Kamikaze drone | Explosive, shrapnel airburst, cluster, light thermobaric | |
 | LARS-2 | Explosive, incendiary, mines | Smoke, cluster |
 | HIMARS | Explosive | Rockets: a tungsten airburst, far more brutal than ordinary shrapnel. ATACMS: cluster |
-| Howitzer | Explosive, incendiary, mines | White phosphorus smoke, illumination |
-| Mortar | Explosive, incendiary | Smoke, illumination |
+| Howitzer | Explosive, incendiary, mines, smoke, illumination | |
+| Mortar | Explosive, incendiary, smoke, illumination | |
 | Apache's rockets | Explosive | Smoke, illumination |
 
 - The kamikaze drone has two booms and a propeller at its back. It has to stay slow and cheap.

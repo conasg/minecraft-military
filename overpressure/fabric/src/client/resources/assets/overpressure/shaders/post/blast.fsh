@@ -24,7 +24,7 @@ uniform sampler2D SolidDepthSampler;
 #define CLOUD_DEPTH DepthSampler
 #endif
 
-// std140 layout matching BlastPostEffect.java (848 bytes total)
+// std140 layout matching BlastPostEffect.java (944 bytes total)
 layout(std140) uniform BlastParams {
     mat4 InvViewProj;          // Camera-relative inverse (levelProj * viewRot)
     vec4 ScreenAndTime;        // xy = size, z = timeSec, w = isZZeroToOne (1 = [0,1], 0 = [-1,1])
@@ -35,7 +35,7 @@ layout(std140) uniform BlastParams {
     vec4 TerrainDrops;         // min downhill drop in blocks (<= 0) for blasts 0..3
     vec4 VoxelOrigin;          // xyz = gridMinWorld - camPos, w = active (1 or 0)
     vec4 Blasts[28];           // 4 blasts x 7 vec4 each (b5 = fbCenterY, fbTempK, soot, no2; b6 = roll, flatten, phase, fbTurb)
-    vec4 GasVolumes[6];        // 2 indoor door-seeping 3D voxel gas/smoke volumes x 3 vec4 each
+    vec4 GasVolumes[12];       // 4 indoor door-seeping 3D voxel gas/smoke volumes x 3 vec4 each
     vec4 HeatJets[8];          // 4 exhaust jets x 2 vec4 (nozzle.xyz, radius; direction.xyz, length)
 };
 
@@ -218,9 +218,7 @@ float sampleGasVoxelTrilinear(vec3 uvw, int slot) {
     float v = clamp(uvw.z, 0.5 / 24.0, 23.5 / 24.0);
     vec4 s0 = texture(GasVolumeSampler, vec2((y0 + localU) / SLICES, v));
     vec4 s1 = texture(GasVolumeSampler, vec2((y1 + localU) / SLICES, v));
-    float d0 = (slot == 0) ? s0.r : s0.g;
-    float d1 = (slot == 0) ? s1.r : s1.g;
-    return mix(d0, d1, fy);
+    return mix(s0[slot], s1[slot], fy);
 }
 
 bool insideVoxelBox(ivec3 cell) {
@@ -1552,7 +1550,7 @@ void main() {
     col = mix(col, vec3(0.92, 0.96, 1.0) * max(dayLight, 0.1), clamp(shockGlint, 0.0, 0.30));
 
     // 5. Lay the clouds over the scene (never over a first-person hand/weapon drawn by Iris before this pass)
-    if ((blastCount > 0 || GasVolumes[1].w > 0.5 || GasVolumes[4].w > 0.5) && (!hasSceneHit || sceneDist >= 0.35)) {
+    if ((blastCount > 0 || GasVolumes[1].w > 0.5) && (!hasSceneHit || sceneDist >= 0.35)) {
         vec2 corner;
         vec4 w = smokeWeights(uv, distanceAt(uv), vec2(textureSize(SmokeSampler, 0)), corner);
         vec4 smoke = blendTexels(SmokeSampler, corner, w);
@@ -2009,7 +2007,7 @@ void main() {
     }
 
     // 5b. INDOOR/OUTDOOR DOOR-SEEPING 3D VOXEL GAS & TACTICAL SMOKE VOLUMES
-    for (int gi = 0; gi < 2; gi++) {
+    for (int gi = 0; gi < 4; gi++) {
         int gBase = gi * 3;
         vec4 g0 = GasVolumes[gBase];     // relMin.xyz, fade
         vec4 g1 = GasVolumes[gBase + 1]; // worldSize.xyz, active
@@ -2026,8 +2024,10 @@ void main() {
             continue;
         }
 
-        const int GSTEPS = 24;
-        float dt = (tMax - tMin) / float(GSTEPS);
+        // A smoke screen over a field: ragged at its edges, and grey where it hides itself from the sun
+        float large = smoothstep(44.0, 60.0, g1.x);
+        int gSteps = large > 0.5 ? 40 : 24;
+        float dt = (tMax - tMin) / float(gSteps);
         float t = tMin + dt * jitter;
         vec3 accum = vec3(0.0);
         float trans = 1.0;
@@ -2037,18 +2037,28 @@ void main() {
         float gFade = burning ? g0.w - 1.0 : g0.w;
         float timeAnim = ScreenAndTime.z;
 
-        for (int s = 0; s < GSTEPS; s++) {
+        for (int s = 0; s < gSteps; s++) {
             if (trans < 0.03) {
                 break;
             }
             vec3 wp = rd * t;
             vec3 uvw = (wp - bMin) * invSize;
             float baseD = sampleGasVoxelTrilinear(uvw, gi);
+            vec2 rim = min(uvw.xz, 1.0 - uvw.xz); // or it would end in a straight wall
+            baseD *= mix(1.0, smoothstep(0.02, 0.16, min(rim.x, rim.y)), large);
             if (baseD > 0.015) {
                 // Animated organic billowing detail layered inside the exact door-respecting voxel mask!
                 vec3 nPos = (wp - bMin) * 0.24 + vec3(timeAnim * 0.16, -timeAnim * 0.09, timeAnim * 0.12);
                 float n = fbm2(nPos);
                 float d = baseD * (0.78 + 0.45 * n) * gFade;
+                float lumps = 0.0;
+                if (large > 0.0) {
+                    vec3 lp = wp - bMin + vec3(timeAnim * 0.35, -timeAnim * 0.25, timeAnim * 0.20);
+                    // Round billows with creases between them, in three sizes
+                    lumps = 0.45 * (1.0 - abs(2.0 * noise3D(lp * 0.10) - 1.0)) + 0.33 * (1.0 - abs(2.0 * noise3D(lp * 0.23 + 7.3) - 1.0)) + 0.22 * n;
+                    float eaten = baseD - 1.15 * (1.0 - lumps) * (1.0 - 0.45 * baseD);
+                    d = mix(d, min(1.0, 1.9 * pow(max(eaten, 0.0), 1.35)) * gFade, large);
+                }
                 float depthEdge = clamp((sceneDist - t) / max(0.35, dt * 1.1), 0.0, 1.0);
                 d *= depthEdge;
 
@@ -2057,6 +2067,13 @@ void main() {
                 float sunD = sampleGasVoxelTrilinear(uvwSun, gi);
                 float sunLit = exp(-sunD * 1.7);
                 vec3 litCol = gasCol * (vec3(0.42, 0.46, 0.52) + vec3(0.95, 0.94, 0.90) * sunLit * 0.85) * dayLight;
+                if (large > 0.0) {
+                    float deep = sampleGasVoxelTrilinear((wp + sunDir * 7.0 - bMin) * invSize, gi);
+                    float sunny = exp(-(0.8 * sunD + 1.1 * deep)) * (0.45 + 0.85 * lumps) + 0.20 * (1.0 - baseD);
+                    float skyward = 0.90 + 0.14 * uvw.y + 0.45 * (lumps - 0.6);
+                    vec3 matte = gasCol * (vec3(0.40, 0.43, 0.47) * skyward + vec3(0.62, 0.60, 0.56) * sunny) * dayLight;
+                    litCol = mix(litCol, matte, large);
+                }
 
                 if (burning) {
                     litCol = mix(gasCol * vec3(0.75, 0.55, 0.35), vec3(1.0, 0.80, 0.42), smoothstep(0.35, 0.75, n)) * (0.55 + 0.75 * gFade);

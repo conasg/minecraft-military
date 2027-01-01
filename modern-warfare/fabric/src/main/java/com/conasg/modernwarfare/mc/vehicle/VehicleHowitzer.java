@@ -12,7 +12,9 @@ import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.Together;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.IlluminationWarhead;
 import com.conasg.modernwarfare.core.warhead.MineWarhead;
+import com.conasg.modernwarfare.core.warhead.SmokeWarhead;
 import com.conasg.modernwarfare.core.warhead.ThermiteWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -80,11 +82,23 @@ public final class VehicleHowitzer extends FireControl {
     }
 
     public static Warhead warhead(ShellKind kind) {
-        return kind.mines() ? MineWarhead.HOWITZER : kind.burns() ? ThermiteWarhead.HOWITZER : new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+        return switch (kind.filling()) {
+            case EXPLOSIVE -> new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+            case INCENDIARY -> ThermiteWarhead.HOWITZER;
+            case MINES -> MineWarhead.HOWITZER;
+            case SMOKE -> SmokeWarhead.HOWITZER;
+            case ILLUMINATION -> IlluminationWarhead.HOWITZER;
+        };
     }
 
     private static Item item(ShellKind kind) {
-        return kind.mines() ? ModernWarfareRegistries.HOWITZER_MINE_SHELL : kind.burns() ? ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL : ModernWarfareRegistries.HOWITZER_SHELL;
+        return switch (kind.filling()) {
+            case EXPLOSIVE -> ModernWarfareRegistries.HOWITZER_SHELL;
+            case INCENDIARY -> ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL;
+            case MINES -> ModernWarfareRegistries.HOWITZER_MINE_SHELL;
+            case SMOKE -> ModernWarfareRegistries.HOWITZER_SMOKE_SHELL;
+            case ILLUMINATION -> ModernWarfareRegistries.HOWITZER_ILLUMINATION_SHELL;
+        };
     }
 
     /** Changes over to its other shells, and stops a mission that was meant for the old ones. */

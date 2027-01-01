@@ -830,7 +830,7 @@ public class VehicleGameTests {
                     check(now.onAim() && now.snag() == RocketLauncher.Snag.NONE, "it follows the other aim by itself");
                 }).thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ALL, target))).thenIdle(2).thenExecute(() -> {
                     List<BallisticMissileEntity> flying = helper.getLevel().getEntitiesOfClass(BallisticMissileEntity.class, lars.getBoundingBox().inflate(20));
-                    check(flying.size() == 1 && flying.getFirst().clientRocket() == Filling.INCENDIARY && !flying.getFirst().isClientHeavyBallistic(), "one that looks like what it is");
+                    check(flying.size() == 1 && flying.getFirst().clientFilling() == Filling.INCENDIARY && !flying.getFirst().isClientHeavyBallistic(), "one that looks like what it is");
                     flying.forEach(Entity::discard);
                 }).thenIdle(15).thenExecute(() -> {
                     check(launcher.rack().rockets() == 1 && launcher.rack().rockets(Filling.MINES) == 1, "the mines stay in their tube");
@@ -1667,15 +1667,17 @@ public class VehicleGameTests {
                 // At once, before it flies out of the land that is loaded
                 .thenWaitUntil(() -> {
                     List<BallisticMissileEntity> shells = level.getEntitiesOfClass(BallisticMissileEntity.class, gun.getBoundingBox().inflate(40));
-                    check(shells.size() == 1 && shells.getFirst().isClientThermite() && !shells.getFirst().isClientMortarRound()
+                    check(shells.size() == 1 && shells.getFirst().clientFilling() == Filling.INCENDIARY && !shells.getFirst().isClientMortarRound()
                             && !shells.getFirst().isClientTacticalMissile(), "one shell that looks like what it is, not " + shells);
                     shells.forEach(Entity::discard);
                 }).thenExecute(() -> {
                     check(turret.gun().rounds(ShellKind.THERMITE) == 2, "out of its own rack");
                     gun.work(crew, VehiclePayloads.Control.SHELLS);
                     check(turret.gun().chosen() == ShellKind.MINES, "the switch goes on to the mines");
-                    gun.work(crew, VehiclePayloads.Control.SHELLS);
-                    check(turret.gun().chosen() == ShellKind.HOWITZER, "and back to the first");
+                    for (ShellKind next : List.of(ShellKind.SMOKE, ShellKind.ILLUMINATION, ShellKind.HOWITZER)) {
+                        gun.work(crew, VehiclePayloads.Control.SHELLS);
+                        check(turret.gun().chosen() == next, "through the others and back to the first, not " + turret.gun().chosen());
+                    }
                     crew.discard();
                     gun.discard();
                 }).thenSucceed();

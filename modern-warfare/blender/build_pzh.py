@@ -70,6 +70,9 @@ def paint() -> Sheet:
     for x in range(2, 48, 9):
         for row in range(4):
             sand.rect(x + 3 - row, 12 + row, 1 + 2 * row, 1, "d9bd3c")
+    # Smoke: light green. Illumination: white, with a black band
+    s.region("green_shell", 96, Y + 160, 48, 32, "8fa878", 0.03).rows((25, 26, 27), 1.0).rect(0, 12, 48, 2, "3a3f36")
+    s.region("white_shell", 144, Y + 160, 48, 32, "d3d4cb", 0.02).rows((25, 26, 27), 1.0).rect(0, 12, 48, 2, "2b2d2b")
     camouflage(s)
     return s
 
@@ -595,7 +598,8 @@ def loading_parts(s: Sheet) -> list[Part]:
     wedge.box((-0.05, -0.03, 0.022), (0.05, 0.03, 0.03), "chassis")
     turn = Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation((0, 0, -0.55))  # things that fly point along -Z
     parts = [wedge]
-    for loaded, name, body in (("howitzer", "howitzer_shell", "shell"), ("thermite", "howitzer_incendiary_shell", "pale"), ("mines", "howitzer_mine_shell", "sand")):
+    for loaded, name, body in (("howitzer", "howitzer_shell", "shell"), ("thermite", "howitzer_incendiary_shell", "pale"), ("mines", "howitzer_mine_shell", "sand"),
+                               ("smoke", "howitzer_smoke_shell", "green_shell"), ("illumination", "howitzer_illumination_shell", "white_shell")):
         ready, flying = Part(f"pzh_round_{loaded}", s), Part(name, s)
         ready.disc("ends", 0.072, 0.0, frame((0, 0, 0), "-z"), 12)
         ready.lathe([("charge", [(0.072, 0.0), (0.072, 0.34), (0.0, 0.34)])], frame((0, 0, 0), "z"), 12)
@@ -723,6 +727,8 @@ def save_pictures() -> None:
     icon("howitzer_shell", picture, same | {"d": "6a7550", "e": "4d5638", "f": "363d27"})
     icon("howitzer_incendiary_shell", picture, same | {"d": "d08a7c", "e": "b8675a", "f": "83443a"})
     icon("howitzer_mine_shell", picture, same | {"d": "b8a470", "e": "a08c5c", "f": "6f6040"})
+    icon("howitzer_smoke_shell", picture, same | {"d": "a5bd8d", "e": "8fa878", "f": "64784f", "y": "3a3f36", "z": "262a23"})
+    icon("howitzer_illumination_shell", picture, same | {"d": "e6e7df", "e": "cfd0c6", "f": "97988f", "y": "3a3d3a", "z": "262826"})
     # A heap of silvery filings, with rust-red grains in it
     icon("magnesium_thermite", ["................", "................", "................", "................", ".......l........", "......lmr.......",
                                 ".....lmmmd......", ".....mrmlmd.....", "....lmmmmrd.....", "...lmmlrmmmd....", "...mrmmmmlmrd...", "..lmmmrmmmmmdd..",

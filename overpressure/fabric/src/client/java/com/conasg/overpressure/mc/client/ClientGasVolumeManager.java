@@ -1,6 +1,9 @@
 package com.conasg.overpressure.mc.client;
 
 import com.conasg.overpressure.mc.network.GasVolumePayload;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -53,6 +56,7 @@ public final class ClientGasVolumeManager {
 
     private static final Map<Integer, ClientGasVolume> VOLUMES = new ConcurrentHashMap<>();
     private static long revisionCounter = 1L;
+    private static final boolean FAR_LAND = FabricLoader.getInstance().isModLoaded("voxy") || FabricLoader.getInstance().isModLoaded("distanthorizons");
 
     private ClientGasVolumeManager() {}
 
@@ -83,13 +87,27 @@ public final class ClientGasVolumeManager {
         return VOLUMES.isEmpty();
     }
 
+    /**
+     * How strongly to draw a cloud. It hugs the land, so it fades out where that ends for this player, unless another mod goes on
+     * drawing it. What burns is told by a number above 1, and stays so.
+     */
+    static float strength(ClientGasVolume v, Vec3 camPos) {
+        if (FAR_LAND) {
+            return v.fade;
+        }
+        double end = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0;
+        double away = Math.hypot(v.minX + v.sizeX * 0.5 - camPos.x, v.minZ + v.sizeZ * 0.5 - camPos.z);
+        float shows = (float) Math.clamp((end - away) / Math.max(16, end * 0.15), 0.0, 1.0);
+        return v.fade > GasVolumePayload.BURNING ? GasVolumePayload.BURNING + (v.fade - GasVolumePayload.BURNING) * shows : v.fade * shows;
+    }
+
     /** Returns up to {@code maxCount} nearest visible 3D voxel gas/smoke volumes sorted far-to-near. */
     public static List<ClientGasVolume> nearestVisible(Vec3 camPos, int maxCount) {
         if (VOLUMES.isEmpty()) {
             return List.of();
         }
         List<ClientGasVolume> list = new ArrayList<>(VOLUMES.values());
-        list.removeIf(v -> v.centerDistSq(camPos) > 190.0 * 190.0);
+        list.removeIf(v -> v.centerDistSq(camPos) > Mth.square(GasVolumePayload.SEEN_FROM + 10));
         if (list.size() > maxCount) {
             list.sort(Comparator.comparingDouble(v -> v.centerDistSq(camPos)));
             list = new ArrayList<>(list.subList(0, maxCount));

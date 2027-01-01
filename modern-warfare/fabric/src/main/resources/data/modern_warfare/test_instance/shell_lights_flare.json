@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:shell_lights_flare",
+  "environment": "modern_warfare:shell_lights_flare",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 1300,
+  "sky_access": true
+}

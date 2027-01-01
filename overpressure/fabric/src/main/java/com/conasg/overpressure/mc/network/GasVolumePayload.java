@@ -25,6 +25,8 @@ public record GasVolumePayload(
         float fade,
         byte[] rleVoxels) implements CustomPacketPayload {
 
+    /** Blocks. A smoke screen has to show from as far as the land behind it. */
+    public static final double SEEN_FROM = 420;
     public static final int VOL_X = 24;
     public static final int VOL_Y = 12;
     public static final int VOL_Z = 24;

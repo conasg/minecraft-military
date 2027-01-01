@@ -46,7 +46,11 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         MORTAR_ROUND("mortar_round", "mortar", 0f, 0f),
         THERMITE_SHELL("howitzer_incendiary_shell", "pzh", 0f, 0f),
         MINE_SHELL("howitzer_mine_shell", "pzh", 0f, 0f),
+        SMOKE_SHELL("howitzer_smoke_shell", "pzh", 0f, 0f),
+        FLARE_SHELL("howitzer_illumination_shell", "pzh", 0f, 0f),
         THERMITE_ROUND("mortar_incendiary_round", "mortar", 0f, 0f),
+        SMOKE_ROUND("mortar_smoke_round", "mortar", 0f, 0f),
+        FLARE_ROUND("mortar_illumination_round", "mortar", 0f, 0f),
         BOMB("gravity_bomb", "gripen", 0f, 0f);
 
         private final Identifier mesh;
@@ -68,16 +72,17 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
                 } else if (ballistic.isClientTacticalMissile()) {
                     return TACTICAL_MISSILE;
                 } else if (ballistic.isClientShell()) {
-                    if (ballistic.isClientThermite()) {
-                        return ballistic.isClientMortarRound() ? THERMITE_ROUND : THERMITE_SHELL;
-                    }
-                    if (ballistic.isClientMineShell()) {
-                        return MINE_SHELL;
-                    }
-                    return ballistic.isClientMortarRound() ? MORTAR_ROUND : SHELL;
+                    boolean small = ballistic.isClientMortarRound();
+                    return switch (ballistic.clientFilling()) {
+                        case EXPLOSIVE -> small ? MORTAR_ROUND : SHELL;
+                        case INCENDIARY -> small ? THERMITE_ROUND : THERMITE_SHELL;
+                        case MINES -> MINE_SHELL;
+                        case SMOKE -> small ? SMOKE_ROUND : SMOKE_SHELL;
+                        case ILLUMINATION -> small ? FLARE_ROUND : FLARE_SHELL;
+                    };
                 } else if (!ballistic.isClientHeavyBallistic()) {
-                    return switch (ballistic.clientRocket()) {
-                        case EXPLOSIVE -> ARTILLERY;
+                    return switch (ballistic.clientFilling()) {
+                        case EXPLOSIVE, SMOKE, ILLUMINATION -> ARTILLERY;
                         case INCENDIARY -> INCENDIARY_ROCKET;
                         case MINES -> MINE_ROCKET;
                     };
