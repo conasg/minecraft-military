@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.gun.GunView;
+import com.conasg.modernwarfare.mc.client.medic.Paddles;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
 import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
@@ -55,6 +56,15 @@ public abstract class FirstPersonHandsMixin {
     private void modernWarfare$holdGun(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float partialTick, float pitch,
                                        InteractionHand hand, float swing, ItemStack stack, float lowered, PoseStack pose,
                                        SubmitNodeCollector out, int light, CallbackInfo ci) {
+        if (hand == InteractionHand.MAIN_HAND && !(stack.getItem() instanceof GunItem)
+                && Paddles.submit(pose, out, light, partialTick, lowered, (at, arm) -> renderPlayerHand(at, out, light, arm, player))) {
+            ci.cancel();
+            return;
+        }
+        if (hand == InteractionHand.OFF_HAND && Paddles.takesBothHands()) {
+            ci.cancel();
+            return;
+        }
         if (!GunHands.hasTrigger()) {
             return;
         }

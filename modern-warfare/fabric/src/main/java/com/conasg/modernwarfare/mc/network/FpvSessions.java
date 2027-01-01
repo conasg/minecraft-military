@@ -152,7 +152,7 @@ public final class FpvSessions {
 
     private static boolean tickSession(MinecraftServer server, UUID playerId, Session session) {
         ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-        if (player == null || player.isRemoved() || !player.isAlive()) {
+        if (player == null || player.isRemoved() || !player.isAlive() || com.conasg.modernwarfare.mc.medic.Wounds.is(player)) {
             if (player != null) {
                 player.removeAttached(PILOTING);
             }

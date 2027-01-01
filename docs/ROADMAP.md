@@ -121,6 +121,8 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 ## 14. TODO: Wounded, Ragdolls & Bodies
 **Built:** falling and getting up. Strong blasts and vehicles throw people over. They tumble, lie dazed for a moment, roll onto their front, push themselves up and stand, in about 3 to 4 seconds, and can be hit meanwhile. The dead crumple where they stand, and whoever is in a vehicle that blows up dies and is thrown out. For now the body lies there until its owner respawns. Creatures do not ragdoll.
 
+**Built:** being wounded, the countdown and the defibrillator. `docs/INFANTRY.md` says how it plays.
+
 **Asked for:**
 - **Shot down:** whoever would die falls as a ragdoll where they stood. A countdown runs while everything slowly goes black. A teammate can revive them with a defibrillator, as in Battlefield. Until then they cannot use the radio, tablet or anything else, but can skip straight to death to respawn.
 - **Explosions:** a deadly one throws the ragdoll away from it. A weaker shock wave may knock somebody over, who then gets up again.
@@ -129,8 +131,8 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - **Seen from a drone:** the bodies round a strike show on its camera, so that kills can be confirmed.
 
 **Proposed, not agreed yet:**
-- The countdown takes 30 seconds. Skipping means holding a button for a second, as somebody who dies shooting would otherwise skip at once.
-- No revival after a direct hit from a shell or missile, in a vehicle that blew up, in lava or in the void. Everything else can be revived.
+- (Built like this) The countdown takes 30 seconds. Skipping means holding a button for a second, as somebody who dies shooting would otherwise skip at once.
+- (Built like this) No revival after a direct hit from a shell or missile, in a vehicle that blew up, in lava or in the void. Everything else can be revived.
 - A body stays for 30 minutes, also when it is empty, and longer while it still holds things. Servers can change that. `keepInventory` still counts, and the body is then empty.
 - What is taken from a body is gone from it: no helmet, no rifle.
 - On a thermal camera a body cools down over some minutes. Drones do not mark or count bodies by themselves.
@@ -139,7 +141,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - Our own small ragdoll in `:core`: points joined by rods, which meet blocks and vehicles. The server decides where and how a body ends up, so it lies the same for everybody. Uniforms are already one mesh for each limb.
 - Getting up glides from however somebody lies into one of two movements, from the back or from the belly, so it need not be animated for every pose.
 - To learn from, for techniques only: [Sable: Ragdolls](https://modrinth.com/mod/sable-ragdolls), [Ragdoll Reactions](https://modrinth.com/mod/ragdoll-reactions) and [Sable: Ragdoll Corpse](https://modrinth.com/mod/sable-ragdoll-corpse). They stand on the physics engine Sable, for NeoForge 1.21.1. The third is all rights reserved: go only by how it plays.
-- **Order:** lying down (15) is built; so are ragdolls for vehicles and blasts; next the countdown and defibrillator; then bodies.
+- **Order:** lying down (15) is built; so are ragdolls for vehicles and blasts, the countdown and the defibrillator; next come bodies.
 
 ## 15. Lying Down (built)
 - `Z` lies down and gets up again; jumping or sneaking gets up too. It takes about half a second, in which no gun can be used.

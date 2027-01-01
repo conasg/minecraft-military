@@ -11,6 +11,7 @@ import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.gun.GunRest;
 import com.conasg.modernwarfare.mc.gun.GunSeeker;
+import com.conasg.modernwarfare.mc.medic.Wounds;
 import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
 import com.conasg.modernwarfare.mc.vehicle.Shells;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -142,7 +143,7 @@ public final class GunGameTests {
             check(Math.abs(lost(bare) - round.onBodies() * 0.7) < 0.1, "the leg lost " + lost(bare));
             strike(bare, round, 0, 1.7);
         }).thenIdle(3).thenExecute(() -> {
-            check(!bare.isAlive(), "a shot to a bare head should kill");
+            check(Wounds.is(bare), "a shot to a bare head should bring them down");
             bare.discard();
             armoured[0] = target(helper, true);
             strike(armoured[0], round, 0, 1.1);
@@ -162,7 +163,7 @@ public final class GunGameTests {
             strike(armoured[0], round, 0, 1.1);
             strike(armoured[0], round, 0, 1.1);
         }).thenIdle(3).thenExecute(() -> {
-            check(!armoured[0].isAlive(), "two in the chest without it");
+            check(Wounds.is(armoured[0]), "two in the chest without it");
             armoured[0].discard();
         }).thenSucceed();
     }

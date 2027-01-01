@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.comms.CommsMesh;
 import com.conasg.modernwarfare.core.comms.RadioChannel;
 import com.conasg.modernwarfare.core.comms.RadioDsp;
 import com.conasg.modernwarfare.core.comms.RfAttenuation;
+import com.conasg.modernwarfare.mc.medic.Wounds;
 import com.conasg.modernwarfare.mc.map.ReconServerManager;
 import com.conasg.modernwarfare.mc.network.ModernWarfareNetwork;
 import com.conasg.modernwarfare.mc.team.PlayerCommsAccess;
@@ -84,6 +85,10 @@ public final class RadioVoiceRouter {
     }
 
     public static void handleControl(ServerPlayer player, RadioControlPayload payload) {
+        if (Wounds.is(player)) {
+            PTT_ACTIVE.remove(player.getUUID());
+            return;
+        }
         if (DimensionInterference.isScrambled(player.level())
                 && payload.action() != RadioControlPayload.ACTION_TOGGLE_POWER) {
             PTT_ACTIVE.remove(player.getUUID());
@@ -226,6 +231,9 @@ public final class RadioVoiceRouter {
     }
 
     public static int sendRadioText(ServerPlayer sender, String rawMessage) {
+        if (Wounds.is(sender)) {
+            return 0;
+        }
         if (DimensionInterference.isScrambled(sender.level())) {
             sender.sendOverlayMessage(DimensionInterference.scrambledMessage(sender.level(), "RADIO"));
             return 0;

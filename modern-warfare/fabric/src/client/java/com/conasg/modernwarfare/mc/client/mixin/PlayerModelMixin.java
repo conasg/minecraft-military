@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
+import com.conasg.modernwarfare.mc.client.medic.Paddles;
 import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
 import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
 import com.conasg.modernwarfare.mc.client.stance.CrawlPose;
@@ -22,6 +23,7 @@ public abstract class PlayerModelMixin {
     private void modernWarfare$holdController(AvatarRenderState state, CallbackInfo ci) {
         CrawlPose.pose((PlayerModel) (Object) this, state);
         GunStance.pose((PlayerModel) (Object) this, state);
+        Paddles.pose((PlayerModel) (Object) this, state);
         MortarStance.pose((PlayerModel) (Object) this, state);
         ParachuteLayer.pose((PlayerModel) (Object) this, state);
         if (state.getDataOrDefault(FpvPilotLayer.PILOTING, false)) {

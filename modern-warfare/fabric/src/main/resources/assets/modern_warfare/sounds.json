@@ -1262,6 +1262,22 @@
       }
     ]
   },
+  "defibrillator_charge": {
+    "subtitle": "subtitles.modern_warfare.defibrillator_charge",
+    "sounds": [
+      {
+        "name": "modern_warfare:defibrillator_charge"
+      }
+    ]
+  },
+  "defibrillator_shock": {
+    "subtitle": "subtitles.modern_warfare.defibrillator_shock",
+    "sounds": [
+      {
+        "name": "modern_warfare:defibrillator_shock"
+      }
+    ]
+  },
   "jammer_start": {
     "subtitle": "subtitles.modern_warfare.jammer_start",
     "sounds": [

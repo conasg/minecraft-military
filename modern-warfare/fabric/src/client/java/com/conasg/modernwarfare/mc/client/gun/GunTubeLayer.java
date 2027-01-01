@@ -38,10 +38,14 @@ public final class GunTubeLayer extends RenderLayer<AvatarRenderState, PlayerMod
 
     /** Moves to where the gun in somebody's hand is, as the game does with whatever is in one. */
     public static void toGun(PoseStack pose, PlayerModel model, AvatarRenderState state) {
-        model.translateToHand(state, state.mainArm, pose);
+        toHand(pose, model, state, state.mainArm);
+    }
+
+    public static void toHand(PoseStack pose, PlayerModel model, AvatarRenderState state, HumanoidArm arm) {
+        model.translateToHand(state, arm, pose);
         pose.rotate(Axis.XP.rotationDegrees(-90));
         pose.rotate(Axis.YP.rotationDegrees(180));
-        pose.translate((state.mainArm == HumanoidArm.RIGHT ? 1 : -1) / 16f, 2 / 16f, -10 / 16f);
+        pose.translate((arm == HumanoidArm.RIGHT ? 1 : -1) / 16f, 2 / 16f, -10 / 16f);
         pose.translate(0, UP, 0);
         pose.scale(SIZE, SIZE, SIZE);
     }

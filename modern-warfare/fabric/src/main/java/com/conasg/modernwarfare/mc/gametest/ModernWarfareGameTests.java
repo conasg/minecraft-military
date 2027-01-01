@@ -234,6 +234,11 @@ public final class ModernWarfareGameTests {
         RagdollGameTests ragdollGameTests = new RagdollGameTests();
         reg("lying_bullets_meet_all_of_them", lyingGameTests::bulletsMeetAllOfWhoeverLiesDown);
         reg("lying_steadies_the_gun", lyingGameTests::lyingSteadiesTheGun);
+        WoundedGameTests woundedGameTests = new WoundedGameTests();
+        reg("wounded_die_after_their_time", woundedGameTests::theWoundedDieAfterTheirTime);
+        reg("wounded_are_brought_back_by_a_shock", woundedGameTests::aShockBringsThemBack);
+        reg("wounded_not_by_what_kills_at_once", woundedGameTests::someThingsKillAtOnce);
+        reg("wounded_fall_out_of_their_seat", woundedGameTests::theWoundedFallOutOfTheirSeat);
         reg("ragdoll_blast_throws_people_over", ragdollGameTests::blastThrowsPeopleOver);
         reg("ragdoll_blown_up_vehicle_throws_its_crew_out", ragdollGameTests::blownUpVehicleThrowsItsCrewOut);
         reg("ragdoll_nobody_stands_up_into_a_ceiling", ragdollGameTests::nobodyStandsUpIntoACeiling);

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:wounded_are_brought_back_by_a_shock",
+  "environment": "modern_warfare:wounded_are_brought_back_by_a_shock",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 300,
+  "sky_access": true
+}

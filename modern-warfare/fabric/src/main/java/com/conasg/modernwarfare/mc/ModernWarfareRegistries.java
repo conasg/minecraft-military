@@ -543,6 +543,7 @@ public final class ModernWarfareRegistries {
     public static final Item STINGER_TUBE = registerItem("stinger_tube", props -> new Item(props.stacksTo(4)));
     /** Fires nothing: it breaks the radio link of a drone in front of it. */
     public static final Item DRONE_JAMMER = registerItem("drone_jammer", props -> new GunItem(props, GunKind.DRONE_JAMMER));
+    public static final Item DEFIBRILLATOR = registerItem("defibrillator", com.conasg.modernwarfare.mc.medic.DefibrillatorItem::new);
     public static final Item JAMMER_BATTERY = registerItem("jammer_battery", JammerBatteryItem::new);
     /** Up to 99 in one place, as a belt takes 200. */
     public static final Item RIFLE_ROUNDS = registerItem("rifle_rounds", props -> new Item(props.stacksTo(99)));

@@ -6,6 +6,8 @@ import com.conasg.modernwarfare.mc.client.gun.GunScope;
 import net.minecraft.client.Minecraft;
 import com.conasg.modernwarfare.mc.client.FpvHud;
 import com.conasg.modernwarfare.mc.client.ModernWarfareClient;
+import com.conasg.modernwarfare.mc.client.medic.LastView;
+import com.conasg.modernwarfare.mc.client.medic.Paddles;
 import com.conasg.modernwarfare.mc.client.mortar.MortarHud;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.mc.client.vehicle.CockpitHands;
@@ -36,7 +38,7 @@ public abstract class HudMixin {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void ordnance$extractFpvHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker,
                                         CallbackInfo ci) {
-        if (FpvHud.extractIfActive(graphics)
+        if (LastView.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true)) || FpvHud.extractIfActive(graphics)
                 || SightHud.extractIfActive(graphics, deltaTracker.getGameTimeDeltaPartialTick(true))) {
             ci.cancel();
         } else if (!isHidden) {
@@ -69,6 +71,7 @@ public abstract class HudMixin {
             CockpitHands.draw(graphics);
             VehicleKeys.draw(graphics);
             GunHud.draw(graphics);
+            Paddles.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
             MortarHud.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
             LoaderHands.draw(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));
             com.conasg.modernwarfare.mc.client.map.TacticalTabletHandOverlay.renderIfHeld(graphics, deltaTracker.getGameTimeDeltaPartialTick(true));

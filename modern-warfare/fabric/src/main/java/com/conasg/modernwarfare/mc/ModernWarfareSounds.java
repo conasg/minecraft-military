@@ -123,6 +123,8 @@ public final class ModernWarfareSounds {
     public static final SoundEvent MORTAR_FIRE = registerSound("mortar_fire");
     public static final SoundEvent MORTAR_FAR = registerSound("mortar_far");
     public static final SoundEvent JAMMER_START = registerSound("jammer_start");
+    public static final SoundEvent DEFIBRILLATOR_CHARGE = registerSound("defibrillator_charge");
+    public static final SoundEvent DEFIBRILLATOR_SHOCK = registerSound("defibrillator_shock");
     public static final SoundEvent JAMMER_HUM = registerSound("jammer_hum");
     public static final SoundEvent RIFLE_RUSTLE = registerSound("rifle_rustle");
     public static final SoundEvent LIGHT_MACHINE_GUN_FIRE = registerSound("light_machine_gun_fire");

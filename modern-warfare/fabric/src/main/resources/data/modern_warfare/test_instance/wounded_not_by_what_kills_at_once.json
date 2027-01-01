@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:wounded_not_by_what_kills_at_once",
+  "environment": "modern_warfare:wounded_not_by_what_kills_at_once",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 100,
+  "sky_access": true
+}

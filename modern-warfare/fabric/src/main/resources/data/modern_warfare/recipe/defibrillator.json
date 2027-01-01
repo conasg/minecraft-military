@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "P P",
+    "CBC",
+    " E "
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "C": "minecraft:copper_ingot",
+    "B": "modern_warfare:jammer_battery",
+    "E": "modern_engineering:circuit_board"
+  },
+  "result": {
+    "id": "modern_warfare:defibrillator",
+    "count": 1
+  }
+}

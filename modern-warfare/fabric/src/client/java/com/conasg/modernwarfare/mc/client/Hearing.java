@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.client.medic.LastView;
 import com.conasg.modernwarfare.mc.grenade.RingingPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -22,6 +23,8 @@ public final class Hearing {
     private static int whole;
     private static float strength;
     private static float dull;
+    /** What was last set for somebody who lies there wounded. */
+    private static float deaf;
     private static boolean isRinging;
 
     private Hearing() {
@@ -58,7 +61,10 @@ public final class Hearing {
         } else {
             dull = 0;
         }
-        if (Math.abs(before - dull) > 0.002f || (before > 0 && dull <= 0)) {
+        float deafer = LastView.deafness();
+        boolean changed = Math.abs(deaf - deafer) > 0.01f || (deaf > 0 && deafer <= 0);
+        deaf = changed ? deafer : deaf;
+        if (changed || Math.abs(before - dull) > 0.002f || (before > 0 && dull <= 0)) {
             for (SoundSource source : SoundSource.values()) {
                 mc.getSoundManager().refreshCategoryVolume(source);
             }
@@ -67,7 +73,7 @@ public final class Hearing {
 
     /** How loud a sound still is, from 0 to 1. */
     public static float left(SoundInstance sound) {
-        return sound instanceof Ringing ? 1 : 1 - DULLED * dull;
+        return sound instanceof Ringing ? 1 : (1 - DULLED * dull) * LastView.hears(sound);
     }
 
     /** Inside the head: the same from every side. */

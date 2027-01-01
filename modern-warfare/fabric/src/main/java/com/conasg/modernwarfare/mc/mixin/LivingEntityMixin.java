@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.mixin;
 
 import com.conasg.modernwarfare.mc.grenade.FlashbangStun;
+import com.conasg.modernwarfare.mc.medic.Wounds;
 import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
 import com.conasg.modernwarfare.mc.team.VanillaTeamMirror;
 import com.conasg.modernwarfare.mc.vehicle.OnFoot;
@@ -62,6 +63,12 @@ public abstract class LivingEntityMixin {
         if (Ragdolls.is((LivingEntity) (Object) this)) {
             ci.cancel();
         }
+    }
+
+    /** Creatures leave somebody alone who no longer moves. */
+    @ModifyReturnValue(method = "canBeSeenAsEnemy", at = @At("RETURN"))
+    private boolean modernWarfare$leaveTheWounded(boolean seen) {
+        return seen && !Wounds.is((LivingEntity) (Object) this);
     }
 
     @ModifyReturnValue(method = "isPushable", at = @At("RETURN"))

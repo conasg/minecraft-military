@@ -192,6 +192,13 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - To the game somebody who is down crawls, and it takes half a second to forget that. `RagdollView` therefore sets how far they lie (`LivingEntityAccessor`) and how high their eyes are (`eyeHeight`) itself, or the crawl shows for a moment once they stand. Check changes there tick by tick, as it is over in a few frames.
 - Somebody dead stays a ragdoll until they respawn. Their equipment has been dropped by then, so `RagdollView` remembers what they wore.
 
+## Wounded Players
+- `Wounds` (`mc/medic`) turns a death into lying there wounded (`ALLOW_DEATH`) and ends it: time up, given up, or revived. To the game they are still alive with 1 health. Ask `Wounds.is(player)` in any game, and check it in anything new that somebody alive could still do.
+- What leaves nothing to save is the damage tag `no_revival`, a blow of `LastMoments.FATAL`, or a vehicle that blows up. Add new damage types that kill for good to the tag. In tests hurt a player by 80 or more to have them die at once.
+- `LastMoments` and `Defibrillator` (`:core`) hold the numbers. `LastView` is what the wounded see and hear, `Paddles` draws the defibrillator for everybody and the marks over the wounded.
+- The game draws only what is in one hand, so `Paddles` adds the other paddle. Model and sounds come from `build_defibrillator.py` and `build_defibrillator_sounds.py`.
+- A mock player's `isCreative()` is always true. Ask `gameMode.getGameModeForPlayer()`.
+
 ## Drone Jammer
 - `core/jammer` holds the rules: `JammerBeam` how strongly it is felt where, `LinkStrain` how a link gives way and recovers. `JammerTest` holds the balance. `mc/jammer/DroneJamming` finds out who is in whose beam. Whatever has a radio link asks its `interference`; add new kinds of drone to `hasLink`, `resistance` and `giveWay`.
 - To its owner's hands it is a `GunKind` that `jams()`: its `round()` is null, its magazine is a battery and `GUN_ROUNDS` the charge, on loose batteries too. The attachment `jammer_on` tells other games that it is on, for `JammerSound`, `JammerLampLayer` and `GunStance`.

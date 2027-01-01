@@ -23,7 +23,7 @@ public final class RagdollGameTests {
         }
     }
 
-    private static ServerPlayer somebody(GameTestHelper helper) {
+    static ServerPlayer somebody(GameTestHelper helper) {
         for (BlockPos p : BlockPos.betweenClosed(0, 0, 0, 8, 0, 8)) {
             helper.setBlock(p, Blocks.STONE);
         }

@@ -212,7 +212,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 }
             }
             while (TACTICAL_WORKSPACE_KEY.consumeClick()) {
-                if (mc.gui.screen() == null && mc.player != null && !FpvController.active()) {
+                if (mc.gui.screen() == null && mc.player != null && !FpvController.active() && !com.conasg.modernwarfare.mc.client.medic.LastView.isOn()) {
                     boolean hasTablet = !com.conasg.modernwarfare.mc.map.TacticalTabletItem.findAccessibleTablet(mc.player).isEmpty();
                     boolean hasRadio = !com.conasg.modernwarfare.mc.comms.TacticalRadioItem.findAccessibleRadio(mc.player).isEmpty();
                     if (hasTablet || hasRadio) {
@@ -226,7 +226,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
             if (mc.player != null) {
                 boolean hasRadio = !com.conasg.modernwarfare.mc.comms.TacticalRadioItem.findAccessibleRadio(mc.player).isEmpty();
                 boolean scrambled = DimensionInterference.isScrambled(mc.level);
-                boolean rawDown = hasRadio && RADIO_PTT_KEY.isDown() && mc.gui.screen() == null;
+                boolean rawDown = hasRadio && !com.conasg.modernwarfare.mc.client.medic.LastView.isOn() && RADIO_PTT_KEY.isDown() && mc.gui.screen() == null;
                 boolean nowDown = !scrambled && rawDown;
                 if (scrambled && rawDown && !radioPttKeyWasDown) {
                     mc.player.sendOverlayMessage(DimensionInterference.scrambledMessage(mc.level, "RADIO"));

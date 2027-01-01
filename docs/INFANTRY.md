@@ -85,6 +85,18 @@ Players have 20 health. What a shot does to one depends on the part it strikes, 
 - **Anything larger than a bullet**, such as a Bradley's armour-piercing round, ignores all armour and kills wherever it strikes.
 - Ordinary armour, such as diamond, stops at most 60 % of a bullet, and breaks the same way.
 
+### Wounded, and the defibrillator
+
+Whoever would die falls down wounded instead and has 30 seconds (`woundedSeconds` in the config, 0 turns this off). Meanwhile it
+slowly goes black and quiet. They keep all they carry, cannot be hurt any more, and can use neither radio, tablet nor anything
+else. Holding left click for a second gives up. Leaving the game counts as dying too.
+
+- **Defibrillator:** look at the wounded player from up to 3 blocks away and hold right click for a second and a half. They come
+  round with 8 of 20 health and get up by themselves. Anybody can revive anybody. A battery gives 10 shocks and is charged at a Battery Bank.
+- Teammates see a red cross over their wounded up to 120 blocks away, with the time left. Whoever holds a defibrillator sees it over anybody within 40.
+- **No revival** after a direct hit from a shell or missile, a blow of 80 or more, lava, the void, or in a vehicle that blew up or is flying.
+- Whoever is shot in the seat of a vehicle that stands falls out beside it. In a moving one they die at once.
+
 ### The scope
 
 Aiming the marksman rifle, the player looks through its scope. The mouse wheel zooms: 4, 6, 8 or 10 times. What it points at

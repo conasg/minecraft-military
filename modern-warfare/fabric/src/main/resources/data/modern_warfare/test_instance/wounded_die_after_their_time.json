@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:wounded_die_after_their_time",
+  "environment": "modern_warfare:wounded_die_after_their_time",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 700,
+  "sky_access": true
+}

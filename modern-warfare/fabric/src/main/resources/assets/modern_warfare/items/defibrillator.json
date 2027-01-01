@@ -1,0 +1,37 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "modern_warfare:item/defibrillator"
+        }
+      },
+      {
+        "when": [
+          "thirdperson_righthand",
+          "thirdperson_lefthand"
+        ],
+        "model": {
+          "type": "minecraft:special",
+          "base": "modern_warfare:item/defibrillator_held",
+          "model": {
+            "type": "modern_warfare:defibrillator",
+            "both": false
+          }
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "modern_warfare:item/defibrillator_held",
+      "model": {
+        "type": "modern_warfare:defibrillator",
+        "both": true
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.RankTag;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
+import com.conasg.modernwarfare.mc.client.medic.Paddles;
 import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
 import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
 import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
@@ -60,6 +61,7 @@ public abstract class AvatarRendererMixin {
         RagdollView.mark(avatar, state, partialTick);
         GunStance.mark(avatar, state, partialTick);
         com.conasg.modernwarfare.mc.client.jammer.JammerLampLayer.mark(avatar, state);
+        Paddles.mark(avatar, state, partialTick);
         MortarStance.mark(avatar, state);
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);

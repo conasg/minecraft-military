@@ -8,6 +8,7 @@ import com.conasg.modernwarfare.core.ragdoll.Ragdoll;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.medic.Wounds;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.mc.vehicle.OnFoot;
@@ -62,6 +63,9 @@ public final class Ragdolls {
     private static final double BLAST_MOST = 17;
     /** Seconds they stay down after they lie still. */
     private static final double DAZED = 0.55;
+    /** The same for somebody who was brought back, and how hard the shock makes them start, in kilograms times blocks per second. */
+    private static final double COMES_TO = 1.3;
+    private static final double JOLT = 75;
     /** They try to get up after this long, whatever they lie on. */
     private static final double LONG = 7;
     private static final double SWIMS_AFTER = 0.7;
@@ -91,7 +95,7 @@ public final class Ragdolls {
         private Down(ServerPlayer player, BodyPose pose) {
             this.player = player;
             this.pose = pose;
-            this.doll = new Ragdoll(pose, player.isAlive(), player.getRandom().nextLong());
+            this.doll = new Ragdoll(pose, !isLimp(player), player.getRandom().nextLong());
             this.dazed = DAZED + player.getRandom().nextDouble() * 0.4;
         }
     }
@@ -195,6 +199,32 @@ public final class Ragdolls {
         }
     }
 
+    /** Whether they have no strength left: dead, or as good as dead. */
+    private static boolean isLimp(Player player) {
+        return !player.isAlive() || Wounds.is(player);
+    }
+
+    /** Somebody who is wounded goes limp. */
+    public static void fell(ServerPlayer player) {
+        Down down = fall(player);
+        if (down != null) {
+            down.up = null;
+            down.doll.die();
+        }
+    }
+
+    /** A shock brings them back. They come to, and then get up. */
+    public static void wake(ServerPlayer player) {
+        Down down = ALL.get(player.getUUID());
+        if (down != null && down.player == player) {
+            down.doll = new Ragdoll(down.pose, true, player.getRandom().nextLong());
+            down.doll.strike(down.pose.at(BodyPart.TORSO), new com.conasg.modernwarfare.core.math.Vec3(0, JOLT, 0));
+            down.since = 0;
+            down.asleep = 0;
+            down.dazed = COMES_TO;
+        }
+    }
+
     private static void die(ServerPlayer player) {
         VehicleEntity wreck = player.getVehicle() instanceof VehicleEntity vehicle && vehicle.damage().isWreck() ? vehicle : null;
         if (wreck != null) {
@@ -212,7 +242,7 @@ public final class Ragdolls {
         Down down = ALL.get(player.getUUID());
         if (down != null && down.player == player) {
             if (down.up != null) { // knocked down again while getting up
-                down.doll = new Ragdoll(down.pose, player.isAlive(), player.getRandom().nextLong());
+                down.doll = new Ragdoll(down.pose, !isLimp(player), player.getRandom().nextLong());
                 down.up = null;
             }
             down.since = 0;
@@ -257,12 +287,12 @@ public final class Ragdolls {
         down.since += Ragdoll.TICK;
         down.sinceHurt++;
         down.sinceHeard++;
-        if (!player.isAlive() && down.doll.isAlive()) {
+        if (isLimp(player) && down.doll.isAlive()) {
             down.doll.die();
             down.up = null;
         }
         // A body that lies still is only looked at now and then, in case what it lies on is gone
-        if (!player.isAlive() && down.doll.calm() > 1.5 && ++down.asleep % 20 != 0) {
+        if (isLimp(player) && down.doll.calm() > 1.5 && ++down.asleep % 20 != 0) {
             if (down.asleep % 10 == 0) {
                 tell(down);
             }
@@ -285,7 +315,7 @@ public final class Ragdolls {
         place(down, around);
         feel(level, down, vehicles);
         tell(down);
-        if (!player.isAlive()) {
+        if (isLimp(player)) {
             return false;
         }
         down.swims = down.doll.isInWater() ? down.swims + Ragdoll.TICK : 0;

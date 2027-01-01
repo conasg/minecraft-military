@@ -32,6 +32,8 @@ public final class ModernWarfareConfig {
         boolean vehiclesNeedFuel = true;
         /** Whether a team may use a picture of its own as its flag or emblem. */
         boolean playersOwnPictures = true;
+        /** How long somebody shot down can still be brought back. 0 to let them die at once. */
+        int woundedSeconds = 30;
         List<String> trackedAircraftTypes = DEFAULT_AIRCRAFT;
         double samTumbleChance = 0.20;
         double laserTumbleChance = 0.65;
@@ -110,6 +112,10 @@ public final class ModernWarfareConfig {
 
     public static boolean playersOwnPictures() {
         return current.playersOwnPictures;
+    }
+
+    public static int woundedSeconds() {
+        return Math.clamp(current.woundedSeconds, 0, 600);
     }
 
     public static boolean vehiclesNeedFuel() {

@@ -2,7 +2,6 @@ package com.conasg.modernwarfare.mc.mixin;
 
 import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
-import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -51,8 +50,9 @@ public abstract class ServerGamePacketListenerMixin {
         }
     }
 
-    @Inject(method = "handleAttack", at = @At("HEAD"), cancellable = true)
-    private void modernWarfare$hitNobody(ServerboundAttackPacket packet, CallbackInfo ci) {
+    /** Nor can they use, drop or move anything. */
+    @Inject(method = {"handleUseItem", "handleUseItemOn", "handleInteract", "handlePlayerAction", "handleContainerClick", "handleAttack"}, at = @At("HEAD"), cancellable = true)
+    private void modernWarfare$doNothing(CallbackInfo ci) {
         if (Ragdolls.is(player) && player.level().getServer().isSameThread()) {
             ci.cancel();
         }
