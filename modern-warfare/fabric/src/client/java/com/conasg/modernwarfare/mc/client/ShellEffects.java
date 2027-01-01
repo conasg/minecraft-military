@@ -1,10 +1,12 @@
 package com.conasg.modernwarfare.mc.client;
 
 import com.conasg.modernwarfare.core.gun.BackBlast;
+import com.conasg.modernwarfare.mc.client.gun.GunMeshes;
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
@@ -145,9 +147,19 @@ public final class ShellEffects {
                 public com.conasg.modernwarfare.core.math.Vec3 at(float partialTick) {
                     Vec3 look = shooter.getViewVector(partialTick);
                     Vec3 right = look.cross(OnFoot.tilt(shooter, new Vec3(0, 1, 0))).normalize();
-                    float aim = shooter == Minecraft.getInstance().player ? GunHands.aimed(partialTick) : 0;
-                    return Conv.core(shooter.getEyePosition(partialTick).add(look.scale(0.85 + 0.15 * (1 - aim)))
-                            .add(right.scale(0.145 * (1 - aim))).add(right.cross(look).scale(-0.085 - 0.06 * (1 - aim))));
+                    Vec3 eye = shooter.getEyePosition(partialTick);
+                    Minecraft mc = Minecraft.getInstance();
+                    float barrel = shooter.getMainHandItem().getItem() instanceof GunItem gun ? GunMeshes.barrel(gun.kind()) : 0.6f;
+                    if (shooter != mc.player || !mc.options.getCameraType().isFirstPerson()) {
+                        // As GunStance holds it: at the end of an arm, which hangs from a shoulder below the eyes. That is
+                        // further ahead for somebody crouching or lying down
+                        double side = shooter.getMainArm() == HumanoidArm.RIGHT ? 0.27 : -0.27;
+                        return Conv.core(eye.add(0, -0.2 * shooter.getEyeHeight(), 0).add(look.scale((shooter.getEyeHeight() > 1.5f ? 0.59 : 0.78) + 0.98 * barrel))
+                                .add(right.scale(side)).add(right.cross(look).scale(0.23)));
+                    }
+                    float hip = 1 - GunHands.aimed(partialTick);
+                    return Conv.core(eye.add(look.scale(Mth.lerp(hip, 0.85, 0.42 + barrel)))
+                            .add(right.scale(0.135 * hip)).add(right.cross(look).scale(-0.085 - 0.06 * hip)));
                 }
 
                 @Override

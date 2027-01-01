@@ -27,6 +27,12 @@ import java.util.function.Consumer;
 /** The models of guns and their magazines, or the covers over the ends of a launcher, and how the game draws them in other people's hands and on the ground. */
 public final class GunMeshes {
 
+    /**
+     * The models are as large as the real guns. The players' heads and arms are two to three times as thick as real ones, next to
+     * which that looks like a toy.
+     */
+    public static final float SIZE = 1.2f;
+
     /** These must match {@code build_machine_gun.py}. */
     private static final float COVER_HINGE_Y = 0.084f;
     private static final float COVER_HINGE_Z = -0.175f;
@@ -62,6 +68,17 @@ public final class GunMeshes {
 
     public static GunMeshes of(GunKind kind) {
         return ALL.computeIfAbsent(kind, GunMeshes::new);
+    }
+
+    /** How far the end of the barrel is in front of the grip, in blocks. These must match {@code MUZZLE} in the scripts of the models. */
+    public static float barrel(GunKind kind) {
+        return SIZE * switch (kind) {
+            case ASSAULT_RIFLE -> 0.60f;
+            case MARKSMAN_RIFLE -> 0.80f;
+            case LIGHT_MACHINE_GUN -> 0.72f;
+            case ANTI_TANK_LAUNCHER, JAVELIN, STINGER -> 0.55f;
+            case DRONE_JAMMER -> 0.61f;
+        };
     }
 
     static void register() {
@@ -125,6 +142,7 @@ public final class GunMeshes {
         public void submit(PoseStack pose, SubmitNodeCollector out, int light, int overlay, boolean foil, int outline) {
             pose.pushPose();
             pose.translate(0.5f, 0.5f, 0.5f);
+            pose.scale(SIZE, SIZE, SIZE);
             of(kind).submitGun(pose, out, light, 0, 0);
             if (!empty) {
                 of(kind).submitMagazine(pose, out, light);
@@ -134,8 +152,8 @@ public final class GunMeshes {
 
         @Override
         public void getExtents(Consumer<Vector3fc> out) {
-            out.accept(new Vector3f(0.44f, 0.33f, -0.22f));
-            out.accept(new Vector3f(0.55f, 0.68f, 0.86f));
+            out.accept(new Vector3f(-0.06f, -0.17f, -0.72f).mul(SIZE).add(0.5f, 0.5f, 0.5f));
+            out.accept(new Vector3f(0.05f, 0.18f, 0.36f).mul(SIZE).add(0.5f, 0.5f, 0.5f));
         }
     }
 }

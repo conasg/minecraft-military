@@ -39,8 +39,8 @@ public final class GunStance {
     private static final float RISES = 3;
     private static final float SINKS = 9;
     /** Along the gun from the hand on its grip, in sixteenths of a block. */
-    private static final float HANDGUARD = 5.2f;
-    private static final float MAGAZINE = 1.8f;
+    private static final float HANDGUARD = 5.2f * GunMeshes.SIZE;
+    private static final float MAGAZINE = 1.8f * GunMeshes.SIZE;
     private static final float ARM = 10;
     private static final float SHOULDER = 5;
     /** Where new magazines hang: in front of the left hip, from the left shoulder. */

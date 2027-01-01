@@ -124,6 +124,9 @@ public final class GunView {
         boolean coming = drawn < motion.draw().end();
         pose.translate(Mth.lerp(aim, hold.atHip.x, -hold.sightX), Mth.lerp(aim, hold.atHip.y, -hold.sight) - (coming ? 0 : 0.55f * lowered),
                 Mth.lerp(aim, hold.atHip.z, -RELIEF - hold.sightZ));
+        // Down the sight its size makes no difference: what is larger is further away
+        float size = Mth.lerp(hip, 1, GunMeshes.SIZE);
+        pose.scale(size, size, size);
         sway(pose, GunHands.sway(), partial, run, hip);
         pose.rotate(Axis.YP.rotationDegrees(3.0f * hip));
         if (coming) {
@@ -161,10 +164,10 @@ public final class GunView {
         }
         // The elbow goes out to the side while there is something to see behind it
         float busy = reload < 0 ? looks * hip : Mth.smoothstep(Math.clamp(Math.min(reload / 0.14f, (1 - reload) / 0.14f), 0, 1));
-        reach(pose, arms, HumanoidArm.RIGHT, vector(motion.grip(share, reload >= 0 && empty)), new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy));
+        reach(pose, arms, HumanoidArm.RIGHT, vector(motion.grip(share, reload >= 0 && empty)), new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy), 1 / size);
         // Reaching over the gun it comes from the side, or it would hide what it does
         if (!UniformLook.isHandBusy()) {
-            reach(pose, arms, HumanoidArm.LEFT, left, new Vector3f(LEFT_ELBOW).lerp(LEFT_ELBOW_OUT, Mth.smoothstep(Math.clamp(left.y / 0.09f, 0, 1))));
+            reach(pose, arms, HumanoidArm.LEFT, left, new Vector3f(LEFT_ELBOW).lerp(LEFT_ELBOW_OUT, Mth.smoothstep(Math.clamp(left.y / 0.09f, 0, 1))), 1 / size);
         }
         pose.popPose();
     }
@@ -230,11 +233,15 @@ public final class GunView {
 
     /** Puts an arm so that the hand is at one place on the gun and the elbow off toward another. */
     public static void reach(PoseStack pose, Arms arms, HumanoidArm which, Vector3f hand, Vector3f elbow) {
+        reach(pose, arms, which, hand, elbow, 1);
+    }
+
+    private static void reach(PoseStack pose, Arms arms, HumanoidArm which, Vector3f hand, Vector3f elbow, float size) {
         pose.pushPose();
         pose.translate(hand.x, hand.y, hand.z);
         // The model hangs down its +Y, from the shoulder at 2 to the fingers at 12 sixteenths, 6 sixteenths off its middle
         pose.rotate(new Quaternionf().rotationTo(new Vector3f(0, -1, 0), new Vector3f(elbow).normalize()));
-        pose.scale(ARM, ARM_LONG, ARM);
+        pose.scale(ARM * size, ARM_LONG * size, ARM * size);
         pose.translate((which == HumanoidArm.RIGHT ? 6 : -6) / 16f, -11f / 16, 0);
         arms.draw(pose, which);
         pose.popPose();

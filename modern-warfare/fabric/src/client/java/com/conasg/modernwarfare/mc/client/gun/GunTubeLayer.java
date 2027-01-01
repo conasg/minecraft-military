@@ -39,6 +39,7 @@ public final class GunTubeLayer extends RenderLayer<AvatarRenderState, PlayerMod
     /** Moves to where the gun in somebody's hand is, as the game does with whatever is in one. */
     public static void toGun(PoseStack pose, PlayerModel model, AvatarRenderState state) {
         toHand(pose, model, state, state.mainArm);
+        pose.scale(GunMeshes.SIZE, GunMeshes.SIZE, GunMeshes.SIZE);
     }
 
     public static void toHand(PoseStack pose, PlayerModel model, AvatarRenderState state, HumanoidArm arm) {
