@@ -117,6 +117,8 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - Without a link the tablet says what is missing.
 
 ## 14. TODO: Wounded, Ragdolls & Bodies
+**Built:** falling and getting up. Strong blasts and vehicles throw people over. They tumble, lie dazed for a moment, roll onto their front, push themselves up and stand, in about 3 to 4 seconds, and can be hit meanwhile. The dead crumple where they stand, and whoever is in a vehicle that blows up dies and is thrown out. For now the body lies there until its owner respawns. Creatures do not ragdoll.
+
 **Asked for:**
 - **Shot down:** whoever would die falls as a ragdoll where they stood. A countdown runs while everything slowly goes black. A teammate can revive them with a defibrillator, as in Battlefield. Until then they cannot use the radio, tablet or anything else, but can skip straight to death to respawn.
 - **Explosions:** a deadly one throws the ragdoll away from it. A weaker shock wave may knock somebody over, who then gets up again.
@@ -135,7 +137,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - Our own small ragdoll in `:core`: points joined by rods, which meet blocks and vehicles. The server decides where and how a body ends up, so it lies the same for everybody. Uniforms are already one mesh for each limb.
 - Getting up glides from however somebody lies into one of two movements, from the back or from the belly, so it need not be animated for every pose.
 - To learn from, for techniques only: [Sable: Ragdolls](https://modrinth.com/mod/sable-ragdolls), [Ragdoll Reactions](https://modrinth.com/mod/ragdoll-reactions) and [Sable: Ragdoll Corpse](https://modrinth.com/mod/sable-ragdoll-corpse). They stand on the physics engine Sable, for NeoForge 1.21.1. The third is all rights reserved: go only by how it plays.
-- **Order:** lying down (15) is built; next ragdolls for vehicles and blasts; then the countdown and defibrillator; then bodies.
+- **Order:** lying down (15) is built; so are ragdolls for vehicles and blasts; next the countdown and defibrillator; then bodies.
 
 ## 15. Lying Down (built)
 - `Z` lies down and gets up again; jumping or sneaking gets up too. It takes about half a second, in which no gun can be used.

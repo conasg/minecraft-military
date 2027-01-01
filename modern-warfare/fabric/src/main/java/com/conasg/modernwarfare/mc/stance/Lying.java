@@ -4,6 +4,7 @@ import com.conasg.modernwarfare.core.stance.LyingBody;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
+import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
 import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -72,13 +73,13 @@ public final class Lying {
     }
 
     public static boolean isAble(Player player) {
-        return player.isAlive() && !player.isSpectator() && !player.isPassenger() && !player.isSleeping() && !player.isInWater() && !player.isFallFlying()
+        return player.isAlive() && !Ragdolls.is(player) && !player.isSpectator() && !player.isPassenger() && !player.isSleeping() && !player.isInWater() && !player.isFallFlying()
                 && !player.getAbilities().flying && OnFoot.of(player) == null && Parachutes.of(player) == null;
     }
 
     /** Whether somebody is down on the ground, by their own wish or under a low ceiling. */
     public static boolean is(Entity who) {
-        return who instanceof Player && who.isVisuallyCrawling() && !who.isPassenger();
+        return who instanceof Player && !Ragdolls.is(who) && who.isVisuallyCrawling() && !who.isPassenger();
     }
 
     /** What share of the way from one point to another meets somebody who lies there, or infinity. */

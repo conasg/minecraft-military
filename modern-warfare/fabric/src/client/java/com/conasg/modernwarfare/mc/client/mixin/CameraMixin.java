@@ -1,6 +1,5 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
-import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
 import com.conasg.modernwarfare.core.vehicle.RotorSpec;
@@ -8,6 +7,8 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
+import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
+import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import com.conasg.modernwarfare.mc.client.vehicle.AirSight;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.conasg.modernwarfare.mc.client.vehicle.PilotLook;
@@ -48,6 +49,9 @@ public abstract class CameraMixin {
 
     @Shadow
     private float eyeHeight;
+
+    @Shadow
+    private Vec3 position;
 
     @Shadow
     private float eyeHeightOld;
@@ -137,8 +141,14 @@ public abstract class CameraMixin {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void modernWarfare$sinkSlowly(CallbackInfo ci) {
-        if (entity instanceof LocalPlayer) {
-            eyeHeight = LyingDown.eyes(eyeHeightOld, eyeHeight);
+        if (entity instanceof LocalPlayer player) {
+            float fallen = RagdollView.eyeHeight(player, eyeHeightOld);
+            if (fallen > 0) {
+                eyeHeight = fallen;
+                eyeHeightOld = fallen;
+            } else {
+                eyeHeight = LyingDown.eyes(eyeHeightOld, eyeHeight);
+            }
         }
     }
 
@@ -146,6 +156,8 @@ public abstract class CameraMixin {
     private void ordnance$applyFpvOrientation(float partialTick, CallbackInfo ci) {
         if (FpvController.active() && entity instanceof DroneEntity) {
             setRotation(FpvController.cameraYaw(), FpvController.cameraPitch());
+        } else if (entity instanceof LocalPlayer player && !player.isPassenger() && RagdollView.eyes(player, partialTick, rotation) instanceof RagdollView.Eyes eyes) {
+            modernWarfare$fallAlong(player, eyes, partialTick);
         } else if (entity instanceof LocalPlayer player && MortarSight.isOn()) {
             MortarSight.hold(player, partialTick);
             if (!detached) {
@@ -161,6 +173,21 @@ public abstract class CameraMixin {
             setPosition(player.getPosition(partialTick).add(0.0, UNDER_A_CANOPY, 0.0));
             move(-getMaxZoom(FOLLOW_A_CANOPY), 0.0f, 0.0f);
         }
+    }
+
+    /** Their eyes tumble with their head. From outside the view stays level and follows the body. */
+    @Unique
+    private void modernWarfare$fallAlong(LocalPlayer player, RagdollView.Eyes eyes, float partialTick) {
+        if (detached) {
+            setPosition(player.getPosition(partialTick).add(0, eyeHeight, 0).lerp(eyes.middle().add(0, 0.7, 0), eyes.weight()));
+            move(-getMaxZoom(FOLLOW_ON_FOOT), 0.0f, 0.0f);
+            return;
+        }
+        rotation.slerp(eyes.turn(), eyes.weight());
+        modernWarfare$turnAxes();
+        yRot = (float) Math.toDegrees(Math.atan2(-forwards.x, forwards.z));
+        xRot = (float) -Math.toDegrees(Math.asin(Math.clamp(forwards.y, -1.0f, 1.0f)));
+        setPosition(position.lerp(eyes.at(), eyes.weight()));
     }
 
     /**

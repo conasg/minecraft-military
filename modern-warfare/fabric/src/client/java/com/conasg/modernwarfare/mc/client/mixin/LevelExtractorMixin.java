@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
+import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
 import com.conasg.modernwarfare.mc.client.vehicle.GunnerSight;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.renderer.extract.LevelExtractor;
@@ -20,6 +21,12 @@ public abstract class LevelExtractorMixin {
             at = @At(value = "CONSTANT", args = "classValue=net/minecraft/client/player/LocalPlayer"))
     private boolean modernWarfare$showPilot(boolean isOwnBody) {
         return isOwnBody && !FpvController.active();
+    }
+
+    /** Somebody tumbling sees their own arms and legs go past. */
+    @ModifyExpressionValue(method = "extractVisibleEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;isDetached()Z"))
+    private boolean modernWarfare$showFallen(boolean detached) {
+        return detached || RagdollView.showsOwnBody();
     }
 
     @ModifyArg(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;setViewScale(D)V"))

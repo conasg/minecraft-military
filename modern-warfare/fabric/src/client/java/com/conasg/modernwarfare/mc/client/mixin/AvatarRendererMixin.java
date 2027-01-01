@@ -1,38 +1,39 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
-import com.conasg.modernwarfare.mc.client.gun.GunStance;
-import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
-import com.conasg.modernwarfare.mc.gun.GunItem;
-import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.RankTag;
+import com.conasg.modernwarfare.mc.client.gun.GunStance;
+import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
+import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
 import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.resources.Identifier;
-import net.minecraft.network.chat.Component;
-import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
+import com.conasg.modernwarfare.mc.gun.GunItem;
+import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
-import org.joml.Quaternionf;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Marks players who are flying a drone, and empties their hands for the controller drawn there. */
 @Mixin(AvatarRenderer.class)
@@ -56,6 +57,7 @@ public abstract class AvatarRendererMixin {
             at = @At("TAIL"))
     private void modernWarfare$leanWithVehicle(Avatar avatar, AvatarRenderState state, float partialTick,
                                                CallbackInfo ci) {
+        RagdollView.mark(avatar, state, partialTick);
         GunStance.mark(avatar, state, partialTick);
         com.conasg.modernwarfare.mc.client.jammer.JammerLampLayer.mark(avatar, state);
         MortarStance.mark(avatar, state);

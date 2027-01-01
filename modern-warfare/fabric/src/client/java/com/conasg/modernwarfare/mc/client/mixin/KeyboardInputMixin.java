@@ -1,8 +1,9 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
-import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
+import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
+import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.world.entity.player.Input;
@@ -22,7 +23,10 @@ public abstract class KeyboardInputMixin extends ClientInput {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void ordnance$captureFpvMovement(CallbackInfo ci) {
-        if (FpvController.active()) {
+        if (RagdollView.isOwn()) {
+            this.moveVector = Vec2.ZERO;
+            this.keyPresses = Input.EMPTY;
+        } else if (FpvController.active()) {
             FpvController.captureMovement(this);
             this.moveVector = Vec2.ZERO;
             this.keyPresses = Input.EMPTY;

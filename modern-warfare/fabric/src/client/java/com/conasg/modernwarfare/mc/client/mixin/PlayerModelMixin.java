@@ -1,10 +1,11 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
-import com.conasg.modernwarfare.mc.client.stance.CrawlPose;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
 import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
+import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
+import com.conasg.modernwarfare.mc.client.stance.CrawlPose;
 import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -27,5 +28,6 @@ public abstract class PlayerModelMixin {
             FpvPilotLayer.poseArms((PlayerModel) (Object) this, state);
         }
         UniformLook.pose((PlayerModel) (Object) this, state);
+        RagdollView.pose((PlayerModel) (Object) this, state);
     }
 }

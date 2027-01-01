@@ -1,19 +1,17 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
-import com.conasg.modernwarfare.mc.team.TeamManager;
-import java.util.UUID;
-import com.conasg.modernwarfare.core.team.TeamRecord;
+import com.conasg.modernengineering.mc.JerrycanItem;
+import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
+import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
 import com.conasg.modernwarfare.core.charge.Tread;
+import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.obstacle.BarbedWire;
 import com.conasg.modernwarfare.core.obstacle.Barrier;
-import com.conasg.modernwarfare.mc.team.FriendlyFire;
-import com.conasg.modernwarfare.mc.charge.ChargeItem;
-import com.conasg.modernwarfare.mc.obstacle.BarbedWireBlock;
-import com.conasg.modernwarfare.core.math.Quat;
+import com.conasg.modernwarfare.core.team.TeamRecord;
 import com.conasg.modernwarfare.core.vehicle.Autopilot;
 import com.conasg.modernwarfare.core.vehicle.Box;
-import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.core.vehicle.CrashSite;
+import com.conasg.modernwarfare.core.vehicle.DriverInput;
 import com.conasg.modernwarfare.core.vehicle.FuelTank;
 import com.conasg.modernwarfare.core.vehicle.Glide;
 import com.conasg.modernwarfare.core.vehicle.Ground;
@@ -29,39 +27,42 @@ import com.conasg.modernwarfare.core.vehicle.SeatSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Shelter;
 import com.conasg.modernwarfare.core.vehicle.SmokeSpec;
-import com.conasg.modernwarfare.core.vehicle.TrackSpec;
-import com.conasg.modernwarfare.core.vehicle.TowLauncher;
 import com.conasg.modernwarfare.core.vehicle.Threat;
+import com.conasg.modernwarfare.core.vehicle.TowLauncher;
+import com.conasg.modernwarfare.core.vehicle.TrackSpec;
 import com.conasg.modernwarfare.core.vehicle.TurretSpec;
-import com.conasg.modernwarfare.core.vehicle.WindowSpec;
-import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleBody;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
-import com.conasg.modernengineering.mc.industrial.EngineeringMaterials;
-import com.conasg.modernengineering.mc.JerrycanItem;
-import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
-import com.conasg.modernwarfare.mc.parachute.Parachutes;
+import com.conasg.modernwarfare.core.vehicle.WindowSpec;
+import com.conasg.modernwarfare.core.vehicle.WingSpec;
 import com.conasg.modernwarfare.mc.DroneEntity;
 import com.conasg.modernwarfare.mc.ImpactEffects;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareConfig;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.charge.ChargeItem;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
-import com.conasg.modernwarfare.mc.strike.StrikeDrone;
-import com.conasg.modernwarfare.mc.survey.RemoteDrone;
-import com.conasg.modernwarfare.mc.survey.SurveyDrone;
 import com.conasg.modernwarfare.mc.flight.FlightChunkTickets;
 import com.conasg.modernwarfare.mc.map.TacticalTabletItem;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
+import com.conasg.modernwarfare.mc.obstacle.BarbedWireBlock;
+import com.conasg.modernwarfare.mc.parachute.Parachutes;
+import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
+import com.conasg.modernwarfare.mc.strike.StrikeDrone;
+import com.conasg.modernwarfare.mc.survey.RemoteDrone;
+import com.conasg.modernwarfare.mc.survey.SurveyDrone;
+import com.conasg.modernwarfare.mc.team.FriendlyFire;
+import com.conasg.modernwarfare.mc.team.TeamManager;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.mc.api.BlastReceiver;
 import com.conasg.overpressure.mc.api.RadiationSource;
+import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -82,8 +83,8 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -2028,7 +2029,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     private void shove(ServerLevel level, Entity other, @Nullable ServerPlayer driving) {
-        if ((other instanceof Player && isAboard(other)) || (other == ejected && tickCount - ejectedAt < CLEAR_TICKS)) {
+        if (Ragdolls.is(other) || (other instanceof Player && isAboard(other)) || (other == ejected && tickCount - ejectedAt < CLEAR_TICKS)) {
             return;
         }
         com.conasg.modernwarfare.core.math.Vec3 way = clearing(other);
@@ -2041,7 +2042,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         if (closing > HURTING_SPEED && other instanceof LivingEntity living) {
             DamageSource source = new DamageSource(
                     level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(RUN_OVER), this, driving);
-            if (living.hurtServer(level, source, (float) ((closing - HURTING_SPEED) * 1.1))) {
+            boolean hurt = living.hurtServer(level, source, (float) ((closing - HURTING_SPEED) * 1.1));
+            if (living instanceof ServerPlayer hit && Ragdolls.knock(hit, new Vec3(velocity.x * 0.55, 1.2 + closing * 0.16, velocity.z * 0.55), 0.5)) {
+                Ragdolls.spare(hit); // from here on the hull itself throws them
+            } else if (hurt) {
                 living.push(velocity.x * 0.055, 0.32, velocity.z * 0.055);
             }
         }
@@ -2059,7 +2063,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
 
     /** Keeps something out of the bodywork, or lets it stand on top. A player does this in their own game. */
     public void keepOut(Entity other) {
-        if (other instanceof Player player && carryInside(player)) {
+        if (Ragdolls.is(other) || (other instanceof Player player && carryInside(player))) {
             return;
         }
         if (isRampDown() && spec.ramp().filter(r -> r.isOver(body.state().toLocal(Conv.core(other.position())))).isPresent()) {
@@ -2262,13 +2266,16 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
                 part.kind() == PartSpec.Kind.WINDOW ? 0.8f : 0.6f);
     }
 
-    /** The fuel goes up, and everybody is thrown clear. */
+    /** The fuel goes up. It throws everybody out, and nobody lives through that. */
     private void ruin(ServerLevel level) {
         stillTicks = 0;
         hold.ruin(level);
         for (Entity occupant : List.copyOf(getPassengers())) {
             occupant.stopRiding();
-            occupant.hurtServer(level, level.damageSources().explosion(this, null), 8.0f);
+            if (occupant instanceof ServerPlayer thrown) {
+                Ragdolls.throwFrom(this, thrown);
+            }
+            occupant.hurtServer(level, level.damageSources().explosion(this, null), 1000);
             occupant.igniteForSeconds(4.0f);
         }
         double litres = fuel.litres() + cargo.diesel();

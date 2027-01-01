@@ -1,18 +1,21 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
-import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.ragdoll.BodyPart;
+import com.conasg.modernwarfare.core.ragdoll.BodyPose;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleDamage;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Wall;
-import com.conasg.modernwarfare.mc.team.FriendlyFire;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
+import com.conasg.modernwarfare.mc.stance.Lying;
+import com.conasg.modernwarfare.mc.team.FriendlyFire;
 import com.conasg.overpressure.core.world.VoxelMaterial;
 import com.conasg.overpressure.mc.world.BlockMaterialMapper;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -53,6 +56,10 @@ import java.util.Map;
  */
 public final class Shells {
 
+    /** How hard a hit jerks a body about, in kilograms times blocks per second. Far more than a real bullet, but then it can be seen. */
+    private static final double PUSH = 18;
+    private static final double PUSH_PER_HURT = 2.5;
+    private static final double PUSH_MOST = 260;
     private static final double TICK = 0.05;
     private static final int LONGEST_FLIGHT = 40;
     /** What going through a body costs a shell. */
@@ -218,6 +225,10 @@ public final class Shells {
             }
             return nearest;
         }
+        BodyPose fallen = Ragdolls.pose(other);
+        if (fallen != null) {
+            return fallen.struck(Conv.core(from), Conv.core(to));
+        }
         if (other instanceof LivingEntity body && Lying.is(body)) {
             return Lying.struck(body, from, to);
         }
@@ -379,9 +390,18 @@ public final class Shells {
             return vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
         }
         boolean head = shell.kind.isHandheld() && other instanceof LivingEntity body
-                && (Lying.is(body) ? Lying.isHead(body, where) : where.y >= other.getEyeY() - NECK);
+                && isHead(body, where, shell.velocity.normalize());
         other.hurtServer(shell.level, source, (float) (shell.kind.onBodies() * (head ? GunKind.HEAD : 1)));
+        Ragdolls.strike(other, where, shell.velocity.normalize().scale(Math.min(PUSH_MOST, PUSH + shell.kind.onBodies() * PUSH_PER_HURT)));
         return null;
+    }
+
+    private static boolean isHead(LivingEntity body, Vec3 where, Vec3 way) {
+        BodyPose fallen = Ragdolls.pose(body);
+        if (fallen != null) {
+            return fallen.met(Conv.core(where.subtract(way)), Conv.core(where.add(way))) == BodyPart.HEAD;
+        }
+        return Lying.is(body) ? Lying.isHead(body, where) : where.y >= body.getEyeY() - NECK;
     }
 
     private static ShellDamage damage(Flight shell, ResourceKey<DamageType> type, Vec3 from) {

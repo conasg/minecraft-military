@@ -14,6 +14,7 @@ public final class GunClient {
 
     public static void register() {
         LyingDown.register();
+        com.conasg.modernwarfare.mc.client.ragdoll.RagdollView.register();
         GunHands.register();
         GunCamera.register();
         GunMeshes.register();

@@ -57,6 +57,7 @@ public final class ModernWarfareNetwork {
         com.conasg.modernwarfare.mc.grenade.RingingPayload.register();
         com.conasg.modernwarfare.mc.gun.GunHandling.register();
         com.conasg.modernwarfare.mc.stance.Lying.register();
+        com.conasg.modernwarfare.mc.ragdoll.Ragdolls.register();
         com.conasg.modernwarfare.mc.mortar.MortarPayloads.register();
         com.conasg.modernwarfare.mc.jammer.DroneJamming.register();
         // S2C payload types

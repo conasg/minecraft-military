@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:ragdoll_nobody_stands_up_into_a_ceiling",
+  "environment": "modern_warfare:ragdoll_nobody_stands_up_into_a_ceiling",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 300,
+  "sky_access": true
+}

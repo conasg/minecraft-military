@@ -19,6 +19,8 @@
     "KeyboardInputMixin",
     "LevelExtractorMixin",
     "LightmapRenderStateExtractorMixin",
+    "LivingEntityAccessor",
+    "LocalPlayerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",
     "PlayerModelMixin",

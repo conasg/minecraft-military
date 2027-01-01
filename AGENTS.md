@@ -33,6 +33,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - `/modern_warfare fire [cruise|owa] [<from>] <target> [inert|marker|he|airburst|cluster|thermobaric|bunker_buster|nuke|nuke_airburst] [chaff]` — point-to-point test sortie (omitted warhead defaults to `inert`, which still detonates the airframe's fuel load).
   - `/modern_warfare fire [ballistic|mirv] [<from>] <target> [warhead] [marv]` (or `mirv ... <warhead> <count> [marv]`) — test ballistic, MIRV, or evasive MaRV reentry trajectories (including pure-kinetic `inert` slam).
   - `/modern_warfare vehicle <utility_truck|lars|himars|bradley|leopard|pzh|gepard|apache|chinook|a400m|gripen|rib|vbat|tb2>` — park a vehicle in front of you (hit it in creative mode to remove it).
+  - `/modern_warfare ragdoll [speed]` — throw yourself where you look, to see how you fall and get up.
   - `/modern_warfare radar` / `/modern_warfare reload` — inspect active radar tracks or reload `config/modern_warfare.json`.
   - `/modern_engineering reload` — reload `config/modern_engineering.json`.
   - `/modern_warfare flag remove <team>` — take a team's flag and emblem away, and ban pictures its players sent.
@@ -181,6 +182,14 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The game's box for it is only 0.6 long. Whatever hits people exactly must ask `LyingBody` (`:core`), as `Shells.strikes` does.
 - `CrawlPose` poses the body. The game lays the whole model down, so what points ahead on somebody upright must go through `CrawlPose.lay`, or `raise` for a place on the body.
 - `LyingDown` is the player's own key and how their eyes sink. While `isMoving()` they have no hand free.
+
+## Ragdolls
+- `core/ragdoll` holds it all: `Ragdoll` is the physics of six boxes with weight, joints and muscles, `GetUp` how somebody gets back on their feet from any pose, `BodyPose` where each `BodyPart` is. `RagdollTest` throws people about and fails on any jump. Nobody has elbows or knees: a bent limb slides into the body at its joint.
+- `Ragdolls` (`mc/ragdoll`) runs them on the server, moves the player along and sends the pose to everybody each tick. Until they stand, movement from their own game is ignored. Ask `Ragdolls.is(player)` in any game.
+- To fell somebody call `Ragdolls.knock`. Explosions come through `pushFromExplosion` by themselves, and a hit on a body through `Ragdolls.strike`. Anything that pushes players must leave out those who are down.
+- `RagdollView` draws them and is the eyes of the player who falls. It sets the parts of the model last, after every other pose, so a new pose belongs before it in `PlayerModelMixin`.
+- To the game somebody who is down crawls, and it takes half a second to forget that. `RagdollView` therefore sets how far they lie (`LivingEntityAccessor`) and how high their eyes are (`eyeHeight`) itself, or the crawl shows for a moment once they stand. Check changes there tick by tick, as it is over in a few frames.
+- Somebody dead stays a ragdoll until they respawn. Their equipment has been dropped by then, so `RagdollView` remembers what they wore.
 
 ## Drone Jammer
 - `core/jammer` holds the rules: `JammerBeam` how strongly it is felt where, `LinkStrain` how a link gives way and recovers. `JammerTest` holds the balance. `mc/jammer/DroneJamming` finds out who is in whose beam. Whatever has a radio link asks its `interference`; add new kinds of drone to `hasLink`, `resistance` and `giveWay`.

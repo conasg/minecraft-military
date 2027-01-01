@@ -78,6 +78,8 @@ public final class ModernWarfareCommand {
                                 .then(inspectBranch())
                                 .then(vehicleBranch())
                                 .then(Commands.literal("radar").executes(ModernWarfareCommand::reportRadar))
+                                .then(Commands.literal("ragdoll").executes(ctx -> ragdoll(ctx, 8))
+                                        .then(Commands.argument("speed", FloatArgumentType.floatArg(0, 40)).executes(ctx -> ragdoll(ctx, FloatArgumentType.getFloat(ctx, "speed")))))
                                 .then(Commands.literal("flag").then(Commands.literal("remove")
                                         .then(Commands.argument("team", StringArgumentType.greedyString())
                                                 .suggests(ModernWarfareCommand::suggestTeams)
@@ -421,5 +423,11 @@ public final class ModernWarfareCommand {
                     solution.get().apogee(), solution.get().flightTime())), true);
         }
         return 1;
+    }
+
+    /** Throws whoever asks for it where they look. */
+    private static int ragdoll(CommandContext<CommandSourceStack> ctx, float speed) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        net.minecraft.server.level.ServerPlayer player = ctx.getSource().getPlayerOrException();
+        return com.conasg.modernwarfare.mc.ragdoll.Ragdolls.knock(player, player.getLookAngle().scale(speed), 0.4) ? 1 : 0;
     }
 }

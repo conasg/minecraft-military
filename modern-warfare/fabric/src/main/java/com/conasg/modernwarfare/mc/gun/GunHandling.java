@@ -126,7 +126,7 @@ public final class GunHandling {
         if (kind.jams()) {
             return false; // see DroneJamming
         }
-        if (kind.isLauncher() && Lying.is(player)) {
+        if (com.conasg.modernwarfare.mc.ragdoll.Ragdolls.is(player) || (kind.isLauncher() && Lying.is(player))) {
             return false; // it would burn their legs
         }
         if (kind.locksOn()) {

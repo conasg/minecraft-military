@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.stance;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
+import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
 import com.conasg.modernwarfare.mc.stance.Lying;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -96,7 +97,7 @@ public final class LyingDown {
 
     /** Whether the player is on their way down or up, with no hand free for a gun. */
     public static boolean isMoving() {
-        return sinceChange < TAKES;
+        return sinceChange < TAKES || RagdollView.isOwn();
     }
 
     /** How high the eyes are after another tick. The game itself would drop them in an instant. */
