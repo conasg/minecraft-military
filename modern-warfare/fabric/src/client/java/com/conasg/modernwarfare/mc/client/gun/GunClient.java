@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
+import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import com.conasg.modernwarfare.mc.client.jammer.JammerHud;
 import com.conasg.modernwarfare.mc.client.jammer.JammerLampLayer;
 import com.conasg.modernwarfare.mc.client.jammer.JammerSound;
@@ -12,6 +13,7 @@ public final class GunClient {
     }
 
     public static void register() {
+        LyingDown.register();
         GunHands.register();
         GunCamera.register();
         GunMeshes.register();

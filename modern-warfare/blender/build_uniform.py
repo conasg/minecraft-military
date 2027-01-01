@@ -315,6 +315,15 @@ def arm_tape(s: Sheet, side: int) -> Part:
     return p
 
 
+def lining(p: Part, side: int, top: float, bottom: float, region: str) -> None:
+    """
+    Over the inside of the leg, where the skin reaches a hair further than the cloth. Upright it is hidden in the other leg;
+    it shows when they part, in a stride or on the ground.
+    """
+    a, b = sorted((side * -2.04, side * -1.6))
+    box(p, (a, bottom, -2.12), (b, top, 2.12), region)
+
+
 def trousers(s: Sheet, side: int) -> Part:
     """The other leg begins where this one ends, or they would flicker."""
     p = Part("uniform_leg_" + ("right" if side > 0 else "left"), s)
@@ -325,6 +334,7 @@ def trousers(s: Sheet, side: int) -> Part:
         points = rounded(*sorted((side * -1.9, side * (2.34 + o))), -2.36 - o, 2.36 + o, 0.4)
         return [(side * -1.9 if x * side < -1.4 else x, z) for x, z in points]
     shell(p, "leg", [(0.2, ring(0)), (-7.4, ring(0)), (-8.2, ring(0.12)), (-11.6, ring(0))], top="crown", bottom="black")
+    lining(p, side, 0.0, -11.5, "pocket")
     a, b = sorted((side * 2.2, side * 3.0))
     box(p, (a, -6.3, -1.5), (b, -2.6, 1.6), "pocket", "webbing", 0.15)
     a, b = sorted((side * -1.35, side * 1.75))
@@ -337,6 +347,8 @@ def boot(s: Sheet, side: int) -> Part:
     lo, hi = sorted((side * -1.9, side * 2.55))
     shaft = rounded(lo, hi, -2.58, 2.58, 0.5)
     shell(p, "boot", [(-7.6, shaft), (-11.3, shaft)], top="black")
+    a, b = sorted((side * -2.07, side * -1.6))
+    box(p, (a, -12.05, -2.15), (b, -7.7, 2.15), "boot")
     x = side * 0.33
     toe = [(lo + 0.1, -2.4), (hi - 0.1, -2.4), (hi - 0.1, -3.1), (hi - 0.7, -3.65), (lo + 0.7, -3.65), (lo + 0.1, -3.1)]
     p.prism([(a * PX, b * PX) for a, b in toe], -11.3 * PX, -9.9 * PX, "lace", "lace", shrink=0.86)
@@ -399,6 +411,8 @@ def overboot(s: Sheet, side: int) -> Part:
     lo, hi = sorted((side * -1.9, side * 2.72))
     shaft = [(side * -1.9 if x * side < -1.4 else x, z) for x, z in rounded(lo, hi, -2.76, 2.76, 0.5)]
     shell(p, "overboot", [(-7.7, shaft), (-11.4, shaft)], top="black")
+    a, b = sorted((side * -2.07, side * -1.6))
+    box(p, (a, -12.05, -2.15), (b, -7.8, 2.15), "rubber")
     toe = [(lo + 0.05, -2.6), (hi - 0.05, -2.6), (hi - 0.05, -3.3), (hi - 0.7, -3.95), (lo + 0.7, -3.95), (lo + 0.05, -3.3)]
     p.prism([(a * PX, b * PX) for a, b in toe], -11.4 * PX, -9.6 * PX, "rubber", "rubber", shrink=0.84)
     for y in (-9.35, -8.35):

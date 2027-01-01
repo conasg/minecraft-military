@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
+import com.conasg.modernwarfare.mc.stance.Lying;
+import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import com.conasg.modernwarfare.core.gun.BackBlast;
 import com.conasg.modernwarfare.core.gun.Breath;
 import com.conasg.modernwarfare.core.gun.GunKind;
@@ -227,6 +229,9 @@ public final class GunHands {
         if (!kind.isLauncher() || aim < 1) {
             return null;
         }
+        if (Lying.is(player)) {
+            return "lying";
+        }
         Vec3 look = player.getLookAngle();
         if (kind.locksOn()) {
             return BackBlast.comesBackSoftly(BlastRoom.gap(player, look)) > 0 ? "wall_behind" : null;
@@ -343,7 +348,11 @@ public final class GunHands {
         if (tapped && lowered && rounds > 0) {
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.gun.aim_first", Component.keybind("key.use")));
         }
-        boolean ready = rounds > 0 && reload < 0 && !lowered;
+        boolean flat = kind.isLauncher() && Lying.is(player);
+        if (tapped && flat && !lowered && rounds > 0) {
+            player.sendOverlayMessage(Component.translatable("message.modern_warfare.gun.get_up"));
+        }
+        boolean ready = rounds > 0 && reload < 0 && !lowered && !flat && !LyingDown.isMoving();
         boolean trigger = mc.gui.screen() == null && mc.options.keyAttack.isDown();
         if (kind.jams()) {
             transmit(ready && trigger);
@@ -357,7 +366,7 @@ public final class GunHands {
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.6f, 1.0f);
             reload(player, kind, rounds);
         }
-        boolean aiming = reload < 0 && player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem;
+        boolean aiming = reload < 0 && !LyingDown.isMoving() && player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem;
         if (aiming && aim <= 0) {
             player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.3f, 1.25f);
         }
@@ -372,7 +381,7 @@ public final class GunHands {
         if (inspected == 0 || inspected == 38) {
             player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.5f, 1.0f);
         }
-        run = Math.clamp(run + (player.isSprinting() && !aiming && sinceShot >= RAISED && reload < 0 ? 0.2f : -0.34f), 0, 1);
+        run = Math.clamp(run + ((player.isSprinting() || LyingDown.isMoving()) && !aiming && sinceShot >= RAISED && reload < 0 ? 0.2f : -0.34f), 0, 1);
         GunCamera.tickAudio();
     }
 

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.gun;
 
+import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.core.gun.Support;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -24,7 +25,7 @@ public final class GunRest {
         if (aims && player.onGround() && speed < STILL && isOnSomething(player)) {
             return Support.RESTED;
         }
-        return player.isCrouching() ? Support.CROUCHED : Support.STANDING;
+        return Lying.is(player) ? Support.LYING : player.isCrouching() ? Support.CROUCHED : Support.STANDING;
     }
 
     private static boolean isOnSomething(Player player) {

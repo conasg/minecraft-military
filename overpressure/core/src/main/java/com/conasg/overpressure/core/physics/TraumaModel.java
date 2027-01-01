@@ -75,6 +75,16 @@ public final class TraumaModel {
     }
 
     /**
+     * What share of the splinters that would hit somebody upright hit them lying on the ground. Those from a burst on the
+     * ground mostly pass over, while one overhead sees all of them.
+     */
+    public static double reachesLying(Vec3 burst, Vec3 body) {
+        double away = burst.distanceTo(body);
+        double steep = away < 0.5 ? 1 : clamp01((burst.y() - body.y()) / away);
+        return 0.35 + 0.65 * steep;
+    }
+
+    /**
      * Evaluates Stage 2 (delayed, speed of sound) shockwave, concussion, deafness, blur, knockback, and shrapnel.
      *
      * @param spec                detonation spec

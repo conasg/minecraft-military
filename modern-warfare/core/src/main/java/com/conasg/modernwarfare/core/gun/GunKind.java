@@ -153,6 +153,7 @@ public enum GunKind {
         return switch (support) {
             case STANDING -> 1;
             case CROUCHED -> crouched;
+            case LYING -> (crouched + rested) / 2;
             case RESTED -> rested;
         };
     }

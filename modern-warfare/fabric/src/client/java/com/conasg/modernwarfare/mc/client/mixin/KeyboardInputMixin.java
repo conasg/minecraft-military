@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import net.minecraft.client.player.ClientInput;
@@ -29,6 +30,9 @@ public abstract class KeyboardInputMixin extends ClientInput {
             MortarSight.capture(this.keyPresses);
             this.moveVector = Vec2.ZERO;
             this.keyPresses = Input.EMPTY;
+        } else {
+            this.keyPresses = LyingDown.keys(this.keyPresses);
+            this.moveVector = LyingDown.crawl(this.moveVector);
         }
     }
 }

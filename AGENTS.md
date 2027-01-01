@@ -52,6 +52,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - Plane: it flies where you look. `W` `S` throttle (all the way back is the airbrakes), `A` `D` roll or steer on the ground, `Space` wheel brakes, `G` the wheels, `B` the radar, hold `Left Alt` to look around without steering. `Left Shift` + `X` ejects. In the A400M `B` is the ramp, and there are no ejection seats.
   - An aircraft's weapons, from either seat: look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
   - Falling with a parachute on: `Space` opens it, then `W` `A` `S` `D` steer.
+  - On foot: `Z` lies down and gets up; `Space` or `Left Shift` gets up too.
   - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, `U` looks the gun over. The wheel zooms a scope, or sets the distance on a launcher.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
@@ -174,6 +175,12 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - A launcher's tube comes over the shoulder, never from below, where it would pass through the launcher or the right arm. `GunMotion.carried` says where a magazine or tube is on its way, for `GunView` and for `GunTubeLayer`, which shows it to others; `GunMotionTest` checks the path. The sight of a launcher must be far enough from its tube, or the tube is cut open right before the eye.
 - `build_gun_sounds.py` writes every gun sound anew, and the files differ slightly each time. Commit only those you meant to change.
 - A mock player in a GameTest cannot be hurt until `player.connection.handleAcceptPlayerLoad` is called.
+
+## Lying Down
+- It is the game's own crawling pose, which everybody hears of anyway. `Lying` (`mc/stance`) only keeps who wants it, on both sides of the game, and `PlayerMixin` puts them down. Ask `Lying.is(player)`, which is also true under a low ceiling.
+- The game's box for it is only 0.6 long. Whatever hits people exactly must ask `LyingBody` (`:core`), as `Shells.strikes` does.
+- `CrawlPose` poses the body. The game lays the whole model down, so what points ahead on somebody upright must go through `CrawlPose.lay`, or `raise` for a place on the body.
+- `LyingDown` is the player's own key and how their eyes sink. While `isMoving()` they have no hand free.
 
 ## Drone Jammer
 - `core/jammer` holds the rules: `JammerBeam` how strongly it is felt where, `LinkStrain` how a link gives way and recovers. `JammerTest` holds the balance. `mc/jammer/DroneJamming` finds out who is in whose beam. Whatever has a radio link asks its `interference`; add new kinds of drone to `hasLink`, `resistance` and `giveWay`.

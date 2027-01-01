@@ -135,10 +135,11 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - Our own small ragdoll in `:core`: points joined by rods, which meet blocks and vehicles. The server decides where and how a body ends up, so it lies the same for everybody. Uniforms are already one mesh for each limb.
 - Getting up glides from however somebody lies into one of two movements, from the back or from the belly, so it need not be animated for every pose.
 - To learn from, for techniques only: [Sable: Ragdolls](https://modrinth.com/mod/sable-ragdolls), [Ragdoll Reactions](https://modrinth.com/mod/ragdoll-reactions) and [Sable: Ragdoll Corpse](https://modrinth.com/mod/sable-ragdoll-corpse). They stand on the physics engine Sable, for NeoForge 1.21.1. The third is all rights reserved: go only by how it plays.
-- **Order:** lying down (15) first, as getting up needs it; then ragdolls for vehicles and blasts; then the countdown and defibrillator; then bodies.
+- **Order:** lying down (15) is built; next ragdolls for vehicles and blasts; then the countdown and defibrillator; then bodies.
 
-## 15. TODO: Lying Down
-- A key to lie down and crawl, also with a gun in hand: aiming, shooting and reloading from the ground. Lying steadies the gun as a rest does (`Support`), and makes a smaller target for bullets and splinters.
-- Others must see it, with the gun raised (`GunStance`). The game's own pose for crawling is the start, but its box is only 0.6 long, so bullets need a shape that covers the legs too.
-- Launchers with a back blast and the mortar need a rule of their own.
-- Look at how other mods do it, for techniques only.
+## 15. Lying Down (built)
+- `Z` lies down and gets up again; jumping or sneaking gets up too. It takes about half a second, in which no gun can be used.
+- Whoever lies there crawls at about 0.75 blocks a second and can aim, shoot and reload. Held still, the ground steadies a gun like any other rest; otherwise the elbows still help more than crouching does.
+- Bullets meet the whole body from head to feet, and only the head counts as the head. Splinters from a burst on the ground mostly pass over, those from a burst overhead do not.
+- Launchers need somebody upright, as the blast behind them would burn the legs.
+- **Left open:** with a wall close behind, the feet go into it, as the game itself allows when crawling.

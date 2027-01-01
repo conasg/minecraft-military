@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.stance.LyingDown;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.vehicle.RampSpec;
 import com.conasg.modernwarfare.core.vehicle.RotorSpec;
@@ -131,6 +132,13 @@ public abstract class CameraMixin {
     private void modernWarfare$zoomSight(float partialTick, CallbackInfoReturnable<Float> cir) {
         if (GunnerSight.magnification() > 1) {
             cir.setReturnValue(GunnerSight.narrowed(cir.getReturnValueF()));
+        }
+    }
+
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void modernWarfare$sinkSlowly(CallbackInfo ci) {
+        if (entity instanceof LocalPlayer) {
+            eyeHeight = LyingDown.eyes(eyeHeightOld, eyeHeight);
         }
     }
 

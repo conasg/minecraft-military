@@ -953,7 +953,8 @@ final class ActiveBlastJob {
                 localI *= exposed;
                 losFrac *= exposed;
             }
-            ShockwaveExposure exp = TraumaModel.evaluateShockwave(spec, bodyPos, localP, localI, losFrac);
+            ShockwaveExposure exp = TraumaModel.evaluateShockwave(spec, bodyPos, localP, localI,
+                    entity.isVisuallyCrawling() ? losFrac * TraumaModel.reachesLying(spec.origin(), bodyPos) : losFrac);
             if (exp.tier() != ShockwaveExposure.TraumaTier.NONE) {
                 deliverShockwaveToEntity(entity, exp);
             }

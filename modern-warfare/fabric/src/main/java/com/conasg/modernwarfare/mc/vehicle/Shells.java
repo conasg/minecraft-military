@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.vehicle.Box;
 import com.conasg.modernwarfare.core.vehicle.PartSpec;
@@ -217,6 +218,9 @@ public final class Shells {
             }
             return nearest;
         }
+        if (other instanceof LivingEntity body && Lying.is(body)) {
+            return Lying.struck(body, from, to);
+        }
         AABB box = other.getBoundingBox().inflate(0.1);
         return box.contains(from) ? 0 : box.clip(from, to).map(hit -> hit.distanceTo(from) / to.distanceTo(from))
                 .orElse(Double.POSITIVE_INFINITY);
@@ -374,7 +378,8 @@ public final class Shells {
         if (other instanceof VehicleEntity vehicle) {
             return vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
         }
-        boolean head = shell.kind.isHandheld() && other instanceof LivingEntity && where.y >= other.getEyeY() - NECK;
+        boolean head = shell.kind.isHandheld() && other instanceof LivingEntity body
+                && (Lying.is(body) ? Lying.isHead(body, where) : where.y >= other.getEyeY() - NECK);
         other.hurtServer(shell.level, source, (float) (shell.kind.onBodies() * (head ? GunKind.HEAD : 1)));
         return null;
     }

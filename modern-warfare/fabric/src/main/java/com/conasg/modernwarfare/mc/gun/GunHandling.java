@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.gun;
 
+import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.RateLimit;
 import com.conasg.modernwarfare.core.gun.ReloadStep;
@@ -124,6 +125,9 @@ public final class GunHandling {
         GunKind kind = gun.kind();
         if (kind.jams()) {
             return false; // see DroneJamming
+        }
+        if (kind.isLauncher() && Lying.is(player)) {
+            return false; // it would burn their legs
         }
         if (kind.locksOn()) {
             if (hands.reload >= 0 || !isAimed(player, kind)) {

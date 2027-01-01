@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc.mixin;
 
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.util.Mth;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.world.entity.Pose;
@@ -13,7 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** People stay in a vehicle until they mean to get out, and stoop under its low roof as they do under a low ceiling. */
 @Mixin(Player.class)
-public abstract class PlayerMixin implements OnFoot.Holder {
+public abstract class PlayerMixin implements OnFoot.Holder, Lying.Holder {
+
+    /** Degrees a tick at which a body on the ground follows the eyes. */
+    @Unique
+    private static final float TURNS = 14;
+
+    @Unique
+    private boolean modernWarfare$liesDown;
 
     @Unique
     @Nullable
@@ -28,6 +39,30 @@ public abstract class PlayerMixin implements OnFoot.Holder {
     @Override
     public void modernWarfare$setOnFoot(@Nullable OnFoot place) {
         modernWarfare$place = place;
+    }
+
+    @Override
+    public boolean modernWarfare$wantsToLie() {
+        return modernWarfare$liesDown;
+    }
+
+    @Override
+    public void modernWarfare$wantToLie(boolean wants) {
+        modernWarfare$liesDown = wants;
+    }
+
+    @ModifyReturnValue(method = "getDesiredPose", at = @At("RETURN"))
+    private Pose modernWarfare$lieDown(Pose pose) {
+        return modernWarfare$liesDown && (pose == Pose.STANDING || pose == Pose.CROUCHING) && Lying.isAble((Player) (Object) this) ? Pose.SWIMMING : pose;
+    }
+
+    /** Whoever lies there turns with their whole body. The game would only turn the head until the neck gives no more. */
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void modernWarfare$turnOnTheGround(CallbackInfo ci) {
+        Player self = (Player) (Object) this;
+        if (Lying.is(self)) {
+            self.yBodyRot += Mth.clamp(Mth.wrapDegrees(self.yHeadRot - self.yBodyRot), -TURNS, TURNS);
+        }
     }
 
     /** Sneaking does not get anybody out of a vehicle: there is a key for that, which {@code VehicleEntity.work} hears of. */

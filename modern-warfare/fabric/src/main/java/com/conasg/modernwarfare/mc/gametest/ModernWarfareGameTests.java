@@ -228,6 +228,9 @@ public final class ModernWarfareGameTests {
         reg("vehicle_is_turned_back_onto_its_wheels", vehicleGameTests::vehicleIsTurnedBackOntoItsWheels);
         CameraGameTests cameraGameTests = new CameraGameTests();
         reg("feed_loads_only_what_is_watched", cameraGameTests::feedLoadsOnlyWhatIsWatched);
+        LyingGameTests lyingGameTests = new LyingGameTests();
+        reg("lying_bullets_meet_all_of_them", lyingGameTests::bulletsMeetAllOfWhoeverLiesDown);
+        reg("lying_steadies_the_gun", lyingGameTests::lyingSteadiesTheGun);
         reg("tablet_says_what_its_base_station_lacks", new BaseStationGameTests()::tabletSaysWhatItsBaseStationLacks);
         reg("screen_follows_a_group_and_shows_lost_cameras", cameraGameTests::screenFollowsAGroupAndShowsLostCameras);
         reg("camera_signal_needs_power_and_a_cable", cameraGameTests::cameraSignalNeedsPowerAndACable);

@@ -46,4 +46,13 @@ class HandGrenadeTest {
     void theBlastItselfIsSmall() {
         assertTrue(BlastPhysics.fireballRadiusBlocks(GRENADE) < 1);
     }
+
+    @Test
+    void lyingDownHelpsAgainstSplintersFromTheGroundOnly() {
+        Vec3 body = new Vec3(0, 0.3, 0);
+        assertTrue(TraumaModel.reachesLying(new Vec3(6, 0.1, 0), body) < 0.4);
+        assertTrue(TraumaModel.reachesLying(new Vec3(1, 12, 0), body) > 0.95);
+        assertEquals(1, TraumaModel.reachesLying(body, body), 1e-9);
+        assertTrue(at(6, TraumaModel.reachesLying(new Vec3(6, 0.1, 0), body)) < 0.6 * at(6, 1));
+    }
 }

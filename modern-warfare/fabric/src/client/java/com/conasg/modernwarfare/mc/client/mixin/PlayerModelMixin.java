@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.stance.CrawlPose;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
@@ -18,6 +19,7 @@ public abstract class PlayerModelMixin {
 
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"))
     private void modernWarfare$holdController(AvatarRenderState state, CallbackInfo ci) {
+        CrawlPose.pose((PlayerModel) (Object) this, state);
         GunStance.pose((PlayerModel) (Object) this, state);
         MortarStance.pose((PlayerModel) (Object) this, state);
         ParachuteLayer.pose((PlayerModel) (Object) this, state);
