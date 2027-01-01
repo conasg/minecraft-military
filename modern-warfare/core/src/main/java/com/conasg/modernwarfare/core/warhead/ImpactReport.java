@@ -114,6 +114,10 @@ public record ImpactReport(
         return new ImpactReport(WarheadType.THERMITE, center, 0, megajoules, false, impactVelocity, 0, 0, ChemicalAgent.NONE);
     }
 
+    public static ImpactReport mines(Vec3 center, double spreadRadius, int mines, Vec3 impactVelocity) {
+        return new ImpactReport(WarheadType.MINES, center, spreadRadius, 0, false, impactVelocity, mines, 0, ChemicalAgent.NONE);
+    }
+
     public static ImpactReport nuclear(Vec3 center, NuclearSubtype subtype, double yieldTonsTnt,
                                        double fuzeHeight, Vec3 impactVelocity) {
         boolean destroys = subtype != NuclearSubtype.EMP;

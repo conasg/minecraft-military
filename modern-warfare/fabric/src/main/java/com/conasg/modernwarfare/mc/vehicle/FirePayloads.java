@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.vehicle;
 import com.conasg.modernwarfare.core.mortar.MortarArc;
 import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.comms.CommsSlotContainer;
@@ -128,14 +129,14 @@ public final class FirePayloads {
      * @param plane    whether it is a plane with cruise missiles
      * @param wheels   for a mortar, how to turn its wheels, else null
      * @param route    where a plane's cruise missiles go round by
-     * @param burns    whether a howitzer has magnesium thermite chosen
+     * @param round    which shells a howitzer has chosen, or null
      */
     public record Status(Link link, String name, double x, double z, double heading, int rockets, int tubes,
                          @Nullable PodKind pod, boolean hasJacks, boolean usesPods, VehicleLauncher.CraneUse crane,
                          RocketLauncher.Snag snag, boolean firing, boolean laying, boolean onAim, boolean jacksWanted,
                          double jacks, Problem problem, BlockPos target, BlockPos hill, double nearest,
                          double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
-                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels, List<BlockPos> route, boolean burns)
+                         boolean howitzer, int atOnce, boolean plane, @Nullable Wheels wheels, List<BlockPos> route, @Nullable ShellKind round)
             implements CustomPacketPayload {
         public static final Type<Status> TYPE = new Type<>(ModernWarfare.id("launcher_status"));
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of(Status::write, Status::read);
@@ -148,14 +149,14 @@ public final class FirePayloads {
                double furthest, double range, double seconds, double scatter, List<BlockPos> hits,
                boolean howitzer, int atOnce, boolean plane) {
             this(link, name, x, z, heading, rockets, tubes, pod, hasJacks, usesPods, crane, snag, firing, laying, onAim, jacksWanted, jacks, problem,
-                    target, hill, nearest, furthest, range, seconds, scatter, hits, howitzer, atOnce, plane, null, List.of(), false);
+                    target, hill, nearest, furthest, range, seconds, scatter, hits, howitzer, atOnce, plane, null, List.of(), null);
         }
 
         public static Status mortar(String name, double x, double z, double heading, Problem problem, BlockPos target, double range,
                                     double seconds, double scatter, List<BlockPos> hits, Wheels wheels) {
             return new Status(Link.OK, name, x, z, heading, 0, 0, null, false, false, VehicleLauncher.CraneUse.NONE, RocketLauncher.Snag.NONE, false,
                     false, problem == Problem.NONE && wheels.isSet(), false, 0, problem, target, BlockPos.ZERO, MortarArc.NEAREST, MortarArc.FURTHEST,
-                    range, seconds, scatter, hits, false, 0, false, wheels, List.of(), false);
+                    range, seconds, scatter, hits, false, 0, false, wheels, List.of(), null);
         }
 
         static Status without(Link link) {
@@ -199,7 +200,7 @@ public final class FirePayloads {
                 buf.writeBoolean(s.wheels.reaches);
             }
             PLACES.encode(buf, s.route);
-            buf.writeBoolean(s.burns);
+            buf.writeVarInt(s.round == null ? 0 : s.round.ordinal() + 1);
         }
 
         private static Status read(RegistryFriendlyByteBuf buf) {
@@ -209,7 +210,13 @@ public final class FirePayloads {
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readEnum(Problem.class),
                     buf.readBlockPos(), buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
                     buf.readFloat(), buf.readFloat(), PLACES.decode(buf), buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
-                    buf.readBoolean() ? new Wheels(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean()) : null, PLACES.decode(buf), buf.readBoolean());
+                    buf.readBoolean() ? new Wheels(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean()) : null, PLACES.decode(buf), readRound(buf));
+        }
+
+        @Nullable
+        private static ShellKind readRound(RegistryFriendlyByteBuf buf) {
+            int kind = buf.readVarInt();
+            return kind > 0 && kind <= ShellKind.values().length ? ShellKind.values()[kind - 1] : null;
         }
 
         @Nullable

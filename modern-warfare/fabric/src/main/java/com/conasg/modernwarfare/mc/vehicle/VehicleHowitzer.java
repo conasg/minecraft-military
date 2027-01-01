@@ -12,6 +12,7 @@ import com.conasg.modernwarfare.core.vehicle.SightControl;
 import com.conasg.modernwarfare.core.vehicle.Together;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.MineWarhead;
 import com.conasg.modernwarfare.core.warhead.ThermiteWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -22,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -78,7 +80,11 @@ public final class VehicleHowitzer extends FireControl {
     }
 
     public static Warhead warhead(ShellKind kind) {
-        return kind.burns() ? ThermiteWarhead.HOWITZER : new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+        return kind.mines() ? MineWarhead.HOWITZER : kind.burns() ? ThermiteWarhead.HOWITZER : new HighExplosiveWarhead(SHELL_POWER, SHELL_RADIUS, true);
+    }
+
+    private static Item item(ShellKind kind) {
+        return kind.mines() ? ModernWarfareRegistries.HOWITZER_MINE_SHELL : kind.burns() ? ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL : ModernWarfareRegistries.HOWITZER_SHELL;
     }
 
     /** Changes over to its other shells, and stops a mission that was meant for the old ones. */
@@ -335,7 +341,7 @@ public final class VehicleHowitzer extends FireControl {
         BallisticConfig flight = shot.arc().flight();
         var shell = BallisticLaunches.spawn(level, Conv.mc(muzzle),
                 new BallisticSolver.Solution(shot.arc().loft(), shot.bearing(), shot.arc().seconds(), muzzle.y(), shot.aim()),
-                shot.aim(), flight, kind.burns() ? ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL : ModernWarfareRegistries.HOWITZER_SHELL, warhead(kind),
+                shot.aim(), flight, item(kind), warhead(kind),
                 new LevelTerrainSampler(level), team);
         RocketTracks.follow(shell.missionId(), vehicle);
         ShellPayloads.tell(level, Conv.mc(muzzle), new ShellPayloads.Shot(ShellPayloads.LOBBED, vehicle.getId(), kind,
@@ -363,6 +369,6 @@ public final class VehicleHowitzer extends FireControl {
                 VehicleLauncher.CraneUse.NONE, snag(), isFiring(), (laid != null || stowing) && !isOnAim(), isOnAim(), false, 0, problem,
                 target == null ? BlockPos.ZERO : BlockPos.containing(target), hill == null ? BlockPos.ZERO : BlockPos.containing(hill),
                 gun.nearest(), gun.furthest(), plan == null ? 0 : plan.range(), plan == null ? 0 : plan.arc().seconds(),
-                plan == null ? 0 : plan.scatter(), hits(), true, atOnce, false, null, List.of(), turret.gun().chosen().burns());
+                plan == null ? 0 : plan.scatter(), hits(), true, atOnce, false, null, List.of(), turret.gun().chosen());
     }
 }

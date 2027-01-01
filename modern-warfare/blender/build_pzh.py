@@ -65,6 +65,11 @@ def paint() -> Sheet:
     s.region("yellow", 48, Y + 140, 16, 16, "c9a62e", 0.02)
     # Incendiary: light red, with a yellow band
     s.region("pale", 0, Y + 160, 48, 32, "b8675a", 0.03).rows((25, 26, 27), 1.0)
+    # Mines: sand, with yellow triangles
+    sand = s.region("sand", 48, Y + 160, 48, 32, "a08c5c", 0.03).rows((25, 26, 27), 1.0)
+    for x in range(2, 48, 9):
+        for row in range(4):
+            sand.rect(x + 3 - row, 12 + row, 1 + 2 * row, 1, "d9bd3c")
     camouflage(s)
     return s
 
@@ -590,7 +595,7 @@ def loading_parts(s: Sheet) -> list[Part]:
     wedge.box((-0.05, -0.03, 0.022), (0.05, 0.03, 0.03), "chassis")
     turn = Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation((0, 0, -0.55))  # things that fly point along -Z
     parts = [wedge]
-    for loaded, name, body in (("howitzer", "howitzer_shell", "shell"), ("thermite", "howitzer_incendiary_shell", "pale")):
+    for loaded, name, body in (("howitzer", "howitzer_shell", "shell"), ("thermite", "howitzer_incendiary_shell", "pale"), ("mines", "howitzer_mine_shell", "sand")):
         ready, flying = Part(f"pzh_round_{loaded}", s), Part(name, s)
         ready.disc("ends", 0.072, 0.0, frame((0, 0, 0), "-z"), 12)
         ready.lathe([("charge", [(0.072, 0.0), (0.072, 0.34), (0.0, 0.34)])], frame((0, 0, 0), "z"), 12)
@@ -717,6 +722,7 @@ def save_pictures() -> None:
     same = {"b": "c4c8c5", "c": "8d918e", "y": "d6b232", "z": "97791c", "p": "b9763f", "q": "7f4d27"}
     icon("howitzer_shell", picture, same | {"d": "6a7550", "e": "4d5638", "f": "363d27"})
     icon("howitzer_incendiary_shell", picture, same | {"d": "d08a7c", "e": "b8675a", "f": "83443a"})
+    icon("howitzer_mine_shell", picture, same | {"d": "b8a470", "e": "a08c5c", "f": "6f6040"})
     # A heap of silvery filings, with rust-red grains in it
     icon("magnesium_thermite", ["................", "................", "................", "................", ".......l........", "......lmr.......",
                                 ".....lmmmd......", ".....mrmlmd.....", "....lmmmmrd.....", "...lmmlrmmmd....", "...mrmmmmlmrd...", "..lmmmrmmmmmdd..",

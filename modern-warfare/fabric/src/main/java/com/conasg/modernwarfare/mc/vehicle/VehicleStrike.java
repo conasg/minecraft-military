@@ -127,6 +127,6 @@ public final class VehicleStrike extends FireControl {
                 Math.atan2(s.forward().x(), s.forward().z()), arms.store().rounds(ShellKind.CRUISE), arms.spec().room(ShellKind.CRUISE),
                 null, false, false, VehicleLauncher.CraneUse.NONE, snag(), false, false, snag() == Snag.NONE, false, 0, problem,
                 to == null ? BlockPos.ZERO : BlockPos.containing(to), BlockPos.ZERO, NEAREST, FURTHEST, away, to == null ? 0 : length(to) / PACE, 0, hits(),
-                false, 0, true, null, route, false);
+                false, 0, true, null, route, null);
     }
 }

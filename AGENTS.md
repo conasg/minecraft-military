@@ -237,7 +237,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 ## Incendiary Shells
 - They hold magnesium and thermite, not white phosphorus: no smoke screen, and water does not put a piece out. `ThermitePiece` (`overpressure:core`) is one burning piece. The server and every game fly it for themselves from the seed, so both must tick it the same way. `IncendiaryPlanner.rains` tells a high burst from one on the ground, `ActiveBlastJob` lights the fires, and `ThermiteTest` holds how it falls and burns.
 - `ThermiteWarhead` says how high a shell bursts. Whatever fires one must aim at that height above the target (`GunMission.shootOver`, `MortarArc.over`), or it bursts on its way there. `ThermiteWarheadTest` flies whole shells.
-- The howitzer fires what `Cannon.chosen()` says. Ask `ShellKind.isHowitzer()` or `burns()`, not for one kind.
+- The howitzer fires what `Cannon.chosen()` says. Ask `ShellKind.isHowitzer()`, `burns()` or `mines()`, not for one kind.
 
 ## Warheads
 - `WarheadKind` says which weapon takes which warhead, as agreed in "Who Carries What" in `docs/ROADMAP.md`; `cruiseRoundsCarryTheirWarhead` holds the list. What a warhead does depends on what carries it: `createWarhead(airframe)`. Old ids of merged warheads live on in `byId` and as item aliases.
@@ -249,6 +249,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `core/charge` holds the rules: `ChargeKind` their sizes (must match `build_charges.py`), `Tread` which wheel or track rolls over a mine, `Burial` how deep it sits, `BallFan` whom a Claymore hits. All of them are one `ChargeEntity` (`mc/charge`), and `ChargeEffects` is what they do.
 - What they do to a vehicle is `VehicleDamage.mine` and `breach`. As with a missile's jet, the blast then adds nothing on armour. `ChargeTest` holds the balance.
 - The explosion is Overpressure's `BlastProfile.BARE_CHARGE`, which has no splinters.
+- `MineWarhead` (`:core`) is the howitzer's shell full of mines, and `MineWarheadTest` holds how often they stop somebody who drives through. Out of it come `SCATTERED_MINE`s (`MineEffects`, `ChargeEntity.scatter`): `ChargeEntity`s that fall by themselves in every game and go when their time (`until`) is up. Until they are armed no explosion may set them off, or the charge that opens the shell would.
 - C4 on a vehicle remembers its place in the vehicle's space (`VehicleEntity.touch`) and follows it.
 
 ## Obstacles

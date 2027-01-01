@@ -55,7 +55,9 @@ public enum ShellKind {
      * strong enough for the thinnest roof of an armoured vehicle. As fast as {@link #MARKSMAN_ROUND}, or the marks of the scope
      * would be wrong for one of them.
      */
-    PIERCING_ROUND(520, 16, 14, 9, 2.0, 0.08, 0, 20, 0, 0, 0);
+    PIERCING_ROUND(520, 16, 14, 9, 2.0, 0.08, 0, 20, 0, 0, 0),
+    /** The howitzer's shell full of small anti-tank mines. Only a small charge opens it. */
+    MINES(350, 120, 30, 400, 0.8, 8, 0, 1, 4, 0.3, 42000);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -165,12 +167,17 @@ public enum ShellKind {
 
     /** Whether a howitzer fires it. */
     public boolean isHowitzer() {
-        return this == HOWITZER || this == THERMITE;
+        return this == HOWITZER || this == THERMITE || this == MINES;
     }
 
     /** Whether it sets fire to everything around it and hides it in smoke, instead of knocking it down. */
     public boolean burns() {
         return this == THERMITE;
+    }
+
+    /** Whether it scatters mines. */
+    public boolean mines() {
+        return this == MINES;
     }
 
     /** Whether it is only a bullet, which does nothing to a vehicle as a whole. */

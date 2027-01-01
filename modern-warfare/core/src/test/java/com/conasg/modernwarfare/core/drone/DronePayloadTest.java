@@ -18,7 +18,7 @@ class DronePayloadTest {
             assertTrue(Arrays.stream(DronePayload.values()).anyMatch(p -> p.grenade() == grenade), grenade + " cannot be carried");
         }
         for (ChargeKind charge : ChargeKind.values()) {
-            assertEquals(charge.isMine(), Arrays.stream(DronePayload.values()).anyMatch(p -> p.mine() == charge), charge + " should only be carried if it is a mine");
+            assertEquals(charge.isMine() && !charge.isScattered(), Arrays.stream(DronePayload.values()).anyMatch(p -> p.mine() == charge), charge + " should only be carried if it is a mine");
         }
     }
 

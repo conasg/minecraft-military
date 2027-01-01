@@ -1,5 +1,7 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.warhead.MineWarhead;
+import com.conasg.modernwarfare.mc.effects.MineEffects;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.Wound;
 import com.conasg.modernwarfare.core.ragdoll.BodyPart;
@@ -321,6 +323,10 @@ public final class Shells {
             }
         }
         Vec3 burst = where.subtract(way.scale(SHORT));
+        if (shell.kind.mines()) {
+            MineEffects.scatter(shell.level, burst.x, burst.y, burst.z, MineWarhead.HOWITZER.mines(), MineWarhead.HOWITZER.spread());
+            return;
+        }
         if (shell.kind.burns()) {
             OverpressureBridge.detonateThermite(shell.level, burst.x, burst.y, burst.z, shell.kind.megajoules());
             return;

@@ -43,6 +43,7 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
         SHELL("howitzer_shell", "pzh", 0f, 0f),
         MORTAR_ROUND("mortar_round", "mortar", 0f, 0f),
         THERMITE_SHELL("howitzer_incendiary_shell", "pzh", 0f, 0f),
+        MINE_SHELL("howitzer_mine_shell", "pzh", 0f, 0f),
         THERMITE_ROUND("mortar_incendiary_round", "mortar", 0f, 0f),
         BOMB("gravity_bomb", "gripen", 0f, 0f);
 
@@ -67,6 +68,9 @@ public final class CruiseMissileRenderer<T extends CruiseMissileEntity>
                 } else if (ballistic.isClientShell()) {
                     if (ballistic.isClientThermite()) {
                         return ballistic.isClientMortarRound() ? THERMITE_ROUND : THERMITE_SHELL;
+                    }
+                    if (ballistic.isClientMineShell()) {
+                        return MINE_SHELL;
                     }
                     return ballistic.isClientMortarRound() ? MORTAR_ROUND : SHELL;
                 } else if (!ballistic.isClientHeavyBallistic()) {

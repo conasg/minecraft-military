@@ -27,5 +27,7 @@ public enum WarheadType {
     /** Tactical nuclear detonation (surface, airburst, EMP, salted, or neutron). */
     NUCLEAR,
     /** Bursts into burning pieces of magnesium and thermite. */
-    THERMITE
+    THERMITE,
+    /** Opens in the air and scatters {@code submunitions} small anti-tank mines, which lie there and wait. */
+    MINES
 }

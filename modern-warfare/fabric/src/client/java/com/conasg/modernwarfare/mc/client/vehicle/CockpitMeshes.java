@@ -519,6 +519,7 @@ final class CockpitMeshes {
             case ARMOUR_PIERCING, FLAK_PIERCING -> "AP";
             case EXPLOSIVE, HOWITZER, FLAK -> "HE";
             case THERMITE -> "INC";
+            case MINES -> "MINE";
             case BULLET -> "MG";
             case MISSILE -> "TOW";
             default -> kind.name();

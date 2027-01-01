@@ -222,7 +222,7 @@ public final class Vehicles {
                     new TrackSpec.Roller(-1.29, 1.02, 0.08), new TrackSpec.Roller(-3.24, 0.74, 0.28)), 82, 0.06)),
             Optional.empty(),
             Optional.of(new TurretSpec(new Vec3(0, 1.80, -1.45), new Vec3(0, 0.60, 1.60), 7.55, new Vec3(-0.70, 1.32, 1.20),
-                    -2.5, -2.5, 65, 18, 12, 1, 2, List.of(1, 2, 3, 4), Map.of(ShellKind.HOWITZER, 48, ShellKind.THERMITE, 12),
+                    -2.5, -2.5, 65, 18, 12, 1, 2, List.of(1, 2, 3, 4), Map.of(ShellKind.HOWITZER, 48, ShellKind.THERMITE, 12, ShellKind.MINES, 12),
                     0, Optional.of(new LoaderSpec(List.of(3, 4), 120, 60, new Vec3(0.34, 0.10, -0.75), new Vec3(0, 0, -0.85))), 0.45,
                     Vec3.ZERO, 1, Optional.empty(), Optional.of(PZH_GUN))),
             new Fittings(List.of(lamp(1.30, 1.50, 3.36, 0.085), lamp(-1.30, 1.50, 3.36, 0.085)),

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:shell_scatters_mines",
+  "environment": "modern_warfare:charge_shell_scatters_mines",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 400,
+  "sky_access": true
+}

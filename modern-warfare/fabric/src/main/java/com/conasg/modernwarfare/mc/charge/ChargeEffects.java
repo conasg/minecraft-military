@@ -27,6 +27,7 @@ final class ChargeEffects {
     private static final double TOGETHER = 3;
     /** Kilograms of TNT. */
     private static final double TANK_MINE = 8;
+    private static final double SMALL_TANK_MINE = 3;
     private static final double FOOT_MINE = 0.2;
     private static final double CLAYMORE = 0.4;
     private static final double LUMP = 2.5;
@@ -66,6 +67,7 @@ final class ChargeEffects {
                 setOffNeighbours(level, charge);
                 OverpressureBridge.detonateCharge(level, at.x, at.y, at.z, FOOT_MINE);
             }
+            case SCATTERED_MINE -> OverpressureBridge.detonateCharge(level, at.x, at.y, at.z, SMALL_TANK_MINE);
             case CLAYMORE -> {
                 spray(level, charge);
                 OverpressureBridge.detonateCharge(level, at.x, at.y + 0.2, at.z, CLAYMORE);

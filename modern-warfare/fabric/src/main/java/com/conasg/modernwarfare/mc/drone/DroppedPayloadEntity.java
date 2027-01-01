@@ -79,15 +79,9 @@ public final class DroppedPayloadEntity extends Entity {
                 return;
             }
         }
-        boolean struck = false;
-        for (VehicleEntity vehicle : level().getEntitiesOfClass(VehicleEntity.class, getBoundingBox().expandTowards(Conv.mc(going)).inflate(1.5))) {
-            com.conasg.modernwarfare.core.math.Vec3 moving = vehicle.state().velocity().scale(1 / 20.0);
-            HullShape.Hit hit = HullShape.sweep(vehicle.spec(), vehicle.state(), Conv.core(position()), going.sub(moving), getBbWidth() / 2, getBbHeight());
-            if (hit != null) {
-                struck = true;
-                going = Throw.bounce(going.sub(moving), hit.out()).add(moving);
-            }
-        }
+        com.conasg.modernwarfare.core.math.Vec3 clear = offVehicles(this, going);
+        boolean struck = !clear.equals(going);
+        going = clear;
         Vec3 wanted = Conv.mc(going);
         struck |= payload.goesOffOnLanding() && meetsSomebody(wanted);
         Vec3 before = position();
@@ -100,6 +94,19 @@ public final class DroppedPayloadEntity extends Entity {
                 leave(level, payload);
             }
         }
+    }
+
+    /** Where something that falls goes on to if there is a vehicle in its way: off its hull. */
+    public static com.conasg.modernwarfare.core.math.Vec3 offVehicles(Entity falling, com.conasg.modernwarfare.core.math.Vec3 wanted) {
+        com.conasg.modernwarfare.core.math.Vec3 going = wanted;
+        for (VehicleEntity vehicle : falling.level().getEntitiesOfClass(VehicleEntity.class, falling.getBoundingBox().expandTowards(Conv.mc(going)).inflate(1.5))) {
+            com.conasg.modernwarfare.core.math.Vec3 moving = vehicle.state().velocity().scale(1 / 20.0);
+            HullShape.Hit hit = HullShape.sweep(vehicle.spec(), vehicle.state(), Conv.core(falling.position()), going.sub(moving), falling.getBbWidth() / 2, falling.getBbHeight());
+            if (hit != null) {
+                going = Throw.bounce(going.sub(moving), hit.out()).add(moving);
+            }
+        }
+        return going;
     }
 
     private boolean meetsSomebody(Vec3 going) {

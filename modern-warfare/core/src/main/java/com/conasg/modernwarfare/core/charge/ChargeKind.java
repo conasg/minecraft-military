@@ -7,7 +7,9 @@ public enum ChargeKind {
     ANTI_TANK_MINE(0.32, 0.12, true),
     ANTI_PERSONNEL_MINE(0.17, 0.11, true),
     CLAYMORE(0.24, 0.30, false),
-    C4(0.17, 0.12, false);
+    C4(0.17, 0.12, false),
+    /** From a howitzer shell. Small, but enough for a track. It is never laid by hand, buried or picked up. */
+    SCATTERED_MINE(0.18, 0.13, true);
 
     /** Ticks after it is laid before anything can set it off by touching it. */
     public static final int ARMS = 60;
@@ -33,7 +35,12 @@ public enum ChargeKind {
         return height;
     }
 
-    /** Whether it can be dug into the ground, and goes off when stepped on or driven over. */
+    /** Whether it came out of a shell. */
+    public boolean isScattered() {
+        return this == SCATTERED_MINE;
+    }
+
+    /** Whether it goes off when stepped on or driven over. All but scattered ones can be dug into the ground. */
     public boolean isMine() {
         return buried;
     }

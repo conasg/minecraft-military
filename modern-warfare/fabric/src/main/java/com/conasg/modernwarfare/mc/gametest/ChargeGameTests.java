@@ -1,5 +1,8 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import com.conasg.modernwarfare.core.charge.Burial;
 import com.conasg.modernwarfare.core.charge.ChargeKind;
 import com.conasg.modernwarfare.core.vehicle.VehicleSpec;
@@ -262,5 +265,75 @@ public final class ChargeGameTests {
             player.discard();
             truck.discard();
         }).thenSucceed();
+    }
+
+    private static List<ChargeEntity> scattered(GameTestHelper helper) {
+        return helper.getLevel().getEntitiesOfClass(ChargeEntity.class, helper.getBounds().inflate(14, 40, 14), mine -> mine.kind() == ChargeKind.SCATTERED_MINE);
+    }
+
+    /** All come down, lie there, and only go once their time is up. */
+    public void shellScattersMines(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Vec3 burst = helper.absoluteVec(new Vec3(4, 20, 4));
+        helper.startSequence().thenIdle(5).thenExecute(() -> com.conasg.modernwarfare.mc.ImpactEffects.apply(level,
+                com.conasg.modernwarfare.core.warhead.ImpactReport.mines(Conv.core(burst), 2, 5, new com.conasg.modernwarfare.core.math.Vec3(60, -60, 0))))
+                .thenIdle(70).thenExecute(() -> {
+                    List<ChargeEntity> mines = scattered(helper);
+                    check(mines.size() == 5 && mines.stream().allMatch(Entity::onGround), "five on the ground, not " + mines);
+                    check(mines.stream().allMatch(mine -> mine.position().subtract(burst).horizontalDistance() < 3.5), "right below where it opened: " + mines);
+                    ServerPlayer player = GameTestFixtures.connectedPlayer(helper);
+                    player.setShiftKeyDown(true);
+                    mines.getFirst().interact(player, InteractionHand.MAIN_HAND, mines.getFirst().position());
+                    check(!mines.getFirst().isRemoved() && player.getInventory().isEmpty(), "nobody picks one up");
+                    player.discard();
+                }).thenIdle(50).thenExecute(() -> {
+                    List<ChargeEntity> mines = scattered(helper);
+                    OverpressureBridge.detonateCharge(level, mines.getFirst().getX(), mines.getFirst().getY() + 1, mines.getFirst().getZ(), 3);
+                }).thenIdle(30).thenExecute(() -> {
+                    check(scattered(helper).size() < 5, "once armed, an explosion clears them");
+                    scattered(helper).forEach(Entity::discard);
+                    ChargeEntity.scatter(level, burst.add(0, -12, 0), Vec3.ZERO, level.getGameTime() + 60);
+                }).thenIdle(50).thenExecute(() -> {
+                    check(scattered(helper).size() == 1, "still there");
+                    // As when the world is closed and opened again
+                    ChargeEntity before = scattered(helper).getFirst();
+                    var saved = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+                    before.saveWithoutId(saved);
+                    before.discard();
+                    ChargeEntity after = ChargeEntity.scatter(level, before.position(), Vec3.ZERO, Long.MAX_VALUE);
+                    after.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), saved.buildResult()));
+                    check(after.kind() == ChargeKind.SCATTERED_MINE, "still the same kind");
+                })
+                .thenIdle(20).thenExecute(() -> check(scattered(helper).isEmpty(), "its time is up")).thenSucceed();
+    }
+
+    /** One that comes down on a vehicle rolls off it, and one under a track goes off. */
+    public void scatteredMineStopsATank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 8; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        VehicleEntity tank = VehicleEntity.create(level, Vehicles.BRADLEY);
+        if (tank == null) {
+            throw assertFail("there should be such a vehicle");
+        }
+        tank.park(helper.absoluteVec(new Vec3(4, 1, 4)), 0.0f);
+        level.addFreshEntity(tank);
+        long late = level.getGameTime() + 4000;
+        ChargeEntity[] mine = new ChargeEntity[1];
+        helper.startSequence().thenIdle(15).thenExecute(() -> mine[0] = ChargeEntity.scatter(level, tank.position().add(0, 9, 0), Vec3.ZERO, late))
+                .thenIdle(50).thenExecute(() -> {
+                    check(!mine[0].isRemoved() && mine[0].getY() > tank.getY() + 1, "it should be stopped by the roof, not at " + (mine[0].getY() - tank.getY()));
+                    check(tank.damage().isUnhurt(), "and do nothing there");
+                    mine[0].discard();
+                    var wheel = tank.state().toWorld(tank.spec().wheels().getFirst().hub());
+                    mine[0] = ChargeEntity.scatter(level, new Vec3(wheel.x(), tank.getY() + 0.02, wheel.z()), Vec3.ZERO, late);
+                }).thenIdle(30).thenExecute(() -> check(!mine[0].isRemoved(), "not armed yet"))
+                .thenIdle(60).thenExecute(() -> {
+                    check(mine[0].isRemoved() && !tank.damage().isUnhurt(), "it should go off under the track");
+                    tank.discard();
+                }).thenSucceed();
     }
 }

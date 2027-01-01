@@ -1613,9 +1613,9 @@ public class VehicleGameTests {
             crew.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             sit(crew, gun, 1);
             FirePayloads.Status first = FirePayloads.answer(crew, ask(Order.TARGET, target));
-            check(!first.burns() && first.rockets() == 0 && first.snag() == RocketLauncher.Snag.EMPTY, "explosive shells are chosen first, and there are none");
+            check(first.round() == ShellKind.HOWITZER && first.rockets() == 0 && first.snag() == RocketLauncher.Snag.EMPTY, "explosive shells are chosen first, and there are none");
             FirePayloads.Status changed = FirePayloads.answer(crew, ask(Order.CHANGE_ROUND, target));
-            check(changed.burns() && changed.rockets() == 3 && changed.tubes() == 12, "now the other kind, not " + changed);
+            check(changed.round() == ShellKind.THERMITE && changed.rockets() == 3 && changed.tubes() == 12, "now the other kind, not " + changed);
             FirePayloads.answer(crew, ask(Order.LAY, target));
         }).thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE, "still not ready"))
                 .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ONE, target)))
@@ -1628,7 +1628,9 @@ public class VehicleGameTests {
                 }).thenExecute(() -> {
                     check(turret.gun().rounds(ShellKind.THERMITE) == 2, "out of its own rack");
                     gun.work(crew, VehiclePayloads.Control.SHELLS);
-                    check(turret.gun().chosen() == ShellKind.HOWITZER, "the switch changes back");
+                    check(turret.gun().chosen() == ShellKind.MINES, "the switch goes on to the mines");
+                    gun.work(crew, VehiclePayloads.Control.SHELLS);
+                    check(turret.gun().chosen() == ShellKind.HOWITZER, "and back to the first");
                     crew.discard();
                     gun.discard();
                 }).thenSucceed();

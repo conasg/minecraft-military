@@ -3,7 +3,9 @@ package com.conasg.modernwarfare.mc.charge;
 import com.conasg.modernwarfare.core.charge.Burial;
 import com.conasg.modernwarfare.core.charge.ChargeKind;
 import com.conasg.modernwarfare.core.charge.Tread;
+import com.conasg.modernwarfare.core.grenade.Throw;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.drone.DroppedPayloadEntity;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.core.physics.BlastPhysics;
@@ -11,6 +13,7 @@ import com.conasg.overpressure.core.spec.BlastSpec;
 import com.conasg.overpressure.mc.api.BlastReceiver;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -60,6 +63,7 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
     private static final EntityDataAccessor<Float> DATA_WIRE = SynchedEntityData.defineId(ChargeEntity.class, EntityDataSerializers.FLOAT);
 
     private static final double LONGEST_WIRE = 5;
+    private static final double SEEN_FROM = 128;
     static final double WIRE_HEIGHT = 0.22;
     /** Nothing lighter than a cat sets off a mine, going by its size. */
     private static final double HEAVY_ENOUGH = 0.3;
@@ -68,6 +72,8 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
     private static final int LOOKS_FOR_ITS_VEHICLE = 100;
 
     private int arms = ChargeKind.ARMS;
+    /** When a scattered mine clears itself away, by the clock of the world. */
+    private long until;
     /** Ticks until it goes off, or -1. */
     private int fuse = -1;
     /** Whose detonator sets it off. */
@@ -91,6 +97,17 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
         BlockState under = level.getBlockState(BlockPos.containing(at.subtract(out.scale(0.1))));
         level.playSound(null, at.x, at.y, at.z, under.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.6f, 1.2f);
         return charge;
+    }
+
+    /** One of the mines out of a shell, on its way down. */
+    public static ChargeEntity scatter(ServerLevel level, Vec3 from, Vec3 velocity, long until) {
+        ChargeEntity mine = make(level, ChargeKind.SCATTERED_MINE, new Vec3(0, 1, 0), null);
+        mine.setPos(from);
+        mine.setDeltaMovement(velocity);
+        mine.setYRot(level.getRandom().nextFloat() * 360);
+        mine.until = until;
+        level.addFreshEntity(mine);
+        return mine;
     }
 
     static void stick(ServerLevel level, ChargeKind kind, VehicleEntity vehicle, VehicleEntity.Touch touch, Player by) {
@@ -162,10 +179,19 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
         if (isStuck()) {
             ride();
         }
+        if (kind().isScattered()) {
+            fall();
+        }
         if (!(level() instanceof ServerLevel level) || isRemoved()) {
             return;
         }
-        if (!isStuck()) {
+        if (kind().isScattered()) {
+            if (level.getGameTime() >= until) {
+                level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.1, getZ(), 6, 0.05, 0.05, 0.05, 0.01);
+                discard();
+                return;
+            }
+        } else if (!isStuck()) {
             rest(level);
         }
         if (fuse >= 0) {
@@ -179,6 +205,25 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
         } else {
             feel(level);
         }
+    }
+
+    /** In every game alike, so that it falls smoothly. It is only armed once it lies on the ground. */
+    private void fall() {
+        if (onGround()) {
+            setDeltaMovement(0, -0.04, 0);
+            move(MoverType.SELF, getDeltaMovement());
+            return;
+        }
+        arms = ChargeKind.ARMS;
+        Vec3 going = Conv.mc(DroppedPayloadEntity.offVehicles(this, Throw.fall(Conv.core(getDeltaMovement()), isInWater())));
+        move(MoverType.SELF, going);
+        setDeltaMovement(horizontalCollision ? new Vec3(0, going.y, 0) : going);
+    }
+
+    /** The game hides anything this small from 16 blocks on, and nobody would see them rain down. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return kind().isScattered() ? distance < SEEN_FROM * SEEN_FROM : super.shouldRenderAtSqrDistance(distance);
     }
 
     private void ride() {
@@ -224,7 +269,7 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
             for (VehicleEntity vehicle : level.getEntitiesOfClass(VehicleEntity.class, getBoundingBox().inflate(0.5, 1, 0.5))) {
                 int wheel = Tread.over(vehicle.spec(), vehicle.state(), Conv.core(position()), kind.radius(), 0.05);
                 if (wheel >= 0) {
-                    vehicle.mined(level, wheel, kind == ChargeKind.ANTI_TANK_MINE);
+                    vehicle.mined(level, wheel, kind != ChargeKind.ANTI_PERSONNEL_MINE);
                     ChargeEffects.goOff(level, this);
                     return;
                 }
@@ -260,6 +305,15 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 where) {
         ItemStack held = player.getItemInHand(hand);
+        if (kind().isScattered()) {
+            if (!held.isEmpty() && !held.is(ItemTags.SHOVELS)) {
+                return InteractionResult.PASS;
+            }
+            if (!level().isClientSide()) {
+                say(player, "scattered");
+            }
+            return InteractionResult.SUCCESS;
+        }
         boolean shovel = held.is(ItemTags.SHOVELS) && kind().isMine();
         boolean string = held.is(Items.STRING) && kind() == ChargeKind.CLAYMORE && wire() <= 0;
         boolean detonator = held.is(ModernWarfareRegistries.DETONATOR);
@@ -330,6 +384,7 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
             case ANTI_PERSONNEL_MINE -> ModernWarfareRegistries.ANTI_PERSONNEL_MINE;
             case CLAYMORE -> ModernWarfareRegistries.CLAYMORE;
             case C4 -> ModernWarfareRegistries.C4;
+            case SCATTERED_MINE -> ModernWarfareRegistries.HOWITZER_MINE_SHELL;
         };
     }
 
@@ -385,6 +440,9 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
 
     @Override
     public void receiveBlast(ServerLevel level, BlastSpec blast, double openness) {
+        if (kind().isScattered() && arms > 0) {
+            return; // or the charge that opens the shell would set off all that is in it
+        }
         double away = Math.max(0.3, position().distanceTo(new Vec3(blast.origin().x(), blast.origin().y(), blast.origin().z())));
         if (BlastPhysics.peakOverpressureKPa(blast, away) * openness > SYMPATHETIC) {
             goOffSoon();
@@ -412,6 +470,7 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
         entityData.set(DATA_SPOT, vector(in, "Spot"));
         arms = in.getIntOr("Arms", 0);
         fuse = in.getIntOr("Fuse", -1);
+        until = in.getLongOr("Until", 0);
         linked = in.read("Linked", UUIDUtil.CODEC).orElse(null);
         vehicleId = in.read("Vehicle", UUIDUtil.CODEC).orElse(null);
     }
@@ -425,6 +484,7 @@ public final class ChargeEntity extends Entity implements BlastReceiver {
         store(out, "Spot", spot());
         out.putInt("Arms", arms);
         out.putInt("Fuse", fuse);
+        out.putLong("Until", until);
         out.storeNullable("Linked", UUIDUtil.CODEC, linked);
         VehicleEntity vehicle = vehicle();
         out.storeNullable("Vehicle", UUIDUtil.CODEC, vehicle == null ? vehicleId : vehicle.getUUID());

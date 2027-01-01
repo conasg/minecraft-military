@@ -9,6 +9,7 @@ import com.conasg.modernwarfare.mc.effects.BlastEffects;
 import com.conasg.modernwarfare.mc.effects.BunkerBusterEffects;
 import com.conasg.modernwarfare.mc.effects.ChemicalEffects;
 import com.conasg.modernwarfare.mc.effects.ClusterEffects;
+import com.conasg.modernwarfare.mc.effects.MineEffects;
 import com.conasg.modernwarfare.mc.effects.NapalmEffects;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.overpressure.core.physics.BlastPhysics;
@@ -134,6 +135,7 @@ public final class ImpactEffects {
             case CLUSTER -> ClusterEffects.apply(level, report);
             case NAPALM -> NapalmEffects.apply(level, report);
             case THERMITE -> OverpressureBridge.detonateThermite(level, x, y, z, report.power());
+            case MINES -> MineEffects.scatter(level, x, y, z, report.submunitions(), report.radius());
             case THERMOBARIC -> OverpressureBridge.detonateThermobaric(level, report);
             case NUCLEAR -> OverpressureBridge.detonateNuclear(level, report);
         }

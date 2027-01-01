@@ -43,7 +43,21 @@ Right click lays them. Three seconds later they are armed. Sneaking and using an
 
 Both mines can also be dropped by a [bomber drone](#bomber-drone).
 
-Left for later: shells that scatter them, and finding them with a detector.
+Left for later: finding them with a detector.
+
+## Mine shells
+
+For the Panzerhaubitze. Two are made from one anti-tank mine, steel, copper and propellant.
+
+- **Over the target:** the shell opens 40 blocks up and drops nine small anti-tank mines, which cover about 10 blocks to every side. Three
+  seconds after landing they are armed.
+- **How well that works:** somebody who drives straight through without looking hits a mine about every second time with one shell, and nearly
+  always with three. The mines lie on top of the ground and have a yellow band, so a careful driver gets round them.
+- **What one does:** the same to a vehicle as an anti-tank mine laid by hand, with a smaller explosion. Feet never set it off.
+- **Clearing them:** they cannot be buried or picked up. Shots and explosions set them off. After one day of the game (20 minutes) they are gone
+  by themselves.
+- Roofs and vehicles stop them on their way down. One that lies on a vehicle does nothing to it.
+- **On the ground:** a shell that the howitzer fires straight drops its mines where it strikes.
 
 ## Barbed wire and tank traps
 | Block | On foot | Vehicles |

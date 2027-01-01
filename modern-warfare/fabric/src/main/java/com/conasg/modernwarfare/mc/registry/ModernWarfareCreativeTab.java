@@ -114,6 +114,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.SABOT_ROUND,
                 ModernWarfareRegistries.HOWITZER_SHELL,
                 ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL,
+                ModernWarfareRegistries.HOWITZER_MINE_SHELL,
                 ModernWarfareRegistries.MORTAR,
                 ModernWarfareRegistries.MORTAR_ROUND,
                 ModernWarfareRegistries.MORTAR_INCENDIARY_ROUND,

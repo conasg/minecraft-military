@@ -629,6 +629,8 @@ public final class ModernWarfareRegistries {
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.HOWITZER));
     public static final Item HOWITZER_INCENDIARY_SHELL = registerItem("howitzer_incendiary_shell",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.THERMITE));
+    public static final Item HOWITZER_MINE_SHELL = registerItem("howitzer_mine_shell",
+            props -> new ShellBoxItem(props.stacksTo(16), ShellKind.MINES));
     /** What goes into {@link #HOWITZER_INCENDIARY_SHELL} and {@link #MORTAR_INCENDIARY_ROUND}. */
     public static final Item MAGNESIUM_THERMITE = registerItem("magnesium_thermite", Item::new);
     /** Folded up; it is set down on the ground and picked up again. */

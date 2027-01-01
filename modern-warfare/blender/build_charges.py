@@ -43,6 +43,7 @@ def paint() -> Sheet:
     s.region("board", 96, 96, 24, 16, "2d3a33", 0.03).rect(3, 3, 8, 5, "14201a").rect(14, 4, 3, 3, "c0392b").rect(3, 11, 16, 1, "7d8a80")
     s.region("red", 80, 112, 8, 8, "b5352b", 0.03)
     s.region("blue", 88, 112, 8, 8, "35589c", 0.03)
+    s.region("warns", 96, 112, 24, 8, "c9b03a", 0.03).cols(range(0, 24, 4), 0.35)
     return s
 
 
@@ -55,6 +56,17 @@ def tank_mine(s: Sheet) -> Part:
     p.lathe([("dark", [(0.030, 0.114), (0.026, 0.120)])], sides=8)
     p.disc("steel", 0.026, 0.120, sides=8)
     p.box((-0.345, 0.045, -0.055), (-0.318, 0.060, 0.055), "steel")
+    return p
+
+
+def scattered_mine(s: Sheet) -> Part:
+    """Out of a howitzer shell: a squat drum, with a bright band so that a careful driver sees it."""
+    p = Part("scattered_mine", s)
+    p.lathe([("foot_side", [(0.165, 0.0), (0.180, 0.014), (0.180, 0.100), (0.165, 0.114)])], sides=12)
+    p.lathe([("warns", [(0.182, 0.045), (0.182, 0.070)])], sides=12)
+    p.disc("foot_top", 0.165, 0.114, sides=12)
+    p.lathe([("dark", [(0.040, 0.114), (0.034, 0.130)])], sides=8)
+    p.disc("steel", 0.034, 0.130, sides=8)
     return p
 
 
@@ -141,7 +153,7 @@ def main() -> None:
     new_scene()
     s = paint()
     image = material(s.save(ASSETS / "textures" / "entity" / "charges.png"))
-    for i, part in enumerate((tank_mine(s), foot_mine(s), claymore(s), c4(s))):
+    for i, part in enumerate((tank_mine(s), foot_mine(s), claymore(s), c4(s), scattered_mine(s))):
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
         place(part, image, Matrix.Translation((i * 0.62 - 0.93, 0, 0)))
         place(part, image, Matrix.Translation((i * 0.62 - 0.93, 0, -0.9)) @ Matrix.Rotation(math.pi, 4, "Y"))

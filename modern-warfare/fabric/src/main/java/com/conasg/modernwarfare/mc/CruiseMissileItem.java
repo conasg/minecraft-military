@@ -87,6 +87,8 @@ public class CruiseMissileItem extends Item {
             return MortarEntity.warhead(true);
         } else if (stack.is(ModernWarfareRegistries.HOWITZER_INCENDIARY_SHELL)) {
             return VehicleHowitzer.warhead(ShellKind.THERMITE);
+        } else if (stack.is(ModernWarfareRegistries.HOWITZER_MINE_SHELL)) {
+            return VehicleHowitzer.warhead(ShellKind.MINES);
         }
         return stack.getItem() instanceof CruiseMissileItem missile ? missile.createWarhead() : new MarkerWarhead();
     }
