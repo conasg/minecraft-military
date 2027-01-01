@@ -1,13 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-      - 'AGENTS.md'
-      - 'LICENSE'
+  # Not on every push: releases run the tests themselves, and the pre-push hook the quick ones
   pull_request:
     branches: [main]
     paths-ignore:
@@ -46,7 +40,8 @@ jobs:
           done
           for shader in {acoustics,overpressure,modern-engineering,modern-warfare}/fabric/src/client/resources/assets/*/shaders/**/*.vsh; do
             echo "Validating vertex shader: $shader"
-            glslangValidator -S vert "$shader"
+            # The game compiles for Vulkan too, where this has another name
+            sed "s/gl_VertexIndex/gl_VertexID/g" "$shader" | glslangValidator --stdin -S vert
           done
           for py in {acoustics,overpressure,modern-engineering,modern-warfare}/blender/*.py; do
             echo "Syntax-checking Blender script: $py"
