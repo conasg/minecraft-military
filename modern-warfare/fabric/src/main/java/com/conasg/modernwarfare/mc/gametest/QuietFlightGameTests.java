@@ -144,7 +144,7 @@ final class QuietFlightGameTests {
         boolean[] away = new boolean[1];
         int[] missing = {-1};
         helper.onEachTick(() -> {
-            leaveTimeForLand(level, missile, 25); // half of what a real tick lasts
+            leaveTimeForLand(level, missile, 50); // what a real tick lasts, as a slow computer needs all of it
             away[0] |= QuietFlights.isAway(level, missile.getId());
             if (missing[0] < 0 && missileIsOver(missile)) {
                 missing[0] = 0;

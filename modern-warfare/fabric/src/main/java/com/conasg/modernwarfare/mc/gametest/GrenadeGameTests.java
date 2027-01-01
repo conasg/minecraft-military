@@ -18,6 +18,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -125,8 +126,9 @@ public final class GrenadeGameTests {
         floor(helper);
         wall(helper, 5);
         helper.setBlock(new BlockPos(1, 5, 4), Blocks.STONE);
-        Zombie open = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(1, 1, 4));
-        Zombie covered = helper.spawn(EntityTypes.ZOMBIE, new BlockPos(7, 1, 4));
+        // Husks, as an ordinary zombie that steps out from under the roof burns in the sun
+        Husk open = helper.spawn(EntityTypes.HUSK, new BlockPos(1, 1, 4));
+        Husk covered = helper.spawn(EntityTypes.HUSK, new BlockPos(7, 1, 4));
         GrenadeEntity grenade = put(helper, GrenadeKind.FLASHBANG, 3.5, 4.5);
         open.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, grenade.position());
         Vec3[] stood = new Vec3[1];
