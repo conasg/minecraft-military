@@ -410,6 +410,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The mod Entity Culling neither draws nor moves what the player cannot see. `HiddenThings` exempts all our entities and block entities by their namespace, and lifts it for everything while a camera screen is live. Draw blocks for a camera inside `HiddenThings.drawAll`.
 - Anything new that is sent to players by distance needs the same treatment as `PlayerListMixin` or `RemoteViews`.
 
+## Simple Voice Chat
+- `SvcRadioPlugin` is compiled against stand-ins in `src/voicechatStub`, as the real mod is not in the build. They must have the same parents, type parameters and methods as the real classes, or the game does not find a method, and only once somebody speaks. No test of ours loads the real mod: after changing either side, compare every call with the real jar (`javap -s`) and run `onMicrophonePacket` with it.
+
 ## Base Station
 - `BaseLink` (`:core`) is the only thing that decides whether a tablet has a link, and `State` what is missing if not. Ask it through `CommsWorldRegistry.linkToBase`. Nothing else may give a link: no relay, radar or monitor alone.
 - `BaseStationBlockEntity` finds its antennas and tells `RadioRegistry` once a second how it stands, so links work with its land unloaded. `LinkText` is what the tablet says. The model comes from `build_base_station.py`.
