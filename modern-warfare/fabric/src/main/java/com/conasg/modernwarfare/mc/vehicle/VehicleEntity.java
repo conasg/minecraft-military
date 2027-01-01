@@ -2486,7 +2486,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         boolean armoured = spec.fittings().armoured();
         LivingEntity behind = inLine(start, along, !armoured);
         if (behind != null) {
-            behind.hurtServer(level, source, (float) kind.onBodies());
+            if (behind instanceof Player player) {
+                Shells.wound(level, player, kind, source, at, way);
+            } else {
+                behind.hurtServer(level, source, (float) kind.onBodies());
+            }
         }
         if (kind.blasts()) {
             jetTick = tickCount;

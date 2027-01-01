@@ -5,6 +5,10 @@
     "modern_warfare:shell_burst",
     "modern_warfare:bullet",
     "modern_warfare:gunshot",
-    "modern_warfare:tow"
+    "modern_warfare:tow",
+    "modern_warfare:gunshot_wound",
+    "modern_warfare:bullet_wound",
+    "modern_warfare:shell_wound",
+    "modern_warfare:tow_wound"
   ]
 }

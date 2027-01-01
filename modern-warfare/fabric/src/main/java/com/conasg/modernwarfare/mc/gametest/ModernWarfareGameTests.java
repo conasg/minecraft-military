@@ -83,6 +83,8 @@ public final class ModernWarfareGameTests {
         reg("team_uniforms", teamGameTests::uniforms);
         GunGameTests gunGameTests = new GunGameTests();
         reg("gun_rifle_hits", gunGameTests::rifleHits);
+        reg("gun_hurts_by_where_it_strikes", gunGameTests::gunshotsHurtByWhereTheyStrike);
+        reg("gun_cannon_rounds_kill_through_armour", gunGameTests::cannonRoundsKillThroughArmour);
         reg("gun_rifle_keeps_its_rate", gunGameTests::rifleKeepsItsRate);
         reg("gun_rifle_reloads", gunGameTests::rifleReloads);
         reg("gun_machine_gun_fires", gunGameTests::machineGunFires);

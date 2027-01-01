@@ -14,6 +14,11 @@ import java.util.List;
 public record BodyPose(List<Vec3> at, List<Quat> turn) {
 
     private static final Vec3 X = new Vec3(1, 0, 0);
+    private static final List<BodyPart> WORST_FIRST = List.of(BodyPart.HEAD, BodyPart.TORSO, BodyPart.RIGHT_ARM, BodyPart.LEFT_ARM,
+            BodyPart.RIGHT_LEG, BodyPart.LEFT_LEG);
+    /** How far a bullet goes on through a body, in blocks. */
+    private static final double THROUGH = 0.6;
+    private static final Vec3 NEAR = new Vec3(0.1, 0.02, 0.32);
 
     public BodyPose {
         at = List.copyOf(at);
@@ -103,6 +108,28 @@ public record BodyPose(List<Vec3> at, List<Quat> turn) {
         return first;
     }
 
+    /**
+     * Where a bullet does its worst on the way from one point to another. It goes through an arm into the chest behind it. If it
+     * passes close by, it counts as a hit on what it passed in front of or behind, as the game's own box is deeper than a body.
+     */
+    public BodyPart worst(Vec3 from, Vec3 to) {
+        for (Vec3 wider : new Vec3[] {Vec3.ZERO, NEAR}) {
+            double depth = THROUGH / from.distance(to);
+            double first = Double.POSITIVE_INFINITY;
+            for (BodyPart part : BodyPart.values()) {
+                first = Math.min(first, struck(part, wider, from, to));
+            }
+            if (first <= 1) {
+                for (BodyPart part : WORST_FIRST) {
+                    if (struck(part, wider, from, to) <= Math.min(1, first + depth)) {
+                        return part;
+                    }
+                }
+            }
+        }
+        return BodyPart.TORSO;
+    }
+
     /** What share of the way from one point to another meets the body, or infinity. */
     public double struck(Vec3 from, Vec3 to) {
         double nearest = Double.POSITIVE_INFINITY;
@@ -113,8 +140,12 @@ public record BodyPose(List<Vec3> at, List<Quat> turn) {
     }
 
     private double struck(BodyPart part, Vec3 from, Vec3 to) {
+        return struck(part, Vec3.ZERO, from, to);
+    }
+
+    private double struck(BodyPart part, Vec3 wider, Vec3 from, Vec3 to) {
         Quat back = turn(part).inverse();
-        Vec3 h = part.half();
+        Vec3 h = part.half().add(wider);
         return new com.conasg.modernwarfare.core.vehicle.Box(-h.x(), -h.y(), -h.z(), h.x(), h.y(), h.z())
                 .enteredAt(back.rotate(from.sub(at(part))), back.rotate(to.sub(from)));
     }

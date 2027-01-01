@@ -62,7 +62,8 @@ The models are ones that many European armies carry. In the game they have plain
 |---|---|---|---|
 | Rounds | 30, 5.56 mm. Loose rounds go in by themselves with a reload | 200 of the same, in a belt | 20, 7.62 mm |
 | Fires | Single shots or 10 a second (`B`) | 13 a second, never single shots | One shot for each pull, at most 5 a second |
-| Hurts | 7, or 14 in the head. A player without armour falls to three hits | The same | 12, or 24 in the head. A player without armour falls to two hits, or to one in the head |
+| Hurts a creature | 7, or 14 in the head | The same | 12, or 24 in the head |
+| Hurts a player without armour | 12 in the chest, 5 in an arm or a leg. One in the head kills | The same | One in the chest or the head kills. 8 in an arm or a leg |
 | Goes through | One plank or one body. Not stone | The same | Two planks or two bodies. Not stone |
 | Aimed and still | Hits a player at 100 blocks. Walking, jumping and firing from the hip spoil the aim, crouching helps | Standing, good for about 40 blocks. On a rest, for 200 | Standing, good for about 90 blocks. Crouched, for 200. On a rest, for as far as one can see |
 | Recoil | Each shot lifts the eye. A little over half comes back by itself, the rest has to be pulled down | Hard to hold standing, less than half of that crouched, hardly any on a rest | A strong kick, hardly any on a rest |
@@ -72,6 +73,17 @@ A gun lies on a rest when its owner aims over a block, a wall, a fence or a wind
 line beside the hotbar then says STEADY. It helps the assault rifle too, but the other two need it.
 
 Right click aims, left click fires, `R` reloads, `U` looks the gun over. Pulling the trigger of an empty gun starts a reload too. Night vision and thermal goggles work while aiming.
+
+### Where a shot strikes
+
+Players have 20 health. What a shot does to one depends on the part it strikes, also while they crouch, lie down or fall:
+
+- **Chest:** Body Armour stops most of a bullet, and some 2 or 3 health are lost to the blow. It breaks after about 8 hits from a rifle or 5 from a marksman. After that the chest is open.
+- **Head:** a helmet does the same for 4 hits from a rifle or 3 from a marksman. Without one, any bullet kills.
+- **Arms and legs:** nothing protects them. A hit costs a quarter to under half of all health and never kills somebody who is unhurt.
+- A bullet through an arm goes on into the chest behind it.
+- **Anything larger than a bullet**, such as a Bradley's armour-piercing round, ignores all armour and kills wherever it strikes.
+- Ordinary armour, such as diamond, stops at most 60 % of a bullet, and breaks the same way.
 
 ### The scope
 
@@ -85,7 +97,7 @@ lower left tells how far away somebody is: whoever is as tall as the post with a
 The game does not show most creatures farther than 128 blocks away, however far one zooms. Players can be seen to the edge of
 the land that is shown.
 
-Still to come: a thermal scope.
+Still to come: a thermal scope, and armour-piercing rounds.
 
 ## Anti-Tank Launcher (AT4)
 

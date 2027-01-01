@@ -986,6 +986,7 @@
   "subtitles.modern_warfare.tow_flight": "Missile rushes past",
   "death.attack.modern_warfare.back_blast": "%1$s was caught in the back blast of a launcher",
   "death.attack.modern_warfare.back_blast.player": "%1$s stood behind %2$s's launcher",
+  "tooltip.modern_warfare.stops_bullets": "Stops bullets until it breaks",
   "death.attack.modern_warfare.gunshot": "%1$s was shot",
   "death.attack.modern_warfare.gunshot.player": "%1$s was shot by %2$s",
   "death.attack.modern_warfare.bullet": "%1$s was shot by a machine gun",

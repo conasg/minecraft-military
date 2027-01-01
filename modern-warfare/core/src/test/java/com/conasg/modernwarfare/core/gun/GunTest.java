@@ -45,7 +45,7 @@ class GunTest {
     }
 
     @Test
-    void threeShotsKillAPlayerWithoutArmourAndTwoInTheHead() {
+    void threeShotsKillAZombieAndTwoInTheHead() {
         double hurts = RIFLE.round().onBodies();
         assertTrue(hurts * 3 >= 20 && hurts * 2 < 20);
         assertTrue(hurts * GunKind.HEAD * 2 >= 24, "a pillager too");

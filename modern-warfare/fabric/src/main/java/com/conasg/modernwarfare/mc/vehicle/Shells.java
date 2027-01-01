@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.Wound;
 import com.conasg.modernwarfare.core.ragdoll.BodyPart;
 import com.conasg.modernwarfare.core.ragdoll.BodyPose;
 import com.conasg.modernwarfare.core.vehicle.Box;
@@ -16,13 +17,21 @@ import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
 import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.mc.team.FriendlyFire;
+import com.conasg.modernwarfare.mc.uniform.UniformItem;
 import com.conasg.overpressure.core.world.VoxelMaterial;
 import com.conasg.overpressure.mc.world.BlockMaterialMapper;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -30,9 +39,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
@@ -42,13 +57,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Shells and machine-gun bullets in flight. They are too many and too quick to be entities, so this moves them
@@ -79,6 +87,13 @@ public final class Shells {
     private static final ResourceKey<DamageType> BULLET = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("bullet"));
     private static final ResourceKey<DamageType> GUNSHOT = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("gunshot"));
     private static final ResourceKey<DamageType> JET = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("tow"));
+    /** The same on a player, whose armour {@link Wound} has already counted. */
+    private static final ResourceKey<DamageType> HIT_WOUND = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell_wound"));
+    private static final ResourceKey<DamageType> BULLET_WOUND = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("bullet_wound"));
+    private static final ResourceKey<DamageType> GUNSHOT_WOUND = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("gunshot_wound"));
+    private static final ResourceKey<DamageType> JET_WOUND = ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("tow_wound"));
+    /** How close to the eyes a shot has to pass to strike the head of somebody in a seat. */
+    private static final double SEATED_HEAD = 0.28;
     private static final ResourceKey<DamageType> SPLINTERS =
             ResourceKey.create(Registries.DAMAGE_TYPE, ModernWarfare.id("shell_burst"));
 
@@ -187,7 +202,8 @@ public final class Shells {
     }
 
     static boolean isShot(DamageSource source) {
-        return source.is(HIT) || source.is(BULLET) || source.is(GUNSHOT) || source.is(JET);
+        return source.is(HIT) || source.is(BULLET) || source.is(GUNSHOT) || source.is(JET)
+                || source.is(HIT_WOUND) || source.is(BULLET_WOUND) || source.is(GUNSHOT_WOUND) || source.is(JET_WOUND);
     }
 
     /** Whether a shell from this vehicle stops for something. */
@@ -389,11 +405,65 @@ public final class Shells {
         if (other instanceof VehicleEntity vehicle) {
             return vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
         }
+        if (other instanceof Player player) {
+            wound(shell.level, player, shell.kind, source, where, shell.velocity.normalize());
+            Ragdolls.strike(other, where, shell.velocity.normalize().scale(Math.min(PUSH_MOST, PUSH + shell.kind.onBodies() * PUSH_PER_HURT)));
+            return null;
+        }
         boolean head = shell.kind.isHandheld() && other instanceof LivingEntity body
                 && isHead(body, where, shell.velocity.normalize());
         other.hurtServer(shell.level, source, (float) (shell.kind.onBodies() * (head ? GunKind.HEAD : 1)));
         Ragdolls.strike(other, where, shell.velocity.normalize().scale(Math.min(PUSH_MOST, PUSH + shell.kind.onBodies() * PUSH_PER_HURT)));
         return null;
+    }
+
+    /** A shot strikes a player, in the open or in a seat. What it does depends on where, and on what they wear there. */
+    static void wound(ServerLevel level, Player player, ShellKind kind, DamageSource source, Vec3 where, Vec3 way) {
+        BodyPart part = struckPart(player, where, way);
+        EquipmentSlot slot = part == BodyPart.HEAD ? EquipmentSlot.HEAD : part == BodyPart.TORSO ? EquipmentSlot.CHEST : part.isLeg() ? EquipmentSlot.LEGS : null;
+        ItemStack worn = slot == null ? ItemStack.EMPTY : player.getItemBySlot(slot);
+        Wound wound = Wound.of(kind, part, stops(worn, slot));
+        ResourceKey<DamageType> type = kind.isHandheld() ? GUNSHOT_WOUND : kind == ShellKind.BULLET ? BULLET_WOUND : source.is(JET) ? JET_WOUND : HIT_WOUND;
+        Vec3 from = source.getSourcePosition();
+        boolean hurt = player.hurtServer(level, new ShellDamage(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type),
+                source.getEntity(), from == null ? where : from, kind.blasts()), (float) wound.hurts());
+        if (hurt && wound.wears() > 0 && worn.isDamageableItem()) {
+            worn.hurtAndBreak((int) Math.ceil(worn.getMaxDamage() * wound.wears()), player, slot);
+        }
+    }
+
+    /** What share of a bullet this piece of armour stops. Cloth stops nothing. */
+    private static double stops(ItemStack worn, @Nullable EquipmentSlot slot) {
+        if (slot == null || worn.isEmpty()) {
+            return 0;
+        }
+        if (UniformItem.isUniform(worn)) {
+            return slot == EquipmentSlot.LEGS ? 0 : Wound.PLATE;
+        }
+        double points = worn.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).compute(Attributes.ARMOR, 0, slot);
+        double best = slot == EquipmentSlot.HEAD ? 3 : slot == EquipmentSlot.CHEST ? 8 : 6;
+        return Wound.OTHER_ARMOUR * Math.clamp(points / best, 0, 1);
+    }
+
+    private static BodyPart struckPart(Player player, Vec3 where, Vec3 way) {
+        Vec3 from = where.subtract(way);
+        Vec3 to = where.add(way.scale(1.5));
+        BodyPose pose = Ragdolls.pose(player);
+        if (pose == null && player.isPassenger()) { // what shows of somebody in a seat
+            Vec3 eye = player.getEyePosition();
+            return eye.distanceTo(where.add(way.scale(eye.subtract(where).dot(way)))) < SEATED_HEAD ? BodyPart.HEAD : BodyPart.TORSO;
+        }
+        Vec3 feet = player.position();
+        double yaw = -Math.toRadians(player.yBodyRot);
+        if (pose == null && Lying.is(player)) {
+            pose = BodyPose.lying(Conv.core(feet), yaw);
+        } else if (pose == null) { // somebody who crouches is the same body, pressed together
+            double stretch = player.getDimensions(Pose.STANDING).height() / player.getBbHeight();
+            from = new Vec3(from.x, feet.y + (from.y - feet.y) * stretch, from.z);
+            to = new Vec3(to.x, feet.y + (to.y - feet.y) * stretch, to.z);
+            pose = BodyPose.standing(Conv.core(feet), yaw);
+        }
+        return pose.worst(Conv.core(from), Conv.core(to));
     }
 
     private static boolean isHead(LivingEntity body, Vec3 where, Vec3 way) {

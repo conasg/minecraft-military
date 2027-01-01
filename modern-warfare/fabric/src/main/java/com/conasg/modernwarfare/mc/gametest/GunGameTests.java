@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.gametest;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.SeekerLock;
 import com.conasg.modernwarfare.core.gun.Support;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
@@ -11,6 +12,7 @@ import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.gun.GunRest;
 import com.conasg.modernwarfare.mc.gun.GunSeeker;
 import com.conasg.modernwarfare.mc.vehicle.HunterMissileEntity;
+import com.conasg.modernwarfare.mc.vehicle.Shells;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.core.spec.PlumeSpec;
 import com.conasg.overpressure.mc.engine.OverpressureEngine;
@@ -22,6 +24,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.item.Item;
@@ -103,6 +106,75 @@ public final class GunGameTests {
                     check(lost(covered) <= 0, "stone should stop it");
                     check(GunItem.rounds(player.getMainHandItem()) == 27, "three rounds are gone");
                 }).thenExecute(player::discard).thenSucceed();
+    }
+
+    private static ServerPlayer target(GameTestHelper helper, boolean armoured) {
+        @SuppressWarnings("removal")
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        Vec3 at = helper.absoluteVec(new Vec3(4.5, 1, 4.5));
+        player.teleportTo(at.x, at.y, at.z);
+        player.setYRot(0);
+        player.setYHeadRot(0);
+        player.setYBodyRot(0);
+        if (armoured) {
+            player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModernWarfareRegistries.COMBAT_HELMET));
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModernWarfareRegistries.BODY_ARMOUR));
+            player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModernWarfareRegistries.COMBAT_TROUSERS));
+        }
+        return player;
+    }
+
+    /** From straight ahead of somebody who faces south. */
+    private static void strike(ServerPlayer target, ShellKind kind, double across, double up) {
+        Vec3 from = target.position().add(across, up, 2);
+        Shells.fireByHand(target.level(), target.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(20), e -> e != target).getFirst(), kind, from, new Vec3(0, 0, -1));
+    }
+
+    /** Bullets hurt by where they strike. A plate holds for a while and a helmet too, and a leg never costs a life at once. */
+    public void gunshotsHurtByWhereTheyStrike(GameTestHelper helper) {
+        helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(1, 1, 1));
+        ServerPlayer bare = target(helper, false);
+        ServerPlayer[] armoured = new ServerPlayer[1];
+        ShellKind round = RIFLE.round();
+        helper.startSequence().thenExecute(() -> strike(bare, round, 0.12, 0.3)).thenIdle(3).thenExecute(() -> {
+            check(Math.abs(lost(bare) - round.onBodies() * 0.7) < 0.1, "the leg lost " + lost(bare));
+            strike(bare, round, 0, 1.7);
+        }).thenIdle(3).thenExecute(() -> {
+            check(!bare.isAlive(), "a shot to a bare head should kill");
+            bare.discard();
+            armoured[0] = target(helper, true);
+            strike(armoured[0], round, 0, 1.1);
+        }).thenIdle(3).thenExecute(() -> {
+            check(lost(armoured[0]) > 1 && lost(armoured[0]) < 3, "through the plate came " + lost(armoured[0]));
+            strike(armoured[0], round, 0, 1.7);
+        }).thenIdle(3).thenExecute(() -> {
+            check(armoured[0].isAlive() && lost(armoured[0]) < 7, "the helmet should hold, lost " + lost(armoured[0]));
+            armoured[0].setHealth(20);
+            for (int i = 0; i < 7; i++) { // with the one before, as many as it takes
+                strike(armoured[0], round, 0, 1.1);
+            }
+        }).thenIdle(3).thenExecute(() -> {
+            check(armoured[0].isAlive(), "the plate should hold until it breaks");
+            check(armoured[0].getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "and be gone by now");
+            armoured[0].setHealth(20);
+            strike(armoured[0], round, 0, 1.1);
+            strike(armoured[0], round, 0, 1.1);
+        }).thenIdle(3).thenExecute(() -> {
+            check(!armoured[0].isAlive(), "two in the chest without it");
+            armoured[0].discard();
+        }).thenSucceed();
+    }
+
+    /** What a cannon fires goes through any plate and kills, also in the leg. */
+    public void cannonRoundsKillThroughArmour(GameTestHelper helper) {
+        helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(1, 1, 1));
+        ServerPlayer player = target(helper, true);
+        helper.startSequence().thenExecute(() -> strike(player, ShellKind.ARMOUR_PIERCING, 0.12, 0.3)).thenIdle(3).thenExecute(() -> {
+            check(!player.isAlive(), "lost only " + lost(player));
+            player.discard();
+        }).thenSucceed();
     }
 
     /** However often a game says it fires, it gets no more shots than the gun has in it. */

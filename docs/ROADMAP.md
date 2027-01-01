@@ -90,7 +90,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 | :--- | :--- | :--- |
 | Grenades (done, see `INFANTRY.md`) | Smoke, frag, incendiary, flashbang, tear gas | |
 | Mines and charges (done, see `INFANTRY.md`) | Anti-tank mine, anti-personnel mine, Claymore, C4 | Explosions and damage to tracks |
-| Guns (done, see `INFANTRY.md`; a thermal scope is still to come) | Rifle (HK416), light machine gun (FN Minimi), marksman rifle (HK417) | Bullets from the vehicles' machine guns (`Shells`) |
+| Guns (done, see `INFANTRY.md`; a thermal scope and the rounds below are still to come) | Rifle (HK416), light machine gun (FN Minimi), marksman rifle (HK417) | Bullets from the vehicles' machine guns (`Shells`) |
 | Rockets and missiles (done, see `INFANTRY.md`) | AT4, Javelin, Stinger | The TOW and Hellfire, the anti-air rocket, decoys and warnings |
 | Mortar (done, see `INFANTRY.md`) | 81 mm mortar | The howitzer's flight and the tablet's FIRE page |
 | Drone jammer (done, see `INFANTRY.md`) | Handheld, directed | The EM jammer |
@@ -101,6 +101,8 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 **Once grenades, the AT4 and mines exist**
 - Artillery shells that scatter mines over an area.
 - The bomber drone can drop every kind of grenade, an AT4 warhead and both mines that lie on the ground.
+
+**Armour-piercing rounds for the marksman rifle (to do):** a second kind of 7.62 mm round that goes through Body Armour and helmets, which stop the ordinary one (`Wound`). Still to decide: what it costs to make, what it does to light vehicles, and whether it hurts less than the ordinary round where there is no armour.
 
 ## 11. TODO: Obstacles
 - **Done:** barbed wire and tank traps, see [INFANTRY.md](INFANTRY.md).
