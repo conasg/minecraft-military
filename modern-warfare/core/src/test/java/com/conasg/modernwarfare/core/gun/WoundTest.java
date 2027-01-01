@@ -28,6 +28,24 @@ class WoundTest {
         assertTrue(hurts(ShellKind.MARKSMAN_ROUND, BodyPart.TORSO, 0) >= HEALTH);
     }
 
+    /** What a plate would stop goes right through, but in the open the ordinary round is the better one. */
+    @Test
+    void piercingRoundsIgnorePlatesButHurtLess() {
+        ShellKind piercing = GunKind.MARKSMAN_RIFLE.round(true);
+        ShellKind ordinary = GunKind.MARKSMAN_RIFLE.round(false);
+        for (double stops : new double[] {0, Wound.OTHER_ARMOUR, Wound.PLATE}) {
+            assertEquals(hurts(piercing, BodyPart.TORSO, 0), hurts(piercing, BodyPart.TORSO, stops), 1e-9);
+            assertTrue(hurts(piercing, BodyPart.HEAD, stops) >= HEALTH, "no helmet helps");
+        }
+        assertTrue(hurts(piercing, BodyPart.TORSO, Wound.PLATE) < HEALTH && hurts(piercing, BodyPart.TORSO, Wound.PLATE) * 2 >= HEALTH, "two in the chest");
+        for (BodyPart part : BodyPart.values()) {
+            assertTrue(hurts(piercing, part, 0) < hurts(ordinary, part, 0), "without armour in the " + part);
+        }
+        assertEquals(ordinary.speed(), piercing.speed(), "the marks of the scope are the same for both");
+        assertTrue(Wound.of(piercing, BodyPart.TORSO, Wound.PLATE).wears() > 0, "it leaves a hole");
+        assertEquals(GunKind.ASSAULT_RIFLE.round(), GunKind.ASSAULT_RIFLE.round(true));
+    }
+
     @Test
     void armsAndLegsHurtButNeverKillAtOnce() {
         for (ShellKind kind : BULLETS) {

@@ -54,7 +54,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - An aircraft's weapons, from either seat: look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
   - Falling with a parachute on: `Space` opens it, then `W` `A` `S` `D` steer.
   - On foot: `Z` lies down and gets up; `Space` or `Left Shift` gets up too.
-  - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, `U` looks the gun over. The wheel zooms a scope, or sets the distance on a launcher.
+  - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, or between the two kinds of round of the marksman rifle, `U` looks the gun over. The wheel zooms a scope, or sets the distance on a launcher.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
 ## Dev Client Test Mods & Shaders (Gitignored)
@@ -165,6 +165,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - `Wound` (`:core`) says what a shot does to a player by the part it strikes (`BodyPose.worst`), and what armour stops. `Shells.wound` applies it, for people in seats too, with damage types (`*_wound`) that skip the game's own armour. Creatures keep the plain numbers of their `ShellKind`. `WoundTest` holds the balance.
 - Aiming is using the item, so doors and chests come first. `GunView` draws the gun and both hands in first person; its sight numbers (`Hold`) and the hinges in `GunMeshes` must match `build_rifle.py` and `build_machine_gun.py`. The hands' picture is not where the camera is, so meshes there go through `ObjEntityMesh.submitWhole`.
 - Guns are modelled at their real size and drawn `GunMeshes.SIZE` times as large, or they look like toys beside the thick heads and arms of players. Anything that is placed on a gun as others see it goes through `GunTubeLayer.toGun`, which has that size in it. `GunMeshes.barrel` is where the end of the barrel is, for flashes and tracers.
+- A gun that `hasTwoRounds()` keeps which are in it in `GUN_PIERCING`. Ask `GunItem.loaded` what it fires, never `GunKind.round()`. `GunHandling.changes` decides for both sides of the game whether a reload puts the other kind in. Both must be equally fast, as the scope has one set of marks.
 - `GunRest` finds out whether a gun lies on a block, for both sides of the game. `Support` (`:core`) says how much of the kick and the straying that leaves.
 - `GunMotion` (`:core`) holds, for each gun, the movements of a reload, of drawing and of looking a gun over, as `Track`s of a few poses. Hand and gun must be in place when `ReloadStep` is heard; `GunMotionTest` checks. `GunSway` is what steps and landings do to it.
 - `GunScope` is the view through a scope. Its marks come from `GunKind.holdOver`, so they stay true if a round changes; `GunTest` checks. `Breath` (`:core`) is how it wanders. It turns the player's own eye, like recoil, so the bullet goes where the cross is. `LevelExtractorMixin` keeps far creatures drawn while anything zooms.

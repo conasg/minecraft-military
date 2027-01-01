@@ -329,7 +329,7 @@ public final class ShellEffects {
 
     /** The player at this computer has pulled the trigger. */
     public static void firedByMe(LocalPlayer player) {
-        fired(Minecraft.getInstance(), player, player.getMainHandItem().getItem() instanceof GunItem gun ? gun.kind().round() : ShellKind.RIFLE_ROUND, Conv.mc(Muzzle.of(player).at(1.0f)), player.getLookAngle());
+        fired(Minecraft.getInstance(), player, player.getMainHandItem().getItem() instanceof GunItem gun ? GunItem.loaded(gun.kind(), player.getMainHandItem()) : ShellKind.RIFLE_ROUND, Conv.mc(Muzzle.of(player).at(1.0f)), player.getLookAngle());
     }
 
     private static void fired(Minecraft mc, @Nullable LivingEntity shooter, ShellKind kind, Vec3 muzzle, Vec3 way) {

@@ -107,6 +107,21 @@ public enum GunKind {
         return round;
     }
 
+    /** The other kind of round there is for it, or null. */
+    public ShellKind piercingRound() {
+        return this == MARKSMAN_RIFLE ? ShellKind.PIERCING_ROUND : null;
+    }
+
+    /** Whether its owner can choose what to load it with. */
+    public boolean hasTwoRounds() {
+        return piercingRound() != null;
+    }
+
+    /** What it fires, for one that {@link #hasTwoRounds()} by what is in it. */
+    public ShellKind round(boolean piercing) {
+        return piercing && hasTwoRounds() ? piercingRound() : round;
+    }
+
     /** How many rounds it holds. */
     public int magazine() {
         return magazine;

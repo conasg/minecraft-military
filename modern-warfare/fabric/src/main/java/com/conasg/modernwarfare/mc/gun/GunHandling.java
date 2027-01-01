@@ -31,6 +31,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Prediction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -67,6 +68,8 @@ public final class GunHandling {
         int slot;
         int reload = -1;
         boolean empty;
+        /** Whether armour-piercing rounds go in, which may not be what is in there now. */
+        boolean piercing;
         int spent;
         GunKind kind = GunKind.ASSAULT_RIFLE;
     }
@@ -87,7 +90,7 @@ public final class GunHandling {
         }
     }
 
-    /** Player to server: start a reload, or change between single shots and automatic fire. */
+    /** Player to server: start a reload, or change between single shots and automatic fire, or to the other kind of round. */
     public record Handle(boolean reload) implements CustomPacketPayload {
         public static final Type<Handle> TYPE = new Type<>(ModernWarfare.id("gun_handle"));
         static final StreamCodec<RegistryFriendlyByteBuf, Handle> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, Handle::reload, Handle::new);
@@ -178,7 +181,7 @@ public final class GunHandling {
         double turn = random.nextDouble() * Math.TAU;
         double up = Math.clamp(-pitch, -90f, 90f) + kind.raise(setting) + off * Math.sin(turn);
         double across = yaw + off * Math.cos(turn) / Math.max(0.05, Math.cos(Math.toRadians(pitch)));
-        Shells.fireByHand(player.level(), player, kind.round(), player.getEyePosition(), OnFoot.tilt(player, way(up, across)));
+        Shells.fireByHand(player.level(), player, GunItem.loaded(kind, stack), player.getEyePosition(), OnFoot.tilt(player, way(up, across)));
         if (kind.isThrownAway()) {
             BlastRoom.blow(player, OnFoot.tilt(player, way(Math.clamp(-pitch, -90f, 90f), yaw)));
         }
@@ -198,12 +201,21 @@ public final class GunHandling {
 
     /** @return whether there is anything to put in */
     public static boolean reload(ServerPlayer player) {
+        return reload(player, false);
+    }
+
+    /** @param other whether to change to the other kind of round */
+    public static boolean reload(ServerPlayer player, boolean other) {
         ItemStack stack = player.getMainHandItem();
         Hands hands = HANDS.computeIfAbsent(player.getUUID(), id -> new Hands());
-        if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || gun.kind().isThrownAway() || hands.reload >= 0 || GunItem.rounds(stack) >= gun.kind().magazine()
-                || !hasMore(player, gun.kind(), stack)) {
+        if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || gun.kind().isThrownAway() || hands.reload >= 0) {
             return false;
         }
+        boolean changes = changes(player, gun.kind(), stack, other);
+        if ((other && !changes) || (!changes && (GunItem.rounds(stack) >= gun.kind().magazine() || !hasMore(player, gun.kind(), stack)))) {
+            return false;
+        }
+        hands.piercing = GunItem.isPiercing(stack) != changes;
         hands.kind = gun.kind();
         hands.slot = player.getInventory().getSelectedSlot();
         hands.empty = GunItem.rounds(stack) == 0;
@@ -212,9 +224,24 @@ public final class GunHandling {
         return true;
     }
 
+    /**
+     * Whether a reload would put the other kind of round in: because its owner asks for that, or because the gun is empty and
+     * there are no more of the kind that was in it.
+     */
+    public static boolean changes(Player player, GunKind kind, ItemStack gun, boolean asked) {
+        if (!kind.hasTwoRounds()) {
+            return false;
+        }
+        boolean piercing = GunItem.isPiercing(gun);
+        if (player.hasInfiniteMaterials()) {
+            return asked;
+        }
+        return (asked || (GunItem.rounds(gun) == 0 && GunItem.carried(player, kind, piercing) == 0)) && GunItem.carried(player, kind, !piercing) > 0;
+    }
+
     /** Whether somebody has anything to put into their gun. A battery must have more in it than the one that comes out. */
     public static boolean hasMore(Player player, GunKind kind, ItemStack gun) {
-        return player.hasInfiniteMaterials() || (kind.jams() ? JammerBatteryItem.fullest(player, gun) >= 0 : GunItem.carried(player, kind) > 0);
+        return player.hasInfiniteMaterials() || (kind.jams() ? JammerBatteryItem.fullest(player, gun) >= 0 : GunItem.carried(player, kind, GunItem.isPiercing(gun)) > 0);
     }
 
     /** How many ticks this player's reload takes, or 0 if they are not at one. */
@@ -224,7 +251,9 @@ public final class GunHandling {
 
     private static void changeMode(ServerPlayer player) {
         ItemStack stack = player.getMainHandItem();
-        if (stack.getItem() instanceof GunItem gun && gun.kind().hasChoice()) {
+        if (stack.getItem() instanceof GunItem gun && gun.kind().hasTwoRounds()) {
+            reload(player, true);
+        } else if (stack.getItem() instanceof GunItem gun && gun.kind().hasChoice()) {
             stack.set(ModernWarfareRegistries.GUN_AUTOMATIC, !stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true));
         }
     }
@@ -283,20 +312,31 @@ public final class GunHandling {
         if (hands.reload >= hands.kind.reloadTicks(hands.empty)) {
             hands.reload = -1;
             player.removeAttached(RELOADING);
-            fill(player, stack, hands.kind);
+            fill(player, stack, hands.kind, hands.piercing);
         }
     }
 
-    private static void fill(ServerPlayer player, ItemStack gun, GunKind kind) {
+    private static void fill(ServerPlayer player, ItemStack gun, GunKind kind, boolean piercing) {
         if (kind.jams()) {
             JammerBatteryItem.swap(player, gun);
             return;
+        }
+        if (GunItem.isPiercing(gun) != piercing) {
+            if (!player.hasInfiniteMaterials() && GunItem.carried(player, kind, piercing) == 0) {
+                return; // they have got rid of them meanwhile
+            }
+            ItemStack out = new ItemStack(GunItem.ammunition(kind, !piercing), GunItem.rounds(gun));
+            gun.set(ModernWarfareRegistries.GUN_ROUNDS, 0);
+            gun.set(ModernWarfareRegistries.GUN_PIERCING, piercing);
+            if (!player.hasInfiniteMaterials() && !out.isEmpty()) {
+                player.getInventory().placeItemBackInInventory(out, Prediction.SERVER_ONLY);
+            }
         }
         int wanted = kind.magazine() - GunItem.rounds(gun);
         int missing = player.hasInfiniteMaterials() ? 0 : wanted;
         for (int i = 0; i < player.getInventory().getContainerSize() && missing > 0; i++) {
             ItemStack stack = player.getInventory().getItem(i);
-            if (stack.is(GunItem.ammunition(kind))) {
+            if (stack.is(GunItem.ammunition(kind, piercing))) {
                 int taken = Math.min(missing, stack.getCount());
                 stack.shrink(taken);
                 missing -= taken;

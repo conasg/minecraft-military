@@ -54,7 +54,12 @@ public final class GunHud {
         }
         String loaded = Integer.toString(rounds);
         g.text(mc.font, loaded, x, y, rounds <= (kind.locksOn() ? 0 : Math.max(LOW, kind.magazine() / 10)) ? RED : WHITE, true);
-        g.text(mc.font, " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind)), x + mc.font.width(loaded), y, GREY, true);
+        boolean piercing = GunItem.isPiercing(stack);
+        String spare = " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind, piercing));
+        g.text(mc.font, spare, x + mc.font.width(loaded), y, GREY, true);
+        if (piercing) {
+            g.text(mc.font, Component.translatable("gui.modern_warfare.gun.piercing"), x + mc.font.width(loaded + spare) + 5, y, AMBER, true);
+        }
         boolean reloads = GunHands.isReloading();
         boolean steady = GunHands.isRested();
         if (GunHands.atScope(1.0f) > 0 && !reloads) {

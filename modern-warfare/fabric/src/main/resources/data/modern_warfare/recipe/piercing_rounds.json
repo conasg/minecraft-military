@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CSC",
+    "GGG"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:gunpowder",
+    "S": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:piercing_rounds",
+    "count": 10
+  }
+}

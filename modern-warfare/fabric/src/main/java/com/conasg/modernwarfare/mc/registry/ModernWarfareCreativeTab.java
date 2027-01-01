@@ -79,6 +79,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.DEFIBRILLATOR,
                 ModernWarfareRegistries.RIFLE_ROUNDS,
                 ModernWarfareRegistries.MARKSMAN_ROUNDS,
+                ModernWarfareRegistries.PIERCING_ROUNDS,
                 ModernWarfareRegistries.FRAG_GRENADE,
                 ModernWarfareRegistries.SMOKE_GRENADE_ITEM,
                 ModernWarfareRegistries.INCENDIARY_GRENADE,

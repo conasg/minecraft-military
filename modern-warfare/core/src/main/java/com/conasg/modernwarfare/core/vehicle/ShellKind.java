@@ -49,7 +49,13 @@ public enum ShellKind {
     /** Its dart, for whatever drives up to it on the ground. */
     FLAK_PIERCING(600, 75, 90, 100, 2.8, 0.7, 0, 20, 0, 0.01, 0),
     /** The howitzer's other shell. A small charge bursts it open, and burning magnesium and thermite come out. */
-    THERMITE(350, 120, 30, 400, 0.8, 15, 0, 1, 30, 0.4, 42000);
+    THERMITE(350, 120, 30, 400, 0.8, 15, 0, 1, 30, 0.4, 42000),
+    /**
+     * 7.62 mm with a hard core. No plate or helmet stops it, but it makes a smaller wound. Hard on a lorry's engine, though not
+     * strong enough for the thinnest roof of an armoured vehicle. As fast as {@link #MARKSMAN_ROUND}, or the marks of the scope
+     * would be wrong for one of them.
+     */
+    PIERCING_ROUND(520, 16, 14, 9, 2.0, 0.08, 0, 20, 0, 0, 0);
 
     /** Blocks per second, each second. */
     public static final double GRAVITY = 9.81;
@@ -174,7 +180,12 @@ public enum ShellKind {
 
     /** Whether it comes from a gun in somebody's hands. */
     public boolean isHandheld() {
-        return this == RIFLE_ROUND || this == MARKSMAN_ROUND;
+        return this == RIFLE_ROUND || this == MARKSMAN_ROUND || this == PIERCING_ROUND;
+    }
+
+    /** Whether it is a bullet that no armour for people stops. */
+    public boolean defeatsPlates() {
+        return this == PIERCING_ROUND;
     }
 
     /** How far it has to fly before its charge can go off. */

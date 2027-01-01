@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TurretTest {
@@ -220,6 +221,19 @@ class TurretTest {
         int truck = shots(Vehicles.UTILITY_TRUCK, ShellKind.BULLET);
         assertTrue(truck >= 80 && truck <= 250, "truck " + truck);
         assertEquals(1000, shots(Vehicles.BRADLEY, ShellKind.BULLET));
+    }
+
+    /** Hard cores stop a lorry sooner than ordinary bullets, and never get into anything armoured. */
+    @Test
+    void piercingRoundsAreForLorriesNotForArmour() {
+        int ordinary = shots(Vehicles.UTILITY_TRUCK, ShellKind.MARKSMAN_ROUND);
+        int piercing = shots(Vehicles.UTILITY_TRUCK, ShellKind.PIERCING_ROUND);
+        assertTrue(piercing * 2 <= ordinary && piercing > 20, piercing + " against " + ordinary);
+        for (VehicleSpec armoured : List.of(Vehicles.BRADLEY, Vehicles.PZH, Vehicles.GEPARD, Vehicles.LEOPARD)) {
+            Armour armour = armoured.fittings().armour().orElseThrow();
+            assertTrue(ShellKind.PIERCING_ROUND.pierces() < Math.min(armour.top(), Math.min(armour.rear(), armour.side())), armoured.id());
+            assertEquals(1000, shots(armoured, ShellKind.PIERCING_ROUND), armoured.id());
+        }
     }
 
     /** A pillager has 24 health. The best armour still lets a fifth of a blow through, and enchantments a third of that. */

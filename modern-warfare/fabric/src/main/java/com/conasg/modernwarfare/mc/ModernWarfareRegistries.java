@@ -134,6 +134,9 @@ public final class ModernWarfareRegistries {
             net.minecraft.network.codec.ByteBufCodecs.VAR_INT);
     public static final DataComponentType<Boolean> GUN_AUTOMATIC = registerDataComponent("gun_automatic", Codec.BOOL,
             net.minecraft.network.codec.ByteBufCodecs.BOOL);
+    /** Whether a gun that takes two kinds of round is loaded with armour-piercing ones. */
+    public static final DataComponentType<Boolean> GUN_PIERCING = registerDataComponent("gun_piercing", Codec.BOOL,
+            net.minecraft.network.codec.ByteBufCodecs.BOOL);
     public static final DataComponentType<MunitionConfig> MUNITION_CONFIG =
             registerDataComponent("munition_config", MunitionConfig.CODEC, MunitionConfig.STREAM_CODEC);
     public static final DataComponentType<Double> FIELD_BATTERY_CHARGE =
@@ -533,6 +536,7 @@ public final class ModernWarfareRegistries {
     public static final Item LIGHT_MACHINE_GUN = registerItem("light_machine_gun", props -> new GunItem(props, GunKind.LIGHT_MACHINE_GUN));
     public static final Item MARKSMAN_RIFLE = registerItem("marksman_rifle", props -> new GunItem(props, GunKind.MARKSMAN_RIFLE));
     public static final Item MARKSMAN_ROUNDS = registerItem("marksman_rounds", Item::new);
+    public static final Item PIERCING_ROUNDS = registerItem("piercing_rounds", Item::new);
     public static final Item ANTI_TANK_LAUNCHER = registerItem("anti_tank_launcher", props -> new GunItem(props, GunKind.ANTI_TANK_LAUNCHER));
     /** What is left of a launcher. */
     public static final Item EMPTY_LAUNCHER_TUBE = registerItem("empty_launcher_tube", props -> new Item(props.stacksTo(16)));

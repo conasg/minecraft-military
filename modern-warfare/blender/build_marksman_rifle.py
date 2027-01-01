@@ -119,10 +119,13 @@ def main() -> None:
         place(part, image, Matrix.Translation((0, 0.17, 0)))
         print(part.name, len(part.faces), "faces")
     picture("marksman_rifle", parts)
-    icon("marksman_rounds", ["...c....c.......", "..cC...cC.......", "..cCc..cCc......", "..cCc..cCc......", ".bBBd.bBBd......", ".bBBd.bBBd......", ".bBBd.bBBd......",
-                             ".bBBd.bBBd......", "gggggggggggggg..", "gGGGGGGGGGGGGh..", "gGwwwwwwwwwGGh..", "gGGGGGGGGGGGGh..", "gGGrrrrrrGGGGh..", "gGGGGGGGGGGGGh..",
-                             "hhhhhhhhhhhhhh..", "................"],
-         {"c": "8f5230", "C": "c27a4c", "b": "a37c33", "B": "dcb45c", "d": "77591f", "g": "857655", "G": "716346", "h": "4b412d", "w": "dcd6c2", "r": "a83c2c"})
+    box = ["...c....c.......", "..cC...cC.......", "..cCc..cCc......", "..cCc..cCc......", ".bBBd.bBBd......", ".bBBd.bBBd......", ".bBBd.bBBd......",
+           ".bBBd.bBBd......", "gggggggggggggg..", "gGGGGGGGGGGGGh..", "gGwwwwwwwwwGGh..", "gGGGGGGGGGGGGh..", "gGGrrrrrrGGGGh..", "gGGGGGGGGGGGGh..",
+           "hhhhhhhhhhhhhh..", "................"]
+    colours = {"c": "8f5230", "C": "c27a4c", "b": "a37c33", "B": "dcb45c", "d": "77591f", "g": "857655", "G": "716346", "h": "4b412d", "w": "dcd6c2", "r": "a83c2c"}
+    icon("marksman_rounds", box, colours)
+    # The same with hard cores: black tips, in a grey box with an amber band
+    icon("piercing_rounds", [row.replace("c", "k").replace("C", "K") if i < 2 else row for i, row in enumerate(box)], {**colours, "k": "1c1e20", "K": "43484c", "g": "56605f", "G": "434c4c", "h": "2b3132", "r": "e0a030"})
     if "preview" in sys.argv:
         render("marksman_rifle", [((-1.30, 0.50, -0.85), (0, 0.17, -0.20), 60), ((1.15, 0.55, 0.75), (0, 0.17, -0.16), 60),
                                   ((-1.8, 0.17, -0.22), (0, 0.17, -0.22), 60), ((0.25, 0.42, 0.55), (0, 0.24, -0.1), 45)])

@@ -4,7 +4,7 @@ import com.conasg.modernwarfare.core.ragdoll.BodyPart;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 
 /**
- * What a shot does to a player, by where it strikes. Plates and helmets stop bullets until they break. Nothing worn stops what
+ * What a shot does to a player, by where it strikes. Plates and helmets stop ordinary bullets until they break. Nothing worn stops what
  * is made to go through armour, or anything larger than a bullet.
  *
  * @param hurts how much health it takes, of 20
@@ -30,6 +30,6 @@ public record Wound(double hurts, double wears) {
         }
         double share = part == BodyPart.HEAD ? HEAD : part == BodyPart.TORSO ? CHEST : LIMB;
         double lasts = part == BodyPart.HEAD ? HELMET_LASTS : PLATE_LASTS;
-        return new Wound(kind.onBodies() * share * (1 - stops), stops > 0 ? kind.onBodies() / lasts : 0);
+        return new Wound(kind.onBodies() * share * (kind.defeatsPlates() ? 1 : 1 - stops), stops > 0 ? kind.onBodies() / lasts : 0);
     }
 }

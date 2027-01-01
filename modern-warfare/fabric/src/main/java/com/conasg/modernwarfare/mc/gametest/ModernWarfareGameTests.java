@@ -89,6 +89,8 @@ public final class ModernWarfareGameTests {
         reg("gun_rifle_reloads", gunGameTests::rifleReloads);
         reg("gun_machine_gun_fires", gunGameTests::machineGunFires);
         reg("gun_marksman_rifle_hits", gunGameTests::marksmanRifleHits);
+        reg("gun_marksman_changes_rounds", gunGameTests::marksmanChangesRounds);
+        reg("gun_piercing_rounds_go_through_plates", gunGameTests::piercingRoundsGoThroughPlates);
         reg("gun_launcher_strikes", gunGameTests::launcherStrikes);
         reg("gun_launcher_blows_back", gunGameTests::launcherBlowsBack);
         reg("gun_javelin_reloads", gunGameTests::javelinReloads);

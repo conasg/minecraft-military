@@ -285,6 +285,54 @@ public final class GunGameTests {
                 }).thenExecute(player::discard).thenSucceed();
     }
 
+    /** Changing rounds swaps the magazine and gives back what was in it. With the last of one kind gone, the other goes in. */
+    public void marksmanChangesRounds(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        GunKind kind = GunKind.MARKSMAN_RIFLE;
+        ItemStack gun = new ItemStack(ModernWarfareRegistries.MARKSMAN_RIFLE);
+        gun.set(ModernWarfareRegistries.GUN_ROUNDS, 20);
+        player.setItemInHand(InteractionHand.MAIN_HAND, gun);
+        check(!GunHandling.reload(player, true), "there are no others");
+        player.getInventory().setItem(20, new ItemStack(ModernWarfareRegistries.PIERCING_ROUNDS, 7));
+        helper.startSequence().thenIdle(3).thenExecute(() -> {
+            check(!GunHandling.reload(player), "it is full");
+            check(GunHandling.reload(player, true), "a full one can be changed too");
+        }).thenIdle(kind.reloadTicks(false) - 5).thenExecute(() -> check(!GunItem.isPiercing(player.getMainHandItem()) && GunItem.rounds(player.getMainHandItem()) == 20, "not yet"))
+                .thenIdle(10).thenExecute(() -> {
+                    ItemStack now = player.getMainHandItem();
+                    check(GunItem.isPiercing(now) && GunItem.rounds(now) == 7 && GunItem.carried(player, kind, true) == 0, "the seven go in");
+                    check(GunItem.carried(player, kind, false) == 20, "and the twenty come out, not " + GunItem.carried(player, kind, false));
+                    check(GunItem.loaded(kind, now) == ShellKind.PIERCING_ROUND, "it fires them");
+                    check(!GunHandling.reload(player), "no more of these");
+                    now.set(ModernWarfareRegistries.GUN_ROUNDS, 0);
+                    check(GunHandling.reload(player), "then the ordinary ones");
+                }).thenIdle(kind.reloadTicks(true) + 3).thenExecute(() -> {
+                    check(!GunItem.isPiercing(player.getMainHandItem()) && GunItem.rounds(player.getMainHandItem()) == 20, "all twenty are back in");
+                    check(GunItem.carried(player, kind, false) == 0 && GunItem.carried(player, kind, true) == 0, "and none are made of nothing");
+                }).thenExecute(player::discard).thenSucceed();
+    }
+
+    /** A plate is no help against them: two in the chest, or one through the helmet. */
+    public void piercingRoundsGoThroughPlates(GameTestHelper helper) {
+        helper.spawnWithNoFreeWill(EntityTypes.PILLAGER, new BlockPos(1, 1, 1));
+        ServerPlayer chest = target(helper, true);
+        ServerPlayer[] head = new ServerPlayer[1];
+        ShellKind round = ShellKind.PIERCING_ROUND;
+        helper.startSequence().thenExecute(() -> strike(chest, round, 0, 1.1)).thenIdle(3).thenExecute(() -> {
+            check(Math.abs(lost(chest) - round.onBodies() * 1.7) < 0.1, "through the plate came " + lost(chest));
+            check(!Wounds.is(chest), "one is not enough");
+            strike(chest, round, 0, 1.1);
+        }).thenIdle(3).thenExecute(() -> {
+            check(Wounds.is(chest), "two are");
+            chest.discard();
+            head[0] = target(helper, true);
+            strike(head[0], round, 0, 1.7);
+        }).thenIdle(3).thenExecute(() -> {
+            check(Wounds.is(head[0]), "the helmet should not help, lost " + lost(head[0]));
+            head[0].discard();
+        }).thenSucceed();
+    }
+
     private static ServerPlayer launcher(GameTestHelper helper) {
         ServerPlayer player = shooter(helper, 0, 0);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModernWarfareRegistries.ANTI_TANK_LAUNCHER));

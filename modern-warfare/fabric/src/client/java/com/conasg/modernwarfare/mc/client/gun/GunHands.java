@@ -341,7 +341,9 @@ public final class GunHands {
         if (rounds > 0) {
             awaited = 0;
         }
-        if (wantsReload && !kind.isThrownAway() && rounds < kind.magazine()) {
+        if (wantsMode && kind.hasTwoRounds()) {
+            reload(player, kind, rounds, true);
+        } else if (wantsReload && !kind.isThrownAway() && rounds < kind.magazine()) {
             reload(player, kind, rounds);
         }
         boolean lowered = kind.isLauncher() && aim < 1;
@@ -421,21 +423,27 @@ public final class GunHands {
     }
 
     private static void reload(LocalPlayer player, GunKind kind, int rounds) {
+        reload(player, kind, rounds, false);
+    }
+
+    /** @param other whether to change to the other kind of round */
+    private static void reload(LocalPlayer player, GunKind kind, int rounds, boolean other) {
         if (reload >= 0 || awaited > 0) {
             return;
         }
-        if (!GunHandling.hasMore(player, kind, player.getMainHandItem())) {
+        ItemStack gun = player.getMainHandItem();
+        if (!GunHandling.changes(player, kind, gun, other) && (other || !GunHandling.hasMore(player, kind, gun))) {
             if (kind.jams()) {
                 player.sendOverlayMessage(Component.translatable("message.modern_warfare.jammer.no_battery"));
                 return;
             }
             player.sendOverlayMessage(Component.translatable("message.modern_warfare.gun.no_rounds",
-                    Component.translatable(GunItem.ammunition(kind).getDescriptionId())));
+                    Component.translatable(GunItem.ammunition(kind, GunItem.isPiercing(gun) != other).getDescriptionId())));
             return;
         }
         reload = 0;
         empty = rounds == 0;
-        ClientPlayNetworking.send(new GunHandling.Handle(true));
+        ClientPlayNetworking.send(new GunHandling.Handle(!other));
     }
 
     /** Turns the eye by the recoil. Called every frame, as steps of a tick would be seen. */

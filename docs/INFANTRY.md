@@ -74,6 +74,25 @@ line beside the hotbar then says STEADY. It helps the assault rifle too, but the
 
 Right click aims, left click fires, `R` reloads, `U` looks the gun over. Pulling the trigger of an empty gun starts a reload too. Night vision and thermal goggles work while aiming.
 
+### Armour-piercing rounds
+
+The marksman rifle takes a second kind of round with a hard core. `B` changes between the two: the magazine is swapped, which takes as
+long as a reload, and the rounds that were in it go back into the inventory. An amber AP beside the number of rounds says which are in. When
+the gun is empty and there are no more of one kind, a reload puts the other in.
+
+| | 7.62 mm Rounds | 7.62 mm Armour-Piercing Rounds |
+|---|---|---|
+| Chest, no armour | One kills | 15 of 20 |
+| Chest, Body Armour | 3 | 15: two kill |
+| Head, helmet | 5 | One kills |
+| Arm or leg | 8 | 6 |
+| Creatures | 12 | 9 |
+| Lorries | | More than twice as hard on the engine |
+| Armoured vehicles | Nothing | Nothing. Breaks the glass of a window in half as many shots |
+| Made from | 20 from two copper, an iron nugget and three gunpowder | 10 from two copper, a steel plate and three gunpowder |
+
+They fly alike, so the marks of the scope are right for both.
+
 ### Where a shot strikes
 
 Players have 20 health. What a shot does to one depends on the part it strikes, also while they crouch, lie down or fall:
@@ -83,6 +102,7 @@ Players have 20 health. What a shot does to one depends on the part it strikes, 
 - **Arms and legs:** nothing protects them. A hit costs a quarter to under half of all health and never kills somebody who is unhurt.
 - A bullet through an arm goes on into the chest behind it.
 - **Anything larger than a bullet**, such as a Bradley's armour-piercing round, ignores all armour and kills wherever it strikes.
+- **Armour-piercing rounds** from the marksman rifle go through helmets, Body Armour and any other armour as if it were not there.
 - Ordinary armour, such as diamond, stops at most 60 % of a bullet, and breaks the same way.
 
 ### Wounded, and the defibrillator

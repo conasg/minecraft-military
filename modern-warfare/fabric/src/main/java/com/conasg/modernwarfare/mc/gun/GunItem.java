@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.gun;
 
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
@@ -49,6 +50,21 @@ public final class GunItem extends Item {
         return stack.getItem() instanceof GunItem gun && gun.kind.goesOn(stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true));
     }
 
+    /** Whether the rounds in it are armour-piercing. */
+    public static boolean isPiercing(ItemStack stack) {
+        return stack.getItem() instanceof GunItem gun && gun.kind.hasTwoRounds() && stack.getOrDefault(ModernWarfareRegistries.GUN_PIERCING, false);
+    }
+
+    /** What the next shot from it will be. */
+    public static ShellKind loaded(GunKind kind, ItemStack stack) {
+        return kind.round(isPiercing(stack));
+    }
+
+    /** What it is loaded with, for one that takes two kinds of round by which of them is asked for. */
+    public static Item ammunition(GunKind kind, boolean piercing) {
+        return piercing && kind.hasTwoRounds() ? ModernWarfareRegistries.PIERCING_ROUNDS : ammunition(kind);
+    }
+
     /** What it is loaded with. A launcher comes with its rocket in it, so that is the launcher itself. */
     public static Item ammunition(GunKind kind) {
         return switch (kind) {
@@ -63,10 +79,15 @@ public final class GunItem extends Item {
 
     /** How many loose rounds for it somebody carries, or batteries with anything in them. */
     public static int carried(Player player, GunKind kind) {
+        return carried(player, kind, false);
+    }
+
+    public static int carried(Player player, GunKind kind, boolean piercing) {
+        Item wanted = ammunition(kind, piercing);
         int found = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
-            found += stack.is(ammunition(kind)) && (!kind.jams() || rounds(stack) > 0) ? stack.getCount() : 0;
+            found += stack.is(wanted) && (!kind.jams() || rounds(stack) > 0) ? stack.getCount() : 0;
         }
         return found;
     }
@@ -137,10 +158,12 @@ public final class GunItem extends Item {
             return;
         }
         tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.rounds", rounds(stack), kind.magazine(),
-                Component.translatable(ammunition(kind).getDescriptionId())).withStyle(ChatFormatting.GRAY));
+                Component.translatable(ammunition(kind, isPiercing(stack)).getDescriptionId())).withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.aim", Component.keybind("key.use"), Component.keybind("key.attack"))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.accept((kind.hasThermalCamera() ? Component.translatable("tooltip.modern_warfare.gun.javelin_keys", Component.keybind("key.modern_warfare.gun_reload"),
+                Component.keybind("key.modern_warfare.gun_mode"))
+                : kind.hasTwoRounds() ? Component.translatable("tooltip.modern_warfare.gun.two_rounds", Component.keybind("key.modern_warfare.gun_reload"),
                 Component.keybind("key.modern_warfare.gun_mode"))
                 : kind.hasChoice() ? Component.translatable("tooltip.modern_warfare.gun.keys", Component.keybind("key.modern_warfare.gun_reload"),
                 Component.keybind("key.modern_warfare.gun_mode"))
