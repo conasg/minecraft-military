@@ -3506,9 +3506,10 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (turret != null) {
             out.putIntArray("Turret", turret.packed().stream().mapToInt(Integer::intValue).toArray());
-            if (turret.sensors() != null) {
-                out.putString("RadarTeam", turret.sensors().ownerTeam());
-                out.putBoolean("RadarOn", turret.sensors().isOn());
+            AirSensors radar = turret.sensors();
+            if (radar != null) {
+                out.putString("RadarTeam", radar.ownerTeam());
+                out.putBoolean("RadarOn", radar.isOn());
             }
         }
         hold.save(out);
@@ -3559,10 +3560,11 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
         }
         if (turret != null) {
             in.getIntArray("Turret").ifPresent(saved -> turret.unpack(Arrays.stream(saved).boxed().toList()));
-            if (turret.sensors() != null) {
-                turret.sensors().setOwnerTeam(in.getStringOr("RadarTeam", ""));
+            AirSensors radar = turret.sensors();
+            if (radar != null) {
+                radar.setOwnerTeam(in.getStringOr("RadarTeam", ""));
                 if (in.getBooleanOr("RadarOn", false)) {
-                    turret.sensors().setOn(true);
+                    radar.setOn(true);
                 }
             }
             shareTurret();

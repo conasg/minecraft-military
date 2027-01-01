@@ -56,4 +56,23 @@
         </Or>
         <Bug pattern="BC_IMPOSSIBLE_CAST"/>
     </Match>
+
+    <!-- These ask for the turret's fire control again right after checking that it is there. It is set once and never goes away. -->
+    <Match>
+        <Or>
+            <And>
+                <Class name="com.conasg.modernwarfare.mc.vehicle.AirSensors"/>
+                <Method name="canRun"/>
+            </And>
+            <And>
+                <Class name="com.conasg.modernwarfare.mc.client.vehicle.CockpitHands"/>
+                <Method name="draw"/>
+            </And>
+            <And>
+                <Class name="com.conasg.modernwarfare.mc.client.vehicle.FlakRadarScreen"/>
+                <Method name="extractRenderState"/>
+            </And>
+        </Or>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    </Match>
 </FindBugsFilter>
