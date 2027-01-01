@@ -1906,7 +1906,16 @@ public class VehicleGameTests {
                 .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ALL, target)))
                 .thenWaitUntil(() -> landedNear(crew, target, 2))
                 .thenExecute(() -> {
-                    check(launcher.rack().rockets() == 0 && launcher.rack().pod() == PodKind.MISSILE, "an empty pod left aboard");
+                    launcher.rack().setPod(PodKind.TUNGSTEN, 0b1);
+                    FirePayloads.answer(crew, ask(Order.TARGET, target));
+                    FirePayloads.answer(crew, ask(Order.LAY, target));
+                })
+                .thenWaitUntil(() -> check(FirePayloads.answer(crew, ask(Order.ASK, target)).snag() == RocketLauncher.Snag.NONE,
+                        "it should be ready a third time"))
+                .thenExecute(() -> FirePayloads.answer(crew, ask(Order.FIRE_ALL, target)))
+                .thenWaitUntil(() -> landedNear(crew, target, 3))
+                .thenExecute(() -> {
+                    check(launcher.rack().rockets() == 0 && launcher.rack().pod() == PodKind.TUNGSTEN, "an empty pod left aboard");
                     check(himars.damage().isUnhurt(), "its own fire should not hurt it");
                     himars.discard();
                 })

@@ -250,6 +250,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 ## Warheads
 - `WarheadKind` says which weapon takes which warhead, as agreed in "Who Carries What" in `docs/ROADMAP.md`; `cruiseRoundsCarryTheirWarhead` holds the list. What a warhead does depends on what carries it: `createWarhead(airframe)`. Old ids of merged warheads live on in `byId` and as item aliases.
 - A cluster warhead opens on its way to the target, and `ClusterPattern` (`:core`) throws the bomblets so that they land round it. A shrapnel burst has to be right above the target (`Warhead.burstsOverhead`), so the flight aims there. `ClusterPatternTest` holds both.
+- `PelletStorm` (`:core`) is the tungsten burst of the HIMARS: how many balls should strike something of that size there, and `roll` how many do. `TungstenEffects` works out who is behind cover, `VehicleDamage.pellets` what it does to a vehicle and how much gets in to the crew, `TungstenSights` the dust. `PelletStormTest` holds the balance. What a pod's rockets carry is `PodKind.warhead()`, and anything that aims them must allow for its `fuzeHeight()`.
 - `BlastProfile.FRAGMENTATION` is the shrapnel burst: splinters, little blast, and nothing broken.
 - Do not name the kamikaze drone after a real one, and add nothing Russian.
 

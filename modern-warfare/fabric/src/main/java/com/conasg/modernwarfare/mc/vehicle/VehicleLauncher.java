@@ -13,7 +13,6 @@ import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher.Snag;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
-import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
 import com.conasg.modernwarfare.mc.MlrsBlockEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
 import com.conasg.modernwarfare.mc.flight.BallisticLaunches;
@@ -392,7 +391,7 @@ public final class VehicleLauncher extends FireControl {
         if (plan != null) {
             var from = state.toWorld(FireMission.middle(rack.spec(), plan.turn(), plan.raise()));
             var way = state.rotation().rotate(LauncherSpec.direction(plan.turn(), plan.raise()));
-            hill = BallisticSolver.solveBurn(from, Conv.core(target), Math.asin(Math.clamp(way.y(), -1, 1)), pod.flight())
+            hill = BallisticSolver.solveBurn(from, Conv.core(target).add(0, pod.warhead().fuzeHeight(), 0), Math.asin(Math.clamp(way.y(), -1, 1)), pod.flight())
                     .map(rocket -> hill(state, plan, from, rocket)).orElse(null);
         }
     }
@@ -508,8 +507,7 @@ public final class VehicleLauncher extends FireControl {
         if (pod != null) {
             if (target != null) {
                 leave(level, state, mouth, way, FireMission.shoot(mouth, way, Conv.core(target), pod, random),
-                        pod == PodKind.MISSILE ? ModernWarfareRegistries.TACTICAL_MISSILE : ModernWarfareRegistries.GUIDED_ROCKET,
-                        new HighExplosiveWarhead(pod.power(), pod.radius(), true), pod.kick());
+                        RocketPodItem.round(pod), pod.warhead(), pod.kick());
             }
             return;
         }

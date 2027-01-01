@@ -94,6 +94,19 @@ public final class OverpressureBridge {
         return handle;
     }
 
+    /** The charge that throws out tungsten balls, high enough to leave walls standing. */
+    public static void detonateTungsten(ServerLevel level, double x, double y, double z, double kilograms) {
+        OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))
+                .tntEquivalentKg(kilograms)
+                .burstGeometry(BurstGeometry.airburst(Math.max(2.5, y - level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z)))))
+                .profile(BlastProfile.BARE_CHARGE)
+                .destroysTerrain(false)
+                .worldScale(BlastSpec.DEFAULT_WORLD_SCALE)
+                .seed(level.getRandom().nextLong())
+                .build());
+        severCables(level, x, y, z, 12);
+    }
+
     /** The small charge that throws a cluster warhead's casing open. The bomblets do the harm. */
     public static void openCluster(ServerLevel level, double x, double y, double z) {
         OverpressureEngine.detonate(level, BlastSpec.builder(new Vec3(x, y, z))

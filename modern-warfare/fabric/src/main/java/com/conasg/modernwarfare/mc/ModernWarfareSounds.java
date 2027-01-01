@@ -145,6 +145,9 @@ public final class ModernWarfareSounds {
     public static final SoundEvent GRENADE_HISS = registerSound("grenade_hiss");
     public static final SoundEvent MINE_DETECTOR_BEEP = registerSound("mine_detector_beep");
     public static final SoundEvent MINE_DETECTOR_TONE = registerSound("mine_detector_tone");
+    /** Reaches about 110 blocks. */
+    public static final float TUNGSTEN_HAIL_VOLUME = 7f;
+    public static final SoundEvent TUNGSTEN_HAIL = registerSound("tungsten_hail");
     public static final SoundEvent SMOKE_SHELL_OPENS = registerSound("smoke_shell_opens");
     public static final SoundEvent SMOKE_CANISTER = registerSound("smoke_canister");
     public static final SoundEvent FLARE_LIGHTS = registerSound("flare_lights");

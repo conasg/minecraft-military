@@ -57,7 +57,7 @@ public record FireMission(double turn, double raise, double range, double second
      */
     public static Optional<FireMission> plan(VehicleState vehicle, LauncherSpec launcher, Vec3 target, PodKind pod) {
         Vec3 middle = launcher.crane().orElseThrow().seat().add(new Vec3(0, 0, PodKind.HALF_LENGTH));
-        return steep(vehicle, (turn, raise) -> launcher.tipped(middle, turn, raise), target, PodKind.LOFT, pod.flight(), pod.nearest(), range -> pod.scatter());
+        return steep(vehicle, (turn, raise) -> launcher.tipped(middle, turn, raise), target.add(0, pod.warhead().fuzeHeight(), 0), PodKind.LOFT, pod.flight(), pod.nearest(), range -> pod.scatter());
     }
 
     /**
@@ -166,7 +166,7 @@ public record FireMission(double turn, double raise, double range, double second
         double loft = Math.asin(Vec3.clamp(way.y(), -1, 1));
         double out = Math.sqrt(random.nextDouble()) * pod.scatter();
         double round = random.nextDouble() * Math.PI * 2;
-        Vec3 aim = target.add(Math.sin(round) * out, 0, Math.cos(round) * out);
+        Vec3 aim = target.add(Math.sin(round) * out, pod.warhead().fuzeHeight(), Math.cos(round) * out);
         BallisticConfig rocket = BallisticSolver.solveBurn(from, aim, loft, pod.flight()).orElse(pod.flight());
         double seconds = BallisticSolver.fly(from, loft, 0, aim.y(), rocket)
                 .map(BallisticSolver.Solution::flightTime).orElse(0.0);

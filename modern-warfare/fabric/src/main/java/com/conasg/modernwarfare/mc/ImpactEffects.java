@@ -14,6 +14,7 @@ import com.conasg.modernwarfare.mc.effects.ChemicalEffects;
 import com.conasg.modernwarfare.mc.effects.ClusterEffects;
 import com.conasg.modernwarfare.mc.effects.MineEffects;
 import com.conasg.modernwarfare.mc.effects.NapalmEffects;
+import com.conasg.modernwarfare.mc.effects.TungstenEffects;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.overpressure.core.physics.BlastPhysics;
 import com.conasg.overpressure.mc.engine.BlastHandle;
@@ -145,6 +146,7 @@ public final class ImpactEffects {
                 OverpressureBridge.openShell(level, x, y, z);
                 BlastEffects.impactSound(level, x, y, z, ModernWarfareSounds.FLARE_LIGHTS, ModernWarfareSounds.FLARE_LIGHTS_VOLUME, 1f);
             }
+            case TUNGSTEN -> TungstenEffects.burst(level, new Vec3(x, y, z), report.power());
             case THERMOBARIC -> OverpressureBridge.detonateThermobaric(level, report);
             case NUCLEAR -> OverpressureBridge.detonateNuclear(level, report);
         }

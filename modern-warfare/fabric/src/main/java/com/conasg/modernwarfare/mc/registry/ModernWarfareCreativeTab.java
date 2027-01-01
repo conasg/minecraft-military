@@ -136,8 +136,10 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.GRAVITY_BOMB_ITEM,
                 ModernWarfareRegistries.GUIDED_BOMB,
                 ModernWarfareRegistries.GUIDED_ROCKET,
+                ModernWarfareRegistries.TUNGSTEN_ROCKET,
                 ModernWarfareRegistries.TACTICAL_MISSILE,
                 ModernWarfareRegistries.ROCKET_POD,
+                ModernWarfareRegistries.TUNGSTEN_POD,
                 ModernWarfareRegistries.MISSILE_POD,
                 ModernWarfareRegistries.EMPTY_POD,
                 // Infrastructure & Tools

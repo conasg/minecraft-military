@@ -1,5 +1,5 @@
 """
-Builds the M142 HIMARS: the armoured six-wheeled lorry, the launcher with its own crane, both kinds of rocket pod, the
+Builds the M142 HIMARS: the armoured six-wheeled lorry, the launcher with its own crane, every kind of rocket pod, the
 rockets themselves, and their icons.
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
@@ -790,14 +790,23 @@ def pod_paint() -> Sheet:
     s.region("bell", 48, 164, 32, 12, "4a4642").rows((3, 7), 0.8)
     s.region("bell_in", 48, 176, 32, 8, "2a2624")
     s.region("throat", 80, 164, 16, 16, "1a1614").radial([(0.7, "3a2418"), (0.4, "6a3416")])
+    # The same pod with grey bands: a burst above the target
+    other = s.region("tungsten_side", 0, 212, 162, 34, "565d45", 0.03)
+    for x in (0, 28, 54, 80, 106, 132, 158):
+        other.tint(x, 0, 4, 34, 1.18).cols((x, x + 4), 0.6)
+    other.rows((0, 1, 32, 33), 0.7).rect(36, 2, 6, 30, "b9bdbd").rect(46, 2, 3, 30, "b9bdbd").rect(140, 2, 6, 30, "b9bdbd")
+    other.rect(9, 7, 14, 2, "c8b13c").rect(9, 11, 10, 2, "c8b13c")
+    for i in range(6):
+        other.rect(9 + i * 3, 16, 2, 6, "c8b13c")
+    other.rect(110, 8, 18, 2, "c9ccbe").rect(110, 12, 13, 2, "c9ccbe")
     return s
 
 
-def pod(s: Sheet, missile: bool) -> Part:
+def pod(s: Sheet, missile: bool, name: str = "") -> Part:
     """A pod about its own middle, with open tubes. Covers are separate, so that a used pod shows which have gone."""
-    p = Part("missile_pod" if missile else "rocket_pod", s)
+    p = Part(name or ("missile_pod" if missile else "rocket_pod"), s)
     x, y, z = POD
-    side = "missile_side" if missile else "rockets_side"
+    side = "tungsten_side" if name else "missile_side" if missile else "rockets_side"
     for k in (1, -1):
         pts = [(k * x, -y, -z), (k * x, y, -z), (k * x, y, z), (k * x, -y, z)]
         uv = [(0, 1), (0, 0), (1, 0), (1, 1)] if k > 0 else [(1, 1), (1, 0), (0, 0), (0, 1)]
@@ -913,7 +922,7 @@ def icons() -> None:
             px[y, x] = (*np.clip(rgb(colour) * k, 0, 1), 1)
 
     out = {}
-    for name, holes, colour in (("rocket_pod", "six", "626a4c"), ("missile_pod", "one", "626a4c"), ("empty_pod", "none", "5a5f50")):
+    for name, holes, colour in (("rocket_pod", "six", "626a4c"), ("missile_pod", "one", "626a4c"), ("tungsten_pod", "six", "626a4c"), ("empty_pod", "none", "5a5f50")):
         px = blank()
         for x in range(1, 11):  # the end, seen face on
             for y in range(6, 14):
@@ -936,13 +945,16 @@ def icons() -> None:
                     for dx in (0, 1):
                         for dy in (0, 1):
                             dot(px, x + dx, y + dy, lid, 1.0 if dy == 0 else 0.82)
+        if name == "tungsten_pod":  # the same bands as on the pod itself
+            for y in range(7, 13):
+                dot(px, 12, y - 1, "b9bdbd"), dot(px, 14, y - 3, "b9bdbd")
         out[name] = px
-    for name, fat in (("guided_rocket", 1), ("tactical_missile", 2)):
+    for name, fat in (("guided_rocket", 1), ("tungsten_rocket", 1), ("tactical_missile", 2)):
         px = blank()
         for i in range(13):
             for w in range(-fat, fat + 1):
                 x, y = 1 + i + (w + 1) // 2 + fat // 2, 14 - i + w // 2
-                colour = "3e4038" if i > 11 else "565a48" if i > 9 else "c8b13c" if i == 8 else "6b7053"
+                colour = "3e4038" if i > 11 else "565a48" if i > 9 else "c8b13c" if i == 8 else "b9bdbd" if i in (4, 6) and name == "tungsten_rocket" else "6b7053"
                 if i < 12 or abs(w) < fat:
                     dot(px, x, y, colour, 1.15 if w < 0 else 0.78 if w == fat else 1.0)
         for x, y in ((0, 11), (1, 11), (4, 15), (4, 14)):
@@ -1018,8 +1030,10 @@ def main() -> None:
     lined, cabin = inside([q for q in panels if q["id"] != "wheel"])
     pods = {m: (pod(podded, m), covers(podded, m)) for m in (False, True)}
     flying = rockets(podded)
+    other = pod(podded, False, "tungsten_pod"), covers(podded, False)
+    other[1].name = "tungsten_pod_cover"
     for part in [lorry, table, box, tube, rod, first, tip, hook, cable, tyre, wheelless, wrecked, steer,
-                 cabin, *pods[False], *pods[True], *flying] + windows():
+                 cabin, *pods[False], *pods[True], *other, *flying] + windows():
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
     if "preview" in sys.argv:
         new_scene()

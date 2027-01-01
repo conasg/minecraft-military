@@ -75,6 +75,11 @@ public record ImpactReport(
         return new ImpactReport(WarheadType.INERT, center, 0, 0, false, impactVelocity, 0, 0, ChemicalAgent.NONE);
     }
 
+    /** {@code power} is the charge in kilograms. */
+    public static ImpactReport tungsten(Vec3 center, double kilograms, Vec3 impactVelocity) {
+        return new ImpactReport(WarheadType.TUNGSTEN, center, PelletStorm.REACH, kilograms, false, impactVelocity, 0, 0, ChemicalAgent.NONE);
+    }
+
     public static ImpactReport marker(Vec3 center, double radius, Vec3 impactVelocity) {
         return new ImpactReport(WarheadType.MARKER, center, radius, 0, false, impactVelocity, 0, 0, ChemicalAgent.NONE);
     }

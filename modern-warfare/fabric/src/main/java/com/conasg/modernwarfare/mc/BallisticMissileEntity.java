@@ -193,7 +193,7 @@ public class BallisticMissileEntity extends CruiseMissileEntity {
         if (ballistic != null && ballistic.warhead().fuzeHeight() > 0.0) {
             flags |= FLAG_AIRBURST;
         }
-        if (round == ModernWarfareRegistries.GUIDED_ROCKET) {
+        if (round == ModernWarfareRegistries.GUIDED_ROCKET || round == ModernWarfareRegistries.TUNGSTEN_ROCKET) {
             flags |= FLAG_GUIDED_ROCKET;
         } else if (round == ModernWarfareRegistries.TACTICAL_MISSILE) {
             flags |= FLAG_TACTICAL_MISSILE;

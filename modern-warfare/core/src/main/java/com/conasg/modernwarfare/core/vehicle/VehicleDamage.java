@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.core.vehicle;
 
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.warhead.PelletStorm;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -47,6 +48,13 @@ public final class VehicleDamage {
 
     /** A shot weaker than this only marks the steel, so nobody destroys a truck with arrows. */
     private static final double SKIN = 5;
+
+    /** A tungsten ball, how much of the box round a vehicle is vehicle, and how many are worked out one by one. */
+    private static final double PELLET = 12;
+    private static final double SOLID = 0.7;
+    /** What one does to a track, as a share of what it does to glass. */
+    private static final double ON_STEEL = 0.25;
+    private static final int MOST_PELLETS = 90;
 
     /** How near a small shell must burst to break glass or a tyre. */
     private static final double SPLINTERS = 0.8;
@@ -546,6 +554,74 @@ public final class VehicleDamage {
             Vec3 aim = new Vec3(within(b.minX(), b.maxX(), random), within(b.minY(), b.maxY(), random), within(b.minZ(), b.maxZ(), random));
             hit(from, aim.sub(from).normalize(), each * random.nextDouble(0.5, 1.5));
         }
+    }
+
+    /**
+     * A {@link PelletStorm} breaks over it. Bodywork and thin steel let the balls through, and the roof of a tank only where they
+     * come straight down on it from close by.
+     *
+     * @param from where it burst, in the vehicle's space
+     * @return how much got in to the crew behind armour: the balls, each counted by what it had left. 0 for a vehicle without any
+     */
+    public double pellets(Vec3 from, RandomGenerator random) {
+        Box whole = spec.bounds();
+        Vec3 to = whole.middle().sub(from);
+        int struck = PelletStorm.roll(PelletStorm.onBox(to, whole.maxX() - whole.minX(), whole.maxZ() - whole.minZ(), whole.maxY() - whole.minY()) * SOLID, random);
+        // No vehicle gets worse for more than this many, each worth more then
+        int count = Math.min(struck, MOST_PELLETS);
+        double worth = count == 0 ? 0 : Math.min(2, struck / (double) count);
+        boolean burning = isBurning(); // one burst sets it alight at worst, so that there is time to get out
+        Armour armour = spec.fittings().armour().orElse(null);
+        if (armour == null) {
+            for (int i = 0; i < count && (burning || !isBurning()); i++) {
+                shrapnel(from, 1, PELLET * worth, random);
+            }
+            return 0;
+        }
+        double inside = 0;
+        List<Box> hull = spec.hull();
+        for (int i = 0; i < count; i++) {
+            Box b = random.nextBoolean() ? spec.parts().get(random.nextInt(parts.length)).box() : hull.get(random.nextInt(hull.size()));
+            Vec3 aim = new Vec3(within(b.minX(), b.maxX(), random), within(b.minY(), b.maxY(), random), within(b.minZ(), b.maxZ(), random));
+            inside += pellet(from, aim.sub(from).normalize(), worth, burning || !isBurning());
+        }
+        return inside;
+    }
+
+    /** One that meets armour, or what is mounted outside it. */
+    private double pellet(Vec3 from, Vec3 toward, double worth, boolean hurts) {
+        Face face = faceAlong(from, toward);
+        int outside = -1;
+        int behind = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        double deepest = face.at + DEPTH;
+        for (int i = 0; i < parts.length; i++) {
+            double at = isOutOfReach(i) ? Double.POSITIVE_INFINITY : metAt(i, from, toward);
+            if (isBehindArmour(spec.parts().get(i).kind())) {
+                if (at < deepest) {
+                    deepest = at;
+                    behind = i;
+                }
+            } else if (at < nearest && at < face.at + (isGlass(i) ? SLOT : GEAR)) {
+                nearest = at;
+                outside = i;
+            }
+        }
+        if (outside >= 0) {
+            hurtPart(outside, PELLET * worth * (isSoft(spec.parts().get(outside).kind()) ? 1 : ON_STEEL));
+            return 0;
+        }
+        double turn = face.turret ? turretTurn : 0;
+        double through = spec.fittings().armour().orElseThrow().through(TurretSpec.turned(face.out, -turn), TurretSpec.turned(toward, -turn), 0,
+                PelletStorm.pierces(face.at < Double.POSITIVE_INFINITY ? face.at : 0));
+        if (!hurts) {
+            return through * worth;
+        }
+        if (behind >= 0) {
+            hurtPart(behind, PELLET * worth * through);
+        }
+        hurt(PELLET * worth * through * INSIDE);
+        return through * worth;
     }
 
     private static double within(double low, double high, RandomGenerator random) {

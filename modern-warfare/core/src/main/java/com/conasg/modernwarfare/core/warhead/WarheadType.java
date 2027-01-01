@@ -33,5 +33,7 @@ public enum WarheadType {
     /** Drops {@code submunitions} canisters that pour out smoke. */
     SMOKE,
     /** Lets out a flare under a parachute. */
-    ILLUMINATION
+    ILLUMINATION,
+    /** Throws out thousands of tungsten balls: see {@link PelletStorm}. */
+    TUNGSTEN
 }

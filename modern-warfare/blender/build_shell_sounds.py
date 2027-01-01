@@ -1,5 +1,5 @@
 """
-Builds the sounds of smoke and illumination shells. Needs only what Blender has:
+Builds the sounds of smoke, illumination and tungsten shells. Needs only what Blender has:
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
         --python modern-warfare/blender/build_shell_sounds.py
@@ -31,6 +31,10 @@ def main() -> None:
     s = 1.8  # the canisters tumble out behind the pop
     away = band(s, 90, 700, -5) * envelope(s, [(0, 0), (.05, .3), (.4, .12), (1.5, 0), (s, 0)])
     save("smoke_shell_opens", pop(s) + away, 0.9)
+
+    s = 1.5  # thousands of tungsten balls hit the ground almost at once, those further out a little later
+    fall = envelope(s, [(0, 0), (.008, 1), (.05, .8), (.16, .34), (.45, .10), (1.3, 0), (s, 0)])
+    save("tungsten_hail", (crackle(s, 2600, 700, 7000) + band(s, 250, 3200, -4) * .8) * fall, 0.9)
 
     s = 2.6  # the magnesium catches: a rush that swells and settles into the burning
     rush = band(s, 500, 5200, -4) * envelope(s, [(0, 0), (.10, 0), (.32, .75), (.8, .34), (2.3, 0), (s, 0)])

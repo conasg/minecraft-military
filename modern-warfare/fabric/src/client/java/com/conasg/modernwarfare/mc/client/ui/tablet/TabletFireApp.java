@@ -332,7 +332,7 @@ public final class TabletFireApp implements TabletApp {
             c.button(ROUND, px, py - 3, 84, 13, round.name(), round == Filling.EXPLOSIVE ? GREEN : AMBER, false, ctx.isHovered(ROUND), 1,
                     s.howitzer() ? "Click to change shells: explosive, incendiary,\nmines, smoke, illumination" : "Click to change between explosive,\nincendiary and mine rockets");
         }
-        c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : round != null ? "" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : "GUIDED ROCKETS", GREEN, 1);
+        c.drawText(px, py, s.plane() ? "CRUISE MISSILES" : round != null ? "" : s.pod() == null ? s.name() : s.pod() == PodKind.MISSILE ? "ATACMS" : s.pod() == PodKind.TUNGSTEN ? "TUNGSTEN AIRBURST" : "GUIDED ROCKETS", GREEN, 1);
         c.drawRightText(px + pw, py, s.rockets() + "/" + s.tubes(), s.rockets() > 0 ? WHITE : RED, 1);
         py += 11;
         c.drawBar(px, py, pw, 5, s.tubes() == 0 ? 0 : (float) s.rockets() / s.tubes(), AMBER, BG_DARK, BORDER_DIM);

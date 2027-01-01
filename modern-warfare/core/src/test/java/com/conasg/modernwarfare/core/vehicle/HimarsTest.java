@@ -5,7 +5,6 @@ import com.conasg.modernwarfare.core.ballistic.BallisticMissile;
 import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.RocketLauncher.Snag;
-import com.conasg.modernwarfare.core.warhead.InertWarhead;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -166,7 +165,7 @@ class HimarsTest {
                 Vec3 way = LauncherSpec.direction(plan.turn() + wrong, plan.raise() + wrong);
                 Vec3 mouth = FLAT.toWorld(launcher(pod).mouth(0, plan.turn(), plan.raise()));
                 FireMission.Shot shot = FireMission.shoot(mouth, way, target, pod, random);
-                BallisticMissile rocket = new BallisticMissile(shot.rocket(), new InertWarhead(),
+                BallisticMissile rocket = new BallisticMissile(shot.rocket(), pod.warhead(),
                         (x, z) -> Math.hypot(x, z) < 50 ? 64 : 70, shot.aim(),
                         shot.loft(), shot.bearing(), mouth);
                 while (rocket.status() == FlightStatus.FLYING) {

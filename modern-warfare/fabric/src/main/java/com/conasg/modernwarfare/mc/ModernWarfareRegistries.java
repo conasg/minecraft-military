@@ -668,11 +668,14 @@ public final class ModernWarfareRegistries {
     public static final Item ARTILLERY_INCENDIARY_ROCKET = registerItem("artillery_incendiary_rocket", Item::new);
     public static final Item ARTILLERY_MINE_ROCKET = registerItem("artillery_mine_rocket", Item::new);
     public static final Item GUIDED_ROCKET = registerItem("guided_rocket", props -> new Item(props.stacksTo(16)));
+    public static final Item TUNGSTEN_ROCKET = registerItem("tungsten_rocket", props -> new Item(props.stacksTo(16)));
     public static final Item TACTICAL_MISSILE = registerItem("tactical_missile", props -> new Item(props.stacksTo(4)));
     public static final Item ROCKET_POD = registerItem("rocket_pod",
             props -> new RocketPodItem(props.stacksTo(1), PodKind.ROCKETS, PodKind.ROCKETS.full()));
     public static final Item MISSILE_POD = registerItem("missile_pod",
             props -> new RocketPodItem(props.stacksTo(1), PodKind.MISSILE, PodKind.MISSILE.full()));
+    public static final Item TUNGSTEN_POD = registerItem("tungsten_pod",
+            props -> new RocketPodItem(props.stacksTo(1), PodKind.TUNGSTEN, PodKind.TUNGSTEN.full()));
     public static final Item EMPTY_POD = registerItem("empty_pod",
             props -> new RocketPodItem(props.stacksTo(1), PodKind.ROCKETS, 0));
     public static final Item ABM_ROCKET_ITEM = registerItem("abm_rocket", Item::new);

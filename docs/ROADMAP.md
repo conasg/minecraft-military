@@ -52,7 +52,7 @@ Wall screens stay exactly as they are. This adds a second way to use them, for s
 
 ## 8. TODO: More Vehicles
 - **Gepard:** built. See `VEHICLES.md`.
-- **CH-47F Chinook:** built, in place of the Black Hawk, as Britain and Germany fly it. See `VEHICLES.md`. Still open: carrying a vehicle or a crate on the hooks under its belly.
+- **CH-47F Chinook:** built, in place of the Black Hawk, as Britain and Germany fly it. See `VEHICLES.md`.
 - **Airbus A400M:** built, in place of the C-130. See `VEHICLES.md`. Still open: dropping vehicles by parachute from its ramp.
 - **Experiment, people and vehicles inside something that flies:** a plain box in the air that moves, turns, climbs and banks.
   - Done for people, in the Chinook: nobody slips through its walls or floor, and each player sees the others in the right place. Still to try with two real players and a slow connection.
@@ -78,7 +78,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 | Gravity bomb | Explosive, shrapnel airburst, cluster, both bunker busters, napalm, thermobaric, gas, nuclear | Incendiary |
 | Kamikaze drone | Explosive, shrapnel airburst, cluster, light thermobaric | |
 | LARS-2 | Explosive, incendiary, mines | Smoke, cluster |
-| HIMARS | Explosive | Rockets: a tungsten airburst, far more brutal than ordinary shrapnel. ATACMS: cluster |
+| HIMARS | Explosive; rockets also a tungsten airburst | ATACMS: cluster |
 | Howitzer | Explosive, incendiary, mines, smoke, illumination | |
 | Mortar | Explosive, incendiary, smoke, illumination | |
 | Apache's rockets | Explosive | Smoke, illumination |
@@ -157,3 +157,8 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - Whoever walks or runs upright and presses `Z` dives instead: a low leap the way they were going, forward or to the side, and a short slide. From a run it
   takes them about 2½ blocks, from a walk about 2. They are as low as somebody lying there from the first moment, and no gun can be used until they lie still.
   Crouching, standing still, walking backwards or slowed down by aiming, they lie down as usual.
+
+## 16. Examine Further
+Not planned. To be looked at again only if there turns out to be a real use for it.
+- **Loads under the Chinook:** carrying a vehicle or a crate on the hooks under its belly. Probably not useful enough for the work it takes, as it already
+  carries people and crates inside.

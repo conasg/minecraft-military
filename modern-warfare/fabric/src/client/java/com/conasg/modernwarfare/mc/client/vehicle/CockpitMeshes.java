@@ -974,7 +974,7 @@ final class CockpitMeshes {
             }
         }
         c.text(rack.rockets + "/" + rack.tubes, x + 0.084, y + 0.034, 0.018, 0.10, -1, rack.rockets > 0 ? GREEN : RED);
-        c.text(rack.pod == PodKind.MISSILE ? "MISSILE" : "ROCKETS", x + 0.084, y + 0.010, 0.010, 0.10, -1, FAINT);
+        c.text(rack.pod == PodKind.MISSILE ? "MISSILE" : rack.pod == PodKind.TUNGSTEN ? "AIRBURST" : "ROCKETS", x + 0.084, y + 0.010, 0.010, 0.10, -1, FAINT);
     }
 
     /** The same for a launcher with many small tubes that are loaded by hand. */

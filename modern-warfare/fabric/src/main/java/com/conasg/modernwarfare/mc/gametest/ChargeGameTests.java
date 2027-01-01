@@ -271,6 +271,39 @@ public final class ChargeGameTests {
         return helper.getLevel().getEntitiesOfClass(ChargeEntity.class, helper.getBounds().inflate(14, 40, 14), mine -> mine.kind() == ChargeKind.SCATTERED_MINE);
     }
 
+    /** A row of cows right under it, one walled in with stone, and a window. */
+    public void tungstenStrikesWhoeverIsInTheOpen(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        java.util.List<net.minecraft.world.entity.LivingEntity> open = new java.util.ArrayList<>();
+        for (int i = 0; i < SIZE; i++) {
+            open.add(helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.COW, new BlockPos(i, 1, 1)));
+        }
+        BlockPos safe = new BlockPos(2, 1, 5);
+        for (BlockPos at : BlockPos.betweenClosed(safe.offset(-1, 0, -1), safe.offset(1, 2, 1))) {
+            if (!at.equals(safe) && !at.equals(safe.above())) {
+                helper.setBlock(at, Blocks.STONE);
+            }
+        }
+        var hidden = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.COW, safe);
+        BlockPos pane = new BlockPos(6, 3, 6);
+        helper.setBlock(pane, Blocks.GLASS);
+        Vec3 burst = helper.absoluteVec(new Vec3(4.5, 10, 4.5));
+        com.conasg.modernwarfare.mc.ImpactEffects.apply(helper.getLevel(), com.conasg.modernwarfare.core.warhead.ImpactReport.tungsten(Conv.core(burst),
+                com.conasg.modernwarfare.core.warhead.TungstenWarhead.ROCKET.kilograms(), com.conasg.modernwarfare.core.math.Vec3.ZERO));
+        helper.runAfterDelay(5, () -> {
+            long alive = open.stream().filter(net.minecraft.world.entity.LivingEntity::isAlive).count();
+            if (alive > 2) {
+                throw assertFail(alive + " of eight got away right under it");
+            }
+            if (!hidden.isAlive()) {
+                throw assertFail("stone should have been cover");
+            }
+            helper.assertBlockNotPresent(Blocks.GLASS, pane);
+            helper.assertBlockPresent(Blocks.STONE, safe.above(2));
+            helper.succeed();
+        });
+    }
+
     /** All come down, lie there, and only go once their time is up. */
     public void shellScattersMines(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

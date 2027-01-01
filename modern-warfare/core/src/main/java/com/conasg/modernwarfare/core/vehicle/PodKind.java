@@ -2,12 +2,15 @@ package com.conasg.modernwarfare.core.vehicle;
 
 import com.conasg.modernwarfare.core.ballistic.BallisticConfig;
 import com.conasg.modernwarfare.core.math.Vec3;
+import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
+import com.conasg.modernwarfare.core.warhead.TungstenWarhead;
+import com.conasg.modernwarfare.core.warhead.Warhead;
 
 import java.util.List;
 
 /**
- * What a launch pod for the HIMARS holds. Both kinds are the same size on the outside, and both find their own way to
- * the target by satellite. Must match {@code pod(...)} in {@code blender/build_himars.py}.
+ * What a launch pod for the HIMARS holds. All kinds are the same size on the outside, and all find their own way to
+ * the target by satellite. Saves and packets use the order. Must match {@code pod(...)} in {@code blender/build_himars.py}.
  */
 public enum PodKind {
 
@@ -15,7 +18,9 @@ public enum PodKind {
     ROCKETS("rocket_pod", List.of(tube(0.34, 0.2), tube(-0.34, -0.2), tube(0, 0.2), tube(0, -0.2), tube(-0.34, 0.2),
             tube(0.34, -0.2)), 90, 0.22, 5.0, 7.5, 1.5, 150, flight(112, 2.5)),
     /** One ATACMS missile with a 214 kg warhead. */
-    MISSILE("missile_pod", List.of(tube(0, 0)), 90, 0.45, 8.0, 11.0, 2.5, 300, flight(82, 4.6));
+    MISSILE("missile_pod", List.of(tube(0, 0)), 90, 0.45, 8.0, 11.0, 2.5, 300, flight(82, 4.6)),
+    /** The same six rockets, which burst above the target and throw out tungsten balls. */
+    TUNGSTEN("tungsten_pod", ROCKETS.tubes, 90, 0.22, 5.0, 7.5, 1.5, 150, ROCKETS.flight);
 
     /** From the middle of a pod to its end. */
     public static final double HALF_LENGTH = 2.03;
@@ -54,6 +59,15 @@ public enum PodKind {
     private static BallisticConfig flight(double push, double burn) {
         return BallisticConfig.builder().boostAccel(push).burnTime(burn).ejectSpeed(25).railLaunch(true).steering(30)
                 .minLoftDeg(LOFT).maxLoftDeg(LOFT).hitRadius(4).maxFlightTime(90).reentryHandoff(120).build();
+    }
+
+    public Warhead warhead() {
+        return this == TUNGSTEN ? TungstenWarhead.ROCKET : new HighExplosiveWarhead(power, radius, true);
+    }
+
+    /** How much its rockets count for when they go up in the launcher, each. */
+    public int cooksOff() {
+        return this == MISSILE ? 6 : 2;
     }
 
     /** What its model and its item are called. */

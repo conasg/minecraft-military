@@ -73,6 +73,7 @@ public final class ModernWarfareGameTests {
         reg("thermite_stays_out_of_shelter", mortarGameTests::thermiteStaysOutOfShelter);
         ChargeGameTests chargeGameTests = new ChargeGameTests();
         reg("shell_scatters_mines", chargeGameTests::shellScattersMines);
+        reg("tungsten_strikes_whoever_is_in_the_open", chargeGameTests::tungstenStrikesWhoeverIsInTheOpen);
         reg("scattered_mine_stops_a_tank", chargeGameTests::scatteredMineStopsATank);
         reg("mines_feel_feet", chargeGameTests::minesFeelFeet);
         reg("mines_set_each_other_off", chargeGameTests::minesSetEachOtherOff);

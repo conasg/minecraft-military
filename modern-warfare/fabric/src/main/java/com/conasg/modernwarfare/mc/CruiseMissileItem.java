@@ -6,7 +6,6 @@ import com.conasg.modernwarfare.core.vehicle.PodKind;
 import com.conasg.modernwarfare.mc.mortar.MortarEntity;
 import com.conasg.modernwarfare.mc.vehicle.VehicleHowitzer;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
-import com.conasg.modernwarfare.core.warhead.HighExplosiveWarhead;
 import com.conasg.modernwarfare.core.warhead.MarkerWarhead;
 import com.conasg.modernwarfare.core.warhead.Warhead;
 import com.conasg.modernwarfare.mc.munition.MunitionConfig;
@@ -78,9 +77,11 @@ public class CruiseMissileItem extends Item {
             return primary.createWarhead(airframe == null ? WarheadKind.AirframeKind.CRUISE : airframe);
         }
         if (stack.is(ModernWarfareRegistries.GUIDED_ROCKET)) {
-            return new HighExplosiveWarhead(PodKind.ROCKETS.power(), PodKind.ROCKETS.radius(), true);
+            return PodKind.ROCKETS.warhead();
         } else if (stack.is(ModernWarfareRegistries.TACTICAL_MISSILE)) {
-            return new HighExplosiveWarhead(PodKind.MISSILE.power(), PodKind.MISSILE.radius(), true);
+            return PodKind.MISSILE.warhead();
+        } else if (stack.is(ModernWarfareRegistries.TUNGSTEN_ROCKET)) {
+            return PodKind.TUNGSTEN.warhead();
         } else if (stack.is(ModernWarfareRegistries.ARTILLERY_INCENDIARY_ROCKET)) {
             return Filling.INCENDIARY.rocket();
         } else if (stack.is(ModernWarfareRegistries.ARTILLERY_MINE_ROCKET)) {

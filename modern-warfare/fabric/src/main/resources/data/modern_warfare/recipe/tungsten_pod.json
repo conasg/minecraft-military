@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "modern_warfare:empty_pod",
+    "modern_warfare:tungsten_rocket",
+    "modern_warfare:tungsten_rocket",
+    "modern_warfare:tungsten_rocket",
+    "modern_warfare:tungsten_rocket",
+    "modern_warfare:tungsten_rocket",
+    "modern_warfare:tungsten_rocket"
+  ],
+  "result": {
+    "id": "modern_warfare:tungsten_pod",
+    "count": 1
+  }
+}

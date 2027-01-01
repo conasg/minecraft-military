@@ -155,7 +155,7 @@ loaded from outside. The order is proposed: each one reuses what the last one ad
 | Vehicle | Crew | What it adds |
 | :--- | :--- | :--- |
 | LARS-2 rocket launcher | 3 | Six wheels, a powered launcher, one visible rocket per tube, aiming by tablet |
-| HIMARS | 3 | A pod of guided rockets, or one big missile; swapping whole pods |
+| HIMARS | 3 | A pod of guided rockets, explosive or tungsten, or one big missile; swapping whole pods |
 | Bradley IFV | 3, and troops | Tracks, a turret with a stabilised autocannon, bullets that break glass, anti-tank missiles, armour |
 | Leopard 2 | 4 | A tank gun and its shells, a loader, heavy armour, knocking down trees |
 | Panzerhaubitze 2000 | 5 | Artillery shells, using the launcher's aiming computer |
@@ -224,7 +224,15 @@ How ours works.
   all the way down, so a launcher a few degrees off still hits. Spread is 2 to 3 blocks. A new target needs no
   correction shots.
 - **The test for a hit** is `HimarsTest` for every range, and `vehicle_hits_what_it_aims_at` in the game.
-- Not yet: other warheads in the pods.
+- **Tungsten airburst:** a pod with grey bands. Its rockets burst 9 blocks above the target and throw out thousands of tungsten balls, as
+  the real M30A1 does. They dig no crater and leave walls standing.
+  - **People:** whoever is struck goes down, whatever they wear. How many balls come their way depends on the distance and on how much of them
+    shows, and the rest is luck. Under the burst hardly anybody gets away, at 35 blocks about half, at 55 one in ten, beyond 64 nobody is struck.
+  - **Cover:** walls, earth and armoured vehicles stop them. Glass and leaves do not. Lying down helps further out.
+  - **The blast** is a danger of its own, but only close by.
+  - **Vehicles:** a truck near it burns, and a Bradley is knocked out. A tank only lets them in through the roof, close under the burst: it loses
+    its sights and some health, and its crew may be struck. Real ones would hardly get through a tank at all.
+- Not yet: cluster bomblets for the missile.
 
 ## What every vehicle has
 

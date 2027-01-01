@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.vehicle;
 
+import com.conasg.modernwarfare.core.warhead.PelletStorm;
 import com.conasg.modernwarfare.core.vehicle.Filling;
 import com.conasg.modernengineering.mc.JerrycanItem;
 import com.conasg.modernengineering.mc.ModernEngineeringRegistries;
@@ -891,6 +892,23 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     public void pepper(ServerLevel level, Vec3 burst, int pieces, double each) {
         com.conasg.modernwarfare.core.math.Vec3 from = body.state().toLocal(Conv.core(burst));
         hurt(level, () -> damage.shrapnel(from, pieces, each, new java.util.Random(level.getRandom().nextLong())));
+    }
+
+    /**
+     * Tungsten balls from a burst there, for the vehicle and whoever sits behind its armour.
+     *
+     * @param crew   the chance of each ball that gets in to strike each of them
+     * @param struck told how many strike whom
+     */
+    public void riddle(ServerLevel level, Vec3 burst, double crew, java.util.function.ObjIntConsumer<LivingEntity> struck) {
+        java.util.Random luck = new java.util.Random(level.getRandom().nextLong());
+        List<LivingEntity> inside = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox(), one -> one.isAlive() && around(one) == this && isShutIn(one, burst));
+        com.conasg.modernwarfare.core.math.Vec3 from = body.state().toLocal(Conv.core(burst));
+        double[] through = {0};
+        hurt(level, () -> through[0] = damage.pellets(from, luck));
+        for (LivingEntity one : inside) {
+            struck.accept(one, PelletStorm.roll(through[0] * crew, luck));
+        }
     }
 
     /** One tick of a gun's fire from there, somewhere on the hull. */
@@ -2305,8 +2323,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
             OverpressureBridge.cookOffRockets(level, middle.x, middle.y, middle.z, (int) shells);
         }
         if (launcher != null) {
-            int rockets = launcher.rack().pod() == PodKind.MISSILE ? 6 * launcher.rack().rockets()
-                    : launcher.rack().pod() == PodKind.ROCKETS ? 2 * launcher.rack().rockets() : launcher.rack().rockets();
+            int rockets = (launcher.rack().pod() == null ? 1 : launcher.rack().pod().cooksOff()) * launcher.rack().rockets();
             launcher.rack().stopCrane();
             launcher.rack().setPod(null, 0);
             for (int i = 0; i < launcher.rack().spec().tubes().size(); i++) {
@@ -2556,7 +2573,7 @@ public final class VehicleEntity extends Entity implements BlastReceiver, Radiat
     }
 
     @Nullable
-    private static VehicleEntity around(LivingEntity someone) {
+    public static VehicleEntity around(LivingEntity someone) {
         if (someone.isPassenger()) {
             return someone.getVehicle() instanceof VehicleEntity vehicle ? vehicle : null;
         }

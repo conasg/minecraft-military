@@ -27,13 +27,25 @@ public final class RocketPodItem extends Item {
         this.full = full;
     }
 
+    /** What flies out of one. */
+    static Item round(PodKind kind) {
+        return switch (kind) {
+            case ROCKETS -> ModernWarfareRegistries.GUIDED_ROCKET;
+            case MISSILE -> ModernWarfareRegistries.TACTICAL_MISSILE;
+            case TUNGSTEN -> ModernWarfareRegistries.TUNGSTEN_ROCKET;
+        };
+    }
+
     /** What someone holds after picking up a pod with these tubes full. */
     static ItemStack of(PodKind kind, int full) {
         if (full == 0) {
             return new ItemStack(ModernWarfareRegistries.EMPTY_POD);
         }
-        ItemStack stack = new ItemStack(kind == PodKind.MISSILE ? ModernWarfareRegistries.MISSILE_POD
-                : ModernWarfareRegistries.ROCKET_POD);
+        ItemStack stack = new ItemStack(switch (kind) {
+            case ROCKETS -> ModernWarfareRegistries.ROCKET_POD;
+            case MISSILE -> ModernWarfareRegistries.MISSILE_POD;
+            case TUNGSTEN -> ModernWarfareRegistries.TUNGSTEN_POD;
+        });
         if (full != kind.full()) {
             stack.set(ModernWarfareRegistries.POD_TUBES, full);
         }

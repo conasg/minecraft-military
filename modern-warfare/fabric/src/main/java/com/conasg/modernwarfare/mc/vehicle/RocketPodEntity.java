@@ -167,7 +167,7 @@ public final class RocketPodEntity extends Entity implements BlastReceiver {
         int rockets = Integer.bitCount(full());
         discard();
         if (rockets > 0) {
-            OverpressureBridge.cookOffRockets(level, at.x, at.y, at.z, kind == PodKind.MISSILE ? 6 : rockets * 2);
+            OverpressureBridge.cookOffRockets(level, at.x, at.y, at.z, rockets * kind.cooksOff());
         } else {
             level.playSound(null, at.x, at.y, at.z, SoundEvents.ITEM_BREAK.value(), SoundSource.BLOCKS, 1.0f, 0.6f);
         }
