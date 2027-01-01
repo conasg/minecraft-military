@@ -1,5 +1,9 @@
 package com.conasg.modernwarfare.mc;
 
+import com.conasg.modernwarfare.core.gun.Attachment;
+import com.conasg.modernwarfare.mc.gun.AttachmentItem;
+import com.conasg.modernwarfare.mc.gun.WeaponBenchBlock;
+import com.conasg.modernwarfare.mc.gun.WeaponBenchMenu;
 import com.conasg.modernwarfare.core.uniform.CamoPattern;
 import com.conasg.modernwarfare.core.vehicle.VehiclePaint;
 import com.conasg.modernwarfare.mc.comms.BaseStationBlock;
@@ -136,6 +140,15 @@ public final class ModernWarfareRegistries {
             net.minecraft.network.codec.ByteBufCodecs.BOOL);
     /** Whether a gun that takes two kinds of round is loaded with armour-piercing ones. */
     public static final DataComponentType<Boolean> GUN_PIERCING = registerDataComponent("gun_piercing", Codec.BOOL,
+            net.minecraft.network.codec.ByteBufCodecs.BOOL);
+    /** The sight of a gun, by the name of its {@link com.conasg.modernwarfare.core.gun.Attachment}, if it is not the one the gun was made with. */
+    public static final DataComponentType<String> GUN_SIGHT = registerDataComponent("gun_sight", Codec.STRING,
+            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8);
+    /** What else has been changed on a gun: the attachment at each place, by their ids, or "none". */
+    public static final DataComponentType<java.util.Map<String, String>> GUN_PARTS = registerDataComponent("gun_parts", Codec.unboundedMap(Codec.STRING, Codec.STRING),
+            net.minecraft.network.codec.ByteBufCodecs.map(java.util.HashMap::new, net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8, net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8));
+    /** There if a suppressor is on a gun's muzzle. */
+    public static final DataComponentType<Boolean> GUN_SUPPRESSED = registerDataComponent("gun_suppressed", Codec.BOOL,
             net.minecraft.network.codec.ByteBufCodecs.BOOL);
     /** There if a thermal camera sits in front of a gun's scope. */
     public static final DataComponentType<Boolean> GUN_THERMAL = registerDataComponent("gun_thermal", Codec.BOOL,
@@ -400,6 +413,10 @@ public final class ModernWarfareRegistries {
             props -> new AssemblyBenchBlock(props.strength(3.0f, 3.0f).requiresCorrectToolForDrops()));
     public static final BlockItem ASSEMBLY_BENCH_ITEM = registerBlockItem("assembly_bench", ASSEMBLY_BENCH);
 
+    public static final WeaponBenchBlock WEAPON_BENCH = registerBlock("weapon_bench",
+            props -> new WeaponBenchBlock(props.strength(3.0f, 3.0f).requiresCorrectToolForDrops().noOcclusion()));
+    public static final BlockItem WEAPON_BENCH_ITEM = registerBlockItem("weapon_bench", WEAPON_BENCH);
+
     private static final BlockEntityRegistration<com.conasg.modernwarfare.mc.comms.FieldRelayBlock,
             com.conasg.modernwarfare.mc.comms.FieldRelayBlockEntity> FIELD_RELAY_REG =
             registerBlockEntity("field_relay",
@@ -553,6 +570,29 @@ public final class ModernWarfareRegistries {
     public static final Item DRONE_JAMMER = registerItem("drone_jammer", props -> new GunItem(props, GunKind.DRONE_JAMMER));
     public static final Item DEFIBRILLATOR = registerItem("defibrillator", com.conasg.modernwarfare.mc.medic.DefibrillatorItem::new);
     public static final Item JAMMER_BATTERY = registerItem("jammer_battery", JammerBatteryItem::new);
+    public static final AttachmentItem GUN_RED_DOT = registerAttachment(Attachment.RED_DOT);
+    public static final AttachmentItem GUN_SCOPE = registerAttachment(Attachment.SCOPE);
+    public static final AttachmentItem GUN_LONG_SCOPE = registerAttachment(Attachment.LONG_SCOPE);
+    public static final AttachmentItem GUN_SUPPRESSOR = registerAttachment(Attachment.SUPPRESSOR);
+
+    /** The stocks, grips, magazines and the bipod, which nothing asks for by name. */
+    public static final java.util.Map<Attachment, AttachmentItem> GUN_PARTS_ITEMS = registerParts();
+
+    private static java.util.Map<Attachment, AttachmentItem> registerParts() {
+        java.util.Map<Attachment, AttachmentItem> parts = new java.util.EnumMap<>(Attachment.class);
+        for (Attachment attachment : Attachment.values()) {
+            switch (attachment.place()) {
+                case SIGHT, FRONT, MUZZLE -> { } // above
+                case STOCK, REAR_GRIP, MAGAZINE, LOWER_RAIL -> parts.put(attachment, registerAttachment(attachment));
+            }
+        }
+        return java.util.Collections.unmodifiableMap(parts);
+    }
+
+    private static AttachmentItem registerAttachment(Attachment attachment) {
+        return registerItem("gun_" + attachment.id(), props -> new AttachmentItem(props, attachment));
+    }
+
     /** Up to 99 in one place, as a belt takes 200. */
     public static final Item RIFLE_ROUNDS = registerItem("rifle_rounds", props -> new Item(props.stacksTo(99)));
     public static final Item FRAG_GRENADE = registerGrenade(GrenadeKind.FRAG);
@@ -632,6 +672,8 @@ public final class ModernWarfareRegistries {
             registerBlockMenu("launcher", LauncherMenu::new);
     public static final MenuType<AssemblyBenchMenu> ASSEMBLY_BENCH_MENU =
             registerBlockMenu("assembly_bench", AssemblyBenchMenu::new);
+    public static final MenuType<WeaponBenchMenu> WEAPON_BENCH_MENU =
+            registerBlockMenu("weapon_bench", WeaponBenchMenu::new);
 
     public static final MenuType<com.conasg.modernwarfare.mc.body.BodyMenu> BODY_MENU = Registry.register(BuiltInRegistries.MENU, ModernWarfare.id("body"),
             new ExtendedMenuType<>(com.conasg.modernwarfare.mc.body.BodyMenu::new, net.minecraft.network.codec.ByteBufCodecs.VAR_INT));

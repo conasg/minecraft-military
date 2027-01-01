@@ -1062,6 +1062,67 @@
       }
     ]
   },
+  "rifle_suppressed": {
+    "subtitle": "subtitles.modern_warfare.suppressed",
+    "sounds": [
+      {
+        "name": "modern_warfare:rifle_suppressed1",
+        "attenuation_distance": 60
+      },
+      {
+        "name": "modern_warfare:rifle_suppressed2",
+        "attenuation_distance": 60
+      },
+      {
+        "name": "modern_warfare:rifle_suppressed3",
+        "attenuation_distance": 60
+      }
+    ]
+  },
+  "marksman_rifle_suppressed": {
+    "subtitle": "subtitles.modern_warfare.suppressed",
+    "sounds": [
+      {
+        "name": "modern_warfare:marksman_rifle_suppressed1",
+        "attenuation_distance": 60
+      },
+      {
+        "name": "modern_warfare:marksman_rifle_suppressed2",
+        "attenuation_distance": 60
+      }
+    ]
+  },
+  "light_machine_gun_suppressed_fire": {
+    "subtitle": "subtitles.modern_warfare.suppressed",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_suppressed_fire1",
+        "attenuation_distance": 60
+      },
+      {
+        "name": "modern_warfare:light_machine_gun_suppressed_fire2",
+        "attenuation_distance": 60
+      }
+    ]
+  },
+  "light_machine_gun_suppressed": {
+    "subtitle": "subtitles.modern_warfare.suppressed",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_suppressed",
+        "attenuation_distance": 60
+      }
+    ]
+  },
+  "light_machine_gun_suppressed_end": {
+    "subtitle": "subtitles.modern_warfare.suppressed",
+    "sounds": [
+      {
+        "name": "modern_warfare:light_machine_gun_suppressed_end",
+        "attenuation_distance": 60
+      }
+    ]
+  },
   "rifle_magazine_out": {
     "subtitle": "subtitles.modern_warfare.rifle_reload",
     "sounds": [

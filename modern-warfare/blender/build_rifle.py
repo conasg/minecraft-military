@@ -1,6 +1,6 @@
 """
 Builds the assault rifle, a short 5.56 mm gun of the kind many European armies carry: its model, its magazine and the
-pictures of it and its rounds in the inventory. Its sounds come from build_gun_sounds.py.
+picture of its rounds in the inventory. Its sights and its own picture come from build_gun_attachments.py. Its sounds come from build_gun_sounds.py.
 
     /Applications/Blender.app/Contents/MacOS/blender --background --factory-startup \
         --python modern-warfare/blender/build_rifle.py [-- preview]
@@ -90,8 +90,6 @@ def rifle(s: Sheet) -> Part:
     # Trigger and its guard
     slab(p, [(-0.052, -0.030), (-0.052, -0.035), (0.004, -0.035), (0.004, -0.030)], 0.0065, "steel")
     slab(p, [(-0.022, -0.003), (-0.016, -0.003), (-0.020, -0.022), (-0.026, -0.024)], 0.0035, "steel")
-    # Pistol grip
-    slab(p, [(0.002, -0.003), (0.046, -0.003), (0.078, -0.098), (0.040, -0.108), (0.022, -0.060)], 0.0145, "grip")
     # Handguard with rails on all four sides, and the teeth of the top one
     along(p, -0.0235, 0.0225, 0.0235, 0.0695, -0.130, -0.410, "slots", chamfer=0.009)
     for lo, hi in (((-0.0105, 0.0695), (0.0105, 0.0755)), ((-0.0105, 0.0165), (0.0105, 0.0225)),
@@ -109,14 +107,21 @@ def rifle(s: Sheet) -> Part:
     p.box((-0.0125, BORE - 0.012, -0.440), (0.0125, 0.074, -0.414), "steel")
     barrel(p, "hider", 0.0135, -0.550, MUZZLE)
     p.disc("dark", 0.0135, -MUZZLE, Matrix.Translation((0, BORE, 0)) @ frame(axis="-z"), 8)
-    # Buffer tube and sliding stock
+    return p
+
+
+def stock(s: Sheet) -> Part:
+    """A tube with the spring of the bolt in it, and the part that slides on it."""
+    p = Part("assault_rifle_stock", s)
     barrel(p, "steel", 0.0155, 0.235, 0.070, 10)
     slab(p, [(0.135, 0.068), (0.290, 0.074), (0.300, 0.070), (0.300, -0.058), (0.288, -0.062), (0.262, -0.040), (0.220, 0.012), (0.135, 0.024)], 0.0195, "stock")
     slab(p, [(0.300, 0.076), (0.312, 0.072), (0.312, -0.060), (0.300, -0.064)], 0.0205, "butt")
-    # A stubby upright grip in front
-    p.lathe([("polymer", [(0.0125, 0.0), (0.0150, 0.012), (0.0135, 0.050), (0.0160, 0.066)])], Matrix.Translation((0, 0.0170, -0.300)) @ frame(axis="-y"), 8)
-    p.disc("dark", 0.0160, 0.066, Matrix.Translation((0, 0.0170, -0.300)) @ frame(axis="-y"), 8)
-    red_dot(p)
+    return p
+
+
+def rear_grip(s: Sheet) -> Part:
+    p = Part("assault_rifle_rear_grip", s)
+    slab(p, [(0.002, -0.003), (0.046, -0.003), (0.078, -0.098), (0.040, -0.108), (0.022, -0.060)], 0.0145, "grip")
     return p
 
 
@@ -132,17 +137,45 @@ def red_dot(p: Part, height: float = SIGHT, z: float = SIGHT_Z, rail: float = 0.
     p.disc("knob", 0.0085, 0.009, turret, 8)
 
 
-def magazine(s: Sheet) -> Part:
-    """Curved forwards, with the top round showing. In place, its top is inside the receiver."""
-    p = Part("assault_rifle_magazine", s)
+def iron_sights(name: str, s: Sheet, rail: float, rear: float, front: float | None, line: float) -> Part:
+    """
+    A ring to look through and a post to put on the target, both folded up on the rail.
+
+    rail: height of the rail; rear, front: where they stand; line: height of the line of sight. Without a front there is
+    only the ring, for a gun whose post is always up
+    """
+    p = Part(name, s)
+    p.box((-0.0100, rail, rear - 0.012), (0.0100, rail + 0.009, rear + 0.012), "polymer")
+    for side in (-1, 1):
+        a, b = sorted((side * 0.0100, side * 0.0068))
+        p.box((a, rail + 0.009, rear - 0.003), (b, line - 0.006, rear + 0.003), "steel")
+    p.lathe([("steel", [(0.0062, rear - 0.0025), (0.0100, rear - 0.0025), (0.0100, rear + 0.0025), (0.0062, rear + 0.0025)]),
+             ("dark", [(0.0062, rear + 0.0025), (0.0062, rear - 0.0025)])], Matrix.Translation((0, line, 0)) @ frame(axis="z"), 12)
+    if front is not None:
+        post(p, rail, front, line)
+    return p
+
+
+def post(p: Part, foot: float, front: float, line: float) -> None:
+    p.box((-0.0100, foot, front - 0.010), (0.0100, foot + 0.009, front + 0.010), "polymer" if "polymer" in p.sheet.regions else "steel")
+    p.box((-0.0028, foot + 0.009, front - 0.0020), (0.0028, line, front + 0.0020), "steel")
+    for side in (-1, 1):  # ears that keep it from being knocked
+        a, b = sorted((side * 0.0130, side * 0.0108))
+        p.box((a, foot, front - 0.004), (b, line + 0.003, front + 0.004), "steel")
+
+
+def magazine(s: Sheet, name: str = "assault_rifle_magazine", long: float = 0.165) -> Part:
+    """Curved forwards, with the top round showing. In place, its top is inside the receiver. All lengths have the same curve."""
+    p = Part(name, s)
     back, front = [], []
-    for i in range(6):
-        t = i / 5
+    steps = max(3, round(long / 0.033))
+    for i in range(steps + 1):
+        t = i / steps * long / 0.165
         y = 0.010 - 0.165 * t
         lean = -0.034 * t * t
         back.append((-0.064 + lean, y))
         front.append((-0.121 + lean, y - 0.006 * t))
-    for (b0, b1), (f0, f1), v in zip(zip(back, back[1:]), zip(front, front[1:]), range(5)):
+    for (b0, b1), (f0, f1) in zip(zip(back, back[1:]), zip(front, front[1:])):
         slab(p, [f0, b0, b1, f1], 0.0115, "magazine")
     slab(p, [front[-1], back[-1], (back[-1][0] + 0.003, back[-1][1] - 0.009), (front[-1][0] - 0.003, front[-1][1] - 0.009)], 0.0140, "polymer")
     round_at = Matrix.Translation((0, 0.014, -0.066)) @ frame(axis="-z")
@@ -150,8 +183,13 @@ def magazine(s: Sheet) -> Part:
     return p
 
 
-def picture(name: str, parts, size: int = 32, tilt: float = 40.0, turn: Matrix | None = None) -> None:
-    """The gun from its left side, or ``turn``ed otherwise, drawn small. Each dot takes what most of it covers, so that the outline stays crisp."""
+def magazines(s: Sheet) -> list:
+    """Its own, for 30 rounds, and the ones for 45 and for 20."""
+    return [magazine(s), magazine(s, "assault_rifle_extended_magazine", 0.232), magazine(s, "assault_rifle_short_magazine", 0.112)]
+
+
+def picture(name: str, parts, size: int = 32, tilt: float = 40.0, turn: Matrix | None = None, span: float = 0.0) -> None:
+    """The gun from its left side, or ``turn``ed otherwise, drawn small, as if it were at least ``span`` long. Each dot takes what most of it covers, so that the outline stays crisp."""
     fine = 8
     n = size * fine
     turn = turn or Matrix.Rotation(math.radians(tilt), 4, "Z") @ Matrix.Rotation(math.radians(-90), 4, "Y")
@@ -159,7 +197,7 @@ def picture(name: str, parts, size: int = 32, tilt: float = 40.0, turn: Matrix |
     lo = [min(c[i] for c in corners) for i in (0, 1)]
     hi = [max(c[i] for c in corners) for i in (0, 1)]
     # Thicker than it is, or a barrel would be thinner than a dot
-    scale = (n - 2 * fine) / max(hi[0] - lo[0], hi[1] - lo[1])
+    scale = (n - 2 * fine) / max(hi[0] - lo[0], hi[1] - lo[1], span)
     mid = [(lo[i] + hi[i]) / 2 for i in (0, 1)]
     depth = np.full((n, n), -1e9)
     colour = np.zeros((n, n, 3))
@@ -212,12 +250,12 @@ def main() -> None:
     new_scene()
     s = paint()
     image = material(s.save(ASSETS / "textures" / "entity" / "assault_rifle.png"))
-    parts = [rifle(s), magazine(s)]
+    parts = [rifle(s), stock(s), rear_grip(s), *magazines(s)]
     for part in parts:
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
-        place(part, image, Matrix.Translation((0, 0.17, 0)))
+        if "_extended_" not in part.name and "_short_" not in part.name:
+            place(part, image, Matrix.Translation((0, 0.17, 0)))
         print(part.name, len(part.faces), "faces")
-    picture("assault_rifle", parts)
     icon("rifle_rounds", ["................", "..c...c...c.....", "..c...c...c.....", ".cCc.cCc.cCc....", ".cCc.cCc.cCc....", ".bBd.bBd.bBd....", ".bBd.bBd.bBd....",
                           ".bBd.bBd.bBd....", "gggggggggggggg..", "gGGGGGGGGGGGGh..", "gGwwwwwwwwwGGh..", "gGGGGGGGGGGGGh..", "gGGyyyyyyGGGGh..", "gGGGGGGGGGGGGh..",
                           "hhhhhhhhhhhhhh..", "................"],

@@ -46,7 +46,7 @@ public final class LyingGameTests {
     }
 
     private static void shoot(ServerPlayer gunner, Vec3 from, Vec3 at) {
-        Shells.fireByHand(gunner.level(), gunner, GunKind.ASSAULT_RIFLE.round(), from, at.subtract(from).normalize());
+        Shells.fireByHand(gunner.level(), gunner, GunKind.ASSAULT_RIFLE.round(), from, at.subtract(from).normalize(), false);
     }
 
     /** A bullet over somebody who lies there misses; one through the legs, far from the game's own box, does not. */

@@ -147,6 +147,26 @@ for i, pitch in enumerate((0.95, 0.93), 1):
 far = pitched(band(band(long_shot, 45, 900), 40, 1500), 0.85)
 save("marksman_rifle_far", np.tanh(far / np.max(np.abs(far)) * 2.4), 0.92, 1.7, 0.9)
 
+# With a suppressor: the gas comes out slowly, so there is no boom and no hard front. What is left is a short dull push and the
+# hiss of the gas. A click of the bolt after it would sound like a second shot
+def suppressed(shot: np.ndarray, low: float, ring: float) -> np.ndarray:
+    t = np.arange(len(shot)) / RATE
+    push = band(shot, low, 620, 2) * np.exp(-t / 0.030)
+    hiss = band(shot, 900, 5200) * np.exp(-t / 0.016) * np.minimum(1, t / 0.0012)
+    land = band(shot, 120, 1400) * np.minimum(1, t / 0.05) * np.exp(-t / 0.16)
+    return sum(part / np.max(np.abs(part)) * k for part, k in ((push, 1.0), (hiss, 0.42), (land, ring)))
+
+
+for i, pitch in enumerate((1.0, 0.98, 1.015), 1):
+    save(f"rifle_suppressed{i}", suppressed(pitched(fire, pitch), 90, 0.10), 0.62, 0.45, 0.25)
+for i, pitch in enumerate((0.80, 0.78), 1):  # the recording of its own shot swells twice, which is heard once the boom is gone
+    save(f"marksman_rifle_suppressed{i}", suppressed(pitched(fire, pitch), 60, 0.16), 0.72, 0.6, 0.35)
+muffled = suppressed(pitched(near, 1.07), 80, 0.08)
+for i, pitch in enumerate((1.0, 0.98), 1):
+    save(f"light_machine_gun_suppressed_fire{i}", pitched(muffled, pitch), 0.66, 0.45, 0.25)
+loop("light_machine_gun_suppressed", burst(crisp(muffled, 0.03, 0.05), 12, 0.075), 1.3, 0.62)
+save("light_machine_gun_suppressed_end", pitched(echo, 1.07), 0.14, 0.7, 0.5)
+
 # The launcher: everything in the tube burns at once, so it is one hard bang and not the whoosh of a rocket. The recordings follow
 # each other without a gap, or it would seem to fire twice
 def laid(*parts) -> np.ndarray:

@@ -6,14 +6,88 @@
       {
         "when": "gui",
         "model": {
-          "type": "minecraft:condition",
-          "property": "minecraft:has_component",
-          "component": "modern_warfare:gun_thermal",
-          "on_true": {
-            "type": "minecraft:model",
-            "model": "modern_warfare:item/marksman_rifle_thermal"
-          },
-          "on_false": {
+          "type": "minecraft:select",
+          "property": "modern_warfare:gun_setup",
+          "cases": [
+            {
+              "when": "iron_sights",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_iron_sights"
+              }
+            },
+            {
+              "when": "iron_sights_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_iron_sights_suppressed"
+              }
+            },
+            {
+              "when": "red_dot",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_red_dot"
+              }
+            },
+            {
+              "when": "red_dot_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_red_dot_suppressed"
+              }
+            },
+            {
+              "when": "scope",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_scope"
+              }
+            },
+            {
+              "when": "scope_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_scope_suppressed"
+              }
+            },
+            {
+              "when": "scope_thermal",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_scope_thermal"
+              }
+            },
+            {
+              "when": "scope_thermal_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_scope_thermal_suppressed"
+              }
+            },
+            {
+              "when": "long_scope_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_long_scope_suppressed"
+              }
+            },
+            {
+              "when": "long_scope_thermal",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_long_scope_thermal"
+              }
+            },
+            {
+              "when": "long_scope_thermal_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/marksman_rifle_long_scope_thermal_suppressed"
+              }
+            }
+          ],
+          "fallback": {
             "type": "minecraft:model",
             "model": "modern_warfare:item/marksman_rifle"
           }
@@ -21,25 +95,11 @@
       }
     ],
     "fallback": {
-      "type": "minecraft:condition",
-      "property": "minecraft:has_component",
-      "component": "modern_warfare:gun_thermal",
-      "on_true": {
-        "type": "minecraft:special",
-        "base": "modern_warfare:item/marksman_rifle_held",
-        "model": {
-          "type": "modern_warfare:gun",
-          "kind": "marksman_rifle",
-          "thermal": true
-        }
-      },
-      "on_false": {
-        "type": "minecraft:special",
-        "base": "modern_warfare:item/marksman_rifle_held",
-        "model": {
-          "type": "modern_warfare:gun",
-          "kind": "marksman_rifle"
-        }
+      "type": "minecraft:special",
+      "base": "modern_warfare:item/marksman_rifle_held",
+      "model": {
+        "type": "modern_warfare:gun",
+        "kind": "marksman_rifle"
       }
     }
   }

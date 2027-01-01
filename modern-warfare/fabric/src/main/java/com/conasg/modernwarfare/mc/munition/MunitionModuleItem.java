@@ -43,7 +43,7 @@ public final class MunitionModuleItem extends Item {
             fits.add("FPV Drone");
         }
         if (kind == MunitionModuleKind.THERMAL) {
-            fits.add("Marksman Rifle");
+            fits.add("Assault Rifle & Marksman Rifle (with a scope)");
         }
         tooltip.accept(Component.literal("Fits: " + String.join(", ", fits))
                 .withStyle(ChatFormatting.GOLD));

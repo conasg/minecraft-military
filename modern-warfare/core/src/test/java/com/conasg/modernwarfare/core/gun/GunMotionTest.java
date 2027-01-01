@@ -91,7 +91,7 @@ class GunMotionTest {
     @Test
     void theGunTwistsWithAShotAndIsStillAgainSoon() {
         Recoil recoil = new Recoil();
-        recoil.shot(GunKind.ASSAULT_RIFLE, 1, false, Support.STANDING);
+        recoil.shot(GunSetup.of(GunKind.ASSAULT_RIFLE), 1, false, Support.STANDING);
         double most = 0;
         for (int i = 0; i < 60; i++) {
             recoil.after(1 / 60.0);

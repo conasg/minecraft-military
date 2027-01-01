@@ -61,12 +61,20 @@ public final class ShellPayloads {
     /** The number of a shell fired in a high arc. It flies as an entity, so only the gun is to be seen and heard. */
     public static final int LOBBED = -1;
 
-    /** Server to everyone near: a shell left a gun. */
-    public record Shot(int id, int vehicle, ShellKind kind, Vec3 muzzle, Vec3 velocity) implements CustomPacketPayload {
+    /**
+     * Server to everyone near: a shell left a gun.
+     *
+     * @param quiet whether a suppressor hides the flash and most of the noise
+     */
+    public record Shot(int id, int vehicle, ShellKind kind, Vec3 muzzle, Vec3 velocity, boolean quiet) implements CustomPacketPayload {
         public static final Type<Shot> TYPE = new Type<>(ModernWarfare.id("shell_shot"));
         static final StreamCodec<RegistryFriendlyByteBuf, Shot> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Shot::id, ByteBufCodecs.VAR_INT, Shot::vehicle, KIND, Shot::kind,
-                Vec3.STREAM_CODEC, Shot::muzzle, Vec3.STREAM_CODEC, Shot::velocity, Shot::new);
+                Vec3.STREAM_CODEC, Shot::muzzle, Vec3.STREAM_CODEC, Shot::velocity, ByteBufCodecs.BOOL, Shot::quiet, Shot::new);
+
+        public Shot(int id, int vehicle, ShellKind kind, Vec3 muzzle, Vec3 velocity) {
+            this(id, vehicle, kind, muzzle, velocity, false);
+        }
 
         @Override
         public Type<Shot> type() {
@@ -99,7 +107,7 @@ public final class ShellPayloads {
     }
 
     public static void tell(ServerLevel level, Vec3 at, CustomPacketPayload what) {
-        if (what instanceof Shot shot) {
+        if (what instanceof Shot shot && !shot.quiet) {
             (shot.id == LOBBED ? Optional.of(FarSpark.MUZZLE) : FarSpark.of(shot.kind, shot.id))
                     .ifPresent(spark -> FarSparks.add(level, spark, at, shot.velocity, HEARD));
         }

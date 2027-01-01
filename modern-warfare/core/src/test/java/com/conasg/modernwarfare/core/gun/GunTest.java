@@ -38,7 +38,7 @@ class GunTest {
 
     @Test
     void theSightIsTrueUpToAHundredBlocks() {
-        double slope = Math.tan(Math.toRadians(RIFLE.raise(0)));
+        double slope = Math.tan(Math.toRadians(GunSetup.of(RIFLE).raise(0)));
         for (int at = 5; at <= 100; at += 5) {
             assertEquals(0, slope * at - RIFLE.round().drop(at), 0.1, "at " + at);
         }
@@ -104,7 +104,7 @@ class GunTest {
     @Test
     void theEyeRisesAtOnceAndSinksPartOfTheWayBack() {
         Recoil recoil = new Recoil();
-        recoil.shot(RIFLE, 0.5, true, Support.STANDING);
+        recoil.shot(GunSetup.of(RIFLE), 0.5, true, Support.STANDING);
         double up = 0;
         double most = 0;
         double right = 0;
@@ -128,7 +128,7 @@ class GunTest {
             Recoil recoil = new Recoil();
             for (int frame = 0; frame < rates[k]; frame++) {
                 if (frame % (rates[k] / 10) == 0) {
-                    recoil.shot(RIFLE, 0, true, Support.STANDING);
+                    recoil.shot(GunSetup.of(RIFLE), 0, true, Support.STANDING);
                 }
                 ends[k] += recoil.after(1.0 / rates[k]).up();
             }
@@ -157,7 +157,7 @@ class GunTest {
         double up = 0;
         for (int tick = 0; tick < 40; tick++) {
             if (trigger.tick(gun, true, true, tick == 0, true)) {
-                recoil.shot(gun, 0, true, support);
+                recoil.shot(GunSetup.of(gun), 0, true, support);
             }
             up += recoil.after(0.05).up();
         }
@@ -218,7 +218,7 @@ class GunTest {
     void theMarksOfTheScopeAreTrue() {
         for (int at = 100; at <= 600; at += 100) {
             // Held so that the mark is on the target, the gun points this much higher than the target
-            double raise = Math.toRadians(MARKSMAN.raise(0)) + MARKSMAN.holdOver(at);
+            double raise = Math.toRadians(GunSetup.of(MARKSMAN).raise(0)) + MARKSMAN.holdOver(at);
             assertEquals(0, Math.tan(raise) * at - MARKSMAN.round().drop(at / Math.cos(raise)), 0.02, "at " + at);
         }
         assertEquals(0, MARKSMAN.holdOver(100), 1e-9);
@@ -228,13 +228,13 @@ class GunTest {
     @Test
     void aMarksmanNeedsARestAtLongRange() {
         double hits = 0.3; // half as wide as a player
-        double standing = Math.tan(Math.toRadians(MARKSMAN.wanders(Support.STANDING)));
-        double crouched = Math.tan(Math.toRadians(MARKSMAN.wanders(Support.CROUCHED)));
-        double rested = Math.tan(Math.toRadians(MARKSMAN.wanders(Support.RESTED) + MARKSMAN.spread(true, 0, Support.RESTED, false)));
+        double standing = Math.tan(Math.toRadians(GunSetup.of(MARKSMAN).wanders(Support.STANDING)));
+        double crouched = Math.tan(Math.toRadians(GunSetup.of(MARKSMAN).wanders(Support.CROUCHED)));
+        double rested = Math.tan(Math.toRadians(GunSetup.of(MARKSMAN).wanders(Support.RESTED) + MARKSMAN.spread(true, 0, Support.RESTED, false)));
         assertTrue(standing * 90 < hits && standing * 200 > hits);
         assertTrue(crouched * 200 < hits && crouched * 300 > hits);
         assertTrue(rested * 600 < hits);
-        assertEquals(0, RIFLE.wanders(Support.STANDING), 1e-9);
+        assertEquals(0, GunSetup.of(RIFLE).wanders(Support.STANDING), 1e-9);
     }
 
     @Test
@@ -269,20 +269,20 @@ class GunTest {
             fired += trigger.tick(MARKSMAN, true, true, tick == 0, true) ? 1 : 0;
         }
         assertEquals(1, fired);
-        assertEquals(4, MARKSMAN.settings());
-        assertEquals(10, MARKSMAN.zoom(9), 1e-9);
-        assertEquals(RIFLE.magnification(), RIFLE.zoom(3), 1e-9);
+        assertEquals(4, GunSetup.of(MARKSMAN).settings());
+        assertEquals(10, GunSetup.of(MARKSMAN).zoom(9), 1e-9);
+        assertEquals(RIFLE.magnification(), GunSetup.of(RIFLE).zoom(3), 1e-9);
     }
 
     @Test
     void theLaunchersSightIsTrueAtEverySetting() {
-        for (int setting = 0; setting < LAUNCHER.settings(); setting++) {
-            double at = LAUNCHER.range(setting);
-            double raise = Math.toRadians(LAUNCHER.raise(setting));
+        for (int setting = 0; setting < GunSetup.of(LAUNCHER).settings(); setting++) {
+            double at = GunSetup.of(LAUNCHER).range(setting);
+            double raise = Math.toRadians(GunSetup.of(LAUNCHER).raise(setting));
             assertEquals(0, Math.tan(raise) * at - LAUNCHER.round().drop(at / Math.cos(raise)), 0.02, "at " + at);
         }
-        assertEquals(50, LAUNCHER.range(LAUNCHER.firstSetting()), 1e-9);
-        double wrong = Math.toRadians(LAUNCHER.raise(1) - LAUNCHER.raise(3)) * 200;
+        assertEquals(50, GunSetup.of(LAUNCHER).range(0), 1e-9);
+        double wrong = Math.toRadians(GunSetup.of(LAUNCHER).raise(1) - GunSetup.of(LAUNCHER).raise(3)) * 200;
         assertTrue(wrong < -2, "set wrongly it falls short: " + wrong);
     }
 

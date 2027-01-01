@@ -69,6 +69,8 @@ The models are ones that many European armies carry. In the game they have plain
 | Recoil | Each shot lifts the eye. A little over half comes back by itself, the rest has to be pulled down | Hard to hold standing, less than half of that crouched, hardly any on a rest | A strong kick, hardly any on a rest |
 | Reload | 2.2 s, or 2.9 s when empty. Putting the gun away stops it, and no rounds are lost | 6 s, or 7 s when empty | 2.5 s, or 3.2 s when empty |
 
+Sights, muzzle, stock, grips and magazine can be changed at a [Weapon Bench](#weapon-bench).
+
 A gun lies on a rest when its owner aims over a block, a wall, a fence or a windowsill right in front of them and stands still. The
 line beside the hotbar then says STEADY. It helps the assault rifle too, but the other two need it.
 
@@ -134,7 +136,7 @@ Whoever dies leaves their body behind, exactly where and how it came to lie, wit
 
 ### The scope
 
-Aiming the marksman rifle, the player looks through its scope. The mouse wheel zooms: 4, 6, 8 or 10 times. What it points at
+Aiming a gun with a scope, the player looks through it. The mouse wheel sets the 4–10× Scope to 4, 6, 8 or 10 times. What it points at
 wanders slowly with the breath, so shoot as it passes over the target, or rest the gun on something.
 
 Bullets take time and fall on the way: at 300 blocks more than half a second, and a player's height below the line of the
@@ -144,10 +146,37 @@ lower left tells how far away somebody is: whoever is as tall as the post with a
 The game does not show most creatures farther than 128 blocks away, however far one zooms. Players can be seen to the edge of
 the land that is shown.
 
-### The thermal scope
+### Weapon Bench
 
-A Thermal Optics Module, the one that drones and cameras take, clips onto the marksman rifle in front of the scope. In the inventory, right-click
-the rifle with the module to fit it, and right-click it with nothing on the mouse to take it off again. Others can see it on the gun.
+A table where guns get their attachments. It needs no power. Right-click it with a rifle or machine gun in the inventory: the gun is shown from
+the side, with a field above or below it for each place that takes something. A click on a field lists what fits there. Pointing at a line shows it on the gun and what
+it would change; a click fits it. What comes off goes back into the inventory, and the same attachment can go on another gun.
+
+| Place | Attachment | Assault Rifle | Marksman Rifle | Light Machine Gun | What it does |
+|---|---|---|---|---|---|
+| Sight | Iron Sights | yes | yes | yes | Always on the gun, used when nothing else is. Quick, but hardly magnify |
+| | Red Dot Sight | as made | yes | as made | As quick, and magnifies a little |
+| | 4× Scope | yes | yes | yes | 0.1 s slower to aim |
+| | 4–10× Scope | yes | as made | no | Zooms with the mouse wheel. 0.15 s slower to aim |
+| Thermal | Thermal Optics Module | with a scope | with a scope | no | Thermal view. 0.05 s slower to aim |
+| Muzzle | Suppressor | yes | yes | yes | Hides the flash. The shot is heard from 60 blocks away, not 400, and sculk does not notice it. 0.1 s slower to aim, and a longer gun |
+| Stock | Light Stock | yes | yes | yes | 0.04 s faster to aim, 20% more kick |
+| | Heavy Stock | yes | yes | yes | 18% less kick, 10% less sway, 0.05 s slower to aim |
+| Rear grip | Rubber Grip | yes | yes | yes | 20% less sway, 0.02 s slower to aim |
+| | Slim Grip | yes | yes | yes | 0.02 s faster to aim, 25% more sway |
+| Magazine | Extended, Large Belt Box | 45 rounds | 30 | 300 | Reloads take 15% longer, 0.04 s slower to aim |
+| | Short, Small Belt Box | 20 rounds | 10 | 100 | Reloads are 15% shorter, 0.025 s faster to aim |
+| Lower rail | Foregrip | as made | yes | yes | 15% less kick, 0.025 s slower to aim than without |
+| | Bipod | yes | as made | as made | Half the kick and sway while the gun lies on something. 0.06 s slower to aim than without |
+
+Sway is how far an aimed gun wanders and its bullets stray. Every gun has a plain stock, rear grip and magazine of its own, which come back when something else
+is taken off and need no item. Magazines and belt boxes fit one gun only. Rounds that a smaller one has no room for go back into the inventory.
+
+Others see what is on a gun. The picture in the inventory only shows the sight and the suppressor.
+
+### Thermal optics
+
+The Thermal Optics Module, the one that drones and cameras take, goes in front of a scope. It comes off with the scope.
 
 `C` turns the thermal view on and off. What is warm is bright: people and animals stand out at night and through smoke, and a body stays bright until it
 has cooled. In the daytime warm ground is nearly as bright as somebody standing on it. The marks are the same as in the scope, in orange. With the

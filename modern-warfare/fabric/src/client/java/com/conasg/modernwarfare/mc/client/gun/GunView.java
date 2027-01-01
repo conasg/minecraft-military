@@ -1,7 +1,9 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
+import com.conasg.modernwarfare.core.gun.GunFittings;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.GunMotion;
+import com.conasg.modernwarfare.core.gun.GunSetup;
 import com.conasg.modernwarfare.core.gun.GunSway;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
@@ -20,9 +22,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * The gun as its owner sees it, with both hands on it. The numbers of the sight must match {@code build_rifle.py}
- * {@code build_machine_gun.py}, {@code build_marksman_rifle.py}, {@code build_anti_tank_launcher.py}, {@code build_javelin.py}
- * and {@code build_stinger.py}. The drone jammer has the rifle's sight in the same place. The red
+ * The gun as its owner sees it, with both hands on it. Where the sight of a rifle or machine gun
+ * is follows from what is fitted to it ({@link GunFittings}); those of the launchers must match {@code build_anti_tank_launcher.py},
+ * {@code build_javelin.py} and {@code build_stinger.py}. The drone jammer has the rifle's sight in the same place. The red
  * dot is where the line from the eye along the barrel crosses the glass, so it stays true however the gun moves.
  */
 public final class GunView {
@@ -55,8 +57,8 @@ public final class GunView {
     /** Where the sight is: to the right, up and back, and where the gun is held at the hip. */
     private record Hold(float sightX, float sight, float sightZ, Vector3f atHip) {
         static final Hold RIFLE = new Hold(0, 0.120f, -0.035f, new Vector3f(0.165f, -0.205f, -0.42f));
-        static final Hold MACHINE_GUN = new Hold(0, 0.155f, -0.085f, new Vector3f(0.175f, -0.225f, -0.42f));
-        static final Hold MARKSMAN = new Hold(0, 0.128f, 0.050f, new Vector3f(0.170f, -0.215f, -0.42f));
+        static final Vector3f MACHINE_GUN = new Vector3f(0.175f, -0.225f, -0.42f);
+        static final Vector3f MARKSMAN = new Vector3f(0.170f, -0.215f, -0.42f);
 
         /** Beside the head. The eye is to the left of the tube. */
         static final Hold LAUNCHER = new Hold(-0.095f, 0.190f, -0.060f, new Vector3f(0.215f, -0.330f, -0.34f));
@@ -67,11 +69,16 @@ public final class GunView {
         /** Open folding ring sight on the left of the tube: matches {@code build_stinger.py}. */
         static final Hold STINGER = new Hold(-0.068f, 0.148f, -0.065f, new Vector3f(0.195f, -0.265f, -0.38f));
 
-        static Hold of(GunKind kind) {
-            return switch (kind) {
-                case ASSAULT_RIFLE, DRONE_JAMMER -> RIFLE;
-                case LIGHT_MACHINE_GUN -> MACHINE_GUN;
-                case MARKSMAN_RIFLE -> MARKSMAN;
+        private static Hold fitted(GunSetup gun, Vector3f atHip) {
+            return new Hold(0, (float) GunFittings.sightHeight(gun), (float) GunFittings.sightAt(gun), atHip);
+        }
+
+        static Hold of(GunSetup gun) {
+            return switch (gun.kind()) {
+                case DRONE_JAMMER -> RIFLE;
+                case ASSAULT_RIFLE -> fitted(gun, RIFLE.atHip);
+                case LIGHT_MACHINE_GUN -> fitted(gun, MACHINE_GUN);
+                case MARKSMAN_RIFLE -> fitted(gun, MARKSMAN);
                 case ANTI_TANK_LAUNCHER -> LAUNCHER;
                 case JAVELIN -> JAVELIN;
                 case STINGER -> STINGER;
@@ -103,7 +110,8 @@ public final class GunView {
             return; // the eye is behind the scope: see GunScope
         }
         GunMotion motion = GunMotion.of(kind);
-        Hold hold = Hold.of(kind);
+        GunSetup setup = GunHands.setup();
+        Hold hold = Hold.of(setup);
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float aim = GunHands.aimed(partial);
         float run = GunHands.running(partial);
@@ -113,7 +121,7 @@ public final class GunView {
         float reload = GunHands.reloaded(partial);
         boolean empty = GunHands.wasEmpty();
         // The steps are shares of the short reload
-        double share = reload < 0 ? 0 : reload * kind.reloadTicks(empty) / (double) kind.reloadTicks(false);
+        double share = reload < 0 ? 0 : reload * setup.reloadTicks(empty) / (double) setup.reloadTicks(false);
         double drawn = GunHands.drawn(partial);
 
         pose.pushPose();
@@ -146,27 +154,26 @@ public final class GunView {
         pose.rotate(Axis.YP.rotationDegrees((float) twist * 1.2f * hip));
 
         GunMeshes meshes = GunMeshes.of(kind);
-        meshes.submitGun(pose, out, light, (float) motion.cover(share), GunHands.rested(partial));
-        if (GunHands.hasThermal()) {
-            meshes.submitThermal(pose, out, light);
-        }
+        meshes.submitGun(setup, pose, out, light, (float) motion.cover(share), GunHands.rested(partial));
         if (GunHands.isTransmitting()) {
             meshes.submitLamps(pose, out);
         }
         Vector3f left = vector(reload < 0 ? motion.front() : motion.hand(share, empty));
+        float reloads = reload < 0 ? 0 : Mth.smoothstep(Math.clamp(Math.min(reload / 0.14f, (1 - reload) / 0.14f), 0, 1));
+        left.y += (float) Mth.lerp(reloads, GunFittings.frontHand(setup), GunFittings.magazineHand(setup));
         pose.pushPose();
         if (reload >= 0) {
             carry(pose, motion.carried(share, empty));
         }
         if (kind.locksOn() ? GunHands.hasTube(share) : !kind.isThrownAway() || GunHands.isLoaded()) {
-            meshes.submitMagazine(pose, out, light);
+            meshes.submitMagazine(setup, pose, out, light);
         }
         pose.popPose();
-        if (aim > 0.5f && !kind.fillsTheEye() && !kind.isThrownAway() && !kind.huntsAir()) {
+        if (aim > 0.5f && setup.hasRedDot()) {
             redDot(pose, out, hold);
         }
         // The elbow goes out to the side while there is something to see behind it
-        float busy = reload < 0 ? looks * hip : Mth.smoothstep(Math.clamp(Math.min(reload / 0.14f, (1 - reload) / 0.14f), 0, 1));
+        float busy = reload < 0 ? looks * hip : reloads;
         reach(pose, arms, HumanoidArm.RIGHT, vector(motion.grip(share, reload >= 0 && empty)), new Vector3f(RIGHT_ELBOW).lerp(ELBOW_OUT, busy), 1 / size);
         // Reaching over the gun it comes from the side, or it would hide what it does
         if (!UniformLook.isHandBusy()) {

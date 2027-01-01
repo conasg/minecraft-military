@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PGP",
+    "GOG",
+    "PGP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "G": "minecraft:glass_pane",
+    "O": "modern_engineering:optical_assembly"
+  },
+  "result": {
+    "id": "modern_warfare:gun_long_scope",
+    "count": 1
+  }
+}

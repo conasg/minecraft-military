@@ -2,7 +2,7 @@ package com.conasg.modernwarfare.core.gun;
 
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 
-/** The guns there are. Lengths of time are in ticks and angles in degrees. */
+/** The guns there are, as they are made. What attachments change is asked of {@link GunSetup}. Lengths of time are in ticks and angles in degrees. */
 public enum GunKind {
     /** A short 5.56 mm rifle with a red dot sight. Its model is built by {@code build_rifle.py}. */
     ASSAULT_RIFLE(ShellKind.RIFLE_ROUND, 30, 2, Fire.EITHER, 44, 58, 0.09, 2.2, 0.62, 0.26, 1.3, 4, 0.72, 0.5),
@@ -48,16 +48,8 @@ public enum GunKind {
     public static final int JAMMER_TICKS = 10;
     /** A shot to the head does this many times as much. */
     public static final double HEAD = 2.0;
-    /** Sights are set for these distances: a red dot, and a scope, which has marks for farther ones. */
-    private static final double ZERO = 60;
-    private static final double SCOPE_ZERO = 100;
-    /** What a scope can be set to. */
-    private static final double[] ZOOMS = {4, 6, 8, 10};
-    private static final double[] CAMERA_ZOOMS = {4, 8};
-    /** What the sights of a launcher can be set to, in blocks. */
-    private static final double[] RANGES = {50, 100, 150, 200};
-    /** How far a scope wanders for somebody standing, in degrees. */
-    private static final double WANDERS = 0.17;
+    /** The distance for which the cross of a scope is right. */
+    static final double SCOPE_ZERO = 100;
     /** How fast somebody walks, in blocks per second. */
     private static final double WALK = 4.3;
     /** What moving at a walk adds, from the shoulder and from the hip. */
@@ -105,11 +97,6 @@ public enum GunKind {
     /** What it fires, or null for one that {@link #jams()}. */
     public ShellKind round() {
         return round;
-    }
-
-    /** Whether a thermal camera can be clipped on in front of its scope. */
-    public boolean takesThermalOptics() {
-        return hasScope();
     }
 
     /** The other kind of round there is for it, or null. */
@@ -185,8 +172,13 @@ public enum GunKind {
 
     /** What is heard at this moment of a reload, or null. */
     public ReloadStep stepAt(int tick, boolean empty) {
+        return stepAt(tick, empty, 1);
+    }
+
+    /** @param longer how many times as long the reload takes as with the gun's own magazine */
+    ReloadStep stepAt(int tick, boolean empty, double longer) {
         for (ReloadStep step : ReloadStep.values()) {
-            if (!Double.isNaN(step.share(this)) && tick == (int) Math.round(step.share(this) * reload) && (empty || step != ReloadStep.BOLT)) {
+            if (!Double.isNaN(step.share(this)) && tick == (int) Math.round(step.share(this) * reload * longer) && (empty || step != ReloadStep.BOLT)) {
                 return step;
             }
         }
@@ -203,19 +195,14 @@ public enum GunKind {
         return sway;
     }
 
-    /** Whether its owner looks through a scope, not at a red dot. */
-    public boolean hasScope() {
-        return this == MARKSMAN_RIFLE;
+    /** Whether it is so heavy that its owner can only creep while aiming. */
+    public boolean isHeavy() {
+        return isBeltFed() || isLauncher() || this == MARKSMAN_RIFLE;
     }
 
     /** Whether it has a thermal eyepiece camera (Javelin CLU). */
     public boolean hasThermalCamera() {
         return this == JAVELIN;
-    }
-
-    /** Whether the eye is right behind it while aiming and sees nothing else. */
-    public boolean fillsTheEye() {
-        return hasScope() || hasThermalCamera();
     }
 
     /** Whether it fires a missile that has to know its target first. */
@@ -243,32 +230,6 @@ public enum GunKind {
         return this == ANTI_TANK_LAUNCHER;
     }
 
-    /** How many settings its sight has: how much a scope magnifies, or how far away the target is. */
-    public int settings() {
-        return hasScope() ? ZOOMS.length : hasThermalCamera() ? CAMERA_ZOOMS.length : isThrownAway() ? RANGES.length : 1;
-    }
-
-    /** What its sight is set to at first. */
-    public int firstSetting() {
-        return 0;
-    }
-
-    /** For which distance the sight is set, in blocks. */
-    public double range(int setting) {
-        return hasScope() ? SCOPE_ZERO : isThrownAway() ? RANGES[Math.clamp(setting, 0, RANGES.length - 1)] : ZERO;
-    }
-
-    /** How much larger things look at one of these settings. */
-    public double zoom(int setting) {
-        double[] zooms = hasThermalCamera() ? CAMERA_ZOOMS : ZOOMS;
-        return fillsTheEye() ? zooms[Math.clamp(setting, 0, zooms.length - 1)] : magnification;
-    }
-
-    /** How far what it points at wanders to either side, in degrees. Too little to notice with a red dot. */
-    public double wanders(Support support) {
-        return hasScope() ? WANDERS * unsteady(support) : 0;
-    }
-
     /**
      * How far below the cross of the scope the mark for a distance is, in radians.
      *
@@ -292,10 +253,5 @@ public enum GunKind {
         double pace = Math.min(speed / WALK, 1.6);
         double strays = (isAimed ? aimed + WALKING_AIMED * pace : hip + WALKING * pace) + (inAir ? IN_THE_AIR : 0);
         return strays * unsteady(support);
-    }
-
-    /** How much higher than the line of sight it points, so that the bullet comes down on that line. */
-    public double raise(int setting) {
-        return locksOn() || jams() ? 0 : Math.toDegrees(round.raiseFor(range(setting), 0));
     }
 }

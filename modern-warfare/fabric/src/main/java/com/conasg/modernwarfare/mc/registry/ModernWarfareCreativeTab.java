@@ -31,7 +31,12 @@ public final class ModernWarfareCreativeTab {
                             return icon;
                         })
                         .displayItems((parameters, output) ->
-                                items().forEach(output::accept))
+                                items().forEach(item -> {
+                                    output.accept(item);
+                                    if (item == ModernWarfareRegistries.GUN_SUPPRESSOR) {
+                                        ModernWarfareRegistries.GUN_PARTS_ITEMS.values().forEach(output::accept);
+                                    }
+                                }))
                         .build());
     }
 
@@ -39,6 +44,7 @@ public final class ModernWarfareCreativeTab {
         return List.of(
                 // Launchers & Command
                 ModernWarfareRegistries.ASSEMBLY_BENCH_ITEM,
+                ModernWarfareRegistries.WEAPON_BENCH_ITEM,
                 ModernWarfareRegistries.VEHICLE_BAY_ITEM,
                 ModernWarfareRegistries.LAUNCHER_ITEM,
                 ModernWarfareRegistries.BALLISTIC_LAUNCHER_ITEM,
@@ -77,6 +83,10 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.DRONE_JAMMER,
                 ModernWarfareRegistries.JAMMER_BATTERY,
                 ModernWarfareRegistries.DEFIBRILLATOR,
+                ModernWarfareRegistries.GUN_RED_DOT,
+                ModernWarfareRegistries.GUN_SCOPE,
+                ModernWarfareRegistries.GUN_LONG_SCOPE,
+                ModernWarfareRegistries.GUN_SUPPRESSOR,
                 ModernWarfareRegistries.RIFLE_ROUNDS,
                 ModernWarfareRegistries.MARKSMAN_ROUNDS,
                 ModernWarfareRegistries.PIERCING_ROUNDS,

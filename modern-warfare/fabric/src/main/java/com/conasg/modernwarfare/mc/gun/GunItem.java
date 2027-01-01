@@ -1,9 +1,11 @@
 package com.conasg.modernwarfare.mc.gun;
 
+import com.conasg.modernwarfare.core.gun.Attachment;
+import com.conasg.modernwarfare.core.gun.Attachment.Place;
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.GunSetup;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
-import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.ChatFormatting;
@@ -13,10 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickAction;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -25,7 +24,14 @@ import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /** A gun. Using it is aiming it, so that doors and chests come first, as with everything else that is used. */
 public final class GunItem extends Item {
@@ -34,10 +40,14 @@ public final class GunItem extends Item {
     private static final float WALKS_WHILE_AIMING = 0.55f;
     private static final float WALKS_WITH_WEIGHT = 0.38f;
 
+    /** At a place where something has been taken off. */
+    private static final String NOTHING = "none";
+    private static final Map<String, Attachment> ATTACHMENTS = Arrays.stream(Attachment.values()).collect(Collectors.toUnmodifiableMap(Attachment::id, a -> a));
+
     private final GunKind kind;
 
     public GunItem(Properties properties, GunKind kind) {
-        super((kind.isThrownAway() || kind.jams() ? properties.component(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine()) : properties).stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isBeltFed() || kind.hasScope() || kind.isLauncher() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
+        super((kind.isThrownAway() || kind.jams() ? properties.component(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine()) : properties).stacksTo(1).component(DataComponents.USE_EFFECTS, new UseEffects(false, false, kind.isHeavy() ? WALKS_WITH_WEIGHT : WALKS_WHILE_AIMING)));
         this.kind = kind;
     }
 
@@ -59,9 +69,48 @@ public final class GunItem extends Item {
         return stack.getItem() instanceof GunItem gun && gun.kind.hasTwoRounds() && stack.getOrDefault(ModernWarfareRegistries.GUN_PIERCING, false);
     }
 
-    /** Whether a thermal camera sits in front of its scope. */
-    public static boolean hasThermal(ItemStack stack) {
-        return stack.getItem() instanceof GunItem gun && gun.kind.takesThermalOptics() && stack.getOrDefault(ModernWarfareRegistries.GUN_THERMAL, false);
+    /** The gun with what is fitted to it, or null if this is no gun. */
+    @Nullable
+    public static GunSetup setup(ItemStack stack) {
+        return stack.getItem() instanceof GunItem gun ? setup(gun.kind, stack) : null;
+    }
+
+    public static GunSetup setup(GunKind kind, ItemStack stack) {
+        if (!GunSetup.isOpen(kind)) {
+            return GunSetup.of(kind);
+        }
+        Map<String, String> changed = stack.getOrDefault(ModernWarfareRegistries.GUN_PARTS, Map.of());
+        String sight = stack.get(ModernWarfareRegistries.GUN_SIGHT);
+        Map<Place, Attachment> parts = new EnumMap<>(Place.class);
+        for (Place place : Place.values()) {
+            parts.put(place, switch (place) {
+                case SIGHT -> part(kind, place, sight);
+                case FRONT -> stack.getOrDefault(ModernWarfareRegistries.GUN_THERMAL, false) ? Attachment.THERMAL_OPTICS : null;
+                case MUZZLE -> stack.getOrDefault(ModernWarfareRegistries.GUN_SUPPRESSED, false) ? Attachment.SUPPRESSOR : null;
+                default -> part(kind, place, changed.get(place.id()));
+            });
+        }
+        return new GunSetup(kind, parts);
+    }
+
+    /** @param id of what has been fitted there, or null if it is as it was made */
+    @Nullable
+    private static Attachment part(GunKind kind, Place place, @Nullable String id) {
+        return id == null ? GunSetup.first(kind, place) : ATTACHMENTS.get(id);
+    }
+
+    /** Fits exactly this to a gun. What is as it was made leaves no trace, so that two such guns are alike. */
+    public static void fit(ItemStack stack, GunSetup setup) {
+        Map<String, String> changed = new HashMap<>();
+        for (Place place : Place.values()) {
+            if (setup.at(place) != GunSetup.first(setup.kind(), place)) {
+                changed.put(place.id(), setup.at(place) == null ? NOTHING : setup.at(place).id());
+            }
+        }
+        stack.set(ModernWarfareRegistries.GUN_SIGHT, changed.remove(Place.SIGHT.id()));
+        stack.set(ModernWarfareRegistries.GUN_THERMAL, changed.remove(Place.FRONT.id()) != null ? true : null);
+        stack.set(ModernWarfareRegistries.GUN_SUPPRESSED, changed.remove(Place.MUZZLE.id()) != null ? true : null);
+        stack.set(ModernWarfareRegistries.GUN_PARTS, changed.isEmpty() ? null : Map.copyOf(changed));
     }
 
     /** What the next shot from it will be. */
@@ -105,25 +154,6 @@ public final class GunItem extends Item {
     public static boolean isReadyIn(Player player) {
         return player.getMainHandItem().getItem() instanceof GunItem && player.isAlive() && !player.isSpectator()
                 && !(player.getVehicle() instanceof VehicleEntity);
-    }
-
-    /** In an inventory a right click with a thermal module clips it on, and one with nothing on the mouse takes it off again. */
-    @Override
-    public boolean overrideOtherStackedOnMe(ItemStack gun, ItemStack held, Slot slot, ClickAction click, Player player, SlotAccess mouse) {
-        if (click != ClickAction.SECONDARY || !kind.takesThermalOptics() || !slot.allowModification(player)) {
-            return false;
-        }
-        if (held.is(ModernWarfareRegistries.MOD_THERMAL_OPTICS) && !hasThermal(gun)) {
-            held.shrink(1);
-            gun.set(ModernWarfareRegistries.GUN_THERMAL, true);
-        } else if (held.isEmpty() && hasThermal(gun)) {
-            gun.remove(ModernWarfareRegistries.GUN_THERMAL);
-            mouse.set(new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS));
-        } else {
-            return false;
-        }
-        player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.5f, 0.8f);
-        return true;
     }
 
     @Override
@@ -185,7 +215,8 @@ public final class GunItem extends Item {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.back_blast").withStyle(ChatFormatting.GOLD));
             return;
         }
-        tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.rounds", rounds(stack), kind.magazine(),
+        GunSetup setup = setup(kind, stack);
+        tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.rounds", rounds(stack), setup.magazine(),
                 Component.translatable(ammunition(kind, isPiercing(stack)).getDescriptionId())).withStyle(ChatFormatting.GRAY));
         tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.aim", Component.keybind("key.use"), Component.keybind("key.attack"))
                 .withStyle(ChatFormatting.GRAY));
@@ -199,19 +230,22 @@ public final class GunItem extends Item {
         if (kind.huntsAir()) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.stinger_air").withStyle(ChatFormatting.GRAY));
         }
-        if (kind.fillsTheEye()) {
+        if (setup.fillsTheEye() && setup.settings() > 1) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.scope").withStyle(ChatFormatting.GRAY));
         }
-        if (kind.takesThermalOptics()) {
-            boolean fitted = hasThermal(stack);
-            if (fitted) {
-                tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.thermal", Component.keybind("key.modern_warfare.gun_thermal"))
-                        .withStyle(ChatFormatting.GRAY));
-            }
-            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun." + (fitted ? "thermal_off" : "thermal_fit")).withStyle(ChatFormatting.DARK_GRAY));
+        if (setup.thermal()) {
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.thermal", Component.keybind("key.modern_warfare.gun_thermal"))
+                    .withStyle(ChatFormatting.GRAY));
         }
-        if (kind.isBeltFed() || kind.hasScope()) {
+        if (kind.isBeltFed() || setup.hasBipod() || setup.hasScope()) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.rest").withStyle(ChatFormatting.GRAY));
+        }
+        if (GunSetup.isOpen(kind)) {
+            for (Place place : Place.values()) {
+                if (setup.at(place) != null && setup.at(place) != GunSetup.first(kind, place)) {
+                    tooltip.accept(Component.literal("+ ").append(Component.translatable(AttachmentItem.of(setup.at(place)).getDescriptionId())).withStyle(ChatFormatting.GOLD));
+                }
+            }
         }
     }
 }

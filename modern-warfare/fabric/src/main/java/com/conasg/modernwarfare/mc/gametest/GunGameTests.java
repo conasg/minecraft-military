@@ -1,14 +1,19 @@
 package com.conasg.modernwarfare.mc.gametest;
 
+import com.conasg.modernwarfare.core.gun.Attachment;
+import com.conasg.modernwarfare.core.gun.Attachment.Place;
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.GunSetup;
 import com.conasg.modernwarfare.core.gun.SeekerLock;
 import com.conasg.modernwarfare.core.gun.Support;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.core.vehicle.Vehicles;
 import com.conasg.modernwarfare.mc.CruiseMissileEntity;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.gun.AttachmentItem;
 import com.conasg.modernwarfare.mc.gun.GunHandling;
 import com.conasg.modernwarfare.mc.gun.GunItem;
+import com.conasg.modernwarfare.mc.gun.WeaponBenchMenu;
 import com.conasg.modernwarfare.mc.gun.GunRest;
 import com.conasg.modernwarfare.mc.gun.GunSeeker;
 import com.conasg.modernwarfare.mc.medic.Wounds;
@@ -131,7 +136,7 @@ public final class GunGameTests {
     /** From straight ahead of somebody who faces south. */
     private static void strike(ServerPlayer target, ShellKind kind, double across, double up) {
         Vec3 from = target.position().add(across, up, 2);
-        Shells.fireByHand(target.level(), target.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(20), e -> e != target).getFirst(), kind, from, new Vec3(0, 0, -1));
+        Shells.fireByHand(target.level(), target.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(20), e -> e != target).getFirst(), kind, from, new Vec3(0, 0, -1), false);
     }
 
     /** Bullets hurt by where they strike. A plate holds for a while and a helmet too, and a leg never costs a life at once. */
@@ -313,30 +318,85 @@ public final class GunGameTests {
                 }).thenExecute(player::discard).thenSucceed();
     }
 
-    /** In the inventory one right click clips the thermal camera on and another takes it off, and nothing in the gun changes. */
-    public void marksmanTakesThermalOptics(GameTestHelper helper) {
+    /** What goes on a gun comes out of the pockets and what comes off goes back there. Nothing else in the gun changes. */
+    public void benchFitsAttachments(GameTestHelper helper) {
         ServerPlayer player = shooter(helper, 0, 0);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos at = new BlockPos(1, 1, 1);
+        helper.setBlock(at, ModernWarfareRegistries.WEAPON_BENCH);
+        var inventory = player.getInventory();
+        inventory.clearContent();
         ItemStack gun = new ItemStack(ModernWarfareRegistries.MARKSMAN_RIFLE);
         gun.set(ModernWarfareRegistries.GUN_ROUNDS, 11);
         gun.set(ModernWarfareRegistries.GUN_PIERCING, true);
-        player.getInventory().setItem(20, gun);
-        player.getInventory().setItem(21, new ItemStack(ModernWarfareRegistries.ASSAULT_RIFLE));
-        var menu = player.inventoryMenu;
-        menu.setCarried(new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS, 2));
-        menu.clicked(20, 1, ContainerInput.PICKUP, player);
-        check(GunItem.hasThermal(player.getInventory().getItem(20)) && menu.getCarried().getCount() == 1, "one of the two goes on");
-        check(GunItem.rounds(player.getInventory().getItem(20)) == 11 && GunItem.isPiercing(player.getInventory().getItem(20)), "its rounds stay in it");
-        ItemStack spare = menu.getCarried();
-        menu.setCarried(ItemStack.EMPTY);
-        menu.clicked(20, 1, ContainerInput.PICKUP, player);
-        check(!GunItem.hasThermal(player.getInventory().getItem(20)), "and comes off");
-        check(menu.getCarried().is(ModernWarfareRegistries.MOD_THERMAL_OPTICS) && menu.getCarried().getCount() == 1, "into the hand");
-        check(GunItem.rounds(player.getInventory().getItem(20)) == 11, "with the gun still there");
-        menu.setCarried(spare);
-        menu.clicked(21, 1, ContainerInput.PICKUP, player);
-        check(!GunItem.hasThermal(player.getInventory().getItem(21)), "a rifle without a scope takes none");
+        inventory.setItem(20, gun);
+        inventory.setItem(21, new ItemStack(ModernWarfareRegistries.ASSAULT_RIFLE));
+        inventory.setItem(5, new ItemStack(ModernWarfareRegistries.MOD_THERMAL_OPTICS, 2));
+        WeaponBenchMenu menu = new WeaponBenchMenu(1, inventory, helper.absolutePos(at));
+        check(!fit(menu, player, 21, Place.FRONT, Attachment.THERMAL_OPTICS), "no thermal camera without a scope");
+        check(!fit(menu, player, 20, Place.MUZZLE, Attachment.SUPPRESSOR), "nor anything that is not there");
+        check(fit(menu, player, 20, Place.FRONT, Attachment.THERMAL_OPTICS) && setup(player, 20).thermal(), "the marksman rifle takes it");
+        check(inventory.countItem(ModernWarfareRegistries.MOD_THERMAL_OPTICS) == 1, "one of the two");
+        check(fit(menu, player, 20, Place.SIGHT, null) && setup(player, 20).sight() == null && !setup(player, 20).thermal(), "without its scope only iron sights are left");
+        check(inventory.countItem(ModernWarfareRegistries.GUN_LONG_SCOPE) == 1 && inventory.countItem(ModernWarfareRegistries.MOD_THERMAL_OPTICS) == 2, "both are back in the pockets");
+        check(GunItem.rounds(inventory.getItem(20)) == 11 && GunItem.isPiercing(inventory.getItem(20)), "its rounds stay in it");
+        check(fit(menu, player, 21, Place.SIGHT, Attachment.LONG_SCOPE) && setup(player, 21).hasScope(), "the same scope goes on the other rifle");
+        check(inventory.countItem(ModernWarfareRegistries.GUN_RED_DOT) == 1 && inventory.countItem(ModernWarfareRegistries.GUN_LONG_SCOPE) == 0, "in place of its red dot");
+        check(fit(menu, player, 20, Place.SIGHT, Attachment.RED_DOT), "which goes on the first");
+        check(!fit(menu, player, 5, Place.SIGHT, null) && !menu.clickMenuButton(player, -1) && !menu.clickMenuButton(player, 1 << 20), "nonsense does nothing");
+        fit(menu, player, 20, Place.SIGHT, null);
+        fit(menu, player, 21, Place.SIGHT, null);
+        fit(menu, player, 20, Place.SIGHT, Attachment.LONG_SCOPE);
+        ItemStack made = new ItemStack(ModernWarfareRegistries.MARKSMAN_RIFLE);
+        check(ItemStack.isSameItem(inventory.getItem(20), made) && inventory.getItem(20).get(ModernWarfareRegistries.GUN_SIGHT) == null, "a gun as it was made is like new");
+        inventory.clearContent();
+        ItemStack rifle = new ItemStack(ModernWarfareRegistries.ASSAULT_RIFLE);
+        rifle.set(ModernWarfareRegistries.GUN_ROUNDS, 30);
+        inventory.setItem(20, rifle);
+        for (Attachment part : new Attachment[] {Attachment.ASSAULT_RIFLE_SHORT_MAGAZINE, Attachment.MARKSMAN_RIFLE_SHORT_MAGAZINE, Attachment.HEAVY_STOCK, Attachment.BIPOD}) {
+            inventory.add(new ItemStack(AttachmentItem.of(part)));
+        }
+        check(!fit(menu, player, 20, Place.MAGAZINE, Attachment.MARKSMAN_RIFLE_SHORT_MAGAZINE), "the magazine of another gun does not fit");
+        check(!fit(menu, player, 20, Place.STOCK, Attachment.BIPOD), "nor does a bipod for a stock");
+        check(fit(menu, player, 20, Place.MAGAZINE, Attachment.ASSAULT_RIFLE_SHORT_MAGAZINE) && GunItem.rounds(inventory.getItem(20)) == 20, "a short magazine holds 20");
+        check(inventory.countItem(ModernWarfareRegistries.RIFLE_ROUNDS) == 10, "the other ten are back in the pockets");
+        check(fit(menu, player, 20, Place.STOCK, Attachment.HEAVY_STOCK) && setup(player, 20).at(Place.STOCK) == Attachment.HEAVY_STOCK, "a stock goes on");
+        check(fit(menu, player, 20, Place.LOWER_RAIL, Attachment.BIPOD) && inventory.countItem(AttachmentItem.of(Attachment.FOREGRIP)) == 1, "the bipod takes the place of the foregrip");
+        check(setup(player, 20).at(Place.MAGAZINE) == Attachment.ASSAULT_RIFLE_SHORT_MAGAZINE, "and everything else stays");
+        check(fit(menu, player, 20, Place.MAGAZINE, null) && fit(menu, player, 20, Place.STOCK, null) && fit(menu, player, 20, Place.LOWER_RAIL, Attachment.FOREGRIP), "all comes off again");
+        check(inventory.getItem(20).get(ModernWarfareRegistries.GUN_PARTS) == null && GunItem.rounds(inventory.getItem(20)) == 20, "and leaves no trace");
+        helper.setBlock(at, Blocks.AIR);
+        check(!fit(menu, player, 20, Place.SIGHT, null), "no bench, no change");
         player.discard();
         helper.succeed();
+    }
+
+    /** It takes longer and 45 go in. */
+    public void largeMagazinesTakeMore(GameTestHelper helper) {
+        ServerPlayer player = shooter(helper, 0, 0);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        ItemStack gun = new ItemStack(ModernWarfareRegistries.ASSAULT_RIFLE);
+        GunItem.fit(gun, GunSetup.of(GunKind.ASSAULT_RIFLE).with(Place.MAGAZINE, Attachment.ASSAULT_RIFLE_EXTENDED_MAGAZINE));
+        player.setItemInHand(InteractionHand.MAIN_HAND, gun);
+        player.getInventory().setItem(9, new ItemStack(ModernWarfareRegistries.RIFLE_ROUNDS, 60));
+        int takes = GunItem.setup(GunKind.ASSAULT_RIFLE, gun).reloadTicks(true);
+        check(takes > GunKind.ASSAULT_RIFLE.reloadTicks(true) + 5, "it takes longer, not " + takes);
+        helper.startSequence().thenExecute(() -> check(GunHandling.reload(player), "it can be loaded")).thenIdle(takes - 3)
+                .thenExecute(() -> check(GunItem.rounds(player.getMainHandItem()) == 0, "not yet")).thenIdle(5).thenExecute(() -> {
+                    check(GunItem.rounds(player.getMainHandItem()) == 45, "45 go in, not " + GunItem.rounds(player.getMainHandItem()));
+                    check(player.getInventory().countItem(ModernWarfareRegistries.RIFLE_ROUNDS) == 15, "out of the pockets");
+                    check(!GunHandling.reload(player), "and then it is full");
+                    player.discard();
+                }).thenSucceed();
+    }
+
+    private static boolean fit(WeaponBenchMenu menu, ServerPlayer player, int slot, Place place, Attachment attachment) {
+        return menu.clickMenuButton(player, WeaponBenchMenu.button(slot, place, attachment));
+    }
+
+    private static GunSetup setup(ServerPlayer player, int slot) {
+        return GunItem.setup(player.getInventory().getItem(slot));
     }
 
     /** A plate is no help against them: two in the chest, or one through the helmet. */

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PGP",
+    "GOG",
+    "PGP"
+  ],
+  "key": {
+    "P": "minecraft:iron_ingot",
+    "G": "minecraft:glass_pane",
+    "O": "#c:plates/steel"
+  },
+  "result": {
+    "id": "modern_warfare:gun_scope",
+    "count": 1
+  }
+}

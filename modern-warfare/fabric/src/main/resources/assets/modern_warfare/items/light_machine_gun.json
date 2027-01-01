@@ -6,8 +6,49 @@
       {
         "when": "gui",
         "model": {
-          "type": "minecraft:model",
-          "model": "modern_warfare:item/light_machine_gun"
+          "type": "minecraft:select",
+          "property": "modern_warfare:gun_setup",
+          "cases": [
+            {
+              "when": "iron_sights",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/light_machine_gun_iron_sights"
+              }
+            },
+            {
+              "when": "iron_sights_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/light_machine_gun_iron_sights_suppressed"
+              }
+            },
+            {
+              "when": "red_dot_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/light_machine_gun_red_dot_suppressed"
+              }
+            },
+            {
+              "when": "scope",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/light_machine_gun_scope"
+              }
+            },
+            {
+              "when": "scope_suppressed",
+              "model": {
+                "type": "minecraft:model",
+                "model": "modern_warfare:item/light_machine_gun_scope_suppressed"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "modern_warfare:item/light_machine_gun"
+          }
         }
       }
     ],

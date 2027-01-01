@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.gun;
 
 import com.conasg.modernwarfare.mc.stance.Lying;
 import com.conasg.modernwarfare.core.gun.GunKind;
+import com.conasg.modernwarfare.core.gun.GunSetup;
 import com.conasg.modernwarfare.core.gun.RateLimit;
 import com.conasg.modernwarfare.core.gun.ReloadStep;
 import com.conasg.modernwarfare.core.intercept.InterceptorProfiles;
@@ -71,7 +72,7 @@ public final class GunHandling {
         /** Whether armour-piercing rounds go in, which may not be what is in there now. */
         boolean piercing;
         int spent;
-        GunKind kind = GunKind.ASSAULT_RIFLE;
+        GunSetup gun = GunSetup.of(GunKind.ASSAULT_RIFLE);
     }
 
     /**
@@ -168,24 +169,27 @@ public final class GunHandling {
         if (hands.reload >= 0 || !hands.limit.allows(player.level().getServer().getTickCount(), kind)) {
             return false;
         }
+        GunSetup setup = GunItem.setup(kind, stack);
         boolean aimed = isAimed(player, kind);
         if (kind.isThrownAway() && !aimed) {
             return false;
         }
         stack.set(ModernWarfareRegistries.GUN_ROUNDS, GunItem.rounds(stack) - 1);
         Vec3 moves = player.getKnownMovement();
-        double strays = kind.spread(aimed, moves.horizontalDistance() * 20, GunRest.supportOf(player, aimed, moves.horizontalDistance()), !player.onGround());
+        double strays = setup.spread(aimed, moves.horizontalDistance() * 20, GunRest.supportOf(player, aimed, moves.horizontalDistance()), !player.onGround());
         RandomSource random = player.getRandom();
         // Evenly over a disc, or most bullets would go close to its middle
         double off = strays * Math.sqrt(random.nextDouble());
         double turn = random.nextDouble() * Math.TAU;
-        double up = Math.clamp(-pitch, -90f, 90f) + kind.raise(setting) + off * Math.sin(turn);
+        double up = Math.clamp(-pitch, -90f, 90f) + setup.raise(setting) + off * Math.sin(turn);
         double across = yaw + off * Math.cos(turn) / Math.max(0.05, Math.cos(Math.toRadians(pitch)));
-        Shells.fireByHand(player.level(), player, GunItem.loaded(kind, stack), player.getEyePosition(), OnFoot.tilt(player, way(up, across)));
+        Shells.fireByHand(player.level(), player, GunItem.loaded(kind, stack), player.getEyePosition(), OnFoot.tilt(player, way(up, across)), setup.suppressed());
         if (kind.isThrownAway()) {
             BlastRoom.blow(player, OnFoot.tilt(player, way(Math.clamp(-pitch, -90f, 90f), yaw)));
         }
-        player.level().gameEvent(player, GameEvent.PROJECTILE_SHOOT, player.position());
+        if (!setup.suppressed()) {
+            player.level().gameEvent(player, GameEvent.PROJECTILE_SHOOT, player.position());
+        }
         return true;
     }
 
@@ -196,7 +200,7 @@ public final class GunHandling {
     }
 
     private static boolean isAimed(ServerPlayer player, GunKind kind) {
-        return player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem && player.getTicksUsingItem() >= kind.aimTicks() - 1;
+        return player.isUsingItem() && player.getUseItem().getItem() instanceof GunItem && player.getTicksUsingItem() >= GunItem.setup(kind, player.getUseItem()).aimTicks() - 1;
     }
 
     /** @return whether there is anything to put in */
@@ -212,15 +216,15 @@ public final class GunHandling {
             return false;
         }
         boolean changes = changes(player, gun.kind(), stack, other);
-        if ((other && !changes) || (!changes && (GunItem.rounds(stack) >= gun.kind().magazine() || !hasMore(player, gun.kind(), stack)))) {
+        if ((other && !changes) || (!changes && (GunItem.rounds(stack) >= GunItem.setup(gun.kind(), stack).magazine() || !hasMore(player, gun.kind(), stack)))) {
             return false;
         }
         hands.piercing = GunItem.isPiercing(stack) != changes;
-        hands.kind = gun.kind();
+        hands.gun = GunItem.setup(gun.kind(), stack);
         hands.slot = player.getInventory().getSelectedSlot();
         hands.empty = GunItem.rounds(stack) == 0;
         hands.reload = 0;
-        player.setAttached(RELOADING, hands.kind.reloadTicks(hands.empty));
+        player.setAttached(RELOADING, hands.gun.reloadTicks(hands.empty));
         return true;
     }
 
@@ -299,20 +303,20 @@ public final class GunHandling {
             return;
         }
         ItemStack stack = player.getMainHandItem();
-        if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || gun.kind() != hands.kind
+        if (!GunItem.isReadyIn(player) || !(stack.getItem() instanceof GunItem gun) || gun.kind() != hands.gun.kind()
                 || player.getInventory().getSelectedSlot() != hands.slot) {
             hands.reload = -1; // put away half way through
             player.removeAttached(RELOADING);
             return;
         }
-        ReloadStep step = hands.kind.stepAt(++hands.reload, hands.empty);
+        ReloadStep step = hands.gun.stepAt(++hands.reload, hands.empty);
         if (step != null) { // the player's own game has played it already
-            player.level().playSound(player, player.blockPosition(), sound(hands.kind, step), SoundSource.PLAYERS, 0.7f, 1.0f);
+            player.level().playSound(player, player.blockPosition(), sound(hands.gun.kind(), step), SoundSource.PLAYERS, 0.7f, 1.0f);
         }
-        if (hands.reload >= hands.kind.reloadTicks(hands.empty)) {
+        if (hands.reload >= hands.gun.reloadTicks(hands.empty)) {
             hands.reload = -1;
             player.removeAttached(RELOADING);
-            fill(player, stack, hands.kind, hands.piercing);
+            fill(player, stack, hands.gun.kind(), hands.piercing);
         }
     }
 
@@ -332,7 +336,8 @@ public final class GunHandling {
                 player.getInventory().placeItemBackInInventory(out, Prediction.SERVER_ONLY);
             }
         }
-        int wanted = kind.magazine() - GunItem.rounds(gun);
+        int magazine = GunItem.setup(kind, gun).magazine();
+        int wanted = magazine - GunItem.rounds(gun);
         int missing = player.hasInfiniteMaterials() ? 0 : wanted;
         for (int i = 0; i < player.getInventory().getContainerSize() && missing > 0; i++) {
             ItemStack stack = player.getInventory().getItem(i);
@@ -342,7 +347,7 @@ public final class GunHandling {
                 missing -= taken;
             }
         }
-        gun.set(ModernWarfareRegistries.GUN_ROUNDS, kind.magazine() - missing);
+        gun.set(ModernWarfareRegistries.GUN_ROUNDS, magazine - missing);
     }
 
     public static SoundEvent sound(GunKind kind, ReloadStep step) {

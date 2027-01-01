@@ -333,6 +333,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
         MenuScreens.register(ModernWarfareRegistries.VEHICLE_BAY_MENU, VehicleBayScreen::new);
         MenuScreens.register(ModernWarfareRegistries.LAUNCHER_MENU, LauncherScreen::new);
         MenuScreens.register(ModernWarfareRegistries.ASSEMBLY_BENCH_MENU, AssemblyBenchScreen::new);
+        MenuScreens.register(ModernWarfareRegistries.WEAPON_BENCH_MENU, com.conasg.modernwarfare.mc.client.gun.WeaponBenchScreen::new);
     }
 
     private static void registerNetworkReceivers() {

@@ -96,10 +96,10 @@ final class MachineGunSound extends AbstractTickableSoundInstance {
     }
 
     /** Somebody with a machine gun in their hands. The first shot has a sound of its own, so that a single one is just that. */
-    static void heard(LivingEntity shooter, Supplier<com.conasg.modernwarfare.core.math.Vec3> end, double away) {
-        Gun gun = new Gun(shooter, end, ModernWarfareSounds.LIGHT_MACHINE_GUN_LOOP, ModernWarfareSounds.LIGHT_MACHINE_GUN_LOOP,
-                ModernWarfareSounds.LIGHT_MACHINE_GUN_END);
-        BURSTS.computeIfAbsent(shooter, v -> new Burst(gun, ModernWarfareSounds.LIGHT_MACHINE_GUN_FIRE)).coming.add(now + Math.round(away / BLOCKS_PER_TICK));
+    static void heard(LivingEntity shooter, Supplier<com.conasg.modernwarfare.core.math.Vec3> end, double away, boolean quiet) {
+        SoundEvent loop = quiet ? ModernWarfareSounds.LIGHT_MACHINE_GUN_SUPPRESSED_LOOP : ModernWarfareSounds.LIGHT_MACHINE_GUN_LOOP;
+        Gun gun = new Gun(shooter, end, loop, loop, quiet ? ModernWarfareSounds.LIGHT_MACHINE_GUN_SUPPRESSED_END : ModernWarfareSounds.LIGHT_MACHINE_GUN_END);
+        BURSTS.computeIfAbsent(shooter, v -> new Burst(gun, quiet ? ModernWarfareSounds.LIGHT_MACHINE_GUN_SUPPRESSED : ModernWarfareSounds.LIGHT_MACHINE_GUN_FIRE)).coming.add(now + Math.round(away / BLOCKS_PER_TICK));
     }
 
     private static void heard(Gun gun, double away) {

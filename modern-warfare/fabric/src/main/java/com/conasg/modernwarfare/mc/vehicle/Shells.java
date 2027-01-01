@@ -189,12 +189,16 @@ public final class Shells {
         ShellPayloads.tell(level, muzzle, new ShellPayloads.Shot(shell.id, gun.getId(), kind, muzzle, shell.velocity));
     }
 
-    /** A bullet from a gun in somebody's hands. It starts at the eye, or one held round a corner would hit the corner. */
-    public static void fireByHand(ServerLevel level, LivingEntity shooter, ShellKind kind, Vec3 eye, Vec3 way) {
+    /**
+     * A bullet from a gun in somebody's hands. It starts at the eye, or one held round a corner would hit the corner.
+     *
+     * @param quiet whether there is a suppressor on the gun
+     */
+    public static void fireByHand(ServerLevel level, LivingEntity shooter, ShellKind kind, Vec3 eye, Vec3 way, boolean quiet) {
         Flight bullet = new Flight(level, null, shooter, kind, eye,
                 way.scale(kind.speed()).add(OnFoot.carried(shooter)).add(0, -ShellKind.GRAVITY * TICK / 2, 0)); // half a tick ahead, or it would fall too late for the marks of a scope
         FLYING.add(bullet);
-        ShellPayloads.tell(level, eye, new ShellPayloads.Shot(bullet.id, shooter.getId(), kind, eye, bullet.velocity));
+        ShellPayloads.tell(level, eye, new ShellPayloads.Shot(bullet.id, shooter.getId(), kind, eye, bullet.velocity, quiet));
     }
 
     /** The jet from a missile's warhead: a few blocks long, and over at once. */

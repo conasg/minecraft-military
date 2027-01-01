@@ -82,7 +82,7 @@ class StingerTest {
         assertTrue(GunKind.STINGER.isLauncher());
         assertFalse(GunKind.STINGER.isThrownAway());
         assertFalse(GunKind.STINGER.hasThermalCamera());
-        assertFalse(GunKind.STINGER.fillsTheEye());
+        assertFalse(GunSetup.of(GunKind.STINGER).fillsTheEye());
         assertFalse(GunKind.STINGER.hasChoice());
         assertFalse(GunKind.JAVELIN.huntsAir());
         assertTrue(GunKind.JAVELIN.hasThermalCamera());

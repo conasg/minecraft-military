@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client;
 
+import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.BackBlast;
 import com.conasg.modernwarfare.mc.client.gun.GunMeshes;
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
@@ -55,6 +56,8 @@ public final class ShellEffects {
     private static final double SPEED_OF_SOUND = 343.0;
     /** From here on the crack is gone and only the thump is left. */
     private static final double FAR = 110.0;
+    /** From further away than this nobody hears a gun with a suppressor. */
+    private static final double QUIET = 60.0;
     private static final double FLASH_SECONDS = 0.055;
     private static final double BURST_SECONDS = 0.10;
     /** The same for a tank's gun, whose fireball is as big as a car, and how far off it shakes the ground. */
@@ -149,7 +152,7 @@ public final class ShellEffects {
                     Vec3 right = look.cross(OnFoot.tilt(shooter, new Vec3(0, 1, 0))).normalize();
                     Vec3 eye = shooter.getEyePosition(partialTick);
                     Minecraft mc = Minecraft.getInstance();
-                    float barrel = shooter.getMainHandItem().getItem() instanceof GunItem gun ? GunMeshes.barrel(gun.kind()) : 0.6f;
+                    float barrel = shooter.getMainHandItem().getItem() instanceof GunItem gun ? GunMeshes.barrel(GunItem.setup(gun.kind(), shooter.getMainHandItem())) : 0.6f;
                     if (shooter != mc.player || !mc.options.getCameraType().isFirstPerson()) {
                         // As GunStance holds it: at the end of an arm, which hangs from a shoulder below the eyes. That is
                         // further ahead for somebody crouching or lying down
@@ -323,16 +326,17 @@ public final class ShellEffects {
             TRACERS.put(shot.id(), new Tracer(from, shot.velocity(), shot.kind(), LONGEST));
         }
         if (!mine) {
-            fired(mc, shooter instanceof LivingEntity body ? body : null, shot.kind(), from, shot.velocity().normalize());
+            fired(mc, shooter instanceof LivingEntity body ? body : null, shot.kind(), from, shot.velocity().normalize(), shot.quiet());
         }
     }
 
     /** The player at this computer has pulled the trigger. */
     public static void firedByMe(LocalPlayer player) {
-        fired(Minecraft.getInstance(), player, player.getMainHandItem().getItem() instanceof GunItem gun ? GunItem.loaded(gun.kind(), player.getMainHandItem()) : ShellKind.RIFLE_ROUND, Conv.mc(Muzzle.of(player).at(1.0f)), player.getLookAngle());
+        fired(Minecraft.getInstance(), player, player.getMainHandItem().getItem() instanceof GunItem gun ? GunItem.loaded(gun.kind(), player.getMainHandItem()) : ShellKind.RIFLE_ROUND, Conv.mc(Muzzle.of(player).at(1.0f)), player.getLookAngle(),
+                player.getMainHandItem().getItem() instanceof GunItem gun && GunItem.setup(gun.kind(), player.getMainHandItem()).suppressed());
     }
 
-    private static void fired(Minecraft mc, @Nullable LivingEntity shooter, ShellKind kind, Vec3 muzzle, Vec3 way) {
+    private static void fired(Minecraft mc, @Nullable LivingEntity shooter, ShellKind kind, Vec3 muzzle, Vec3 way, boolean quiet) {
         if (shooter != null) {
             GunStance.fired(shooter);
         }
@@ -342,17 +346,25 @@ public final class ShellEffects {
         }
         // Magnified by a scope, they would hide everything for a moment
         if (shooter != mc.player || GunHands.atScope(1.0f) <= 0) {
-            FLASHES.add(new Flash(shooter == null ? null : Muzzle.of(shooter), muzzle, 0.30f));
+            if (!quiet) {
+                FLASHES.add(new Flash(shooter == null ? null : Muzzle.of(shooter), muzzle, 0.30f));
+            }
             SmokePuffs.add(muzzle.add(way.scale(0.1)), way.scale(2.2).add(SmokePuffs.jitter(0.25)).add(0, 0.35, 0),
                     3.0f, 0.05f, 0.32f, 0.5f, SmokePuffs.Look.grey(WHITE, 0.10f), 0f, 0);
         }
         double away = ears(mc).distanceTo(muzzle);
         if (shooter != null && shooter.getMainHandItem().getItem() instanceof GunItem gun && gun.kind().soundsAsOne()) {
             Muzzle end = Muzzle.of(shooter);
-            MachineGunSound.heard(shooter, () -> end.at(1.0f), away);
+            MachineGunSound.heard(shooter, () -> end.at(1.0f), away, quiet);
             return;
         }
-        boolean big = shooter != null && shooter.getMainHandItem().getItem() instanceof GunItem gun && gun.kind().hasScope();
+        boolean big = shooter != null && shooter.getMainHandItem().getItem() instanceof GunItem gun && gun.kind() == GunKind.MARKSMAN_RIFLE;
+        if (quiet) {
+            if (away < QUIET) {
+                play(big ? ModernWarfareSounds.MARKSMAN_RIFLE_SUPPRESSED : ModernWarfareSounds.RIFLE_SUPPRESSED, muzzle, 1, away);
+            }
+            return;
+        }
         float near = (float) Mth.clamp(1.4 - away / (big ? 1.4 * FAR : FAR), 0.0, 1.0);
         if (near > 0.02f) {
             play(big ? ModernWarfareSounds.MARKSMAN_RIFLE_FIRE : ModernWarfareSounds.RIFLE_FIRE, muzzle, near, away);

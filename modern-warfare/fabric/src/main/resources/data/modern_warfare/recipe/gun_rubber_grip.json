@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "IK",
+    "KK"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "K": "minecraft:dried_kelp"
+  },
+  "result": {
+    "id": "modern_warfare:gun_rubber_grip",
+    "count": 1
+  }
+}

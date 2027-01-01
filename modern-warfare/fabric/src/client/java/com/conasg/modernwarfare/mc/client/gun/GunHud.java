@@ -53,7 +53,7 @@ public final class GunHud {
             return;
         }
         String loaded = Integer.toString(rounds);
-        g.text(mc.font, loaded, x, y, rounds <= (kind.locksOn() ? 0 : Math.max(LOW, kind.magazine() / 10)) ? RED : WHITE, true);
+        g.text(mc.font, loaded, x, y, rounds <= (kind.locksOn() ? 0 : Math.max(LOW, GunItem.setup(kind, stack).magazine() / 10)) ? RED : WHITE, true);
         boolean piercing = GunItem.isPiercing(stack);
         String spare = " / " + (player.hasInfiniteMaterials() ? "∞" : GunItem.carried(player, kind, piercing));
         g.text(mc.font, spare, x + mc.font.width(loaded), y, GREY, true);

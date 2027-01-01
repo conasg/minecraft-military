@@ -244,7 +244,7 @@ public class AircraftGameTests {
             helper.runAfterDelay(tick, () -> chinook.hear(walker, feet, none, 33, true));
         }
         helper.runAfterDelay(8, () -> com.conasg.modernwarfare.mc.vehicle.Shells.fireByHand(helper.getLevel(), walker,
-                com.conasg.modernwarfare.core.vehicle.ShellKind.RIFLE_ROUND, walker.getEyePosition(), walker.getLookAngle()));
+                com.conasg.modernwarfare.core.vehicle.ShellKind.RIFLE_ROUND, walker.getEyePosition(), walker.getLookAngle(), false));
         helper.runAfterDelay(12, () -> check(walker.getHealth() >= walker.getMaxHealth(), "a shot fired in there must not hurt whoever fires it"));
         helper.runAfterDelay(3, () -> chinook.push(new Vec3(0, 0, Vehicles.CHINOOK.mass() * 3.0), chinook.position().add(0, 5.5, 0)));
         helper.runAfterDelay(14, () -> {

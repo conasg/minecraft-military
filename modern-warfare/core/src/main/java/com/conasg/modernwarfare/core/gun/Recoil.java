@@ -27,7 +27,7 @@ public final class Recoil {
     private double twisting;
 
     /** @param side between -1 and 1, by chance */
-    public void shot(GunKind gun, double side, boolean aimed, Support support) {
+    public void shot(GunSetup gun, double side, boolean aimed, Support support) {
         double hard = (aimed ? 1 : FROM_THE_HIP) * gun.unsteady(support);
         upToCome += gun.kick() * hard;
         toSink += gun.kick() * hard * RETURNS;

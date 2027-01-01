@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.gun.BackBlast;
 import com.conasg.modernwarfare.core.gun.Breath;
 import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.GunMotion;
+import com.conasg.modernwarfare.core.gun.GunSetup;
 import com.conasg.modernwarfare.core.gun.GunSway;
 import com.conasg.modernwarfare.core.gun.Recoil;
 import com.conasg.modernwarfare.core.gun.ReloadStep;
@@ -34,8 +35,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
-
 /**
  * The player's own hands on a gun. The shot is seen, heard and felt here at once; the server sends the bullet off. The
  * recoil turns the player's eyes for real, so that it has to be held down with the mouse.
@@ -61,6 +60,9 @@ public final class GunHands {
     private static final float AT_THE_SCOPE = 0.82f;
     @Nullable
     private static GunKind held;
+    /** The same gun with what is on it. */
+    @Nullable
+    private static GunSetup setup;
     private static int slot;
     private static float aim;
     private static float aimBefore;
@@ -78,7 +80,7 @@ public final class GunHands {
     private static float rest;
     private static float restBefore;
     /** What the sight of each gun is set to. */
-    private static final int[] SETTINGS = Arrays.stream(GunKind.values()).mapToInt(GunKind::firstSetting).toArray();
+    private static final int[] SETTINGS = new int[GunKind.values().length];
     /** With a wall nearer than this behind the tube, a launcher says so. */
     private static final double NEEDS_ROOM = BackBlast.ROOM;
     /** See {@link #trouble()}. */
@@ -141,7 +143,8 @@ public final class GunHands {
 
     /** From 0 to 1, or -1 without a reload. */
     static float reloaded(float partialTick) {
-        return reload < 0 || held == null ? -1 : Math.min(1, (reload + partialTick) / held.reloadTicks(empty));
+        GunSetup gun = setup;
+        return reload < 0 || held == null || gun == null ? -1 : Math.min(1, (reload + partialTick) / gun.reloadTicks(empty));
     }
 
     /** Whether the gun lies on something. */
@@ -172,15 +175,16 @@ public final class GunHands {
                 ? VisionProfile.of(VisionProfile.Sensor.THERMAL_WHITE_HOT, VisionProfile.Display.SCREEN) : null;
     }
 
-    /** Whether a thermal camera is clipped on in front of the scope. */
-    static boolean hasThermal() {
+    /** What is on the gun in the player's hands, if there is one: see {@link #held()}. */
+    static GunSetup setup() {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && GunItem.hasThermal(player.getMainHandItem());
+        GunSetup now = player == null ? null : GunItem.setup(player.getMainHandItem());
+        return now == null ? GunSetup.of(GunKind.ASSAULT_RIFLE) : now;
     }
 
-    /** Whether the scope shows its picture. */
+    /** Whether the scope shows the picture of a thermal camera in front of it. */
     static boolean isThermal() {
-        return thermal && hasThermal();
+        return thermal && setup != null && setup.thermal();
     }
 
     static boolean wasEmpty() {
@@ -216,21 +220,20 @@ public final class GunHands {
 
     /** How much larger things look. */
     public static double magnification() {
-        GunKind kind = held;
-        if (kind == null || (aim <= 0 && aimBefore <= 0)) {
+        if (setup == null || (aim <= 0 && aimBefore <= 0)) {
             return 1;
         }
-        return 1 + (kind.zoom(SETTINGS[kind.ordinal()]) - 1) * aimed(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
+        return 1 + (zoom() - 1) * aimed(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
     }
 
     /** What the scope is set to. */
     static double zoom() {
-        return held == null ? 1 : held.zoom(SETTINGS[held.ordinal()]);
+        return setup == null ? 1 : setup.zoom(SETTINGS[setup.kind().ordinal()]);
     }
 
     /** For which distance the sight is set. */
     static double range() {
-        return held == null ? 0 : held.range(SETTINGS[held.ordinal()]);
+        return setup == null ? 0 : setup.range(SETTINGS[setup.kind().ordinal()]);
     }
 
     /** Why a launcher should not be fired just now, as the last part of the key of a text, or null. */
@@ -264,21 +267,23 @@ public final class GunHands {
      * it.
      */
     public static float atScope(float partialTick) {
-        GunKind kind = held;
-        return kind == null || !kind.fillsTheEye() || !Minecraft.getInstance().options.getCameraType().isFirstPerson() ? 0
+        return setup == null || !setup.fillsTheEye() || !Minecraft.getInstance().options.getCameraType().isFirstPerson() ? 0
                 : Math.max(0, (aimed(partialTick) - AT_THE_SCOPE) / (1 - AT_THE_SCOPE));
     }
 
     /** The mouse wheel has turned. Returns whether that was meant for the sight. */
     public static boolean scroll(double by) {
-        GunKind kind = held;
+        GunSetup gun = setup;
         LocalPlayer player = Minecraft.getInstance().player;
-        if (by == 0 || kind == null || player == null || kind.settings() == 1 || aim <= 0.5f) {
+        if (by == 0 || gun == null || player == null || aim <= 0.5f || (gun.settings() == 1 && !gun.fillsTheEye())) {
             return false;
         }
-        int next = Math.clamp(SETTINGS[kind.ordinal()] + (by > 0 ? 1 : -1), 0, kind.settings() - 1);
-        if (next != SETTINGS[kind.ordinal()]) {
-            SETTINGS[kind.ordinal()] = next;
+        // With a scope that does not zoom the wheel does nothing, or it would put the gun away
+        // Another scope may have been set to more than this one has
+        int set = Math.min(SETTINGS[gun.kind().ordinal()], gun.settings() - 1);
+        int next = Math.clamp(set + (by > 0 ? 1 : -1), 0, gun.settings() - 1);
+        if (next != set) {
+            SETTINGS[gun.kind().ordinal()] = next;
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.2f, 1.6f);
         }
         return true;
@@ -319,7 +324,8 @@ public final class GunHands {
             GunCamera.reset();
             transmit(false);
         }
-        if (kind == null || player == null) {
+        setup = player == null || kind == null ? null : GunItem.setup(player.getMainHandItem());
+        if (kind == null || player == null || setup == null) {
             run = 0;
             rest = 0;
             support = Support.STANDING;
@@ -336,7 +342,7 @@ public final class GunHands {
         ItemStack stack = player.getMainHandItem();
         boolean choice = stack.getOrDefault(ModernWarfareRegistries.GUN_AUTOMATIC, true);
         boolean automatic = GunItem.isAutomatic(stack);
-        if (wantsThermal && GunItem.hasThermal(stack)) {
+        if (wantsThermal && setup.thermal()) {
             thermal = !thermal;
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.2f, 1.6f);
         }
@@ -348,11 +354,11 @@ public final class GunHands {
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.35f, 1.25f);
         }
         if (reload >= 0) {
-            ReloadStep step = kind.stepAt(++reload, empty);
+            ReloadStep step = setup.stepAt(++reload, empty);
             if (step != null) {
                 player.playSound(GunHandling.sound(kind, step), 0.7f, 1.0f);
             }
-            if (reload >= kind.reloadTicks(empty)) {
+            if (reload >= setup.reloadTicks(empty)) {
                 reload = -1;
                 awaited = NEWS;
             }
@@ -363,7 +369,7 @@ public final class GunHands {
         }
         if (wantsMode && kind.hasTwoRounds()) {
             reload(player, kind, rounds, true);
-        } else if (wantsReload && !kind.isThrownAway() && rounds < kind.magazine()) {
+        } else if (wantsReload && !kind.isThrownAway() && rounds < setup.magazine()) {
             reload(player, kind, rounds);
         }
         boolean lowered = kind.isLauncher() && aim < 1;
@@ -392,7 +398,7 @@ public final class GunHands {
         if (aiming && aim <= 0) {
             player.playSound(ModernWarfareSounds.RIFLE_RUSTLE, 0.3f, 1.25f);
         }
-        aim = Math.clamp(aim + (aiming ? 1f : -1f) / kind.aimTicks(), 0, 1);
+        aim = Math.clamp(aim + (aiming ? 1f : -1f) / (float) setup.aimTicks(), 0, 1);
         trouble = lookForTrouble(player, kind);
         support = GunRest.supportOf(player, aim >= 1, moves.horizontalDistance());
         rest = Math.clamp(rest + (isRested() ? 0.2f : -0.25f), 0, 1);
@@ -421,7 +427,7 @@ public final class GunHands {
     /** Applies launch recoil when the server confirms a Javelin shot. */
     public static void kickedByLaunch(LocalPlayer player) {
         if (held != null && held.locksOn()) {
-            RECOIL.shot(held, player.getRandom().nextDouble() * 2 - 1, aim >= 1, support);
+            RECOIL.shot(setup(), player.getRandom().nextDouble() * 2 - 1, aim >= 1, support);
             sinceShot = 0;
         }
     }
@@ -438,7 +444,7 @@ public final class GunHands {
         stack.set(ModernWarfareRegistries.GUN_ROUNDS, rounds - 1);
         ClientPlayNetworking.send(new GunHandling.Fire(player.getYRot(), player.getXRot(), SETTINGS[kind.ordinal()]));
         ShellEffects.firedByMe(player);
-        RECOIL.shot(kind, player.getRandom().nextDouble() * 2 - 1, aim >= 1, support);
+        RECOIL.shot(setup(), player.getRandom().nextDouble() * 2 - 1, aim >= 1, support);
         sinceShot = 0;
     }
 
@@ -472,14 +478,14 @@ public final class GunHands {
         double seconds = Math.clamp((now - lastFrame) * 1e-9, 0, 0.1);
         lastFrame = now;
         Recoil.Turn turn = RECOIL.after(seconds);
-        GunKind kind = held;
-        if (kind == null) {
+        GunSetup gun = setup;
+        if (gun == null || !gun.hasScope()) {
             BREATH.settle();
-        } else if (kind.hasScope()) {
-            Recoil.Turn drift = BREATH.after(seconds, kind.wanders(support) * aimed(1.0f));
+        } else {
+            Recoil.Turn drift = BREATH.after(seconds, gun.wanders(support) * aimed(1.0f));
             turn = new Recoil.Turn(turn.up() + drift.up(), turn.right() + drift.right());
         }
-        if (kind == null || (Math.abs(turn.up()) < 1e-7 && Math.abs(turn.right()) < 1e-7)) {
+        if (gun == null || (Math.abs(turn.up()) < 1e-7 && Math.abs(turn.right()) < 1e-7)) {
             return;
         }
         float pitch = Math.clamp(player.getXRot() - (float) turn.up(), -90f, 90f);

@@ -1,6 +1,7 @@
 package com.conasg.modernwarfare.mc.client.gun;
 
 import com.conasg.modernwarfare.core.gun.GunMotion;
+import com.conasg.modernwarfare.core.gun.GunSetup;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
@@ -66,7 +67,7 @@ public final class GunTubeLayer extends RenderLayer<AvatarRenderState, PlayerMod
         double[] by = motion.carried(stance.tube(), true);
         by[0] *= CLOSER;
         GunView.carry(pose, by);
-        GunMeshes.of(stance.kind()).submitMagazine(pose, out, light);
+        GunMeshes.of(stance.kind()).submitMagazine(GunSetup.of(stance.kind()), pose, out, light);
         pose.popPose();
     }
 }

@@ -104,11 +104,8 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 
 **Armour-piercing rounds for the marksman rifle:** done, see `INFANTRY.md`.
 
-**Weapon customisation bench (to do):** a block where players fit attachments to their guns, done the way games like Call of Duty do it: the gun
-is shown large, each place on it that takes an attachment is marked, and choosing one lists what fits there and shows it on the gun.
-- The thermal optics of the marksman rifle are the first attachment. For now they are fitted in the inventory.
-- Still to decide: which attachments there are and for which guns, what each changes, what they cost, whether the bench needs power, and
-  whether fitting in the inventory stays.
+**Weapon Bench:** done for sights, suppressor, thermal optics, stocks, grips, magazines and bipod, see `INFANTRY.md`.
+- **Still to do:** a torch and a laser on a side rail. The bench has room for a fourth field above the gun.
 
 ## 11. TODO: Obstacles
 - **Done:** barbed wire and tank traps, see [INFANTRY.md](INFANTRY.md).

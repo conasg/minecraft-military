@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " S ",
+    "I I",
+    "N N"
+  ],
+  "key": {
+    "S": "#c:plates/steel",
+    "I": "minecraft:iron_ingot",
+    "N": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "modern_warfare:gun_bipod",
+    "count": 1
+  }
+}
