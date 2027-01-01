@@ -104,6 +104,12 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 
 **Armour-piercing rounds for the marksman rifle:** done, see `INFANTRY.md`.
 
+**Weapon customisation bench (to do):** a block where players fit attachments to their guns, done the way games like Call of Duty do it: the gun
+is shown large, each place on it that takes an attachment is marked, and choosing one lists what fits there and shows it on the gun.
+- The thermal optics of the marksman rifle are the first attachment. For now they are fitted in the inventory.
+- Still to decide: which attachments there are and for which guns, what each changes, what they cost, whether the bench needs power, and
+  whether fitting in the inventory stays.
+
 ## 11. TODO: Obstacles
 - **Done:** barbed wire and tank traps, see [INFANTRY.md](INFANTRY.md).
 - **Done:** what a tank crashes through, see "Walls" in [VEHICLES.md](VEHICLES.md).
@@ -151,3 +157,6 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 - Bullets meet the whole body from head to feet, and only the head counts as the head. Splinters from a burst on the ground mostly pass over, those from a burst overhead do not.
 - Launchers need somebody upright, as the blast behind them would burn the legs.
 - **Left open:** with a wall close behind, the feet go into it, as the game itself allows when crawling.
+
+**Diving (to do):** whoever walks or runs upright and presses the key to lie down dives into it. Crouching, also while moving, or standing
+still, they lie down as they do now.
