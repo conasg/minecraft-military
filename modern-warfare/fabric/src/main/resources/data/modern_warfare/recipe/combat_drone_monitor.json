@@ -3,7 +3,8 @@
   "category": "redstone",
   "ingredients": [
     "modern_warfare:panel",
-    "modern_warfare:guidance_computer"
+    "modern_warfare:guidance_computer",
+    "modern_engineering:optical_assembly"
   ],
   "result": {
     "id": "modern_warfare:combat_drone_monitor",

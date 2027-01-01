@@ -93,6 +93,7 @@ public final class ModernWarfareGameTests {
         reg("gun_piercing_rounds_go_through_plates", gunGameTests::piercingRoundsGoThroughPlates);
         reg("gun_bench_fits_attachments", gunGameTests::benchFitsAttachments);
         reg("gun_large_magazines_take_more", gunGameTests::largeMagazinesTakeMore);
+        reg("recipes_make_one_thing", new RecipeGameTests()::everyRecipeMakesOneThing);
         reg("gun_launcher_strikes", gunGameTests::launcherStrikes);
         reg("gun_launcher_blows_back", gunGameTests::launcherBlowsBack);
         reg("gun_javelin_reloads", gunGameTests::javelinReloads);

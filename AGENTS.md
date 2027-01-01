@@ -424,6 +424,9 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The game reads `condition` and `modifier`, each with a `type`, and ignores the older `conditions` and `functions` without a word, so the block drops too much. Several modifiers are a list; several conditions are the `terms` of a `minecraft:all_of`. `EcosystemInvariantsTest` checks.
 - Where the table lets only one part of a tall block drop the item, breaking any other part by hand must drop it from that one (`PartDrops`, called from `playerWillDestroy`).
 
+## Recipes
+- No crafting recipe may have the same pattern as another, also mirrored, from another of our mods or from the game itself. The GameTest `recipes_make_one_thing` lays out every one of ours and checks.
+
 ## Text for Players
 - Say the state or the next step, as an instrument or a game message would: "Drone ready", "Stopped pushing", "No signal". Name the thing. Never narrate ("You let go of it", "It stands on its pad"), and never give a machine feelings or senses ("It cannot hear you", "Waiting for you").
 - The comments in this code are written as little stories. That tone belongs in comments only, so do not copy a comment's words into a message.
