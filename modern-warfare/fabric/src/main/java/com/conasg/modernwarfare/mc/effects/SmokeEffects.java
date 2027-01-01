@@ -22,10 +22,9 @@ public final class SmokeEffects {
 
     /** A single canister stays in its shell and smokes where that struck. */
     public static void open(ServerLevel level, double x, double y, double z, int canisters, double spread) {
-        BlastEffects.impactSound(level, x, y, z, ModernWarfareSounds.IMPACT_CLUSTER,
-                ModernWarfareSounds.IMPACT_CLUSTER_VOLUME * 0.6f, ModernWarfareSounds.IMPACT_CLUSTER_PITCH * 0.85f);
+        BlastEffects.impactSound(level, x, y, z, ModernWarfareSounds.SMOKE_SHELL_OPENS, ModernWarfareSounds.SMOKE_SHELL_VOLUME, 1f);
         if (canisters <= 1) {
-            OverpressureBridge.releaseShellSmoke(level, x, y + 0.5, z);
+            GrenadeEntity.canister(level, new Vec3(x, y + 0.3, z), Vec3.ZERO);
             return;
         }
         double height = y - level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));

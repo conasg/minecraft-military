@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client.cctv;
 import com.conasg.modernwarfare.core.cctv.CameraView;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.cctv.FeedPayloads;
+import com.conasg.modernwarfare.mc.client.FlareLand;
 import com.conasg.modernwarfare.mc.client.thermal.ThermalView;
 import com.conasg.modernwarfare.mc.survey.SurveyPayloads;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -90,6 +91,8 @@ final class CameraFeed implements AutoCloseable {
     final Map<Long, Map<ChunkSectionLayer, Mesh>> meshes = new HashMap<>();
     /** Kept while the feed is open, so switching back and forth does not start its exposure again. */
     final ThermalView thermal = ThermalView.forCamera();
+    /** For the shadows that flares throw in the picture. */
+    final FlareLand flareLand = new FlareLand();
     CameraView view;
     /** Where it was before, for a camera that flies: what is drawn glides from there to {@link #view}. */
     private CameraView viewBefore;
@@ -384,5 +387,6 @@ final class CameraFeed implements AutoCloseable {
         Minecraft.getInstance().getTextureManager().release(textureId);
         picture.destroyBuffers();
         thermal.close();
+        flareLand.close();
     }
 }

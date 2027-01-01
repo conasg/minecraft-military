@@ -143,8 +143,7 @@ public final class ImpactEffects {
             case ILLUMINATION -> {
                 Flares.light(level, Flare.Kind.values()[report.submunitions()], new Vec3(x, y, z));
                 OverpressureBridge.openShell(level, x, y, z);
-                BlastEffects.impactSound(level, x, y, z, ModernWarfareSounds.IMPACT_CLUSTER,
-                        ModernWarfareSounds.IMPACT_CLUSTER_VOLUME * 0.5f, ModernWarfareSounds.IMPACT_CLUSTER_PITCH * 1.25f);
+                BlastEffects.impactSound(level, x, y, z, ModernWarfareSounds.FLARE_LIGHTS, ModernWarfareSounds.FLARE_LIGHTS_VOLUME, 1f);
             }
             case THERMOBARIC -> OverpressureBridge.detonateThermobaric(level, report);
             case NUCLEAR -> OverpressureBridge.detonateNuclear(level, report);

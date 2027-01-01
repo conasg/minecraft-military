@@ -35,6 +35,7 @@ public final class GrenadeEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_KIND = SynchedEntityData.defineId(GrenadeEntity.class, EntityDataSerializers.INT);
     /** Whether it has gone off and is burning or smoking. */
     private static final EntityDataAccessor<Boolean> DATA_WORKING = SynchedEntityData.defineId(GrenadeEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_CANISTER = SynchedEntityData.defineId(GrenadeEntity.class, EntityDataSerializers.BOOLEAN);
     /** Ticks in which it cannot hit whoever threw it. */
     private static final int LEAVES_THE_HAND = 6;
     private static final double HARD = 0.25;
@@ -44,7 +45,6 @@ public final class GrenadeEntity extends Entity {
 
     private int age;
     /** Whether it came out of a shell, and how old it was when it landed. */
-    private boolean canister;
     private int lies;
     @Nullable
     private Entity thrower;
@@ -74,7 +74,7 @@ public final class GrenadeEntity extends Entity {
     public static void canister(ServerLevel level, Vec3 from, Vec3 velocity) {
         GrenadeEntity one = launch(level, GrenadeKind.SMOKE, from, velocity, null);
         one.entityData.set(DATA_WORKING, true);
-        one.canister = true;
+        one.entityData.set(DATA_CANISTER, true);
     }
 
     /** Its fuse has only so many ticks left. */
@@ -85,6 +85,11 @@ public final class GrenadeEntity extends Entity {
     public GrenadeKind kind() {
         GrenadeKind[] all = GrenadeKind.values();
         return all[Math.clamp(entityData.get(DATA_KIND), 0, all.length - 1)];
+    }
+
+    /** Out of an artillery shell, not thrown by anybody. */
+    public boolean isCanister() {
+        return entityData.get(DATA_CANISTER);
     }
 
     public boolean isWorking() {
@@ -109,7 +114,7 @@ public final class GrenadeEntity extends Entity {
             return;
         }
         age++;
-        if (canister) {
+        if (isCanister()) {
             pour(level);
             return;
         }
@@ -235,12 +240,13 @@ public final class GrenadeEntity extends Entity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_KIND, 0);
         builder.define(DATA_WORKING, false);
+        builder.define(DATA_CANISTER, false);
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput in) {
         age = in.getIntOr("Age", 0);
-        canister = in.getBooleanOr("Canister", false);
+        entityData.set(DATA_CANISTER, in.getBooleanOr("Canister", false));
         lies = in.getIntOr("Lies", 0);
         entityData.set(DATA_KIND, in.getIntOr("Kind", 0));
         entityData.set(DATA_WORKING, in.getBooleanOr("Working", false));
@@ -249,7 +255,7 @@ public final class GrenadeEntity extends Entity {
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
         out.putInt("Age", age);
-        out.putBoolean("Canister", canister);
+        out.putBoolean("Canister", isCanister());
         out.putInt("Lies", lies);
         out.putInt("Kind", kind().ordinal());
         out.putBoolean("Working", isWorking());

@@ -1,18 +1,18 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
-// The light of flares in the sky, laid over the finished picture. Whatever the land's height map says stands between a place and
-// a flare puts it in shadow, and the shadows move as the flare swings.
+// The light of flares in the sky, laid over the finished picture. Whatever the map of the land says stands between a place
+// and a flare puts it in shadow, and the shadows move as the flare swings.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
-// How high the land is around the eye: one dot for each column of blocks, at its place in the world modulo the size. See FlareLight.
+// What can throw a shadow: one dot for each column of blocks. See FlareLand.
 uniform sampler2D HeightSampler;
 
 layout(std140) uniform FlareParams {
     mat4 InvViewProj;
     vec4 Screen;     // xy = size, z = 1 if depth runs from 0 to 1, w = how many flares
-    vec4 Eye;        // the eye's place modulo the map's size, its height, and how high the highest land is
+    vec4 Eye;        // the eye's place on the map, its height, and how high the highest land is
     vec4 Rules;      // x = 1 if there is a map, y = how much daylight leaves of it
     vec4 Flares[8];  // for each: where it is from the eye + how far it shines, strength
 };
@@ -22,8 +22,7 @@ layout(location = 0) out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const vec3 HUE = vec3(1.0, 0.94, 0.80);
-const int SIZE = 256;
-const float KNOWN = 124.0; // blocks to each side of the eye
+const float SIZE = 256.0;
 const float LOWEST = 1024.0;
 const int COLUMNS = 72;
 
@@ -33,38 +32,44 @@ vec3 worldAt(vec2 uv, float depth) {
     return at.xyz / max(abs(at.w), 1e-6);
 }
 
-float landAt(ivec2 column) {
-    vec4 t = texelFetch(HeightSampler, column & (SIZE - 1), 0);
-    return (t.r * 255.0 * 256.0 + t.g * 255.0) - LOWEST;
+// The upper side of the roof over a column, its underside, and the ground below it
+vec3 landAt(ivec2 column) {
+    vec4 t = floor(texelFetch(HeightSampler, column, 0) * 255.0 + 0.5);
+    float top = t.r * 256.0 + t.g - LOWEST;
+    return t.b > 254.5 ? vec3(top, -1e6, top) : vec3(top, top - t.b, top - t.b - t.a);
+}
+
+bool isKnown(vec2 at) {
+    return Rules.x > 0.5 && min(at.x, at.y) > 1.0 && max(at.x, at.y) < SIZE - 1.0;
 }
 
 // From column to column toward the flare, until the line is above all land
 bool lit(vec3 p, vec3 way) {
-    if (Rules.x < 0.5 || max(abs(p.x), abs(p.z)) > KNOWN) {
+    vec3 q = p + Eye.xyz;
+    if (!isKnown(q.xz)) {
         return true;
     }
-    vec3 q = p + Eye.xyz;
-    vec2 flat_ = abs(way.xz);
     ivec2 cell = ivec2(floor(q.xz));
     ivec2 go = ivec2(sign(way.xz));
-    vec2 each = 1.0 / max(flat_, vec2(1e-5));
+    vec2 each = 1.0 / max(abs(way.xz), vec2(1e-5));
     vec2 next = mix(q.xz - vec2(cell), vec2(cell) + 1.0 - q.xz, greaterThan(way.xz, vec2(0.0))) * each;
-    float from = 0.0;
+    float from = q.y;
     for (int i = 0; i < COLUMNS; i++) {
-        // The line climbs, so it is lowest where it comes into the column
-        float y = q.y + way.y * from;
-        if (y > Eye.w) {
+        if ((from > Eye.w && way.y > 0.0) || !isKnown(vec2(cell) + 0.5)) {
             return true;
         }
-        if (landAt(cell) > y + 0.02) {
+        float to = q.y + way.y * min(next.x, next.y);
+        float low = min(from, to) + 0.02;
+        float high = max(from, to) - 0.02;
+        vec3 land = landAt(cell);
+        if (low < land.z || (low < land.x && high > land.y)) {
             return false;
         }
+        from = to;
         if (next.x < next.y) {
-            from = next.x;
             next.x += each.x;
             cell.x += go.x;
         } else {
-            from = next.y;
             next.y += each.y;
             cell.y += go.y;
         }
@@ -100,7 +105,7 @@ void main() {
                 float faces = dot(n, way);
                 float falls = share * share * strength;
                 // What the lit land throws back gets into the shadows a little, but not under a roof
-                float open = Rules.x < 0.5 || max(abs(p.x), abs(p.z)) > KNOWN || landAt(ivec2(floor(off.xz + Eye.xz))) < off.y + Eye.y + 0.6 ? 1.0 : 0.0;
+                float open = !isKnown(off.xz + Eye.xz) || landAt(ivec2(floor(off.xz + Eye.xz))).x < off.y + Eye.y + 0.6 ? 1.0 : 0.0;
                 float direct = faces > 0.0 && lit(off, way) ? 0.25 * smoothstep(0.0, 0.15, faces) + 0.75 * faces : 0.0;
                 gets += falls * (direct + 0.07 * open);
             }

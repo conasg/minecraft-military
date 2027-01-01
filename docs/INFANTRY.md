@@ -67,7 +67,7 @@ For the Panzerhaubitze and the mortar.
 
 - **From the howitzer:** the shell opens 26 blocks up and drops five canisters, which smoke on their way down. On the ground they pour out smoke
   for 35 seconds. It spreads into one cloud about 50 blocks wide and hangs there for about another half minute.
-- **From the mortar:** the round smokes where it lands, one canister for each round.
+- **From the mortar:** the round leaves one canister where it lands.
 - **A long screen:** put shells about 45 blocks apart and their clouds touch. Shells that land closer together feed the same cloud. Up to four
   clouds show at once.
 - **Who it hides:** people and vehicles, from players, creatures and everything that has to see its target.
@@ -83,8 +83,10 @@ For the Panzerhaubitze and the mortar. They light the land for everybody, on bot
 | Burns for | 45 seconds | 32 seconds |
 | Lights the land as far as | 115 blocks | 80 blocks |
 
-- The flare sinks on a small parachute, swings and goes out before it lands. Houses, trees and hills throw shadows that move with it.
-- It can be seen from far beyond the land it lights.
+- The flare sinks on a small parachute, swings and goes out before it lands. Houses, trees and hills throw shadows that move with it, and light
+  falls in under bridges and through windows. Camera screens show that too.
+- It can be seen from far beyond the land it lights. Lighting it makes a pop that carries about 250 blocks, and up to about 110 blocks away you hear it
+  burn.
 - It is light for the eyes only: creatures still appear in the dark, and it does not show in a thermal view.
 
 ## Barbed wire and tank traps

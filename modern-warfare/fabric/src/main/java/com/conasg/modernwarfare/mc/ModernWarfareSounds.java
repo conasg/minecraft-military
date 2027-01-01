@@ -143,6 +143,10 @@ public final class ModernWarfareSounds {
     public static final SoundEvent GRENADE_PIN = registerSound("grenade_pin");
     public static final SoundEvent FLASHBANG = registerSound("flashbang");
     public static final SoundEvent GRENADE_HISS = registerSound("grenade_hiss");
+    public static final SoundEvent SMOKE_SHELL_OPENS = registerSound("smoke_shell_opens");
+    public static final SoundEvent SMOKE_CANISTER = registerSound("smoke_canister");
+    public static final SoundEvent FLARE_LIGHTS = registerSound("flare_lights");
+    public static final SoundEvent FLARE_BURNS = registerSound("flare_burns");
     public static final SoundEvent INCENDIARY_BURN = registerSound("incendiary_burn");
     public static final SoundEvent EARS_RINGING = registerSound("ears_ringing");
 
@@ -161,6 +165,9 @@ public final class ModernWarfareSounds {
     public static final float IMPACT_BUNKER_PITCH = 0.5f;
     public static final float IMPACT_CLUSTER_VOLUME = 4.5f;
     public static final float IMPACT_CLUSTER_PITCH = 0.9f;
+    /** Heard as far as 16 blocks for each 1. */
+    public static final float SMOKE_SHELL_VOLUME = 12f;
+    public static final float FLARE_LIGHTS_VOLUME = 16f;
     public static final float IMPACT_CHEMICAL_VOLUME = 3.8f;
     public static final float IMPACT_CHEMICAL_PITCH = 0.7f;
 

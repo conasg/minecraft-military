@@ -92,7 +92,8 @@ final class GrenadeSights {
         private final GrenadeEntity grenade;
 
         Hiss(GrenadeEntity grenade) {
-            super(grenade.kind() == GrenadeKind.INCENDIARY ? ModernWarfareSounds.INCENDIARY_BURN : ModernWarfareSounds.GRENADE_HISS,
+            super(grenade.kind() == GrenadeKind.INCENDIARY ? ModernWarfareSounds.INCENDIARY_BURN
+                            : grenade.isCanister() ? ModernWarfareSounds.SMOKE_CANISTER : ModernWarfareSounds.GRENADE_HISS,
                     SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
             this.grenade = grenade;
             looping = true;

@@ -1005,6 +1005,40 @@
       }
     ]
   },
+  "smoke_shell_opens": {
+    "subtitle": "subtitles.modern_warfare.smoke_shell_opens",
+    "sounds": [
+      {
+        "name": "modern_warfare:smoke_shell_opens"
+      }
+    ]
+  },
+  "smoke_canister": {
+    "subtitle": "subtitles.modern_warfare.smoke_canister",
+    "sounds": [
+      {
+        "name": "modern_warfare:smoke_canister",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "flare_lights": {
+    "subtitle": "subtitles.modern_warfare.flare_lights",
+    "sounds": [
+      {
+        "name": "modern_warfare:flare_lights"
+      }
+    ]
+  },
+  "flare_burns": {
+    "subtitle": "subtitles.modern_warfare.flare_burns",
+    "sounds": [
+      {
+        "name": "modern_warfare:flare_burns",
+        "attenuation_distance": 110
+      }
+    ]
+  },
   "grenade_hiss": {
     "subtitle": "subtitles.modern_warfare.grenade_hiss",
     "sounds": [

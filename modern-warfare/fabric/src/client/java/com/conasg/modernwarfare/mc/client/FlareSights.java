@@ -3,6 +3,7 @@ package com.conasg.modernwarfare.mc.client;
 import com.conasg.modernwarfare.core.flare.Flare;
 import com.conasg.modernwarfare.core.sensing.FarTrail;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.ModernWarfareSounds;
 import com.conasg.modernwarfare.mc.flare.FlarePayload;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -13,6 +14,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -44,6 +48,7 @@ public final class FlareSights {
     }
 
     private static final Map<Integer, Burning> ALL = new HashMap<>();
+    private static final Map<Integer, Sizzle> HEARD = new HashMap<>();
     private static final RenderType PAINT = RenderTypes.entityCutoutCull(ModernWarfare.id("textures/entity/flare.png"));
     @Nullable
     private static ObjEntityMesh mesh;
@@ -67,6 +72,7 @@ public final class FlareSights {
 
     static void clear() {
         ALL.clear();
+        HEARD.clear();
         world = null;
         FlareLight.forget();
     }
@@ -88,6 +94,7 @@ public final class FlareSights {
             return;
         }
         enter(level);
+        HEARD.values().removeIf(Sizzle::isStopped);
         ALL.values().removeIf(one -> level.getGameTime() - one.since > one.flare.kind().burns() * 20);
         if (ALL.isEmpty()) {
             FlareLight.forget();
@@ -95,6 +102,13 @@ public final class FlareSights {
         }
         Vec3 eye = mc.gameRenderer.mainCamera().position();
         FlareLight.tick(level, eye);
+        for (Map.Entry<Integer, Burning> e : ALL.entrySet()) {
+            if (!HEARD.containsKey(e.getKey())) {
+                Sizzle sound = new Sizzle(level, e.getValue());
+                HEARD.put(e.getKey(), sound);
+                mc.getSoundManager().play(sound);
+            }
+        }
         for (Burning one : ALL.values()) {
             double seconds = (level.getGameTime() - one.since) / 20;
             Vec3 at = place(level, one.flare, seconds);
@@ -173,6 +187,36 @@ public final class FlareSights {
             pose.rotate(Axis.XP.rotation(-LEANS * (float) speed.z));
             pose.scale(0.25f + 0.75f * open, 1, 0.25f + 0.75f * open);
             whole.submit(pose, ctx.submitNodeCollector(), PAINT, LightCoordsUtil.FULL_BRIGHT);
+        }
+    }
+
+    /** It burns as loud as it is bright, and is gone with the flare. */
+    private static final class Sizzle extends AbstractTickableSoundInstance {
+        private final ClientLevel level;
+        private final Burning one;
+
+        Sizzle(ClientLevel level, Burning one) {
+            super(ModernWarfareSounds.FLARE_BURNS, SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
+            this.level = level;
+            this.one = one;
+            looping = true;
+            delay = 0;
+            tick();
+            volume = Math.max(volume, 0.01f); // or the game would not start it
+        }
+
+        @Override
+        public void tick() {
+            double seconds = (level.getGameTime() - one.since) / 20;
+            if (level != world || seconds > one.flare.kind().burns()) {
+                stop();
+                return;
+            }
+            Vec3 at = place(level, one.flare, Math.max(0, seconds));
+            x = at.x;
+            y = at.y;
+            z = at.z;
+            volume = (float) Math.clamp(one.flare.strength(seconds), 0, 1);
         }
     }
 }
