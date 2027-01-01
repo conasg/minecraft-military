@@ -43,7 +43,15 @@ Right click lays them. Three seconds later they are armed. Sneaking and using an
 
 Both mines can also be dropped by a [bomber drone](#bomber-drone).
 
-Left for later: finding them with a detector.
+### Mine detector
+Works while it is in the main hand. The disc hovers over the ground 1.5 blocks ahead, and looking left and right sweeps it.
+
+- It beeps faster the closer the disc is to a mine, up to a steady tone right above it. Five lamps on the box show the same.
+- It finds an anti-tank mine 1.5 blocks from its edge, scattered mines from 1.1, and anti-personnel mines and Claymores from 0.9. It does not find C4.
+- It does not work while running, lying down, swimming or sitting in a vehicle. Sneaking or walking leaves time to stop, if the disc is swept
+  over the whole width of the path.
+- Everybody nearby hears it, enemies too.
+- It marks nothing. A mine that was laid is dug out with a shovel while sneaking. Scattered ones have to be shot or blown up.
 
 ## Mine shells
 

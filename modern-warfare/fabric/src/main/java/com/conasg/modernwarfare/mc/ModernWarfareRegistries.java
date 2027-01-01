@@ -612,6 +612,7 @@ public final class ModernWarfareRegistries {
     public static final Item ANTI_PERSONNEL_MINE = registerCharge(ChargeKind.ANTI_PERSONNEL_MINE);
     public static final Item CLAYMORE = registerCharge(ChargeKind.CLAYMORE);
     public static final Item C4 = registerCharge(ChargeKind.C4);
+    public static final Item MINE_DETECTOR = registerItem("mine_detector", com.conasg.modernwarfare.mc.charge.MineDetectorItem::new);
     public static final Item DETONATOR = registerItem("detonator", props -> new DetonatorItem(props.stacksTo(1)));
     public static final Item ARMOUR_PIERCING_SHELLS = registerItem("armour_piercing_shells",
             props -> new ShellBoxItem(props.stacksTo(16), ShellKind.ARMOUR_PIERCING));

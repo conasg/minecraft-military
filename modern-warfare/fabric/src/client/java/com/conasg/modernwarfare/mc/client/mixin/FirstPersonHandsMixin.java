@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.MineSweeping;
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
 import com.conasg.modernwarfare.mc.client.gun.GunView;
 import com.conasg.modernwarfare.mc.client.medic.Paddles;
@@ -56,12 +57,13 @@ public abstract class FirstPersonHandsMixin {
     private void modernWarfare$holdGun(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float partialTick, float pitch,
                                        InteractionHand hand, float swing, ItemStack stack, float lowered, PoseStack pose,
                                        SubmitNodeCollector out, int light, CallbackInfo ci) {
+        GunView.Arms arms = (at, arm) -> renderPlayerHand(at, out, light, arm, player);
         if (hand == InteractionHand.MAIN_HAND && !(stack.getItem() instanceof GunItem)
-                && Paddles.submit(pose, out, light, partialTick, lowered, (at, arm) -> renderPlayerHand(at, out, light, arm, player))) {
+                && (Paddles.submit(pose, out, light, partialTick, lowered, arms) || MineSweeping.submit(pose, out, light, partialTick, lowered, arms))) {
             ci.cancel();
             return;
         }
-        if (hand == InteractionHand.OFF_HAND && Paddles.takesBothHands()) {
+        if (hand == InteractionHand.OFF_HAND && (Paddles.takesBothHands() || MineSweeping.takesBothHands())) {
             ci.cancel();
             return;
         }

@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.MineSweeping;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.gun.GunStance;
@@ -24,6 +25,7 @@ public abstract class PlayerModelMixin {
         CrawlPose.pose((PlayerModel) (Object) this, state);
         GunStance.pose((PlayerModel) (Object) this, state);
         Paddles.pose((PlayerModel) (Object) this, state);
+        MineSweeping.pose((PlayerModel) (Object) this, state);
         MortarStance.pose((PlayerModel) (Object) this, state);
         ParachuteLayer.pose((PlayerModel) (Object) this, state);
         if (state.getDataOrDefault(FpvPilotLayer.PILOTING, false)) {

@@ -97,6 +97,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 
 **Mines**
 - Using something on a mine buries it a little at a time, until only a small part sticks out (done, with a shovel).
+- **Done:** the mine detector, see `INFANTRY.md`.
 
 **Once grenades, the AT4 and mines exist**
 - **Done for the howitzer:** artillery shells that scatter mines over an area, see `INFANTRY.md`, and for the LARS-2.

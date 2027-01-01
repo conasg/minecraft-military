@@ -1,5 +1,6 @@
 package com.conasg.modernwarfare.mc.client.mixin;
 
+import com.conasg.modernwarfare.mc.client.MineSweeping;
 import com.conasg.modernwarfare.mc.client.FpvPilotLayer;
 import com.conasg.modernwarfare.mc.client.ParachuteLayer;
 import com.conasg.modernwarfare.mc.client.RankTag;
@@ -67,6 +68,7 @@ public abstract class AvatarRendererMixin {
         GunStance.mark(avatar, state, partialTick);
         com.conasg.modernwarfare.mc.client.jammer.JammerLampLayer.mark(avatar, state);
         Paddles.mark(avatar, state, partialTick);
+        MineSweeping.mark(avatar, state, partialTick);
         MortarStance.mark(avatar, state);
         if (avatar instanceof Player player) {
             ParachuteLayer.mark(player, state);

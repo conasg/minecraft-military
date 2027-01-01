@@ -143,6 +143,8 @@ public final class ModernWarfareSounds {
     public static final SoundEvent GRENADE_PIN = registerSound("grenade_pin");
     public static final SoundEvent FLASHBANG = registerSound("flashbang");
     public static final SoundEvent GRENADE_HISS = registerSound("grenade_hiss");
+    public static final SoundEvent MINE_DETECTOR_BEEP = registerSound("mine_detector_beep");
+    public static final SoundEvent MINE_DETECTOR_TONE = registerSound("mine_detector_tone");
     public static final SoundEvent SMOKE_SHELL_OPENS = registerSound("smoke_shell_opens");
     public static final SoundEvent SMOKE_CANISTER = registerSound("smoke_canister");
     public static final SoundEvent FLARE_LIGHTS = registerSound("flare_lights");

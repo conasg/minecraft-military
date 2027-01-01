@@ -1005,6 +1005,22 @@
       }
     ]
   },
+  "mine_detector_beep": {
+    "subtitle": "subtitles.modern_warfare.mine_detector_beep",
+    "sounds": [
+      {
+        "name": "modern_warfare:mine_detector_beep"
+      }
+    ]
+  },
+  "mine_detector_tone": {
+    "subtitle": "subtitles.modern_warfare.mine_detector_tone",
+    "sounds": [
+      {
+        "name": "modern_warfare:mine_detector_tone"
+      }
+    ]
+  },
   "smoke_shell_opens": {
     "subtitle": "subtitles.modern_warfare.smoke_shell_opens",
     "sounds": [

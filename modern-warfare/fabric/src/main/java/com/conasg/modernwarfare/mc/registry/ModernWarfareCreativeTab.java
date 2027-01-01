@@ -102,6 +102,7 @@ public final class ModernWarfareCreativeTab {
                 ModernWarfareRegistries.CLAYMORE,
                 ModernWarfareRegistries.C4,
                 ModernWarfareRegistries.DETONATOR,
+                ModernWarfareRegistries.MINE_DETECTOR,
                 Flags.SMALL_ITEM,
                 Flags.LARGE_ITEM,
                 Flags.BANNER_ITEM,

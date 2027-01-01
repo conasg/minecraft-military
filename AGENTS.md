@@ -259,6 +259,7 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The explosion is Overpressure's `BlastProfile.BARE_CHARGE`, which has no splinters.
 - `MineWarhead` (`:core`) is the howitzer's shell full of mines, and `MineWarheadTest` holds how often they stop somebody who drives through. Out of it come `SCATTERED_MINE`s (`MineEffects`, `ChargeEntity.scatter`): `ChargeEntity`s that fall by themselves in every game and go when their time (`until`) is up. Until they are armed no explosion may set them off, or the charge that opens the shell would.
 - C4 on a vehicle remembers its place in the vehicle's space (`VehicleEntity.touch`) and follows it.
+- `MineDetector` (`:core`) says from how far the detector feels each kind and how it beeps; give a new `ChargeKind` its `reach`. `MineSweeping` (client) does the rest in each player's own game, for everybody nearby, and nothing is sent. It draws the owner's disc at its real place on the ground, although hands have a view angle of their own. Model, icon and sounds come from `build_mine_detector.py`.
 
 ## Obstacles
 - `core/obstacle` holds the numbers: `BarbedWire` which tyre bursts and how much it slows, `TankTrap` how big a trap is. `mc/obstacle` has the blocks, `VehicleEntity.wire` what a vehicle does to wire. Models and icons come from `blender/build_obstacles.py`.
