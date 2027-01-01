@@ -26,6 +26,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import com.conasg.modernwarfare.mc.body.BodyEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ambient.AmbientCreature;
 import net.minecraft.world.entity.animal.fish.AbstractFish;
@@ -247,6 +248,10 @@ public final class ClientThermalWorld {
         }
         if (entity instanceof Fireball || (entity.isOnFire() && !(entity instanceof LivingEntity))) {
             return 820.0f;
+        }
+        if (entity instanceof BodyEntity body) {
+            float warm = ThermalSignatureModel.entityTemperatureC(ThermalSignatureModel.EntityThermalClass.PLAYER, ambientC, false, 0, 0.5f);
+            return Mth.lerp((float) body.warmth(), ambientC, warm);
         }
         if (entity instanceof LivingEntity living) {
             ThermalSignatureModel.EntityThermalClass cls = classifyLiving(living);

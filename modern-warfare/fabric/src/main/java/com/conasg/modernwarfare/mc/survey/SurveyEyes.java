@@ -60,7 +60,7 @@ final class SurveyEyes {
                         ? Sighting.Kind.MOBILE_AIR_DEFENCE : Sighting.Kind.VEHICLE, one.getBlockX(), one.getBlockZ(), now));
             }
         }
-        for (Player one : level.getEntitiesOfClass(Player.class, below, p -> !p.isSpectator() && !p.isInvisible() && !p.isPassenger())) {
+        for (Player one : level.getEntitiesOfClass(Player.class, below, p -> p.isAlive() && !p.isSpectator() && !p.isInvisible() && !p.isPassenger())) {
             if (!com.conasg.modernwarfare.mc.team.TeamManager.teamIdOf(one).equals(team) && isSeen(one.getX(), one.getZ(), at, sees, home)
                     && isOpen(level, one.getBlockX(), Mth.ceil(one.getBoundingBox().maxY), one.getBlockZ())) {
                 log.see(new Sighting("entity/" + one.getUUID(), Sighting.Kind.PERSON, one.getBlockX(), one.getBlockZ(), now));

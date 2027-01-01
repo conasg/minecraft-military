@@ -2,6 +2,7 @@ package com.conasg.modernwarfare.mc.client.mixin;
 
 import com.conasg.modernwarfare.mc.client.FpvController;
 import com.conasg.modernwarfare.mc.client.gun.GunHands;
+import com.conasg.modernwarfare.mc.client.body.BodyView;
 import com.conasg.modernwarfare.mc.client.medic.LastView;
 import com.conasg.modernwarfare.mc.client.mortar.MortarSight;
 import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
@@ -87,6 +88,9 @@ public abstract class MinecraftMixin {
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void ordnance$suppressUseItem(CallbackInfo ci) {
         if (RagdollView.isOwn() || FpvController.active() || MortarSight.press()) {
+            ci.cancel();
+        } else if (BodyView.press()) {
+            rightClickDelay = MARKER_CLICK_DELAY;
             ci.cancel();
         } else if (VehicleBayMarker.active()) {
             // Held down, the game calls this several times a second.

@@ -82,6 +82,12 @@ public final class ParachuteLayer extends RenderLayer<AvatarRenderState, PlayerM
         }
     }
 
+    /** A body only has the pack on its back. */
+    public static void dress(AvatarRenderState state, @org.jspecify.annotations.Nullable Insignia insignia) {
+        state.setData(HANGS, false);
+        state.setData(WORN, insignia != null && insignia.parachute());
+    }
+
     /** Both hands up at the straps, and the legs loose. */
     public static void pose(PlayerModel model, AvatarRenderState state) {
         if (!state.getDataOrDefault(HANGS, false)) {

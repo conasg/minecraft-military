@@ -34,6 +34,8 @@ public final class ModernWarfareConfig {
         boolean playersOwnPictures = true;
         /** How long somebody shot down can still be brought back. 0 to let them die at once. */
         int woundedSeconds = 30;
+        /** How long a body stays once somebody has taken something from it. Until then it stays for good. 0 to drop everything as the game does. */
+        int bodyMinutes = 30;
         List<String> trackedAircraftTypes = DEFAULT_AIRCRAFT;
         double samTumbleChance = 0.20;
         double laserTumbleChance = 0.65;
@@ -112,6 +114,10 @@ public final class ModernWarfareConfig {
 
     public static boolean playersOwnPictures() {
         return current.playersOwnPictures;
+    }
+
+    public static int bodyMinutes() {
+        return Math.clamp(current.bodyMinutes, 0, 100_000);
     }
 
     public static int woundedSeconds() {

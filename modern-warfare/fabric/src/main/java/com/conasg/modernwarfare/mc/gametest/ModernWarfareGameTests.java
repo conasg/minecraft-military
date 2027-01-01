@@ -239,6 +239,13 @@ public final class ModernWarfareGameTests {
         reg("wounded_are_brought_back_by_a_shock", woundedGameTests::aShockBringsThemBack);
         reg("wounded_not_by_what_kills_at_once", woundedGameTests::someThingsKillAtOnce);
         reg("wounded_fall_out_of_their_seat", woundedGameTests::theWoundedFallOutOfTheirSeat);
+        BodyGameTests bodyGameTests = new BodyGameTests();
+        reg("body_is_searched", bodyGameTests::theDeadAreSearched);
+        reg("body_is_thrown_by_a_blast", bodyGameTests::blastThrowsABody);
+        reg("body_goes_once_looted", bodyGameTests::aBodyGoesOnceLooted);
+        reg("body_stays_behind", bodyGameTests::theBodyStaysBehind);
+        reg("body_gives_its_owner_everything_back", bodyGameTests::theirOwnBodyGivesEverythingBack);
+        reg("body_of_who_keeps_their_things", bodyGameTests::whoKeepsTheirThingsLeavesNone);
         reg("ragdoll_blast_throws_people_over", ragdollGameTests::blastThrowsPeopleOver);
         reg("ragdoll_blown_up_vehicle_throws_its_crew_out", ragdollGameTests::blownUpVehicleThrowsItsCrewOut);
         reg("ragdoll_nobody_stands_up_into_a_ceiling", ragdollGameTests::nobodyStandsUpIntoACeiling);

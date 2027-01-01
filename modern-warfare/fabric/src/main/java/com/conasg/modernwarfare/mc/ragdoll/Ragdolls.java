@@ -132,6 +132,13 @@ public final class Ragdolls {
         return down == null || down.player != who ? null : down.pose;
     }
 
+    /** What falls there, for the body that stays. */
+    @Nullable
+    public static Ragdoll doll(ServerPlayer who) {
+        Down down = ALL.get(who.getUUID());
+        return down == null || down.player != who ? null : down.doll;
+    }
+
     public static boolean canFall(ServerPlayer player) {
         return !player.isSpectator() && !player.isPassenger() && !player.isSleeping() && !player.isFallFlying() && !player.getAbilities().flying
                 && OnFoot.of(player) == null && Parachutes.of(player) == null;
@@ -162,14 +169,17 @@ public final class Ragdolls {
      * @return whether it threw them over
      */
     public static boolean blast(ServerPlayer player, Vec3 push) {
-        double speed = push.length() * 20;
-        if (speed < (is(player) ? 1 : BLAST_FELLS)) {
+        if (push.length() * 20 < (is(player) ? 1 : BLAST_FELLS)) {
             return false;
         }
-        double thrown = Math.min(BLAST_MOST, 2 + speed * 0.65);
+        return knock(player, thrown(push), 0.45);
+    }
+
+    /** How fast an explosion throws a body, in blocks per second, that pushes it by so many blocks per tick. */
+    public static Vec3 thrown(Vec3 push) {
+        double thrown = Math.min(BLAST_MOST, 2 + push.length() * 20 * 0.65);
         Vec3 way = push.normalize();
-        Vec3 velocity = new Vec3(way.x * thrown, Math.max(way.y * thrown, 1.5 + thrown * 0.28), way.z * thrown);
-        return knock(player, velocity, 0.45);
+        return new Vec3(way.x * thrown, Math.max(way.y * thrown, 1.5 + thrown * 0.28), way.z * thrown);
     }
 
     /** Somebody is thrown out of a vehicle that breaks up. */
@@ -365,37 +375,48 @@ public final class Ragdolls {
     /** The player is where the body is. */
     private static void place(Down down, Obstacles around) {
         ServerPlayer player = down.player;
-        var torso = down.pose.at(BodyPart.TORSO);
-        double floor = around.floor(torso.x(), torso.z(), torso.y() - 0.1);
-        double low = torso.y() - 0.15;
-        for (BodyPart part : BodyPart.values()) {
-            low = Math.min(low, down.pose.at(part).y() - 0.12);
-        }
-        double y = Double.isNaN(floor) ? low : Math.max(low, floor);
-        player.setPos(torso.x(), y, torso.z());
+        player.setPos(feet(down.pose, around));
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
         player.level().getChunkSource().move(player);
     }
 
+    /** Where the game should think that a body is: under its middle, on the ground. */
+    public static Vec3 feet(BodyPose pose, Obstacles around) {
+        var torso = pose.at(BodyPart.TORSO);
+        double floor = around.floor(torso.x(), torso.z(), torso.y() - 0.1);
+        double low = torso.y() - 0.15;
+        for (BodyPart part : BodyPart.values()) {
+            low = Math.min(low, pose.at(part).y() - 0.12);
+        }
+        return new Vec3(torso.x(), Double.isNaN(floor) ? low : Math.max(low, floor), torso.z());
+    }
+
+    /** What is heard and seen of a body that hits something. @return whether it was hard enough */
+    public static boolean thud(ServerLevel level, Vec3 at, double slap) {
+        if (slap <= 2.8) {
+            return false;
+        }
+        float loud = (float) Math.clamp(slap * 0.09, 0.2, 1.0);
+        level.playSound(null, at.x, at.y, at.z, slap > 8 ? SoundEvents.PLAYER_BIG_FALL : SoundEvents.PLAYER_SMALL_FALL,
+                SoundSource.PLAYERS, loud, 0.75f + level.getRandom().nextFloat() * 0.15f);
+        BlockPos under = BlockPos.containing(at.x, at.y - 0.3, at.z);
+        BlockState ground = level.getBlockState(under);
+        if (!ground.isAir()) {
+            level.playSound(null, under, ground.getSoundType().getFallSound(), SoundSource.PLAYERS, loud, 0.7f);
+            if (slap > 5) {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), at.x, at.y + 0.1, at.z,
+                        (int) Math.min(40, slap * 2.5), 0.35, 0.05, 0.35, 0.05);
+            }
+        }
+        return true;
+    }
+
     /** What it does to them to land, hit a wall or go under a wheel, and what is heard of it. */
     private static void feel(ServerLevel level, Down down, List<VehicleEntity> vehicles) {
         ServerPlayer player = down.player;
-        double slap = down.doll.slap();
-        if (slap > 2.8 && down.sinceHeard > 4) {
+        if (down.sinceHeard > 4 && thud(level, player.position(), down.doll.slap())) {
             down.sinceHeard = 0;
-            float loud = (float) Math.clamp(slap * 0.09, 0.2, 1.0);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(), slap > 8 ? SoundEvents.PLAYER_BIG_FALL : SoundEvents.PLAYER_SMALL_FALL,
-                    SoundSource.PLAYERS, loud, 0.75f + level.getRandom().nextFloat() * 0.15f);
-            BlockPos under = BlockPos.containing(player.getX(), player.getY() - 0.3, player.getZ());
-            BlockState ground = level.getBlockState(under);
-            if (!ground.isAir()) {
-                level.playSound(null, under, ground.getSoundType().getFallSound(), SoundSource.PLAYERS, loud, 0.7f);
-                if (slap > 5) {
-                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), player.getX(), player.getY() + 0.1, player.getZ(),
-                            (int) Math.min(40, slap * 2.5), 0.35, 0.05, 0.35, 0.05);
-                }
-            }
         }
         if (!player.isAlive() || down.sinceHurt < HURT_AGAIN) {
             return;
@@ -425,8 +446,23 @@ public final class Ragdolls {
     }
 
     private static Obstacles around(ServerLevel level, Down down, List<VehicleEntity> vehicles) {
-        var middle = down.pose.at(BodyPart.TORSO);
-        var ahead = down.up == null ? down.doll.velocity().scale(Ragdoll.TICK * 1.5) : com.conasg.modernwarfare.core.math.Vec3.ZERO;
+        if (down.leavesFor > 0) {
+            down.leavesFor--;
+        } else {
+            down.leaves = null;
+        }
+        return around(level, down.pose, down.up == null ? down.doll.velocity().scale(Ragdoll.TICK * 1.5) : com.conasg.modernwarfare.core.math.Vec3.ZERO, down.leaves, vehicles);
+    }
+
+    /**
+     * Everything that a body could meet in the next tick.
+     *
+     * @param ahead    how far it will move
+     * @param leaves   a vehicle it is just falling out of
+     * @param vehicles gets all that are near
+     */
+    public static Obstacles around(ServerLevel level, BodyPose pose, com.conasg.modernwarfare.core.math.Vec3 ahead, @Nullable VehicleEntity leaves, List<VehicleEntity> vehicles) {
+        var middle = pose.at(BodyPart.TORSO);
         AABB room = new AABB(middle.x(), middle.y(), middle.z(), middle.x(), middle.y(), middle.z()).expandTowards(Conv.mc(ahead)).inflate(1.7, 2.1, 1.7);
         List<Box> blocks = new ArrayList<>();
         double water = Obstacles.DRY;
@@ -449,12 +485,7 @@ public final class Ragdolls {
             }
         }
         List<Obstacles.Mover> movers = new ArrayList<>();
-        if (down.leavesFor > 0) {
-            down.leavesFor--;
-        } else {
-            down.leaves = null;
-        }
-        for (VehicleEntity vehicle : level.getEntitiesOfClass(VehicleEntity.class, room.inflate(1), v -> v != down.leaves)) {
+        for (VehicleEntity vehicle : level.getEntitiesOfClass(VehicleEntity.class, room.inflate(1), v -> v != leaves)) {
             vehicles.add(vehicle);
             movers.add(new Obstacles.Mover(vehicle.spec(), vehicle.state()));
         }

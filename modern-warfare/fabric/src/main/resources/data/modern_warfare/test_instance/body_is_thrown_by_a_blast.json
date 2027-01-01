@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "modern_warfare:body_is_thrown_by_a_blast",
+  "environment": "modern_warfare:body_is_thrown_by_a_blast",
+  "structure": "modern_warfare:test_arena",
+  "max_ticks": 500,
+  "sky_access": true
+}

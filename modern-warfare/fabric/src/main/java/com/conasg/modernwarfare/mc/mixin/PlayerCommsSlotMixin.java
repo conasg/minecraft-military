@@ -1,7 +1,9 @@
 package com.conasg.modernwarfare.mc.mixin;
 
+import com.conasg.modernwarfare.mc.body.Bodies;
 import com.conasg.modernwarfare.mc.comms.CommsSlotHolder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -78,6 +80,14 @@ public abstract class PlayerCommsSlotMixin implements CommsSlotHolder {
         mw$commsItem = in.read("MwCommsSlot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         mw$tabletItem = in.read("MwTabletSlot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         mw$parachute = in.read("MwParachuteSlot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+    }
+
+    /** Everything stays on their body. */
+    @Inject(method = "dropEquipment", at = @At("HEAD"))
+    private void modernWarfare$leaveBody(ServerLevel level, CallbackInfo ci) {
+        if ((Object) this instanceof ServerPlayer player) {
+            Bodies.leave(level, player);
+        }
     }
 
     @Inject(method = "dropEquipment", at = @At("TAIL"))

@@ -4,6 +4,8 @@ import com.conasg.modernwarfare.core.math.Quat;
 import com.conasg.modernwarfare.core.ragdoll.BodyPart;
 import com.conasg.modernwarfare.core.ragdoll.BodyPose;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.body.BodyEntity;
+import com.conasg.modernwarfare.mc.client.body.BodyView;
 import com.conasg.modernwarfare.mc.client.mixin.LivingEntityAccessor;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.ragdoll.RagdollPayloads;
@@ -286,6 +288,10 @@ public final class RagdollView {
         state.deathTime = 0;
         state.pose = f.isFlat() ? Pose.SWIMMING : Pose.STANDING;
         Worn worn = avatar instanceof Player player && !player.isAlive() ? WORN.get(player) : null;
+        BodyEntity body = BodyView.of(avatar);
+        if (body != null) { // somebody may have taken something off it already
+            worn = new Worn(body.worn(EquipmentSlot.HEAD), body.worn(EquipmentSlot.CHEST), body.worn(EquipmentSlot.LEGS), body.worn(EquipmentSlot.FEET));
+        }
         if (worn != null) {
             state.headEquipment = worn.head;
             state.chestEquipment = worn.chest;
@@ -296,6 +302,17 @@ public final class RagdollView {
             state.nameTag = null;
             state.headEquipment = ItemStack.EMPTY;
         }
+    }
+
+    /** The same for the body somebody left behind. */
+    public static void lay(AvatarRenderState state, BodyPose pose) {
+        state.setData(DRAWN, new Drawn(pose, 1, false, false));
+        state.swimAmount = 0;
+        state.isCrouching = false;
+        state.isVisuallySwimming = false;
+        state.isFallFlying = false;
+        state.deathTime = 0;
+        state.pose = Pose.STANDING;
     }
 
     /** Puts every part of the model where the body has it. */

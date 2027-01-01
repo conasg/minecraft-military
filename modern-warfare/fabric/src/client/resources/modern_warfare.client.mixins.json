@@ -10,6 +10,7 @@
     "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "CreativeInventoryMixin",
+    "EntityRenderDispatcherMixin",
     "FirstPersonHandsMixin",
     "GameRendererMixin",
     "GuiEntityRendererMixin",

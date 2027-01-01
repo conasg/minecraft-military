@@ -97,6 +97,21 @@ else. Holding left click for a second gives up. Leaving the game counts as dying
 - **No revival** after a direct hit from a shell or missile, a blow of 80 or more, lava, the void, or in a vehicle that blew up or is flying.
 - Whoever is shot in the seat of a vehicle that stands falls out beside it. In a moving one they die at once.
 
+### Bodies
+
+Whoever dies leaves their body behind, exactly where and how it came to lie, with everything they carried. Nothing scatters.
+
+- Right click searches it, from up to 3 blocks away. Nothing on the screen says so: the tutorial will. The first row is what they wore and their radio, tablet and parachute; below
+  that is their inventory as they had it. **Take all** takes what there is room for. On their own body players get everything back to its place.
+- What somebody takes is gone from the body too: the helmet, the rifle in its hand, the radio on its back.
+- Explosions throw bodies about, vehicles push them and shots move them. They fall if the ground under them goes.
+- A body stays for good until somebody takes something from it. From the last thing taken it stays for 30 minutes more, then it goes with
+  whatever is left (`bodyMinutes` in the config, 0 drops everything as the game does). A body with nothing on it from the start stays 30 minutes.
+- Bodies are saved with the world.
+- A thermal camera shows how long ago somebody died: a body loses most of its warmth in about 15 minutes. Drones show bodies on their
+  camera, but never mark or count them.
+- With `keepInventory` a body looks just the same, but cannot be searched. It stays for 30 minutes.
+
 ### The scope
 
 Aiming the marksman rifle, the player looks through its scope. The mouse wheel zooms: 4, 6, 8 or 10 times. What it points at

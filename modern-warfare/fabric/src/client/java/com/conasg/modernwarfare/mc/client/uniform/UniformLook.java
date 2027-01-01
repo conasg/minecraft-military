@@ -105,9 +105,18 @@ public final class UniformLook {
     /** Notes what somebody has on. */
     public static void mark(Player player, AvatarRenderState state, float partial) {
         Goggles goggles = ALL.get(player);
-        state.setData(UniformRenderer.INSIGNIA, Insignia.of(player));
-        state.setData(UniformRenderer.SWING, goggles != null ? goggles.swing(partial) : ThermalHelmetItem.isFlippedDown(state.headEquipment) ? 1f : 0f);
-        state.setData(HAND, goggles == null ? 0f : goggles.hand(partial));
+        dress(state, Insignia.of(player));
+        if (goggles != null) {
+            state.setData(UniformRenderer.SWING, goggles.swing(partial));
+            state.setData(HAND, goggles.hand(partial));
+        }
+    }
+
+    /** The same for a body, whose goggles no longer move. */
+    public static void dress(AvatarRenderState state, @Nullable Insignia insignia) {
+        state.setData(UniformRenderer.INSIGNIA, insignia);
+        state.setData(UniformRenderer.SWING, ThermalHelmetItem.isFlippedDown(state.headEquipment) ? 1f : 0f);
+        state.setData(HAND, 0f);
         if (UniformItem.isUniform(state.headEquipment)) {
             state.showHat = false; // hair would stick out through it
         }

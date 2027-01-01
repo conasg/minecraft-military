@@ -199,6 +199,16 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - The game draws only what is in one hand, so `Paddles` adds the other paddle. Model and sounds come from `build_defibrillator.py` and `build_defibrillator_sounds.py`.
 - A mock player's `isCreative()` is always true. Ask `gameMode.getGameModeForPlayer()`.
 
+## Bodies
+- `BodyEntity` (`mc/body`) is there from the moment somebody dies, as `Bodies.leave` moves all they carry onto it before the game can drop it. Until they respawn it follows their ragdoll (`Ragdolls.doll`), then it goes on with the same one. Once calm it is never worked out again, unless what it lies on goes (`supports`), a vehicle comes near or something hits it.
+- It is not a living thing to the game: `isPickable` is false, and whatever should meet it asks `lies()`. `Shells` and `Bodies.aimedAt` do.
+- `BodyRenderer` has a mannequin that is never in the world put on what is left, and the game's own player renderer draws it. Whatever a player's look needs beyond that must be set there too, as the mixins ask for a `Player`.
+- A dead player whose body is there is not drawn (`BodyView.isReplaced`), except through their own eyes, where the body is not.
+- An attachment that is sent to players must be registered at startup, before anybody joins, or it never arrives. Loading its class late is enough to break that (`BodyEntity.register`).
+
+- `Remains.isOver` (`:core`) says when a body goes: never while nobody has taken anything from it. `BodyEntity.count` notices that by there being fewer things than before, so nothing may ever be put on a body after `Bodies.leave`.
+- The screen gives no hint that a body can be searched, on purpose: players learn it in the tutorial.
+
 ## Drone Jammer
 - `core/jammer` holds the rules: `JammerBeam` how strongly it is felt where, `LinkStrain` how a link gives way and recovers. `JammerTest` holds the balance. `mc/jammer/DroneJamming` finds out who is in whose beam. Whatever has a radio link asks its `interference`; add new kinds of drone to `hasLink`, `resistance` and `giveWay`.
 - To its owner's hands it is a `GunKind` that `jams()`: its `round()` is null, its magazine is a battery and `GUN_ROUNDS` the charge, on loose batteries too. The attachment `jammer_on` tells other games that it is on, for `JammerSound`, `JammerLampLayer` and `GunStance`.

@@ -614,6 +614,8 @@
   "gui.modern_warfare.defibrillator.ready": "READY",
   "gui.modern_warfare.defibrillator.empty": "EMPTY",
   "gui.modern_warfare.defibrillator.revive": "Hold %s: revive %s",
+  "entity.modern_warfare.body": "Body",
+  "gui.modern_warfare.body.take_all": "Take all",
   "gui.modern_warfare.wounded": "WOUNDED",
   "gui.modern_warfare.wounded.seconds": "%s s left to be revived",
   "gui.modern_warfare.wounded.give_up": "Hold %s to give up",

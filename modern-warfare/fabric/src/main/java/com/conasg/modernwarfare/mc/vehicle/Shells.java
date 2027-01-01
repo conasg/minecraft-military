@@ -12,6 +12,7 @@ import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.core.vehicle.Wall;
 import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.ModernWarfareSounds;
+import com.conasg.modernwarfare.mc.body.BodyEntity;
 import com.conasg.modernwarfare.mc.effects.OverpressureBridge;
 import com.conasg.modernwarfare.mc.flight.Conv;
 import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
@@ -208,7 +209,7 @@ public final class Shells {
 
     /** Whether a shell from this vehicle stops for something. */
     static boolean canHit(VehicleEntity gun, Entity other) {
-        return other != gun && !other.isSpectator() && other.isPickable() && !(other instanceof ItemEntity)
+        return other != gun && !other.isSpectator() && (other.isPickable() || other instanceof BodyEntity) && !(other instanceof ItemEntity)
                 && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity) && !gun.holds(other);
     }
 
@@ -218,7 +219,7 @@ public final class Shells {
             return canHit(gun, other);
         }
         // Whoever shoots from inside a vehicle would otherwise hit it from outside, and with it themselves
-        return (gunner == null || (other != gunner && other != gunner.getVehicle() && !(other instanceof VehicleEntity around && around.holds(gunner)))) && !other.isSpectator() && other.isPickable()
+        return (gunner == null || (other != gunner && other != gunner.getVehicle() && !(other instanceof VehicleEntity around && around.holds(gunner)))) && !other.isSpectator() && (other.isPickable() || other instanceof BodyEntity)
                 && !(other instanceof ItemEntity) && !(other instanceof Projectile) && !(other.getVehicle() instanceof VehicleEntity);
     }
 
@@ -241,7 +242,7 @@ public final class Shells {
             }
             return nearest;
         }
-        BodyPose fallen = Ragdolls.pose(other);
+        BodyPose fallen = other instanceof BodyEntity body ? body.lies() : Ragdolls.pose(other);
         if (fallen != null) {
             return fallen.struck(Conv.core(from), Conv.core(to));
         }
@@ -404,6 +405,10 @@ public final class Shells {
         DamageSource source = damage(shell, shell.kind.isHandheld() ? GUNSHOT : shell.kind == ShellKind.BULLET ? BULLET : shell.kind == ShellKind.MISSILE ? JET : HIT, where.subtract(shell.velocity.normalize()));
         if (other instanceof VehicleEntity vehicle) {
             return vehicle.takeShell(shell.level, shell.kind, where, shell.velocity.normalize(), source);
+        }
+        if (other instanceof BodyEntity body) {
+            body.strike(where, shell.velocity.normalize().scale(Math.min(PUSH_MOST, PUSH + shell.kind.onBodies() * PUSH_PER_HURT)));
+            return null;
         }
         if (other instanceof Player player) {
             wound(shell.level, player, shell.kind, source, where, shell.velocity.normalize());

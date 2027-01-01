@@ -17,6 +17,7 @@ public final class GunClient {
         com.conasg.modernwarfare.mc.client.ragdoll.RagdollView.register();
         com.conasg.modernwarfare.mc.client.medic.LastView.register();
         com.conasg.modernwarfare.mc.client.medic.Paddles.register();
+        com.conasg.modernwarfare.mc.client.body.BodyView.register();
         GunHands.register();
         GunCamera.register();
         GunMeshes.register();

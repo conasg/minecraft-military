@@ -174,6 +174,7 @@ public final class ModernWarfareRegistries {
             registerEntity("bomblet", BombletEntity::new, 0.25f, 0.25f, 8, 2);
     public static final EntityType<GrenadeEntity> GRENADE = registerEntity("grenade", GrenadeEntity::new, 0.2f, 0.2f, 8, 2);
     public static final EntityType<MortarEntity> MORTAR_ENTITY = registerEntity("mortar", MortarEntity::new, 0.9f, 1.2f, 12, 1);
+    public static final EntityType<com.conasg.modernwarfare.mc.body.BodyEntity> BODY = registerEntity("body", com.conasg.modernwarfare.mc.body.BodyEntity::new, 1.8f, 0.6f, 32, 1);
     public static final EntityType<ChargeEntity> CHARGE = registerEntity("charge", ChargeEntity::new, 0.5f, 0.2f, 8, 10);
     public static final EntityType<SmokeGrenadeEntity> SMOKE_GRENADE =
             registerEntity("smoke_grenade", SmokeGrenadeEntity::new, 0.2f, 0.2f, 8, 2);
@@ -625,6 +626,8 @@ public final class ModernWarfareRegistries {
     public static final MenuType<AssemblyBenchMenu> ASSEMBLY_BENCH_MENU =
             registerBlockMenu("assembly_bench", AssemblyBenchMenu::new);
 
+    public static final MenuType<com.conasg.modernwarfare.mc.body.BodyMenu> BODY_MENU = Registry.register(BuiltInRegistries.MENU, ModernWarfare.id("body"),
+            new ExtendedMenuType<>(com.conasg.modernwarfare.mc.body.BodyMenu::new, net.minecraft.network.codec.ByteBufCodecs.VAR_INT));
     public static final MenuType<VehicleBayMenu> VEHICLE_BAY_MENU =
             registerBlockMenu("vehicle_bay", VehicleBayMenu::new);
 

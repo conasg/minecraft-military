@@ -6,6 +6,8 @@ import com.conasg.modernwarfare.mc.ModernWarfare;
 import com.conasg.modernwarfare.mc.comms.TacticalRadioItem;
 import com.conasg.modernwarfare.mc.parachute.Parachutes;
 import com.conasg.modernwarfare.mc.team.TeamManager;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -13,7 +15,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -38,8 +40,15 @@ public record Insignia(String team, int colour, TeamRank rank, boolean radio, bo
             },
             buf -> new Insignia(buf.readUtf(), buf.readInt(), buf.readEnum(TeamRank.class), buf.readBoolean(), buf.readBoolean()));
 
+    /** For bodies, which stay when a world is closed. */
+    private static final Codec<Insignia> SAVED = RecordCodecBuilder.create(i -> i.group(Codec.STRING.fieldOf("team").forGetter(Insignia::team),
+            Codec.INT.fieldOf("colour").forGetter(Insignia::colour),
+            Codec.STRING.xmap(TeamRank::valueOf, TeamRank::name).fieldOf("rank").forGetter(Insignia::rank),
+            Codec.BOOL.fieldOf("radio").forGetter(Insignia::radio),
+            Codec.BOOL.fieldOf("parachute").forGetter(Insignia::parachute)).apply(i, Insignia::new));
+
     private static final AttachmentType<Insignia> WORN = AttachmentRegistry.create(ModernWarfare.id("insignia"),
-            b -> b.syncWith(CODEC, AttachmentSyncPredicate.all()));
+            b -> b.persistent(SAVED).syncWith(CODEC, AttachmentSyncPredicate.all()));
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -55,8 +64,21 @@ public record Insignia(String team, int colour, TeamRank rank, boolean radio, bo
 
     /** Null as long as the server has not told. */
     @Nullable
-    public static Insignia of(Player player) {
-        return player.getAttached(WORN);
+    public static Insignia of(Entity who) {
+        return who.getAttached(WORN);
+    }
+
+    /** A body wears what its owner did. */
+    public static void copy(Entity from, Entity to) {
+        to.setAttached(WORN, of(from));
+    }
+
+    /** Somebody took something off a body, or not. */
+    public static void wears(Entity body, boolean radio, boolean parachute) {
+        Insignia was = of(body);
+        if (was != null && (was.radio != radio || was.parachute != parachute)) {
+            body.setAttached(WORN, new Insignia(was.team, was.colour, was.rank, radio, parachute));
+        }
     }
 
     /** Tells others only of a change. */
