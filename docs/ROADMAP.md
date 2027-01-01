@@ -157,6 +157,6 @@ is shown large, each place on it that takes an attachment is marked, and choosin
 - Bullets meet the whole body from head to feet, and only the head counts as the head. Splinters from a burst on the ground mostly pass over, those from a burst overhead do not.
 - Launchers need somebody upright, as the blast behind them would burn the legs.
 - **Left open:** with a wall close behind, the feet go into it, as the game itself allows when crawling.
-
-**Diving (to do):** whoever walks or runs upright and presses the key to lie down dives into it. Crouching, also while moving, or standing
-still, they lie down as they do now.
+- Whoever walks or runs upright and presses `Z` dives instead: a low leap the way they were going, forward or to the side, and a short slide. From a run it
+  takes them about 2½ blocks, from a walk about 2. They are as low as somebody lying there from the first moment, and no gun can be used until they lie still.
+  Crouching, standing still, walking backwards or slowed down by aiming, they lie down as usual.

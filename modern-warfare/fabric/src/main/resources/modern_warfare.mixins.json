@@ -16,7 +16,8 @@
     "ServerGamePacketListenerMixin",
     "ServerLevelMixin",
     "ServerPlayerCommsSlotMixin",
-    "ServerPlayerMixin"
+    "ServerPlayerMixin",
+    "SwimAmount"
   ],
   "injectors": {
     "defaultRequire": 1

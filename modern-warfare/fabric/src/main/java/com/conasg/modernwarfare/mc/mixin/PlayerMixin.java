@@ -24,8 +24,16 @@ public abstract class PlayerMixin implements OnFoot.Holder, Lying.Holder, Ragdol
     @Unique
     private static final float TURNS = 14;
 
+    /** How much more of the way down a dive gets in each tick, added to the 0.09 of the game. */
+    @Unique
+    private static final float FALLS = 0.09f;
+
     @Unique
     private boolean modernWarfare$liesDown;
+
+    /** Ticks since they dived, or 0. Not known of other players. */
+    @Unique
+    private int modernWarfare$dive;
 
     @Unique
     private boolean modernWarfare$isFallen;
@@ -56,6 +64,16 @@ public abstract class PlayerMixin implements OnFoot.Holder, Lying.Holder, Ragdol
     }
 
     @Override
+    public int modernWarfare$dive() {
+        return modernWarfare$dive;
+    }
+
+    @Override
+    public void modernWarfare$setDive(int ticks) {
+        modernWarfare$dive = ticks;
+    }
+
+    @Override
     public boolean modernWarfare$isDown() {
         return modernWarfare$isFallen;
     }
@@ -71,6 +89,14 @@ public abstract class PlayerMixin implements OnFoot.Holder, Lying.Holder, Ragdol
             return Pose.SWIMMING;
         }
         return modernWarfare$liesDown && (pose == Pose.STANDING || pose == Pose.CROUCHING) && Lying.isAble((Player) (Object) this) ? Pose.SWIMMING : pose;
+    }
+
+    /** Whoever dives is flat by the time they land. The game takes almost twice as long. */
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void modernWarfare$dive(CallbackInfo ci) {
+        if (Lying.isDiving((Player) (Object) this) && this instanceof SwimAmount game) {
+            game.modernWarfare$setSwimAmount(Math.min(1, game.modernWarfare$swimAmount() + FALLS));
+        }
     }
 
     /** Whoever lies there turns with their whole body. The game would only turn the head until the neck gives no more. */

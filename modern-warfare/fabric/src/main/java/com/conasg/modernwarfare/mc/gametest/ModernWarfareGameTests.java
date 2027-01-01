@@ -236,6 +236,7 @@ public final class ModernWarfareGameTests {
         LyingGameTests lyingGameTests = new LyingGameTests();
         RagdollGameTests ragdollGameTests = new RagdollGameTests();
         reg("lying_bullets_meet_all_of_them", lyingGameTests::bulletsMeetAllOfWhoeverLiesDown);
+        reg("lying_diving_goes_down_at_once", lyingGameTests::divingGoesDownAtOnce);
         reg("lying_steadies_the_gun", lyingGameTests::lyingSteadiesTheGun);
         WoundedGameTests woundedGameTests = new WoundedGameTests();
         reg("wounded_die_after_their_time", woundedGameTests::theWoundedDieAfterTheirTime);

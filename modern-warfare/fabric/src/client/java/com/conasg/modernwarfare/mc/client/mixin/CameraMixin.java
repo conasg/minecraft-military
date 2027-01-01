@@ -172,6 +172,8 @@ public abstract class CameraMixin {
             // Far enough back to see the canopy too
             setPosition(player.getPosition(partialTick).add(0.0, UNDER_A_CANOPY, 0.0));
             move(-getMaxZoom(FOLLOW_A_CANOPY), 0.0f, 0.0f);
+        } else if (!detached && entity instanceof LocalPlayer player && LyingDown.nod(player, partialTick) > 0) {
+            setRotation(player.getViewYRot(partialTick), Math.min(90.0f, player.getViewXRot(partialTick) + LyingDown.nod(player, partialTick)));
         }
     }
 

@@ -7,12 +7,16 @@ import com.conasg.modernwarfare.mc.client.gun.GunStance;
 import com.conasg.modernwarfare.mc.client.medic.Paddles;
 import com.conasg.modernwarfare.mc.client.mortar.MortarStance;
 import com.conasg.modernwarfare.mc.client.ragdoll.RagdollView;
+import com.conasg.modernwarfare.mc.client.stance.CrawlPose;
 import com.conasg.modernwarfare.mc.client.uniform.UniformLook;
 import com.conasg.modernwarfare.mc.client.vehicle.VehicleRenderer;
 import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.network.FpvSessions;
 import com.conasg.modernwarfare.mc.vehicle.OnFoot;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -59,6 +63,7 @@ public abstract class AvatarRendererMixin {
     private void modernWarfare$leanWithVehicle(Avatar avatar, AvatarRenderState state, float partialTick,
                                                CallbackInfo ci) {
         RagdollView.mark(avatar, state, partialTick);
+        CrawlPose.mark(avatar, state, partialTick);
         GunStance.mark(avatar, state, partialTick);
         com.conasg.modernwarfare.mc.client.jammer.JammerLampLayer.mark(avatar, state);
         Paddles.mark(avatar, state, partialTick);
@@ -98,6 +103,23 @@ public abstract class AvatarRendererMixin {
         Quaternionf tilt = state.getData(VehicleRenderer.SEAT_TILT);
         if (tilt != null) {
             poseStack.rotate(tilt);
+        }
+    }
+
+    /** Somebody on the ground is moved along with their fall, see {@link CrawlPose#settle}. In water the game does as it always did. */
+    @WrapOperation(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+            at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"))
+    private void modernWarfare$notAtOnce(PoseStack pose, float x, float y, float z, Operation<Void> game, @Local(argsOnly = true) AvatarRenderState state) {
+        if (state.isInWater) {
+            game.call(pose, x, y, z);
+        }
+    }
+
+    @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+            at = @At("TAIL"))
+    private void modernWarfare$goDown(AvatarRenderState state, PoseStack pose, float bodyYaw, float scale, CallbackInfo ci) {
+        if (CrawlPose.flat(state) > 0) {
+            CrawlPose.settle(pose, state);
         }
     }
 

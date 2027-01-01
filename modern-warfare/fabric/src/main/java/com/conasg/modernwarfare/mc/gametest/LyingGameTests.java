@@ -70,6 +70,27 @@ public final class LyingGameTests {
         }).thenSucceed();
     }
 
+    /** Somebody who dives is down at once, which others are told of until they have slid to a stop. */
+    public void divingGoesDownAtOnce(GameTestHelper helper) {
+        ServerPlayer player = somebody(helper, 4.5, 4.5);
+        helper.startSequence().thenIdle(2).thenExecute(() -> {
+            check(!Lying.isDiving(player), "not yet");
+            player.setOnGround(false);
+            Lying.dive(player);
+            check(player.hasPose(Pose.SWIMMING) && player.getBbHeight() < 0.7, "flat in the air");
+        }).thenIdle(8).thenExecute(() -> {
+            check(Lying.isDiving(player), "still in the air");
+            player.setOnGround(true);
+        }).thenIdle(12).thenExecute(() -> {
+            check(!Lying.isDiving(player), "it is over");
+            check(Lying.wants(player), "and they stay down");
+            player.setOnGround(false);
+            Lying.want(player, false);
+            Lying.dive(player);
+            player.getAbilities().flying = true;
+        }).thenIdle(3).thenExecute(() -> check(!Lying.isDiving(player) && !Lying.wants(player), "whatever gets them up ends it")).thenExecute(player::discard).thenSucceed();
+    }
+
     /** The ground holds the gun up, a launcher needs somebody upright, and water gets people up. */
     public void lyingSteadiesTheGun(GameTestHelper helper) {
         ServerPlayer player = somebody(helper, 4.5, 4.5);

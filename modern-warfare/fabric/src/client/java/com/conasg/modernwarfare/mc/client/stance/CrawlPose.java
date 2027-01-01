@@ -1,13 +1,21 @@
 package com.conasg.modernwarfare.mc.client.stance;
 
+import com.conasg.modernwarfare.mc.stance.Lying;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Somebody on the ground as others see them. The game lays the whole model on its belly, so that what was up now points
@@ -37,7 +45,60 @@ public final class CrawlPose {
     private static final float SHOULDER = 5;
     private static final float SPINE = 12;
 
+    /** How far the feet come up behind somebody in the air, and the one a little before the other. */
+    private static final float KICKS = 0.42f;
+    private static final float APART = 0.14f;
+    /** Ticks in which a dive shows, or is forgotten again. */
+    private static final float COMES = 4;
+    private static final float GOES = 6;
+
+    /** From 0 to 1: how much of a dive there is, and how much of it is in the air. */
+    private record Dives(float much, float air, float at) {
+    }
+
+    private static final RenderStateDataKey<Dives> DIVES = RenderStateDataKey.create(() -> "modern_warfare dive");
+    private static final Dives NONE = new Dives(0, 0, 0);
+    private static final Map<Avatar, Dives> ALL = new WeakHashMap<>();
+
     private CrawlPose() {
+    }
+
+    public static void mark(Avatar avatar, AvatarRenderState state, float partialTick) {
+        boolean dives = avatar instanceof Player player && Lying.isDiving(player);
+        Dives was = ALL.get(avatar);
+        if (!dives && was == null) {
+            state.setData(DIVES, NONE);
+            return;
+        }
+        float now = avatar.tickCount + partialTick;
+        float passed = was == null ? 0 : Math.clamp(now - was.at, 0, GOES);
+        float much = was == null ? 0 : was.much;
+        float air = was == null ? 0 : was.air;
+        Dives is = new Dives(toward(much, dives, passed), toward(air, dives && !avatar.onGround(), passed), now);
+        if (dives || is.much > 0) {
+            ALL.put(avatar, is);
+        } else {
+            ALL.remove(avatar);
+        }
+        state.setData(DIVES, is);
+    }
+
+    private static float toward(float value, boolean there, float passed) {
+        return Math.clamp(value + (there ? passed / COMES : -passed / GOES), 0, 1);
+    }
+
+    private static Dives dives(AvatarRenderState state) {
+        return state.getDataOrDefault(DIVES, NONE);
+    }
+
+    /**
+     * Moves somebody back as they go down, so that their middle stays where they are. The game does that in an instant, with
+     * their feet a block below the ground.
+     */
+    public static void settle(PoseStack pose, AvatarRenderState state) {
+        float flat = flat(state);
+        float turn = Mth.HALF_PI * flat;
+        pose.translate(0, flat * (0.3f * Mth.cos(turn) - Mth.sin(turn)), flat * (0.3f * Mth.sin(turn) + Mth.cos(turn)));
     }
 
     /** How far somebody has got to the ground: 1 on their belly. */
@@ -58,7 +119,7 @@ public final class CrawlPose {
 
     /** From 0 for somebody who lies still to 1 for somebody who crawls. */
     public static float moving(AvatarRenderState state) {
-        return Mth.smoothstep(Math.min(1, state.walkAnimationSpeed / PACE)) * flat(state);
+        return Mth.smoothstep(Math.min(1, state.walkAnimationSpeed / PACE)) * flat(state) * (1 - dives(state).much);
     }
 
     /**
@@ -75,6 +136,9 @@ public final class CrawlPose {
         model.body.zRot += BEND * right;
         leg(model.rightLeg, flat, 1, (moves - right) / 2);
         leg(model.leftLeg, flat, -1, (moves + right) / 2);
+        float kicks = Mth.smoothstep(dives(state).air) * flat;
+        model.rightLeg.xRot += KICKS * kicks;
+        model.leftLeg.xRot += (KICKS - APART) * kicks;
         for (ModelPart leg : new ModelPart[] {model.rightLeg, model.leftLeg}) {
             leg.x -= SPINE * Mth.sin(BEND * right);
         }

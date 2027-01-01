@@ -53,7 +53,7 @@ All hard simulation logic (guidance, physics, blast scaling, ribbon geometry, se
   - Plane: it flies where you look. `W` `S` throttle (all the way back is the airbrakes), `A` `D` roll or steer on the ground, `Space` wheel brakes, `G` the wheels, `B` the radar, hold `Left Alt` to look around without steering. `Left Shift` + `X` ejects. In the A400M `B` is the ramp, and there are no ejection seats.
   - An aircraft's weapons, from either seat: look to aim, left click fires, `R` changes weapon, right click opens the camera in the nose (wheel zooms, `C` thermal), `N` throws out decoys.
   - Falling with a parachute on: `Space` opens it, then `W` `A` `S` `D` steer.
-  - On foot: `Z` lies down and gets up; `Space` or `Left Shift` gets up too.
+  - On foot: `Z` lies down and gets up, and out of a walk or a run dives; `Space` or `Left Shift` gets up too.
   - With a gun in hand: right click aims, left click fires, `R` reloads, `B` changes between single shots and automatic, or between the two kinds of round of the marksman rifle, `C` turns a thermal scope on and off, `U` looks the gun over. The wheel zooms a scope, or sets the distance on a launcher.
   - `X` / `C` / `R` — FPV Drone: Leave / Toggle Belly Camera / Land, then motors off or on. Left click fires a strike drone's charge or drops a bomber's payload.
 
@@ -185,6 +185,8 @@ Keep these installed in `modern-warfare/fabric/run/` when visually or acoustical
 - It is the game's own crawling pose, which everybody hears of anyway. `Lying` (`mc/stance`) only keeps who wants it, on both sides of the game, and `PlayerMixin` puts them down. Ask `Lying.is(player)`, which is also true under a low ceiling.
 - The game's box for it is only 0.6 long. Whatever hits people exactly must ask `LyingBody` (`:core`), as `Shells.strikes` does.
 - `CrawlPose` poses the body. The game lays the whole model down, so what points ahead on somebody upright must go through `CrawlPose.lay`, or `raise` for a place on the body.
+- `Dive` (`:core`) is the leap and the slide. The player's own game moves them (`LyingDown.glide`), the server tells everybody else through an attachment; ask `Lying.isDiving`. `DiveTest` flies it the way the game moves players.
+- The game moves the whole body a block down in the instant somebody lies down. `CrawlPose.settle` does that along with the fall instead.
 - `LyingDown` is the player's own key and how their eyes sink. While `isMoving()` they have no hand free.
 
 ## Ragdolls
