@@ -493,6 +493,7 @@ public final class ModernWarfareClient implements ClientModInitializer {
                 return;
             }
             LaserBeamRenderer.submit(ctx);
+            com.conasg.modernwarfare.mc.client.gun.GunLights.submit(ctx);
             CiwsTracerRenderer.submit(ctx);
             ShellEffects.submit(ctx);
             TowEffects.submit(ctx);

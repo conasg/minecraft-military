@@ -182,6 +182,36 @@ public final class GunView {
         pose.popPose();
     }
 
+    /** How far the gun in the player's hands points away from where they look: up and to the left, in degrees. */
+    static double[] turned(float partial) {
+        GunKind kind = GunHands.held();
+        if (kind == null) {
+            return new double[2];
+        }
+        GunMotion motion = GunMotion.of(kind);
+        GunSetup setup = GunHands.setup();
+        float hip = 1 - GunHands.aimed(partial);
+        float run = GunHands.running(partial);
+        double up = -14 * run;
+        double left = 34 * run;
+        double drawn = GunHands.drawn(partial);
+        float reload = GunHands.reloaded(partial);
+        if (drawn < motion.draw().end()) {
+            up += motion.draw().at(drawn)[3] * hip;
+            left += motion.draw().at(drawn)[4] * hip;
+        }
+        if (reload >= 0) {
+            double[] at = motion.reload(reload * setup.reloadTicks(GunHands.wasEmpty()) / (double) setup.reloadTicks(false), GunHands.wasEmpty());
+            up += at[3];
+            left += at[4];
+        }
+        if (looks > 0.01f) {
+            up += motion.inspect().at(seen)[3] * looks * hip;
+            left += motion.inspect().at(seen)[4] * looks * hip;
+        }
+        return new double[] {up, left};
+    }
+
     /** Moves a magazine or tube to where {@link GunMotion#carried} says it is. */
     static void carry(PoseStack pose, double[] by) {
         pose.translate(by[0], by[1], by[2]);

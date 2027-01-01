@@ -38,7 +38,7 @@ public final class WeaponBenchScreen extends AbstractContainerScreen<WeaponBench
     private static final int TABS_Y = 2;
     private static final int HEADER_H = 21;
     /** The fields above the gun, and the ones below it. */
-    private static final List<Place> ABOVE = List.of(Place.SIGHT, Place.FRONT, Place.MUZZLE);
+    private static final List<Place> ABOVE = List.of(Place.SIGHT, Place.FRONT, Place.SIDE_RAIL, Place.MUZZLE);
     private static final List<Place> BELOW = List.of(Place.STOCK, Place.REAR_GRIP, Place.MAGAZINE, Place.LOWER_RAIL);
     private static final int ABOVE_Y = 25;
     private static final int BELOW_Y = 152;
@@ -129,7 +129,7 @@ public final class WeaponBenchScreen extends AbstractContainerScreen<WeaponBench
     private static Component name(Place place, @Nullable Attachment attachment) {
         return Component.translatable("gui.modern_warfare.weapon_bench." + (attachment != null ? "part." + attachment.shortId() : switch (place) {
             case SIGHT -> "iron_sights";
-            case FRONT, MUZZLE, LOWER_RAIL -> "nothing";
+            case FRONT, MUZZLE, LOWER_RAIL, SIDE_RAIL -> "nothing";
             case STOCK, REAR_GRIP, MAGAZINE -> "standard";
         }), attachment == null ? 0 : attachment.rounds());
     }
@@ -257,7 +257,7 @@ public final class WeaponBenchScreen extends AbstractContainerScreen<WeaponBench
             String shown = fitted == null ? switch (place) {
                 case SIGHT -> "iron_sights";
                 case STOCK, REAR_GRIP, MAGAZINE -> place.id();
-                case FRONT, MUZZLE, LOWER_RAIL -> null;
+                case FRONT, MUZZLE, LOWER_RAIL, SIDE_RAIL -> null;
             } : place == Place.FRONT ? java.util.Objects.requireNonNull(setup.sight()).id() + "_thermal" : fitted.shortId();
             if (shown != null) {
                 layer(g, kind + "_" + shown, x, y);
@@ -298,7 +298,11 @@ public final class WeaponBenchScreen extends AbstractContainerScreen<WeaponBench
 
     /** What the gun can do, and in green or red whatever the mouse is over would change. */
     private void numbers(GuiGraphicsExtractor g, GunSetup now, GunSetup then) {
-        number(g, 0, "zoom", zoom(then), now.zoom(9), then.zoom(9));
+        if (chosen == Place.SIDE_RAIL) {
+            number(g, 0, "hip", percent(then.hip(true)), -now.hip(true), -then.hip(true));
+        } else {
+            number(g, 0, "zoom", zoom(then), now.zoom(9), then.zoom(9));
+        }
         number(g, 1, "aim", seconds(then.aimTicks()), -now.aimTicks(), -then.aimTicks());
         number(g, 2, "rounds", Component.literal(Integer.toString(then.magazine())), now.magazine(), then.magazine());
         number(g, 3, "reload", seconds(then.reloadTicks(false)), -now.reloadTicks(false), -then.reloadTicks(false));

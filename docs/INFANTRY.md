@@ -159,6 +159,8 @@ it would change; a click fits it. What comes off goes back into the inventory, a
 | | 4× Scope | yes | yes | yes | 0.1 s slower to aim |
 | | 4–10× Scope | yes | as made | no | Zooms with the mouse wheel. 0.15 s slower to aim |
 | Thermal | Thermal Optics Module | with a scope | with a scope | no | Thermal view. 0.05 s slower to aim |
+| Side rail | Gun Torch | yes | yes | yes | Lights the dark. 0.015 s slower to aim |
+| | Gun Laser | yes | yes | yes | Bullets stray 45% less from the hip while it is on. 0.025 s slower to aim |
 | Muzzle | Suppressor | yes | yes | yes | Hides the flash. The shot is heard from 60 blocks away, not 400, and sculk does not notice it. 0.1 s slower to aim, and a longer gun |
 | Stock | Light Stock | yes | yes | yes | 0.04 s faster to aim, 20% more kick |
 | | Heavy Stock | yes | yes | yes | 18% less kick, 10% less sway, 0.05 s slower to aim |
@@ -173,6 +175,16 @@ Sway is how far an aimed gun wanders and its bullets stray. Every gun has a plai
 is taken off and need no item. Magazines and belt boxes fit one gun only. Rounds that a smaller one has no room for go back into the inventory.
 
 Others see what is on a gun. The picture in the inventory only shows the sight and the suppressor.
+
+### Torch and laser
+
+`H` switches them on and off. They stay as they were when the gun is put away, but only shine while it is in the hands.
+
+- **Torch:** a round white beam that reaches about 35 blocks. Walls stop it. By day, in the open, it is hardly noticed.
+- **Laser:** a red dot where the gun points, up to 120 blocks away, and a thin beam that shows at night and hardly by day. It is no help down the sight.
+
+Everybody sees them: the light, the beam, the dot, and a glare when looking into the torch. Night vision and ordinary cameras see them too, thermal
+cameras do not. Both point where the gun does, so they swing away while somebody runs or reloads.
 
 ### Thermal optics
 

@@ -1,7 +1,7 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
-// Vehicles' head lamps, laid over the finished picture: what they light, the haze in their beams, and their glare.
+// Vehicles' head lamps and the torches on guns, laid over the finished picture: what they light, the haze in their beams, and their glare.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
@@ -12,7 +12,7 @@ layout(std140) uniform HeadlightParams {
     mat4 InvViewProj;
     vec4 Screen;       // xy = size, z = 1 if depth runs from 0 to 1, w = how many vehicles
     vec4 Beams[28];    // for each vehicle: lamp + strip, lamp + strength, forward + how many times farther than a car's
-                       // it shines, up, where its strip was made from,
+                       // it shines, up + 1 for a torch, where its strip was made from,
                        // and forward and up then
 };
 
@@ -21,6 +21,7 @@ layout(location = 0) out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const vec3 WARM = vec3(1.0, 0.93, 0.80);
+const vec3 WHITE = vec3(1.0, 0.97, 0.90);
 const vec2 STRIP = vec2(64.0, 32.0);
 const float STRIPS = 8.0;
 const vec2 WIDE = vec2(0.85, 0.45); // radians to each side, and up and down
@@ -66,11 +67,15 @@ float seen(vec3 p, int v) {
 }
 
 // A bright patch on the road ahead, a soft spread to both sides, and little above the lamps
-float beam(vec3 way, vec3 f, vec3 u) {
+float beam(vec3 way, vec3 f, vec3 u, bool torch) {
     vec3 l = cross(u, f);
     float ahead = dot(way, f);
     if (ahead < 0.15) {
         return 0.0;
+    }
+    if (torch) { // round, with a bright middle and a faint spill
+        float off = acos(min(ahead, 1.0));
+        return 0.9 * exp(-off * off / 0.018) + 0.13 * exp(-off * off / 0.13);
     }
     float yaw = atan(dot(way, l), ahead);
     float pitch = asin(clamp(dot(way, u), -1.0, 1.0)) + 0.035;
@@ -97,15 +102,18 @@ void main() {
     n = dot(n, rd) > 0.0 ? -n : n;
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 
-    float lit = 0.0;
-    float haze = 0.0;
-    float glare = 0.0;
+    vec3 lit = vec3(0.0);
+    float torches = 0.0;
+    vec3 haze = vec3(0.0);
+    vec3 glare = vec3(0.0);
     for (int i = 0; i < int(Screen.w); i++) {
         int v = i * 7;
         vec3 f = Beams[v + 2].xyz;
         vec3 u = Beams[v + 3].xyz;
         float strength = Beams[v + 1].w;
         float strong = Beams[v + 2].w;
+        bool torch = Beams[v + 3].w > 0.5;
+        vec3 hue = torch ? WHITE : WARM;
         vec3 middle = (Beams[v].xyz + Beams[v + 1].xyz) * 0.5;
         if (!sky && dot(p - middle, f) > 0.0 && length(p - middle) < RANGE * strong) {
             float both = 0.0;
@@ -115,11 +123,16 @@ void main() {
                 vec3 way = to / max(d, 0.001);
                 // The road is lit at a very flat angle, and would stay black if that counted in full
                 float faces = max(dot(n, -way), 0.0);
-                both += beam(way, f, u) * fades(d, strong) * (faces > 0.0 ? 0.35 + 0.65 * faces : 0.0);
+                both += beam(way, f, u, torch) * fades(d, strong) * (faces > 0.0 ? 0.35 + 0.65 * faces : 0.0);
             }
             if (both > 0.002) {
                 // A little off the surface, or the road would shade itself where the rays are far apart
-                lit += both * seen(p + n * (0.1 + 0.032 * length(p - middle)), v) * strength * strong;
+                float gets = both * seen(p + n * (0.1 + 0.032 * length(p - middle)), v) * strength * strong;
+                if (torch) {
+                    torches += gets;
+                } else {
+                    lit += WARM * gets;
+                }
             }
         }
         // Haze: a few steps through the stretch of this pixel's line that is near the beam
@@ -132,12 +145,12 @@ void main() {
             for (int s = 0; s < HAZE_STEPS; s++) {
                 vec3 q = rd * (from + (float(s) + jitter) * step_);
                 float d = length(q - middle);
-                float b = beam((q - middle) / max(d, 0.001), f, u);
+                float b = beam((q - middle) / max(d, 0.001), f, u, torch);
                 if (b > 0.02) {
                     sum += b * fades(d, strong) * smoothstep(0.0, 1.5, d) * seen(q, v);
                 }
             }
-            haze += sum * step_ * strength * 0.0065;
+            haze += hue * sum * step_ * strength * (torch ? 0.0022 : 0.0065);
         }
         for (int k = 0; k < 2; k++) {
             vec3 lamp = Beams[v + k].xyz + f * 0.05;
@@ -147,14 +160,18 @@ void main() {
                 float off = length(cross(rd, lamp / max(away, 0.001)));
                 off = dot(rd, lamp) > 0.0 ? off : 2.0;
                 float size = 0.010 + 0.10 / (1.0 + away * 0.6);
-                glare += strength * (pow(facing, 6.0) * (exp(-off * off / (size * size)) + 0.16 * exp(-off / 0.07)));
+                glare += hue * strength * (pow(facing, 6.0) * (exp(-off * off / (size * size)) + 0.16 * exp(-off / 0.07)));
             }
         }
     }
     float bright = dot(col, LUMA);
     // The scene's own colour, lit up. What the sun has already lit gains little
-    col += WARM * col * (lit * 2.6 / (bright + 0.10)) / (1.0 + bright * 5.0);
-    col += WARM * (haze + glare) * (1.0 - 0.6 * bright);
+    // A torch is for caves, where hardly any colour is left to light up, and at night what is left is off. Near it nothing may turn into one flat glare
+    vec3 shone = WHITE * (mix(col, vec3(bright), 0.4) + 0.010) * (torches * 3.0 / (bright + 0.055)) / (1.0 + bright * 5.0);
+    shone /= 1.0 + 1.1 * max(shone.r, max(shone.g, shone.b));
+    col += col * (lit * 2.6 / (bright + 0.10)) / (1.0 + bright * 5.0);
+    col += shone;
+    col += (haze + glare) * (1.0 - 0.6 * bright);
     col += (jitter - 0.5) / 255.0;
     fragColor = vec4(col, 1.0);
 }

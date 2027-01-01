@@ -102,7 +102,20 @@ public final class GunHandling {
         }
     }
 
+    /** Player to server: switch the torch or laser on their gun. */
+    public record Shine(boolean on) implements CustomPacketPayload {
+        public static final Type<Shine> TYPE = new Type<>(ModernWarfare.id("gun_shine"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Shine> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, Shine::on, Shine::new);
+
+        @Override
+        public Type<Shine> type() {
+            return TYPE;
+        }
+    }
+
     public static void register() {
+        PayloadTypeRegistry.serverboundPlay().register(Shine.TYPE, Shine.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Shine.TYPE, (p, ctx) -> shine(ctx.player(), p.on()));
         PayloadTypeRegistry.serverboundPlay().register(Fire.TYPE, Fire.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Handle.TYPE, Handle.CODEC);
         GunSeeker.register();
@@ -176,7 +189,7 @@ public final class GunHandling {
         }
         stack.set(ModernWarfareRegistries.GUN_ROUNDS, GunItem.rounds(stack) - 1);
         Vec3 moves = player.getKnownMovement();
-        double strays = setup.spread(aimed, moves.horizontalDistance() * 20, GunRest.supportOf(player, aimed, moves.horizontalDistance()), !player.onGround());
+        double strays = setup.spread(aimed, moves.horizontalDistance() * 20, GunRest.supportOf(player, aimed, moves.horizontalDistance()), !player.onGround(), GunItem.isShining(stack));
         RandomSource random = player.getRandom();
         // Evenly over a disc, or most bullets would go close to its middle
         double off = strays * Math.sqrt(random.nextDouble());
@@ -191,6 +204,13 @@ public final class GunHandling {
             player.level().gameEvent(player, GameEvent.PROJECTILE_SHOOT, player.position());
         }
         return true;
+    }
+
+    public static void shine(ServerPlayer player, boolean on) {
+        ItemStack stack = player.getMainHandItem();
+        if (GunItem.isReadyIn(player) && GunItem.isShining(stack) != on && GunItem.toggle(stack)) {
+            player.level().playSound(player, player.blockPosition(), ModernWarfareSounds.RIFLE_EMPTY, SoundSource.PLAYERS, 0.2f, 1.6f);
+        }
     }
 
     /** The game's own way of doing this is too coarse for somebody 500 blocks away. */

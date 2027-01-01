@@ -363,6 +363,11 @@ public final class GunGameTests {
         check(fit(menu, player, 20, Place.STOCK, Attachment.HEAVY_STOCK) && setup(player, 20).at(Place.STOCK) == Attachment.HEAVY_STOCK, "a stock goes on");
         check(fit(menu, player, 20, Place.LOWER_RAIL, Attachment.BIPOD) && inventory.countItem(AttachmentItem.of(Attachment.FOREGRIP)) == 1, "the bipod takes the place of the foregrip");
         check(setup(player, 20).at(Place.MAGAZINE) == Attachment.ASSAULT_RIFLE_SHORT_MAGAZINE, "and everything else stays");
+        inventory.add(new ItemStack(AttachmentItem.of(Attachment.LASER)));
+        check(!GunItem.toggle(inventory.getItem(20)), "nothing there to switch on");
+        check(fit(menu, player, 20, Place.SIDE_RAIL, Attachment.LASER) && !GunItem.isShining(inventory.getItem(20)), "a laser goes on, and is off");
+        check(GunItem.toggle(inventory.getItem(20)) && GunItem.isShining(inventory.getItem(20)), "until it is switched on");
+        check(fit(menu, player, 20, Place.SIDE_RAIL, null) && inventory.getItem(20).get(ModernWarfareRegistries.GUN_SHINES) == null, "without it nothing shines");
         check(fit(menu, player, 20, Place.MAGAZINE, null) && fit(menu, player, 20, Place.STOCK, null) && fit(menu, player, 20, Place.LOWER_RAIL, Attachment.FOREGRIP), "all comes off again");
         check(inventory.getItem(20).get(ModernWarfareRegistries.GUN_PARTS) == null && GunItem.rounds(inventory.getItem(20)) == 20, "and leaves no trace");
         helper.setBlock(at, Blocks.AIR);

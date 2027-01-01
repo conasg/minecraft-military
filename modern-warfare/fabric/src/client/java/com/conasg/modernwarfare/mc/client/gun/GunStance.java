@@ -95,7 +95,7 @@ public final class GunStance {
             busyAt = now;
         }
         float tube = !kind.locksOn() || !empty ? -1 : reload >= 0 ? reload : reloaded > 0.9f && now - busyAt < NEWS ? 1 : -1;
-        boolean up = avatar.isUsingItem() || now - shotAt < ALERT || reload >= 0 || (avatar instanceof Player player && JammerSound.isOn(player));
+        boolean up = avatar.isUsingItem() || now - shotAt < ALERT || reload >= 0 || (avatar instanceof Player player && (JammerSound.isOn(player) || GunItem.shines(player) != null));
         raised = Math.clamp(raised + (up ? passed / RISES : -passed / SINKS), 0, 1);
         if (now - shotAt < 1) {
             raised = 1; // nobody fires at their own feet

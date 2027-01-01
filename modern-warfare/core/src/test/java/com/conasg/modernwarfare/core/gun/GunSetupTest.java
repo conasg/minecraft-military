@@ -104,6 +104,19 @@ class GunSetupTest {
         assertTrue(heavy.aimTicks() < 16, "takes " + heavy.aimTicks());
     }
 
+    /** It is no use down the sight, and none while it is off. */
+    @Test
+    void aLaserHelpsFromTheHipWhileItIsOn() {
+        GunSetup laser = RIFLE.with(Place.SIDE_RAIL, Attachment.LASER);
+        double without = RIFLE.spread(false, 0, Support.STANDING, false, true);
+        assertEquals(without, laser.spread(false, 0, Support.STANDING, false, false), 1e-9);
+        assertEquals(0.55 * without, laser.spread(false, 0, Support.STANDING, false, true), 1e-9);
+        assertEquals(RIFLE.spread(true, 0, Support.STANDING, false, true), laser.spread(true, 0, Support.STANDING, false, true), 1e-9);
+        assertEquals(without, RIFLE.with(Place.SIDE_RAIL, Attachment.TORCH).spread(false, 0, Support.STANDING, false, true), 1e-9);
+        assertTrue(laser.aimTicks() > RIFLE.aimTicks());
+        assertTrue(laser.spread(false, 0, Support.STANDING, false, true) > 5 * laser.spread(true, 0, Support.STANDING, false, true), "aiming is still far better");
+    }
+
     @Test
     void aBipodOnlyHelpsOnARest() {
         GunSetup without = MARKSMAN.with(Place.LOWER_RAIL, null);

@@ -1,9 +1,13 @@
 package com.conasg.modernwarfare.mc.client.vehicle;
 
+import com.conasg.modernwarfare.core.gun.Attachment;
 import com.conasg.modernwarfare.core.math.Vec3;
 import com.conasg.modernwarfare.core.vehicle.LampSpec;
 import com.conasg.modernwarfare.core.vehicle.VehicleState;
 import com.conasg.modernwarfare.mc.ModernWarfare;
+import com.conasg.modernwarfare.mc.flight.Conv;
+import com.conasg.modernwarfare.mc.client.gun.GunLights;
+import com.conasg.modernwarfare.mc.gun.GunItem;
 import com.conasg.modernwarfare.mc.client.vision.ClientVision;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import com.conasg.overpressure.mc.client.BlastPostEffect;
@@ -29,6 +33,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jetbrains.annotations.Nullable;
@@ -42,12 +47,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The light from vehicles' head lamps, laid over the finished picture, so it works with any shader pack. Each tick we
+ * The light from vehicles' head lamps and the torches on guns, laid over the finished picture, so it works with any shader pack. Each tick we
  * feel out how far every beam gets before it meets a block, and so walls and hills cast shadows.
  */
 public final class Headlights {
 
-    /** Vehicles whose beams are followed, and how many of those one picture shows. The shader has both numbers too. */
+    /** Vehicles and torches whose beams are followed, and how many of those one picture shows. The shader has both numbers too. */
     private static final int STRIPS = 8;
     private static final int SHOWN = 4;
     private static final int ACROSS = 64;
@@ -79,8 +84,44 @@ public final class Headlights {
             .withDepthStencilState(Optional.empty())
             .build());
 
-    /** One vehicle with its lamps on, and where it was when its beams were last followed. */
-    private record Beam(VehicleEntity vehicle, int strip, Vec3 from, Way then, float strength) {
+    /** A torch does not shine as far as a car. */
+    private static final double TORCH = 0.8;
+
+    /** Somebody or something that shines: a vehicle with its two head lamps, or a person with a torch on their gun. */
+    private record Shiner(Entity who) {
+        private boolean isTorch() {
+            return !(who instanceof VehicleEntity);
+        }
+
+        /** Both lamps. A torch is one, which counts twice. */
+        Vec3[] lamps(float partialTick) {
+            if (who instanceof VehicleEntity vehicle) {
+                List<LampSpec> lamps = vehicle.spec().fittings().lamps();
+                VehicleState now = vehicle.state(partialTick);
+                return new Vec3[] {now.toWorld(lamps.get(0).at()), now.toWorld(lamps.get(1).at())};
+            }
+            Vec3 lamp = Conv.core(GunLights.lamp((Player) who, partialTick));
+            return new Vec3[] {lamp, lamp};
+        }
+
+        Way way(float partialTick) {
+            if (who instanceof VehicleEntity vehicle) {
+                return Way.of(vehicle, vehicle.state(partialTick));
+            }
+            net.minecraft.world.phys.Vec3 way = GunLights.way((Player) who, partialTick);
+            return new Way(Conv.core(way), Conv.core(GunLights.up(way)));
+        }
+
+        double strong() {
+            return !(who instanceof VehicleEntity vehicle) ? TORCH : vehicle.spec().flies() ? LANDING : 1;
+        }
+    }
+
+    /** One of them, and where it was when its beams were last followed. */
+    private record Beam(Shiner shiner, int strip, Vec3 from, Way then, float strength) {
+        double distanceToSqr(net.minecraft.world.phys.Vec3 eye) {
+            return shiner.who.distanceToSqr(eye);
+        }
     }
 
     /** Which way a vehicle's lamps point. */
@@ -94,10 +135,6 @@ public final class Headlights {
             double down = Math.clamp(Math.asin(Math.clamp(f.y(), -1.0, 1.0)) + AIMS_DOWN, 0.0, TILTS);
             return new Way(f.scale(Math.cos(down)).sub(u.scale(Math.sin(down))), u.scale(Math.cos(down)).add(f.scale(Math.sin(down))));
         }
-    }
-
-    private static double strong(VehicleEntity vehicle) {
-        return vehicle.spec().flies() ? LANDING : 1;
     }
 
     private static final ByteBuffer STAGING = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
@@ -126,17 +163,17 @@ public final class Headlights {
             beams = List.of();
             return;
         }
-        List<VehicleEntity> lit = new ArrayList<>();
+        List<Shiner> lit = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof VehicleEntity vehicle && vehicle.isShining()) {
-                lit.add(vehicle);
+            if ((entity instanceof VehicleEntity vehicle && vehicle.isShining()) || (entity instanceof Player player && GunItem.shines(player) == Attachment.TORCH)) {
+                lit.add(new Shiner(entity));
             }
         }
         if (lit.isEmpty()) {
             beams = List.of();
             return;
         }
-        lit.sort(Comparator.comparingDouble(v -> v.distanceToSqr(mc.player)));
+        lit.sort(Comparator.comparingDouble(v -> v.who.distanceToSqr(mc.player)));
         DynamicTexture texture = reach;
         if (texture == null) {
             texture = new DynamicTexture(() -> "modern_warfare_headlights",
@@ -148,13 +185,12 @@ public final class Headlights {
             return;
         }
         List<Beam> now = new ArrayList<>();
-        for (VehicleEntity vehicle : lit.subList(0, Math.min(STRIPS, lit.size()))) {
-            List<LampSpec> lamps = vehicle.spec().fittings().lamps();
-            VehicleState state = vehicle.state();
-            Vec3 from = state.toWorld(lamps.get(0).at().add(lamps.get(1).at()).scale(0.5));
-            Way way = Way.of(vehicle, state);
-            follow(new Walk(level), way, from, strong(vehicle), image, now.size());
-            now.add(new Beam(vehicle, now.size(), from, way, strength(level, from)));
+        for (Shiner shiner : lit.subList(0, Math.min(STRIPS, lit.size()))) {
+            Vec3[] lamps = shiner.lamps(1);
+            Vec3 from = lamps[0].add(lamps[1]).scale(0.5);
+            Way way = shiner.way(1);
+            follow(new Walk(level), way, from, shiner.strong(), image, now.size());
+            now.add(new Beam(shiner, now.size(), from, way, strength(level, from)));
         }
         texture.upload();
         beams = List.copyOf(now);
@@ -256,7 +292,7 @@ public final class Headlights {
                                       @Nullable TextureTarget old) {
         List<Beam> near = new ArrayList<>();
         for (Beam beam : beams) {
-            if (!beam.vehicle.isRemoved() && beam.vehicle.distanceToSqr(eye) < SEEN_FROM * SEEN_FROM) {
+            if (!beam.shiner.who.isRemoved() && beam.distanceToSqr(eye) < SEEN_FROM * SEEN_FROM) {
                 near.add(beam);
             }
         }
@@ -268,7 +304,7 @@ public final class Headlights {
         if (near.isEmpty() || strips == null || color == null || view == null || depth == null) {
             return old;
         }
-        near.sort(Comparator.comparingDouble(b -> b.vehicle.distanceToSqr(eye)));
+        near.sort(Comparator.comparingDouble(b -> b.distanceToSqr(eye)));
         TextureTarget scene = old;
         if (scene == null || scene.width != target.width || scene.height != target.height) {
             if (scene != null) {
@@ -320,13 +356,12 @@ public final class Headlights {
                 continue;
             }
             Beam beam = near.get(i);
-            VehicleState now = beam.vehicle.state(partialTick);
-            List<LampSpec> lamps = beam.vehicle.spec().fittings().lamps();
-            put(now.toWorld(lamps.get(0).at()).sub(camera), beam.strip);
-            put(now.toWorld(lamps.get(1).at()).sub(camera), beam.strength);
-            Way way = Way.of(beam.vehicle, now);
-            put(way.forward, (float) strong(beam.vehicle));
-            put(way.up, 0);
+            Vec3[] lamps = beam.shiner.lamps(partialTick);
+            put(lamps[0].sub(camera), beam.strip);
+            put(lamps[1].sub(camera), beam.strength);
+            Way way = beam.shiner.way(partialTick);
+            put(way.forward, (float) beam.shiner.strong());
+            put(way.up, beam.shiner.isTorch() ? 1 : 0);
             put(beam.from.sub(camera), 0);
             put(beam.then.forward, 0);
             put(beam.then.up, 0);

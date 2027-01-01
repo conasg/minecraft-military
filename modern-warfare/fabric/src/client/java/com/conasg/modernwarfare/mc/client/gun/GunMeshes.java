@@ -126,6 +126,13 @@ public final class GunMeshes {
         } else if (setup.at(Place.LOWER_RAIL) != null) {
             attach(setup.at(Place.LOWER_RAIL), GunFittings.lowerRail(kind)[0], GunFittings.lowerRail(kind)[1], pose, out, light);
         }
+        if (setup.at(Place.SIDE_RAIL) != null) {
+            double[] side = GunFittings.sideRail(kind);
+            pose.pushPose();
+            pose.translate(side[0], 0, 0);
+            attach(setup.at(Place.SIDE_RAIL), side[1], side[2], pose, out, light);
+            pose.popPose();
+        }
         if (setup.suppressed()) {
             attach(Attachment.SUPPRESSOR, GunFittings.BORE, -GunFittings.muzzle(kind), pose, out, light);
         }

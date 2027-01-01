@@ -40,6 +40,7 @@ MUZZLE = {"assault_rifle": build_rifle.MUZZLE, "marksman_rifle": build_marksman_
 STOCK = {"assault_rifle": 0.075, "marksman_rifle": 0.080, "light_machine_gun": 0.105}
 LOWER_RAIL = {"assault_rifle": (0.0165, -0.300), "marksman_rifle": (0.0205, -0.330), "light_machine_gun": (-0.0060, -0.305)}
 BIPOD = {"assault_rifle": (0.0125, -0.385), "marksman_rifle": (0.0165, -0.495), "light_machine_gun": (0.0220, -0.425)}
+SIDE_RAIL = {"assault_rifle": (-0.0290, 0.0460, -0.345), "marksman_rifle": (-0.0245, 0.0455, -0.400), "light_machine_gun": (-0.0250, 0.0300, -0.320)}
 # Its iron sights: where the ring and the post stand, and the height of the line of sight. The machine gun's post is part of the gun,
 # as the ring moves with the cover and the post does not
 IRON = {"assault_rifle": (0.044, -0.386, 0.1150), "marksman_rifle": (0.030, -0.480, 0.1160), "light_machine_gun": (-0.030, None, build_machine_gun.IRON_LINE)}
@@ -61,6 +62,8 @@ def paint() -> Sheet:
     s.region("rubber", 40, 84, 32, 32, "1d1f21", 0.05).rows(range(5, 30, 4), 1.9).rows(range(6, 30, 4), 0.5)
     s.region("frame", 72, 84, 40, 24, "3b3f42", 0.035).rows((0,), 1.35).rows((23,), 0.6)
     s.region("butt", 96, 48, 24, 24, "1a1c1e", 0.05).rows(range(2, 24, 3), 0.6)
+    s.region("lamp", 112, 0, 16, 16, "dfe9ee", 0.02).radial([(1.0, "4c5256"), (0.86, "aebbc2"), (0.55, "e6eff3"), (0.25, "ffffff")])
+    s.region("red", 112, 16, 16, 16, "8a1610", 0.03).radial([(1.0, "1a0c0b"), (0.7, "6a130d"), (0.4, "d8281a")])
     return s
 
 
@@ -203,9 +206,31 @@ def bipod(s: Sheet) -> Part:
     return p
 
 
-def moved(p: Part, y: float, z: float) -> Part:
+def torch(s: Sheet) -> Part:
+    """On the left of a gun, which is at x 0. It reaches forward from z 0."""
+    p = Part("gun_torch", s)
+    p.box((-0.0080, -0.0080, -0.052), (0.0010, 0.0080, -0.022), "optic")
+    line = Matrix.Translation((-0.0190, 0, 0)) @ frame(axis="-z")
+    p.lathe([("scope", [(0.0100, 0.0), (0.0118, 0.004), (0.0118, 0.058), (0.0165, 0.070), (0.0165, 0.090), (0.0145, 0.090)]), ("dark", [(0.0145, 0.090), (0.0138, 0.085)])], line, 10)
+    p.disc("lamp", 0.0138, 0.085, line, 10)
+    p.disc("knob", 0.0100, 0.0, Matrix.Translation((-0.0190, 0, 0)) @ frame(axis="z"), 10)
+    return p
+
+
+def laser(s: Sheet) -> Part:
+    """A small box with its window in front and a button on top."""
+    p = Part("gun_laser", s)
+    along(p, -0.0250, -0.0130, 0.0010, 0.0130, 0.0, -0.072, "optic", "optic", chamfer=0.003)
+    line = Matrix.Translation((-0.0130, 0.0010, 0)) @ frame(axis="-z")
+    p.lathe([("steel", [(0.0070, 0.072), (0.0070, 0.077), (0.0050, 0.077)])], line, 10)
+    p.disc("red", 0.0050, 0.077, line, 10)
+    p.box((-0.0170, 0.0125, -0.030), (-0.0070, 0.0155, -0.016), "red")
+    return p
+
+
+def moved(p: Part, y: float, z: float, x: float = 0.0) -> Part:
     out = Part(p.name, p.sheet)
-    by = Matrix.Translation((0, y, z))
+    by = Matrix.Translation((x, y, z))
     out.faces = [([by @ v for v in face], uvs) for face, uvs in p.faces]
     return out
 
@@ -316,10 +341,11 @@ def main() -> None:
     s = paint()
     image = material(s.save(ASSETS / "textures" / "entity" / "gun_attachments.png"))
     made = {"red_dot": dot(s), "scope": short_scope(s), "long_scope": long_scope(s), "thermal_optics": thermal(s), "suppressor": suppressor(s), "light_stock": light_stock(s),
-            "heavy_stock": heavy_stock(s), "rubber_grip": rubber_grip(s), "slim_grip": slim_grip(s), "foregrip": foregrip(s), "bipod": bipod(s)}
+            "heavy_stock": heavy_stock(s), "rubber_grip": rubber_grip(s), "slim_grip": slim_grip(s), "foregrip": foregrip(s), "bipod": bipod(s),
+            "torch": torch(s), "laser": laser(s)}
     for i, (name, part) in enumerate(made.items()):
         part.export(ASSETS / "models" / "entity" / f"{part.name}.obj")
-        place(part, image, Matrix.Translation((i * 0.11 - 0.55, 0.12, 0)))
+        place(part, image, Matrix.Translation((i * 0.11 - 0.66, 0.12, 0)))
         print(part.name, len(part.faces), "faces")
         if name != "thermal_optics":  # it is an item of its own already
             item(f"gun_{name}", None if name in ("red_dot", "foregrip", "bipod") else part, 0 if name in ("rubber_grip", "slim_grip") else 25)
@@ -350,6 +376,13 @@ def main() -> None:
         extras |= {"stock": module.stock(sheet), "rear_grip": module.rear_grip(sheet), "magazine": plain, "extended_magazine": large, "short_magazine": small,
                    "light_stock": moved(made["light_stock"], 0, STOCK[kind]), "heavy_stock": moved(made["heavy_stock"], 0, STOCK[kind]), "rubber_grip": made["rubber_grip"],
                    "slim_grip": made["slim_grip"], "foregrip": moved(made["foregrip"], *LOWER_RAIL[kind]), "bipod": moved(made["bipod"], *BIPOD[kind])}
+        right, up, back = SIDE_RAIL[kind]
+        # The bench shows the other side of the gun, so there they are on that one
+        half_round = Matrix.Rotation(math.pi, 4, "Z")
+        for name in ("torch", "laser"):
+            other = Part(name, s)
+            other.faces = [([half_round @ v for v in face], uvs) for face, uvs in made[name].faces]
+            extras[name] = moved(other, up, back, -right)
         layers(kind, bare, max(v.z for f, _ in extras["stock"].faces for v in f), extras)
         small_pictures(kind, [*bare, *(extras[name] for name in ("stock", "rear_grip", "magazine", "foregrip" if kind == "assault_rifle" else "bipod"))], extras)
     if "preview" in sys.argv:

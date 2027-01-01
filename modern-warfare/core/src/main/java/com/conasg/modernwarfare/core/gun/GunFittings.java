@@ -63,6 +63,15 @@ public final class GunFittings {
         };
     }
 
+    /** The left side of the handguard and the back of what sits there, as to the right, up and back. */
+    public static double[] sideRail(GunKind kind) {
+        return switch (kind) {
+            case MARKSMAN_RIFLE -> new double[] {-0.0245, 0.0455, -0.400};
+            case LIGHT_MACHINE_GUN -> new double[] {-0.0250, 0.0300, -0.320};
+            default -> new double[] {-0.0290, 0.0460, -0.345};
+        };
+    }
+
     /** The pin that the legs of a bipod turn on, as up and back. */
     public static double[] bipodAt(GunKind kind) {
         return switch (kind) {
@@ -131,6 +140,7 @@ public final class GunFittings {
             case SIGHT -> new double[] {sightHeight(gun), gun.sight() == null ? sightAt(gun) : railAt(gun.kind()) - (gun.sight() == Attachment.LONG_SCOPE ? 0.06 : 0.01)};
             case FRONT -> new double[] {railHeight(gun.kind()) + SCOPE_HIGH, (gun.hasScope() ? thermalAt(gun) : railAt(gun.kind()) - 0.12) - 0.08};
             case MUZZLE -> new double[] {BORE, -muzzle(gun.kind()) - (gun.suppressed() ? SUPPRESSOR / 2 : 0)};
+            case SIDE_RAIL -> new double[] {sideRail(gun.kind())[1], sideRail(gun.kind())[2] - 0.040};
             case STOCK -> new double[] {0.030, stockAt(gun.kind()) + 0.190};
             case REAR_GRIP -> new double[] {-0.070, 0.045};
             case MAGAZINE -> new double[] {-0.090, gun.kind() == GunKind.LIGHT_MACHINE_GUN ? -0.115 : -0.105};

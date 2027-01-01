@@ -6,6 +6,7 @@ import com.conasg.modernwarfare.core.gun.GunKind;
 import com.conasg.modernwarfare.core.gun.GunSetup;
 import com.conasg.modernwarfare.core.vehicle.ShellKind;
 import com.conasg.modernwarfare.mc.ModernWarfareRegistries;
+import com.conasg.modernwarfare.mc.ragdoll.Ragdolls;
 import com.conasg.modernwarfare.mc.jammer.JammerBatteryItem;
 import com.conasg.modernwarfare.mc.vehicle.VehicleEntity;
 import net.minecraft.ChatFormatting;
@@ -99,6 +100,33 @@ public final class GunItem extends Item {
         return id == null ? GunSetup.first(kind, place) : ATTACHMENTS.get(id);
     }
 
+    /** Whether the torch or laser on it is on. */
+    public static boolean isShining(ItemStack stack) {
+        return stack.getOrDefault(ModernWarfareRegistries.GUN_SHINES, false) && at(stack, Place.SIDE_RAIL) != null;
+    }
+
+    /** What is at a place on a gun, or null. */
+    @Nullable
+    private static Attachment at(ItemStack stack, Place place) {
+        GunSetup setup = setup(stack);
+        return setup == null ? null : setup.at(place);
+    }
+
+    /** The torch or laser that somebody has in their hands and switched on, or null. */
+    @Nullable
+    public static Attachment shines(Player player) {
+        return isReadyIn(player) && !Ragdolls.is(player) && isShining(player.getMainHandItem()) ? at(player.getMainHandItem(), Place.SIDE_RAIL) : null;
+    }
+
+    /** Switches it on or off, if there is one. */
+    public static boolean toggle(ItemStack stack) {
+        if (at(stack, Place.SIDE_RAIL) == null) {
+            return false;
+        }
+        stack.set(ModernWarfareRegistries.GUN_SHINES, isShining(stack) ? null : true);
+        return true;
+    }
+
     /** Fits exactly this to a gun. What is as it was made leaves no trace, so that two such guns are alike. */
     public static void fit(ItemStack stack, GunSetup setup) {
         Map<String, String> changed = new HashMap<>();
@@ -110,6 +138,9 @@ public final class GunItem extends Item {
         stack.set(ModernWarfareRegistries.GUN_SIGHT, changed.remove(Place.SIGHT.id()));
         stack.set(ModernWarfareRegistries.GUN_THERMAL, changed.remove(Place.FRONT.id()) != null ? true : null);
         stack.set(ModernWarfareRegistries.GUN_SUPPRESSED, changed.remove(Place.MUZZLE.id()) != null ? true : null);
+        if (setup.at(Place.SIDE_RAIL) == null) {
+            stack.remove(ModernWarfareRegistries.GUN_SHINES);
+        }
         stack.set(ModernWarfareRegistries.GUN_PARTS, changed.isEmpty() ? null : Map.copyOf(changed));
     }
 
@@ -235,6 +266,10 @@ public final class GunItem extends Item {
         }
         if (setup.thermal()) {
             tooltip.accept(Component.translatable("tooltip.modern_warfare.gun.thermal", Component.keybind("key.modern_warfare.gun_thermal"))
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (setup.at(Place.SIDE_RAIL) != null) {
+            tooltip.accept(Component.translatable("tooltip.modern_warfare.gun." + setup.at(Place.SIDE_RAIL).id(), Component.keybind("key.modern_warfare.gun_light"))
                     .withStyle(ChatFormatting.GRAY));
         }
         if (kind.isBeltFed() || setup.hasBipod() || setup.hasScope()) {

@@ -48,10 +48,10 @@ import java.util.Map;
  *       still occludes it cleanly.</li>
  * </ul>
  */
-final class BallisticReentryRenderer {
+public final class BallisticReentryRenderer {
 
     private static final Identifier REENTRY_THERMAL_TEX = ModernWarfare.id("dynamic/reentry_thermal");
-    static final Identifier REENTRY_GLOW_TEX = ModernWarfare.id("dynamic/reentry_glow");
+    public static final Identifier REENTRY_GLOW_TEX = ModernWarfare.id("dynamic/reentry_glow");
 
     private static final double VIEW_DISTANCE = 640.0;
     private static final double REENTRY_FLASH_DURATION_SEC = 0.85;
@@ -77,7 +77,7 @@ final class BallisticReentryRenderer {
         lastFrameNanos = 0L;
     }
 
-    static void ensureTexturesRegistered() {
+    public static void ensureTexturesRegistered() {
         if (texturesRegistered) {
             return;
         }
@@ -502,7 +502,7 @@ final class BallisticReentryRenderer {
     }
 
     /** Emits one camera-facing Gaussian billboard quad using {@link #REENTRY_GLOW_TEX}. */
-    static void drawSoftHalo(VertexConsumer vc, PoseStack.Pose entry, Matrix4f pose,
+    public static void drawSoftHalo(VertexConsumer vc, PoseStack.Pose entry, Matrix4f pose,
                                      Vec3 camera, Vec3 center, float halfSize,
                                      float r, float g, float b, float a) {
         if (a <= 0.005f || halfSize <= 0.01f) {

@@ -30,6 +30,10 @@ public enum Attachment {
     FOREGRIP(Place.LOWER_RAIL, new Does(0.5, 0.85, 1, 1, 1), Guns.ALL),
     /** Two legs that fold out as soon as there is something to stand them on. */
     BIPOD(Place.LOWER_RAIL, new Does(1.2, 1, 1, 0.5, 1), Guns.ALL),
+    /** Lights the way, and shows everybody where its owner is. */
+    TORCH(Place.SIDE_RAIL, Does.slows(0.3), Guns.ALL),
+    /** Its dot shows where a shot from the hip will go, to everybody. */
+    LASER(Place.SIDE_RAIL, Does.slows(0.5), Guns.ALL),
     /** Magazines are made for one gun each. */
     ASSAULT_RIFLE_EXTENDED_MAGAZINE(45, GunKind.ASSAULT_RIFLE),
     ASSAULT_RIFLE_SHORT_MAGAZINE(20, GunKind.ASSAULT_RIFLE),
@@ -40,7 +44,7 @@ public enum Attachment {
 
     /** Where on a gun there is room for one. */
     public enum Place {
-        SIGHT, FRONT, MUZZLE, STOCK, REAR_GRIP, MAGAZINE, LOWER_RAIL;
+        SIGHT, FRONT, MUZZLE, STOCK, REAR_GRIP, MAGAZINE, LOWER_RAIL, SIDE_RAIL;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

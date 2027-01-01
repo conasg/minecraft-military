@@ -45,6 +45,7 @@ public final class GunHands {
     private static final KeyMapping MODE = key("gun_mode", InputConstants.KEY_B);
     private static final KeyMapping INSPECT = key("gun_inspect", InputConstants.KEY_U);
     private static final KeyMapping THERMAL = key("gun_thermal", InputConstants.KEY_C);
+    private static final KeyMapping LIGHT = key("gun_light", InputConstants.KEY_H);
     /** Ticks in which the game itself puts away what was held before. */
     private static final int PUT_AWAY = 3;
     /** Ticks after a reload in which news of the full magazine may still be on its way. */
@@ -106,6 +107,7 @@ public final class GunHands {
         KeyMappingHelper.registerKeyMapping(MODE);
         KeyMappingHelper.registerKeyMapping(INSPECT);
         KeyMappingHelper.registerKeyMapping(THERMAL);
+        KeyMappingHelper.registerKeyMapping(LIGHT);
         // Before the game looks at the buttons itself: with a gun in hand the left one is only its trigger
         ClientTickEvents.START_CLIENT_TICK.register(GunHands::tick);
     }
@@ -116,7 +118,7 @@ public final class GunHands {
     }
 
     private static boolean isOurs(KeyMapping key) {
-        return key == RELOAD || key == MODE || key == INSPECT || key == THERMAL;
+        return key == RELOAD || key == MODE || key == INSPECT || key == THERMAL || key == LIGHT;
     }
 
     /** The gun in the player's hands, or null if there is none or they are busy with something else. */
@@ -304,6 +306,7 @@ public final class GunHands {
         boolean wantsMode = drain(MODE);
         boolean wantsLook = drain(INSPECT);
         boolean wantsThermal = drain(THERMAL);
+        boolean wantsLight = drain(LIGHT);
         aimBefore = aim;
         runBefore = run;
         restBefore = rest;
@@ -344,6 +347,10 @@ public final class GunHands {
         boolean automatic = GunItem.isAutomatic(stack);
         if (wantsThermal && setup.thermal()) {
             thermal = !thermal;
+            player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.2f, 1.6f);
+        }
+        if (wantsLight && GunItem.toggle(stack)) {
+            ClientPlayNetworking.send(new GunHandling.Shine(GunItem.isShining(stack)));
             player.playSound(ModernWarfareSounds.RIFLE_EMPTY, 0.2f, 1.6f);
         }
         if (wantsMode && kind.hasChoice()) {

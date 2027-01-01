@@ -104,8 +104,7 @@ only. We add no Russian equipment, but an effect known from there can go on a NA
 
 **Armour-piercing rounds for the marksman rifle:** done, see `INFANTRY.md`.
 
-**Weapon Bench:** done for sights, suppressor, thermal optics, stocks, grips, magazines and bipod, see `INFANTRY.md`.
-- **Still to do:** a torch and a laser on a side rail. The bench has room for a fourth field above the gun.
+**Weapon Bench:** done, see `INFANTRY.md`.
 
 ## 11. TODO: Obstacles
 - **Done:** barbed wire and tank traps, see [INFANTRY.md](INFANTRY.md).

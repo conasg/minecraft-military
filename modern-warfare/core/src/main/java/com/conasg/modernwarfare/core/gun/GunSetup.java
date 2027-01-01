@@ -31,6 +31,9 @@ public record GunSetup(GunKind kind, Map<Place, Attachment> parts) {
     /** How far a scope wanders for somebody standing, in degrees. */
     private static final double WANDERS = 0.17;
 
+    /** How far bullets stray from the hip with a laser on, compared with none. */
+    private static final double BY_THE_DOT = 0.55;
+
     /** What a gun is made with. */
     private static final Map<GunKind, Map<Place, Attachment>> FIRST = Map.of(
             GunKind.ASSAULT_RIFLE, Map.of(Place.SIGHT, Attachment.RED_DOT, Place.LOWER_RAIL, Attachment.FOREGRIP),
@@ -158,6 +161,20 @@ public record GunSetup(GunKind kind, Map<Place, Attachment> parts) {
     /** How much of the straying of an aimed gun is left, compared with one as it is made that stands nowhere. */
     public double strays(Support support) {
         return unsteady(support) * share(Does::strays);
+    }
+
+    /** How much of the straying from the hip is left. A laser only helps while it is on. */
+    public double hip(boolean shines) {
+        return shines && at(Place.SIDE_RAIL) == Attachment.LASER ? BY_THE_DOT : 1;
+    }
+
+    /**
+     * As in {@link GunKind#spread}. From the hip only the arms count, and a laser.
+     *
+     * @param shines whether what is on its side rail is on
+     */
+    public double spread(boolean isAimed, double speed, Support support, boolean inAir, boolean shines) {
+        return spread(isAimed, speed, support, inAir) * (isAimed ? 1 : hip(shines));
     }
 
     /** As in {@link GunKind#spread}. From the hip only the arms count. */

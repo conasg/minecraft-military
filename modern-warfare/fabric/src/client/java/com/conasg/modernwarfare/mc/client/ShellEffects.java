@@ -103,6 +103,11 @@ public final class ShellEffects {
         }
     }
 
+    /** Where the end of the barrel of somebody's gun is. */
+    public static Vec3 barrelOf(LivingEntity shooter, float partialTick) {
+        return Conv.mc(Muzzle.of(shooter).at(partialTick));
+    }
+
     /** The end of a barrel, which moves while the flash lasts. */
     private interface Muzzle {
         com.conasg.modernwarfare.core.math.Vec3 at(float partialTick);

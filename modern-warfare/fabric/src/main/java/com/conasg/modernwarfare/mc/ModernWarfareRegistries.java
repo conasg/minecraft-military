@@ -147,6 +147,9 @@ public final class ModernWarfareRegistries {
     /** What else has been changed on a gun: the attachment at each place, by their ids, or "none". */
     public static final DataComponentType<java.util.Map<String, String>> GUN_PARTS = registerDataComponent("gun_parts", Codec.unboundedMap(Codec.STRING, Codec.STRING),
             net.minecraft.network.codec.ByteBufCodecs.map(java.util.HashMap::new, net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8, net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8));
+    /** There while the torch or laser on a gun is on. */
+    public static final DataComponentType<Boolean> GUN_SHINES = registerDataComponent("gun_shines", Codec.BOOL,
+            net.minecraft.network.codec.ByteBufCodecs.BOOL);
     /** There if a suppressor is on a gun's muzzle. */
     public static final DataComponentType<Boolean> GUN_SUPPRESSED = registerDataComponent("gun_suppressed", Codec.BOOL,
             net.minecraft.network.codec.ByteBufCodecs.BOOL);
@@ -583,7 +586,7 @@ public final class ModernWarfareRegistries {
         for (Attachment attachment : Attachment.values()) {
             switch (attachment.place()) {
                 case SIGHT, FRONT, MUZZLE -> { } // above
-                case STOCK, REAR_GRIP, MAGAZINE, LOWER_RAIL -> parts.put(attachment, registerAttachment(attachment));
+                case STOCK, REAR_GRIP, MAGAZINE, LOWER_RAIL, SIDE_RAIL -> parts.put(attachment, registerAttachment(attachment));
             }
         }
         return java.util.Collections.unmodifiableMap(parts);
