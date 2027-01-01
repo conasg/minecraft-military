@@ -26,6 +26,8 @@ Nobody seems to have published proper measurements of the two, so measure both o
 
 **If Voxy stays behind Iris 1.12:** a small add-on of our own beside the unchanged Voxy, never a changed copy of it, as its licence forbids passing that on. Of the 57 Iris classes that Voxy 0.2.21 uses, 5 are gone in Iris 1.12.3, and about 12 of 58 functions and fields. Nearly all of them have to do with how Iris hands a shader its values (`gl/uniform`, `CustomUniforms`). What kept its name may still behave differently.
 
+**Voxy SeedGen 0.3.1 for 26.3** (January 2027, with Voxy 0.2.20): distant land came and went from frame to frame, in 10 of 40 pictures taken in a row, and without our mods too. Voxy alone over land the player had visited: none. Only tried on the Mac with GLA. Try it again when a new version is out.
+
 Also tried: a Linux machine in OrbStack 2.3.2. It only offers OpenGL 3.3; told to claim 4.6, Voxy starts but shows no far land, even after two minutes with nothing else running, at 15 fps. Given up, as GLA works. A PC with an RTX 3090 is there for final measurements, but costs money to run.
 
 ## What stops us today

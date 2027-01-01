@@ -24,16 +24,36 @@ Each module keeps all hard simulation logic in a pure-Java **`:core`** library w
 | Fabric API | `0.166.2+26.3+` |
 | Java | `25` |
 
-**Recommended mods (we develop with these in mind; none is required):**
-- [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered) — pairs cleanly with `:acoustics` for near-field raytraced reverb and wall/canyon occlusion.
-- [Sodium](https://modrinth.com/mod/sodium) + [Iris Shaders](https://modrinth.com/mod/iris) (e.g. [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined)) — `:overpressure`'s volumetric fireballs/mushroom clouds and `:modern-warfare`'s hypersonic reentry trails are built to composite cleanly in Iris shader pipelines.
-- [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) — powers live channel-modulated VHF voice transmission on `:modern-warfare`'s Tactical Radio (`[V]` PTT).
-- [Voxy](https://modrinth.com/mod/voxy) — distant land, with our aircraft, explosions, smoke and craters visible far beyond the normal view distance. Needs Windows or Linux, and with shaders exact versions of Sodium and Iris (see [Releasing](docs/RELEASING.md)).
+### Optional Mods
+The updater below installs these for you, and you can untick any of them. None is required.
 
-**Also supported:**
-- Lithium, C2ME, ScalableLux and FerriteCore, on servers and clients.
-- ImmediatelyFast, BadOptimizations, Entity Culling and Sodium Extra, on clients. Each version of Sodium Extra needs one exact version of Sodium: take `0.9.5` for the Sodium `0.9.2` that the updater offers, `0.9.7` for Sodium `0.9.4`.
-- [Create](https://modrinth.com/mod/create) — optional datapack recipe compatibility for ore crushing, plate pressing, and mixing.
+| Mod | Version | What it adds |
+| :--- | :--- | :--- |
+| [Sound Physics Remastered](https://modrinth.com/mod/sound-physics-remastered) | `1.5.5` | Echoes, and sounds muffled by walls. Works alongside `:acoustics`. |
+| [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) | `2.6.28` | Talking over the Tactical Radio (`V`). The server needs it too. |
+| [Sodium](https://modrinth.com/mod/sodium) | `0.9.2` | Higher frame rate. Required by Iris and Voxy. |
+| [Iris Shaders](https://modrinth.com/mod/iris) | `1.11.7` | Shader packs, such as [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined) `r5.10.1`. |
+| [Voxy](https://modrinth.com/mod/voxy) | `0.2.20-beta` | Distant land, with our aircraft, explosions, smoke and craters far beyond the normal view distance. Windows and Linux only. |
+
+**Keep Sodium, Iris and Voxy at exactly these versions.** Voxy refuses Iris `1.12` and newer, and this Voxy refuses Sodium `0.9.4` and newer.
+
+**Talking over the radio:** Simple Voice Chat uses `V` for its own menu. Under **Options → Controls**, move that to another key, and set its Push To Talk to `V`. Holding `V` then talks on the radio, and to players nearby.
+
+### Also Recommended
+Install these yourself. These versions have been tried together with all the mods above, on Minecraft `26.3` and Fabric API `0.166.2+26.3`.
+
+| Mod | Version | Where |
+| :--- | :--- | :--- |
+| [Lithium](https://modrinth.com/mod/lithium) | `0.26.6` | Client and server |
+| [C2ME](https://modrinth.com/mod/c2me-fabric) | `0.4.2-alpha.0.134` | Client and server |
+| [ScalableLux](https://modrinth.com/mod/scalablelux) | `0.3.0-alpha.0.7` | Client and server |
+| [FerriteCore](https://modrinth.com/mod/ferrite-core) | `9.0.0` | Client and server |
+| [ImmediatelyFast](https://modrinth.com/mod/immediatelyfast) | `1.17.2` | Client |
+| [BadOptimizations](https://modrinth.com/mod/badoptimizations) | `3.0.3` | Client |
+| [Entity Culling](https://modrinth.com/mod/entityculling) | `1.12.3` | Client |
+| [Sodium Extra](https://modrinth.com/mod/sodium-extra) | `0.9.5` | Client. Newer versions do not accept Sodium `0.9.2`. |
+
+There are also recipes for Create, should you use it. For Minecraft 26.3 on Fabric, only an unofficial port of it exists so far.
 
 ## Installing & Auto-Updating (Prism Launcher)
 
@@ -46,7 +66,7 @@ Pre-alpha builds are published on [GitHub Releases](https://github.com/conasg/mi
    "$INST_JAVA" -jar packwiz-installer-bootstrap.jar https://conasg.github.io/minecraft-military/pack.toml
    ```
 
-The updater also offers Sodium, Iris and Voxy (distant land) as optional mods, at versions that work together. Voxy needs Windows or Linux.
+The updater also installs the [optional mods](#optional-mods) above, at versions that work together. Untick any you do not want in its window.
 
 See [docs/RELEASING.md](docs/RELEASING.md) for full release workflow instructions, sharing a pre-configured Prism `.zip`, and dedicated server auto-updating.
 

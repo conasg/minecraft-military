@@ -44,13 +44,44 @@ class OptionalMod:
     sha512: str
     ticked: bool
     description: str
+    side: str = "client"
 
 
-# These three versions only work with each other: Voxy 0.2.20 refuses Iris 1.12 and newer, Sodium 0.9.3 and newer refuses the
+@dataclass(frozen=True)
+class SupportedMod:
+    """Somebody else's mod that we have tried together with OPTIONAL_MODS and ours. Players install it themselves."""
+
+    slug: str
+    name: str
+    version: str
+    place: str
+    description: str
+
+
+# Sodium, Iris and Voxy only work with each other at these versions: Voxy 0.2.20 refuses Iris 1.12 and newer, Sodium 0.9.3 and newer refuses the
 # Iris before that. Change them together, and see docs/DISTANT_VIEW.md first. GLA is left out on purpose: with it this Voxy
 # starts on a Mac, and then crashes, as it comes without its libraries for the Mac.
 OPTIONAL_MODS_MINECRAFT = "26.3"
 OPTIONAL_MODS: list[OptionalMod] = [
+    OptionalMod(
+        slug="sound-physics-remastered",
+        name="Sound Physics Remastered",
+        filename="sound-physics-remastered-fabric-1.5.5+26.3.jar",
+        url="https://cdn.modrinth.com/data/qyVF9oeo/versions/JETFdFk8/sound-physics-remastered-fabric-1.5.5%2B26.3.jar",
+        sha512="fc3ef434e742216b8f7bd6ba69de83d982e3d7a7494176f2dd96e67eaf705c1bb839f1d775d5e420d39e081e0a5c4d5d4887bbced2966b1e1f4c8a396490861e",
+        ticked=True,
+        description="Echoes in rooms, caves and streets, and sounds muffled by walls.",
+    ),
+    OptionalMod(
+        slug="simple-voice-chat",
+        name="Simple Voice Chat",
+        filename="voicechat-fabric-2.6.28+26.3.jar",
+        url="https://cdn.modrinth.com/data/9eGKb6K1/versions/6mgv79ZZ/voicechat-fabric-2.6.28%2B26.3.jar",
+        sha512="51393686a3bb7a7f8c1aaec6d6a43add22e46e7c5ebe660e35b2e91bf4fc2c861f60106a9e64791aeacf54cf724cc9727e4b86b9e9f40568bfa5465ab0e72770",
+        ticked=True,
+        description="Talk to players nearby, and over the Tactical Radio. The server needs it too.",
+        side="both",
+    ),
     OptionalMod(
         slug="sodium",
         name="Sodium",
@@ -66,8 +97,8 @@ OPTIONAL_MODS: list[OptionalMod] = [
         filename="iris-fabric-1.11.7+mc26.3.jar",
         url="https://cdn.modrinth.com/data/YL57xq9U/versions/vTN4NRGW/iris-fabric-1.11.7%2Bmc26.3.jar",
         sha512="d8d3312f77fc52a48e4a6cd836fda33669bdebcb4de0b8c0d30adc808b287330a533e0baef355cc1ce6336a26851d9775369a802a4666b7b7a6266af20088f42",
-        ticked=False,
-        description="Shader packs. Requires Sodium from this list.",
+        ticked=True,
+        description="Shader packs, which you add yourself. Requires Sodium from this list.",
     ),
     OptionalMod(
         slug="voxy",
@@ -75,10 +106,23 @@ OPTIONAL_MODS: list[OptionalMod] = [
         filename="voxy-0.2.20-beta.jar",
         url="https://cdn.modrinth.com/data/fxxUqruK/versions/iIrM8ZKQ/voxy-0.2.20-beta.jar",
         sha512="ab502017b3241e1307717ca426ba564f1450ddb7d9d37e95759e57ee5edc7cb014aa48628f51f6010ffd2a410dadf1f4eea7ba86c0da6233059c0a6120157a01",
-        ticked=False,
+        ticked=True,
         description="Land, craters and explosions thousands of blocks away. Windows and Linux only. Requires Sodium from this list. "
         "If you use Iris, tick Iris here too.",
     ),
+]
+
+
+# Tried in one game with everything in OPTIONAL_MODS. README.md has the same list: change both together.
+SUPPORTED_MODS: list[SupportedMod] = [
+    SupportedMod("lithium", "Lithium", "0.26.6", "Client and server", "Faster game logic."),
+    SupportedMod("c2me-fabric", "C2ME", "0.4.2-alpha.0.134", "Client and server", "Makes new land faster."),
+    SupportedMod("scalablelux", "ScalableLux", "0.3.0-alpha.0.7", "Client and server", "Faster light updates."),
+    SupportedMod("ferrite-core", "FerriteCore", "9.0.0", "Client and server", "Uses less memory."),
+    SupportedMod("immediatelyfast", "ImmediatelyFast", "1.17.2", "Client", "Faster drawing."),
+    SupportedMod("badoptimizations", "BadOptimizations", "3.0.3", "Client", "Many small savings."),
+    SupportedMod("entityculling", "Entity Culling", "1.12.3", "Client", "Skips what is hidden behind walls."),
+    SupportedMod("sodium-extra", "Sodium Extra", "0.9.5", "Client", "More video settings. Newer versions do not accept this Sodium."),
 ]
 
 
@@ -86,7 +130,7 @@ def optional_metafile(mod: OptionalMod) -> str:
     return (
         f"name = {toml_str(mod.name)}\n"
         f"filename = {toml_str(mod.filename)}\n"
-        f'side = "client"\n'
+        f"side = {toml_str(mod.side)}\n"
         f"\n"
         f"[download]\n"
         f"url = {toml_str(mod.url)}\n"
@@ -183,6 +227,16 @@ def render_index_html(
         for m in OPTIONAL_MODS
     )
 
+    supported_rows = "\n".join(
+        f"""        <tr>
+          <td><a href="https://modrinth.com/mod/{html.escape(m.slug)}"><strong>{html.escape(m.name)}</strong></a></td>
+          <td><code>{html.escape(m.version)}</code></td>
+          <td>{html.escape(m.place)}</td>
+          <td>{html.escape(m.description)}</td>
+        </tr>"""
+        for m in SUPPORTED_MODS
+    )
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -237,7 +291,7 @@ def render_index_html(
 
   <h2>Prism Launcher Auto-Update Setup (One-Time)</h2>
   <ol>
-    <li>Create a Minecraft <strong>{html.escape(minecraft_version)}</strong> + <strong>Fabric {html.escape(fabric_loader)}+</strong> instance in Prism Launcher and install <strong>Fabric API</strong> (plus any other mods you like, such as Sound Physics Remastered).</li>
+    <li>Create a Minecraft <strong>{html.escape(minecraft_version)}</strong> + <strong>Fabric {html.escape(fabric_loader)}+</strong> instance in Prism Launcher and install <strong>Fabric API</strong>.</li>
     <li>Download <a href="https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest"><code>packwiz-installer-bootstrap.jar</code></a> and place it in your instance's <code>.minecraft</code> folder.</li>
     <li>Open <strong>Edit Instance &rarr; Settings &rarr; Custom commands</strong>, check <strong>Custom commands</strong>, and set <strong>Pre-launch command</strong> to:</li>
   </ol>
@@ -254,8 +308,8 @@ def render_index_html(
     </tbody>
   </table>
 
-  <h2>Optional Mods</h2>
-  <p>You choose these in the updater's window. They are downloaded from their authors' pages on Modrinth, and kept at versions that work together.</p>
+  <h2>Optional Mods (Installed by the Updater)</h2>
+  <p>All are ticked at first; untick any you do not want. They are downloaded from their authors' pages on Modrinth, and kept at versions that work together. Do not update them yourself: newer versions of Sodium and Iris do not work with Voxy.</p>
   <table>
     <thead>
       <tr><th>Mod</th><th>File</th><th>What it does</th></tr>
@@ -264,6 +318,18 @@ def render_index_html(
 {optional_rows}
     </tbody>
   </table>
+
+  <h2>Also Recommended</h2>
+  <p>Install these yourself. We have tried these versions together with everything above, on Fabric API <code>{html.escape(fabric_api)}</code>.</p>
+  <table>
+    <thead>
+      <tr><th>Mod</th><th>Version</th><th>Where</th><th>What it does</th></tr>
+    </thead>
+    <tbody>
+{supported_rows}
+    </tbody>
+  </table>
+  <p>There are also recipes for Create, should you use it.</p>
 
   <p class="meta" style="margin-top: 2rem;">
     Packwiz manifest: <a href="pack.toml"><code>pack.toml</code></a> &middot;

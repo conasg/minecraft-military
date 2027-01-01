@@ -43,28 +43,31 @@ git push origin v0.1.0-alpha.1
 
 ## Setting Up Auto-Updates in Prism Launcher (Client)
 
-Packwiz manages our 4 mods (`acoustics`, `overpressure`, `modern_engineering`, `modern_warfare`) and the optional mods that a player ticks. Any other mods you or your friends add in Prism (Fabric API, Sound Physics Remastered, shaders, etc.) are left completely untouched.
+Packwiz manages our 4 mods (`acoustics`, `overpressure`, `modern_engineering`, `modern_warfare`) and the optional mods that a player ticks. Any other mods you or your friends add in Prism (Fabric API, shaders, etc.) are left completely untouched.
 
 ### Optional Mods
 The updater offers these, at the versions that work together:
 
 | Mod | Version | Ticked at first | Notes |
 | :--- | :--- | :--- | :--- |
-| Sodium | `0.9.2` | yes | Required by the other two. |
-| Iris Shaders | `1.11.7` | no | Shader packs are not included. Complementary Reimagined supports Voxy. |
-| Voxy | `0.2.20-beta` | no | Distant land. Windows and Linux only: on a Mac it switches itself off, and with the mod GLA the game crashes at start. |
+| Sound Physics Remastered | `1.5.5` | yes | |
+| Simple Voice Chat | `2.6.28` | yes | On servers too, where it needs its own port open: UDP `24454` unless changed. |
+| Sodium | `0.9.2` | yes | Required by Iris and Voxy. |
+| Iris Shaders | `1.11.7` | yes | Shader packs are not included. Complementary Reimagined supports Voxy. |
+| Voxy | `0.2.20-beta` | yes | Distant land. Windows and Linux only: on a Mac it switches itself off, and with the mod GLA the game crashes at start. |
 
 - The list opens by itself the first time, and again when a release adds a new mod to it. To change the choice later, press **Optional mods...** in the updater's window, which waits 10 seconds at each launch.
 - Anybody with a newer Sodium or Iris of their own can leave it in place: Fabric then loads whichever versions fit together. Whoever uses Iris and wants Voxy must tick Iris here too, as Voxy refuses Iris 1.12 and newer.
 - Sodium Extra is not in the pack. The one that fits this Sodium is `0.9.5`; when Sodium changes here, change that in `README.md` too.
 - Voxy without Sodium does not start. Fabric says so in a window.
-- Servers never get these mods.
+- Servers only get Simple Voice Chat. The updater has no window there, so it installs that without asking.
+- `SUPPORTED_MODS` in the same script are mods that players install themselves, with the versions we tried. `README.md` lists them too.
 - The manifest only holds the addresses of the files on Modrinth. Voxy and GLA are all rights reserved, so never upload them to a release or put them into a shared instance.
 - The versions are in `OPTIONAL_MODS` in `scripts/generate_packwiz.py`. A new Minecraft version stops the script until they have been chosen anew.
 
 ### Manual One-Time Setup
 1. In Prism Launcher, click **Add Instance** → Minecraft **`26.3`** with **Fabric Loader `0.20.1+`** (ensure the instance uses **Java 25**).
-2. Install **Fabric API** (`0.166.2+26.3+`) via Prism's **Mods → Download mods** button (plus other mods you like, such as Sound Physics Remastered).
+2. Install **Fabric API** (`0.166.2+26.3+`) via Prism's **Mods → Download mods** button.
 3. Download the latest [`packwiz-installer-bootstrap.jar`](https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest) and drop it directly into the instance's `.minecraft` folder (**Edit Instance → Folder → Open .minecraft**).
 4. In **Edit Instance → Settings → Custom commands**, check **Custom commands** and paste into **Pre-launch command**:
    ```bash
